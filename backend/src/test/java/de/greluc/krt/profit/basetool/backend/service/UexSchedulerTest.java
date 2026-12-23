@@ -119,7 +119,7 @@ class UexSchedulerTest {
     verify(uexUniverseSyncService).syncTerminals();
 
     verify(uexStarSystemService).fetchAndProcessStarSystems();
-    verify(uexCommodityService).fetchAndProcessCommoditiesPrices();
+    verify(uexCommodityService).fetchAndProcessCommodities();
     verify(uexManufacturerService).syncManufacturers();
     verify(uexVehicleService).syncVehicles();
 
@@ -170,7 +170,7 @@ class UexSchedulerTest {
     order.verify(uexUniverseSyncService).syncSpaceStations();
 
     order.verify(uexStarSystemService).fetchAndProcessStarSystems();
-    order.verify(uexCommodityService).fetchAndProcessCommoditiesPrices();
+    order.verify(uexCommodityService).fetchAndProcessCommodities();
     order.verify(uexManufacturerService).syncManufacturers();
     order.verify(uexVehicleService).syncVehicles();
 

@@ -114,7 +114,7 @@ public class UexScheduler {
       runStep(SyncAggregate.POI, uexUniverseSyncService::syncPois);
       runStep(SyncAggregate.SPACE_STATION, uexUniverseSyncService::syncSpaceStations);
       runStep(SyncAggregate.STAR_SYSTEM, uexStarSystemService::fetchAndProcessStarSystems);
-      runStep(SyncAggregate.COMMODITY, uexCommodityService::fetchAndProcessCommoditiesPrices);
+      runStep(SyncAggregate.COMMODITY, uexCommodityService::fetchAndProcessCommodities);
       runStep(SyncAggregate.MANUFACTURER, uexManufacturerService::syncManufacturers);
       final SyncRunService.Result shipTypes =
           runSlice(SyncAggregate.SHIP_TYPE, uexVehicleService::syncVehicles);

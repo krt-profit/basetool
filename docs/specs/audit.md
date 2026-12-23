@@ -722,8 +722,9 @@ The coverage list holds the **Katalog** area
     `source=RSI`, `aggregate=LOANER_MATRIX`, REQ-HANGAR-023), actor `system` for a scheduled run and
     the administrator for a "read now", subject the run
     id, recorded in the transaction that stores the run's outcome, with `source`, `aggregate`,
-    `status`, the committed counts (`fetched`, `applied`, `skipped`, `failed`) and `sweep`; the
-    detail stays in `external_sync_report`;
+    `status`, the committed counts (`fetched`, `applied`, `skipped`, `failed`) and `sweep`, and for
+    the UEX jobs with a schedule of their own `job` (`prices`, `distances`, `jump_points`,
+    REQ-TRADE-174); the detail stays in `external_sync_report`;
   - `CATALOGUE_LOANER_MATRIX_READ_REQUESTED`, an administrator's "read now" of the RSI loaner
     article (REQ-HANGAR-025), no target user, recorded after the read with `outcome`
     (`NEW_REVISION`, `UNCHANGED`, `RESHAPED` or `FAILED`); when the read kept or confirmed a

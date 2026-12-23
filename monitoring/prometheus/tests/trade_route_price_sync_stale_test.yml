@@ -1,0 +1,95 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 10m
+
+tests:
+  - name: fires - the price job has never succeeded
+    interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x300"
+      - series: 'basetool_scheduled_job_enabled{task="uex_price_sync"}'
+        values: "1x300"
+    alert_rule_test:
+      - eval_time: 4h
+        alertname: TradeRoutePriceSyncStale
+        exp_alerts:
+          - exp_labels:
+              severity: "warning"
+              task: "uex_price_sync"
+            exp_annotations:
+              summary: "Commodity price sync stale >3h"
+              description: "The hourly UEX commodity price sync last succeeded more than 3 hours ago — the material price lists and the route tool show older prices than UEX has. Check the UEX tab of the sync reports and the backend logs."
+
+  - name: fires - the price job stopped succeeding
+    interval: 1m
+    input_series:
+      - series: 'basetool_scheduled_job_enabled{task="uex_price_sync"}'
+        values: "1x300"
+      - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="uex_price_sync"}'
+        values: "60x300"
+    alert_rule_test:
+      - eval_time: 4h
+        alertname: TradeRoutePriceSyncStale
+        exp_alerts:
+          - exp_labels:
+              severity: "warning"
+              task: "uex_price_sync"
+            exp_annotations:
+              summary: "Commodity price sync stale >3h"
+              description: "The hourly UEX commodity price sync last succeeded more than 3 hours ago — the material price lists and the route tool show older prices than UEX has. Check the UEX tab of the sync reports and the backend logs."
+
+  - name: silent - the price job succeeds every hour
+    interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x300"
+      - series: 'basetool_scheduled_job_enabled{task="uex_price_sync"}'
+        values: "1x300"
+      - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="uex_price_sync"}'
+        values: "60+60x300"
+    alert_rule_test:
+      - eval_time: 4h
+        alertname: TradeRoutePriceSyncStale
+        exp_alerts: []
+
+  - name: silent - a fresh start waits for its first run
+    interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x300"
+      - series: 'basetool_scheduled_job_enabled{task="uex_price_sync"}'
+        values: "1x300"
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: TradeRoutePriceSyncStale
+        exp_alerts: []
+
+  - name: silent - a price job that is off is not a stale one
+    interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x300"
+      - series: 'basetool_scheduled_job_enabled{task="uex_price_sync"}'
+        values: "0x300"
+      - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="uex_price_sync"}'
+        values: "60x300"
+    alert_rule_test:
+      - eval_time: 4h
+        alertname: TradeRoutePriceSyncStale
+        exp_alerts: []
+
+  - name: silent - a stale price job is no stale catalogue sync
+    interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x3100"
+      - series: 'basetool_scheduled_job_enabled{task="uex_price_sync"}'
+        values: "1x3100"
+      - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="uex_price_sync"}'
+        values: "60x3100"
+    alert_rule_test:
+      - eval_time: 50h
+        alertname: ExternalSyncStale
+        exp_alerts: []

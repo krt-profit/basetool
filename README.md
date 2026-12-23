@@ -443,12 +443,16 @@ the latest attempt from the last complete source apply. See the [Wiki snapshot a
 A UEX read that failed in transit — an I/O failure or read timeout, or a `502`/`503`/`504` — is
 repeated before its slice records `PARTIAL` or `FAILED`; any other failure is final at once
 ([REQ-DATA-052](docs/specs/data-persistence.md#req-data-052--a-uex-read-that-failed-in-transit-is-repeated-bounded)).
-These canonical Spring properties bound it and time the travel-data jobs:
+These canonical Spring properties bound it and time the price job
+([REQ-TRADE-002](docs/specs/trade-routes.md#req-trade-002--commodity-prices-sync-hourly)) and the
+travel-data jobs:
 
 | Property | Default | Contract |
 | --- | --- | --- |
 | `krt.uex.max-attempts` | `3` | Total attempts per read, the first one included (`1`–`5`). |
 | `krt.uex.retry-delay-millis` | `2000` | Pause before the first repetition; doubles before each further one (`1`–`10000` ms). |
+| `traderoute.prices.interval` | `PT1H` | Pause between two runs of the commodity price job; at least five minutes. |
+| `traderoute.prices.initial-delay` | `PT1M` | Wait after the boot before the first price run, which then waits for the boot's UEX sweep. |
 | `krt.uex.travel-data-initial-delay` | `600000` | Wait after the boot before the first run of the daily travel-data jobs (the jump points and the orbit distances), so the UEX sweep has stored the orbits they bind to (ms). |
 
 ### Trade-route stop limits

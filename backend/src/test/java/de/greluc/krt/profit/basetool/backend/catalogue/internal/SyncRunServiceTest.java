@@ -48,6 +48,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -118,6 +120,45 @@ class SyncRunServiceTest {
             "applied=3",
             "failed=1",
             "sweep=SKIPPED");
+  }
+
+  @ParameterizedTest
+  @CsvSource({"COMMODITY_PRICE, prices", "ORBIT_DISTANCE, distances", "JUMP_POINT, jump_points"})
+  void aRunOfATradeDataJob_namesItsJobInTheSummary(SyncAggregate aggregate, String job) {
+    assertThat(summaryOf(aggregate)).contains("job=" + job);
+  }
+
+  @Test
+  void aSliceOfASweep_namesNoJobInTheSummary() {
+    assertThat(summaryOf(SyncAggregate.COMMODITY)).doesNotContain("job=");
+  }
+
+  private String summaryOf(SyncAggregate aggregate) {
+    service.run(SyncSourceSystem.UEX, aggregate, null, () -> 0);
+
+    ArgumentCaptor<AuditDetails> details = ArgumentCaptor.forClass(AuditDetails.class);
+    verify(auditRecorder)
+        .record(
+            eq(CatalogueAuditEventType.CATALOGUE_SYNC_RUN_FINISHED),
+            any(),
+            any(),
+            isNull(),
+            details.capture());
+    return details.getValue().toString();
+  }
+
+  @Test
+  void aPriceRunThatStoredRows_notifiesTheMemberViews() {
+    service.run(
+        SyncSourceSystem.UEX,
+        SyncAggregate.COMMODITY_PRICE,
+        null,
+        () -> {
+          progress.applied(1);
+          return 1;
+        });
+
+    verify(catalogueUpdates).publishAfterCommit(any(), any());
   }
 
   @Test

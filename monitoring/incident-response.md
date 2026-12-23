@@ -248,6 +248,10 @@ The Keycloak → basetool user sync has not succeeded recently. Check the sync j
 
 A UEX/SC-Wiki catalogue sync has not succeeded in >48h. Check `/admin/sync-reports`, the upstream API and the backend sync logs; correlate with `ExternalFetchErrors` and `ScWikiStepFailing`. A fire that resolves on its own within minutes is not staleness: check `changes(process_start_time_seconds[1h])` for a restart.
 
+### TradeRoutePriceSyncStale
+
+The hourly UEX commodity price job (`uex_price_sync`, REQ-TRADE-002) has had no complete run for more than 3 hours, or none since a start longer ago than that, while the UEX scheduler is on. The stored prices stay; `/materials` and the route tool show them with their age. Open the UEX tab of `/admin/sync-reports` and read the latest `COMMODITY_PRICE` attempt: `FAILED` points to the UEX read (correlate with `ExternalFetchErrors{source="uex"}`), `PARTIAL` to an empty or incomplete price list or a price whose commodity or terminal the catalogue lacks, which the next daily sweep usually adds. The job waits for a running UEX or SC Wiki sweep on the shared sync lock, so a sweep that hangs holds it back too (`CatalogueAttemptRunningTooLong`). Correct the cause; the next run follows within the hour.
+
 ### LoanerMatrixReadStale
 
 The RSI loaner article (`source="RSI"`, `aggregate="LOANER_MATRIX"`) has had no complete read (`SUCCESS` or `UNCHANGED`) for more than 8 days, or none since a start longer ago than that, while the weekly read `loaner_matrix_sync` is enabled. The longest regular gap is 7.5 days plus up to an hour of waiting for the sync coordinator. The applied revision stays in force. Open the RSI tab of `/admin/sync-reports`: a `PARTIAL` attempt with `LOANER_MATRIX_RESHAPED` names the shape rule the article broke (REQ-HANGAR-022), a `FAILED` one points to the `LoanerArticleClient` WARN lines and `ExternalFetchErrors{source="rsi"}`. Once the cause is fixed, use „Jetzt lesen“ on `/admin/loaner-matrix`.

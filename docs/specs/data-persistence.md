@@ -1844,12 +1844,13 @@ The UEX sync stores these fields of UEX API 2.0, inside the key sets of REQ-DATA
 - [x] The material detail page and the admin UEX terminal table render the values, and dashes where
   UEX has none.
 
-**Enforced by:** `ExternalCatalogueMappingTest`, `UexValuesTest`, `UexCommodityServiceTest`,
-`UexUniverseSyncServiceTest`, `MaterialMatrixQueryDataTest`, `MaterialTerminalPricesTest`,
+**Enforced by:** `ExternalCatalogueMappingTest`, `UexValuesTest`,
+`UexCommodityPriceSyncServiceTest`, `UexUniverseSyncServiceTest`, `MaterialMatrixQueryDataTest`, `MaterialTerminalPricesTest`,
 `MaterialsPageControllerMvcTest`, `AdminUexPageControllerMvcTest`,
 `V650MaterialPriceInventoryGradesMigrationTest`, `UexVehicleServiceUuidMatchTest`,
 `V651ShipTypeContainerSizesMigrationTest` · **Code:** `MaterialPrice`, `ShipType`, `Terminal`,
-`UexCommodityService`, `UexVehicleService`, `UexUniverseSyncService`, `MaterialTerminalPrices`, V335,
+`UexCommodityPriceSyncService`, `UexVehicleService`, `UexUniverseSyncService`,
+`MaterialTerminalPrices`, V335,
 V650, V651
 
 ### REQ-DATA-031 — a material's UEX locations are a join to the location tables, replaced on every complete commodity sync
@@ -2466,10 +2467,12 @@ merged UEX commodity id and the number of moved references.
   listing at a shared terminal and goes to the survivor elsewhere (`UexCommodityServiceTest`).
 
 **Enforced by:** `UexCommodityTwinsTest`, `MaterialMergeIntegrationTest`,
-`UexCommodityTwinMergerTest`, `UexCommodityServiceTest` · **Code:** `MaterialMergeRule`,
+`UexCommodityTwinMergerTest`, `UexCommodityServiceTest`, `UexCommodityPriceSyncServiceTest` ·
+**Code:** `MaterialMergeRule`,
 `UexCommodityTwins`, `UexCommodityTwinMerger`, `MaterialMergeService`, `MaterialMergeIdentity`,
 `MaterialReferenceParticipant` and its implementations, `CatalogueMaterialReassignmentRepository`,
 `MaterialIdentityReferences`, `UexMergedListings`, `UexCommodityService`,
+`UexCommodityPriceSyncService`,
 `V438__create_material_redirect.sql` · **ADR:**
 [ADR-0396](../adr/0396-the-p4k-import-keys-commodities-by-their-resource-type.md)
 

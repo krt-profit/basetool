@@ -27,8 +27,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Inbound JSON record for UEX Corp's commodity-price endpoint. Mapped onto the project's {@code
- * MaterialPrice} rows by {@code UexCommodityService}; downstream code consumes the entity, not this
- * DTO.
+ * MaterialPrice} rows by {@code UexCommodityPriceSyncService}; downstream code consumes the entity,
+ * not this DTO.
  */
 @Builder
 public record UexCommodityPriceDto(

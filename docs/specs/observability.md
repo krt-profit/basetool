@@ -1680,9 +1680,10 @@ reports.
   `basetool_scheduled_job_last_success_timestamp_seconds{task}` gauge,
   `basetool_scheduled_job_enabled{task}` gauge and — for the jobs that
   process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the
-  twenty-two wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
+  twenty-three wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
   `rejected_registration_retention`, `audit_retention`,
-  `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `uex_jump_point_sync`, `uex_distance_sync`, `scwiki_sync`, `loaner_matrix_sync`,
+  `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `uex_price_sync`, `uex_jump_point_sync`, `uex_distance_sync`, `scwiki_sync`,
+  `loaner_matrix_sync`,
   `loaner_reconcile`, `business_metrics`,
   `exchange_registry_reconcile`, `exchange_change_retention`, `exchange_connection_retention`, `name_retention`,
   `erasure_register`, `job_order_exchange_fingerprint`, `job_order_exchange_window`) via `TaskMetrics` (`record`
@@ -1706,13 +1707,14 @@ reports.
   annotation marks the cutover). The last-success gauge is the source of the
   staleness alerts — `UserSyncStale` (`user_sync`, > 26h — daily 05:00 cadence, see
   `app.keycloak.sync.cron`), `ExternalSyncStale` (the UEX and SC Wiki catalogue syncs, more than
-  48 h; the weekly RSI loaner article read stays out of it and out of `ScheduledJobStale`, see the
+  48 h; the hourly commodity prices have `TradeRoutePriceSyncStale`, more than 3 h, REQ-OBS-028; the weekly RSI loaner article read stays out of it and out of `ScheduledJobStale`, see the
   `LoanerMatrixReadStale` bullet below),
   `ScheduledJobStale` (`notification_retention` / `default_blueprint_provisioning` /
   `rejected_registration_retention` / `audit_retention` / `exchange_change_retention` /
   `exchange_connection_retention` / `name_retention` / `erasure_register` /
   `job_order_exchange_window` / `loaner_reconcile` / `exchange_catalog_snapshot_build` /
-  `exchange_catalog_snapshot_retention` / `uex_jump_point_sync` / `uex_distance_sync`, > 26 h),
+  `exchange_catalog_snapshot_retention` / `uex_jump_point_sync` / `uex_distance_sync` / `stop_rating_cleanup` /
+  `traderoute_flight_cleanup`, > 26 h),
   `BankLedgerIntegritySweepStale` (`bank_ledger_integrity`, > 6 h, **critical** — while stale the
   violations gauge freezes and `BankLedgerIntegrityViolation` cannot fire),
   `JobOrderIntegritySweepStale` (`job_order_integrity`, > 6 h — same frozen-gauge trap for
@@ -5404,8 +5406,9 @@ REQ-OBS-011, REQ-OBS-012 · **Issues:** #3109
 
 ### REQ-OBS-028 — The route tool is measured and alerted
 
-> [!note] Built so far: the jobs `uex_jump_point_sync` and `uex_distance_sync` with their legs in
-> `ScheduledJobStale`, and the `TRADE_ROUTE` exclusion of the audit silence alert; everything else is specified only. The route tool's own spec holds the rules
+> [!note] Built so far: the jobs `uex_price_sync` with `TradeRoutePriceSyncStale`,
+> `uex_jump_point_sync` and `uex_distance_sync` with their legs in `ScheduledJobStale`, the entries
+> and alert legs of the two cleanup jobs, and the `TRADE_ROUTE` exclusion of the audit silence alert; everything else is specified only. The route tool's own spec holds the rules
 > ([`trade-routes.md`](trade-routes.md), REQ-TRADE-177…182); this entry is the map the monitoring
 > plane reads them from.
 

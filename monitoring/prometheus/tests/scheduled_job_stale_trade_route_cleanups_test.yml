@@ -1,0 +1,125 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 10m
+
+tests:
+  - name: fires - the stop-rating cleanup has never succeeded
+    interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x1900"
+      - series: 'basetool_scheduled_job_enabled{task="stop_rating_cleanup"}'
+        values: "1x1900"
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: ScheduledJobStale
+        exp_alerts:
+          - exp_labels:
+              severity: "warning"
+              task: "stop_rating_cleanup"
+            exp_annotations:
+              summary: "Scheduled job stale >26h (stop_rating_cleanup)"
+              description: "The stop_rating_cleanup job last succeeded more than 26 hours ago — it may have stopped being scheduled."
+
+  - name: fires - the stop-rating cleanup stopped succeeding
+    interval: 1m
+    input_series:
+      - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="stop_rating_cleanup"}'
+        values: "60x1900"
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: ScheduledJobStale
+        exp_alerts:
+          - exp_labels:
+              severity: "warning"
+              task: "stop_rating_cleanup"
+            exp_annotations:
+              summary: "Scheduled job stale >26h (stop_rating_cleanup)"
+              description: "The stop_rating_cleanup job last succeeded more than 26 hours ago — it may have stopped being scheduled."
+
+  - name: silent - the stop-rating cleanup succeeds every day
+    interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x1900"
+      - series: 'basetool_scheduled_job_enabled{task="stop_rating_cleanup"}'
+        values: "1x1900"
+      - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="stop_rating_cleanup"}'
+        values: "0x1439 86400x461"
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: ScheduledJobStale
+        exp_alerts: []
+
+  - name: silent - a stop-rating cleanup that is off is not a stale one
+    interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x1900"
+      - series: 'basetool_scheduled_job_enabled{task="stop_rating_cleanup"}'
+        values: "0x1900"
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: ScheduledJobStale
+        exp_alerts: []
+
+  - name: fires - the trade-flight cleanup has never succeeded
+    interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x1900"
+      - series: 'basetool_scheduled_job_enabled{task="traderoute_flight_cleanup"}'
+        values: "1x1900"
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: ScheduledJobStale
+        exp_alerts:
+          - exp_labels:
+              severity: "warning"
+              task: "traderoute_flight_cleanup"
+            exp_annotations:
+              summary: "Scheduled job stale >26h (traderoute_flight_cleanup)"
+              description: "The traderoute_flight_cleanup job last succeeded more than 26 hours ago — it may have stopped being scheduled."
+
+  - name: fires - the trade-flight cleanup stopped succeeding
+    interval: 1m
+    input_series:
+      - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="traderoute_flight_cleanup"}'
+        values: "60x1900"
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: ScheduledJobStale
+        exp_alerts:
+          - exp_labels:
+              severity: "warning"
+              task: "traderoute_flight_cleanup"
+            exp_annotations:
+              summary: "Scheduled job stale >26h (traderoute_flight_cleanup)"
+              description: "The traderoute_flight_cleanup job last succeeded more than 26 hours ago — it may have stopped being scheduled."
+
+  - name: silent - the trade-flight cleanup succeeds every day
+    interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x1900"
+      - series: 'basetool_scheduled_job_enabled{task="traderoute_flight_cleanup"}'
+        values: "1x1900"
+      - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="traderoute_flight_cleanup"}'
+        values: "0x1439 86400x461"
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: ScheduledJobStale
+        exp_alerts: []
+
+  - name: silent - a trade-flight cleanup that is off is not a stale one
+    interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x1900"
+      - series: 'basetool_scheduled_job_enabled{task="traderoute_flight_cleanup"}'
+        values: "0x1900"
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: ScheduledJobStale
+        exp_alerts: []

@@ -86,7 +86,8 @@ public class AsyncConfig {
 
   /**
    * Bounded executor for the UEX syncs dispatched by {@link
-   * de.greluc.krt.profit.basetool.backend.catalogue.internal.UexScheduler} and {@link
+   * de.greluc.krt.profit.basetool.backend.catalogue.internal.UexScheduler}, {@link
+   * de.greluc.krt.profit.basetool.backend.catalogue.internal.UexCommodityPriceScheduler} and {@link
    * de.greluc.krt.profit.basetool.backend.catalogue.internal.UexTravelDataScheduler}.
    *
    * <p>Two core threads, at most four, a 100-slot queue, abort on overflow; waits up to 20 s for

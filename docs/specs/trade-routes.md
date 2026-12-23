@@ -59,12 +59,18 @@ Routes are computed by the Basetool's own engine on the locally synced UEX commo
 
 Commodity prices have a sync job of their own, hourly by default (`traderoute.prices.interval`):
 one `/commodities_prices_all` call that replaces the price step of the daily UEX sweep. Every other
-UEX dataset keeps its daily schedule. A failed run keeps the last stored prices.
+UEX dataset keeps its daily schedule. A failed run keeps the last stored prices. The first run starts
+`traderoute.prices.initial-delay` (1 minute) after the boot and waits for the sweep the boot starts;
+the interval is at least 5 minutes, so the job cannot flood UEX.
 
 **Acceptance**
 
-- [ ] The price job runs on its own interval and the daily sweep no longer writes prices.
+- [x] The price job runs on its own interval and the daily sweep no longer writes prices.
 - [ ] A failed price run leaves the stored prices and the data version unchanged.
+
+**Enforced by:** `UexCommodityPriceSchedulerTest`, `UexCommodityPriceSyncServiceTest`,
+`UexSchedulerTest` · **Code:** `UexCommodityPriceScheduler`, `UexCommodityPriceSyncService`,
+`CommodityPriceProperties`
 
 #### REQ-TRADE-003 — A price row stores UEX's inventory grade per side
 
@@ -76,9 +82,9 @@ traded at that terminal. The buy side is the side where the member buys and the 
 
 - [x] A synced row keeps both grades; a buy-side grade 1 reads as out of stock, not as "sells".
 
-**Enforced by:** `UexCommodityServiceTest`, `UexValuesTest`, `MaterialMatrixQueryDataTest`,
-`V650MaterialPriceInventoryGradesMigrationTest` · **Code:** `MaterialPrice`, `UexCommodityService`,
-`UexValues`, V650
+**Enforced by:** `UexCommodityPriceSyncServiceTest`, `UexValuesTest`, `MaterialMatrixQueryDataTest`,
+`V650MaterialPriceInventoryGradesMigrationTest` · **Code:** `MaterialPrice`,
+`UexCommodityPriceSyncService`, `UexValues`, V650
 
 #### REQ-TRADE-004 — A price is fresh, stale or expired by its UEX report time
 
@@ -3028,7 +3034,9 @@ ceiling of REQ-AUDIT-006.
 
 **Acceptance**
 
-- [ ] An hourly price run records one `CATALOGUE_SYNC_RUN_FINISHED` with `job=prices`.
+- [x] An hourly price run records one `CATALOGUE_SYNC_RUN_FINISHED` with `job=prices`.
+
+**Enforced by:** `SyncRunServiceTest`, `UexCommodityPriceSchedulerTest`
 
 #### REQ-TRADE-175 — Route jobs, reading, personal settings, single reports and personal flights are not audited
 
@@ -3176,7 +3184,10 @@ All `warning`, each with a promtool rule test that fires and stays silent.
 **Acceptance**
 
 - [ ] Every engine alert stays silent while the switch is off, whatever its metrics.
-- [ ] `TradeRoutePriceSyncStale` stays silent while the price job is disabled.
+- [x] `TradeRoutePriceSyncStale` stays silent while the price job is disabled.
+
+**Enforced by:** `trade_route_price_sync_stale_test.yml`,
+`scheduled_job_stale_trade_route_cleanups_test.yml` (the data jobs)
 
 #### REQ-TRADE-182 — The dashboard `16-trade-routes` shows jobs, route jobs and data age
 

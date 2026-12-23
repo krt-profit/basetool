@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -49,6 +50,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Slf4j
 @Service
 public class SyncRunService {
+
+  /** The slices whose stored rows are announced to the member views; a sweep announces once. */
+  private static final Set<SyncAggregate> ANNOUNCED =
+      Set.of(SyncAggregate.CATALOGUE, SyncAggregate.COMMODITY_PRICE);
 
   private final ExternalSyncRunRepository repository;
   private final SyncRunProgress progress;
@@ -223,7 +228,7 @@ public class SyncRunService {
       repository.save(run);
       recordSummary(run);
       liveSync.syncStatusChanged();
-      if (key.aggregate() == SyncAggregate.CATALOGUE && snapshot.getApplied() > 0) {
+      if (ANNOUNCED.contains(key.aggregate()) && snapshot.getApplied() > 0) {
         catalogueLiveSync.announceAfterCommit();
       }
     });
@@ -257,11 +262,7 @@ public class SyncRunService {
    * @param run the finished run
    */
   private void recordSummary(@NotNull ExternalSyncRun run) {
-    auditRecorder.record(
-        CatalogueAuditEventType.CATALOGUE_SYNC_RUN_FINISHED,
-        run.getId(),
-        run.getSourceSystem().name() + " " + run.getAggregate().name(),
-        null,
+    AuditDetails details =
         AuditDetails.of("source", run.getSourceSystem())
             .with("aggregate", run.getAggregate())
             .with("status", run.getStatus())
@@ -269,7 +270,14 @@ public class SyncRunService {
             .with("applied", run.getApplied())
             .with("skipped", run.getSkipped())
             .with("failed", run.getFailed())
-            .with("sweep", run.getSweepOutcome()));
+            .with("sweep", run.getSweepOutcome());
+    String job = run.getAggregate().getJob();
+    auditRecorder.record(
+        CatalogueAuditEventType.CATALOGUE_SYNC_RUN_FINISHED,
+        run.getId(),
+        run.getSourceSystem().name() + " " + run.getAggregate().name(),
+        null,
+        job == null ? details : details.with("job", job));
   }
 
   /**

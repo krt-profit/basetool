@@ -70,8 +70,14 @@ public enum ScheduledJob {
    */
   JOB_ORDER_INTEGRITY("job_order_integrity"),
 
-  /** The ~daily UEX commodity/universe sync ({@code UexScheduler}). */
+  /** The ~daily UEX catalogue sync ({@code UexScheduler}), without the commodity prices. */
   UEX_SYNC("uex_sync"),
+
+  /**
+   * The hourly UEX commodity price sync ({@code UexCommodityPriceScheduler}, REQ-TRADE-002); its
+   * items are the stored price rows.
+   */
+  UEX_PRICE_SYNC("uex_price_sync"),
 
   /**
    * The daily UEX jump-point sync ({@code UexTravelDataScheduler}, REQ-TRADE-028); its items are
@@ -84,6 +90,18 @@ public enum ScheduledJob {
    * are the stored distances.
    */
   UEX_DISTANCE_SYNC("uex_distance_sync"),
+
+  /**
+   * The daily deletion of stop ratings past their age or patch (REQ-TRADE-123); its items are the
+   * deleted reports.
+   */
+  STOP_RATING_CLEANUP("stop_rating_cleanup"),
+
+  /**
+   * The daily cleanup of trade flights (REQ-TRADE-154); its items are the ended flights plus the
+   * deleted history entries.
+   */
+  TRADEROUTE_FLIGHT_CLEANUP("traderoute_flight_cleanup"),
 
   /** The ~daily Star Citizen wiki sync ({@code ScWikiScheduler}). */
   SCWIKI_SYNC("scwiki_sync"),
