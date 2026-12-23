@@ -71,8 +71,7 @@ class RouteReachabilityTest {
   private static final RouteSnapshot SNAPSHOT =
       new RouteSnapshot(
           Set.of(id("stanton"), id("nyx")),
-          Stream.of(
-                  terminal(HOME, "stanton"), terminal(GATEWAY, "stanton"), terminal(FAR, "nyx"))
+          Stream.of(terminal(HOME, "stanton"), terminal(GATEWAY, "stanton"), terminal(FAR, "nyx"))
               .collect(Collectors.toMap(RouteTerminal::id, Function.identity())),
           Set.of(),
           Map.of());

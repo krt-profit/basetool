@@ -297,7 +297,8 @@ class RouteRequestResolverTest {
 
     assertThat(resolver(10).resolve(limited.build(), MEMBER).query().timeLimit())
         .isEqualTo(Duration.ofMinutes(90));
-    assertThat(resolver(10).resolve(fastest.build(), MEMBER).query().minimumProfit()).isEqualTo(250_000L);
+    assertThat(resolver(10).resolve(fastest.build(), MEMBER).query().minimumProfit())
+        .isEqualTo(250_000L);
   }
 
   private void refuses(Draft draft, String messageKey) {

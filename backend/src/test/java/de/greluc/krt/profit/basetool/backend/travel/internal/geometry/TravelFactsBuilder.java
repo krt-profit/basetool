@@ -119,8 +119,7 @@ public final class TravelFactsBuilder {
    * @param stations the names of its stations
    * @return this builder
    */
-  public TravelFactsBuilder gateway(
-      String orbit, @Nullable String jumpPoint, String... stations) {
+  public TravelFactsBuilder gateway(String orbit, @Nullable String jumpPoint, String... stations) {
     gateways.add(
         new GatewayFacts(
             id(orbit),

@@ -138,10 +138,7 @@ final class TunnelRoute {
         LegPath tunnel =
             LegPath.direct(departure, arrival, new PathSection.Crossing(connection), Set.of());
         open.add(
-            partial(
-                arrival,
-                partial.way().then(toGateway).then(tunnel),
-                partial.crossings() + 1));
+            partial(arrival, partial.way().then(toGateway).then(tunnel), partial.crossings() + 1));
       }
     }
   }
@@ -216,9 +213,7 @@ final class TunnelRoute {
     }
 
     boolean isNowhereWorseThan(@NotNull Partial other) {
-      if (crossings > other.crossings
-          || metres() > other.metres()
-          || (jumped && !other.jumped)) {
+      if (crossings > other.crossings || metres() > other.metres() || (jumped && !other.jumped)) {
         return false;
       }
       for (int ship = 0; ship < seconds.size(); ship++) {

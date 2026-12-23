@@ -93,8 +93,12 @@ class RouteRequestValidationTest {
         "\"maxStops\":2",
         "\"avoided\":{}",
         "\"avoided\":{\"starSystemIds\":[\"" + ID + "\"]}",
-        "\"avoided\":{\"connections\":[{\"gatewayOrbitId\":\"" + ID + "\","
-            + "\"otherGatewayOrbitId\":\"" + OTHER + "\"}]}",
+        "\"avoided\":{\"connections\":[{\"gatewayOrbitId\":\""
+            + ID
+            + "\","
+            + "\"otherGatewayOrbitId\":\""
+            + OTHER
+            + "\"}]}",
         "\"roundTrip\":true,\"startTerminalId\":\"" + ID + "\"",
         "\"startTerminalId\":\"" + ID + "\",\"endTerminalId\":\"" + OTHER + "\"",
         "\"objective\":\"MAX_PROFIT\"",
