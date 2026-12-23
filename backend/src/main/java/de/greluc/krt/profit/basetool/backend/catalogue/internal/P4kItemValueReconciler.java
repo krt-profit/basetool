@@ -58,6 +58,7 @@ final class P4kItemValueReconciler<R extends GameItemValueRow<V>, V>
   /**
    * Binds the reconciler to its table.
    *
+   * @param entity the row type
    * @param repository the stored rows
    * @param entityManager the run's entity manager
    * @param dataset the dataset's completeness key, also the prefix an unreadable field is reported
@@ -66,12 +67,13 @@ final class P4kItemValueReconciler<R extends GameItemValueRow<V>, V>
    * @param rows creates a row
    */
   P4kItemValueReconciler(
+      @NotNull Class<R> entity,
       @NotNull JpaRepository<R, UUID> repository,
       @NotNull EntityManager entityManager,
       @NotNull String dataset,
       @NotNull Function<P4kItemLoadoutValues, @Nullable P4kComponentValue<V>> values,
       @NotNull RowFactory<R, V> rows) {
-    super(repository, entityManager, dataset);
+    super(entity, repository, entityManager, dataset);
     this.repository = repository;
     this.values = values;
     this.rows = rows;
@@ -91,11 +93,11 @@ final class P4kItemValueReconciler<R extends GameItemValueRow<V>, V>
      *
      * @param itemId the item
      * @param values the values
-     * @param origin the values' origin
+     * @param origin the values' origin, {@code null} for unattested values
      * @return the row
      */
     @NotNull
-    R create(@NotNull UUID itemId, @NotNull V values, @NotNull P4kValueOrigin origin);
+    R create(@NotNull UUID itemId, @NotNull V values, @Nullable P4kValueOrigin origin);
   }
 
   /**

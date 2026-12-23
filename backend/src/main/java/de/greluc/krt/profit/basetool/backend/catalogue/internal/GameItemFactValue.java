@@ -39,6 +39,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * One item fact of a game item, written by the P4K import only (REQ-P4K-111); a fact without a
@@ -71,8 +72,11 @@ public class GameItemFactValue extends AbstractEntity<UUID> {
   @Column(name = "fact_value", nullable = false)
   private Double factValue;
 
-  /** The origin of the rows the value is read from (REQ-P4K-085). */
+  /**
+   * The origin of the rows the value is read from, or {@code null} while unattested (REQ-P4K-085).
+   */
+  @Nullable
   @Enumerated(EnumType.STRING)
-  @Column(name = "p4k_value_origin", nullable = false, length = 16)
+  @Column(name = "p4k_value_origin", length = 16)
   private P4kValueOrigin p4kValueOrigin;
 }

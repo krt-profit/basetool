@@ -48,7 +48,7 @@ class P4kItemTagReconciler extends P4kItemRowReconciler<GameItemTags, P4kItemTag
    */
   P4kItemTagReconciler(
       @NotNull GameItemTagsRepository tagsRepository, @NotNull EntityManager entityManager) {
-    super(tagsRepository, entityManager, DATASET);
+    super(GameItemTags.class, tagsRepository, entityManager, DATASET);
   }
 
   /**

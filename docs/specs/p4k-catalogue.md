@@ -179,6 +179,9 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   and is one `UNKNOWN_VALUE` row with the new value `unreadable`, in a preview too. An item's P4K
   attributes (type, subtype, size, grade, class, mass, manufacturer) and a resource group's parent
   keep the stored value as well and are reported.
+- **A kept value is no confirmed value.** Whatever keeps a stored value the catalogue does not
+  confirm — an unreadable cell, an unstated value, a dataset that is not complete or the mass guard
+  — it loses its attestation (REQ-P4K-085) until an APPLY confirms it again.
 - **A row nobody can place is no missing row.** A row whose key cell — the GUID or ordinal that
   names its record — holds no value belongs to a record the import cannot tell. Every kind and
   every table built from its dataset then counts as not fully readable (`partial`, REQ-P4K-006), so
@@ -358,6 +361,14 @@ states:
   the crafting globals.
 - **A column's origin holds only while the column holds the attested value.** A value UEX, the SC
   Wiki or an administrator stores later has none, until an APPLY leads the P4K value back.
+- **A value the current catalogue does not confirm has no origin.** An APPLY withdraws the origin of
+  every stat, fire mode, item fact, default mount, declared port and row of a value table
+  (REQ-P4K-012) it keeps without the catalogue stating it alike: its cell cannot be read or leaves
+  the value unstated, its dataset is not complete, the catalogue does not list its item, or the mass
+  guard holds its removal back. A list a correction completes (REQ-P4K-092) has none either. The
+  value stays in the Basetool, counts as `ENCRYPTED` and so leaves the public exchange until an
+  APPLY confirms it. A row of a dataset that is not complete keeps its origin while the catalogue
+  states the same values with the same origin.
 - **Blueprint stat base values** keep, per value, in `game_item_stat.p4k_value_origin` the
   strictest origin of the rows the value is read from: the item's own row of the dataset the
   value's stat field lives in, joined with the ammunition record its selections link for a
@@ -368,13 +379,12 @@ states:
   item merge that moves a P4K value onto the survivor moves its origin with it.
 - **A weapon's entries per fire mode and ammunition** (REQ-P4K-030) keep the strictest origin of
   every stat row the item owns or links in
-  `game_item_weapon_mode.p4k_value_origin`; only the P4K import writes them, so every entry has
-  one, and an item merge that moves the entries moves their origin with them.
+  `game_item_weapon_mode.p4k_value_origin`; a list has one origin or none, and an item merge that
+  moves the entries moves their origin with them.
 - **Item facts** (REQ-P4K-111) keep, per value, in `game_item_fact.p4k_value_origin` the
   strictest origin of the rows they are read from: the item's shield generator or quantum drive
-  rows, or its suit armour rows joined with the linked damage resistance macro's. Only the P4K
-  import writes them, so every fact has one, and an APPLY rewrites a changed origin of an
-  unchanged value.
+  rows, or its suit armour rows joined with the linked damage resistance macro's. An APPLY rewrites
+  a changed origin of an unchanged value.
 - **Loadout ports** keep in `ship_type_loadout_port.p4k_value_origin` the strictest origin of the
   cells the port stores (`name`, `minSize`, `maxSize`, `types`, `flags`, `mountFlags`, `portTags`,
   `requiredTags`, `displayNameKey`, `itemGuid`), its nested ports left out; its `visibility` keeps an
@@ -413,6 +423,10 @@ pledge facts built from them (REQ-P4K-087) have no origin to keep.
 - [x] An APPLY stores the origin of the weapon's stats on each fire-mode entry; a combat-base
   cell marked encrypted stores every entry of the weapon as `ENCRYPTED`.
 - [x] A name and a mass another writer stores have no origin; the next APPLY leads them back and
+  attests them again.
+- [x] A stat, a fire mode, a fact, a default mount, a declared port and a row of a value table lose
+  their origin when the catalogue cannot read or no longer states them and the run keeps them, and
+  those of an item a partial catalogue does not list as well; the next APPLY that states them
   attests them again.
 - [x] On the import fixture the Titan's identity, name, manufacturer, crew, size and insurance read
   `UNENCRYPTED`, its mass, hull health and vehicle kind `ENCRYPTED`, and its cargo, whose marker
@@ -460,8 +474,10 @@ pledge facts built from them (REQ-P4K-087) have no origin to keep.
 `LoadoutTreeDigestTest`, `P4kPlaceValueOriginReaderTest`, `P4kPlaceValueOriginImportTest`,
 `P4kLinkValueOriginReaderTest`, `P4kLinkValueOriginImportTest`, `P4kResourceGroupNamesTest`,
 `P4kResourceValueOriginReaderTest`, `P4kResourceValueOriginImportTest`,
-`P4kBlueprintValueOriginReaderTest`, `P4kBlueprintValueOriginImportTest` ·
-**Code:** `P4kValueOrigin`, `P4kValueOrigins`, `P4kSourced`, `P4kReducedCells`, `P4kReducedShips`,
+`P4kBlueprintValueOriginReaderTest`, `P4kBlueprintValueOriginImportTest`,
+`P4kItemValueGuardImportTest`, `P4kLoadoutValueImportTest`, `P4kItemPortImportTest`,
+`P4kDefaultMountImportTest`, `GameItemFactWriterTest` ·
+**Code:** `P4kItemAttestations`, `P4kItemListReconciler`, V554, `P4kValueOrigin`, `P4kValueOrigins`, `P4kSourced`, `P4kReducedCells`, `P4kReducedShips`,
 `P4kReducedLoadouts`, `P4kReducedStarmap`, `P4kReducedStorage`, `P4kReducedListings`,
 `P4kReducedResources`, `P4kReducedBlueprints`, `P4kItemReconciler`, `P4kManufacturerReconciler`,
 `GameItemStatWriter`, `GameItemWeaponModeWriter`, `P4kShipBaseData`, `P4kShipReconciler`,
@@ -825,13 +841,33 @@ sweep is skipped, and the report records it. Each override is an audit event
 - [x] 5 % exactly sweeps without the box.
 - [x] Rows an earlier sweep stamped do not count: 2 of 21 live rows hold the kind back, however many
   stamped rows it keeps.
-- [x] The same guard and the same box hold for each table of item values (REQ-P4K-119).
+- [x] The same guard and the same box hold for each table of item values below; a table whose rows
+  were kept is one `SWEEP_SKIPPED` row in the preview and in the APPLY's report.
+
+**Tables of item values.** What a run removes from a table of its own is guarded like a kind, per
+table with the share of that table's rows, and the result lists each table beside the kinds:
+
+| Table | Name in the report | Counted |
+| --- | --- | --- |
+| Blueprint stat base values (REQ-P4K-030) | `itemStats` | the P4K values |
+| Fire modes (REQ-P4K-030) | `weaponModes` | the entries; a weapon that would lose one keeps its whole list |
+| Item facts (REQ-P4K-111) | `itemFacts` | the facts but the vehicle armour's |
+| Vehicle armour facts (REQ-P4K-111) | `vehicleArmor` | the facts of that group |
+| Default mounts (REQ-P4K-084) | `defaultMounts` | the rows per item and vehicle |
+| Declared ports (REQ-P4K-112) | `itemPorts` | the ports |
+| Values of REQ-P4K-100, 102, 105 and 119 | their completeness key | one row per item |
+
+A value, entry or row that a correction removes is neither counted nor held back (REQ-P4K-092). A
+table the guard holds still takes changed and new values, and the rows it keeps lose their
+attestation (REQ-P4K-085).
 
 The box is the APPLY parameter `overrideMassGuard`, stored on the job (`override_mass_guard`); the
 audit event's subject is the run, its details `kind`, for a table also `dataset`, `count` and
 `sharePercent`.
 
-**Enforced by:** `P4kImportServiceSweepTest`, `P4kImportReportControllerMvcTest` · **ADR:**
+**Enforced by:** `P4kImportServiceSweepTest`, `P4kImportReportControllerMvcTest`,
+`P4kTableSweepTest`, `P4kItemValueGuardImportTest`, `P4kDefaultMountImportTest`,
+`P4kItemPortImportTest`, `P4kLoadoutValueImportTest` · **ADR:**
 [ADR-0336](../adr/0336-a-complete-p4k-kind-sweeps-vanished-rows-behind-a-mass-guard-and-every-run-keeps-a-change-report.md) · **Issues:** #2888, #2901
 
 ### REQ-P4K-013 — a row the P4K stamped leaves every picker and keeps its references
@@ -2196,7 +2232,8 @@ column (`P4K`, `SCWIKI`):
 
 - the import writes the base value from `stats` for every item the catalogue covers
   (`P4kItemStatReconciler`), replacing an SC Wiki value; a P4K value an item no longer carries is
-  removed while the catalogue's `items` are `complete`, unless the catalogue leaves it unstated;
+  removed while the catalogue's `items` are `complete`, unless the catalogue leaves it unstated or
+  the mass guard holds it (REQ-P4K-012);
 - a property is unstated when the reduced catalogue names the gap of its source in the item's
   stats and holds no value for it: a weapon that may fire ammunition the catalogue does not link
   leaves `GPP_Weapon_Damage` unstated, and an attachable modifier with an authored effect that may
@@ -2248,7 +2285,8 @@ column (`P4K`, `SCWIKI`):
   is absent or not positive is unstated, and a weapon whose modes state tool values only lists
   them. A tractor beam's values stay the item's stats. A charged mode without a charge, a multiplier or a linked shot, and a mode of another
   model, list one entry without values; a weapon none of whose modes states a value lists none. A weapon whose ammunition is unstated keeps its stored
-  entries, and a list the weapon no longer carries is removed while `items` are `complete`.
+  entries, and entries the weapon no longer carries are removed while `items` are `complete` and the
+  mass guard (REQ-P4K-012) allows it.
   `GPP_Weapon_Damage` and `GPP_Weapon_FireRate` stay the single value beside it, the one the SC Wiki
   is compared with; a duplicate merge moves the retired item's entries to a survivor without any
   and archives both lists. The recipe response carries the list as `weaponModes`;
@@ -3838,8 +3876,9 @@ An APPLY writes only while the counts cover every vehicle loadout: the reduced c
 `loadouts` complete with the selection `shipAndVehicleRoots` (completeness key `defaultMounts`). It
 then replaces the rows of every listed item whose mounts changed, an item whose cell holds no value
 losing its rows and one whose cell cannot be read keeping them (REQ-P4K-003), and a complete item
-kind also removes the rows of items it no longer lists. A
-partial survey and a preview keep the stored rows.
+kind also removes the rows of items it no longer lists; removing more than the mass guard allows
+needs the admin's box (REQ-P4K-012). A partial survey and a preview keep the stored rows, so a
+correction of a mount waits for a complete survey.
 An item merge moves the rows onto the survivor; a vehicle the survivor already has mounts on keeps
 the survivor's row. A count field p4kx 0.5.1 does not define that counts a mount is an
 `UNKNOWN_VALUE` row of the item (field `defaultMountEditability`, REQ-P4K-003), in a preview too.
@@ -4252,7 +4291,10 @@ A correction always reaches the store. A stat it corrects is stored even while t
 holds a cell the catalogue cannot read, the corrected one included (REQ-P4K-003). Of the lists the
 import keeps as they are stored because it cannot read them — a weapon's fire modes, an item's
 default mounts and its declared ports — a correction of an entry changes that entry of the stored
-list, or adds or removes it, and a correction of the whole list replaces it.
+list, or adds or removes it, and a correction of the whole list replaces it. Such a list has no
+attestation (REQ-P4K-085). Default mounts, declared ports and the value tables are written only while
+their dataset is complete, so a correction of them waits for such a catalogue. What a correction
+removes goes whatever the mass guard says (REQ-P4K-012).
 
 Each replaced value is a `CORRECTED` row of the run's change report with the field path and index,
 the raw and the corrected value; a game text's row carries neither value. A preview applies and
@@ -5034,7 +5076,8 @@ stat's.
 - **Writes.** An APPLY writes the facts of every item the run matched or created, beside its stat
   base values: a changed value is updated, an unchanged one takes a changed origin, and while the
   catalogue's items are complete a stored fact the item no longer carries is removed unless it is
-  unstated; a vehicle armour fact only while `vehicleArmor` is complete as well. A partial
+  unstated or the mass guard holds it (REQ-P4K-012); a vehicle armour fact only while
+  `vehicleArmor` is complete as well. A partial
   catalogue and a preview keep the stored rows. An item merge moves each fact
   the survivor lacks onto it, and the redirect archive keeps both items' facts.
 - **Read.** The exchange catalogue's items carry the facts in their `stats` beside the stat base
@@ -5064,7 +5107,7 @@ stat's.
   (REQ-LCALC-001; specified, not implemented).
 
 **Enforced by:** `P4kReducedItemFactsTest`, `GameItemFactTest`, `GameItemFactWriterTest`,
-`P4kItemStatReconcilerFactGroupsTest`, `P4kReducedLiveCatalogueTest`,
+`P4kItemValueGuardImportTest`, `P4kReducedLiveCatalogueTest`,
 `ItemReconciliationIntegrationTest`, `CatalogueItemReaderServiceTest`,
 `CatalogueStatBusinessGaugesTest`, `P4kEnumCheckConstraintTest` · **Code:** `GameItemFact`,
 `P4kReducedItemFacts`, `P4kReducedFlowFacts`, `P4kItemFacts`, `GameItemFactWriter`,
@@ -5098,8 +5141,9 @@ their leading `$`, the port's tags and its required tags as the catalogue spells
 - **Writes.** An APPLY writes only while the catalogue lists every item's port containers
   (completeness key `itemPorts`, the dataset with selection `all`): it replaces the ports of a
   listed item whose ports or origins changed, removes those of a listed item without a container,
-  and, while the item kind is complete, those of items it no longer lists. A partial dataset and a
-  preview write nothing. An item merge moves the ports onto a survivor that has none.
+  and, while the item kind is complete, those of items it no longer lists; removing more than the
+  mass guard allows needs the admin's box (REQ-P4K-012). A partial dataset and a preview store
+  nothing. An item merge moves the ports onto a survivor that has none.
 - **Read.** The display names are game texts (REQ-P4K-033) and never leave the Basetool's own
   pages; the catalogue exchange's `items` domain delivers the ports without them (REQ-CATX-013).
 - **Attachment constraints.** `configurations.itemAttachmentConstraints` repeats for items the

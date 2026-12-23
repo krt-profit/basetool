@@ -146,7 +146,8 @@ class P4kItemPortImportTest {
   }
 
   @Test
-  void aSecondApply_replacesChangedPorts_andAnItemWithoutRowsLosesThem() throws IOException {
+  void aSecondApply_replacesChangedPorts_andAnItemWithoutRowsLosesThemPastTheGuard()
+      throws IOException {
     runs.apply(P4kTestCatalogues.bytes(withPorts()), true);
     ObjectNode changed = withPortsTable();
     ObjectNode row = addRow(changed, LASER, LASER_RECORD);
@@ -158,6 +159,13 @@ class P4kItemPortImportTest {
     assertThat(stored(LASER)).extracting(GameItemPort::getMaxSize).containsExactly(3, 4);
 
     runs.apply(P4kTestCatalogues.bytes(withPortsTable()), true);
+
+    assertThat(stored(LASER))
+        .hasSize(2)
+        .extracting(GameItemPort::getP4kValueOrigin)
+        .containsOnlyNulls();
+
+    runs.apply(P4kTestCatalogues.bytes(withPortsTable()), true, true);
 
     assertThat(stored(LASER)).isEmpty();
   }
@@ -183,7 +191,9 @@ class P4kItemPortImportTest {
             P4kImportChange::getNewValue)
         .containsExactly(
             tuple(P4kKind.ITEM, P4kChangeType.UNKNOWN_VALUE, "VNCL_LaserCannon_S1", "minSize"));
-    assertThat(stored(LASER)).extracting(GameItemPort::getMinSize).containsExactly(1, 2);
+    assertThat(stored(LASER))
+        .extracting(GameItemPort::getMinSize, GameItemPort::getP4kValueOrigin)
+        .containsExactly(tuple(1, null), tuple(2, null));
   }
 
   @Test
@@ -211,14 +221,26 @@ class P4kItemPortImportTest {
   }
 
   @Test
-  void aPartialSelection_keepsTheStoredPorts() throws IOException {
+  void aPartialSelection_keepsTheStoredPorts_andOnlyThoseItStatesAttested() throws IOException {
     runs.apply(P4kTestCatalogues.bytes(withPorts()), true);
     ObjectNode partial = withPortsTable();
     P4kReducedRecords.partial(partial, PORTS);
+    ObjectNode stating = withPorts();
+    P4kReducedRecords.partial(stating, PORTS);
+
+    runs.apply(P4kTestCatalogues.bytes(stating), true);
+
+    assertThat(stored(LASER))
+        .hasSize(2)
+        .extracting(GameItemPort::getP4kValueOrigin)
+        .doesNotContainNull();
 
     runs.apply(P4kTestCatalogues.bytes(partial), true);
 
-    assertThat(stored(LASER)).hasSize(2);
+    assertThat(stored(LASER))
+        .hasSize(2)
+        .extracting(GameItemPort::getP4kValueOrigin)
+        .containsOnlyNulls();
   }
 
   @Test
@@ -226,7 +248,7 @@ class P4kItemPortImportTest {
     GameItem unlisted = item("Krt Unlisted Turret");
     portRepository.save(port(unlisted.getId(), 0));
 
-    runs.apply(P4kTestCatalogues.bytes(withPorts()), true);
+    runs.apply(P4kTestCatalogues.bytes(withPorts()), true, true);
 
     assertThat(storedById(unlisted.getId())).isEmpty();
     assertThat(stored(LASER)).hasSize(2);

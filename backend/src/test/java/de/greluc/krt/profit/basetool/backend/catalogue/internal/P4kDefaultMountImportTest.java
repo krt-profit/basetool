@@ -125,10 +125,42 @@ class P4kDefaultMountImportTest {
             P4kDefaultMounts.FIELD,
             json("{'state':'absent','value':null,'containsEncryptedSource':false}"));
 
-    runs.apply(P4kTestCatalogues.bytes(root), true);
+    runs.apply(P4kTestCatalogues.bytes(root), true, true);
 
     assertThat(stored(LASER)).containsOnly(entry(RELIANT, List.of(1, 0)));
     assertThat(stored(SALVAGE_HEAD)).isEmpty();
+  }
+
+  @Test
+  void mountsPastTheMassGuard_stay_withoutAttestation_besideTheChangedOnes() {
+    runs.apply(P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE), true);
+    Map<UUID, List<Integer>> expected = new HashMap<>(stored(LASER));
+    expected.put(RELIANT, List.of(7, 0));
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    mounts(root, LASER, "{'byVehicle':[" + vehicle(RELIANT, "'editable':7") + "]}");
+    byte[] catalogue = P4kTestCatalogues.bytes(root);
+
+    List<String> preview = skipped(runs.previewWithReport(catalogue).changes());
+    UUID runId = runs.apply(catalogue, true).runId();
+
+    assertThat(stored(LASER)).isEqualTo(expected);
+    UUID laser = gameItemRepository.findByP4kUuid(LASER).orElseThrow().getId();
+    assertThat(mountRepository.findAllMounts())
+        .filteredOn(row -> laser.equals(row.getGameItemId()))
+        .filteredOn(row -> !RELIANT.equals(row.getVehicleGuid()))
+        .isNotEmpty()
+        .allMatch(row -> row.getP4kValueOrigin() == null);
+    assertThat(preview).containsExactly("SKIPPED_MASS_GUARD");
+    assertThat(skipped(P4kImportRuns.report(changeRepository, runId))).isEqualTo(preview);
+  }
+
+  @NotNull
+  private static List<String> skipped(@NotNull List<P4kImportChange> changes) {
+    return changes.stream()
+        .filter(change -> change.getChangeType() == P4kChangeType.SWEEP_SKIPPED)
+        .filter(change -> P4kCatalogue.DEFAULT_MOUNTS.equals(change.getClassName()))
+        .map(P4kImportChange::getFieldName)
+        .toList();
   }
 
   @Test
@@ -204,7 +236,7 @@ class P4kDefaultMountImportTest {
     GameItem unlisted = item("Krt Unlisted Turret");
     mountRepository.save(new GameItemDefaultMount(unlisted.getId(), HORNET, 1, 0, null));
 
-    runs.apply(P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE), true);
+    runs.apply(P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE), true, true);
 
     assertThat(storedById(unlisted.getId())).isEmpty();
     assertThat(stored(LASER)).isNotEmpty();
@@ -249,7 +281,7 @@ class P4kDefaultMountImportTest {
     assertThat(preview.items().unknownValues()).isEqualTo(baseline + 1);
     assertThat(stored(LASER)).isEqualTo(laser);
 
-    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), true).runId();
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), true, true).runId();
 
     assertThat(P4kImportRuns.report(changeRepository, runId))
         .filteredOn(change -> P4kDefaultMounts.FIELD.equals(change.getFieldName()))

@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,26 +53,21 @@ public class GameItemWeaponModeWriter {
   private final GameItemWeaponModeRepository repository;
 
   /**
-   * Writes the catalogue's entries of a weapon with their origin, inside the caller's transaction.
-   * An empty list removes the stored entries only when {@code removeMissing} holds.
+   * Writes the entries of a weapon with their origin, inside the caller's transaction.
    *
    * @param item the persisted game item
    * @param modes the catalogue's entries in list order
-   * @param origin the origin of the item's stats, which every entry takes (REQ-P4K-085)
+   * @param origin the origin of the item's stats, which every entry takes, or {@code null} for a
+   *     list the catalogue does not confirm (REQ-P4K-085)
    * @param stored the item's stored entries, read by the caller
-   * @param removeMissing whether the catalogue's items are complete, so a missing list is a fact
    * @return {@code true} when a row changed
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public boolean write(
       @NotNull GameItem item,
       @NotNull List<P4kItemStats.FireMode> modes,
-      @NotNull P4kValueOrigin origin,
-      @NotNull List<GameItemWeaponMode> stored,
-      boolean removeMissing) {
-    if (modes.isEmpty() && !removeMissing) {
-      return false;
-    }
+      @Nullable P4kValueOrigin origin,
+      @NotNull List<GameItemWeaponMode> stored) {
     List<GameItemWeaponMode> current =
         stored.stream().sorted(Comparator.comparingInt(GameItemWeaponMode::getPosition)).toList();
     boolean changed = false;
@@ -139,14 +135,14 @@ public class GameItemWeaponModeWriter {
    * @param row the entry
    * @param position the entry's place in the list
    * @param mode the catalogue's values
-   * @param origin the origin of the values
+   * @param origin the origin of the values, or {@code null} for unattested ones
    * @return {@code true} when a field changed
    */
   private static boolean update(
       @NotNull GameItemWeaponMode row,
       int position,
       @NotNull P4kItemStats.FireMode mode,
-      @NotNull P4kValueOrigin origin) {
+      @Nullable P4kValueOrigin origin) {
     P4kItemStats.Beam beam = Objects.requireNonNullElse(mode.beam(), NO_BEAM);
     P4kItemStats.Tool tool = Objects.requireNonNullElse(mode.tool(), NO_TOOL);
     boolean same =

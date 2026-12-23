@@ -69,11 +69,13 @@ final class P4kItemStatExtractor {
    * @param values property to base value
    * @param origins property to the origin of its value
    * @param unstated the properties whose stored value stays
+   * @param cleared the properties without a value because a correction removes it
    */
   record Reading(
       @NotNull Map<BlueprintStatProperty, Double> values,
       @NotNull Map<BlueprintStatProperty, P4kValueOrigin> origins,
-      @NotNull Set<BlueprintStatProperty> unstated) {}
+      @NotNull Set<BlueprintStatProperty> unstated,
+      @NotNull Set<BlueprintStatProperty> cleared) {}
 
   /**
    * Reads the base values of an item. A property a correction reaches is stated by it, whatever the
@@ -85,22 +87,30 @@ final class P4kItemStatExtractor {
    */
   @NotNull
   static Reading read(@Nullable P4kItemStats stats, @NotNull P4kRecordCorrections corrections) {
-    Reading reading = new Reading(extract(stats), origins(stats), unstated(stats));
+    Reading reading =
+        new Reading(
+            extract(stats),
+            origins(stats),
+            unstated(stats),
+            EnumSet.noneOf(BlueprintStatProperty.class));
     if (stats == null) {
       return reading;
     }
-    for (BlueprintStatProperty property : List.copyOf(reading.unstated())) {
+    for (BlueprintStatProperty property : BlueprintStatProperty.values()) {
       Set<String> places = P4kItemStatPlaces.of(property);
-      if (places.stream().noneMatch(corrections::reach)) {
+      if (reading.values().containsKey(property) || places.stream().noneMatch(corrections::reach)) {
         continue;
       }
       Double value = valueOf(property, stats);
-      if (value != null || places.stream().anyMatch(corrections::clear)) {
-        reading.unstated().remove(property);
+      if (value == null && places.stream().noneMatch(corrections::clear)) {
+        continue;
       }
+      reading.unstated().remove(property);
       if (BlueprintStatValues.isStored(value)) {
         reading.values().put(property, value);
         reading.origins().put(property, originOf(property, stats));
+      } else {
+        reading.cleared().add(property);
       }
     }
     return reading;
@@ -237,33 +247,34 @@ final class P4kItemStatExtractor {
               .filter(Objects::nonNull)
               .findFirst()
               .orElse(null);
-      case SHIELD_MAX_HEALTH -> read(stats.shield(), P4kItemStats.Shield::maxHealth);
-      case POWER_GENERATION -> read(stats.powerPlant(), P4kItemStats.PowerPlant::powerOutput);
-      case COOLANT_GENERATION -> read(stats.cooler(), P4kItemStats.Cooler::coolingRate);
-      case QUANTUM_SPEED -> read(stats.quantumDrive(), P4kItemStats.QuantumDrive::driveSpeed);
+      case SHIELD_MAX_HEALTH -> field(stats.shield(), P4kItemStats.Shield::maxHealth);
+      case POWER_GENERATION -> field(stats.powerPlant(), P4kItemStats.PowerPlant::powerOutput);
+      case COOLANT_GENERATION -> field(stats.cooler(), P4kItemStats.Cooler::coolingRate);
+      case QUANTUM_SPEED -> field(stats.quantumDrive(), P4kItemStats.QuantumDrive::driveSpeed);
       case QUANTUM_FUEL_REQUIREMENT ->
-          read(stats.quantumDrive(), P4kItemStats.QuantumDrive::fuelRequirement);
+          field(stats.quantumDrive(), P4kItemStats.QuantumDrive::fuelRequirement);
       case RADAR_MIN_AIM_ASSIST_DISTANCE ->
-          read(stats.radar(), P4kItemStats.Radar::aimAssistDistanceMin);
+          field(stats.radar(), P4kItemStats.Radar::aimAssistDistanceMin);
       case RADAR_MAX_AIM_ASSIST_DISTANCE ->
-          read(stats.radar(), P4kItemStats.Radar::aimAssistDistanceMax);
-      case TRACTOR_FORCE -> read(stats.tractorBeam(), P4kItemStats.TractorBeam::maxForce);
-      case TRACTOR_MAX_DISTANCE -> read(stats.tractorBeam(), P4kItemStats.TractorBeam::maxDistance);
+          field(stats.radar(), P4kItemStats.Radar::aimAssistDistanceMax);
+      case TRACTOR_FORCE -> field(stats.tractorBeam(), P4kItemStats.TractorBeam::maxForce);
+      case TRACTOR_MAX_DISTANCE ->
+          field(stats.tractorBeam(), P4kItemStats.TractorBeam::maxDistance);
       case TRACTOR_FULL_STRENGTH_DISTANCE ->
-          read(stats.tractorBeam(), P4kItemStats.TractorBeam::fullStrengthDistance);
-      case TRACTOR_MAX_VOLUME -> read(stats.tractorBeam(), P4kItemStats.TractorBeam::maxVolume);
+          field(stats.tractorBeam(), P4kItemStats.TractorBeam::fullStrengthDistance);
+      case TRACTOR_MAX_VOLUME -> field(stats.tractorBeam(), P4kItemStats.TractorBeam::maxVolume);
       case HULL_SCRAPING_RADIUS -> salvage(stats, P4kItemStats.Salvage::radiusMultiplier);
       case HULL_SCRAPING_SPEED -> salvage(stats, P4kItemStats.Salvage::salvageSpeedMultiplier);
       case HULL_SCRAPING_EFFICIENCY -> salvage(stats, P4kItemStats.Salvage::extractionEfficiency);
       case ARMOR_DAMAGE_MITIGATION -> BlueprintStatValues.mitigation(physicalMultiplier(stats));
       case ARMOR_TEMPERATURE_MIN ->
-          read(stats.clothing(), P4kItemStats.Clothing::temperatureResistanceMin);
+          field(stats.clothing(), P4kItemStats.Clothing::temperatureResistanceMin);
       case ARMOR_TEMPERATURE_MAX ->
-          read(stats.clothing(), P4kItemStats.Clothing::temperatureResistanceMax);
+          field(stats.clothing(), P4kItemStats.Clothing::temperatureResistanceMax);
       case ARMOR_RADIATION_CAPACITY ->
-          read(stats.clothing(), P4kItemStats.Clothing::radiationCapacity);
+          field(stats.clothing(), P4kItemStats.Clothing::radiationCapacity);
       case ARMOR_RADIATION_DISSIPATION ->
-          read(stats.clothing(), P4kItemStats.Clothing::radiationDissipationRate);
+          field(stats.clothing(), P4kItemStats.Clothing::radiationDissipationRate);
     };
   }
 
@@ -381,18 +392,18 @@ final class P4kItemStatExtractor {
     if (armor == null || armor.damageResistance() == null) {
       return null;
     }
-    return read(armor.damageResistance().physical(), P4kItemStats.Resistance::multiplier);
+    return field(armor.damageResistance().physical(), P4kItemStats.Resistance::multiplier);
   }
 
   @Nullable
   private static Double salvage(
       @NotNull P4kItemStats stats, @NotNull Function<P4kItemStats.Salvage, Double> field) {
     P4kItemStats.WeaponModifier modifier = stats.weaponModifier();
-    return modifier == null ? null : read(modifier.salvage(), field);
+    return modifier == null ? null : field(modifier.salvage(), field);
   }
 
   @Nullable
-  private static <B> Double read(@Nullable B block, @NotNull Function<B, Double> field) {
-    return block == null ? null : field.apply(block);
+  private static <B> Double field(@Nullable B block, @NotNull Function<B, Double> getter) {
+    return block == null ? null : getter.apply(block);
   }
 }

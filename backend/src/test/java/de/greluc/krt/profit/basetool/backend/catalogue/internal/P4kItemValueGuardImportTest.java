@@ -1,0 +1,297 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditDomain;
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventDto;
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFactGroup;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStat;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import jakarta.persistence.EntityManager;
+import java.util.List;
+import java.util.UUID;
+import org.assertj.core.groups.Tuple;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * The stats, fire modes and facts of an item share the mass guard of the value tables, in a preview
+ * like in an APPLY (REQ-P4K-012), and what stays without the export's confirmation loses its
+ * attestation (REQ-P4K-085).
+ */
+@SpringBootTest
+@Transactional
+class P4kItemValueGuardImportTest {
+
+  /** The fixture's SMG with two fire modes. */
+  private static final UUID SMG = UUID.fromString("00335844-8889-4c40-b4c5-e4d8496838cf");
+
+  private static final String DURABILITY = "configurations.durability";
+  private static final String SHIELD_GENERATORS = "configurations.shieldGenerators";
+  private static final String COMBAT_BASES = "projections.weaponCombatBases";
+  private static final String OWNER = "ownerGuid";
+  private static final String HELD = P4kSweepOutcome.SKIPPED_MASS_GUARD.name();
+
+  @Autowired private P4kImportService service;
+  @Autowired private P4kImportJobRepository jobRepository;
+  @Autowired private P4kImportChangeRepository changeRepository;
+  @Autowired private GameItemRepository gameItemRepository;
+  @Autowired private GameItemStatRepository statRepository;
+  @Autowired private GameItemWeaponModeRepository modeRepository;
+  @Autowired private GameItemFactValueRepository factRepository;
+  @Autowired private AuditService auditService;
+  @Autowired private EntityManager entityManager;
+
+  private P4kImportRuns runs;
+
+  @BeforeEach
+  void setUp() {
+    runs = new P4kImportRuns(service, jobRepository);
+  }
+
+  @Test
+  void aStatPastTheMassGuard_stays_isReported_andLosesItsAttestation() {
+    GameItem shield = item(P4kTestCatalogues.SHIELD, "AllStop");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    assertThat(origin(shield, BlueprintStatProperty.HEALTH_MAX_HEALTH)).isNotNull();
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.remove(root, DURABILITY, OWNER, P4kTestCatalogues.SHIELD.toString());
+
+    assertHeld(root, "itemStats", "1");
+
+    assertThat(stat(shield, BlueprintStatProperty.HEALTH_MAX_HEALTH).getBaseValue())
+        .isEqualTo(210.0);
+    assertThat(origin(shield, BlueprintStatProperty.HEALTH_MAX_HEALTH)).isNull();
+    assertThat(origin(shield, BlueprintStatProperty.SHIELD_MAX_HEALTH)).isNotNull();
+  }
+
+  @Test
+  void theOverride_removesTheStat_andIsAudited() {
+    GameItem shield = item(P4kTestCatalogues.SHIELD, "AllStop");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.remove(root, DURABILITY, OWNER, P4kTestCatalogues.SHIELD.toString());
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), false, true).runId();
+
+    assertThat(stats(shield))
+        .extracting(GameItemStat::getProperty)
+        .doesNotContain(BlueprintStatProperty.HEALTH_MAX_HEALTH);
+    assertThat(overrides(runId))
+        .singleElement()
+        .asString()
+        .startsWith("kind=ITEM dataset=itemStats count=1 ");
+  }
+
+  @Test
+  void fireModesPastTheMassGuard_stay_areReported_andLoseTheirAttestation() {
+    GameItem smg = item(SMG, "Karna SMG");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    ObjectNode root = P4kTestCatalogues.tree();
+    for (JsonNode row : P4kReducedRecords.rows(root, COMBAT_BASES)) {
+      ((ObjectNode) row).put(OWNER, UUID.randomUUID().toString());
+    }
+
+    assertHeld(root, "weaponModes", "2");
+
+    assertThat(modeRepository.findByGameItemIdOrderByPosition(smg.getId()))
+        .hasSize(2)
+        .extracting(GameItemWeaponMode::getP4kValueOrigin)
+        .containsOnlyNulls();
+  }
+
+  @Test
+  void factsPastTheMassGuard_stay_areReported_andLoseTheirAttestation() {
+    GameItem shield = item(P4kTestCatalogues.SHIELD, "AllStop");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    List<GameItemFact> before = shieldFacts(shield);
+    assertThat(before).isNotEmpty();
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.remove(root, SHIELD_GENERATORS, OWNER, P4kTestCatalogues.SHIELD.toString());
+
+    assertHeld(root, "itemFacts", String.valueOf(before.size()));
+
+    assertThat(shieldFacts(shield)).containsExactlyInAnyOrderElementsOf(before);
+    assertThat(facts(shield))
+        .filteredOn(fact -> before.contains(fact.getFact()))
+        .extracting(GameItemFactValue::getP4kValueOrigin)
+        .containsOnlyNulls();
+  }
+
+  @Test
+  void aStatTheExportCannotRead_losesItsAttestation_untilAnExportConfirmsIt() {
+    GameItem shield = item(P4kTestCatalogues.SHIELD, "AllStop");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    final P4kValueOrigin attested = origin(shield, BlueprintStatProperty.HEALTH_MAX_HEALTH);
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.row(root, DURABILITY, OWNER, P4kTestCatalogues.SHIELD.toString())
+        .set("health", P4kCells.withState("unreadable"));
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(stat(shield, BlueprintStatProperty.HEALTH_MAX_HEALTH).getBaseValue())
+        .isEqualTo(210.0);
+    assertThat(origin(shield, BlueprintStatProperty.HEALTH_MAX_HEALTH)).isNull();
+
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+
+    assertThat(origin(shield, BlueprintStatProperty.HEALTH_MAX_HEALTH)).isEqualTo(attested);
+  }
+
+  @Test
+  void anItemTheExportDoesNotList_keepsItsStatsModesAndFacts_withoutAttestation() {
+    GameItem shield = item(P4kTestCatalogues.SHIELD, "AllStop");
+    GameItem smg = item(SMG, "Karna SMG");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.unlistItem(root, P4kTestCatalogues.SHIELD);
+    P4kReducedRecords.unlistItem(root, SMG);
+    P4kReducedRecords.partial(root, P4kReducedRecords.ITEMS);
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(stats(shield))
+        .isNotEmpty()
+        .extracting(GameItemStat::getP4kValueOrigin)
+        .containsOnlyNulls();
+    assertThat(facts(shield))
+        .isNotEmpty()
+        .extracting(GameItemFactValue::getP4kValueOrigin)
+        .containsOnlyNulls();
+    assertThat(modeRepository.findByGameItemIdOrderByPosition(smg.getId()))
+        .hasSize(2)
+        .extracting(GameItemWeaponMode::getP4kValueOrigin)
+        .containsOnlyNulls();
+  }
+
+  /**
+   * Previews and applies a catalogue and checks that both report the rows the guard keeps.
+   *
+   * @param root the catalogue tree
+   * @param table the table's name in the report
+   * @param toRemove the rows the guard keeps
+   */
+  private void assertHeld(
+      @NotNull ObjectNode root, @NotNull String table, @NotNull String toRemove) {
+    byte[] catalogue = P4kTestCatalogues.bytes(root);
+
+    List<Tuple> preview = skipped(runs.previewWithReport(catalogue).changes(), table);
+    UUID runId = runs.apply(catalogue, false).runId();
+    entityManager.flush();
+    entityManager.clear();
+
+    assertThat(preview).containsExactly(tuple(HELD, toRemove));
+    assertThat(skipped(P4kImportRuns.report(changeRepository, runId), table)).isEqualTo(preview);
+  }
+
+  @NotNull
+  private static List<Tuple> skipped(
+      @NotNull List<P4kImportChange> changes, @NotNull String table) {
+    return changes.stream()
+        .filter(change -> change.getChangeType() == P4kChangeType.SWEEP_SKIPPED)
+        .filter(change -> change.getKind() == P4kKind.ITEM && table.equals(change.getClassName()))
+        .map(change -> tuple(change.getFieldName(), change.getNewValue()))
+        .toList();
+  }
+
+  @NotNull
+  private List<String> overrides(@NotNull UUID runId) {
+    return auditService
+        .getEvents(
+            AuditDomain.CATALOGUE,
+            null,
+            null,
+            null,
+            CatalogueAuditEventType.CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN,
+            null,
+            PageRequest.of(0, 50))
+        .getContent()
+        .stream()
+        .filter(event -> runId.equals(event.subjectId()))
+        .map(AuditEventDto::details)
+        .toList();
+  }
+
+  @NotNull
+  private List<GameItemStat> stats(@NotNull GameItem item) {
+    entityManager.flush();
+    entityManager.clear();
+    return statRepository.findByGameItemId(item.getId());
+  }
+
+  @NotNull
+  private GameItemStat stat(@NotNull GameItem item, @NotNull BlueprintStatProperty property) {
+    return stats(item).stream()
+        .filter(stat -> stat.getProperty() == property)
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private P4kValueOrigin origin(@NotNull GameItem item, @NotNull BlueprintStatProperty property) {
+    return stat(item, property).getP4kValueOrigin();
+  }
+
+  @NotNull
+  private List<GameItemFactValue> facts(@NotNull GameItem item) {
+    entityManager.flush();
+    entityManager.clear();
+    return factRepository.findByGameItemIdIn(List.of(item.getId()));
+  }
+
+  @NotNull
+  private List<GameItemFact> shieldFacts(@NotNull GameItem item) {
+    return facts(item).stream()
+        .map(GameItemFactValue::getFact)
+        .filter(fact -> fact.getGroup() == GameItemFactGroup.SHIELD)
+        .toList();
+  }
+
+  @NotNull
+  private GameItem item(@NotNull UUID guid, @NotNull String name) {
+    GameItem item = new GameItem();
+    item.setName(name);
+    item.setP4kUuid(guid);
+    item.setSourceSystems(GameItemSourceSystem.BOTH);
+    return gameItemRepository.save(item);
+  }
+}

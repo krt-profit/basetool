@@ -269,7 +269,10 @@ class CatalogueItemReaderService implements CatalogueItemReader {
   @NotNull
   private static CatalogueItemStatValue factValue(@NotNull StoredItemFact fact) {
     return new CatalogueItemStatValue(
-        fact.fact().name(), fact.value(), GameItemStatSource.P4K.name(), fact.p4kValueOrigin());
+        fact.fact().name(),
+        fact.value(),
+        GameItemStatSource.P4K.name(),
+        orEncrypted(fact.p4kValueOrigin()));
   }
 
   /**

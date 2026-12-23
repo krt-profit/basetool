@@ -48,7 +48,8 @@ public class GameItemFactWriter {
    * Writes the facts of an item, each with its own origin, inside the caller's transaction: a value
    * replaces the stored one, an unchanged value takes a changed origin without counting as a
    * change, and a stored fact the catalogue no longer carries is removed when its group is complete
-   * and the catalogue does not leave it unstated.
+   * and the catalogue does not leave it unstated; any other one stays and loses its origin
+   * (REQ-P4K-085).
    *
    * @param item the persisted game item
    * @param facts the catalogue's facts of the item, or {@code null} when it states none
@@ -74,6 +75,8 @@ public class GameItemFactWriter {
         if (complete.contains(fact.getGroup()) && !unstated.contains(fact)) {
           repository.delete(row);
           changed = true;
+        } else {
+          row.setP4kValueOrigin(null);
         }
         continue;
       }
