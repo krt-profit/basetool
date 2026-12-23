@@ -33,6 +33,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -41,7 +42,8 @@ import org.jetbrains.annotations.Nullable;
  * (REQ-LCALC-003).
  *
  * <p>A mode with several entries, such as one per ammunition, has no value of its own, since
- * alternatives are never added up (REQ-LCALC-004).
+ * alternatives are never added up (REQ-LCALC-004). The steps of a sequence that differ in nothing
+ * but their rate share one damage per discharge.
  */
 final class WeaponValues {
 
@@ -63,26 +65,49 @@ final class WeaponValues {
     }
     GameItemWeaponMode first = modes.getFirst();
     int count = (int) modes.stream().mapToInt(GameItemWeaponMode::getModeIndex).distinct().count();
-    boolean single =
-        modes.stream().filter(mode -> mode.getModeIndex() == first.getModeIndex()).count() == 1;
-    return single
-        ? ofEntry(weapon, first, count)
+    List<GameItemWeaponMode> others =
+        modes.stream().skip(1).filter(mode -> mode.getModeIndex() == first.getModeIndex()).toList();
+    if (others.isEmpty()) {
+      return ofEntry(weapon, first, first.getFireRate(), count);
+    }
+    return others.stream().allMatch(other -> differsOnlyInRate(first, other))
+        ? ofEntry(weapon, first, null, count)
         : LoadoutWeaponDto.unknown(weapon.named(), first.getModeKind(), count);
   }
 
   /**
-   * Computes a weapon from the only entry of its first fire mode.
+   * Tells whether two entries are steps of one sequence with the same shot.
+   *
+   * @param first an entry
+   * @param other another entry of the same fire mode
+   * @return whether the entries agree in everything except their rate
+   */
+  private static boolean differsOnlyInRate(
+      @NotNull GameItemWeaponMode first, @NotNull GameItemWeaponMode other) {
+    return first.getModeKind() == WeaponFireModeKind.SEQUENCE
+        && first.getAmmunitionRole() == other.getAmmunitionRole()
+        && Objects.equals(first.getPellets(), other.getPellets())
+        && Objects.equals(first.getFlightDistance(), other.getFlightDistance())
+        && Objects.equals(first.getDetails(), other.getDetails());
+  }
+
+  /**
+   * Computes a weapon from the entry that stands for its first fire mode.
    *
    * @param weapon the weapon
    * @param entry the entry
+   * @param storedRate the stored discharges per minute, or {@code null} when no rate holds
    * @param modes how many fire modes the weapon has
    * @return its values
    */
   private static @NotNull LoadoutWeaponDto ofEntry(
-      @NotNull CountedPart weapon, @NotNull GameItemWeaponMode entry, int modes) {
+      @NotNull CountedPart weapon,
+      @NotNull GameItemWeaponMode entry,
+      @Nullable Double storedRate,
+      int modes) {
     WeaponModeDetails details =
         entry.getDetails() == null ? WeaponModeDetails.NONE : entry.getDetails();
-    CraftedValue fireRate = fireRate(weapon, entry);
+    CraftedValue fireRate = fireRate(weapon, entry.getModeKind(), storedRate);
     NominalProjectile.Values projected =
         projection(
             entry.getModeKind(),
@@ -114,14 +139,14 @@ final class WeaponValues {
    * Chooses the rate the damage per second is derived at.
    *
    * @param weapon the weapon
-   * @param entry the entry that counts
+   * @param kind the kind of the fire mode that counts
+   * @param stored the stored discharges per minute, or {@code null}
    * @return the discharges per minute at the qualities, with the assumptions they rest on
    */
   private static @NotNull CraftedValue fireRate(
-      @NotNull CountedPart weapon, @NotNull GameItemWeaponMode entry) {
-    CraftedValue rate =
-        weapon.quality().valueOf(BlueprintStatProperty.WEAPON_FIRE_RATE, entry.getFireRate());
-    if (entry.getModeKind() != WeaponFireModeKind.SEQUENCE || rate.value() == null) {
+      @NotNull CountedPart weapon, @NotNull WeaponFireModeKind kind, @Nullable Double stored) {
+    CraftedValue rate = weapon.quality().valueOf(BlueprintStatProperty.WEAPON_FIRE_RATE, stored);
+    if (kind != WeaponFireModeKind.SEQUENCE || rate.value() == null) {
       return rate;
     }
     List<ValueAssumption> assumptions = new ArrayList<>(rate.assumptions());

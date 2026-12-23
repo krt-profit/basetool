@@ -312,6 +312,34 @@ class LoadoutCalculationServiceTest {
     assertThat(damage.missiles().state()).isEqualTo(SumState.UNAVAILABLE);
   }
 
+  @Test
+  void stepsThatDifferOnlyInTheirRate_keepTheirAlpha_andHaveNoDps() {
+    LoadoutDamageDto damage = damageOfTwoSteps(WeaponFireModeKind.SEQUENCE, damage(5.0, 0.0));
+
+    LoadoutWeaponDto counted = weapon(damage, WING);
+    assertThat(counted.alpha().total()).isEqualTo(5.0);
+    assertThat(counted.fireRate()).isNull();
+    assertThat(counted.nominalDps()).isNull();
+    assertThat(damage.alpha().state()).isEqualTo(SumState.COMPLETE);
+    assertThat(damage.nominalDps().missing()).extracting(SlotPartDto::slot).containsExactly(WING);
+  }
+
+  @Test
+  void stepsThatDealDifferentDamage_andBarrelsThatFireApart_haveNoAlpha() {
+    LoadoutDamageDto steps = damageOfTwoSteps(WeaponFireModeKind.SEQUENCE, damage(6.0, 0.0));
+    LoadoutDamageDto barrels = damageOfTwoSteps(WeaponFireModeKind.PARALLEL, damage(5.0, 0.0));
+
+    assertThat(weapon(steps, WING).alpha()).isNull();
+    assertThat(weapon(barrels, WING).alpha()).isNull();
+  }
+
+  private LoadoutDamageDto damageOfTwoSteps(WeaponFireModeKind kind, DamageByType second) {
+    UUID gun = parts.item("Two steps", "WeaponGun", 2);
+    values.store(values.mode(gun, 0, 0, kind, damage(5.0, 0.0), 120.0, null));
+    values.store(values.mode(gun, 1, 0, kind, second, 60.0, null));
+    return calculate(entry(WING, gun)).values().damage();
+  }
+
   private LoadoutDamageDto damageOfWingGun(WeaponFireModeKind kind) {
     UUID gun = parts.item("Gun", "WeaponGun", 2);
     values.store(values.mode(gun, 0, 0, kind, damage(5.0, 0.0), 120.0, null));
