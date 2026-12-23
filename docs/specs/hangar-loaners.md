@@ -103,8 +103,7 @@ and applies the difference to their loaner rows, synchronously in the transactio
   the member's only stampable unit; else none (REQ-ORG-004).
 - **A loaner no longer held** is deleted through `HangarShipRemoval`, which releases its mission
   units with the gap notice of REQ-HANGAR-006 and the cause `LOANER_ENDED`. A loaner that returns
-  starts afresh. Its loadouts and their notes go with it (REQ-LOADOUT-019; specified, not
-  implemented).
+  starts afresh. Its loadouts and their notes go with it (REQ-LOADOUT-019).
 - **Granting types.** Every loaner row keeps the distinct types of the member's own ships that
   grant it (`ship.loaner_granting_types`), written with a new loaner. At every trigger the planner
   compares the stored types of each loaner it keeps with the ones it computes, and the reconciler
@@ -316,8 +315,7 @@ stays and the one the merge moves goes, before any row moves: it leaves its miss
 gap notice of REQ-HANGAR-006 and the cause `LOANER_ENDED`, and is recorded and counted as every
 loaner the reconciler removes (`LoanerMerges`, `LoanerHoldings#dropDuplicates`). The hide marks
 follow the merges by the same rule (REQ-HANGAR-044). A loaner carried over keeps its loadouts and
-their active mark; a dropped one takes its loadouts with it (REQ-LOADOUT-019, REQ-LOADOUT-021;
-specified, not implemented).
+their active mark; a dropped one takes its loadouts with it (REQ-LOADOUT-019, REQ-LOADOUT-021).
 
 - **Account merge.** `HangarUserReassignment` is a `PreparedUserReassignmentParticipant`: it
   takes the loaner-grants lock shared and both accounts' loaner locks before the merge locks the
