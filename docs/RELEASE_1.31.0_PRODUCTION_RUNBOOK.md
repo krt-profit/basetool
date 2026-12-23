@@ -271,7 +271,7 @@ replaces the app here, which does not run.
 
 The owner does every step as root on production, each after an explicit yes. It is
 [`backup.md` → Restoring](backup.md#restoring-disaster-recovery), step by step, with these values. Tell the
-members before step 6 that everything since the snapshot is lost.
+members before the databases are replaced that everything since the snapshot is lost.
 
 1. **Steps 1 to 4** with the snapshot of section 2, step 3, and the two role scripts from the tag
    `v1.30.4`.
@@ -308,7 +308,7 @@ The last lines of its output and of `/var/log/basetool/deploy.log`:
 | `cannot resolve …`, `login to … failed`, `SECURITY: …`, `PRE-FLIGHT: …` | nothing was started. Fix what the line names, repeat |
 | any other failure of `--install-only` | the files are back as they were, and nothing was started. Fix the cause, repeat |
 | `on a re-apply of the deployed release — not rolling back` | the release stays in place and the data is untouched. Fix the unit it names, repeat `--reapply --force` |
-| `--reapply: … refusing to guess` | the pins and the record name different releases. Repeat step 5 of the restore, then `--reapply --force` |
+| `--reapply: … refusing to guess` | the pins and the record name different releases. Repeat the `--install-only` command of the restore, then `--reapply --force` |
 | `rolled back to previous digest pin successfully` | 1.31.0 failed and 1.30.4 runs: it stopped before `V525` |
 | `rollback ALSO failed` | 1.31.0 failed, and 1.30.4 does not start on the migrated database: use the table at the top |
 
