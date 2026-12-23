@@ -91,10 +91,11 @@ class CatalogueAdminLiveSyncTest {
   }
 
   @Test
-  void aShopLinkChange_announcesTheShopsAndReviewSectionsAfterCommit() {
+  void aShopLinkChange_announcesTheShopsAndReviewSectionsToAdminsAndTheStarmapToMembers() {
     liveSync.shopsChanged();
 
     verify(publisher).publishAfterCommit(ROOM, List.of("shops", "review"));
+    verify(publisher).publishAfterCommit(MEMBERS_ROOM, List.of("starmap"));
   }
 
   @Test

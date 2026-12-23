@@ -122,9 +122,13 @@ public class CatalogueAdminLiveSync {
     announce(List.of(STARMAP));
   }
 
-  /** Announces that a shop's terminal link and review proposals changed. */
+  /**
+   * Announces that a shop's terminal link, which places the shop on the map, and its review
+   * proposals changed, to the admin pages and to the open starmaps.
+   */
   public void shopsChanged() {
     announce(List.of(SHOPS, REVIEW));
+    catalogueLiveSync.starmapChanged();
   }
 
   /** Announces that a faction reputation's UEX faction link and review proposals changed. */

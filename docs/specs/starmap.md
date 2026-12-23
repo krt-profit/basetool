@@ -46,7 +46,7 @@ for every signed-in member but linked nowhere.
   They are listed for every member, whether anything lies there or not, storage places taken out of
   the pickers (`location.hidden`) included.
 - Any other object the import no longer has is gone from map, list and search; a link to it opens its
-  details with the mark „nicht mehr im Spiel".
+  details with its name and the mark „nicht mehr im Spiel".
 - Object names, descriptions and details are game texts and stay with signed-in members
   (REQ-P4K-033).
 
