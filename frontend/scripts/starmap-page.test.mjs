@@ -89,7 +89,11 @@ function model() {
     under.setOverview({
         systems: [
             { id: 'pyro', name: 'Pyro', counts: [] },
-            { id: 'stanton', name: 'Stanton', counts: [{ kind: 'STATION', count: 1 }] },
+            {
+                id: 'stanton',
+                name: 'Stanton',
+                counts: [{ kind: 'STATION', count: 1, shownAtFirst: 1 }],
+            },
         ],
         connections: [],
     });
@@ -190,6 +194,11 @@ function list(state) {
     assert.match(regions.alerts.markup, /failedAll.*data-map-retry="all"/s);
 }
 
+{
+    const { mapText } = load('starmap-text.js', ['mapText']);
+    assert.equal(mapText('failed', "$& and $'"), "failed$& and $'", 'a name is taken as it is');
+}
+
 const { updateRegion, krtHtml } = load('starmap-region.js', ['updateRegion', 'krtHtml']);
 
 {
@@ -283,12 +292,12 @@ function sheet() {
     h.fire('pointermove', { clientY: 140 });
     h.fire('pointerup');
     assert.equal(h.panel.dataset.sheet, 'full', 'the sheet settles at the nearest height');
-    h.fire('click');
+    h.fire('click', { detail: 1 });
     assert.equal(h.panel.dataset.sheet, 'full', 'the click that ends a drag does not step');
     h.fire('pointerdown', { clientY: 300 });
     h.fire('pointermove', { clientY: 298 });
     h.fire('pointerup');
-    h.fire('click');
+    h.fire('click', { detail: 1 });
     assert.equal(h.panel.dataset.sheet, 'peek', 'a press without a drag steps');
     h.panel.dataset.sheet = 'full';
     lowerFullSheet(h.panel);
@@ -298,4 +307,13 @@ function sheet() {
     h.panel.dataset.sheet = 'peek';
     raiseSheet(h.panel);
     assert.equal(h.panel.dataset.sheet, 'half');
+}
+
+{
+    const h = sheet();
+    h.fire('pointerdown', { clientY: 300 });
+    h.fire('pointermove', { clientY: 140 });
+    h.fire('pointerup');
+    h.fire('click', { detail: 0 });
+    assert.equal(h.panel.dataset.sheet, 'peek', 'Enter after a drag without a click steps');
 }

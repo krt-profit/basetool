@@ -30,5 +30,5 @@ import { krtI18nText } from '/js/kernel/krt-i18n.js';
  */
 export function mapText(key, value) {
     const text = krtI18nText((window.krtMapI18n || {})[key], `krtMapI18n.${key}`);
-    return value === undefined ? text : text.replace('{0}', String(value));
+    return value === undefined ? text : text.replace('{0}', () => String(value));
 }

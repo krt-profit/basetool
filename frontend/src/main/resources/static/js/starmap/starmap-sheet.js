@@ -31,7 +31,7 @@ const HEIGHTS = ['peek', 'half', 'full'];
 const SHARES = { peek: 0.08, half: 0.5, full: 0.82 };
 
 /** How far the pointer moves before a press counts as a drag, in pixels. */
-const DRAG_FROM = 6;
+const SHEET_DRAG_FROM = 6;
 
 /**
  * Finds the height nearest to a dragged one.
@@ -105,9 +105,11 @@ export function bindSheet(page, panel, stage) {
     let drag = null;
     let dragged = false;
 
-    grip.addEventListener('click', () => {
-        if (dragged) dragged = false;
-        else setSheetHeight(panel, steppedHeight(panel.dataset.sheet, 'next'), stage);
+    grip.addEventListener('click', (event) => {
+        // A click by keyboard or screen reader has no detail and never ends a drag.
+        const endsDrag = dragged && event.detail > 0;
+        dragged = false;
+        if (!endsDrag) setSheetHeight(panel, steppedHeight(panel.dataset.sheet, 'next'), stage);
     });
     grip.addEventListener('keydown', (event) => {
         if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
@@ -123,7 +125,7 @@ export function bindSheet(page, panel, stage) {
     grip.addEventListener('pointermove', (event) => {
         if (!drag) return;
         const risen = drag.y - event.clientY;
-        drag.moved ||= Math.abs(risen) >= DRAG_FROM;
+        drag.moved ||= Math.abs(risen) >= SHEET_DRAG_FROM;
         if (!drag.moved) return;
         if (panel.dataset.sheet === 'peek') panel.dataset.sheet = 'half';
         const share = Math.min(SHARES.full, (drag.height + risen) / page.offsetHeight);
