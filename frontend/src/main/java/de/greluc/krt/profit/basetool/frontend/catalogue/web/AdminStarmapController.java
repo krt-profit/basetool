@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapObjectAdmin
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapPlaceLinkDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapStoragePlaceRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapStorageProposalDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapUexPlaceDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapVisibilityRequest;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CacheDomain;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CatalogueCacheEviction;
@@ -147,6 +148,7 @@ public class AdminStarmapController {
             null,
             id,
             null,
+            null,
             null);
     return relay(
         log,
@@ -234,5 +236,18 @@ public class AdminStarmapController {
           starmapClient.dismissStorageProposal(id);
           return ResponseEntity.noContent().build();
         });
+  }
+
+  /**
+   * Lists one page of the live UEX cities and space stations that wait for a starmap object.
+   *
+   * @param page zero-based page index
+   * @return the page of places
+   */
+  @GetMapping("/waiting-places")
+  @Nullable
+  public PageResponse<StarmapUexPlaceDto> waitingPlaces(
+      @RequestParam(defaultValue = "0") int page) {
+    return withBackendStatus(() -> starmapClient.waitingPlaces(page, PAGE_SIZE));
   }
 }

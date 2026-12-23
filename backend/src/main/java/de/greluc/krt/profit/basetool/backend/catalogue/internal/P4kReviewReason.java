@@ -73,6 +73,12 @@ public enum P4kReviewReason {
   STARMAP_LINK_NOT_FOUND,
 
   /**
+   * A city or space station with a storage place that a run would relink or unlink; the run leaves
+   * the link (REQ-P4K-035); the case's GUID is a name-based UUID of the row.
+   */
+  STARMAP_LINK_PROTECTED,
+
+  /**
    * A shop whose place holds several UEX terminals of the matching name (REQ-P4K-043); the case's
    * GUID is the shop's.
    */

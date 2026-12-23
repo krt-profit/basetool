@@ -37,7 +37,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationNotOfferedException;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.NotOfferedPlaces;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.PlaceFixtures;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerVisibility;
@@ -63,7 +63,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -585,9 +584,9 @@ class HangarServiceTest {
     verify(shipRepository, never()).setLocationForOwner(any(), any());
   }
 
-  @ParameterizedTest
-  @MethodSource("de.greluc.krt.profit.basetool.backend.catalogue.api.NotOfferedPlaces#places")
-  void setHomeLocationForMyShips_homeLocationNoPickerOffers_isRefused(Location location) {
+  @Test
+  void setHomeLocationForMyShips_homeLocationNoPickerOffers_isRefused() {
+    Location location = PlaceFixtures.hiddenPlace();
     UUID userId = UUID.randomUUID();
     location.setHomeLocation(true);
     when(locationRepository.findById(location.getId())).thenReturn(Optional.of(location));
@@ -598,9 +597,9 @@ class HangarServiceTest {
     verify(shipRepository, never()).setLocationForOwner(any(), any());
   }
 
-  @ParameterizedTest
-  @MethodSource("de.greluc.krt.profit.basetool.backend.catalogue.api.NotOfferedPlaces#places")
-  void addShip_onAPlaceNoPickerOffers_isRefused(Location location) {
+  @Test
+  void addShip_onAPlaceNoPickerOffers_isRefused() {
+    Location location = PlaceFixtures.hiddenPlace();
     UUID userId = UUID.randomUUID();
     UUID shipTypeId = UUID.randomUUID();
     User user = new User();
@@ -620,9 +619,9 @@ class HangarServiceTest {
     verify(shipRepository, never()).save(any(Ship.class));
   }
 
-  @ParameterizedTest
-  @MethodSource("de.greluc.krt.profit.basetool.backend.catalogue.api.NotOfferedPlaces#places")
-  void updateShip_keepingAPlaceNoPickerOffers_saves(Location location) {
+  @Test
+  void updateShip_keepingAPlaceNoPickerOffers_saves() {
+    Location location = PlaceFixtures.hiddenPlace();
     Ship ship = ownShipOn(location);
     UUID userId = ship.getOwner().getId();
     when(locationRepository.findById(location.getId())).thenReturn(Optional.of(location));
@@ -638,10 +637,10 @@ class HangarServiceTest {
     assertSame(location, ship.getLocation());
   }
 
-  @ParameterizedTest
-  @MethodSource("de.greluc.krt.profit.basetool.backend.catalogue.api.NotOfferedPlaces#places")
-  void updateShip_movingOntoAPlaceNoPickerOffers_isRefused(Location location) {
-    Ship ship = ownShipOn(NotOfferedPlaces.place(false, false));
+  @Test
+  void updateShip_movingOntoAPlaceNoPickerOffers_isRefused() {
+    Location location = PlaceFixtures.hiddenPlace();
+    Ship ship = ownShipOn(PlaceFixtures.offeredPlace());
     UUID userId = ship.getOwner().getId();
     when(locationRepository.findById(location.getId())).thenReturn(Optional.of(location));
 

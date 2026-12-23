@@ -13980,7 +13980,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "UNCLEAR_PLAYABILITY", "SEEDED_NOT_CREATABLE", "GUID_CONFLICT", "NAME_CONFLICT", "PRODUCT_KEY_UNRESOLVED", "PRODUCT_KEY_AMBIGUOUS", "STARMAP_LINK_AMBIGUOUS", "STARMAP_LINK_NOT_FOUND", "SHOP_LINK_AMBIGUOUS", "SHOP_LINK_NOT_FOUND", "RESOURCE_JOIN_NONE", "RESOURCE_JOIN_SEVERAL", "NO_RESOURCE_GROUP", "PLEDGE_AMBIGUOUS", "PLEDGE_NOT_CREATABLE", "PLEDGE_PLAYABLE_SHIP", "PLEDGE_RETIRED_ROW", "STORAGE_REGISTRATION_GONE", "CORRECTION_SOURCE_FIXED", "CORRECTION_RAW_CHANGED", "CORRECTION_TARGET_MISSING", "SCMDB_ENTRY_UNMAPPED", "SCMDB_CURATOR_DIFFERS", "SCMDB_DISABLED_CHANGED", "FACTION_LINK_AMBIGUOUS", "FACTION_LINK_NOT_FOUND" ]
+            "enum" : [ "UNCLEAR_PLAYABILITY", "SEEDED_NOT_CREATABLE", "GUID_CONFLICT", "NAME_CONFLICT", "PRODUCT_KEY_UNRESOLVED", "PRODUCT_KEY_AMBIGUOUS", "STARMAP_LINK_AMBIGUOUS", "STARMAP_LINK_NOT_FOUND", "STARMAP_LINK_PROTECTED", "SHOP_LINK_AMBIGUOUS", "SHOP_LINK_NOT_FOUND", "RESOURCE_JOIN_NONE", "RESOURCE_JOIN_SEVERAL", "NO_RESOURCE_GROUP", "PLEDGE_AMBIGUOUS", "PLEDGE_NOT_CREATABLE", "PLEDGE_PLAYABLE_SHIP", "PLEDGE_RETIRED_ROW", "STORAGE_REGISTRATION_GONE", "CORRECTION_SOURCE_FIXED", "CORRECTION_RAW_CHANGED", "CORRECTION_TARGET_MISSING", "SCMDB_ENTRY_UNMAPPED", "SCMDB_CURATOR_DIFFERS", "SCMDB_DISABLED_CHANGED", "FACTION_LINK_AMBIGUOUS", "FACTION_LINK_NOT_FOUND" ]
           }
         }, {
           "in" : "query",
@@ -18828,6 +18828,138 @@
           "bearer-jwt" : [ ]
         } ],
         "summary" : "Dismiss a storage-place proposal for good.",
+        "tags" : [ "catalogue" ],
+        "x-domain" : "catalogue"
+      }
+    },
+    "/api/v1/catalog/admin/starmap/waiting-places" : {
+      "get" : {
+        "operationId" : "waitingPlaces",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseStarmapUexPlaceDto"
+                }
+              }
+            },
+            "description" : "The waiting places.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "List the live UEX cities and stations that link to no starmap object.",
         "tags" : [ "catalogue" ],
         "x-domain" : "catalogue"
       }
@@ -106944,6 +107076,9 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "uexName" : {
+            "type" : "string"
+          },
           "version" : {
             "type" : "integer",
             "format" : "int64"
@@ -111589,7 +111724,7 @@
           },
           "reason" : {
             "type" : "string",
-            "enum" : [ "UNCLEAR_PLAYABILITY", "SEEDED_NOT_CREATABLE", "GUID_CONFLICT", "NAME_CONFLICT", "PRODUCT_KEY_UNRESOLVED", "PRODUCT_KEY_AMBIGUOUS", "STARMAP_LINK_AMBIGUOUS", "STARMAP_LINK_NOT_FOUND", "SHOP_LINK_AMBIGUOUS", "SHOP_LINK_NOT_FOUND", "RESOURCE_JOIN_NONE", "RESOURCE_JOIN_SEVERAL", "NO_RESOURCE_GROUP", "PLEDGE_AMBIGUOUS", "PLEDGE_NOT_CREATABLE", "PLEDGE_PLAYABLE_SHIP", "PLEDGE_RETIRED_ROW", "STORAGE_REGISTRATION_GONE", "CORRECTION_SOURCE_FIXED", "CORRECTION_RAW_CHANGED", "CORRECTION_TARGET_MISSING", "SCMDB_ENTRY_UNMAPPED", "SCMDB_CURATOR_DIFFERS", "SCMDB_DISABLED_CHANGED", "FACTION_LINK_AMBIGUOUS", "FACTION_LINK_NOT_FOUND" ]
+            "enum" : [ "UNCLEAR_PLAYABILITY", "SEEDED_NOT_CREATABLE", "GUID_CONFLICT", "NAME_CONFLICT", "PRODUCT_KEY_UNRESOLVED", "PRODUCT_KEY_AMBIGUOUS", "STARMAP_LINK_AMBIGUOUS", "STARMAP_LINK_NOT_FOUND", "STARMAP_LINK_PROTECTED", "SHOP_LINK_AMBIGUOUS", "SHOP_LINK_NOT_FOUND", "RESOURCE_JOIN_NONE", "RESOURCE_JOIN_SEVERAL", "NO_RESOURCE_GROUP", "PLEDGE_AMBIGUOUS", "PLEDGE_NOT_CREATABLE", "PLEDGE_PLAYABLE_SHIP", "PLEDGE_RETIRED_ROW", "STORAGE_REGISTRATION_GONE", "CORRECTION_SOURCE_FIXED", "CORRECTION_RAW_CHANGED", "CORRECTION_TARGET_MISSING", "SCMDB_ENTRY_UNMAPPED", "SCMDB_CURATOR_DIFFERS", "SCMDB_DISABLED_CHANGED", "FACTION_LINK_AMBIGUOUS", "FACTION_LINK_NOT_FOUND" ]
           },
           "resolution" : {
             "type" : "string",
@@ -111646,7 +111781,7 @@
           },
           "reason" : {
             "type" : "string",
-            "enum" : [ "UNCLEAR_PLAYABILITY", "SEEDED_NOT_CREATABLE", "GUID_CONFLICT", "NAME_CONFLICT", "PRODUCT_KEY_UNRESOLVED", "PRODUCT_KEY_AMBIGUOUS", "STARMAP_LINK_AMBIGUOUS", "STARMAP_LINK_NOT_FOUND", "SHOP_LINK_AMBIGUOUS", "SHOP_LINK_NOT_FOUND", "RESOURCE_JOIN_NONE", "RESOURCE_JOIN_SEVERAL", "NO_RESOURCE_GROUP", "PLEDGE_AMBIGUOUS", "PLEDGE_NOT_CREATABLE", "PLEDGE_PLAYABLE_SHIP", "PLEDGE_RETIRED_ROW", "STORAGE_REGISTRATION_GONE", "CORRECTION_SOURCE_FIXED", "CORRECTION_RAW_CHANGED", "CORRECTION_TARGET_MISSING", "SCMDB_ENTRY_UNMAPPED", "SCMDB_CURATOR_DIFFERS", "SCMDB_DISABLED_CHANGED", "FACTION_LINK_AMBIGUOUS", "FACTION_LINK_NOT_FOUND" ]
+            "enum" : [ "UNCLEAR_PLAYABILITY", "SEEDED_NOT_CREATABLE", "GUID_CONFLICT", "NAME_CONFLICT", "PRODUCT_KEY_UNRESOLVED", "PRODUCT_KEY_AMBIGUOUS", "STARMAP_LINK_AMBIGUOUS", "STARMAP_LINK_NOT_FOUND", "STARMAP_LINK_PROTECTED", "SHOP_LINK_AMBIGUOUS", "SHOP_LINK_NOT_FOUND", "RESOURCE_JOIN_NONE", "RESOURCE_JOIN_SEVERAL", "NO_RESOURCE_GROUP", "PLEDGE_AMBIGUOUS", "PLEDGE_NOT_CREATABLE", "PLEDGE_PLAYABLE_SHIP", "PLEDGE_RETIRED_ROW", "STORAGE_REGISTRATION_GONE", "CORRECTION_SOURCE_FIXED", "CORRECTION_RAW_CHANGED", "CORRECTION_TARGET_MISSING", "SCMDB_ENTRY_UNMAPPED", "SCMDB_CURATOR_DIFFERS", "SCMDB_DISABLED_CHANGED", "FACTION_LINK_AMBIGUOUS", "FACTION_LINK_NOT_FOUND" ]
           },
           "representative" : {
             "$ref" : "#/components/schemas/P4kReviewCaseDto"
@@ -113694,6 +113829,39 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/StarmapStorageProposalDto"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sort" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PageResponseStarmapUexPlaceDto" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StarmapUexPlaceDto"
             }
           },
           "page" : {
@@ -118196,6 +118364,13 @@
           "starmapObjectId" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "storagePlaceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "storagePlaceName" : {
+            "type" : "string"
           }
         }
       },
@@ -118253,6 +118428,31 @@
             "$ref" : "#/components/schemas/StarmapStorageDto"
           },
           "type" : {
+            "type" : "string"
+          },
+          "uexPlaces" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StarmapUexPlaceDto"
+            }
+          }
+        }
+      },
+      "StarmapUexPlaceDto" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "STAR_SYSTEM", "PLANET", "ORBIT", "MOON", "CITY", "SPACE_STATION", "OUTPOST", "POI", "TERMINAL" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "starSystem" : {
             "type" : "string"
           }
         }

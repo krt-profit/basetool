@@ -712,6 +712,10 @@ A read of scmdb's list threw after the fetch, while it stored its outcome (REQ-P
 
 For more than seven days the scmdb list in force has not been the one for the imported build (REQ-P4K-097). The scmdb panel on `/admin/p4k-import` shows the build the last read looked for, its outcome and since when. `NO_FILE_FOR_BUILD`: scmdb has not published a list for that build yet; check `data/latest.json` in `KrovaxCode/SCMDB_DATA` and press *Jetzt abrufen* once it names the build. `FAILED`: read the backend log for `scmdb` and `basetool_external_fetch_errors_total{source="scmdb"}`; the backend reaches `raw.githubusercontent.com` directly. Until then the last list stays in force: disable an scmdb correction there that no longer fits the build. The alert clears with the first read that finds the build's list.
 
+### StoragePlaceUnconfirmed
+
+For more than seven days a live UEX city or space station has had no storage place (REQ-P4K-086), so members cannot store there. Open `/admin/starmap`. A place named by a proposal: create its storage place, or dismiss the proposal when it needs none. A place under *Wartet auf ein Kartenobjekt*: import the current P4K catalogue, or link it by hand under *UEX-Verknüpfungen* when the import does not match its name. The alert clears once every place has a storage place or a dismissed proposal.
+
 ### JobOrderStale / RefineryOrderStale / OperationStale
 
 A work-queue item has been open past its baseline (job order > 180d, refinery order / operation > 90d). Close, reassign or cancel it.

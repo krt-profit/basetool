@@ -24,7 +24,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -67,7 +66,6 @@ class InventoryLotBatchPlanningIntegrationTest {
   @Autowired private UserRepository users;
   @Autowired private MaterialRepository materials;
   @Autowired private LocationRepository locations;
-  @Autowired private CityRepository cities;
   @Autowired private InventoryItemRepository rows;
   @Autowired private StockReads stock;
   @Autowired private StockCommands commands;
@@ -278,8 +276,8 @@ class InventoryLotBatchPlanningIntegrationTest {
       committed.material(material.getId());
       Location location = new Location();
       location.setName("Physical target " + UUID.randomUUID());
-      location = locations.saveAndFlush(TestPlaces.onOwnCity(location, cities));
-      committed.city(location.getCity().getId());
+      location = locations.saveAndFlush(TestPlaces.onOwnObject(location, jdbc));
+      committed.place(location.getId());
       InventoryItem row = new InventoryItem();
       row.setUser(user);
       row.setMaterial(material);

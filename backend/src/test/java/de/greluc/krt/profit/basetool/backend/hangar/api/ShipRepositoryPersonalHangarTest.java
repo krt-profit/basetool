@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.hangar.api;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
@@ -60,8 +59,6 @@ import org.springframework.transaction.annotation.Transactional;
 class ShipRepositoryPersonalHangarTest {
 
   @Autowired private ShipRepository shipRepository;
-
-  @Autowired private CityRepository cityRepository;
 
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private UserRepository userRepository;
@@ -538,7 +535,7 @@ class ShipRepositoryPersonalHangarTest {
   private Location newLocation(String name) {
     Location l = new Location();
     l.setName(name);
-    return locationRepository.save(TestPlaces.onOwnCity(l, cityRepository));
+    return locationRepository.save(TestPlaces.onOwnObject(l, jdbc));
   }
 
   private Ship saveShip(

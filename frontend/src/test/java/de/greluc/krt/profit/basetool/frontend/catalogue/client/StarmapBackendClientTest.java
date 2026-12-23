@@ -129,6 +129,15 @@ class StarmapBackendClientTest {
   }
 
   @Test
+  void theWaitingList_readsItsPage() {
+    backend.answerJson(EMPTY_PAGE);
+
+    client.waitingPlaces(1, 25);
+
+    backend.expect("GET", BASE + "/waiting-places?page=1&size=25");
+  }
+
+  @Test
   void aDismissal_isPostedOnItsObject_withoutABody() {
     backend.answerEmpty();
 
@@ -146,7 +155,7 @@ class StarmapBackendClientTest {
     backend.answerJson("{}");
 
     client.createStoragePlace(
-        new LocationDto(null, "Lager Lorville", null, false, true, null, OBJECT, null, null));
+        new LocationDto(null, "Lager Lorville", null, false, true, null, OBJECT, null, null, null));
 
     String body =
         backend.expect("POST", "/api/v1/locations").getBody().readString(StandardCharsets.UTF_8);

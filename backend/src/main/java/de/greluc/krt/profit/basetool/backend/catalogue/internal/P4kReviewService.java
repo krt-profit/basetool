@@ -258,7 +258,7 @@ public class P4kReviewService {
     int placesHidden = 0;
     if (resolution == P4kReviewResolution.HIDE && reviewCase.getRowId() != null) {
       if (storageCase) {
-        placesHidden = locationService.hidePlacesOnStarmapObject(reviewCase.getRowId());
+        placesHidden = locationService.hideStoragePlace(reviewCase.getRowId()) ? 1 : 0;
       } else {
         hide(reviewCase.getKind(), reviewCase.getRowId(), now);
       }

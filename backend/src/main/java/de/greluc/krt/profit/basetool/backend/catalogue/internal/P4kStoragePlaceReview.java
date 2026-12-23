@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
@@ -28,9 +29,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStorageRe
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.NavigableSet;
-import java.util.TreeMap;
-import java.util.TreeSet;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.Contract;
@@ -39,12 +37,12 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
- * Opens a review case for every starmap object an offered storage place sits on, directly or
- * through its city or space station, whose player storage the game no longer offers (REQ-P4K-088):
- * the object left a complete starmap catalogue, or it has neither a registration of its own nor a
- * redirect to a known object, or its own registration is hidden from players or holds impounded
- * goods. It runs only when the catalogue states the registrations completely, and an APPLY closes
- * the cases it no longer finds; a partial starmap catalogue settles only the objects it lists.
+ * Opens a review case for every starmap object with an offered storage place whose player storage
+ * the game no longer offers (REQ-P4K-088): the object left a complete starmap catalogue, or it has
+ * neither a registration of its own nor a redirect to a known object, or its own registration is
+ * hidden from players or holds impounded goods. It runs only when the catalogue states the
+ * registrations completely, and an APPLY closes the cases it no longer finds; a partial starmap
+ * catalogue settles only the objects it lists.
  */
 @Component
 @RequiredArgsConstructor
@@ -55,9 +53,6 @@ public class P4kStoragePlaceReview {
 
   /** The reason this review owns. */
   private static final P4kReviewReason REASON = P4kReviewReason.STORAGE_REGISTRATION_GONE;
-
-  /** Separates the names of several places on one object in the case's name. */
-  private static final String NAME_SEPARATOR = ", ";
 
   private final LocationRepository locationRepository;
   private final P4kRunResolvedCases runResolvedCases;
@@ -90,42 +85,26 @@ public class P4kStoragePlaceReview {
         objectById.put(id, object);
       }
     }
-    placeNamesByObject()
-        .forEach((objectId, names) -> {
-          StarmapObject object = objectById.get(objectId);
-          if (object == null) {
-            return;
-          }
-          P4kStarmapObjectDto record = recordByGuid.get(object.getP4kUuid());
-          if (record == null ? objectsComplete : !offersStorage(record, tree)) {
-            context
-                .getReport()
-                .review(
-                    KIND,
-                    new PlacesRecord(object, String.join(NAME_SEPARATOR, names)),
-                    object.getP4kUuid(),
-                    REASON,
-                    objectId);
-          }
-        });
+    for (LocationReferenceDto place : locationRepository.findAllReference()) {
+      StarmapObject object = objectById.get(place.id());
+      if (object == null) {
+        continue;
+      }
+      P4kStarmapObjectDto record = recordByGuid.get(object.getP4kUuid());
+      if (record == null ? objectsComplete : !offersStorage(record, tree)) {
+        context
+            .getReport()
+            .review(
+                KIND,
+                new PlaceRecord(object, place.name()),
+                object.getP4kUuid(),
+                REASON,
+                place.id());
+      }
+    }
     if (context.isApply()) {
       runResolvedCases.settleRun(KIND, List.of(REASON), records, objectsComplete, context);
     }
-  }
-
-  /**
-   * Reads the names of the offered storage places by the starmap object they sit on.
-   *
-   * @return the sorted place names by object id
-   */
-  @NotNull
-  private Map<UUID, NavigableSet<String>> placeNamesByObject() {
-    Map<UUID, NavigableSet<String>> names = new TreeMap<>();
-    for (LocationRepository.StoragePlaceObjectRow row :
-        locationRepository.findOfferedStoragePlaces()) {
-      names.computeIfAbsent(row.getStarmapObjectId(), _ -> new TreeSet<>()).add(row.getName());
-    }
-    return names;
   }
 
   /**
@@ -147,13 +126,13 @@ public class P4kStoragePlaceReview {
   }
 
   /**
-   * A starmap object as the record of its storage case: the object's identity, named by the storage
-   * places on it, which are curated names and no game text.
+   * A starmap object as the record of its storage case: the object's identity, named by its storage
+   * place, whose name is curated and no game text.
    *
    * @param object the object
-   * @param places the names of the offered places on it
+   * @param place the place's name
    */
-  private record PlacesRecord(@NotNull StarmapObject object, @NotNull String places)
+  private record PlaceRecord(@NotNull StarmapObject object, @NotNull String place)
       implements P4kRecord {
 
     @Override
@@ -173,7 +152,7 @@ public class P4kStoragePlaceReview {
 
     @Override
     public @NotNull P4kLocalisedText name() {
-      return P4kLocalisedText.unattested(null, places, null);
+      return P4kLocalisedText.unattested(null, place, null);
     }
   }
 }

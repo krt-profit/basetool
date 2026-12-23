@@ -68,6 +68,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryGood;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrder;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderRepository;
+import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.time.Instant;
@@ -84,6 +85,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cache.CacheManager;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
@@ -114,6 +116,7 @@ class LazyToOneReadPathsTest {
   @Autowired private WebApplicationContext context;
   @Autowired private TransactionTemplate transactionTemplate;
   @Autowired private CacheManager cacheManager;
+  @Autowired private JdbcTemplate jdbc;
   @Autowired private UserRepository userRepository;
   @Autowired private OrgUnitMembershipRepository membershipRepository;
   @Autowired private CityRepository cityRepository;
@@ -314,7 +317,7 @@ class LazyToOneReadPathsTest {
       City city = new City();
       city.setName("Lazy City " + tag);
       seed.cityId = cityRepository.save(city).getId();
-      Location location = new Location();
+      Location location = TestPlaces.onOwnObject(new Location(), jdbc);
       location.setName("Lazy Station " + tag);
       location.setCity(city);
       seed.locationId = locationRepository.save(location).getId();
@@ -472,6 +475,8 @@ class LazyToOneReadPathsTest {
       manufacturerRepository.deleteById(manufacturerId);
       locationRepository.deleteById(locationId);
       cityRepository.deleteById(cityId);
+      locationRepository.flush();
+      TestPlaces.deleteLocation(jdbc, locationId);
       for (UUID userId : userIds) {
         membershipRepository.deleteById(new OrgUnitMembershipId(userId, Squadron.IRIDIUM_ID));
       }

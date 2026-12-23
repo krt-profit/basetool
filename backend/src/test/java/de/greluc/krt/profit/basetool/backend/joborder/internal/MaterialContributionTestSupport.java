@@ -284,7 +284,7 @@ abstract class MaterialContributionTestSupport {
       holder = users.saveAndFlush(holder);
       committed.user(holder.getId());
       UUID locationId = UUID.randomUUID();
-      committed.city(
+      committed.place(
           de.greluc.krt.profit.basetool.backend.support.TestPlaces.insertLocation(
               jdbc, locationId, "Provision " + locationId));
       jdbc.update("UPDATE location SET version = 0 WHERE id = ?", locationId);

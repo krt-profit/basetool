@@ -182,10 +182,7 @@ class HomeLocationRelocationIntegrationTest {
     jdbc.update("DELETE FROM org_unit WHERE id = ?", squadron);
     jdbc.update("DELETE FROM material WHERE id = ?", material);
     for (UUID location : locations) {
-      UUID city =
-          jdbc.queryForObject("SELECT city_id FROM location WHERE id = ?", UUID.class, location);
-      jdbc.update("DELETE FROM location WHERE id = ?", location);
-      jdbc.update("DELETE FROM city WHERE id = ?", city);
+      TestPlaces.deleteLocation(jdbc, location);
     }
   }
 

@@ -295,7 +295,7 @@ class CatalogueAuditTest {
             auditRecorder,
             mock(StarmapObjectRepository.class),
             mock(StarmapVisibility.class),
-            mock(StarmapPlaceRows.class),
+            mock(UexStoragePlaceRows.class),
             mock(StarmapStorageProposals.class),
             mock(CatalogueAdminLiveSync.class));
     Location location = new Location();
@@ -307,7 +307,7 @@ class CatalogueAuditTest {
     when(locationRepository.findById(ID)).thenReturn(Optional.of(location));
 
     locationService.updateLocation(
-        ID, new LocationDto(ID, "Home", "new text", true, false, 0L, null, null, null));
+        ID, new LocationDto(ID, "Home", "new text", true, false, 0L, null, null, null, null));
     locationService.deleteLocation(ID);
 
     verifyEvent(
@@ -326,7 +326,7 @@ class CatalogueAuditTest {
             auditRecorder,
             mock(StarmapObjectRepository.class),
             mock(StarmapVisibility.class),
-            mock(StarmapPlaceRows.class),
+            mock(UexStoragePlaceRows.class),
             mock(StarmapStorageProposals.class),
             mock(CatalogueAdminLiveSync.class));
     Location location = new Location();
@@ -337,7 +337,7 @@ class CatalogueAuditTest {
     when(locationRepository.save(location)).thenReturn(location);
 
     locationService.updateLocation(
-        ID, new LocationDto(ID, "Home", null, false, false, 0L, null, null, null));
+        ID, new LocationDto(ID, "Home", null, false, false, 0L, null, null, null, null));
 
     verifyNoInteractions(auditRecorder);
   }

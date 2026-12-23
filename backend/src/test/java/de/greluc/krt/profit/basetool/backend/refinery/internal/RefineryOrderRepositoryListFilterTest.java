@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.refinery.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
@@ -59,6 +58,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -86,7 +86,7 @@ class RefineryOrderRepositoryListFilterTest {
 
   @Autowired private RefineryOrderRepository refineryOrderRepository;
 
-  @Autowired private CityRepository cityRepository;
+  @Autowired private JdbcTemplate jdbc;
   @Autowired private UserRepository userRepository;
   @Autowired private LocationRepository locationRepository;
   @Autowired private SquadronRepository squadronRepository;
@@ -479,7 +479,7 @@ class RefineryOrderRepositoryListFilterTest {
   private Location createLocation(@NotNull String name) {
     Location location = new Location();
     location.setName(name);
-    return locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    return locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
   }
 
   /**

@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
+import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,9 +41,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * A change of what a place's location reference serialises to — its name, its UEX link, its starmap
- * link or the GUID its starmap object gives — re-announces exactly the ships, stock lots and
- * org-stock lots at that place, once per entry and transaction (REQ-XCH-018, V359).
+ * A change of what a place's location reference serialises to — its name, its UEX link or the GUID
+ * its starmap object gives — re-announces exactly the ships, stock lots and org-stock lots at that
+ * place, once per entry and transaction (REQ-XCH-018).
  *
  * <p>Each test runs in one transaction, so {@link #forgetSetUp()} drops the entries the set-up
  * wrote before the change under test, as a later transaction would not see them.
@@ -60,7 +61,7 @@ class ExchangeLocationReannounceIntegrationTest {
   /** The entries per place: one ship, two stock lots and one org-stock lot. */
   private static final int ENTRIES_PER_PLACE = 4;
 
-  /** The longest an APPLY-sized relink may take with its re-announcements. */
+  /** The longest an APPLY-sized change may take with its re-announcements. */
   private static final Duration APPLY_BUDGET = Duration.ofSeconds(20);
 
   @Autowired private JdbcTemplate jdbc;
@@ -112,36 +113,29 @@ class ExchangeLocationReannounceIntegrationTest {
   }
 
   @Test
-  void aStarmapRelinkOfTheCityOrThePlaceReannouncesItsEntries() {
-    Place viaCity = stockedPlace();
-    Place viaNode = stockedPlace();
+  void aNewGuidOfThePlacesObjectReannouncesItsEntries() {
+    Place renumbered = stockedPlace();
     stockedPlace();
-    UUID cityObject = starmapObject();
-    UUID nodeObject = starmapObject();
     forgetSetUp();
 
-    relinkCities(List.of(viaCity.city), List.of(cityObject));
-    jdbc.update("UPDATE location SET starmap_object_id = ? WHERE id = ?", nodeObject, viaNode.id);
+    jdbc.update(
+        "UPDATE starmap_object SET p4k_uuid = ? WHERE id = ?", UUID.randomUUID(), renumbered.id);
 
-    assertThat(announced())
-        .containsExactlyInAnyOrderElementsOf(concat(viaCity.entries, viaNode.entries));
+    assertThat(announced()).containsExactlyInAnyOrderElementsOf(renumbered.entries);
   }
 
   @Test
   void aSweptOrHiddenStarmapObjectReannouncesTheEntriesItGaveItsGuid() {
     Place hidden = stockedPlace();
     Place swept = stockedPlace();
-    UUID hiddenObject = starmapObject();
-    UUID sweptObject = starmapObject();
-    relinkCities(List.of(hidden.city, swept.city), List.of(hiddenObject, sweptObject));
     forgetSetUp();
 
-    jdbc.update("UPDATE starmap_object SET p4k_hidden_at = now() WHERE id = ?", hiddenObject);
+    jdbc.update("UPDATE starmap_object SET p4k_hidden_at = now() WHERE id = ?", hidden.id);
 
     assertThat(announced()).containsExactlyInAnyOrderElementsOf(hidden.entries);
 
     forgetSetUp();
-    jdbc.update("UPDATE starmap_object SET p4k_deleted_at = now() WHERE id = ?", sweptObject);
+    jdbc.update("UPDATE starmap_object SET p4k_deleted_at = now() WHERE id = ?", swept.id);
 
     assertThat(announced()).containsExactlyInAnyOrderElementsOf(swept.entries);
   }
@@ -149,9 +143,7 @@ class ExchangeLocationReannounceIntegrationTest {
   @Test
   void aChangeThatLeavesTheReferenceAsItWasAnnouncesNothing() {
     Place place = stockedPlace();
-    UUID ownNode = starmapObject();
     UUID cityObject = starmapObject();
-    jdbc.update("UPDATE location SET starmap_object_id = ? WHERE id = ?", ownNode, place.id);
     UUID sameUexCity = city();
     jdbc.update("UPDATE city SET id_city = NULL WHERE id = ?", sameUexCity);
     jdbc.update("UPDATE city SET id_city = NULL WHERE id = ?", place.city);
@@ -160,9 +152,9 @@ class ExchangeLocationReannounceIntegrationTest {
     jdbc.update("UPDATE city SET name = 'Reannounce renamed city' WHERE id = ?", place.city);
     jdbc.update(
         "UPDATE starmap_object SET name = 'Game text', p4k_synced_at = now() WHERE id = ?",
-        ownNode);
+        place.id);
     jdbc.update("UPDATE location SET hidden = TRUE, description = 'x' WHERE id = ?", place.id);
-    relinkCities(List.of(place.city), List.of(cityObject));
+    relinkCity(place.city, cityObject);
     jdbc.update("UPDATE location SET city_id = ? WHERE id = ?", sameUexCity, place.id);
     jdbc.update("UPDATE starmap_object SET p4k_hidden_at = now() WHERE id = ?", cityObject);
 
@@ -170,26 +162,26 @@ class ExchangeLocationReannounceIntegrationTest {
   }
 
   @Test
-  void anApplyThatRelinksHidesAndRenamesManyPlacesAnnouncesEachEntryOnce() {
+  void anApplyThatRenumbersHidesAndRenamesManyPlacesAnnouncesEachEntryOnce() {
     List<Place> places = new ArrayList<>();
-    List<UUID> cities = new ArrayList<>();
-    List<UUID> objects = new ArrayList<>();
     List<String> expected = new ArrayList<>();
     for (int i = 0; i < APPLY_PLACES; i++) {
       Place place = stockedPlace();
       places.add(place);
-      cities.add(place.city);
-      objects.add(starmapObject());
       expected.addAll(place.entries);
     }
     forgetSetUp();
 
     long start = System.nanoTime();
-    relinkCities(cities, objects);
+    String ids = join(places.stream().map(Place::id).toList());
+    jdbc.update(
+        "UPDATE starmap_object SET p4k_uuid = gen_random_uuid()"
+            + " WHERE id = ANY (CAST(string_to_array(?, ',') AS UUID[]))",
+        ids);
     jdbc.update(
         "UPDATE starmap_object SET p4k_hidden_at = now()"
             + " WHERE id = ANY (CAST(string_to_array(?, ',') AS UUID[]))",
-        join(objects));
+        ids);
     for (Place place : places) {
       jdbc.update("UPDATE location SET name = ? WHERE id = ?", "Applied " + place.id, place.id);
     }
@@ -230,11 +222,8 @@ class ExchangeLocationReannounceIntegrationTest {
   private @NotNull Place stockedPlace() {
     UUID city = city();
     UUID id = UUID.randomUUID();
-    jdbc.update(
-        "INSERT INTO location (id, name, hidden, city_id) VALUES (?, ?, false, ?)",
-        id,
-        "Reannounce place " + id,
-        city);
+    TestPlaces.insertLocation(jdbc, id, "Reannounce place " + id);
+    jdbc.update("UPDATE location SET city_id = ? WHERE id = ?", city, id);
     UUID ship = UUID.randomUUID();
     jdbc.update(
         "INSERT INTO ship (id, name, ship_type_id, owner_id, location_id) VALUES (?, 'S', ?, ?, ?)",
@@ -256,19 +245,13 @@ class ExchangeLocationReannounceIntegrationTest {
   }
 
   /**
-   * Links cities to starmap objects in one statement, the way an APPLY links a table.
+   * Links a city to a starmap object.
    *
-   * @param cities the cities
-   * @param objects the object of each city, in the same order
+   * @param city the city
+   * @param object the object
    */
-  private void relinkCities(@NotNull List<UUID> cities, @NotNull List<UUID> objects) {
-    jdbc.update(
-        "UPDATE city t SET starmap_object_id = v.object_id"
-            + " FROM unnest(CAST(string_to_array(?, ',') AS UUID[]),"
-            + " CAST(string_to_array(?, ',') AS UUID[])) AS v(id, object_id)"
-            + " WHERE t.id = v.id",
-        join(cities),
-        join(objects));
+  private void relinkCity(@NotNull UUID city, @NotNull UUID object) {
+    jdbc.update("UPDATE city SET starmap_object_id = ? WHERE id = ?", object, city);
   }
 
   /**

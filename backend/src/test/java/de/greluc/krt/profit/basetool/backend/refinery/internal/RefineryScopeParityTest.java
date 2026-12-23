@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.refinery.internal;
 
 import static org.mockito.Mockito.mock;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -38,6 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -53,7 +53,7 @@ class RefineryScopeParityTest {
 
   @Autowired private RefineryOrderRepository refineryOrderRepository;
 
-  @Autowired private CityRepository cityRepository;
+  @Autowired private JdbcTemplate jdbc;
 
   @Autowired private LocationRepository locationRepository;
   @Autowired private SquadronRepository squadronRepository;
@@ -118,6 +118,6 @@ class RefineryScopeParityTest {
   private Location location() {
     Location location = new Location();
     location.setName("Parity-L-" + UUID.randomUUID());
-    return locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    return locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
   }
 }

@@ -639,7 +639,7 @@ public class HangarService {
    * @return the number of ships updated
    * @throws BadRequestException when the location does not exist or is not a home location
    * @throws de.greluc.krt.profit.basetool.backend.catalogue.api.LocationNotOfferedException when
-   *     the location is hidden or reference-only
+   *     the location is hidden
    */
   @Transactional
   public int setHomeLocationForMyShips(@NotNull UUID userId, @NotNull UUID locationId) {

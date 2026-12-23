@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.personalinventory.internal;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
@@ -51,7 +50,6 @@ class PersonalInventoryItemRepositoryTest {
 
   @Autowired private PersonalInventoryItemRepository repository;
 
-  @Autowired private CityRepository cityRepository;
   @Autowired private UserRepository userRepository;
   @Autowired private LocationRepository locationRepository;
   @Autowired private EntityManager entityManager;
@@ -125,8 +123,8 @@ class PersonalInventoryItemRepositoryTest {
   /** The location filter combines with the search as AND and never reaches a foreign item. */
   @Test
   void theLocationFilterKeepsTheOwnersItemsAtThePlace() {
-    Location orison = location("PI-Loc Orison", false, false);
-    Location area18 = location("PI-Loc Area18", false, false);
+    Location orison = location("PI-Loc Orison", false);
+    Location area18 = location("PI-Loc Area18", false);
     saveAt(OWNER_A, "Medkit", orison);
     saveAt(OWNER_A, "Helmet", orison);
     saveAt(OWNER_A, "Medpen", area18);
@@ -142,9 +140,9 @@ class PersonalInventoryItemRepositoryTest {
   /** The filter offers each place the owner's items name once, by name. */
   @Test
   void theItemLocationsAreThePlacesOfTheOwnersItems() {
-    Location orison = location("PI-Loc Orison", false, false);
-    Location area18 = location("PI-Loc Area18", true, true);
-    Location foreign = location("PI-Loc Foreign", false, false);
+    Location orison = location("PI-Loc Orison", false);
+    Location area18 = location("PI-Loc Area18", true);
+    Location foreign = location("PI-Loc Foreign", false);
     saveAt(OWNER_A, "Medkit", orison);
     saveAt(OWNER_A, "Helmet", orison);
     saveAt(OWNER_A, "Medpen", area18);
@@ -188,10 +186,10 @@ class PersonalInventoryItemRepositoryTest {
 
   @Test
   void aLocationIsSelectableWhenOfferedOrAlreadyUsedByTheOwner() {
-    Location offered = location("PI-Sel Offered", false, false);
-    Location hidden = location("PI-Sel Hidden", true, false);
-    Location usedByA = location("PI-Sel Used By A", false, true);
-    Location usedByB = location("PI-Sel Used By B", false, true);
+    Location offered = location("PI-Sel Offered", false);
+    Location hidden = location("PI-Sel Hidden", true);
+    Location usedByA = location("PI-Sel Used By A", true);
+    Location usedByB = location("PI-Sel Used By B", true);
     PersonalInventoryItem onA = item(OWNER_A, "On A");
     onA.setLocation(usedByA);
     repository.save(onA);
@@ -217,7 +215,7 @@ class PersonalInventoryItemRepositoryTest {
 
   @Test
   void deletingALocationClearsTheKeyAndKeepsTheSnapshot() {
-    Location doomed = location("PI-Del Doomed", false, false);
+    Location doomed = location("PI-Del Doomed", false);
     PersonalInventoryItem item = item(OWNER_A, "Survivor");
     item.setLocation(doomed);
     item.setLocationNameSnapshot("PI-Del Doomed");
@@ -231,12 +229,11 @@ class PersonalInventoryItemRepositoryTest {
     assertEquals("PI-Del Doomed", reloaded.getLocationNameSnapshot());
   }
 
-  private Location location(String name, boolean hidden, boolean referenceOnly) {
+  private Location location(String name, boolean hidden) {
     Location location = new Location();
     location.setName(name);
     location.setHidden(hidden);
-    location.setReferenceOnly(referenceOnly);
-    return locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    return locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
   }
 
   private static PersonalInventoryItem item(UUID ownerUserId, String name) {

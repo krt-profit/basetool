@@ -70,7 +70,7 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
     Map<UUID, P4kReviewReadiness> readiness = new HashMap<>();
     for (P4kReviewCaseSource source : links) {
       P4kReviewCaseDto review = source.review();
-      readiness.put(review.id(), match(index, index.subject(review.guid())).readiness());
+      readiness.put(review.id(), match(index, review, index.subject(review.guid())).readiness());
     }
     return Map.copyOf(readiness);
   }
@@ -92,7 +92,7 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
     P4kStarmapReviewIndex index =
         new P4kStarmapReviewIndex(tree, placeRows, Set.of(kind.orElseThrow()));
     StarmapPlaceRow row = index.subject(review.guid());
-    Match match = match(index, row);
+    Match match = match(index, review, row);
     String path = row == null ? review.nameEn() : row.reviewPath();
     if (row == null || match.readiness() == P4kReviewReadiness.BLOCKED) {
       return new P4kReviewOptions(match.readiness(), path, List.of());
@@ -103,7 +103,10 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
         (exact
                 ? match.exact().stream()
                 : tree.all().stream()
-                    .filter(object -> ancestor != null && index.compatible(row, ancestor, object)))
+                    .filter(object ->
+                        ancestor != null
+                            && index.compatible(row, ancestor, object)
+                            && !Objects.equals(object.getId(), row.starmapObjectId())))
             .sorted(
                 Comparator.comparing(P4kStarmapTree::objectLabel, String.CASE_INSENSITIVE_ORDER)
                     .thenComparing(object -> Objects.requireNonNull(object.getId())))
@@ -127,7 +130,12 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
                     .findFirst())
             .orElseThrow(() -> new BadRequestException("The UEX location is unavailable."));
     starmapAdmin.changeLink(
-        row.kind(), row.id(), StarmapLinkAction.SET, candidate.targetId(), null, false);
+        row.kind(),
+        row.id(),
+        StarmapLinkAction.SET,
+        candidate.targetId(),
+        row.starmapObjectId(),
+        row.manual());
   }
 
   /**
@@ -156,21 +164,31 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
   }
 
   /**
-   * Computes the readiness and eligible exact matches from the same current parent scope.
+   * Computes the readiness and eligible exact matches from the same current parent scope. A row an
+   * admin linked is settled, and so is a linked row, unless the case is about its protected link,
+   * whose current object is no candidate.
    *
    * @param index the current request's UEX and P4K lookup
+   * @param review the case
    * @param row the source location, if present
    * @return the scope and exact evidence for the case
    */
-  private static Match match(@NotNull P4kStarmapReviewIndex index, @Nullable StarmapPlaceRow row) {
-    if (row == null || row.manual() || row.starmapObjectId() != null) {
+  private static Match match(
+      @NotNull P4kStarmapReviewIndex index,
+      @NotNull P4kReviewCaseDto review,
+      @Nullable StarmapPlaceRow row) {
+    boolean protectedLink = review.reason() == P4kReviewReason.STARMAP_LINK_PROTECTED;
+    if (row == null || row.manual() || (row.starmapObjectId() != null) != protectedLink) {
       return new Match(P4kReviewReadiness.BLOCKED, null, List.of());
     }
     UUID ancestor = index.ancestor(row);
     if (ancestor == null && row.kind() != StarmapPlaceKind.STAR_SYSTEM) {
       return new Match(P4kReviewReadiness.BLOCKED, null, List.of());
     }
-    List<StarmapObject> exact = index.exact(row, ancestor);
+    List<StarmapObject> exact =
+        index.exact(row, ancestor).stream()
+            .filter(object -> !Objects.equals(object.getId(), row.starmapObjectId()))
+            .toList();
     return new Match(
         exact.size() == 1 ? P4kReviewReadiness.ACTIONABLE : P4kReviewReadiness.CHECK_REQUIRED,
         ancestor,

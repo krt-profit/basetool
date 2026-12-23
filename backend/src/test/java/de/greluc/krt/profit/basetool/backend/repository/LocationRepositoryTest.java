@@ -33,12 +33,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Pins the curated home-location query backing the hangar bulk "set home location" picker: only
  * rows flagged {@code is_home_location} and not {@code hidden}, ordered by name descending
- * (Z-&gt;A); and that no list, picker or exchange read offers a reference-only row (REQ-P4K-039).
+ * (Z-&gt;A); and that no list, picker or exchange read offers a hidden row (REQ-P4K-039).
  */
 @SpringBootTest
 @Transactional
@@ -48,6 +49,7 @@ class LocationRepositoryTest {
 
   @Autowired private LocationRepository repository;
   @Autowired private CityRepository cityRepository;
+  @Autowired private JdbcTemplate jdbc;
 
   @Test
   void findHomeLocations_returnsOnlyCuratedVisible_orderedByNameDescending() {
@@ -58,9 +60,7 @@ class LocationRepositoryTest {
     repository.save(loc("HL-Test-HiddenHome", true, true));
 
     List<String> mine =
-        repository
-            .findByHomeLocationTrueAndHiddenFalseAndReferenceOnlyFalseOrderByNameDesc()
-            .stream()
+        repository.findByHomeLocationTrueAndHiddenFalseOrderByNameDesc().stream()
             .map(Location::getName)
             .filter(name -> name.startsWith("HL-Test-"))
             .toList();
@@ -69,57 +69,46 @@ class LocationRepositoryTest {
   }
 
   @Test
-  void aReferenceOnlyRowIsInNoListPickerOrExchangeRead() {
+  void aHiddenRowIsInNoPickerOrExchangeRead_andOnlyInTheAdminLists() {
     City city = new City();
     city.setIdCity(990_339);
-    city.setName("RO-Test City");
+    city.setName("HR-Test City");
     city.setHasRefineryTerminal(true);
     city = cityRepository.save(city);
-    Location offered = loc("RO-Test Offered", true, false);
-    Location marked = loc("RO-Test City", true, false);
-    marked.setCity(city);
-    marked.setReferenceOnly(true);
+    Location offered = loc("HR-Test Offered", true, false);
+    Location hidden = loc("HR-Test City", true, true);
+    hidden.setCity(city);
     repository.save(offered);
-    repository.save(marked);
+    repository.save(hidden);
 
     assertThat(repository.findAllReference())
         .extracting(LocationReferenceDto::name)
-        .contains("RO-Test Offered")
-        .doesNotContain("RO-Test City");
-    assertThat(repository.searchReference("RO-Test", PAGE).map(LocationReferenceDto::name))
-        .containsExactly("RO-Test Offered");
-    assertThat(repository.findByReferenceOnlyFalse(PAGE).map(Location::getName))
-        .doesNotContain("RO-Test City");
-    assertThat(repository.findByHiddenFalseAndReferenceOnlyFalse(PAGE).map(Location::getName))
-        .doesNotContain("RO-Test City");
+        .contains("HR-Test Offered")
+        .doesNotContain("HR-Test City");
+    assertThat(repository.searchReference("HR-Test", PAGE).map(LocationReferenceDto::name))
+        .containsExactly("HR-Test Offered");
+    assertThat(repository.findAll(PAGE).map(Location::getName)).contains("HR-Test City");
+    assertThat(repository.findByHiddenFalse(PAGE).map(Location::getName))
+        .contains("HR-Test Offered")
+        .doesNotContain("HR-Test City");
+    assertThat(repository.findByNameContainingIgnoreCase("HR-Test", PAGE).map(Location::getName))
+        .containsExactlyInAnyOrder("HR-Test Offered", "HR-Test City");
     assertThat(
             repository
-                .findByReferenceOnlyFalseAndNameContainingIgnoreCase("RO-Test", PAGE)
+                .findByHiddenFalseAndNameContainingIgnoreCase("HR-Test", PAGE)
                 .map(Location::getName))
-        .containsExactly("RO-Test Offered");
-    assertThat(
-            repository
-                .findByHiddenFalseAndReferenceOnlyFalseAndNameContainingIgnoreCase("RO-Test", PAGE)
-                .map(Location::getName))
-        .containsExactly("RO-Test Offered");
-    assertThat(
-            repository.findByHomeLocationTrueAndHiddenFalseAndReferenceOnlyFalseOrderByNameDesc())
-        .extracting(Location::getName)
-        .doesNotContain("RO-Test City");
-    assertThat(repository.findLocationsWithRefinery()).doesNotContain(marked);
+        .containsExactly("HR-Test Offered");
+    assertThat(repository.findLocationsWithRefinery()).doesNotContain(hidden);
     assertThat(repository.findExchangeLocations())
         .extracting(LocationRepository.ExchangeLocationRow::getName)
-        .doesNotContain("RO-Test City");
+        .doesNotContain("HR-Test City");
     assertThat(repository.findExchangeByCity(990_339)).isEmpty();
-    assertThat(
-            repository.findFirstByNameAndHiddenFalseAndReferenceOnlyFalseOrderByIdAsc(
-                "RO-Test City"))
-        .isEmpty();
-    assertThat(repository.findByCityId(city.getId())).contains(marked);
+    assertThat(repository.findFirstByNameAndHiddenFalseOrderByIdAsc("HR-Test City")).isEmpty();
+    assertThat(repository.findByCityId(city.getId())).contains(hidden);
   }
 
   private Location loc(String name, boolean homeLocation, boolean hidden) {
-    Location location = TestPlaces.onOwnCity(new Location(), cityRepository);
+    Location location = TestPlaces.onOwnObject(new Location(), jdbc);
     location.setName(name);
     location.setHomeLocation(homeLocation);
     location.setHidden(hidden);
