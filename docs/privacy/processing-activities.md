@@ -65,7 +65,9 @@ requires it and duplicating it into further files spreads personal data for no g
   `job_order*`, `refinery_order`, `personal_inventory_item`, `personal_blueprint`,
   `ship_loadout` (the loadouts a member keeps for a ship: the name the member gave, free text, and an
   optional link to a build on erkul.games, which the Basetool never calls; read by the member alone and
-  found by the admin name search; exported, erased with the ship or the account, REQ-LOADOUT-050),
+  found by the admin name search; exported, erased with the ship or the account, except the copy the write
+  journal of A11 keeps for the undo of a ship a connected application deleted,
+  REQ-LOADOUT-019, REQ-LOADOUT-050),
   `ship_loadout_entry` (the parts the member set on the ship's slots, how the member got each and the
   qualities of a crafted one, no free text; read, exported and erased like the loadout, whose row names
   the paint),
@@ -467,7 +469,7 @@ The single table every other statement about retention must agree with.
 |                  What                   |                                     Window                                     |                                Enforced by                                 |                      Configuration                      |
 |-----------------------------------------|--------------------------------------------------------------------------------|----------------------------------------------------------------------------|---------------------------------------------------------|
 | Account and its owned data              | Life of the account                                                            | Deletion purges, reassigns or unlinks per REQ-DATA-008                     | —                                                       |
-| Loadouts of a hangar ship               | Life of the ship, at most of the account                                       | `ON DELETE CASCADE` from `ship` (REQ-LOADOUT-021)                          | —                                                       |
+| Loadouts of a hangar ship               | Life of the ship, at most of the account; when a connected application deletes the ship, a copy without the notes stays in the write journal for its **90 days**, at most the life of the account | `ON DELETE CASCADE` from `ship` (REQ-LOADOUT-021)                          | —                                                       |
 | Share codes of a member                 | Until the member ends the share, at most the life of the account               | Deleted with the share, `ON DELETE CASCADE` from `app_user`                | —                                                       |
 | Refused registration                    | **90 days** after the refusal                                                  | `RejectedRegistrationRetentionTask` (REQ-SEC-057)                          | `app.registrations.rejected-retention.max-age`          |
 | Read notifications                      | **90 days** after being read                                                   | `NotificationRetentionTask` (REQ-NOTIF-009)                                | `app.notifications.retention.max-age`                   |
