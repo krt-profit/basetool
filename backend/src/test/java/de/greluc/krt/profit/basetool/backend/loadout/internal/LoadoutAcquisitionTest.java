@@ -348,7 +348,7 @@ class LoadoutAcquisitionTest {
     return service.save(
         member.getId(),
         loadout.id(),
-        new LoadoutEquipmentRequest(version, Arrays.asList(entries), null));
+        new LoadoutEquipmentRequest(version, Arrays.asList(entries), null, List.of()));
   }
 
   private void refused(LoadoutProblemCode code, SlotEntryRequest entry) {

@@ -214,14 +214,19 @@ included. Only what the member set is stored; without it the preset of the calcu
 - Point defence always forms groups of its own and takes no assignment.
 - It is keyed by the slot's path and belongs to the slot, not to the part. While the slot is gone or
   holds no weapon it stays stored, does not count and is not reported.
+- Weapons and weapon mounts are the parts of the types `WeaponGun`, `Turret` and `TurretBase`; point
+  defence is the subtype `PDCTurret`. A factory part the catalogue does not know is judged by the types
+  of its port.
 - Copying a loadout copies it. Moving an entry to another slot does not move it.
 - **No other calculator setting is stored:** no power distribution, no fire mode, no gimbal mode and
   no `SCM`/`NAV` switch (ADR-0491).
 
 **Acceptance**
 
-- [ ] An assignment stays through a swap of the weapon and is removed by „Vorgabe".
-- [ ] An assignment on a slot below a top mount, and one on point defence, are refused.
+- [x] An assignment stays through a swap of the weapon and is removed by „Vorgabe".
+- [x] An assignment on a slot below a top mount, and one on point defence, are refused.
+
+**Tests:** `LoadoutWeaponAssignmentTest`
 
 #### REQ-LOADOUT-011 — The paint is a field of the loadout
 

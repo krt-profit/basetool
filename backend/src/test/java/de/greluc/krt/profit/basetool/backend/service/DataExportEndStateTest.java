@@ -432,6 +432,13 @@ class DataExportEndStateTest {
         "hardpoint_shield",
         "Gekauft von " + OTHER);
     jdbc.update(
+        "INSERT INTO ship_loadout_weapon_assignment (id, loadout_id, slot_path, assignment)"
+            + " VALUES (?, ?, ?, ?)",
+        UUID.randomUUID(),
+        loadout,
+        "hardpoint_nose",
+        "PILOT");
+    jdbc.update(
         "INSERT INTO ship_active_loadout (ship_id, loadout_id, marked_at) VALUES (?, ?, now())",
         ship.getId(),
         loadout);

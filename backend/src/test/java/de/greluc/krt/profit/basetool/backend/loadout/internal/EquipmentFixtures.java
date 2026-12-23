@@ -150,6 +150,20 @@ final class EquipmentFixtures {
   }
 
   /**
+   * Stores a point-defence turret.
+   *
+   * @param name its name after the fixture's tag
+   * @param size its size
+   * @return its id
+   */
+  @NotNull
+  UUID pointDefence(@NotNull String name, int size) {
+    UUID id = item(name, "Turret", size);
+    jdbc.update("UPDATE game_item SET p4k_sub_type = 'PDCTurret' WHERE id = ?", id);
+    return id;
+  }
+
+  /**
    * Retires an item, as an admin's hide does.
    *
    * @param item the item

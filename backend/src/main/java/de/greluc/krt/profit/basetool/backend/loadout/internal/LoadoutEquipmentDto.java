@@ -35,6 +35,8 @@ import org.jetbrains.annotations.Unmodifiable;
  *     save
  * @param paintItemId the paint, or {@code null} for the factory one
  * @param entries the slots the member set, by path
+ * @param assignments who fires the top mounts the member assigned, by path, those that do not count
+ *     at present included
  */
 public record LoadoutEquipmentDto(
     @NotNull UUID loadoutId,
@@ -42,10 +44,11 @@ public record LoadoutEquipmentDto(
     long equipmentVersion,
     @Nullable String buildVersion,
     @Nullable UUID paintItemId,
-    @NotNull @Unmodifiable List<SlotEntryDto> entries) {
+    @NotNull @Unmodifiable List<SlotEntryDto> entries,
+    @NotNull @Unmodifiable List<SlotAssignmentDto> assignments) {
 
   /**
-   * Copies the entries.
+   * Copies the lists.
    *
    * @param loadoutId the loadout
    * @param shipId the hangar ship
@@ -53,9 +56,11 @@ public record LoadoutEquipmentDto(
    * @param buildVersion the Build of the last save
    * @param paintItemId the paint
    * @param entries the slots the member set
+   * @param assignments who fires the assigned top mounts
    */
   public LoadoutEquipmentDto {
     entries = List.copyOf(entries);
+    assignments = List.copyOf(assignments);
   }
 
   /**
@@ -73,6 +78,7 @@ public record LoadoutEquipmentDto(
         loadout.getEquipmentVersion(),
         loadout.getBuildVersion(),
         equipment.paintItemId(),
-        equipment.entries().values().stream().map(SlotEntryDto::of).toList());
+        equipment.entries().values().stream().map(SlotEntryDto::of).toList(),
+        equipment.assignments().values().stream().map(SlotAssignmentDto::of).toList());
   }
 }

@@ -104,6 +104,12 @@ class LoadoutAccountLifecycleTest {
     LoadoutDto escort = create(ship, "Escort");
     emptyShieldSlot(escort);
     note(escort);
+    entityManager.flush();
+    jdbc.update(
+        "INSERT INTO ship_loadout_weapon_assignment (id, loadout_id, slot_path, assignment)"
+            + " VALUES (?, ?, 'nose', 'PILOT')",
+        UUID.randomUUID(),
+        escort.id());
     activeLoadouts.change(member.getId(), ship.getId(), new ActiveLoadoutRequest(escort.id(), 0L));
     create(hangar.ship(member, type), "Racing");
     entityManager.flush();
@@ -120,7 +126,8 @@ class LoadoutAccountLifecycleTest {
           .as(table)
           .isZero();
     }
-    for (String table : List.of("ship_loadout_entry", "ship_loadout_note")) {
+    for (String table :
+        List.of("ship_loadout_entry", "ship_loadout_weapon_assignment", "ship_loadout_note")) {
       assertThat(
               jdbc.queryForObject(
                   "SELECT COUNT(*) FROM " + table + " WHERE loadout_id = ?",
@@ -151,7 +158,7 @@ class LoadoutAccountLifecycleTest {
         member.getId(),
         loadout.id(),
         new LoadoutEquipmentRequest(
-            0L, List.of(EquipmentFixtures.entry("hardpoint_shield", null)), null));
+            0L, List.of(EquipmentFixtures.entry("hardpoint_shield", null)), null, List.of()));
   }
 
   private LoadoutNoteDto note(LoadoutDto loadout) {

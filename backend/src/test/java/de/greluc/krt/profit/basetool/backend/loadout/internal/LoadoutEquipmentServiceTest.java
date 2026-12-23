@@ -125,8 +125,8 @@ class LoadoutEquipmentServiceTest {
     assertThat(rows)
         .extracting(row -> row.get("details"))
         .containsExactly(
-            "set=2 emptied=0 reset=0 paintChanged=false version=1",
-            "set=1 emptied=1 reset=1 paintChanged=true version=2");
+            "set=2 emptied=0 reset=0 paintChanged=false assignmentChanged=false version=1",
+            "set=1 emptied=1 reset=1 paintChanged=true assignmentChanged=false version=2");
     assertThat(rows)
         .allSatisfy(row ->
             assertThat(row)
@@ -335,7 +335,7 @@ class LoadoutEquipmentServiceTest {
     return service.save(
         member.getId(),
         loadout.id(),
-        new LoadoutEquipmentRequest(version, Arrays.asList(entries), paint));
+        new LoadoutEquipmentRequest(version, Arrays.asList(entries), paint, List.of()));
   }
 
   private LoadoutDto relabel(String name) {

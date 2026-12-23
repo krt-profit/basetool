@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPort;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -44,6 +45,9 @@ final class LoadoutViewMapper {
   /** Whether the reader owns the blueprint of a part, by item. */
   private final Map<UUID, Boolean> ownedBlueprints;
 
+  /** Who fires the assigned top mounts, by slot key. */
+  private final Map<String, SlotAssignment> assignments;
+
   /**
    * Lists the slots a member sees. A port that is no equipment is left out; a slot below it hangs
    * below the next listed slot.
@@ -54,7 +58,7 @@ final class LoadoutViewMapper {
   @NotNull
   List<ResolvedSlotDto> slots(@NotNull ResolvedLoadout resolved) {
     List<ResolvedSlotDto> listed = new ArrayList<>();
-    collect(resolved.slots(), null, listed);
+    collect(resolved.slots(), null, resolved.assignableMounts().keySet(), listed);
     return listed;
   }
 
@@ -89,15 +93,19 @@ final class LoadoutViewMapper {
    *
    * @param siblings the siblings
    * @param parentPath the path of the next listed slot above, or {@code null}
+   * @param assignable the keys of the top mounts a member can assign
    * @param listed takes the slots
    */
   private void collect(
       @NotNull List<ResolvedSlot> siblings,
       @Nullable String parentPath,
+      @NotNull Set<String> assignable,
       @NotNull List<ResolvedSlotDto> listed) {
     for (ResolvedSlot slot : siblings) {
       if (slot.kind() != null && slot.listed()) {
         LoadoutPort port = slot.port();
+        boolean mount = assignable.contains(SlotEntry.key(slot.path())) && !port.pathShared();
+        SlotAssignment set = mount ? assignments.get(SlotEntry.key(slot.path())) : null;
         listed.add(
             new ResolvedSlotDto(
                 slot.path(),
@@ -112,10 +120,12 @@ final class LoadoutViewMapper {
                 slot.origin(),
                 LoadoutPartDto.ofNullable(slot.item()),
                 slot.unknownPart(),
-                entry(slot.entry())));
-        collect(slot.slots(), slot.path(), listed);
+                entry(slot.entry()),
+                mount,
+                set == null ? null : set.assignment()));
+        collect(slot.slots(), slot.path(), assignable, listed);
       } else {
-        collect(slot.slots(), parentPath, listed);
+        collect(slot.slots(), parentPath, assignable, listed);
       }
     }
   }

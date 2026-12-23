@@ -40,6 +40,8 @@ import org.jetbrains.annotations.Nullable;
  *     unknown
  * @param unknownPart whether it holds a factory part the catalogue does not know
  * @param entry the member's entry, or {@code null} without one
+ * @param weaponAssignable whether it is a top mount the member can assign (REQ-LOADOUT-010)
+ * @param weaponAssignment who fires it where the member said so, or {@code null} for the preset
  */
 public record ResolvedSlotDto(
     @NotNull String path,
@@ -54,4 +56,6 @@ public record ResolvedSlotDto(
     @NotNull PartOrigin origin,
     @Nullable LoadoutPartDto part,
     boolean unknownPart,
-    @Nullable ResolvedEntryDto entry) {}
+    @Nullable ResolvedEntryDto entry,
+    boolean weaponAssignable,
+    @Nullable WeaponAssignment weaponAssignment) {}

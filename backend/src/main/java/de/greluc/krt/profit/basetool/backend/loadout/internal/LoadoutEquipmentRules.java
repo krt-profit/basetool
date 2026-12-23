@@ -55,7 +55,8 @@ class LoadoutEquipmentRules {
    * @throws NotFoundException when the save names an item the catalogue does not hold
    * @throws RetiredGameItemException when a changed entry or paint names a retired item
    * @throws LoadoutRefusedException when a changed entry names no slot a member can set, its part
-   *     does not fit, or the paint belongs to another ship type
+   *     does not fit, a changed assignment names no top mount that takes one, or the paint belongs
+   *     to another ship type
    */
   @NotNull
   LoadoutEquipmentChange checked(
@@ -70,9 +71,38 @@ class LoadoutEquipmentRules {
     if (change.paintChanged() && resolved.paint() != null) {
       requirePaint(resolved.paint());
     }
-    List<PlacedEntry> placed = placed(change.written(), resolved.placedEntries());
+    List<PlacedEntry> placed = placed(change.entries().written(), resolved.placedEntries());
     requireFits(placed);
-    return change.writing(placed.stream().map(PlacedEntry::spelled).toList());
+    return change.writing(
+        placed.stream().map(PlacedEntry::spelled).toList(),
+        assignable(change.assignments().written(), resolved));
+  }
+
+  /**
+   * Refuses changed weapon assignments on a slot that takes none.
+   *
+   * @param written the changed assignments
+   * @param resolved the loadout after the save
+   * @return the assignments with their slots spelled as the catalogue spells them
+   * @throws LoadoutRefusedException when a slot is no top mount or holds point defence
+   */
+  private static @NotNull List<SlotAssignment> assignable(
+      @NotNull List<SlotAssignment> written, @NotNull ResolvedLoadout resolved) {
+    Map<String, ResolvedSlot> mounts = resolved.assignableMounts();
+    List<SlotAssignment> spelled = new ArrayList<>(written.size());
+    List<String> refused = new ArrayList<>();
+    for (SlotAssignment assignment : written) {
+      ResolvedSlot mount = mounts.get(assignment.key());
+      if (mount == null) {
+        refused.add(assignment.slot());
+      } else {
+        spelled.add(assignment.spelled(mount.path()));
+      }
+    }
+    if (!refused.isEmpty()) {
+      throw new LoadoutRefusedException(LoadoutProblemCode.LOADOUT_SLOT_NOT_ASSIGNABLE, refused);
+    }
+    return List.copyOf(spelled);
   }
 
   /**

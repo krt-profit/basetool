@@ -279,6 +279,6 @@ class LoadoutNoteServiceTest {
     return equipment.save(
         member.getId(),
         loadout.id(),
-        new LoadoutEquipmentRequest(version, Arrays.asList(entries), null));
+        new LoadoutEquipmentRequest(version, Arrays.asList(entries), null, List.of()));
   }
 }

@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.StatementCounter;
 import jakarta.persistence.EntityManager;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
@@ -304,7 +305,8 @@ class LoadoutViewServiceTest {
         equipment.save(
             member.getId(),
             loadout.id(),
-            new LoadoutEquipmentRequest(view().equipmentVersion(), Arrays.asList(entries), paint));
+            new LoadoutEquipmentRequest(
+                view().equipmentVersion(), Arrays.asList(entries), paint, List.of()));
     entityManager.flush();
     entityManager.clear();
     return saved;

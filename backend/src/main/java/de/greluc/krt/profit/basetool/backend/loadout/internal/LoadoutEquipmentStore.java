@@ -35,33 +35,45 @@ import org.springframework.transaction.annotation.Transactional;
 class LoadoutEquipmentStore {
 
   private final LoadoutEntryRepository entries;
+  private final LoadoutWeaponAssignmentRepository assignments;
 
   /**
    * Reads what a loadout sets.
    *
    * @param loadout the loadout
-   * @return its entries and its paint
+   * @return its entries, its weapon assignments and its paint
    */
   @NotNull
   LoadoutEquipment of(@NotNull Loadout loadout) {
     return LoadoutEquipment.of(
         rows(loadout.getId()).stream().map(LoadoutEquipmentStore::entry).toList(),
+        assignmentRows(loadout.getId()).stream().map(LoadoutEquipmentStore::assignment).toList(),
         loadout.getPaintItemId());
   }
 
   /**
-   * Writes the changed entries of a loadout whose counter the caller has raised.
+   * Writes the changed slots of a loadout whose counter the caller has raised.
    *
    * @param loadoutId the loadout
    * @param change what changes
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public void write(@NotNull UUID loadoutId, @NotNull LoadoutEquipmentChange change) {
+    if (!change.entries().isEmpty()) {
+      writeEntries(loadoutId, change.entries());
+    }
+    if (!change.assignments().isEmpty()) {
+      writeAssignments(loadoutId, change.assignments());
+    }
+  }
+
+  private void writeEntries(@NotNull UUID loadoutId, @NotNull SlotChanges<SlotEntry> changes) {
     Map<String, LoadoutEntry> rows = new HashMap<>();
     rows(loadoutId).forEach(row -> rows.put(SlotEntry.key(row.getSlotPath()), row));
-    entries.deleteAllInBatch(change.reset().stream().map(SlotEntry::key).map(rows::get).toList());
+    entries.deleteAllInBatch(
+        changes.removed().stream().map(SlotEntry::key).map(rows::get).toList());
     entries.saveAllAndFlush(
-        change.written().stream()
+        changes.written().stream()
             .map(entry -> {
               LoadoutEntry row = rows.get(entry.key());
               return row == null ? row(loadoutId, entry) : changed(row, entry);
@@ -69,8 +81,27 @@ class LoadoutEquipmentStore {
             .toList());
   }
 
+  private void writeAssignments(
+      @NotNull UUID loadoutId, @NotNull SlotChanges<SlotAssignment> changes) {
+    Map<String, LoadoutWeaponAssignmentRow> rows = new HashMap<>();
+    assignmentRows(loadoutId).forEach(row -> rows.put(SlotEntry.key(row.getSlotPath()), row));
+    assignments.deleteAllInBatch(
+        changes.removed().stream().map(SlotAssignment::key).map(rows::get).toList());
+    assignments.saveAllAndFlush(
+        changes.written().stream()
+            .map(assignment -> {
+              LoadoutWeaponAssignmentRow row = rows.get(assignment.key());
+              if (row == null) {
+                return row(loadoutId, assignment);
+              }
+              row.setAssignment(assignment.assignment());
+              return row;
+            })
+            .toList());
+  }
+
   /**
-   * Copies the entries of a loadout into a new one.
+   * Copies the entries and the weapon assignments of a loadout into a new one.
    *
    * @param sourceId the loadout to copy
    * @param targetId the new loadout, which has none
@@ -81,6 +112,8 @@ class LoadoutEquipmentStore {
     List<LoadoutEntry> copies =
         rows(sourceId).stream().map(row -> row(targetId, entry(row))).toList();
     entries.saveAllAndFlush(copies);
+    assignments.saveAllAndFlush(
+        assignmentRows(sourceId).stream().map(row -> row(targetId, assignment(row))).toList());
     return copies.size();
   }
 
@@ -98,6 +131,14 @@ class LoadoutEquipmentStore {
     return entries.findByLoadoutIdInOrderBySlotPath(List.of(loadoutId));
   }
 
+  private @NotNull List<LoadoutWeaponAssignmentRow> assignmentRows(@NotNull UUID loadoutId) {
+    return assignments.findByLoadoutIdOrderBySlotPath(loadoutId);
+  }
+
+  private static @NotNull SlotAssignment assignment(@NotNull LoadoutWeaponAssignmentRow row) {
+    return new SlotAssignment(row.getSlotPath(), row.getAssignment());
+  }
+
   /**
    * Reads a row.
    *
@@ -113,6 +154,22 @@ class LoadoutEquipmentStore {
             ? null
             : new Provenance(
                 acquisition, row.getBlueprintGuid(), StoredQuality.mapOf(row.getQualities())));
+  }
+
+  /**
+   * Builds a new row of a weapon assignment.
+   *
+   * @param loadoutId the loadout
+   * @param assignment what the member set
+   * @return the unsaved row
+   */
+  private static @NotNull LoadoutWeaponAssignmentRow row(
+      @NotNull UUID loadoutId, @NotNull SlotAssignment assignment) {
+    LoadoutWeaponAssignmentRow row = new LoadoutWeaponAssignmentRow();
+    row.setLoadoutId(loadoutId);
+    row.setSlotPath(assignment.slot());
+    row.setAssignment(assignment.assignment());
+    return row;
   }
 
   /**

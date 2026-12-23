@@ -86,6 +86,22 @@ record ResolvedLoadout(
   }
 
   /**
+   * Lists the top mounts a member can assign (REQ-LOADOUT-010).
+   *
+   * @return the slots by key
+   */
+  @NotNull
+  Map<String, ResolvedSlot> assignableMounts() {
+    Map<String, ResolvedSlot> assignable = new HashMap<>();
+    for (TopMount mount : TopMount.of(this)) {
+      if (mount.assignable()) {
+        assignable.put(SlotEntry.key(mount.slot().path()), mount.slot());
+      }
+    }
+    return assignable;
+  }
+
+  /**
    * Visits every port, each before the ones below it.
    *
    * @param visitor takes the ports in game order

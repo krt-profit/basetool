@@ -91,8 +91,9 @@ class LoadoutControllerTest {
 
   @Test
   void theEquipment_isReadAndSavedOnTheCallersLoadout() {
-    LoadoutEquipmentDto stored = new LoadoutEquipmentDto(LOADOUT, SHIP, 1L, null, null, List.of());
-    LoadoutEquipmentRequest request = new LoadoutEquipmentRequest(0L, List.of(), null);
+    LoadoutEquipmentDto stored =
+        new LoadoutEquipmentDto(LOADOUT, SHIP, 1L, null, null, List.of(), List.of());
+    LoadoutEquipmentRequest request = new LoadoutEquipmentRequest(0L, List.of(), null, List.of());
     when(equipment.view(CALLER, LOADOUT)).thenReturn(stored);
     when(equipment.save(CALLER, LOADOUT, request)).thenReturn(stored);
 

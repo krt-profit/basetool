@@ -31,7 +31,8 @@ import org.jetbrains.annotations.Nullable;
  * @param itemId the part, or {@code null} for a slot left explicitly empty
  * @param provenance what the member recorded about the part, or {@code null} for an empty slot
  */
-record SlotEntry(@NotNull String slot, @Nullable UUID itemId, @Nullable Provenance provenance) {
+record SlotEntry(@NotNull String slot, @Nullable UUID itemId, @Nullable Provenance provenance)
+    implements SlotSetting<SlotEntry> {
 
   /** The longest path of a slot, in characters. */
   static final int MAX_PATH = 1000;
@@ -46,24 +47,8 @@ record SlotEntry(@NotNull String slot, @Nullable UUID itemId, @Nullable Provenan
     return path.toLowerCase(Locale.ROOT);
   }
 
-  /**
-   * Returns this entry's slot in the form two spellings share.
-   *
-   * @return the key
-   */
-  @NotNull
-  String key() {
-    return key(slot);
-  }
-
-  /**
-   * Spells the slot another way.
-   *
-   * @param spelling the same path in another spelling
-   * @return the entry with that spelling
-   */
-  @NotNull
-  SlotEntry spelled(@NotNull String spelling) {
+  @Override
+  public @NotNull SlotEntry spelled(@NotNull String spelling) {
     return new SlotEntry(spelling, itemId, provenance);
   }
 

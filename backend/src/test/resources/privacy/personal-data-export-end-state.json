@@ -396,6 +396,18 @@
     } ],
     "truncated" : false
   }, {
+    "key" : "loadoutWeaponAssignments",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "loadout" : "Loadout von #OTHER_MEMBER#",
+      "slot_path" : "hardpoint_nose",
+      "assignment" : "PILOT"
+    } ],
+    "truncated" : false
+  }, {
     "key" : "connectedApps",
     "right" : "ART_15_20",
     "activity" : "CONNECTED_APPLICATIONS",

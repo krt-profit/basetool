@@ -34,12 +34,16 @@ import org.jetbrains.annotations.Nullable;
  * @param equipmentVersion the counter of slots and paint the caller last saw; a stale one is a 409
  * @param entries the slots the member sets, each at most once
  * @param paintItemId the paint, or {@code null} for the factory one
+ * @param assignments who fires the top mounts the member assigns, each at most once; the preset
+ *     decides a mount that is not named
  */
 public record LoadoutEquipmentRequest(
     @NotNull @Min(0) Long equipmentVersion,
     @NotNull @Size(max = LoadoutEquipmentRequest.MAX_ENTRIES)
         List<@NotNull @Valid SlotEntryRequest> entries,
-    @Nullable UUID paintItemId) {
+    @Nullable UUID paintItemId,
+    @NotNull @Size(max = LoadoutEquipmentRequest.MAX_ENTRIES)
+        List<@NotNull @Valid SlotAssignmentDto> assignments) {
 
   /** The most slots a save may set; no ship has as many. */
   static final int MAX_ENTRIES = 500;
@@ -51,6 +55,9 @@ public record LoadoutEquipmentRequest(
    */
   @org.jetbrains.annotations.NotNull
   LoadoutEquipment equipment() {
-    return LoadoutEquipment.of(entries.stream().map(SlotEntryRequest::entry).toList(), paintItemId);
+    return LoadoutEquipment.of(
+        entries.stream().map(SlotEntryRequest::entry).toList(),
+        assignments.stream().map(SlotAssignmentDto::toAssignment).toList(),
+        paintItemId);
   }
 }

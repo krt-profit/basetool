@@ -20,40 +20,25 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * What a save changes about a loadout's equipment (REQ-LOADOUT-005).
  *
- * @param written the entries that are new or differ from the stored ones
- * @param reset the slots that follow the default loadout again
+ * @param entries the entries written, and the slots that follow the default loadout again
+ * @param assignments the weapon assignments written, and those the preset decides again
  * @param paintChanged whether the paint differs
  * @param paintItemId the paint after the save, or {@code null} for the factory one
  */
 record LoadoutEquipmentChange(
-    @NotNull @Unmodifiable List<SlotEntry> written,
-    @NotNull @Unmodifiable List<SlotEntry> reset,
+    @NotNull SlotChanges<SlotEntry> entries,
+    @NotNull SlotChanges<SlotAssignment> assignments,
     boolean paintChanged,
     @Nullable UUID paintItemId) {
-
-  /**
-   * Copies the lists.
-   *
-   * @param written the entries that are new or differ
-   * @param reset the slots that follow the default loadout again
-   * @param paintChanged whether the paint differs
-   * @param paintItemId the paint after the save
-   */
-  LoadoutEquipmentChange {
-    written = List.copyOf(written);
-    reset = List.copyOf(reset);
-  }
 
   /**
    * Compares the equipment a save asks for with the stored one.
@@ -64,22 +49,9 @@ record LoadoutEquipmentChange(
    */
   static @NotNull LoadoutEquipmentChange between(
       @NotNull LoadoutEquipment stored, @NotNull LoadoutEquipment wanted) {
-    List<SlotEntry> written = new ArrayList<>();
-    wanted
-        .entries()
-        .forEach((key, entry) -> {
-          SlotEntry former = stored.entries().get(key);
-          if (former == null || !entry.spelled(former.slot()).equals(former)) {
-            written.add(entry);
-          }
-        });
-    List<SlotEntry> reset =
-        stored.entries().values().stream()
-            .filter(entry -> !wanted.entries().containsKey(entry.key()))
-            .toList();
     return new LoadoutEquipmentChange(
-        written,
-        reset,
+        SlotChanges.between(stored.entries(), wanted.entries()),
+        SlotChanges.between(stored.assignments(), wanted.assignments()),
         !Objects.equals(stored.paintItemId(), wanted.paintItemId()),
         wanted.paintItemId());
   }
@@ -87,36 +59,44 @@ record LoadoutEquipmentChange(
   /**
    * Tells whether the save changes nothing.
    *
-   * @return {@code true} when slots and paint stay
+   * @return {@code true} when slots, assignments and paint stay
    */
   boolean isEmpty() {
-    return written.isEmpty() && reset.isEmpty() && !paintChanged;
+    return entries.isEmpty() && assignments.isEmpty() && !paintChanged;
   }
 
   /**
-   * Replaces the entries that are written.
+   * Replaces the settings that are written.
    *
-   * @param entries the entries to write
-   * @return the change with those entries
+   * @param writtenEntries the entries to write
+   * @param writtenAssignments the weapon assignments to write
+   * @return the change with those settings
    */
   @NotNull
-  LoadoutEquipmentChange writing(@NotNull List<SlotEntry> entries) {
-    return new LoadoutEquipmentChange(entries, reset, paintChanged, paintItemId);
+  LoadoutEquipmentChange writing(
+      @NotNull List<SlotEntry> writtenEntries, @NotNull List<SlotAssignment> writtenAssignments) {
+    return new LoadoutEquipmentChange(
+        entries.writing(writtenEntries),
+        assignments.writing(writtenAssignments),
+        paintChanged,
+        paintItemId);
   }
 
   /**
    * Describes the change for the audit row, without naming a slot or a part (REQ-LOADOUT-045).
    *
    * @param version the counter written
-   * @return the numbers of slots set, emptied and reset, whether the paint changed and the counter
+   * @return the numbers of slots set, emptied and reset, whether the paint and an assignment
+   *     changed, and the counter
    */
   @NotNull
   AuditDetails auditDetails(long version) {
-    long emptied = written.stream().filter(entry -> entry.itemId() == null).count();
-    return AuditDetails.of("set", written.size() - emptied)
+    long emptied = entries.written().stream().filter(entry -> entry.itemId() == null).count();
+    return AuditDetails.of("set", entries.written().size() - emptied)
         .with("emptied", emptied)
-        .with("reset", reset.size())
+        .with("reset", entries.removed().size())
         .with("paintChanged", paintChanged)
+        .with("assignmentChanged", !assignments.isEmpty())
         .with("version", version);
   }
 }

@@ -52,12 +52,13 @@ public class LoadoutMentionSource implements PersonMentionSource {
   }
 
   /**
-   * Exempts the slots, whose text columns hold port names of the catalogue.
+   * Exempts the slots and the weapon assignments, whose text columns hold port names of the
+   * catalogue and fixed values.
    *
-   * @return the table of the slots
+   * @return the two tables
    */
   @Override
   public @NotNull Set<String> exemptTables() {
-    return Set.of("ship_loadout_entry");
+    return Set.of("ship_loadout_entry", "ship_loadout_weapon_assignment");
   }
 }

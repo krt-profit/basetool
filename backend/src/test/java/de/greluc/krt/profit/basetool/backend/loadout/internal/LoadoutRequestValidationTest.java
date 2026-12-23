@@ -178,7 +178,7 @@ class LoadoutRequestValidationTest {
   }
 
   private static LoadoutEquipmentRequest equipment(Long version, List<SlotEntryRequest> entries) {
-    return new LoadoutEquipmentRequest(version, entries, null);
+    return new LoadoutEquipmentRequest(version, entries, null, List.of());
   }
 
   @Test

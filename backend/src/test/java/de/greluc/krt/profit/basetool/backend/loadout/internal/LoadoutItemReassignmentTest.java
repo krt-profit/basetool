@@ -97,6 +97,9 @@ class LoadoutItemReassignmentTest {
         member.getId(),
         loadout.id(),
         new LoadoutEquipmentRequest(
-            version, List.of(EquipmentFixtures.entry(EquipmentFixtures.SHIELD, shield)), paint));
+            version,
+            List.of(EquipmentFixtures.entry(EquipmentFixtures.SHIELD, shield)),
+            paint,
+            List.of()));
   }
 }

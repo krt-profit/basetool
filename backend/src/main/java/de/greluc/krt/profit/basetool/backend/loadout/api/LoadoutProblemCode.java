@@ -72,7 +72,12 @@ public enum LoadoutProblemCode implements ProblemCode {
    * A quality is on a position the recipe does not have, or the recipe leaves a choice between
    * ingredients and takes none (REQ-LOADOUT-007).
    */
-  LOADOUT_QUALITY_NOT_ALLOWED(HttpStatus.BAD_REQUEST);
+  LOADOUT_QUALITY_NOT_ALLOWED(HttpStatus.BAD_REQUEST),
+
+  /**
+   * A weapon assignment is on a slot that is no top mount, or on point defence (REQ-LOADOUT-010).
+   */
+  LOADOUT_SLOT_NOT_ASSIGNABLE(HttpStatus.BAD_REQUEST);
 
   /** The status the code is answered with. */
   private final HttpStatus status;

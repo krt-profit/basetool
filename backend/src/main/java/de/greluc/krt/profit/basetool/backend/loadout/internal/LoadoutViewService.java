@@ -66,7 +66,8 @@ public class LoadoutViewService {
         new LoadoutViewMapper(
             catalogue,
             recipeReader.recipesOf(equipment.parts(SlotEntry::crafted)),
-            recipeReader.ownedBlueprints(userId, equipment.parts(_ -> true)));
+            recipeReader.ownedBlueprints(userId, equipment.parts(_ -> true)),
+            equipment.assignments());
     ResolvedLoadout resolved =
         dormant
             ? new ResolvedLoadout(List.of(), List.copyOf(equipment.entries().values()), null)

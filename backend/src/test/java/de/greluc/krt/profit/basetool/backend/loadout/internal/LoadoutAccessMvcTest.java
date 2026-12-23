@@ -102,7 +102,9 @@ class LoadoutAccessMvcTest {
         request(
             "save equipment",
             id ->
-                json(put(LOADOUTS + "/equipment", id), "{\"equipmentVersion\":0,\"entries\":[]}")),
+                json(
+                    put(LOADOUTS + "/equipment", id),
+                    "{\"equipmentVersion\":0,\"entries\":[],\"assignments\":[]}")),
         request("read notes", id -> get(NOTES, id)),
         request(
             "create note",

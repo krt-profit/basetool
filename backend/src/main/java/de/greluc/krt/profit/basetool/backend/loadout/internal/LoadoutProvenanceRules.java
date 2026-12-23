@@ -60,7 +60,7 @@ class LoadoutProvenanceRules {
    */
   @NotNull
   LoadoutEquipment completed(@NotNull LoadoutEquipment stored, @NotNull LoadoutEquipment wanted) {
-    List<SlotEntry> changed = LoadoutEquipmentChange.between(stored, wanted).written();
+    List<SlotEntry> changed = SlotChanges.between(stored.entries(), wanted.entries()).written();
     Map<UUID, List<CraftingRecipe>> recipes =
         recipeReader.recipesOf(
             changed.stream()
@@ -71,7 +71,7 @@ class LoadoutProvenanceRules {
     for (SlotEntry entry : changed) {
       entries.put(entry.key(), completed(entry, stored.entries().get(entry.key()), recipes));
     }
-    return new LoadoutEquipment(entries, wanted.paintItemId());
+    return wanted.withEntries(entries);
   }
 
   /**

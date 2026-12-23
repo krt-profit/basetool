@@ -5291,6 +5291,7 @@ Beyond the sections above, the export therefore carries:
 | `loadoutSlots` | the slots the member set in their loadouts (REQ-LOADOUT-050) | loadout, slot, part |
 | `shares` | the member's running shares of loadouts and routes (REQ-LOADOUT-050) | kind, code, since when |
 | `loadoutNotes` | the member's private notes on slots of their loadouts (REQ-LOADOUT-050) | loadout, slot, note, when written and last changed |
+| `loadoutWeaponAssignments` | who fires which weapon mount of the member's loadouts (REQ-LOADOUT-050) | loadout, slot, pilot or own group |
 | further loadout sections (specified, not implemented) | REQ-LOADOUT-050 | choices for missions, own reports, reports about the member without reporter and text, a sharing ban |
 | `refineryOrderGoods` | ores of the member's refinery orders | ore and yield material, quantities, quality |
 | `warehouseReservations` | reservations of the member's warehouse rows | kind, material or item, order number or mission (scrubbed), amount, delivered |

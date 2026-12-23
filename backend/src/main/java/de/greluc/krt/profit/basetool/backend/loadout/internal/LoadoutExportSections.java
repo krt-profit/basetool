@@ -91,6 +91,22 @@ public class LoadoutExportSections implements PersonalDataExportSection {
                 """)
             .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER)
             .scrubbing("loadout", "note")
+            .keeping("slot_path", "The port names of the hull from the synced catalogue."),
+        new Section(
+                118,
+                "loadoutWeaponAssignments",
+                ART_15_20,
+                "Set by the member for a weapon mount of a ship's loadout: the pilot fires it, or"
+                    + " it is a group of its own.",
+                """
+                SELECT l.name AS loadout, w.slot_path, w.assignment
+                FROM ship_loadout_weapon_assignment w
+                  JOIN ship_loadout l ON l.id = w.loadout_id
+                  JOIN ship s ON s.id = l.ship_id
+                WHERE s.owner_id = :userId ORDER BY l.created_at, l.id, w.slot_path
+                """)
+            .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER)
+            .scrubbing("loadout")
             .keeping("slot_path", "The port names of the hull from the synced catalogue."));
   }
 }

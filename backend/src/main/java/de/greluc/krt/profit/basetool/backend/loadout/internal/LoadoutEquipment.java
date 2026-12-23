@@ -38,41 +38,62 @@ import org.jetbrains.annotations.Unmodifiable;
  * Everything a loadout sets on its ship, which one counter guards (REQ-LOADOUT-015).
  *
  * @param entries the slots the member set, by {@link SlotEntry#key()}
+ * @param assignments who fires the top mounts the member assigned, by {@link SlotAssignment#key()}
  * @param paintItemId the paint, or {@code null} for the factory one
  */
 record LoadoutEquipment(
-    @NotNull @Unmodifiable Map<String, SlotEntry> entries, @Nullable UUID paintItemId) {
-
-  /** What a loadout sets that follows the default loadout throughout. */
-  static final LoadoutEquipment NONE = new LoadoutEquipment(Map.of(), null);
+    @NotNull @Unmodifiable Map<String, SlotEntry> entries,
+    @NotNull @Unmodifiable Map<String, SlotAssignment> assignments,
+    @Nullable UUID paintItemId) {
 
   /**
-   * Copies the entries.
+   * Copies the settings.
    *
    * @param entries the slots the member set
+   * @param assignments who fires the assigned top mounts
    * @param paintItemId the paint
    */
   LoadoutEquipment {
     entries = Collections.unmodifiableMap(new TreeMap<>(entries));
+    assignments = Collections.unmodifiableMap(new TreeMap<>(assignments));
   }
 
   /**
-   * Collects some entries.
+   * Collects some settings.
    *
    * @param entries the entries, in any order
+   * @param assignments the weapon assignments, in any order
    * @param paintItemId the paint, or {@code null} for the factory one
    * @return the equipment
-   * @throws BadRequestException when two entries name the same slot
+   * @throws BadRequestException when two entries or two assignments name the same slot
    */
   static @NotNull LoadoutEquipment of(
-      @NotNull Collection<SlotEntry> entries, @Nullable UUID paintItemId) {
-    Map<String, SlotEntry> byKey = new TreeMap<>();
-    for (SlotEntry entry : entries) {
-      if (byKey.put(entry.key(), entry) != null) {
+      @NotNull Collection<SlotEntry> entries,
+      @NotNull Collection<SlotAssignment> assignments,
+      @Nullable UUID paintItemId) {
+    return new LoadoutEquipment(byKey(entries), byKey(assignments), paintItemId);
+  }
+
+  /**
+   * Replaces the entries.
+   *
+   * @param replacement the new entries by key
+   * @return the equipment with them
+   */
+  @NotNull
+  LoadoutEquipment withEntries(@NotNull Map<String, SlotEntry> replacement) {
+    return new LoadoutEquipment(replacement, assignments, paintItemId);
+  }
+
+  private static <T extends SlotSetting<T>> @NotNull Map<String, T> byKey(
+      @NotNull Collection<T> settings) {
+    Map<String, T> byKey = new TreeMap<>();
+    for (T setting : settings) {
+      if (byKey.put(setting.key(), setting) != null) {
         throw new BadRequestException("error.loadout.slot_twice");
       }
     }
-    return new LoadoutEquipment(byKey, paintItemId);
+    return byKey;
   }
 
   /**
