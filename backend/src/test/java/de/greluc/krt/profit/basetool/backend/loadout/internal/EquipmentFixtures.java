@@ -22,9 +22,11 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -50,6 +52,7 @@ final class EquipmentFixtures {
   private final JdbcTemplate jdbc;
   private final GameItemRepository items;
   private final String tag = "Eq" + UUID.randomUUID().toString().substring(0, 8) + " ";
+  private final List<UUID> stored = new ArrayList<>();
 
   final ShipType type;
   final UUID turret;
@@ -143,10 +146,46 @@ final class EquipmentFixtures {
     item.setP4kType(type);
     item.setP4kSize(size);
     UUID id = items.saveAndFlush(item).getId();
+    stored.add(id);
     jdbc.update(
         "INSERT INTO game_item_tags (game_item_id, tags, required_tags) VALUES (?, '{}', '{}')",
         id);
     return id;
+  }
+
+  /**
+   * Records every item stored so far for removal, for a test that commits its rows.
+   *
+   * @param committed the rows the test removes afterwards
+   */
+  void recordIn(@NotNull CommittedRows committed) {
+    stored.forEach(committed::gameItem);
+  }
+
+  /**
+   * Turns two items into the UEX row and the Wiki row of one item, which a sync merges.
+   *
+   * @param uexRow the item that goes
+   * @param wikiRow the item that stays
+   * @return the name both carry
+   */
+  @NotNull
+  String twins(@NotNull UUID uexRow, @NotNull UUID wikiRow) {
+    String name = tag + "Twin " + uexRow;
+    jdbc.update(
+        "UPDATE game_item SET name = ?, uex_name = ?, kind = 'GENERIC', external_uuid = NULL,"
+            + " uex_item_id = ?, source_systems = 'UEX_ONLY' WHERE id = ?",
+        name,
+        name,
+        Math.floorMod(uexRow.hashCode(), 1_000_000_000) + 100_000,
+        uexRow);
+    jdbc.update(
+        "UPDATE game_item SET name = ?, kind = 'GENERIC', external_uuid = ?, uex_item_id = NULL,"
+            + " source_systems = 'WIKI_ONLY' WHERE id = ?",
+        name,
+        UUID.randomUUID(),
+        wikiRow);
+    return name;
   }
 
   /**

@@ -357,7 +357,8 @@ qualities, its note and everything below it to another slot of the same loadout.
 
 - The fit rule judges each part at the target. What does not fit or finds no slot there stays where
   it was.
-- An entry at the target is replaced after a confirmation, and so is every entry below it.
+- An entry at the target is replaced after a confirmation, and so is every entry below it. The
+  confirmation names the entry and each entry below it that goes.
 - A note at the target stays, and the moved entry's note then stays at its old slot. A note without a
   slot can be moved alone.
 - The Basetool proposes no target.
@@ -370,6 +371,7 @@ qualities, its note and everything below it to another slot of the same loadout.
 
 - [x] Moving a turret moves its guns; a gun that does not fit stays and is named.
 - [x] Moving onto a slot with a note keeps both notes.
+- [ ] The confirmation names the entry at the target and every entry below it that goes with it.
 
 **Tests:** `LoadoutMoveServiceTest`, `LoadoutConcurrencyTest`
 
@@ -391,12 +393,14 @@ qualities, its note and everything below it to another slot of the same loadout.
 - The undo of a ship deletion by a connected application restores the ship's loadouts and its active
   mark, but not the notes. The exchange's journal keeps them with the ship's state for its 90 days,
   without the notes; the mark keeps its time, so a later patch change treats it like any other
-  (REQ-LOADOUT-023). An item the catalogue no longer holds is left out.
+  (REQ-LOADOUT-023). An item the catalogue no longer holds is left out,
+  and the answer of the undo says which.
 
 **Acceptance**
 
 - [x] Each row of the table holds, for loadouts, entries and notes.
 - [ ] The confirmation shows the number, and none when there is none.
+- [ ] The undo of a ship deletion names, per loadout, the parts that were left out.
 
 The number of a ship's loadouts and the number of all loadouts of a member come with the marks of
 REQ-LOADOUT-026; the second box closes with the confirmation that shows them.
@@ -413,8 +417,12 @@ ship-type merge follows REQ-LOADOUT-019.
 **Acceptance**
 
 - [x] After an item merge every entry of the retired item names the survivor.
+- [x] A save that meets a merge waits for it, the merge finishes, and a save that names the retired item
+  answers `409`.
 
-**Tests:** `LoadoutItemReassignmentTest`
+A save holds the items it names before it locks its loadout, in the order in which a merge locks both.
+
+**Tests:** `LoadoutItemReassignmentTest`, `LoadoutItemMergeRaceTest`
 
 #### REQ-LOADOUT-021 — Account merge and erasure
 
@@ -927,6 +935,9 @@ Documented exceptions of REQ-AUDIT-001:
 - **Making a report:** a row would keep the reporter's name far longer than the report. The disputed mark
   that reports set belongs to them.
 - **Calculating, reading, and opening a code.**
+- **An item merge in the catalogue,** which moves entries and paints onto the surviving item
+  (REQ-LOADOUT-020): the member's choice stays the same part, and the merge leaves its own record in the
+  sync report.
 
 Loadouts that an import makes stale are measured (REQ-LOADOUT-053), not audited.
 

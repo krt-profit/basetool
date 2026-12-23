@@ -995,8 +995,9 @@ The coverage list gains the **Loadouts** area and entries in three existing area
   `HANGAR_LOANERS_RECONCILED`, only when a loadout is concerned; the shares join with sharing.
 
 **Deliberately not audited** (REQ-LOADOUT-046): writes of private notes (`LoadoutNoteService`), since a row would tell admins
-that they exist; making a report, since a row would outlive it with the reporter's name; calculating,
-reading and opening a code.
+that they exist; making a report, since a row would outlive it with the reporter's name; an
+item merge in the catalogue, which moves entries and paints onto the surviving item and is in the sync
+report; calculating, reading and opening a code.
 
 ### REQ-AUDIT-002 — Unified admin audit viewer
 

@@ -22,7 +22,10 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -63,6 +66,20 @@ record LoadoutEquipmentChange(
    */
   boolean isEmpty() {
     return entries.isEmpty() && assignments.isEmpty() && !paintChanged;
+  }
+
+  /**
+   * Lists the items the written slots and a changed paint name.
+   *
+   * @return the items
+   */
+  @NotNull
+  Set<UUID> writtenItems() {
+    return Stream.concat(
+            entries.written().stream().map(SlotEntry::itemId),
+            Stream.ofNullable(paintItemId).filter(_ -> paintChanged))
+        .filter(Objects::nonNull)
+        .collect(Collectors.toUnmodifiableSet());
   }
 
   /**
