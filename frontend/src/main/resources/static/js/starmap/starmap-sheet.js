@@ -60,7 +60,8 @@ export function steppedHeight(from, step) {
 
 /**
  * Sets the height of a sheet. At full height the parts on the map are hidden, so the focus moves
- * to the grip when it stood in one of them.
+ * to the grip when it stood in one of them. On a low page the sheet scrolls as a whole, so the least
+ * height shows its top.
  *
  * @param {HTMLElement} panel the sheet
  * @param {SheetHeight} height the height
@@ -68,6 +69,7 @@ export function steppedHeight(from, step) {
  */
 export function setSheetHeight(panel, height, stage) {
     panel.dataset.sheet = height;
+    if (height === 'peek') panel.scrollTop = 0;
     if (height === 'full' && stage.contains(document.activeElement)) {
         /** @type {HTMLElement | null} */ (panel.querySelector('.map-page__grip'))?.focus();
     }

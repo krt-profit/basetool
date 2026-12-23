@@ -41,6 +41,8 @@ import { BODY_KIND } from '/js/starmap/starmap-kinds.js';
  * @property {string | null} bodyId the planet or moon it belongs to, or null when it stands free
  * @property {MapVector | null} position its position in metres, the star at the origin
  * @property {number | null} radius the radius of a body's surface in metres
+ * @property {string | null} surface how a body looks when it is shown large, as the `<type>` of the
+ *     tokens `--krt-body-<type>-1` to `-4`, or null for a place
  * @property {boolean} drawn whether the map draws it; otherwise only the list names it
  * @property {string | null} mark what the map says about it
  * @property {boolean} shownAtFirst whether it shows before the member switches its kind
@@ -75,6 +77,21 @@ import { BODY_KIND } from '/js/starmap/starmap-kinds.js';
  * @property {Record<string, string>} tones the planet tone of its planets and moons
  */
 
+/** The surface of a planet or moon whose type nobody has set. */
+const UNKNOWN_SURFACE = 'rock';
+
+/**
+ * Finds how a body looks when it is shown large.
+ *
+ * @param {ApiDto<'StarmapObjectDto'>} dto the object
+ * @returns {string | null} its surface, or null for a place
+ */
+function surfaceOf({ body, surfaceType }) {
+    if (!body) return null;
+    if (body === 'STAR') return 'star';
+    return surfaceType ? surfaceType.toLowerCase() : UNKNOWN_SURFACE;
+}
+
 /**
  * Turns an object of an answer into a map object.
  *
@@ -94,6 +111,7 @@ function toMapObject(dto, answer) {
         bodyId: dto.bodyId || null,
         position: at ? [at.x || 0, at.y || 0, at.z || 0] : null,
         radius: dto.radius ?? null,
+        surface: surfaceOf(dto),
         drawn: dto.drawn === true,
         mark: dto.mark || null,
         shownAtFirst: dto.shownAtFirst === true,

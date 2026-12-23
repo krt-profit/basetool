@@ -38,6 +38,7 @@ import org.jetbrains.annotations.Nullable;
  * @param body which celestial body it is, or {@code null} for any other object
  * @param position its position, or {@code null}
  * @param radius the radius of a body's surface in whole metres, or {@code null}
+ * @param surfaceType how a planet or moon is drawn, or {@code null}
  * @param bodyId the planet or moon it belongs to, or {@code null} when it stands free
  * @param drawn whether the map draws it; otherwise only the list and the search name it
  * @param mark what the map says about it, or {@code null}
@@ -57,6 +58,7 @@ public record StarmapObjectDto(
     @Nullable @BackendEnumAsString("starmap.body") String body,
     @Nullable StarmapPositionDto position,
     @Nullable Long radius,
+    @Nullable @BackendEnumAsString String surfaceType,
     @Nullable UUID bodyId,
     boolean drawn,
     @Nullable @BackendEnumAsString("starmap.mark") String mark,

@@ -103,6 +103,7 @@ class StoredMapCatalogue implements MapCatalogueReader {
                   storage.get(id),
                   positionOf(row),
                   row.getBodyRadius(),
+                  row.getSurfaceType(),
                   visibilityOf(row, liveSystems),
                   stationOf(links),
                   links.stream()

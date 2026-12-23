@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTerminalFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapUexName;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SurfaceType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopKind;
 import jakarta.persistence.EntityManager;
@@ -89,6 +90,18 @@ class StoredMapCatalogueIntegrationTest {
     assertThat(facts.storage()).isFalse();
     assertThat(catalogue.read().systems())
         .contains(new MapSystemFacts(system.getId(), SYSTEM, true));
+  }
+
+  @Test
+  @DisplayName("a planet carries the surface type an admin set")
+  void aPlanetCarriesItsSurfaceType() {
+    StarmapObject planet =
+        stored(row -> {
+          row.setType("Planet");
+          row.setSurfaceType(SurfaceType.GAS);
+        });
+
+    assertThat(read(planet).surfaceType()).isEqualTo(SurfaceType.GAS);
   }
 
   @Test

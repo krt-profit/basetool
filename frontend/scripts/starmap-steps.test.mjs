@@ -66,6 +66,18 @@ class PagePart extends FakeElement {
         return this.parts[selector] ?? null;
     }
 
+    append(child) {
+        this.markup += child.markup;
+    }
+
+    getContext() {
+        return null;
+    }
+
+    toDataURL() {
+        return '';
+    }
+
     toggleAttribute() {}
 
     setPointerCapture() {}
@@ -124,11 +136,14 @@ async function open({ readSystem = () => Promise.resolve(SYSTEM) } = {}) {
         'starmap-menu': new PagePart('starmap-menu', menu),
         'starmap-canvas': new PagePart('starmap-canvas', {
             '.map-starfield': new PagePart('stars'),
+            '[data-map-surfaces]': new PagePart('surfaces'),
             '[data-map-scene]': drawing,
         }),
     };
     const element = (id) => (elements[id] ??= new PagePart(id));
     document.getElementById = element;
+    document.createElement = () => new PagePart();
+    document.createElementNS = () => new PagePart();
     const waiting = { frames: [], timers: [] };
     Object.assign(globals.window, {
         krtMapI18n: new Proxy({}, { get: (_target, key) => `${String(key)}{0}` }),
@@ -150,6 +165,7 @@ async function open({ readSystem = () => Promise.resolve(SYSTEM) } = {}) {
         },
         requestAnimationFrame: (step) => waiting.frames.push(step),
         cancelAnimationFrame: () => {},
+        getComputedStyle: () => ({ getPropertyValue: () => '#808080' }),
         matchMedia: (query) => ({ matches: query.includes('reduced-motion') }),
         setTimeout: (run) => waiting.timers.push(run),
         clearTimeout: () => waiting.timers.splice(0),
@@ -211,6 +227,7 @@ async function open({ readSystem = () => Promise.resolve(SYSTEM) } = {}) {
     assert.equal(page.element('starmap-up').getAttribute('aria-disabled'), 'true');
 
     page.element('starmap-list').scrollTop = 240;
+    page.element('starmap-places').scrollTop = 60;
     await page.press('ArrowRight');
     assert.equal(page.voice(), 'Stanton, body.SYSTEM{0}, places4');
     await page.press('Enter');
@@ -222,6 +239,7 @@ async function open({ readSystem = () => Promise.resolve(SYSTEM) } = {}) {
         'canvasStanton · places4',
     );
     assert.equal(page.element('starmap-list').scrollTop, 0, 'a new level is listed from its top');
+    assert.equal(page.element('starmap-places').scrollTop, 0, 'a low sheet scrolls as a whole');
 
     page.element('starmap-list').scrollTop = 90;
     await page.click('starmap-list', { mapId: 'twin-b' });

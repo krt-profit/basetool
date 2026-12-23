@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MapShopFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapSystemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTerminalFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapUexName;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SurfaceType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraph;
 import java.util.Arrays;
 import java.util.List;
@@ -78,6 +79,7 @@ class StarmapServiceTest {
                 null,
                 new StarmapPositionDto(2_000_000, 0, 0),
                 null,
+                null,
                 planet.id(),
                 true,
                 null,
@@ -88,11 +90,18 @@ class StarmapServiceTest {
   }
 
   @Test
-  @DisplayName("a body carries its radius in whole metres")
-  void aBodyCarriesItsRadius() {
-    assertThat(read(object("Planet", "Hurston").withBodyRadius(1_000_000.6).facts()).objects())
-        .extracting(StarmapObjectDto::radius)
-        .containsExactly(1_000_001L);
+  @DisplayName("a body carries its radius in whole metres and its surface type")
+  void aBodyCarriesItsRadiusAndSurface() {
+    MapObjectFixture hurston = object("Planet", "Hurston").withBodyRadius(1_000_000.6);
+
+    StarmapSystemDto painted = read(hurston.withSurfaceType(SurfaceType.DESERT).facts());
+
+    assertThat(painted.objects())
+        .extracting(StarmapObjectDto::radius, StarmapObjectDto::surfaceType)
+        .containsExactly(tuple(1_000_001L, SurfaceType.DESERT));
+    assertThat(read(hurston.facts()).checksum())
+        .as("a new surface type loads the system again")
+        .isNotEqualTo(painted.checksum());
   }
 
   @Test

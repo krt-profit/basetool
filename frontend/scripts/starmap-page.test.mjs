@@ -248,6 +248,7 @@ function sheet() {
     };
     const panel = {
         dataset: { sheet: 'half' },
+        scrollTop: 120,
         offsetHeight: 300,
         querySelector: () => grip,
         style: {
@@ -283,6 +284,10 @@ function sheet() {
     assert.equal(h.panel.dataset.sheet, 'half');
     h.fire('keydown', { key: 'Tab' });
     assert.equal(h.panel.dataset.sheet, 'half');
+    assert.equal(h.panel.scrollTop, 120, 'an open sheet keeps its place');
+    h.fire('keydown', { key: 'ArrowDown' });
+    assert.equal(h.panel.dataset.sheet, 'peek');
+    assert.equal(h.panel.scrollTop, 0, 'a sheet that shows only its head shows the top of it');
 }
 
 {

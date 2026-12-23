@@ -46,6 +46,10 @@
         .map-body__glow {
             stroke: none;
         }
+
+        .map-body__surface {
+            display: none;
+        }
     }
 
     .map-symbol,

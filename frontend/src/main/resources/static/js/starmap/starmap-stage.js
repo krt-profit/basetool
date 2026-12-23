@@ -23,6 +23,7 @@
  */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { SurfacePainter } from '/js/starmap/starmap-painter.js';
 import { composeScene, shownIn } from '/js/starmap/starmap-scene.js';
 import { starfieldMarkup } from '/js/starmap/starmap-starfield.js';
 import { sceneMarkup } from '/js/starmap/starmap-svg.js';
@@ -50,7 +51,8 @@ const COARSE_POINTER = '(pointer: coarse)';
 /** Draws the map. */
 export class MapStage {
     /**
-     * @param {SVGSVGElement} canvas the map area, with a group for the star field and one for the scene
+     * @param {SVGSVGElement} canvas the map area, with `defs` for the surfaces and a group each for the
+     *     star field and the scene
      * @param {MapView} view the view that places the level
      * @param {() => StageState} read what to draw
      * @param {(shown: Set<string>) => void} onDrawn hears which systems and objects are on screen
@@ -60,6 +62,9 @@ export class MapStage {
         this.canvas = canvas;
         this.stars = /** @type {SVGGElement} */ (canvas.querySelector('.map-starfield'));
         this.drawing = /** @type {SVGGElement} */ (canvas.querySelector('[data-map-scene]'));
+        this.painter = new SurfacePainter(
+            /** @type {Element} */ (canvas.querySelector('[data-map-surfaces]')),
+        );
         this.view = view;
         this.read = read;
         this.onDrawn = onDrawn;
@@ -134,6 +139,7 @@ export class MapStage {
         );
         krtHtml.set(this.drawing, sceneMarkup(this.scene));
         applyTones(this.drawing);
+        this.painter.provide(this.scene.nodes);
         const shown = shownIn(this.scene);
         if (shown.size === this.shown.size && [...shown].every((id) => this.shown.has(id))) return;
         this.shown = shown;

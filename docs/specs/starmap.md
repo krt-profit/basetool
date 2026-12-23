@@ -104,10 +104,10 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 
 #### REQ-MAP-012 — Crowded places become a group, and important names always show
 
-- Markers that overlap become one group marker with a number. Choosing it zooms in until it dissolves,
-  or lists its places when it cannot.
-- Celestial bodies, gateways, landing zones and stations are never grouped; one that would overlap is
-  pushed aside with a thin line to its true spot.
+- Markers that overlap become one group marker with a number, whatever their kinds; it names none.
+  Choosing it zooms in until it dissolves, or lists its places when it cannot.
+- Celestial bodies, gateways, landing zones, stations and the selected place are never grouped; one
+  that would overlap is pushed aside with a thin line to its true spot.
 - Celestial bodies, landing zones, stations and gateways always show their name, shortened or left out
   only where there is no room. Other places show it when chosen or touched, or when there is room.
 
@@ -340,8 +340,10 @@ accepted this.
 - Without a search it lists the area on screen, grouped by celestial body; with a filter the matches;
   with a search the hits of all systems.
 - A body stands first in its own group, followed by its places, ordered by kind and then by name. A
-  moon is a group of its own after its planet. Places without a body stand first, under „Frei im
-  System".
+  moon is a group of its own after its planet. The star and the places without a body stand first,
+  under „Frei im System", the star in the lead.
+- A system, planet or moon states how many places it holds; the number of a planet includes the places
+  of its moons.
 - Everything the map offers for a place works from the list by keyboard and screen reader. Places
   without a marker stand in it. In 3D it names a place on the far side „auf der Rückseite".
 
@@ -371,8 +373,9 @@ accepted this.
 - A screen reader hears the level entered, the object the keyboard stands on, a selection, an opened
   group and a cleared selection.
 - Arrow keys go to the next object in that direction, Enter selects or enters, Escape clears the
-  selection and then goes one level up, plus and minus zoom. Buttons for zoom and reset stand on the
-  map.
+  selection and then goes one level up, plus and minus zoom. Buttons for one level up, zoom and reset
+  stand on the map. In the overview the button for one level up stays in place and has no effect, which
+  a screen reader hears.
 - `prefers-reduced-motion` replaces movements by a cut.
 
 **Acceptance**
@@ -397,8 +400,8 @@ accepted this.
   the selection only. Status and department colours are not used for kinds.
 - A planet is a disc in its `--krt-planet-*` tone, or its hash tone without one; a moon takes its
   planet's tone, muted; stars share one warm white. A body shown large becomes a surface of its type
-  (REQ-P4K-118) with a ring in the tone, generated in the browser and seeded by its GUID. Every body
-  has a light edge that reaches 3 : 1 against the canvas.
+  (REQ-P4K-118), rock without a type, with a ring in the tone, generated in the browser and seeded by
+  its id. Every body has a light edge that reaches 3 : 1 against the canvas.
 - No image file, no Fan Kit asset and nothing traced from the game is used, so the page carries no
   Fan Kit band (REQ-UI-018).
 - Symbols, tones, surfaces and controls come from the design system.
@@ -406,6 +409,7 @@ accepted this.
 **Acceptance**
 
 - [x] The kinds are told apart by shape under a grayscale filter and with forced colours.
+- [x] A body shown large carries the surface of its type, which looks the same on every visit.
 
 #### REQ-MAP-030 — A star field lies behind the map
 

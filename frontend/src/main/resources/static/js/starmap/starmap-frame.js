@@ -54,6 +54,7 @@ import { isEnterable, isPlace } from '/js/starmap/starmap-model.js';
  * @property {string} kind the kind of a place, else empty
  * @property {string} symbol the sprite symbol of a place, else empty
  * @property {string | null} tone the planet tone of a body
+ * @property {string | null} surface how a body looks when it is shown large, else null
  * @property {number | null} count how many places a system, planet or moon holds
  * @property {string[]} members the places of a group
  * @property {ScreenPoint | null} from its true spot when it was pushed aside
@@ -106,6 +107,9 @@ import { isEnterable, isPlace } from '/js/starmap/starmap-model.js';
 /** The radius of a marker, whose symbol is 22 pixels wide. */
 export const MARKER_RADIUS = 11;
 
+/** The radius from which a body shows its surface with a ring and a light edge. */
+const LARGE_FROM = 26;
+
 /** The radius of a body in pixels before the view zooms. */
 const DISC_RADIUS = { star: 15, planet: 10, moon: 7 };
 
@@ -122,6 +126,16 @@ const LEAST_PLANET = 3.5;
 const JUMP_GAP = 8;
 
 /**
+ * Whether a node is a body shown large.
+ *
+ * @param {Pick<MapNode, 'r' | 'surface'>} node the node
+ * @returns {boolean} true from a radius of 26 pixels on
+ */
+export function isLarge({ r, surface }) {
+    return surface !== null && r >= LARGE_FROM;
+}
+
+/**
  * Makes a node.
  *
  * @param {Pick<MapNode, 'id' | 'type' | 'name' | 'x' | 'y' | 'r'> & Partial<MapNode>} known what is
@@ -134,6 +148,7 @@ function mapNode(known) {
         kind: '',
         symbol: '',
         tone: null,
+        surface: null,
         count: null,
         members: [],
         from: null,
@@ -170,6 +185,7 @@ export function objectNode(model, object, [x, y], look = {}) {
         r: look.radius ?? DISC_RADIUS[type] * (look.zoom ?? 1),
         own: look.own === true,
         tone: object.tone,
+        surface: object.surface,
         count: isEnterable(object) ? model.placesOn(object.id) : null,
     });
 }

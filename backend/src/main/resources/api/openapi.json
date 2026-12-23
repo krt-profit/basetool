@@ -118769,6 +118769,10 @@
           "storagePlace" : {
             "type" : "string"
           },
+          "surfaceType" : {
+            "type" : "string",
+            "enum" : [ "ROCK", "ICE", "DESERT", "GAS", "CITY", "TEMPERATE", "VOLCANIC" ]
+          },
           "terminals" : {
             "type" : "array",
             "items" : {

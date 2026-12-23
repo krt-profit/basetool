@@ -104,6 +104,7 @@ function model(objects, connections = []) {
 
 const HURSTON = object('hurston', 'CELESTIAL_BODY', [12_850_457, 0, 0], {
     body: 'PLANET',
+    surfaceType: 'DESERT',
     radius: 1000 * KM,
 });
 
@@ -368,10 +369,31 @@ for (const size of STRETCHED) {
     assert.equal((markup.match(/map-marker is-selected/g) || []).length, 1);
     assert.equal((markup.match(/map-marker is-cursor/g) || []).length, 1);
     assert.match(markup, /map-body--planet" data-map-tone="hurston"/);
+    assert.match(
+        markup,
+        /map-body__surface" r="[\d.]+" fill="url\(#starmap-surface-desert-hurston\)"/,
+        'a body shown large carries its surface',
+    );
     assert.match(markup, /map-body__ring/, 'a body shown large carries its ring');
     assert.match(markup, /href="#krt-map-landing"/);
     const overview = String(sceneMarkup(compose(view.frame(under, null, MOUSE), MOUSE, NOTHING)));
     assert.match(overview, /places2/, 'a system names the number of its places');
+    assert.doesNotMatch(overview, /map-body__surface/, 'a small body stays a plain disc');
+    under.setSystem({
+        id: 'stanton',
+        checksum: 'b',
+        tones: {},
+        objects: [
+            object('sun', 'CELESTIAL_BODY', [0, 0, 0], { body: 'STAR' }),
+            { ...HURSTON, surfaceType: null },
+            object('port', 'STATION', [1, 0, 0]),
+        ],
+    });
+    assert.deepEqual(
+        ['sun', 'hurston', 'port'].map((id) => under.objects.get(id).surface),
+        ['star', 'rock', null],
+        'a body without a type is drawn as rock',
+    );
 }
 
 {

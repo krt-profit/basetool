@@ -164,6 +164,7 @@ function initStarmap() {
         if (listed) raiseSheet(panel);
         render();
         if (entered) {
+            panel.scrollTop = 0;
             list.scrollTop = 0;
             list.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
         }

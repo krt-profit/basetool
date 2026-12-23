@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MapEquipment;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapShopFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTerminalFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapUexName;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SurfaceType;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -41,6 +42,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param body which celestial body it is, or {@code null} for any other object
  * @param position its position, or {@code null}
  * @param radius the radius of a body's surface in whole metres, or {@code null}
+ * @param surfaceType how a planet or moon is drawn (REQ-P4K-118), or {@code null}
  * @param bodyId the planet or moon it belongs to, or {@code null} when it stands free
  * @param drawn whether the map draws it; otherwise only the list and the search name it
  * @param mark what the map says about it, or {@code null}
@@ -59,6 +61,7 @@ public record StarmapObjectDto(
     @Nullable CelestialBody body,
     @Nullable StarmapPositionDto position,
     @Nullable Long radius,
+    @Nullable SurfaceType surfaceType,
     @Nullable UUID bodyId,
     boolean drawn,
     @Nullable MapObjectMark mark,

@@ -24,15 +24,14 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { stepsBack } from '/js/starmap/starmap-crowding.js';
+import { isLarge } from '/js/starmap/starmap-frame.js';
 import { marksMarkup, pathsMarkup } from '/js/starmap/starmap-overlay-svg.js';
+import { surfaceKey } from '/js/starmap/starmap-surface.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 
 /** @import { MapNode } from '/js/starmap/starmap-frame.js' */
 /** @import { MapLabel } from '/js/starmap/starmap-labels.js' */
 /** @import { MapScene, SceneState } from '/js/starmap/starmap-scene.js' */
-
-/** The radius from which a body carries its ring and light edge. */
-const RING_FROM = 26;
 
 /** The radius of the ring behind a chosen place. */
 const CHOSEN_RADIUS = 14;
@@ -97,18 +96,23 @@ function toneAttribute(tone) {
 }
 
 /**
- * Draws a star, planet or moon around the origin.
+ * Draws a star, planet or moon around the origin. Its disc shows until its surface is painted.
  *
  * @param {MapNode} node the body
  * @returns {KrtHtml} the body
  */
 function bodyMark(node) {
-    const ringed = node.r >= RING_FROM;
     return krtHtml`<g class="map-body map-body--${node.type}"${toneAttribute(node.tone)}>${
         node.type === 'star' ? circle('map-body__glow', node.r + 5) : ''
     }${circle('map-body__disc', node.r)}${
-        ringed
-            ? [circle('map-body__ring', node.r + 1.5), circle('map-body__edge', node.r + 3.5)]
+        isLarge(node)
+            ? [
+                  krtHtml`<circle class="map-body__surface" r="${px(node.r)}" fill="url(#${surfaceKey(
+                      node,
+                  )})"></circle>`,
+                  circle('map-body__ring', node.r + 1.5),
+                  circle('map-body__edge', node.r + 3.5),
+              ]
             : ''
     }</g>`;
 }

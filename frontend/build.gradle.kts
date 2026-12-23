@@ -1582,6 +1582,19 @@ val testStarmapSceneJs =
     )
   }
 
+val testStarmapSurfaceJs =
+  registerNodeScriptTest(
+    "testStarmapSurfaceJs",
+    "Tests of the starmap's generated surfaces: the patterns of the surface types, their colours and when they are painted.",
+    "scripts/starmap-surface.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.file(layout.projectDirectory.file("src/main/resources/static/css/kernel/styles.css"))
+  }
+
 val testStarmapMenuJs =
   registerNodeScriptTest(
     "testStarmapMenuJs",
@@ -1970,6 +1983,7 @@ tasks.named("check").configure {
     testStarmapMovesJs,
     testStarmapPageJs,
     testStarmapSceneJs,
+    testStarmapSurfaceJs,
     testStarmapStepsJs,
     testLoanerMatrixJs,
     testLoanerPairsJs,

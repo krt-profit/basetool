@@ -141,6 +141,7 @@ public class StarmapService {
         CelestialBody.of(facts.type()),
         StarmapPositionDto.of(facts.position()),
         radius == null ? null : Math.round(radius),
+        facts.surfaceType(),
         groups.bodyOf(facts, kind),
         shown.standing().drawn(),
         shown.standing().mark(),
