@@ -57,6 +57,7 @@ class StoredTravelCatalogue implements TravelCatalogueReader {
     LinkedPlaces linked = LinkedPlaces.read(placeRows);
     TravelPlaces places = new TravelPlaces(linked);
     Map<UUID, UUID> orbits = places.orbitsByObject();
+    Map<UUID, List<UUID>> surroundings = places.surroundingsByObject();
     List<StarmapObject> rows = objects.findAll(BY_ID);
     MapObjectSystems systems =
         new MapObjectSystems(places.starSystems(), rows, linked.starSystemNamesByObject());
@@ -67,6 +68,7 @@ class StoredTravelCatalogue implements TravelCatalogueReader {
                     object,
                     systems.systemOf(object),
                     orbits.get(object.getId()),
+                    surroundings.getOrDefault(object.getId(), List.of()),
                     StarmapVisibility.isVisible(object, liveSystems)))
             .toList();
     SystemGraph graph = systemGraph.current();
@@ -83,6 +85,7 @@ class StoredTravelCatalogue implements TravelCatalogueReader {
       @NotNull StarmapObject object,
       @Nullable UUID starSystemId,
       @Nullable UUID orbitId,
+      @NotNull List<UUID> surroundingObjectIds,
       boolean visible) {
     return new TravelObjectFacts(
         object.getId(),
@@ -90,6 +93,7 @@ class StoredTravelCatalogue implements TravelCatalogueReader {
         kindOf(object.getType()),
         starSystemId,
         orbitId,
+        surroundingObjectIds,
         object.position(),
         obstructs(object) ? finite(object.getObstructionRadius()) : null,
         finite(object.getArrivalRadius()),

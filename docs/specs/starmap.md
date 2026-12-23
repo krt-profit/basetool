@@ -597,13 +597,16 @@ accepted this.
 
 #### REQ-MAP-006 — A gap reads "unbekannt", a failure reads as a failure
 
-- Without a position the UEX orbit distance steps in, marked estimated (REQ-TRADE-010). Without that
-  the section is "unbekannt" with its reason, and so is the total; the known sections keep their
+- The rule of REQ-TRADE-010 holds for a measuring point as for a stop: without a position the moon,
+  planet or orbit around it stands in, else the UEX orbit distance, both marked estimated. Without
+  either the section is "unbekannt" with its reason, and so is the total; the known sections keep their
   values. Distance and time are judged separately.
 - A failed calculation is shown as a failure with a retry, never as "unbekannt".
 
 **Acceptance**
 
+- [x] The body around a point without a position stands in for it, marked estimated
+  (`MeasurementServiceTest`).
 - [x] One unknown section leaves the others' values and makes the total unknown
   (`MeasurementServiceTest`).
 - [ ] A backend error shows the failure state and keeps the chain.

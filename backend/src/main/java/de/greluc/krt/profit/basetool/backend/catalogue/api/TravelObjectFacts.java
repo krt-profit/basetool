@@ -19,9 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
+import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * What the travel model reads of one starmap object (REQ-TRADE-012, REQ-TRADE-043).
@@ -31,6 +33,8 @@ import org.jetbrains.annotations.Nullable;
  * @param kind what the object is
  * @param starSystemId the UEX star system whose frame holds the position, or {@code null}
  * @param orbitId the UEX orbit the object lies in, or {@code null} when no UEX place tells it
+ * @param surroundingObjectIds the moon, planet and orbit UEX names around the places the object
+ *     stands for, nearest first
  * @param position the position, or {@code null} when the game data places the object nowhere
  * @param obstructionRadius the radius in metres a jump must not cross, or {@code null} when the
  *     object obstructs no jump
@@ -47,9 +51,16 @@ public record TravelObjectFacts(
     @NotNull TravelObjectKind kind,
     @Nullable UUID starSystemId,
     @Nullable UUID orbitId,
+    @NotNull @Unmodifiable List<UUID> surroundingObjectIds,
     @Nullable StarmapPosition position,
     @Nullable Double obstructionRadius,
     @Nullable Double arrivalRadius,
     boolean visible,
     boolean waypoint,
-    @Nullable JumpTunnelSize largestShipSize) {}
+    @Nullable JumpTunnelSize largestShipSize) {
+
+  /** Copies the list. */
+  public TravelObjectFacts {
+    surroundingObjectIds = List.copyOf(surroundingObjectIds);
+  }
+}

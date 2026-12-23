@@ -174,6 +174,7 @@ public final class TravelFactsBuilder {
             TravelObjectKind.OTHER,
             system,
             null,
+            List.of(),
             new StarmapPosition(x, 0, 0),
             null,
             null,
@@ -277,9 +278,10 @@ public final class TravelFactsBuilder {
    *
    * @param name the object's name
    * @param orbit the name of its orbit, or {@code null}
+   * @param surroundings the names of the objects it lies at, the nearest first
    * @return this builder
    */
-  public TravelFactsBuilder unplaced(String name, @Nullable String orbit) {
+  public TravelFactsBuilder unplaced(String name, @Nullable String orbit, String... surroundings) {
     return object(
         new TravelObjectFacts(
             id(name),
@@ -287,6 +289,7 @@ public final class TravelFactsBuilder {
             TravelObjectKind.OTHER,
             system,
             orbit == null ? null : id(orbit),
+            Arrays.stream(surroundings).map(TravelFactsBuilder::id).toList(),
             null,
             null,
             null,
@@ -366,6 +369,7 @@ public final class TravelFactsBuilder {
             kind,
             system,
             null,
+            List.of(),
             position,
             obstructionRadius,
             arrivalRadius,

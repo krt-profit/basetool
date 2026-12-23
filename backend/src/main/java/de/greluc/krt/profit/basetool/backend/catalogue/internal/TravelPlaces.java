@@ -30,8 +30,10 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
@@ -82,32 +84,68 @@ final class TravelPlaces {
   }
 
   /**
-   * Finds the orbit of every starmap object a UEX place links to.
+   * Finds the orbit of every starmap object a UEX row links to.
    *
-   * @return the orbits by object; an object whose places name different orbits is left out
+   * @return the orbits by object; an object whose rows name different orbits is left out
    */
   @NotNull
   Map<UUID, UUID> orbitsByObject() {
     Map<UUID, UUID> orbits = new HashMap<>();
-    Set<UUID> clashing = new HashSet<>();
+    statementsByObject(row -> Optional.ofNullable(orbitId(row)))
+        .forEach((object, named) -> {
+          if (Set.copyOf(named).size() == 1) {
+            orbits.put(object, named.getFirst());
+          }
+        });
+    return orbits;
+  }
+
+  /**
+   * Finds what UEX names around every starmap object a row links to.
+   *
+   * @return the objects of the moon, planet and orbit all its rows agree on, nearest first
+   */
+  @NotNull
+  Map<UUID, List<UUID>> surroundingsByObject() {
+    Map<StarmapPlaceKind, Map<String, UUID>> links = linksOf(SURROUNDINGS);
+    Map<UUID, List<UUID>> surroundings = new HashMap<>();
+    statementsByObject(
+            row -> Optional.of(row.linkedParents(links)).filter(around -> !around.isEmpty()))
+        .forEach((object, named) ->
+            surroundings.put(
+                object,
+                named.getFirst().stream()
+                    .filter(around -> named.stream().allMatch(one -> one.contains(around)))
+                    .toList()));
+    return surroundings;
+  }
+
+  /**
+   * Reads what the rows linked to each starmap object say. Terminals count only for an object of
+   * which no place says anything.
+   *
+   * @param statement what a row says, empty for nothing
+   * @return the statements by object, at least one each
+   */
+  @NotNull
+  private <T> Map<UUID, List<T>> statementsByObject(
+      @NotNull Function<StarmapPlaceRow, Optional<T>> statement) {
+    Map<UUID, List<T>> ofPlaces = new HashMap<>();
+    Map<UUID, List<T>> ofTerminals = new HashMap<>();
     for (StarmapPlaceKind kind : StarmapPlaceKind.values()) {
-      if (kind == StarmapPlaceKind.TERMINAL) {
-        continue;
-      }
+      Map<UUID, List<T>> statements = kind == StarmapPlaceKind.TERMINAL ? ofTerminals : ofPlaces;
       for (StarmapPlaceRow row : places.of(kind)) {
         UUID object = row.starmapObjectId();
-        UUID orbit = orbitId(row);
-        if (object == null || orbit == null) {
-          continue;
-        }
-        UUID known = orbits.putIfAbsent(object, orbit);
-        if (known != null && !known.equals(orbit)) {
-          clashing.add(object);
+        if (object != null) {
+          statement
+              .apply(row)
+              .ifPresent(
+                  said -> statements.computeIfAbsent(object, _ -> new ArrayList<>()).add(said));
         }
       }
     }
-    orbits.keySet().removeAll(clashing);
-    return orbits;
+    ofTerminals.forEach(ofPlaces::putIfAbsent);
+    return ofPlaces;
   }
 
   /**

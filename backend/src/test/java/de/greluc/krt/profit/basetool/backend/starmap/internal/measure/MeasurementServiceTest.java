@@ -85,6 +85,9 @@ class MeasurementServiceTest {
               .unplaced("lost", null)
               .unplaced("orbiting", "far orbit")
               .unplaced("circling", "near orbit")
+              .unplaced("outpost", null, "moon")
+              .terminal("west desk", null, "west")
+              .terminal("outpost desk", null, List.of("outpost"), List.of("moon"))
               .orbitDistance("near orbit", "far orbit", 3)
               .object(kind("sun", TravelObjectKind.STAR))
               .object(kind("moon", TravelObjectKind.MOON))
@@ -98,6 +101,7 @@ class MeasurementServiceTest {
               .jumpPoint("s-n", 50 * MM, null)
               .in("pyro")
               .station("ruin", 0, 0)
+              .terminal("ruin desk", null, "ruin")
               .gateway(gate("pyro", "stanton"), "p-s")
               .gateway(gate("pyro", "nyx"), "p-n")
               .jumpPoint("p-s", 30 * MM, JumpTunnelSize.M)
@@ -228,19 +232,20 @@ class MeasurementServiceTest {
     assertThat(measured()).isZero();
   }
 
-  @Test
-  @DisplayName("the time is that of a trade-route leg between the same places")
-  void theTimeIsThatOfATradeRouteLeg() {
+  @ParameterizedTest
+  @CsvSource({"west, ruin", "outpost, ruin", "outpost, west"})
+  @DisplayName("a section equals the trade-route leg between terminals at the same places")
+  void aSectionIsTheTradeRouteLegOfItsPlaces(String from, String to) {
     fliesWith(known(Set.of()), LandingPadSize.S);
 
-    MeasurementResponse answer =
-        service.measure(new MeasurementRequest(ids("west", "ruin"), SHIP, null));
+    MeasurementResponse answer = service.measure(new MeasurementRequest(ids(from, to), SHIP, null));
 
     TravelLeg leg =
         geometry.leg(
-            new TravelPlace.MapObject(id("west")),
-            new TravelPlace.MapObject(id("ruin")),
+            new TravelPlace.Terminal(id(from + " desk")),
+            new TravelPlace.Terminal(id(to + " desk")),
             TravelConditions.with(List.of(TestDrives.BEACON)));
+    assertThat(answer.sections()).containsExactly(MeasuredSectionDto.of(leg));
     assertThat(leg)
         .isInstanceOfSatisfying(
             TravelLeg.Known.class,
@@ -250,7 +255,38 @@ class MeasurementServiceTest {
             });
     assertThat(answer.drive())
         .isEqualTo(new MeasuredDriveDto(id("beacon"), DriveSource.FACTORY, Set.of()));
-    assertThat(count("complete")).isOne();
+  }
+
+  @Test
+  @DisplayName("a section equals the trade-route leg with the same avoidances too")
+  void anAvoidingSectionIsTheTradeRouteLeg() {
+    fliesWith(known(Set.of()), null);
+    AvoidedConnection avoided =
+        new AvoidedConnection(id(gate("pyro", "stanton")), id(gate("stanton", "pyro")));
+    RouteAvoidances avoidances = new RouteAvoidances(Set.of(avoided), Set.of());
+
+    MeasurementResponse answer =
+        service.measure(new MeasurementRequest(ids("west", "ruin"), SHIP, avoidances));
+
+    assertThat(answer.sections())
+        .containsExactly(
+            MeasuredSectionDto.of(
+                geometry.leg(
+                    new TravelPlace.Terminal(id("west desk")),
+                    new TravelPlace.Terminal(id("ruin desk")),
+                    TravelConditions.with(List.of(TestDrives.BEACON))
+                        .withAvoided(avoidances.in(geometry.systemGraph())))));
+    assertThat(answer.sections().getFirst().detour()).isNotNull();
+  }
+
+  @Test
+  @DisplayName("the body around an unplaced point stands in for it, estimated")
+  void theBodyAroundAPointStandsIn() {
+    MeasurementResponse answer = measure("outpost", "west");
+
+    assertThat(answer.distanceEstimated()).isTrue();
+    assertThat(answer.sections().getFirst().estimates())
+        .containsExactly(TravelEstimate.SURROUNDING_POSITION);
   }
 
   @Test
@@ -402,6 +438,7 @@ class MeasurementServiceTest {
         kind,
         TravelFactsBuilder.STANTON,
         null,
+        List.of(),
         new StarmapPosition(0, 0, 900 * MM),
         null,
         null,

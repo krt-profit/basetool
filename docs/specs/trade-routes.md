@@ -161,6 +161,9 @@ shown as an estimate ("≈") with its breakdown.
 - **A position taken from the moon, planet or orbit around a place** is not the place's own: the leg
   is marked estimated with a reason of its own. Two ends are the same place only when they share
   the same real place; two places known only by the same body take the fallback below.
+- **A terminal and a starmap object of the same place have one position.** For an object the moon,
+  planet and orbit are those UEX names for the places linked to it, as far as they agree; the terminals
+  linked to it count only where no place says anything. Its orbit is found the same way.
 - **Two places on the surface of the same body** are joined by the **arc over its surface**; that arc
   is the leg's distance, for its length and its time. The time is marked estimated, since jumps
   around a body are not modelled. A surface place is an object of the types outpost, landing zone or
@@ -188,6 +191,7 @@ shown as an estimate ("≈") with its breakdown.
 - [x] Two outposts on opposite sides of a moon are half its circumference apart, not its diameter,
   and the time is marked estimated.
 - [x] Two unplaced outposts of one moon are never 0 m and 0 s apart without a mark.
+- [x] A leg between two terminals equals the leg between their starmap objects, placed or not.
 
 **Enforced by:** `LegWithinSystemTest`, `StoredTravelCatalogueIntegrationTest`; the job by
 `UexOrbitDistanceSyncServiceTest`, `UexTravelDataSchedulerTest`
@@ -657,10 +661,11 @@ Stops, loading and cargo stay in `traderoute`.
 **Acceptance**
 
 - [x] The ArchUnit rule fails on a Spring, JPA or Redis import in the core package.
-- [ ] A leg between two terminals and a measurement between their places give the same path, distance
+- [x] A leg between two terminals and a measurement between their places give the same path, distance
   and time for the same drive and avoidances.
 
-**Enforced by:** `TradeRouteArchitectureTest`, `ModularityTest`, `DomainMapTest`
+**Enforced by:** `TradeRouteArchitectureTest`, `ModularityTest`, `DomainMapTest`,
+`MeasurementServiceTest`
 
 #### REQ-TRADE-033 — A search plans up to the search limit; a route holds up to the route limit
 

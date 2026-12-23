@@ -106,6 +106,7 @@ class StarmapGeometryTest {
         TravelObjectKind.PLANET,
         system,
         null,
+        List.of(),
         position,
         5.0,
         6.0,

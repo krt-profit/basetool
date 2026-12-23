@@ -181,18 +181,12 @@ final class LegEnds {
   private LegEnd ofObject(@NotNull UUID objectId) {
     PathPoint point = new PathPoint.MapObject(objectId);
     TravelObjectFacts object = objects.get(objectId);
-    if (object == null) {
-      return LegEnd.unplaced(point, null, null);
-    }
-    return isPlaced(object)
-        ? new LegEnd(
-            point,
-            object.starSystemId(),
-            object.orbitId(),
-            object.position(),
-            groundOf(object),
-            null)
-        : LegEnd.unplaced(point, object.starSystemId(), object.orbitId());
+    return object == null
+        ? LegEnd.unplaced(point, null, null)
+        : placed(
+            List.of(objectId),
+            object.surroundingObjectIds(),
+            LegEnd.unplaced(point, object.starSystemId(), object.orbitId()));
   }
 
   @NotNull
@@ -201,27 +195,49 @@ final class LegEnds {
     if (terminal == null) {
       return LegEnd.unplaced(new PathPoint.UnlinkedTerminal(terminalId), null, null);
     }
-    TravelObjectFacts placed = firstPlaced(terminal.placeObjectIds());
-    if (placed != null) {
-      return new LegEnd(
-          new PathPoint.MapObject(placed.id()),
-          placed.starSystemId(),
-          terminal.orbitId(),
-          placed.position(),
-          groundOf(placed),
-          null);
-    }
     PathPoint point =
         terminal.placeObjectIds().stream()
             .filter(objects::containsKey)
             .findFirst()
             .<PathPoint>map(PathPoint.MapObject::new)
             .orElseGet(() -> new PathPoint.UnlinkedTerminal(terminalId));
-    TravelObjectFacts around = firstPlaced(terminal.surroundingObjectIds());
+    return placed(
+        terminal.placeObjectIds(),
+        terminal.surroundingObjectIds(),
+        LegEnd.unplaced(point, terminal.starSystemId(), terminal.orbitId()));
+  }
+
+  /**
+   * Gives an end its position (REQ-TRADE-010): that of its place, else of what surrounds it.
+   *
+   * @param placeIds the objects that are its place, the nearest first
+   * @param surroundingIds the objects its place lies at, the nearest first
+   * @param unplaced the end without a position
+   * @return the end, unchanged when none of the objects has a position
+   */
+  @NotNull
+  private LegEnd placed(
+      @NotNull List<UUID> placeIds, @NotNull List<UUID> surroundingIds, @NotNull LegEnd unplaced) {
+    TravelObjectFacts place = firstPlaced(placeIds);
+    if (place != null) {
+      return new LegEnd(
+          new PathPoint.MapObject(place.id()),
+          place.starSystemId(),
+          unplaced.orbitId(),
+          place.position(),
+          groundOf(place),
+          null);
+    }
+    TravelObjectFacts around = firstPlaced(surroundingIds);
     return around == null
-        ? LegEnd.unplaced(point, terminal.starSystemId(), terminal.orbitId())
+        ? unplaced
         : new LegEnd(
-            point, around.starSystemId(), terminal.orbitId(), around.position(), null, around.id());
+            unplaced.point(),
+            around.starSystemId(),
+            unplaced.orbitId(),
+            around.position(),
+            null,
+            around.id());
   }
 
   @Nullable

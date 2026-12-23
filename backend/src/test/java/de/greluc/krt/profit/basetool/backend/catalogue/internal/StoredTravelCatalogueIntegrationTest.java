@@ -127,6 +127,7 @@ class StoredTravelCatalogueIntegrationTest {
                 TravelObjectKind.MOON,
                 system.getId(),
                 null,
+                List.of(),
                 new StarmapPosition(1, 2, 3),
                 275_000.0,
                 330_000.0,
@@ -348,6 +349,9 @@ class StoredTravelCatalogueIntegrationTest {
                 List.of(planet.getId()),
                 system.getId(),
                 orbit.getId()));
+    assertThat(read(station).surroundingObjectIds()).containsExactly(planet.getId());
+    assertThat(read(desk).surroundingObjectIds()).containsExactly(planet.getId());
+    assertThat(read(desk).orbitId()).isEqualTo(orbit.getId());
     assertThat(read(station).orbitId()).isEqualTo(orbit.getId());
     assertThat(read(planet).orbitId()).isEqualTo(orbit.getId());
   }
@@ -371,6 +375,26 @@ class StoredTravelCatalogueIntegrationTest {
     link("space_station", station("Two", orbit("Travel-Orbit-2")).getId(), shared);
 
     assertThat(read(shared).orbitId()).isNull();
+  }
+
+  @Test
+  @DisplayName("what lies around an object is what all its places name, its terminals coming last")
+  void theSurroundingsAreWhatThePlacesAgreeOn() {
+    StarmapObject shared = stored(_ -> {});
+    StarmapObject planet = stored(object -> object.setType("Planet"));
+    Orbit near = orbit("Travel-Orbit-1");
+    Orbit far = orbit("Travel-Orbit-2");
+    link("orbit", near.getId(), planet);
+    link("orbit", far.getId(), stored(object -> object.setType("Planet")));
+    link("space_station", station("One", near).getId(), shared);
+    link("terminal", terminal("Elsewhere", far).getId(), shared);
+
+    assertThat(read(shared).surroundingObjectIds()).containsExactly(planet.getId());
+    assertThat(read(shared).orbitId()).isEqualTo(near.getId());
+
+    link("space_station", station("Two", far).getId(), shared);
+
+    assertThat(read(shared).surroundingObjectIds()).isEmpty();
   }
 
   @Test
