@@ -484,7 +484,7 @@ and measures the way between them
 | Property | Default | Contract |
 | --- | --- | --- |
 | `starmap.grouping.max-distance` | `100000` | How far a place may lie from the centre of a planet or moon to belong to it, in kilometres; above zero. |
-| `starmap.measure.max-points` | `10` | The most points of a measurement; at least two. |
+| `starmap.measure.max-points` (`STARMAP_MEASURE_MAX_POINTS`) | `10` | The most points of a measurement, from two to ten. |
 | `starmap.measure.budget` (`STARMAP_MEASURE_BUDGET`) | `60` | How many measurements one member may send per minute; at least one. Over it the backend answers `429` with `Retry-After`. |
 
 ### Loaner matrix read
