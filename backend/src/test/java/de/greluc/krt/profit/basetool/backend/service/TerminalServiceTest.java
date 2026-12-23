@@ -25,6 +25,7 @@ import static org.mockito.Mockito.*;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TradeCatalogueChangedEvent;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.TerminalRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.TerminalService;
 import java.util.Optional;
@@ -35,6 +36,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 /**
  * Unit tests for {@link TerminalService}'s override mutators: "set" writes the value and the {@code
@@ -48,7 +50,22 @@ class TerminalServiceTest {
 
   @Mock private AuditRecorder auditRecorder;
 
+  @Mock private ApplicationEventPublisher events;
   @InjectMocks private TerminalService service;
+
+  @Test
+  void everyAdminChangeIsAnnounced() {
+    UUID id = UUID.randomUUID();
+    when(terminalRepository.findById(id)).thenReturn(Optional.of(new Terminal()));
+
+    service.updateTerminalVisibility(id, true);
+    service.setLoadingDockOverride(id, true);
+    service.clearLoadingDockOverride(id);
+    service.setAutoLoadOverride(id, true);
+    service.clearAutoLoadOverride(id);
+
+    verify(events, times(5)).publishEvent(new TradeCatalogueChangedEvent());
+  }
 
   @Test
   void setLoadingDockOverride_storesValueAndFlag() {

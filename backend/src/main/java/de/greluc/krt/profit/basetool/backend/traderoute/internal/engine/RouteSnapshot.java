@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -33,12 +34,14 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param terminals the commodity terminals by id
  * @param categoryIds every resource group a commodity filter can name
  * @param commodities the tradable commodities by id
+ * @param offers what the terminals buy and sell, by terminal, commodity and side
  */
 public record RouteSnapshot(
     @NotNull @Unmodifiable Set<UUID> starSystemIds,
     @NotNull @Unmodifiable Map<UUID, RouteTerminal> terminals,
     @NotNull @Unmodifiable Set<UUID> categoryIds,
-    @NotNull @Unmodifiable Map<UUID, RouteCommodity> commodities) {
+    @NotNull @Unmodifiable Map<UUID, RouteCommodity> commodities,
+    @NotNull @Unmodifiable List<RouteOffer> offers) {
 
   /** Copies every collection. */
   public RouteSnapshot {
@@ -46,5 +49,6 @@ public record RouteSnapshot(
     terminals = Map.copyOf(terminals);
     categoryIds = Set.copyOf(categoryIds);
     commodities = Map.copyOf(commodities);
+    offers = List.copyOf(offers);
   }
 }

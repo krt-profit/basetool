@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCommodityFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.UexKeyRef;
 import java.util.List;
@@ -126,6 +127,13 @@ class StoredTradeCatalogue implements TradeCatalogueReader {
         commodityFacts.findAllResourceGroups().stream()
             .collect(Collectors.toMap(MaterialCategory::getId, Function.identity()));
     return trade.findCommodities().stream().map(commodity -> facts(commodity, groups)).toList();
+  }
+
+  @NotNull
+  @Unmodifiable
+  @Override
+  public List<TradeOfferFacts> offers() {
+    return List.copyOf(trade.findOffers());
   }
 
   @NotNull

@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCommodityFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePlaceKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalFacts;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.CommodityWarning;
@@ -28,43 +29,56 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshotSource;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
+import java.time.Instant;
 import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Transactional;
 
 /** Builds the engine's snapshot from the catalogue. */
 @Component
 @RequiredArgsConstructor
-class CatalogueRouteSnapshots implements RouteSnapshotSource {
+class CatalogueRouteSnapshots {
 
   private final TradeCatalogueReader catalogue;
+  private final TradeRouteProperties properties;
 
   /**
-   * Reads the whole snapshot in one repeatable-read transaction, so no sync shows half its rows.
+   * Reads the whole snapshot. The caller's transaction decides whether a sync can show half its
+   * rows.
    *
-   * @return the snapshot
+   * @param now the time the prices' age is judged by
+   * @return the snapshot, its offers limited to the terminals and commodities it holds
    */
   @NotNull
-  @Override
-  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-  public RouteSnapshot current() {
-    return new RouteSnapshot(
-        catalogue.liveStarSystemIds(),
+  RouteSnapshot read(@NotNull Instant now) {
+    Map<UUID, RouteTerminal> terminals =
         catalogue.terminals().stream()
             .map(CatalogueRouteSnapshots::terminal)
-            .collect(Collectors.toMap(RouteTerminal::id, Function.identity())),
-        catalogue.resourceGroupIds(),
+            .collect(Collectors.toMap(RouteTerminal::id, Function.identity()));
+    Map<UUID, RouteCommodity> commodities =
         catalogue.commodities().stream()
             .map(CatalogueRouteSnapshots::commodity)
-            .collect(Collectors.toMap(RouteCommodity::id, Function.identity())));
+            .collect(Collectors.toMap(RouteCommodity::id, Function.identity()));
+    List<TradeOfferFacts> rows =
+        catalogue.offers().stream()
+            .filter(row ->
+                terminals.containsKey(row.terminalId())
+                    && commodities.containsKey(row.commodityId()))
+            .toList();
+    return new RouteSnapshot(
+        catalogue.liveStarSystemIds(),
+        terminals,
+        catalogue.resourceGroupIds(),
+        commodities,
+        new RouteOffers(properties.priceRules(), now).of(rows));
   }
 
   @NotNull

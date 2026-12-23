@@ -47,8 +47,7 @@ class TradeRouteLiveSyncTest {
     liveSync.dataVersionBuilt();
 
     verify(publisher)
-        .publishAfterCommit(
-            LiveSyncTopic.global(LiveSyncTopicClass.TRADE_ROUTES_DATA), List.of("data"));
+        .publish(LiveSyncTopic.global(LiveSyncTopicClass.TRADE_ROUTES_DATA), List.of("data"));
   }
 
   @Test

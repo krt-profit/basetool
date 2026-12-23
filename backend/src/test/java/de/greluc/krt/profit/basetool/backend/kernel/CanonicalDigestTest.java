@@ -29,8 +29,12 @@ import java.time.DayOfWeek;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.Nullable;
@@ -110,6 +114,30 @@ class CanonicalDigestTest {
   void aDecimalIsTheSameWhateverItsScale() {
     assertThat(CanonicalDigest.of(new BigDecimal("1000.50")))
         .isEqualTo(CanonicalDigest.of(new BigDecimal("1000.5000")));
+  }
+
+  @Test
+  void aSetsDigestIgnoresItsOrderButNotItsElements() {
+    Set<String> forwards = new LinkedHashSet<>(List.of("a", "b", "c"));
+    Set<String> backwards = new LinkedHashSet<>(List.of("c", "b", "a"));
+
+    assertThat(CanonicalDigest.of(forwards)).isEqualTo(CanonicalDigest.of(backwards));
+    assertThat(CanonicalDigest.of(forwards)).isNotEqualTo(CanonicalDigest.of(Set.of("a", "b")));
+    assertThat(CanonicalDigest.of(Set.of("a"))).isNotEqualTo(CanonicalDigest.of(List.of("a")));
+  }
+
+  @Test
+  void aMapsDigestIgnoresItsOrderButNotWhichValueAKeyHas() {
+    Map<String, Integer> forwards = new LinkedHashMap<>();
+    forwards.put("a", 1);
+    forwards.put("b", 2);
+    Map<String, Integer> backwards = new LinkedHashMap<>();
+    backwards.put("b", 2);
+    backwards.put("a", 1);
+
+    assertThat(CanonicalDigest.of(forwards)).isEqualTo(CanonicalDigest.of(backwards));
+    assertThat(CanonicalDigest.of(forwards))
+        .isNotEqualTo(CanonicalDigest.of(Map.of("a", 2, "b", 1)));
   }
 
   @Test

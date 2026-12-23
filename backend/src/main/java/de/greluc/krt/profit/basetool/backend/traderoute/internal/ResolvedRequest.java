@@ -27,6 +27,8 @@ import org.jetbrains.annotations.NotNull;
  * A request the current data can answer.
  *
  * @param query what the engine searches
+ * @param data the data version the request was checked against and is computed on
  * @param travel under which conditions the legs between its stops are computed
  */
-public record ResolvedRequest(@NotNull RouteQuery query, @NotNull TravelConditions travel) {}
+public record ResolvedRequest(
+    @NotNull RouteQuery query, @NotNull RouteData data, @NotNull TravelConditions travel) {}

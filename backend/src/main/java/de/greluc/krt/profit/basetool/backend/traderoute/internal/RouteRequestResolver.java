@@ -26,10 +26,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemExc
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshotSource;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
-import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometrySource;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
@@ -50,11 +48,10 @@ public class RouteRequestResolver {
   /** The most stops of a fresh form (REQ-TRADE-027). */
   private static final int DEFAULT_STOPS = 3;
 
-  private final RouteSnapshotSource snapshots;
+  private final RouteDataSource source;
   private final RouteShipResolver ships;
   private final RouteReferenceResolver references;
   private final RouteReachability reachability;
-  private final TravelGeometrySource travel;
   private final TradeRouteProperties properties;
 
   /**
@@ -62,7 +59,7 @@ public class RouteRequestResolver {
    *
    * @param request the request
    * @param memberId the member who asks
-   * @return the engine's query and the conditions of its legs
+   * @return the engine's query, the data to compute it on and the conditions of its legs
    * @throws TradeRouteProblemException when an id names nothing the member may use, the request
    *     asks for more stops than a search plans, or its terminals cannot all reach each other
    * @throws BadRequestException when a ship, the terminals or the objective do not go together
@@ -71,8 +68,9 @@ public class RouteRequestResolver {
   public ResolvedRequest resolve(@NotNull RouteRequest request, @NotNull UUID memberId) {
     final int maxStops = maxStopsOf(request);
     List<FlyingShip> flying = ships.resolve(request.ships(), memberId);
-    RouteSnapshot snapshot = snapshots.current();
-    TravelGeometry geometry = travel.current();
+    RouteData data = source.current();
+    RouteSnapshot snapshot = data.snapshot();
+    TravelGeometry geometry = data.geometry();
     RouteRequest known = references.resolve(request, snapshot);
     RouteQuery asked =
         new RouteQuery(
@@ -96,7 +94,7 @@ public class RouteRequestResolver {
     requireAllowedEnds(query);
     requireRoomForNamedTerminals(query);
     requireDrivesForTimes(query);
-    return new ResolvedRequest(query, conditions);
+    return new ResolvedRequest(query, data, conditions);
   }
 
   private int maxStopsOf(@NotNull RouteRequest request) {

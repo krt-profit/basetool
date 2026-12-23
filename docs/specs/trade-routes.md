@@ -66,7 +66,7 @@ the interval is at least 5 minutes, so the job cannot flood UEX.
 **Acceptance**
 
 - [x] The price job runs on its own interval and the daily sweep no longer writes prices.
-- [ ] A failed price run leaves the stored prices and the data version unchanged.
+- [x] A failed price run leaves the stored prices and the data version unchanged.
 
 **Enforced by:** `UexCommodityPriceSchedulerTest`, `UexCommodityPriceSyncServiceTest`,
 `UexSchedulerTest` · **Code:** `UexCommodityPriceScheduler`, `UexCommodityPriceSyncService`,
@@ -99,9 +99,9 @@ sync time.
 
 **Acceptance**
 
-- [ ] A row is classified by `uexUpdatedAt` at both limits; an expired row never reaches the engine.
+- [x] A row is classified by `uexUpdatedAt` at both limits; an expired row never reaches the engine.
 
-**Enforced by (the classification):** `PriceRulesTest`, `TradeRoutePropertiesTest`
+**Enforced by:** `PriceRulesTest`, `RouteOffersTest`, `TradeRoutePropertiesTest`
 
 #### REQ-TRADE-005 — "Probably available" is a fresh row whose grade leaves room
 
@@ -623,9 +623,8 @@ the jobs in [ADR-0473](../adr/0473-route-computations-are-redis-held-jobs-with-a
 #### REQ-TRADE-032 — The engine is a framework-free core of the `traderoute` module
 
 The backend has a Modulith module `traderoute` (`api`, `internal`, `web`; rank 10 of the domain
-map). The engine core is the package `internal.engine` inside it without Spring, JPA or Redis, fed
-through the snapshot port `RouteSnapshotSource`; an ArchUnit rule holds it to the JDK, the request
-vocabulary of `traderoute.api` and itself. The engine is stateless: every input arrives with the
+map). The engine core is the package `internal.engine` inside it without Spring, JPA or Redis; an
+ArchUnit rule holds it to the JDK, the request vocabulary of `traderoute.api` and itself. The engine is stateless: every input arrives with the
 call.
 
 Distances, obstructions, waypoints, the system graph, the effective drive and the drive times
@@ -680,7 +679,7 @@ Stops, loading and cargo stay in `traderoute`.
 #### REQ-TRADE-035 — Stock caps purchases, reported demand caps sales
 
 - Buy side: `scu_buy` is a hard cap; a row without it does not enter a route.
-- Sell side: the reported demand is a cap where present; where it is missing only the hold caps the
+- Sell side: the reported demand (`scu_sell`, without it `scu_sell_stock`) is a cap where present; where it is missing only the hold caps the
   sale and the stop is marked **demand unknown**.
 - Buy grade 1 and sell grade 7 never enter a route.
 
@@ -821,14 +820,18 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   commodity, terminal attributes, the leg geometry per terminal pair (distances, jump segments,
   obstruction detours) taken from `travel`, and the rating aggregates. It is rebuilt after a price
   sync, a new geometry, the hourly rating aggregation or an admin change to terminals. A computation
-  sees one consistent data version, geometry included.
+  sees one consistent data version, geometry included. A replica that did not make a change follows
+  after `traderoute.snapshot.max-age` (15 minutes) at the latest; every
+  `traderoute.snapshot.check-interval` (1 minute) a replica brings its snapshot up to date and drops
+  it once the switch is off. Equal data has equal versions on every replica, and a rebuild that finds
+  nothing new keeps the version and announces none.
 - Drive-dependent leg times are computed per request from the geometry; avoided connections and
   systems change the cross-system paths per request.
 
 **Acceptance**
 
-- [ ] A job started before a rebuild finishes on its own data version.
-- [ ] With the switch off the geometry is kept and rebuilt, and no offer is held in memory.
+- [x] A job started before a rebuild finishes on its own data version.
+- [x] With the switch off the geometry is kept and rebuilt, and no offer is held in memory.
 - [x] The geometry is rebuilt after each listed change commits, and a geometry already handed out
       keeps its data and its version.
 - [x] A failed rebuild fails no change, and the next caller gets a geometry of the committed data or
@@ -2963,8 +2966,8 @@ On top of REQ-TRADE-165:
 
 **Acceptance**
 
-- [ ] With the switch off the price job still runs and stores prices, and no snapshot is built.
-- [ ] Switching on builds a snapshot before the first route job runs.
+- [x] With the switch off the price job still runs and stores prices, and no snapshot is built.
+- [x] Switching on builds a snapshot before the first route job runs.
 
 ### Audit
 

@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialPrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
@@ -30,9 +31,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepositor
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCommodityFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePlaceKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalFacts;
 import jakarta.persistence.EntityManager;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +43,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import org.assertj.core.api.recursive.comparison.RecursiveComparisonConfiguration;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -70,6 +74,7 @@ class StoredTradeCatalogueIntegrationTest {
   @Autowired private StarSystemRepository starSystems;
   @Autowired private MaterialCategoryRepository categories;
   @Autowired private MaterialRepository materials;
+  @Autowired private MaterialPriceRepository prices;
   @Autowired private EntityManager entityManager;
   @Autowired private JdbcTemplate jdbc;
 
@@ -265,6 +270,56 @@ class StoredTradeCatalogueIntegrationTest {
             new TradeCommodityFacts(
                 commodity, Set.of(root.getId(), leaf.getId()), true, false, false, true, false));
     assertThat(reader.resourceGroupIds()).contains(root.getId(), leaf.getId());
+  }
+
+  @Test
+  @DisplayName("a price row reads with both sides, and a row without a price is left out")
+  void aPriceRowReadsWithBothSides() {
+    UUID terminal = terminal(_ -> {});
+    UUID traded = commodity("Trade-Test-Traded", _ -> {});
+    UUID unpriced = commodity("Trade-Test-Unpriced", _ -> {});
+    Instant reportedAt = Instant.parse("2954-06-15T12:00:00Z");
+    price(
+        terminal,
+        traded,
+        row -> {
+          row.setPriceBuy(new BigDecimal("12.50"));
+          row.setScuBuy(40L);
+          row.setInventoryGradeBuy(4);
+          row.setPriceSell(new BigDecimal("20.00"));
+          row.setScuSell(90L);
+          row.setScuSellStock(70L);
+          row.setInventoryGradeSell(2);
+          row.setDateModified(reportedAt);
+        });
+    price(terminal, unpriced, row -> row.setScuBuy(40L));
+
+    assertThat(reader.offers())
+        .filteredOn(offer -> offer.terminalId().equals(terminal))
+        .usingRecursiveFieldByFieldElementComparator(
+            RecursiveComparisonConfiguration.builder()
+                .withComparatorForType(BigDecimal::compareTo, BigDecimal.class)
+                .build())
+        .containsExactly(
+            new TradeOfferFacts(
+                terminal,
+                traded,
+                new BigDecimal("12.50"),
+                40L,
+                4,
+                new BigDecimal("20.00"),
+                90L,
+                70L,
+                2,
+                reportedAt));
+  }
+
+  private void price(UUID terminal, UUID commodity, Consumer<MaterialPrice> attributes) {
+    MaterialPrice row = new MaterialPrice();
+    row.setTerminal(terminals.getReferenceById(terminal));
+    row.setMaterial(materials.getReferenceById(commodity));
+    attributes.accept(row);
+    prices.saveAndFlush(row);
   }
 
   @Test

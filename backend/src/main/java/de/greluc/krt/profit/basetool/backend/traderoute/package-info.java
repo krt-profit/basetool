@@ -1,8 +1,7 @@
 /**
  * The trade-route module: route requests, the engine that plans them and everything a route is kept
- * as (REQ-TRADE-032). Its engine core, {@code internal.engine}, knows no framework and reads its
- * data through {@link
- * de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshotSource}.
+ * as (REQ-TRADE-032). Its engine core, {@code internal.engine}, knows no framework and gets its
+ * data with every call.
  */
 @ApplicationModule(
     allowedDependencies = {

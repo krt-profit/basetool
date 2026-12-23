@@ -24,12 +24,14 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TerminalDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TradeCatalogueChangedEvent;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -49,6 +51,7 @@ public class TerminalService {
   private final TerminalRepository terminalRepository;
   private final TerminalMapper terminalMapper;
   private final AuditRecorder auditRecorder;
+  private final ApplicationEventPublisher events;
 
   /**
    * Returns paged terminal list (includes hidden — frontend filters via {@code includeHidden}).
@@ -101,7 +104,7 @@ public class TerminalService {
         terminal.getName(),
         null,
         AuditDetails.of("hidden", hidden));
-    return terminalRepository.save(terminal);
+    return store(terminal);
   }
 
   /**
@@ -124,7 +127,7 @@ public class TerminalService {
         terminal.getName(),
         null,
         AuditDetails.of("hasLoadingDock", value));
-    return terminalRepository.save(terminal);
+    return store(terminal);
   }
 
   /**
@@ -146,7 +149,7 @@ public class TerminalService {
         null,
         null);
     terminal.setHasLoadingDock(terminal.getUexHasLoadingDock());
-    return terminalRepository.save(terminal);
+    return store(terminal);
   }
 
   /**
@@ -169,7 +172,7 @@ public class TerminalService {
         terminal.getName(),
         null,
         AuditDetails.of("autoLoad", value));
-    return terminalRepository.save(terminal);
+    return store(terminal);
   }
 
   /**
@@ -191,6 +194,12 @@ public class TerminalService {
         null,
         null);
     terminal.setIsAutoLoad(terminal.getUexIsAutoLoad());
+    return store(terminal);
+  }
+
+  /** Saves a changed terminal and tells the route engine's data about it. */
+  private Terminal store(Terminal terminal) {
+    events.publishEvent(new TradeCatalogueChangedEvent());
     return terminalRepository.save(terminal);
   }
 }

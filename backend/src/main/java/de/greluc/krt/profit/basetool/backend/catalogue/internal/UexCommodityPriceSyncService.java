@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialPrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TradeCatalogueChangedEvent;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCommodityPriceDto;
 import de.greluc.krt.profit.basetool.logging.LogSafe;
 import java.util.ArrayList;
@@ -37,6 +38,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,16 +75,24 @@ public class UexCommodityPriceSyncService {
 
   private final MasterDataCacheEvictionService caches;
 
+  /** Tells the route engine's data about stored prices. */
+  private final ApplicationEventPublisher events;
+
   /**
-   * Fetches the price matrix and stores it, then drops the cached materials. Deliberately holds no
-   * transaction: the fetch runs with none open, and each chunk of rows commits on its own.
+   * Fetches the price matrix and stores it, announces stored prices and drops the cached materials.
+   * Deliberately holds no transaction: the fetch runs with none open, and each chunk of rows
+   * commits on its own.
    *
    * @return the number of price rows stored
    */
   @Transactional(propagation = Propagation.NOT_SUPPORTED)
   public int syncCommodityPrices() {
     try {
-      return storeListedPrices();
+      int stored = storeListedPrices();
+      if (stored > 0) {
+        events.publishEvent(new TradeCatalogueChangedEvent());
+      }
+      return stored;
     } finally {
       caches.evictUexPricedMasterData();
     }

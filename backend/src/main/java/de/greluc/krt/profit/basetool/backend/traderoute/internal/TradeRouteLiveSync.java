@@ -29,8 +29,8 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /**
- * Tells open route pages what changed, after the commit and only while the tool is switched on
- * (REQ-TRADE-183, REQ-TRADE-186).
+ * Tells open route pages what changed, only while the tool is switched on (REQ-TRADE-183,
+ * REQ-TRADE-186).
  */
 @Component
 @RequiredArgsConstructor
@@ -42,9 +42,14 @@ class TradeRouteLiveSync {
   private final LiveSyncPublisher publisher;
   private final TradeRouteSwitch tool;
 
-  /** Announces a new data version to every open route page. */
+  /**
+   * Announces a new data version to every open route page. The data is held in memory, so there is
+   * no commit to wait for.
+   */
   void dataVersionBuilt() {
-    publish(LiveSyncTopic.global(LiveSyncTopicClass.TRADE_ROUTES_DATA), DATA);
+    if (tool.isEnabled()) {
+      publisher.publish(LiveSyncTopic.global(LiveSyncTopicClass.TRADE_ROUTES_DATA), List.of(DATA));
+    }
   }
 
   /**
@@ -53,12 +58,9 @@ class TradeRouteLiveSync {
    * @param memberId the member
    */
   void overheadsChanged(@NotNull UUID memberId) {
-    publish(LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_OWN, memberId), OVERHEADS);
-  }
-
-  private void publish(@NotNull LiveSyncTopic topic, @NotNull String section) {
     if (tool.isEnabled()) {
-      publisher.publishAfterCommit(topic, List.of(section));
+      publisher.publishAfterCommit(
+          LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_OWN, memberId), List.of(OVERHEADS));
     }
   }
 }

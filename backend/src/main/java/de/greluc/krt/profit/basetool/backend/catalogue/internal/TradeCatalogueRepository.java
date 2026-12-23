@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SelectableMaterialJpql;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -105,6 +106,22 @@ interface TradeCatalogueRepository extends Repository<Terminal, UUID> {
    */
   @Query("SELECT m FROM Material m WHERE" + SelectableMaterialJpql.SELECTABLE_MATERIAL)
   List<Material> findCommodities();
+
+  /**
+   * Reads every price row with a price on one of its sides.
+   *
+   * @return the rows, by terminal and then by commodity
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts(
+          p.terminal.id, p.material.id, p.priceBuy, p.scuBuy, p.inventoryGradeBuy,
+          p.priceSell, p.scuSell, p.scuSellStock, p.inventoryGradeSell, p.dateModified)
+      FROM MaterialPrice p
+      WHERE p.priceBuy IS NOT NULL OR p.priceSell IS NOT NULL
+      ORDER BY p.terminal.id, p.material.id
+      """)
+  List<TradeOfferFacts> findOffers();
 
   /**
    * Finds the terminals among some ids, whatever their state.

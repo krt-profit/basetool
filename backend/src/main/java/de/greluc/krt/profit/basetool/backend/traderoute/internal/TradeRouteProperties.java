@@ -26,6 +26,7 @@ import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.time.Duration;
+import org.hibernate.validator.constraints.time.DurationMin;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
@@ -37,13 +38,15 @@ import org.springframework.validation.annotation.Validated;
  * @param limits how many stops a route has at most
  * @param prices up to which age a price is used
  * @param availability which grades make a price row probably available
+ * @param snapshot how long the data in memory is used
  */
 @Validated
 @ConfigurationProperties(prefix = "traderoute")
 public record TradeRouteProperties(
     @DefaultValue @NotNull @Valid Limits limits,
     @DefaultValue @NotNull @Valid Prices prices,
-    @DefaultValue @NotNull @Valid Availability availability) {
+    @DefaultValue @NotNull @Valid Availability availability,
+    @DefaultValue @NotNull @Valid Snapshot snapshot) {
 
   /** The lowest inventory grade UEX reports, an empty terminal. */
   private static final int LOWEST_GRADE = 1;
@@ -106,6 +109,14 @@ public record TradeRouteProperties(
       return freshDays <= expireDays;
     }
   }
+
+  /**
+   * The data a replica computes on (REQ-TRADE-043).
+   *
+   * @param maxAge after which time it is read again, which brings another replica's changes in
+   */
+  public record Snapshot(
+      @DefaultValue("PT15M") @NotNull @DurationMin(seconds = 1) Duration maxAge) {}
 
   /**
    * The grades at which stock and demand are probably there (REQ-TRADE-005).

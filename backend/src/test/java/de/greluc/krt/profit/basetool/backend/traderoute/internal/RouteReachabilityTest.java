@@ -74,7 +74,8 @@ class RouteReachabilityTest {
           Stream.of(terminal(HOME, "stanton"), terminal(GATEWAY, "stanton"), terminal(FAR, "nyx"))
               .collect(Collectors.toMap(RouteTerminal::id, Function.identity())),
           Set.of(),
-          Map.of());
+          Map.of(),
+          List.of());
 
   private final StarmapGeometry geometry =
       StarmapGeometry.of(

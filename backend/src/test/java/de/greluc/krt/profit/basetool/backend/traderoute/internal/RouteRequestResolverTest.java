@@ -86,7 +86,14 @@ class RouteRequestResolverTest {
                       id, SYSTEM, null, LocationKind.CITY, Set.of(), false, null, null))
               .collect(Collectors.toMap(RouteTerminal::id, Function.identity())),
           Set.of(CATEGORY),
-          Map.of(COMMODITY, new RouteCommodity(COMMODITY, Set.of(CATEGORY), false, Set.of())));
+          Map.of(COMMODITY, new RouteCommodity(COMMODITY, Set.of(CATEGORY), false, Set.of())),
+          List.of());
+
+  private static final RouteData DATA =
+      new RouteData(
+          SNAPSHOT,
+          StarmapGeometry.of(new TravelFactsBuilder().build(), new TravelTimes(10, 300)),
+          "version");
 
   private final RouteShipResolver ships = mock(RouteShipResolver.class);
   private final TradeCatalogueReader catalogue = mock(TradeCatalogueReader.class);
@@ -106,6 +113,12 @@ class RouteRequestResolverTest {
     assertThat(query.objective()).isEqualTo(RouteObjective.PROFIT_PER_HOUR);
     assertThat(query.timeLimit()).isNull();
     assertThat(query.namedTerminalIds()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("the answer carries the data version it was checked against")
+  void theAnswerCarriesItsDataVersion() {
+    assertThat(resolver(10).resolve(new Draft().build(), MEMBER).data()).isSameAs(DATA);
   }
 
   @Test
@@ -310,11 +323,10 @@ class RouteRequestResolverTest {
 
   private RouteRequestResolver resolver(int searchLimit) {
     return new RouteRequestResolver(
-        () -> SNAPSHOT,
+        () -> DATA,
         ships,
         new RouteReferenceResolver(catalogue),
         new RouteReachability(catalogue),
-        () -> StarmapGeometry.of(new TravelFactsBuilder().build(), new TravelTimes(10, 300)),
         TradeRouteSettings.withSearchLimit(searchLimit));
   }
 

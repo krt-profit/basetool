@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialPrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TradeCatalogueChangedEvent;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MasterDataCacheEvictionService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialPriceRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialRedirectRepository;
@@ -54,6 +55,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 /**
  * Unit tests for {@link UexCommodityPriceSyncService}: each listed price becomes the row of its
@@ -79,6 +81,8 @@ class UexCommodityPriceSyncServiceTest {
       new SyncChunkWriter(new RecordingTransactionManager(), new SyncRunProgress());
 
   @Mock private MasterDataCacheEvictionService caches;
+
+  @Mock private ApplicationEventPublisher events;
 
   @InjectMocks private UexCommodityPriceSyncService priceSync;
 
@@ -547,8 +551,9 @@ class UexCommodityPriceSyncServiceTest {
 
     assertEquals(2, priceSync.syncCommodityPrices());
 
-    var order = inOrder(materialPriceRepository, caches);
+    var order = inOrder(materialPriceRepository, events, caches);
     order.verify(materialPriceRepository, times(2)).save(any());
+    order.verify(events).publishEvent(new TradeCatalogueChangedEvent());
     order.verify(caches).evictUexPricedMasterData();
   }
 
@@ -559,7 +564,7 @@ class UexCommodityPriceSyncServiceTest {
     assertEquals(0, priceSync.syncCommodityPrices());
 
     verify(chunkWriter).recordSweep(false);
-    verifyNoInteractions(materialPriceRepository, materialRepository, terminalRepository);
+    verifyNoInteractions(materialPriceRepository, materialRepository, terminalRepository, events);
   }
 
   @Test
@@ -568,7 +573,7 @@ class UexCommodityPriceSyncServiceTest {
 
     assertThrows(IllegalStateException.class, () -> priceSync.syncCommodityPrices());
 
-    verifyNoInteractions(materialPriceRepository, materialRepository, terminalRepository);
+    verifyNoInteractions(materialPriceRepository, materialRepository, terminalRepository, events);
   }
 
   /**

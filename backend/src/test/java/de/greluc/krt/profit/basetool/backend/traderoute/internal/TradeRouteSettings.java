@@ -37,6 +37,7 @@ final class TradeRouteSettings {
     return new TradeRouteProperties(
         new TradeRouteProperties.Limits(stops, defaults.limits().route()),
         defaults.prices(),
-        defaults.availability());
+        defaults.availability(),
+        defaults.snapshot());
   }
 }

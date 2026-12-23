@@ -94,4 +94,14 @@ public interface TradeCatalogueReader {
   @NotNull
   @Unmodifiable
   List<TradeCommodityFacts> commodities();
+
+  /**
+   * Reads every price row that names a price, whether its terminal and commodity are offered or
+   * not.
+   *
+   * @return the rows, by terminal and then by commodity
+   */
+  @NotNull
+  @Unmodifiable
+  List<TradeOfferFacts> offers();
 }

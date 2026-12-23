@@ -30,7 +30,10 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -85,6 +88,12 @@ public final class CanonicalDigest {
   /** Tags a record, followed by its component count's four bytes and its components in order. */
   private static final byte RECORD = 12;
 
+  /** Tags a {@link Set}, followed by its size's four bytes and its elements' digests, sorted. */
+  private static final byte SET = 13;
+
+  /** Tags a {@link Map}, followed by its size's four bytes and its entries' digests, sorted. */
+  private static final byte MAP = 14;
+
   /** The accessors of each record type's components in declaration order, resolved once a type. */
   private static final ClassValue<List<Method>> ACCESSORS =
       new ClassValue<>() {
@@ -110,7 +119,8 @@ public final class CanonicalDigest {
    *
    * <p>The value and everything it holds are {@code null}, a {@link Boolean}, {@link Integer},
    * {@link Long}, {@link Double}, {@link BigDecimal}, {@link String}, {@link UUID}, {@link
-   * Instant}, an enum constant, a {@link List} of these or a public record of these.
+   * Instant}, an enum constant, a {@link List}, {@link Set} or {@link Map} of these or a public
+   * record of these.
    *
    * @param value the value
    * @return the 32-byte SHA-256 digest of its canonical encoding
@@ -173,11 +183,31 @@ public final class CanonicalDigest {
         int32(list.size());
         list.forEach(this::value);
       }
+      case Set<?> set -> {
+        sha256.update(SET);
+        unordered(set.stream());
+      }
+      case Map<?, ?> map -> {
+        sha256.update(MAP);
+        unordered(
+            map.entrySet().stream().map(entry -> Arrays.asList(entry.getKey(), entry.getValue())));
+      }
       case Record record -> record(record);
       default ->
           throw new IllegalStateException(
               "No canonical encoding for " + value.getClass().getName());
     }
+  }
+
+  /**
+   * Encodes values without an order as their count and their digests in ascending order.
+   *
+   * @param values the values
+   */
+  private void unordered(@NotNull Stream<?> values) {
+    List<byte[]> digests = values.map(CanonicalDigest::of).sorted(Arrays::compareUnsigned).toList();
+    int32(digests.size());
+    digests.forEach(sha256::update);
   }
 
   /**

@@ -17,19 +17,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine;
+package de.greluc.krt.profit.basetool.backend.catalogue.api.events;
 
-import org.jetbrains.annotations.NotNull;
-
-/** The engine core's port to the data it plans on (REQ-TRADE-032). */
-@FunctionalInterface
-public interface RouteSnapshotSource {
-
-  /**
-   * Returns the data as it stands now.
-   *
-   * @return a consistent snapshot
-   */
-  @NotNull
-  RouteSnapshot current();
-}
+/**
+ * The price job stored commodity prices, or an administrator changed a terminal (REQ-TRADE-002,
+ * REQ-TRADE-043).
+ */
+public record TradeCatalogueChangedEvent() {}

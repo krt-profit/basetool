@@ -1,0 +1,244 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import de.greluc.krt.profit.basetool.backend.service.RecordingTransactionManager;
+import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceAge;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.TradeSide;
+import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
+import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometrySource;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** When a replica builds, keeps, replaces and drops its route data (REQ-TRADE-043). */
+class RouteDataKeeperTest {
+
+  private static final Instant START = Instant.parse("2954-06-15T12:00:00Z");
+  private static final RouteSnapshot BEFORE = snapshot(100);
+  private static final RouteSnapshot AFTER = snapshot(200);
+
+  private final CatalogueRouteSnapshots snapshots = mock(CatalogueRouteSnapshots.class);
+  private final TravelGeometrySource geometries = mock(TravelGeometrySource.class);
+  private final TradeRouteSwitch tool = mock(TradeRouteSwitch.class);
+  private final TradeRouteLiveSync liveSync = mock(TradeRouteLiveSync.class);
+  private final Clock clock = mock(Clock.class);
+  private final TradeRouteProperties properties =
+      BoundProperties.defaults(TradeRouteProperties.class);
+  private final RouteDataKeeper keeper =
+      new RouteDataKeeper(
+          snapshots,
+          geometries,
+          tool,
+          liveSync,
+          properties,
+          clock,
+          new RecordingTransactionManager());
+
+  @BeforeEach
+  void setUp() {
+    TravelGeometry geometry = geometry("g1");
+    when(clock.instant()).thenReturn(START);
+    when(tool.isEnabled()).thenReturn(true);
+    when(geometries.current()).thenReturn(geometry);
+    when(snapshots.read(any())).thenReturn(BEFORE);
+  }
+
+  @Test
+  void theDataIsBuiltByTheFirstCallerAndShared() {
+    RouteData first = keeper.current();
+
+    assertThat(keeper.current()).isSameAs(first);
+    verify(snapshots, times(1)).read(any());
+  }
+
+  @Test
+  void aPriceSyncReplacesTheDataAndLeavesTheOneInUseAsItWas() {
+    RouteData inUse = keeper.current();
+    final String version = inUse.version();
+    when(snapshots.read(any())).thenReturn(AFTER);
+
+    keeper.onDataChanged();
+
+    assertThat(keeper.current().snapshot()).isEqualTo(AFTER);
+    assertThat(keeper.current().version()).isNotEqualTo(version);
+    assertThat(inUse.version()).isEqualTo(version);
+    assertThat(inUse.snapshot()).isEqualTo(BEFORE);
+    verify(liveSync, times(1)).dataVersionBuilt();
+  }
+
+  @Test
+  void unchangedDataKeepsItsVersionAndIsNotAnnounced() {
+    RouteData first = keeper.current();
+    when(snapshots.read(any())).thenReturn(snapshot(100));
+
+    keeper.onDataChanged();
+
+    assertThat(keeper.current()).isSameAs(first);
+    verify(liveSync, never()).dataVersionBuilt();
+  }
+
+  @Test
+  void equalDataHasTheSameVersionOnEveryReplica() {
+    RouteDataKeeper other =
+        new RouteDataKeeper(
+            snapshots,
+            geometries,
+            tool,
+            liveSync,
+            properties,
+            clock,
+            new RecordingTransactionManager());
+
+    assertThat(other.current().version()).isEqualTo(keeper.current().version());
+  }
+
+  @Test
+  void aNewGeometryIsANewDataVersion() {
+    RouteData first = keeper.current();
+    TravelGeometry rebuilt = geometry("g2");
+    when(geometries.current()).thenReturn(rebuilt);
+
+    assertThat(keeper.current().geometry()).isSameAs(rebuilt);
+    assertThat(keeper.current().version()).isNotEqualTo(first.version());
+  }
+
+  @Test
+  void dataPastItsAgeIsReadAgain() {
+    keeper.current();
+    when(clock.instant()).thenReturn(START.plus(Duration.ofMinutes(15)));
+
+    keeper.current();
+
+    verify(snapshots, times(2)).read(any());
+  }
+
+  @Test
+  void aChangeDuringTheReadLeadsToAnotherRead() {
+    when(snapshots.read(any()))
+        .thenAnswer(_ -> {
+          keeper.onDataChanged();
+          return BEFORE;
+        })
+        .thenReturn(AFTER);
+
+    keeper.current();
+
+    assertThat(keeper.current().snapshot()).isEqualTo(AFTER);
+  }
+
+  @Test
+  void aFailedRebuildFailsNoChangeAndTheNextCallerReadsAgain() {
+    keeper.current();
+    when(snapshots.read(any())).thenThrow(new IllegalStateException("down")).thenReturn(AFTER);
+
+    keeper.onDataChanged();
+
+    assertThat(keeper.current().snapshot()).isEqualTo(AFTER);
+  }
+
+  @Test
+  void aCallerGetsTheErrorOfAFailedBuild() {
+    when(snapshots.read(any())).thenThrow(new IllegalStateException("down"));
+
+    assertThatThrownBy(keeper::current).hasMessage("down");
+  }
+
+  @Test
+  void theCheckBuildsTheFirstDataOnceTheToolIsOn() {
+    keeper.check();
+
+    verify(snapshots, times(1)).read(any());
+  }
+
+  @Test
+  void nothingIsBuiltByAChangeOrTheCheckWhileTheToolIsOff() {
+    when(tool.isEnabled()).thenReturn(false);
+
+    keeper.onDataChanged();
+    keeper.check();
+
+    verify(snapshots, never()).read(any());
+  }
+
+  @Test
+  void switchingTheToolOffDropsTheData() {
+    keeper.current();
+    when(tool.isEnabled()).thenReturn(false);
+
+    keeper.check();
+    when(tool.isEnabled()).thenReturn(true);
+    keeper.current();
+
+    verify(snapshots, times(2)).read(any());
+  }
+
+  @Test
+  void aCallWhileTheToolIsOffKeepsNothing() {
+    when(tool.isEnabled()).thenReturn(false);
+
+    keeper.current();
+    keeper.current();
+
+    verify(snapshots, times(2)).read(any());
+  }
+
+  private static TravelGeometry geometry(String version) {
+    TravelGeometry geometry = mock(TravelGeometry.class);
+    when(geometry.version()).thenReturn(version);
+    return geometry;
+  }
+
+  private static RouteSnapshot snapshot(long price) {
+    return new RouteSnapshot(
+        Set.of(),
+        Map.of(),
+        Set.of(),
+        Map.of(),
+        List.of(
+            new RouteOffer(
+                new UUID(0, 1),
+                new UUID(0, 2),
+                TradeSide.PURCHASE,
+                price,
+                10,
+                PriceAge.FRESH,
+                true,
+                START)));
+  }
+}

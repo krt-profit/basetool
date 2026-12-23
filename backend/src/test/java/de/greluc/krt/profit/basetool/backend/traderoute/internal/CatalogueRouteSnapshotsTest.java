@@ -25,14 +25,19 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCommodityFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePlaceKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalFacts;
+import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.CommodityWarning;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -44,13 +49,15 @@ import org.junit.jupiter.params.provider.EnumSource;
 /** The engine's snapshot as built from the catalogue. */
 class CatalogueRouteSnapshotsTest {
 
+  private static final Instant NOW = Instant.parse("2954-06-15T12:00:00Z");
   private static final UUID SYSTEM = UUID.randomUUID();
   private static final UUID GROUP = UUID.randomUUID();
   private static final UUID ID = UUID.randomUUID();
   private static final UUID PLACE = UUID.randomUUID();
 
   private final TradeCatalogueReader catalogue = mock(TradeCatalogueReader.class);
-  private final CatalogueRouteSnapshots snapshots = new CatalogueRouteSnapshots(catalogue);
+  private final CatalogueRouteSnapshots snapshots =
+      new CatalogueRouteSnapshots(catalogue, BoundProperties.defaults(TradeRouteProperties.class));
 
   @Test
   @DisplayName("a terminal keeps its place and offers the loading modes the catalogue states")
@@ -62,7 +69,7 @@ class CatalogueRouteSnapshotsTest {
                 new TradeTerminalFacts(
                     ID, SYSTEM, PLACE, TradePlaceKind.CITY, true, false, true, true, null, false)));
 
-    RouteSnapshot snapshot = snapshots.current();
+    RouteSnapshot snapshot = snapshots.read(NOW);
 
     assertThat(snapshot.starSystemIds()).containsExactly(SYSTEM);
     assertThat(snapshot.terminals())
@@ -87,12 +94,43 @@ class CatalogueRouteSnapshotsTest {
         .thenReturn(
             List.of(new TradeCommodityFacts(ID, Set.of(GROUP), true, true, true, true, true)));
 
-    RouteSnapshot snapshot = snapshots.current();
+    RouteSnapshot snapshot = snapshots.read(NOW);
 
     assertThat(snapshot.categoryIds()).containsExactly(GROUP);
     assertThat(snapshot.commodities())
         .containsEntry(
             ID, new RouteCommodity(ID, Set.of(GROUP), true, Set.of(CommodityWarning.values())));
+  }
+
+  @Test
+  @DisplayName("only offers of a stop and of a tradable commodity enter")
+  void offersOfUnofferedRowsAreLeftOut() {
+    UUID commodity = UUID.randomUUID();
+    when(catalogue.terminals())
+        .thenReturn(
+            List.of(
+                new TradeTerminalFacts(
+                    ID, null, null, TradePlaceKind.CITY, false, false, false, false, null, null)));
+    when(catalogue.commodities())
+        .thenReturn(
+            List.of(
+                new TradeCommodityFacts(commodity, Set.of(), false, false, false, false, false)));
+    when(catalogue.offers())
+        .thenReturn(
+            List.of(
+                offer(ID, commodity),
+                offer(UUID.randomUUID(), commodity),
+                offer(ID, UUID.randomUUID())));
+
+    assertThat(snapshots.read(NOW).offers())
+        .singleElement()
+        .extracting(RouteOffer::terminalId, RouteOffer::commodityId)
+        .containsExactly(ID, commodity);
+  }
+
+  private static TradeOfferFacts offer(UUID terminal, UUID commodity) {
+    return new TradeOfferFacts(
+        terminal, commodity, BigDecimal.TEN, 5L, 4, null, null, null, null, NOW);
   }
 
   @ParameterizedTest
@@ -105,7 +143,7 @@ class CatalogueRouteSnapshotsTest {
                 new TradeTerminalFacts(
                     ID, null, null, kind, false, false, false, false, null, null)));
 
-    assertThat(snapshots.current().terminals().get(ID).locationKind().name())
+    assertThat(snapshots.read(NOW).terminals().get(ID).locationKind().name())
         .isEqualTo(kind.name());
   }
 }
