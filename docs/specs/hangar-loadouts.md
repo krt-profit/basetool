@@ -192,12 +192,18 @@ at most 2000 characters. A slot without an entry and an explicitly empty one can
 - A note whose slot is gone stays, listed under „Notizen ohne Slot", until the member deletes or
   moves it. If the slot returns, it shows there again.
 - Notes are part of the data export and of the erasure.
+- Each note has a counter of its own (REQ-LOADOUT-015). A second note for a slot that has one is refused
+  as stale, since its writer did not see the first. A path that is no slot a member can set takes no
+  note (REQ-LOADOUT-004).
 
 **Acceptance**
 
-- [ ] A note stays through a swap of the part and through a Build that removes the slot.
+- [x] A note stays through a swap of the part and through a Build that removes the slot.
 - [ ] No read for anyone but the owner and the owner's applications returns a note.
-- [ ] A note over 2000 characters is refused.
+- [x] A note over 2000 characters is refused.
+
+**Code:** `LoadoutNoteService`, `/api/v1/loadouts/{loadoutId}/notes` · **Tests:**
+`LoadoutNoteServiceTest`, `LoadoutConcurrencyTest`, `LoadoutAccessMvcTest`, `LoadoutRequestValidationTest`
 
 #### REQ-LOADOUT-010 — A loadout stores who fires a weapon mount
 
@@ -977,7 +983,9 @@ the one exception to REQ-LOADOUT-036 and accepted.
 
 **Acceptance**
 
-- [ ] A hit in a note carries no excerpt, not in the page's source either.
+- [x] A hit in a note carries no excerpt, not in the page's source either.
+
+**Tests:** `LoadoutNoteMentionTest`, `AdminPersonSearchPatternRenderTest`
 
 #### REQ-LOADOUT-052 — The privacy documents change with the first slice that stores loadouts
 

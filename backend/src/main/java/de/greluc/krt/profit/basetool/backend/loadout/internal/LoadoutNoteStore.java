@@ -1,0 +1,82 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.loadout.internal;
+
+import java.util.List;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Writes the rows of private notes for a caller that has locked the ship (REQ-LOADOUT-009). */
+@Component
+@RequiredArgsConstructor
+class LoadoutNoteStore {
+
+  private final LoadoutNoteRepository notes;
+
+  /**
+   * Stores a new note.
+   *
+   * @param loadoutId the loadout, which has none on the slot
+   * @param slot the slot's path
+   * @param text the note
+   * @return the stored note
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public @NotNull LoadoutNote add(
+      @NotNull UUID loadoutId, @NotNull String slot, @NotNull String text) {
+    return notes.saveAndFlush(note(loadoutId, slot, text));
+  }
+
+  /**
+   * Copies the notes of a loadout into a new one.
+   *
+   * @param sourceId the loadout to copy
+   * @param targetId the new loadout, which has none
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void copy(@NotNull UUID sourceId, @NotNull UUID targetId) {
+    List<LoadoutNote> copies =
+        notes.findByLoadoutIdOrderBySlotPath(sourceId).stream()
+            .map(note -> note(targetId, note.getSlotPath(), note.getText()))
+            .toList();
+    notes.saveAllAndFlush(copies);
+  }
+
+  /**
+   * Builds a new note.
+   *
+   * @param loadoutId the loadout
+   * @param slot the slot's path
+   * @param text the note
+   * @return the unsaved note
+   */
+  private static @NotNull LoadoutNote note(
+      @NotNull UUID loadoutId, @NotNull String slot, @NotNull String text) {
+    LoadoutNote note = new LoadoutNote();
+    note.setLoadoutId(loadoutId);
+    note.setSlotPath(slot);
+    note.setText(text);
+    return note;
+  }
+}

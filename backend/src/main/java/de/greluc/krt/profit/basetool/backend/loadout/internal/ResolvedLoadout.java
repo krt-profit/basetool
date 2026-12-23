@@ -20,7 +20,9 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -65,6 +67,22 @@ record ResolvedLoadout(
       }
     });
     return found;
+  }
+
+  /**
+   * Lists the slots a member can set, by key (REQ-LOADOUT-004, REQ-LOADOUT-029).
+   *
+   * @return the listed slots whose path no other port shares
+   */
+  @NotNull
+  Map<String, ResolvedSlot> settableSlots() {
+    Map<String, ResolvedSlot> settable = new HashMap<>();
+    walk(slot -> {
+      if (slot.settable()) {
+        settable.put(SlotEntry.key(slot.path()), slot);
+      }
+    });
+    return settable;
   }
 
   /**

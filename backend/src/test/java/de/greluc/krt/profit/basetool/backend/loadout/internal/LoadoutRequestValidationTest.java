@@ -129,6 +129,32 @@ class LoadoutRequestValidationTest {
   }
 
   @Test
+  void aNote_hasOneTo2000Characters_andAChangeNamesItsVersion() {
+    String longest = "n".repeat(LoadoutText.MAX_NOTE);
+
+    assertThat(longest).hasSize(2000);
+    assertThat(validator.validate(new LoadoutNoteCreateRequest("nose", longest))).isEmpty();
+    assertThat(validator.validate(new LoadoutNoteRequest(longest, 0L))).isEmpty();
+    for (String refused : new String[] {null, " ", longest + "n"}) {
+      assertThat(validator.validate(new LoadoutNoteCreateRequest("nose", refused))).hasSize(1);
+      assertThat(validator.validate(new LoadoutNoteRequest(refused, 0L))).hasSize(1);
+    }
+    assertThat(validator.validate(new LoadoutNoteRequest("Text", null))).hasSize(1);
+    assertThat(validator.validate(new LoadoutNoteCreateRequest(" ", "Text"))).hasSize(1);
+  }
+
+  @Test
+  void aNotesText_isNotInTheTextFormOfItsRecords() {
+    assertThat(
+            List.of(
+                    new LoadoutNoteCreateRequest("nose", "Zzz"),
+                    new LoadoutNoteRequest("Zzz", 0L),
+                    new LoadoutNoteDto(new UUID(0, 1), "nose", "Zzz", 0, false))
+                .toString())
+        .doesNotContain("Zzz");
+  }
+
+  @Test
   void aCraftingQuality_isAnIntegerFrom0To1000_andOneSlotTakesSixtyFour() {
     int most = SlotEntryRequest.MAX_QUALITIES;
 

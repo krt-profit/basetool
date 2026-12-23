@@ -76,6 +76,21 @@ public class LoadoutExportSections implements PersonalDataExportSection {
             .scrubbing("loadout")
             .keeping("slot_path", "The port names of the hull from the synced catalogue.")
             .keeping("part", "game_item.name: a part from the synced catalogue.")
-            .keeping("qualities", "Numbers per recipe position, no personal text."));
+            .keeping("qualities", "Numbers per recipe position, no personal text."),
+        new Section(
+                117,
+                "loadoutNotes",
+                ART_15_20,
+                "Written by the member as a private note on a slot of a ship's loadout.",
+                """
+                SELECT l.name AS loadout, n.slot_path, n.note, n.created_at, n.updated_at
+                FROM ship_loadout_note n
+                  JOIN ship_loadout l ON l.id = n.loadout_id
+                  JOIN ship s ON s.id = l.ship_id
+                WHERE s.owner_id = :userId ORDER BY l.created_at, l.id, n.slot_path
+                """)
+            .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER)
+            .scrubbing("loadout", "note")
+            .keeping("slot_path", "The port names of the hull from the synced catalogue."));
   }
 }

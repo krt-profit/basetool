@@ -61,6 +61,7 @@ class LoadoutConcurrencyTest {
   @Autowired private LoadoutService service;
   @Autowired private ActiveLoadoutService activeLoadouts;
   @Autowired private LoadoutEquipmentService equipment;
+  @Autowired private LoadoutNoteService notes;
   @Autowired private ApplicationContext context;
 
   /** Removes the member and the ship type with the ship and its loadouts. */
@@ -134,6 +135,31 @@ class LoadoutConcurrencyTest {
     LoadoutEquipmentDto stored = equipment.view(member.getId(), loadout);
     assertThat(stored.equipmentVersion()).isEqualTo(1);
     assertThat(stored.entries()).hasSize(1);
+  }
+
+  @Test
+  void racingNotesOnOneSlot_storeOne_andRefuseTheOthersAsStale() throws Exception {
+    UUID loadout =
+        service.create(member.getId(), ship.getId(), new LoadoutCreateRequest("Escort", null)).id();
+
+    List<Boolean> won = race(writer -> writesNote(loadout, writer));
+
+    assertThat(won).filteredOn(Boolean::booleanValue).hasSize(1);
+    assertThat(notes.view(member.getId(), loadout).notes())
+        .extracting(LoadoutNoteDto::text)
+        .containsExactly("Notiz " + won.indexOf(true));
+  }
+
+  private boolean writesNote(UUID loadoutId, int writer) {
+    try {
+      notes.create(
+          member.getId(),
+          loadoutId,
+          new LoadoutNoteCreateRequest("hardpoint_shield", "Notiz " + writer));
+      return true;
+    } catch (ObjectOptimisticLockingFailureException _) {
+      return false;
+    }
   }
 
   private boolean empties(UUID loadoutId, long version) {

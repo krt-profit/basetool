@@ -27,10 +27,12 @@ import org.jetbrains.annotations.Nullable;
  * @param area the bounded area label, rendered via {@code admin.personSearch.area.*}
  * @param table the physical table of the hit
  * @param column the matched column
- * @param rowId the row identity as text, or {@code null} when the row has no id column
- * @param snippet the matched text, clipped
+ * @param rowId the row identity as text, or {@code null} when the row has no id column; the
+ *     member's id when the text is withheld
+ * @param snippet the matched text, clipped, or {@code null} when the text is withheld
  * @param linkKind the bounded route key for the frontend link, or {@code null} when the row has no
  *     page
+ * @param memberName the member a withheld text belongs to, else {@code null} (REQ-LOADOUT-051)
  */
 public record PersonSearchHitDto(
     String area,
@@ -38,4 +40,5 @@ public record PersonSearchHitDto(
     String column,
     @Nullable String rowId,
     @Nullable String snippet,
-    @Nullable String linkKind) {}
+    @Nullable String linkKind,
+    @Nullable String memberName) {}

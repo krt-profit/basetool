@@ -992,7 +992,7 @@ The coverage list gains the **Loadouts** area and entries in three existing area
 - **Hangar**: events that change, delete or end a ship or loaner carry the numbers of loadouts, active
   marks and shares concerned.
 
-**Deliberately not audited** (REQ-LOADOUT-046): writes of private notes, since a row would tell admins
+**Deliberately not audited** (REQ-LOADOUT-046): writes of private notes (`LoadoutNoteService`), since a row would tell admins
 that they exist; making a report, since a row would outlive it with the reporter's name; calculating,
 reading and opening a code.
 

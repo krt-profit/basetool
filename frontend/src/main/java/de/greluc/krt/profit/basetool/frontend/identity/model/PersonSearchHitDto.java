@@ -29,9 +29,10 @@ import org.jetbrains.annotations.Nullable;
  * @param table the physical table, shown so a rectification can be applied precisely
  * @param column the matched column
  * @param rowId the row identity as text, for the link
- * @param snippet the matched text, clipped by the backend
+ * @param snippet the matched text, clipped by the backend, or {@code null} when it is withheld
  * @param linkKind the bounded route key this page turns into a link, or {@code null} when the row
  *     has no page of its own
+ * @param memberName the member a withheld text belongs to, else {@code null} (REQ-LOADOUT-051)
  */
 @DtoMirror
 public record PersonSearchHitDto(
@@ -40,4 +41,5 @@ public record PersonSearchHitDto(
     String column,
     @Nullable String rowId,
     @Nullable String snippet,
-    @Nullable String linkKind) {}
+    @Nullable String linkKind,
+    @Nullable String memberName) {}

@@ -64,6 +64,7 @@ public class LoadoutService {
   private final LoadoutShips ships;
   private final ActiveLoadoutService activeLoadouts;
   private final LoadoutEquipmentStore equipment;
+  private final LoadoutNoteStore notes;
   private final AuditRecorder auditRecorder;
 
   /**
@@ -213,7 +214,11 @@ public class LoadoutService {
       loadout.setBuildVersion(source.getBuildVersion());
     }
     Loadout saved = loadouts.saveAndFlush(loadout);
-    int entries = source == null ? 0 : equipment.copy(source.getId(), saved.getId());
+    int entries = 0;
+    if (source != null) {
+      entries = equipment.copy(source.getId(), saved.getId());
+      notes.copy(source.getId(), saved.getId());
+    }
     auditRecorder.record(
         LoadoutAuditEventType.LOADOUT_CREATED,
         saved.getId(),

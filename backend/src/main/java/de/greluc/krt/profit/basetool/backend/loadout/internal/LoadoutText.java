@@ -27,6 +27,9 @@ final class LoadoutText {
   /** The longest name of a loadout, in characters (REQ-LOADOUT-001). */
   static final int MAX_NAME = 60;
 
+  /** The longest private note, in characters (REQ-LOADOUT-009). */
+  static final int MAX_NOTE = 2000;
+
   private LoadoutText() {}
 
   /**

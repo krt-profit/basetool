@@ -26,8 +26,8 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /**
- * The loadouts' part of the person search: the name and the Erkul link, both typed by the member
- * (REQ-SEC-060, REQ-LOADOUT-051).
+ * The loadouts' part of the person search: the name and the Erkul link, both typed by the member,
+ * and the private notes, whose text no hit shows (REQ-SEC-060, REQ-LOADOUT-051).
  */
 @Component
 public class LoadoutMentionSource implements PersonMentionSource {
@@ -35,16 +35,20 @@ public class LoadoutMentionSource implements PersonMentionSource {
   private static final String AREA = "LOADOUT";
   private static final String TABLE = "ship_loadout";
 
+  /** The table of the private notes. */
+  static final String NOTE_TABLE = "ship_loadout_note";
+
   @Override
   public @NotNull List<Target> targets() {
     return List.of(
         new Target(AREA, TABLE, "name", "id", null),
-        new Target(AREA, TABLE, "erkul_url", "id", null));
+        new Target(AREA, TABLE, "erkul_url", "id", null),
+        Target.withheld(AREA, NOTE_TABLE, "note", "id"));
   }
 
   @Override
   public @NotNull Set<String> exemptColumns() {
-    return Set.of("ship_loadout.build_version");
+    return Set.of("ship_loadout.build_version", "ship_loadout_note.slot_path");
   }
 
   /**

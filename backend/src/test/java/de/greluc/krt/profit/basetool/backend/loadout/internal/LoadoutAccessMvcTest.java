@@ -60,6 +60,8 @@ import org.springframework.web.context.WebApplicationContext;
 class LoadoutAccessMvcTest {
 
   private static final String LOADOUTS = "/api/v1/loadouts/{id}";
+  private static final String NOTES = LOADOUTS + "/notes";
+  private static final UUID NOTE = UUID.fromString("7e5b0000-0000-4000-8000-0000000000d1");
   private static final String SHIPS = "/api/v1/loadouts/ships/{id}";
   private static final Pattern CORRELATION_ID = Pattern.compile("\"correlationId\":\"[^\"]+\"");
 
@@ -101,6 +103,14 @@ class LoadoutAccessMvcTest {
             "save equipment",
             id ->
                 json(put(LOADOUTS + "/equipment", id), "{\"equipmentVersion\":0,\"entries\":[]}")),
+        request("read notes", id -> get(NOTES, id)),
+        request(
+            "create note",
+            id -> json(post(NOTES, id), "{\"slot\":\"hardpoint_shield\",\"text\":\"Note\"}")),
+        request(
+            "change note",
+            id -> json(put(NOTES + "/" + NOTE, id), "{\"text\":\"Note\",\"version\":0}")),
+        request("delete note", id -> delete(NOTES + "/" + NOTE + "?version=0", id)),
         request("delete", id -> delete(LOADOUTS, id)));
   }
 

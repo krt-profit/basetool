@@ -69,6 +69,9 @@ requires it and duplicating it into further files spreads personal data for no g
   `ship_loadout_entry` (the parts the member set on the ship's slots, how the member got each and the
   qualities of a crafted one, no free text; read, exported and erased like the loadout, whose row names
   the paint),
+  `ship_loadout_note` (a member's private notes on slots, free text; read by the member alone, exported and
+  erased like the loadout; the admin name search names the member of a hit and never shows the text,
+  REQ-LOADOUT-051),
   `ship_active_loadout` (which of them the member marked active, and when; read, exported and erased
   like the loadout),
   `share_code` (the code that opens a loadout or route the member shares, and since when; exported,

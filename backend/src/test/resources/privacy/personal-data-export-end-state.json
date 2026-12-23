@@ -382,6 +382,20 @@
     } ],
     "truncated" : false
   }, {
+    "key" : "loadoutNotes",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "loadout" : "Loadout von #OTHER_MEMBER#",
+      "slot_path" : "hardpoint_shield",
+      "note" : "Gekauft von #OTHER_MEMBER#",
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
     "key" : "connectedApps",
     "right" : "ART_15_20",
     "activity" : "CONNECTED_APPLICATIONS",

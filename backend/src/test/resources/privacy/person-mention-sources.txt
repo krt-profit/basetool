@@ -47,6 +47,7 @@ target|JOB_ORDER|job_order_money_operation|selected_accountless_name|order_id|JO
 target|JOB_ORDER|job_order_money_recipient|accountless_name|order_id|JOB_ORDER
 target|JOB_ORDER|job_order|comment|id|JOB_ORDER
 target|JOB_ORDER|job_order|handle|id|JOB_ORDER
+target|LOADOUT|ship_loadout_note|note|id|null|withheld
 target|LOADOUT|ship_loadout|erkul_url|id|null
 target|LOADOUT|ship_loadout|name|id|null
 target|LOCATION|location|description|id|null
@@ -331,6 +332,7 @@ exempt-column|ship.origin
 exempt-column|ship.pledge_cost_currency
 exempt-column|ship.pledge_id
 exempt-column|ship_loadout.build_version
+exempt-column|ship_loadout_note.slot_path
 exempt-column|supply_donation.decline_reason
 exempt-column|supply_donation.status
 exempt-column|supply_need.priority

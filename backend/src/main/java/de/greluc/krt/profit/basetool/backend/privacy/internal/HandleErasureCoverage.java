@@ -190,6 +190,7 @@ public final class HandleErasureCoverage {
           removed("ship.name", "The member's hangar is purged with the account."),
           removed("ship_loadout.name", "A loadout goes with its ship, purged with the account."),
           removed("ship_loadout.erkul_url", "See ship_loadout.name."),
+          removed("ship_loadout_note.note", "See ship_loadout.name."),
           removed(
               "exchange_installation.label",
               "The member's exchange installations cascade away with the account."),

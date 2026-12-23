@@ -72,6 +72,15 @@ record ResolvedSlot(
   }
 
   /**
+   * Tells whether a member can set something on the port.
+   *
+   * @return {@code true} for a listed slot whose path no other port shares
+   */
+  boolean settable() {
+    return listed && !port.pathShared();
+  }
+
+  /**
    * Tells whether the port holds a factory part the catalogue does not know.
    *
    * @return {@code true} when a part is mounted that has no catalogue item

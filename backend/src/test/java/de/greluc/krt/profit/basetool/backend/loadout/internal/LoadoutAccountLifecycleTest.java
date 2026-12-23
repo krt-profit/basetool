@@ -53,6 +53,7 @@ class LoadoutAccountLifecycleTest {
   @Autowired private LoadoutService service;
   @Autowired private ActiveLoadoutService activeLoadouts;
   @Autowired private LoadoutEquipmentService equipment;
+  @Autowired private LoadoutNoteService notes;
   @Autowired private LoadoutUserErasure erasure;
   @Autowired private UserAccountMergeService mergeService;
   @Autowired private ShipRepository ships;
@@ -81,6 +82,7 @@ class LoadoutAccountLifecycleTest {
     Ship ship = hangar.ship(member, type);
     LoadoutDto loadout = create(ship, "Escort");
     LoadoutEquipmentDto equipped = emptyShieldSlot(loadout);
+    LoadoutNoteDto noted = note(loadout);
     ActiveLoadoutDto active =
         activeLoadouts.change(
             member.getId(), ship.getId(), new ActiveLoadoutRequest(loadout.id(), 0L));
@@ -91,6 +93,7 @@ class LoadoutAccountLifecycleTest {
     ShipLoadoutsDto moved = service.view(target.getId(), ship.getId());
     assertThat(moved.loadouts()).extracting(LoadoutDto::id).containsExactly(loadout.id());
     assertThat(equipment.view(target.getId(), loadout.id())).isEqualTo(equipped);
+    assertThat(notes.view(target.getId(), loadout.id()).notes()).containsExactly(noted);
     assertThat(moved.active().loadoutId()).isEqualTo(active.loadoutId());
     assertThat(moved.active().activeVersion()).isEqualTo(active.activeVersion());
   }
@@ -100,6 +103,7 @@ class LoadoutAccountLifecycleTest {
     Ship ship = hangar.ship(member, type);
     LoadoutDto escort = create(ship, "Escort");
     emptyShieldSlot(escort);
+    note(escort);
     activeLoadouts.change(member.getId(), ship.getId(), new ActiveLoadoutRequest(escort.id(), 0L));
     create(hangar.ship(member, type), "Racing");
     entityManager.flush();
@@ -116,12 +120,15 @@ class LoadoutAccountLifecycleTest {
           .as(table)
           .isZero();
     }
-    assertThat(
-            jdbc.queryForObject(
-                "SELECT COUNT(*) FROM ship_loadout_entry WHERE loadout_id = ?",
-                Long.class,
-                escort.id()))
-        .isZero();
+    for (String table : List.of("ship_loadout_entry", "ship_loadout_note")) {
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT COUNT(*) FROM " + table + " WHERE loadout_id = ?",
+                  Long.class,
+                  escort.id()))
+          .as(table)
+          .isZero();
+    }
     List<Map<String, Object>> rows = fixtures.audits(member.getId());
     assertThat(rows).hasSize(before + 1);
     assertThat(rows.getLast())
@@ -145,6 +152,13 @@ class LoadoutAccountLifecycleTest {
         loadout.id(),
         new LoadoutEquipmentRequest(
             0L, List.of(EquipmentFixtures.entry("hardpoint_shield", null)), null));
+  }
+
+  private LoadoutNoteDto note(LoadoutDto loadout) {
+    return notes.create(
+        member.getId(),
+        loadout.id(),
+        new LoadoutNoteCreateRequest("hardpoint_shield", "Aus einem Event"));
   }
 
   private LoadoutDto create(Ship ship, String name) {
