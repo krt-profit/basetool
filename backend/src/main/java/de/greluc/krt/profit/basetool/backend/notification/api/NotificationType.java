@@ -202,6 +202,12 @@ public enum NotificationType {
   MISSION_RESPONSIBILITY_ASSIGNED,
 
   /**
+   * The stored plan of a mission route changed (REQ-TRADE-176), rendered with {@code mission} and
+   * the route's {@code position}; {@code missionId} names the mission the notice opens.
+   */
+  MISSION_ROUTE_PLAN_CHANGED,
+
+  /**
    * The recipient's payout of an operation was marked paid out (REQ-MISSION-028), rendered with
    * {@code operation}, {@code amount}, {@code donation}, {@code fee} and {@code actor}.
    */
@@ -612,6 +618,7 @@ public enum NotificationType {
           MISSION_PARTICIPANT_LEFT,
           MISSION_NEVER_ENDED,
           MISSION_RESPONSIBILITY_ASSIGNED,
+          MISSION_ROUTE_PLAN_CHANGED,
           OPERATION_PAYOUT_PAID_OUT,
           OPERATION_COMPLETED,
           JOB_ORDER_REASSIGNED,

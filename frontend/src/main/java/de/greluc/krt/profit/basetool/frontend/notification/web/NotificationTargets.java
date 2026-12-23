@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.notification.web;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.security.Roles;
+import de.greluc.krt.profit.basetool.frontend.notification.model.NotificationDto;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Set;
@@ -183,6 +184,7 @@ final class NotificationTargets {
           Map.entry("MISSION_PARTICIPANT_ADDED_BY_OTHER", detailTab(MISSION, MISSIONS, TAB_CREW)),
           Map.entry("MISSION_PARTICIPANT_LEFT", detailTab(MISSION, MISSIONS, TAB_CREW)),
           Map.entry("MISSION_NEVER_ENDED", detailTab(MISSION, MISSIONS, "verw")),
+          Map.entry("MISSION_ROUTE_PLAN_CHANGED", missionRoutes()),
           Map.entry("HANGAR_SHIP_REMOVED_FROM_UNIT", detailTab(MISSION, MISSIONS, TAB_CREW)),
           Map.entry("OPERATION_PAYOUT_PAID_OUT", detailTab(OPERATION, OPERATIONS, TAB_PAYOUT)),
           Map.entry("OPERATION_COMPLETED", detailTab(OPERATION, OPERATIONS, TAB_PAYOUT)),
@@ -240,19 +242,15 @@ final class NotificationTargets {
    * Resolves the page a notification opens for the given viewer.
    *
    * @param type the notification type
-   * @param entityType the subject's type tag
-   * @param entityId the subject's id
+   * @param subject what the notification is about
    * @param viewer the roles of the member looking at the notification
    * @return a same-origin path, or {@code null} when the notification has nothing the viewer can
    *     open
    */
   static @Nullable String targetOf(
-      @Nullable String type,
-      @Nullable String entityType,
-      @Nullable UUID entityId,
-      @NotNull Viewer viewer) {
+      @Nullable String type, @NotNull Subject subject, @NotNull Viewer viewer) {
     Target target = type == null ? null : TARGETS.get(type);
-    return target == null ? null : target.resolve(entityType, entityId, viewer);
+    return target == null ? null : target.resolve(subject, viewer);
   }
 
   /**
@@ -262,7 +260,7 @@ final class NotificationTargets {
    * @return the target
    */
   private static Target page(String path) {
-    return (entityType, entityId, viewer) -> path;
+    return (subject, viewer) -> path;
   }
 
   /**
@@ -289,6 +287,18 @@ final class NotificationTargets {
   }
 
   /**
+   * The routes of the mission that a mission route's notice names in its parameters.
+   *
+   * @return the target, linking nothing without the mission
+   */
+  private static Target missionRoutes() {
+    return (subject, viewer) -> {
+      String missionId = subject.params().get("missionId");
+      return missionId == null ? null : MISSIONS + missionId + "?tab=routes";
+    };
+  }
+
+  /**
    * A list page with the subject brought into view by {@code krt-focus.js}.
    *
    * @param entityType the subject's type tag the notification must carry
@@ -309,8 +319,7 @@ final class NotificationTargets {
   private static Target bankRequest(String memberTab) {
     Target staff = focus(BANK_BOOKING_REQUEST, BANK_REQUEST_QUEUE);
     Target member = orgUnitBankRequest(memberTab);
-    return (entityType, entityId, viewer) ->
-        (viewer.bankStaff() ? staff : member).resolve(entityType, entityId, viewer);
+    return (subject, viewer) -> (viewer.bankStaff() ? staff : member).resolve(subject, viewer);
   }
 
   /**
@@ -335,8 +344,7 @@ final class NotificationTargets {
    * @return the target, linking nothing for any other viewer
    */
   private static Target forViewer(Predicate<Viewer> allowed, Target target) {
-    return (entityType, entityId, viewer) ->
-        allowed.test(viewer) ? target.resolve(entityType, entityId, viewer) : null;
+    return (subject, viewer) -> allowed.test(viewer) ? target.resolve(subject, viewer) : null;
   }
 
   /**
@@ -350,8 +358,10 @@ final class NotificationTargets {
    */
   private static Target item(
       String entityType, String prefix, String suffix, @Nullable String fallback) {
-    return (actualType, entityId, viewer) ->
-        entityId != null && entityType.equals(actualType) ? prefix + entityId + suffix : fallback;
+    return (subject, viewer) ->
+        subject.entityId() != null && entityType.equals(subject.entityType())
+            ? prefix + subject.entityId() + suffix
+            : fallback;
   }
 
   /** Resolves one notification type's target. */
@@ -361,13 +371,35 @@ final class NotificationTargets {
     /**
      * Resolves the target of one notification.
      *
-     * @param entityType the subject's type tag
-     * @param entityId the subject's id
+     * @param subject what the notification is about
      * @param viewer the roles of the member looking at the notification
      * @return a same-origin path, or {@code null} for no link
      */
     @Nullable
-    String resolve(@Nullable String entityType, @Nullable UUID entityId, @NotNull Viewer viewer);
+    String resolve(@NotNull Subject subject, @NotNull Viewer viewer);
+  }
+
+  /**
+   * What a notification is about.
+   *
+   * @param entityType the subject's type tag
+   * @param entityId the subject's id
+   * @param params the notification's stored render parameters
+   */
+  record Subject(
+      @Nullable String entityType, @Nullable UUID entityId, @NotNull Map<String, String> params) {
+
+    /**
+     * Reads the subject of a notification.
+     *
+     * @param notification the notification
+     * @return its subject, without parameters when it stores none
+     */
+    static @NotNull Subject of(@NotNull NotificationDto notification) {
+      Map<String, String> params = notification.params();
+      return new Subject(
+          notification.entityType(), notification.entityId(), params == null ? Map.of() : params);
+    }
   }
 
   /**

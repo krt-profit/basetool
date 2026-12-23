@@ -2989,7 +2989,10 @@ Each is a documented exception of REQ-AUDIT-001:
   an account get none. A new notice replaces the recipient's unread one of the same mission route
   (REQ-NOTIF-017).
 - The notice names the mission and the route's position in its order, never the route's name, and
-  opens `/missions/{id}?tab=routes`.
+  opens `/missions/{id}?tab=routes`. Its subject is the mission route, so that only a notice of the
+  same route is replaced; the mission's id travels in the stored parameters.
+- **State:** the type, its rule, its texts and its link exist; nothing raises the event yet, and the
+  profile's notification card does not offer the type until something does.
 
 **Acceptance**
 

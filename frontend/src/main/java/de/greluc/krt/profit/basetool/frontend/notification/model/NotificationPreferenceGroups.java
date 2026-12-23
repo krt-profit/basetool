@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -35,6 +36,9 @@ public final class NotificationPreferenceGroups {
 
   /** The area for a type no prefix claims. */
   public static final String OTHER = "other";
+
+  /** The types nothing sends, which the card leaves out so it offers no switch without effect. */
+  private static final Set<String> UNSENT_TYPES = Set.of("MISSION_ROUTE_PLAN_CHANGED");
 
   private static final Map<String, String> PREFIX_TO_GROUP = prefixes();
 
@@ -86,7 +90,8 @@ public final class NotificationPreferenceGroups {
   }
 
   /**
-   * Groups the preferences into areas, in the order the areas first appear.
+   * Groups the preferences into areas, in the order the areas first appear, without the types
+   * nothing sends.
    *
    * @param preferences the backend's list, one entry per type
    * @return the non-empty areas; never {@code null}
@@ -95,7 +100,11 @@ public final class NotificationPreferenceGroups {
   public static List<Group> group(@NotNull List<NotificationPreferenceDto> preferences) {
     Map<String, List<NotificationPreferenceDto>> byGroup = new LinkedHashMap<>();
     for (NotificationPreferenceDto preference : preferences) {
-      byGroup.computeIfAbsent(groupOf(preference.type()), key -> new ArrayList<>()).add(preference);
+      if (!UNSENT_TYPES.contains(preference.type())) {
+        byGroup
+            .computeIfAbsent(groupOf(preference.type()), key -> new ArrayList<>())
+            .add(preference);
+      }
     }
     return byGroup.entrySet().stream()
         .map(entry -> new Group(entry.getKey(), List.copyOf(entry.getValue())))

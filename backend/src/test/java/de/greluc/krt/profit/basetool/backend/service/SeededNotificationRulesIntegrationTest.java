@@ -106,6 +106,11 @@ class SeededNotificationRulesIntegrationTest {
             true,
             SelectorKind.EVENT_RECIPIENT),
         rule(
+            NotificationEventType.MISSION_ROUTE_PLAN_CHANGED,
+            NotificationType.MISSION_ROUTE_PLAN_CHANGED,
+            true,
+            SelectorKind.EVENT_RECIPIENTS),
+        rule(
             NotificationEventType.OPERATION_PAYOUT_MARKED,
             NotificationType.OPERATION_PAYOUT_PAID_OUT,
             true,

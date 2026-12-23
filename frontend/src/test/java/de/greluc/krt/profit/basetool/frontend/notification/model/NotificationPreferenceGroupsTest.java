@@ -96,6 +96,18 @@ class NotificationPreferenceGroupsTest {
   }
 
   @Test
+  void aTypeNothingSendsYetIsNotOffered() {
+    assertThat(
+            NotificationPreferenceGroups.group(
+                List.of(pref("MISSION_ROUTE_PLAN_CHANGED", true), pref("MISSION_CANCELLED", true))))
+        .singleElement()
+        .satisfies(group ->
+            assertThat(group.items())
+                .extracting(NotificationPreferenceDto::type)
+                .containsExactly("MISSION_CANCELLED"));
+  }
+
+  @Test
   void noPreferencesGiveNoGroups() {
     assertThat(NotificationPreferenceGroups.group(List.of())).isEmpty();
   }

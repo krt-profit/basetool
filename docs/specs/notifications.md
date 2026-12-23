@@ -74,6 +74,7 @@ is the notification-engine view of it; the linked requirement is canonical.
 | `MISSION_NEVER_ENDED` | `MISSION_NEVER_ENDED` | V273 | `MISSION_LEADERSHIP` | REQ-MISSION-025 |
 | `MISSION_END_RECORDED` | none (no rule) | — | supersedes `MISSION_NEVER_ENDED` and `MISSION_CHECKIN_OPEN` | REQ-MISSION-025 |
 | `MISSION_RESPONSIBILITY_ASSIGNED` | `MISSION_RESPONSIBILITY_ASSIGNED` | V273 | `EVENT_RECIPIENT` (the new responsible member) | REQ-MISSION-026 |
+| `MISSION_ROUTE_PLAN_CHANGED` | `MISSION_ROUTE_PLAN_CHANGED` | V652 | `EVENT_RECIPIENTS` (the registered participants of the route fleet's units); replaces the recipient's unread notice of the same mission route; rendered with `mission` and `position`. Nothing publishes it yet | [REQ-TRADE-176](trade-routes.md) |
 | `OPERATION_PAYOUT_MARKED` | `OPERATION_PAYOUT_PAID_OUT` | V273 | `EVENT_RECIPIENT` (the participant); the last open payout supersedes `OPERATION_COMPLETED` | REQ-MISSION-028 |
 | `OPERATION_PAYOUT_UNMARKED` | none (no rule) | — | supersedes that participant's `OPERATION_PAYOUT_PAID_OUT` | REQ-MISSION-028 |
 | `OPERATION_COMPLETED` | `OPERATION_COMPLETED` | V273 | `ORG_RELATIVE_ROLE` `MISSION_MANAGER` and `OFFICER` on `RESPONSIBLE` | REQ-MISSION-029 |
@@ -1271,7 +1272,8 @@ member's own decision; it changes nothing for anybody else and nothing about wha
   `isAuthenticated()` and keyed on the caller; the write is idempotent and carries no version (a
   boolean toggle, last writer wins) and answers `400` for a type that cannot be muted.
 - **Web.** The profile page has the card „Benachrichtigungen": one checkbox per type, grouped by the
-  area the type name's prefix names, a locked row for a non-mutable type, saved per click through
+  area the type name's prefix names, a locked row for a non-mutable type, no row for a type nothing
+  sends yet, saved per click through
   `krtFetch` without a reload; a failed write re-renders the card from the server (REQ-FE-001).
 - **Privacy.** The Art. 15 export has the section `notificationMutes`; the account merge moves the
   rows and deduplicates on the type.
@@ -1439,7 +1441,8 @@ stored, and so does a value that is not a plain decimal. Lists the producer pre-
 
 Every notification row, in the bell dropdown and on the `/notifications` page, links to the subject
 it is about when the viewer can open it. `NotificationViewDto.href` is set by
-`NotificationTargets.targetOf(type, entityType, entityId, viewer)`; the link passes
+`NotificationTargets.targetOf(type, subject, viewer)` from the notification's entity and, where the
+entity has no page of its own, its stored parameters; the link passes
 `safeSameOriginUrl` before it is rendered.
 
 - **Open and mark read in one click.** A click on an unread row's link sends the existing
@@ -1471,6 +1474,7 @@ it is about when the viewer can open it. `NotificationViewDto.href` is set by
 | `MISSION_RESCHEDULED`, `MISSION_CANCELLED`, `MISSION_PARTICIPANT_REMOVED_BY_OTHER`, `MISSION_RESPONSIBILITY_ASSIGNED` | `/missions/{id}` |
 | `MISSION_REMINDER`, `MISSION_CHECKIN_OPEN`, `MISSION_PARTICIPANT_ADDED_BY_OTHER`, `MISSION_PARTICIPANT_LEFT`, `HANGAR_SHIP_REMOVED_FROM_UNIT` | `/missions/{id}?tab=crew` |
 | `MISSION_NEVER_ENDED` | `/missions/{id}?tab=verw` |
+| `MISSION_ROUTE_PLAN_CHANGED` | `/missions/{missionId}?tab=routes`, the mission from the notice's parameters |
 | `OPERATION_COMPLETED`, `OPERATION_PAYOUT_PAID_OUT` | `/operations/{id}?tab=payout` |
 | `REFINERY_ORDER_READY`, `REFINERY_ORDER_CHANGED_BY_OTHER` | `/refinery-orders/{id}` |
 | `BANK_BOOKING_REQUEST_CREATED`, `BANK_BOOKING_REQUEST_UPDATED` | staff: `/bank/requests?focus={id}`; others: `/org-unit-bank?focus={id}#tab=fremde` |

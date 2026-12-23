@@ -396,6 +396,45 @@ public final class MissionNotices {
         .build();
   }
 
+  /** Loose entity-type tag of the notices about one mission route. */
+  public static final String ROUTE_ENTITY_TYPE = "MISSION_ROUTE";
+
+  private static final Set<NotificationType> ROUTE_PLAN_CHANGED =
+      Set.of(NotificationType.MISSION_ROUTE_PLAN_CHANGED);
+
+  /**
+   * The stored plan of a mission route changed (REQ-TRADE-176); a recipient's unread notice of the
+   * same route goes.
+   *
+   * @param missionId the mission the notice opens
+   * @param missionName its name
+   * @param routeId the mission route
+   * @param position the route's place in the mission's order, counted from 1
+   * @param recipientIds the registered participants of the route fleet's units
+   * @param actor who changed the plan
+   * @return the event
+   */
+  @NotNull
+  public static NoticeEvent routePlanChanged(
+      @NotNull UUID missionId,
+      @NotNull String missionName,
+      @NotNull UUID routeId,
+      int position,
+      @NotNull Set<UUID> recipientIds,
+      @NotNull ActorRef actor) {
+    return base(NotificationEventType.MISSION_ROUTE_PLAN_CHANGED, missionId, actor)
+        .entityType(ROUTE_ENTITY_TYPE)
+        .entityId(routeId)
+        .contextRecipientUserIds(recipientIds)
+        .renderParams(
+            params(
+                "mission", text(missionName),
+                "position", String.valueOf(position),
+                "missionId", missionId.toString()))
+        .replacesUnreadNotificationTypes(ROUTE_PLAN_CHANGED)
+        .build();
+  }
+
   /** Loose entity-type tag of the notices about one mission unit. */
   public static final String UNIT_ENTITY_TYPE = "MISSION_UNIT";
 

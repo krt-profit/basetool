@@ -25,11 +25,13 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.security.Roles;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.SecurityConfig;
+import de.greluc.krt.profit.basetool.frontend.notification.web.NotificationTargets.Subject;
 import de.greluc.krt.profit.basetool.frontend.notification.web.NotificationTargets.Viewer;
 import de.greluc.krt.profit.basetool.frontend.support.BackendNotificationTypes;
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -52,7 +54,7 @@ class NotificationTargetsTest {
    * @return the target
    */
   private static String target(String type, String entityType) {
-    return NotificationTargets.targetOf(type, entityType, ID, MEMBER);
+    return NotificationTargets.targetOf(type, new Subject(entityType, ID, Map.of()), MEMBER);
   }
 
   @Test
@@ -74,10 +76,12 @@ class NotificationTargetsTest {
   @Test
   void unlinkedTypesHaveNoTarget() {
     for (String type : NotificationTargets.UNLINKED_TYPES) {
-      assertNull(NotificationTargets.targetOf(type, "ANY", ID, ADMIN), type);
+      assertNull(NotificationTargets.targetOf(type, new Subject("ANY", ID, Map.of()), ADMIN), type);
     }
-    assertNull(NotificationTargets.targetOf(null, null, null, ADMIN));
-    assertNull(NotificationTargets.targetOf("UNKNOWN_TYPE", "JOB_ORDER", ID, ADMIN));
+    assertNull(NotificationTargets.targetOf(null, new Subject(null, null, Map.of()), ADMIN));
+    assertNull(
+        NotificationTargets.targetOf(
+            "UNKNOWN_TYPE", new Subject("JOB_ORDER", ID, Map.of()), ADMIN));
   }
 
   @Test
@@ -88,7 +92,9 @@ class NotificationTargetsTest {
     assertEquals(
         "/orders/" + ID + "?tab=materials", target("JOB_ORDER_CLAIM_WITHDRAWN", "JOB_ORDER"));
     assertNull(target("JOB_ORDER_FINISHED", "JOB_ORDER_DELETED"));
-    assertNull(NotificationTargets.targetOf("JOB_ORDER_CREATED", "JOB_ORDER", null, MEMBER));
+    assertNull(
+        NotificationTargets.targetOf(
+            "JOB_ORDER_CREATED", new Subject("JOB_ORDER", null, Map.of()), MEMBER));
   }
 
   @Test
@@ -110,11 +116,25 @@ class NotificationTargetsTest {
   }
 
   @Test
+  void aChangedRoutePlanOpensTheRoutesOfItsMission() {
+    String mission = "00000000-0000-0000-0000-000000000042";
+    assertEquals(
+        "/missions/" + mission + "?tab=routes",
+        NotificationTargets.targetOf(
+            "MISSION_ROUTE_PLAN_CHANGED",
+            new Subject("MISSION_ROUTE", ID, Map.of("missionId", mission)),
+            MEMBER));
+    assertNull(target("MISSION_ROUTE_PLAN_CHANGED", "MISSION_ROUTE"));
+  }
+
+  @Test
   void bookingRequestsOpenTheQueueForStaffAndTheOrgUnitBankForMembers() {
     assertEquals(
         "/bank/requests?focus=" + ID,
         NotificationTargets.targetOf(
-            "BANK_BOOKING_REQUEST_CREATED", "BANK_BOOKING_REQUEST", ID, BANK_STAFF));
+            "BANK_BOOKING_REQUEST_CREATED",
+            new Subject("BANK_BOOKING_REQUEST", ID, Map.of()),
+            BANK_STAFF));
     assertEquals(
         "/org-unit-bank?focus=" + ID + "#tab=fremde",
         target("BANK_BOOKING_REQUEST_CREATED", "BANK_BOOKING_REQUEST"));
@@ -130,11 +150,15 @@ class NotificationTargetsTest {
     assertEquals(
         "/org-unit-bank?focus=" + ID + "#tab=fremde",
         NotificationTargets.targetOf(
-            "BANK_BOOKING_REQUEST_APPROVAL_NEEDED", "BANK_BOOKING_REQUEST", ID, BANK_STAFF));
+            "BANK_BOOKING_REQUEST_APPROVAL_NEEDED",
+            new Subject("BANK_BOOKING_REQUEST", ID, Map.of()),
+            BANK_STAFF));
     assertEquals(
         "/org-unit-bank#tab=antraege",
         NotificationTargets.targetOf(
-            "BANK_BOOKING_REQUEST_CONFIRMED", "BANK_BOOKING_REQUEST", null, MEMBER));
+            "BANK_BOOKING_REQUEST_CONFIRMED",
+            new Subject("BANK_BOOKING_REQUEST", null, Map.of()),
+            MEMBER));
   }
 
   @Test
@@ -212,18 +236,23 @@ class NotificationTargetsTest {
     assertEquals(
         "/admin/discord-registrations?focus=" + ID,
         NotificationTargets.targetOf(
-            "DISCORD_REGISTRATION_PENDING", "DISCORD_REGISTRATION", ID, ADMIN));
+            "DISCORD_REGISTRATION_PENDING",
+            new Subject("DISCORD_REGISTRATION", ID, Map.of()),
+            ADMIN));
     assertNull(target("DISCORD_REGISTRATION_PENDING", "DISCORD_REGISTRATION"));
     assertEquals(
         "/admin/deletion-requests?focus=" + ID,
-        NotificationTargets.targetOf("ACCOUNT_DELETION_REQUESTED", "DELETION_REQUEST", ID, ADMIN));
+        NotificationTargets.targetOf(
+            "ACCOUNT_DELETION_REQUESTED", new Subject("DELETION_REQUEST", ID, Map.of()), ADMIN));
     assertEquals(
         "/members/" + ID + "/edit",
-        NotificationTargets.targetOf("ORG_LEADERSHIP_ROLE_MISMATCH", "ORG_UNIT_MEMBER", ID, ADMIN));
+        NotificationTargets.targetOf(
+            "ORG_LEADERSHIP_ROLE_MISMATCH", new Subject("ORG_UNIT_MEMBER", ID, Map.of()), ADMIN));
     assertNull(target("ORG_LEADERSHIP_ROLE_MISMATCH", "ORG_UNIT_MEMBER"));
     assertEquals(
         "/organisation/leitung",
-        NotificationTargets.targetOf("ORG_MEMBER_DEPARTED", "ORG_UNIT_MEMBER", ID, MEMBER));
+        NotificationTargets.targetOf(
+            "ORG_MEMBER_DEPARTED", new Subject("ORG_UNIT_MEMBER", ID, Map.of()), MEMBER));
   }
 
   @Test
