@@ -2487,7 +2487,8 @@ Revalidatable: `announcements/current` (the public banner), `app`, `blueprints`,
 `job-types`, `kommando-groups`, `locations`, `manufacturers`, `material-categories`,
 `material-external-aliases`, `materials`, `missions`, `org-hierarchy`, `org-units`, `outposts`,
 `pois`, `quality-tiers`, `refining-methods`, the typed reads `orders/settings` and `refinery-orders/settings`, `ship-types`, `space-stations`, `special-commands`,
-`squadrons`, `star-systems`, `terminals`, `uex`, and two
+`squadrons`, `star-systems`, `starmap` (the map objects alone, not what lies below the path),
+`terminals`, `uex`, and two
 catalogue sub-families inside a `no-store` parent: `/api/v1/exchange/catalog/**` and
 `/api/v1/terms/document`. The game-item catalogue (`/api/v1/game-items/**`) and the refinery yield
 matrix of a location (`/api/v1/locations/*/refinery-yields/**`) are catalogue data and revalidate;

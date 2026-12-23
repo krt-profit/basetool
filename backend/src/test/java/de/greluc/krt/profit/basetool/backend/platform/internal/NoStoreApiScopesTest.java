@@ -127,6 +127,7 @@ class NoStoreApiScopesTest {
     "/api/v1/orders/requested, NO_STORE",
     "/api/v1/orders/settings, REVALIDATE",
     "/api/v1/refinery-orders/settings, REVALIDATE",
+    "/api/v1/starmap, REVALIDATE",
     "/api/v1/settings, NO_STORE",
     "/api/v1/settings/job_order.age_yellow_days, NO_STORE",
     "/api/v1/refinery-orders/all, NO_STORE",
@@ -199,6 +200,6 @@ class NoStoreApiScopesTest {
             "the number of no-store families. Raise it here when you add one, and add the path to"
                 + " sensitiveFamiliesMatch in the same change")
         .isEqualTo(39);
-    assertThat(NoStoreApiScopes.revalidateFamilies()).hasSize(28);
+    assertThat(NoStoreApiScopes.revalidateFamilies()).hasSize(29);
   }
 }

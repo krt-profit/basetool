@@ -121,6 +121,7 @@ public final class NoStoreApiScopes {
           "/api/v1/special-commands/**",
           "/api/v1/squadrons/**",
           "/api/v1/star-systems/**",
+          "/api/v1/starmap",
           "/api/v1/terminals/**",
           "/api/v1/terms/document");
 
