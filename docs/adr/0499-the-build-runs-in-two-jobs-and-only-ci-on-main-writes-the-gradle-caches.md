@@ -38,6 +38,9 @@ bump stored the same browsers again.
    loses `cache-read-only` ([actions/runner#2030](https://github.com/actions/runner/issues/2030))
    and saves over 1 GB per pull request.
    The Playwright browsers are keyed on the Playwright version and saved only on `main`.
+   `cache-janitor.yml` follows every CodeQL run, also on a pull request: GitHub's managed Code Quality
+   analysis saves 1.2 GB per push, and six such entries held 7.3 of 11.2 GB. The janitor checks out
+   and runs only the default branch's script.
 5. **Repo Lint does not run on a push to `main`** but every night. Every pull request and merge group
    still runs it, and a failed nightly run opens an issue.
 6. **The vulnerability scan runs daily, and on a push only when a dependency file changed.** The six
