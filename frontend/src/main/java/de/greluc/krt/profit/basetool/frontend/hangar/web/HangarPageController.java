@@ -43,9 +43,11 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalogListLoader;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.ParallelPageLoader;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
+import de.greluc.krt.profit.basetool.frontend.kernel.model.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.CurrentUser;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.ActiveSquadronContext;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.LocationFilterView;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import de.greluc.krt.profit.basetool.frontend.orgunit.model.OrgUnitMembershipOptionDto;
 import jakarta.validation.Valid;
@@ -146,6 +148,8 @@ public class HangarPageController {
    * @param origin optional origin filter (REQ-HANGAR-017); an unknown value means every origin
    * @param kind optional kind filter „Alle · Schiffe · Loaner" (REQ-HANGAR-042); an unknown value
    *     means every entry
+   * @param locationId optional storage-place filter (REQ-HANGAR-045), which the counters follow;
+   *     anything but a UUID means every place
    * @param hidden {@code true} while the switch „Ausgeblendete Loaner zeigen" lists the hidden
    *     loaners too (REQ-HANGAR-044); anything else leaves them out
    * @param fragment {@code "results"} renders only the ship-table fragment (REQ-FE-005)
@@ -162,6 +166,7 @@ public class HangarPageController {
       @RequestParam(required = false) String fitted,
       @RequestParam(required = false) String origin,
       @RequestParam(required = false) String kind,
+      @RequestParam(required = false) String locationId,
       @RequestParam(required = false) String hidden,
       @RequestParam(required = false) String fragment,
       Model model) {
@@ -171,7 +176,7 @@ public class HangarPageController {
     return showMine(
         effectivePage,
         effectiveSize,
-        HangarListFilter.of(search, fitted, origin, kind, hidden),
+        HangarListFilter.of(search, fitted, origin, kind, locationId, hidden),
         "results".equalsIgnoreCase(fragment),
         model);
   }
@@ -196,7 +201,6 @@ public class HangarPageController {
     if (!model.containsAttribute("shipForm")) {
       model.addAttribute("shipForm", new ShipForm());
     }
-    final String effectiveSearch = filter.search();
     ShipListQuery listed = filter.query();
 
     AtomicBoolean shipsFailed = new AtomicBoolean(false);
@@ -217,6 +221,9 @@ public class HangarPageController {
               return new PageResponse<>(List.of(), effectivePage, effectiveSize, 0L, 0, List.of());
             });
 
+    CompletableFuture<List<LocationReferenceDto>> shipLocationsFuture =
+        loadShipLocations(filter.visibility());
+
     HangarEntryCounter counter =
         new HangarEntryCounter(
             parallelPageLoader,
@@ -224,7 +231,7 @@ public class HangarPageController {
             listed,
             shipsFuture.thenApply(p -> shipsFailed.get() ? null : p.totalElements()));
     ShipListQuery shown = listed.withFitted(null).withKind(null).withVisibility(null);
-    CompletableFuture<Long> allFuture = counter.count(shown, "shown entries");
+    CompletableFuture<Long> fleetFuture = counter.count(ShipListQuery.ALL, "whole fleet");
     CompletableFuture<Long> readyFuture =
         counter.count(shown.withFitted(Boolean.TRUE), "fitted entries");
     CompletableFuture<Long> notReadyFuture =
@@ -269,7 +276,8 @@ public class HangarPageController {
 
     CompletableFuture.allOf(
             shipsFuture,
-            allFuture,
+            shipLocationsFuture,
+            fleetFuture,
             readyFuture,
             notReadyFuture,
             shipKindFuture,
@@ -291,14 +299,14 @@ public class HangarPageController {
     List<LocationDto> locations = locationsFuture.join();
     locations.sort(Comparator.comparing(LocationDto::name, String.CASE_INSENSITIVE_ORDER));
 
-    List<ManufacturerDto> manufacturers =
-        ShipPickerManufacturers.ofShipTypes(manufacturersFuture.join(), shipTypes);
-
-    List<LocationDto> homeLocations = homeLocationsFuture.join();
+    model.addAttribute("shipTypes", shipTypes);
+    model.addAttribute("locations", locations);
+    model.addAttribute(
+        "manufacturers",
+        ShipPickerManufacturers.ofShipTypes(manufacturersFuture.join(), shipTypes));
+    model.addAttribute("homeLocations", homeLocationsFuture.join());
 
     PageResponse<ShipDto> myShipsPage = shipsFuture.join();
-    Long allShips = allFuture.join();
-    long totalShipCount = allShips != null ? allShips : myShipsPage.totalElements();
     Long readyShips = readyFuture.join();
     Long notReadyShips = notReadyFuture.join();
     boolean readinessKnown = !shipsFailed.get() && readyShips != null && notReadyShips != null;
@@ -307,28 +315,17 @@ public class HangarPageController {
     model.addAttribute(
         "myShips", myShipsPage.content() != null ? myShipsPage.content() : List.of());
     model.addAttribute("myShipsPage", myShipsPage);
-    model.addAttribute("totalShipCount", totalShipCount);
     model.addAttribute("fittedShipCount", readinessKnown ? readyShips : null);
     model.addAttribute("readinessShipCount", readinessKnown ? readyShips + notReadyShips : null);
-    model.addAttribute("mineTabCount", shipsFailed.get() ? null : totalShipCount);
+    model.addAttribute("mineTabCount", fleetFuture.join());
     model.addAttribute("unitTabCount", unitTypeCountFuture.join());
     model.addAttribute("pageSizes", HANGAR_PAGE_SIZES);
     model.addAttribute("pageSize", effectiveSize);
-    model.addAttribute("search", effectiveSearch);
-    model.addAttribute("fitted", filter.fittedParam());
-    model.addAttribute("origin", filter.originParam());
-    model.addAttribute("kind", filter.kindParam());
-    model.addAttribute("showHidden", filter.showHidden());
-    model.addAttribute("filtered", filter.active());
+    addFilterAttributes(model, filter, shipLocationsFuture.join());
     model.addAttribute("hiddenLoanerCount", hiddenLoanerFuture.join());
     model.addAttribute("shipKindCount", shipKindFuture.join());
     model.addAttribute("loanerKindCount", loanerKindFuture.join());
     model.addAttribute("unknownOriginCount", unknownOriginFuture.join());
-    model.addAttribute("paginationBaseUrl", filter.baseUrl("/hangar"));
-    model.addAttribute("shipTypes", shipTypes);
-    model.addAttribute("locations", locations);
-    model.addAttribute("manufacturers", manufacturers);
-    model.addAttribute("homeLocations", homeLocations);
     model.addAttribute("ownerOptions", fetchCallerMembershipOptions());
 
     if (fragmentOnly) {
@@ -338,6 +335,45 @@ public class HangarPageController {
     model.addAttribute("shipLocationDefault", shipLocationDefaultFuture.join().orElse(null));
     model.addAttribute("loanerGrants", loanerGrantsFuture.join());
     return "hangar/hangar";
+  }
+
+  /**
+   * Adds the state of the filter toolbar and the pagination links that keep it.
+   *
+   * @param model the page model
+   * @param filter the list filters
+   * @param places the places the location filter offers
+   */
+  private static void addFilterAttributes(
+      @NotNull Model model,
+      @NotNull HangarListFilter filter,
+      @NotNull List<LocationReferenceDto> places) {
+    model.addAttribute("search", filter.search());
+    model.addAttribute("fitted", filter.fittedParam());
+    model.addAttribute("origin", filter.originParam());
+    model.addAttribute("kind", filter.kindParam());
+    model.addAttribute(
+        LocationFilterView.MODEL_ATTRIBUTE, new LocationFilterView(filter.locationId(), places));
+    model.addAttribute("showHidden", filter.showHidden());
+    model.addAttribute("filtered", filter.active());
+    model.addAttribute("paginationBaseUrl", filter.baseUrl("/hangar"));
+  }
+
+  /**
+   * Loads the places the location filter offers in parallel (REQ-HANGAR-045).
+   *
+   * @param visibility which entries the hide marks let through, or {@code null} for the default
+   * @return the places by name, completing empty when they could not be read
+   */
+  private @NotNull CompletableFuture<List<LocationReferenceDto>> loadShipLocations(
+      @Nullable LoanerVisibility visibility) {
+    return parallelPageLoader
+        .loadAsync(() -> hangarClient.myShipLocations(visibility))
+        .exceptionally(e -> {
+          SectionFallback.rethrowHandOff(e);
+          log.warn("Failed to fetch the places of my ships", e);
+          return List.of();
+        });
   }
 
   /**

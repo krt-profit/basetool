@@ -151,8 +151,9 @@ itself changes only through the Ansible role, which never delivers):
 
 1. `basetool-backup.timer` (daily, 04:15) runs `backup.sh`: `pg_dump` of both databases, Grafana's
    SQLite, the monitoring secrets, the three `edge-*` volumes, `basetool.env`, the keystore and the
-   internal TLS material, the realm export, the Keycloak providers and the **two redis ACLs** — pushed with **restic** through an
-   **rclone** WebDAV remote to Nextcloud, under a GFS retention policy.
+   internal TLS material, the realm export, the Keycloak providers and the **two redis ACLs** — pushed with **restic** to the
+   append-only backup store, into one repository per month. The store deletes expired months itself
+   (ADR-0496).
 2. `basetool-restore-drill.timer` (weekly, Sunday 05:30) runs `restore-drill.sh`, which restores the
    **latest snapshot** into a throwaway PostgreSQL and checks eight artifacts, writing the result
    as Prometheus textfile metrics (`basetool_restore_drill_artifact_ok`).

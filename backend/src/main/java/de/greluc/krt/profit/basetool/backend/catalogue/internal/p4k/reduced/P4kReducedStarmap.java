@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapProfile;
@@ -103,8 +104,16 @@ final class P4kReducedStarmap {
   private record TypeRules(
       @NotNull P4kSourced<Boolean> destination, @NotNull P4kSourced<Boolean> ignoredAsObstacle) {
 
-    /** The rules of a type the catalogue does not list. */
-    private static final TypeRules NONE = new TypeRules(P4kSourced.absent(), P4kSourced.absent());
+    /**
+     * The rules of an object whose type is missing.
+     *
+     * @param gap why it is missing
+     * @return the missing rules
+     */
+    @NotNull
+    private static TypeRules missing(@NotNull P4kGap gap) {
+      return new TypeRules(P4kSourced.missing(gap), P4kSourced.missing(gap));
+    }
   }
 
   /**
@@ -121,9 +130,18 @@ final class P4kReducedStarmap {
       @NotNull P4kSourced<List<Double>> position,
       @NotNull P4kSourced<Double> bodyRadius) {
 
-    /** The placement of an object the catalogue does not place. */
-    private static final Placement NONE =
-        new Placement(P4kSourced.absent(), null, P4kSourced.absent(), P4kSourced.absent());
+    /**
+     * The placement of an object the catalogue does not place.
+     *
+     * @param complete whether the catalogue lists every placement, so the object has none
+     * @return the missing placement
+     */
+    @NotNull
+    private static Placement missing(boolean complete) {
+      P4kGap gap = complete ? P4kGap.UNSTATED : P4kGap.UNKNOWN;
+      return new Placement(
+          P4kSourced.missing(gap), null, P4kSourced.missing(gap), P4kSourced.missing(gap));
+    }
   }
 
   /**
@@ -154,10 +172,8 @@ final class P4kReducedStarmap {
       case TYPES -> {
         String guid = P4kReducedCells.text(row.get("guid"));
         P4kSourced<String> name = P4kReducedCells.sourcedText(row.get("name"));
-        if (guid != null && name.value() != null) {
-          typeNames.putIfAbsent(guid, name);
-        }
         if (guid != null) {
+          typeNames.merge(guid, name, (first, later) -> first.value() == null ? later : first);
           typeRules.putIfAbsent(
               guid,
               new TypeRules(
@@ -189,6 +205,7 @@ final class P4kReducedStarmap {
    * @param storage the storage registrations
    * @param jumpPoints the jump gates
    * @param amenities the names of the amenities
+   * @param complete whether the catalogue lists every object, type and placement
    * @return the starmap objects
    */
   @NotNull
@@ -196,13 +213,13 @@ final class P4kReducedStarmap {
       @NotNull P4kReducedTexts texts,
       @NotNull P4kReducedStorage storage,
       @NotNull P4kReducedJumpPoints jumpPoints,
-      @NotNull P4kReducedStarmapAmenities amenities) {
+      @NotNull P4kReducedStarmapAmenities amenities,
+      boolean complete) {
+    Placement unplaced = Placement.missing(complete);
     List<P4kStarmapObjectDto> out = new ArrayList<>(objects.size());
     for (StarmapObject object : objects) {
       Placement placement =
-          object.guid() == null
-              ? Placement.NONE
-              : placements.getOrDefault(object.guid(), Placement.NONE);
+          object.guid() == null ? unplaced : placements.getOrDefault(object.guid(), unplaced);
       out.add(
           new P4kStarmapObjectDto(
               object.guid(),
@@ -242,58 +259,64 @@ final class P4kReducedStarmap {
     P4kSourced<String> link = object.typeGuid();
     TypeRules rules =
         link.value() == null
-            ? TypeRules.NONE
-            : typeRules.getOrDefault(link.value(), TypeRules.NONE);
+            ? TypeRules.missing(missing(link))
+            : typeRules.getOrDefault(link.value(), TypeRules.missing(P4kGap.UNKNOWN));
     return new P4kStarmapTravel(
         P4kReducedCells.sourcedNumberIn(radii, "obstructionRadius"),
         P4kReducedCells.sourcedNumberIn(radii, "arrivalRadius"),
         P4kReducedCells.sourcedNumberIn(radii, "adoptionRadius"),
-        linked(rules.destination(), link),
-        linked(rules.ignoredAsObstacle(), link),
+        rules.destination().and(link.origin()),
+        rules.ignoredAsObstacle().and(link.origin()),
         object.blockTravel());
   }
 
   /**
-   * Gives a value of a linked record the stricter origin of the value and the link.
+   * Tells why an object has no type.
    *
-   * @param value the value
-   * @param link the link
-   * @param <V> the value type
-   * @return the value, the absent value when it is not stated
+   * @param link the link without a value
+   * @return its gap
    */
   @NotNull
-  private static <V> P4kSourced<V> linked(
-      @NotNull P4kSourced<V> value, @NotNull P4kSourced<String> link) {
-    return P4kSourced.of(value.value(), value.origin().and(link.origin()));
+  private static P4kGap missing(@NotNull P4kSourced<String> link) {
+    return link.gap() == null ? P4kGap.UNSTATED : link.gap();
   }
 
   /**
    * Resolves the name of a linked type.
    *
    * @param link the link to the type
-   * @return the type's name with the stricter origin of the link and the name, the absent value
-   *     when the link or the name is absent
+   * @return the type's name with the stricter origin of the link and the name; without one, the gap
+   *     of the link or the name, {@link P4kGap#UNKNOWN} for a type the catalogue does not list
    */
   @NotNull
   private P4kSourced<String> type(@NotNull P4kSourced<String> link) {
-    P4kSourced<String> name = link.value() == null ? null : typeNames.get(link.value());
-    return name == null ? P4kSourced.absent() : linked(name, link);
+    return link.value() == null
+        ? link
+        : typeNames
+            .getOrDefault(link.value(), P4kSourced.missing(P4kGap.UNKNOWN))
+            .and(link.origin());
   }
 
   /**
    * Reads a position array.
    *
    * @param node the cell, or {@code null}
-   * @return the coordinates with the strictest origin of the array and its elements; the absent
-   *     value when the value is no array
+   * @return the coordinates with the strictest origin of the array and its elements; without a
+   *     complete position, the gap of the array or {@link P4kGap#UNREADABLE}
    */
   @NotNull
   private static P4kSourced<List<Double>> position(@Nullable JsonNode node) {
     if (!P4kReducedCells.value(node).isArray()) {
-      return P4kSourced.absent();
+      return P4kSourced.missing(P4kReducedCells.gap(node));
     }
-    return new P4kSourced<>(
-        P4kReducedCells.list(node).stream().map(P4kReducedCells::number).toList(),
-        P4kReducedCells.strictest(node));
+    List<Double> coordinates = new ArrayList<>();
+    for (JsonNode element : P4kReducedCells.list(node)) {
+      Double coordinate = P4kReducedCells.number(element);
+      if (coordinate == null) {
+        return P4kSourced.missing(P4kGap.UNREADABLE);
+      }
+      coordinates.add(coordinate);
+    }
+    return new P4kSourced<>(List.copyOf(coordinates), P4kReducedCells.strictest(node));
   }
 }

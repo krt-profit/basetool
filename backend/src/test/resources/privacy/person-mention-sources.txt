@@ -393,6 +393,7 @@ exempt-table|game_item_stat
 exempt-table|game_item_tags
 exempt-table|game_item_weapon_mode
 exempt-table|issued_share_code
+exempt-table|jump_point_edge
 exempt-table|jurisdiction
 exempt-table|loaner_matrix_application
 exempt-table|loaner_matrix_revision
@@ -406,6 +407,7 @@ exempt-table|manufacturer_scwiki_identity
 exempt-table|material
 exempt-table|moon
 exempt-table|orbit
+exempt-table|orbit_distance
 exempt-table|outpost
 exempt-table|p4k_import_change
 exempt-table|p4k_import_run

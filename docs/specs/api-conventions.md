@@ -289,6 +289,7 @@ hierarchy (a sealed kernel of kinds plus one `ProblemCode` enum per module) land
   `mission.api.MissionProblemCode` (`MISSION_TEMPLATE_STALE`),
   `scope.api.ScopeProblemCode` (`OWNER_ORG_UNIT_REQUIRED`), `supply.api.SupplyProblemCode` (the
   `SUPPLY_*` codes), `purchasing.api.PurchasingProblemCode` (the `PURCHASING_*` codes),
+  `traderoute.api.TradeRouteProblemCode` (the `TRADE_ROUTE_*` codes, REQ-TXCH-021),
   `orgunit.api.OrgUnitProblemCode` (`LEADERSHIP_SEAT_REQUIRES_KRT_MEMBER`),
   `identity.api.IdentityProblemCode` (`LAST_ADMIN`, `UNKNOWN_ROLE_PERMISSION`, REQ-SEC-088) and
   `catalogue.api.CatalogueProblemCode` (`P4K_UPLOAD_REJECTED`, REQ-P4K-001;

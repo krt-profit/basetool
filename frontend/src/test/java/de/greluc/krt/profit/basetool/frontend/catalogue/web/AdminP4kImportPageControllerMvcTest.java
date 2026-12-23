@@ -140,7 +140,8 @@ class AdminP4kImportPageControllerMvcTest {
             "id=\"krt-p4k-review-detail\"",
             "id=\"krt-p4k-mark-anyway\"",
             "/js/catalogue/p4k-report.js",
-            "Markierung trotzdem anwenden",
+            "Trotzdem markieren und entfernen",
+            "'table.cargoGrids': \"Frachtgitter\"",
             "id=\"krt-p4k-reapply\"",
             "'buildCheck.ALREADY_APPLIED': \"Bereits angewendet\"",
             "colBuild:         \"Build\"");
@@ -232,6 +233,8 @@ class AdminP4kImportPageControllerMvcTest {
             "'kind.STARMAP_OBJECT': \"Sternenkarten-Objekt\"",
             "'reason.STARMAP_LINK_AMBIGUOUS': \"UEX-Ort passt zu mehreren Sternenkarten-Objekten\"",
             "'reason.STARMAP_LINK_NOT_FOUND': \"UEX-Ort passt zu keinem Sternenkarten-Objekt\"",
+            "'reason.STARMAP_LINK_PROTECTED': \"UEX-Ort mit Lagerort: der Import w\\u00FCrde seine"
+                + " Verkn\\u00FCpfung \\u00E4ndern\"",
             "'reason.STORAGE_REGISTRATION_GONE': \"Lagerort ohne Spielerlager im Spiel\"");
   }
 

@@ -1,0 +1,196 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository.StationStoragePlaceRow;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.springframework.stereotype.Component;
+
+/**
+ * The UEX cities and space stations a storage place can stand for, read by their starmap links
+ * (REQ-P4K-036, REQ-P4K-086).
+ */
+@Component
+@RequiredArgsConstructor
+public class UexStoragePlaceRows {
+
+  /** Cities before space stations, live rows first, then by UEX id. */
+  private static final Comparator<StarmapPlaceRow> ORDER =
+      Comparator.comparing(StarmapPlaceRow::kind)
+          .thenComparing(row -> !isLive(row))
+          .thenComparing(
+              StarmapPlaceRow::uexId, Comparator.nullsLast(Comparator.<Integer>naturalOrder()))
+          .thenComparing(StarmapPlaceRow::id);
+
+  private final StarmapPlaceRows placeRows;
+  private final CityRepository cityRepository;
+  private final SpaceStationRepository spaceStationRepository;
+  private final LocationRepository locationRepository;
+
+  /**
+   * Reads the storage places of the cities and space stations, hidden ones included (REQ-P4K-035).
+   *
+   * @return the storage place by the id of its city and of its space station row
+   */
+  @NotNull
+  public Map<UUID, StationStoragePlaceRow> storagePlacesByStation() {
+    Map<UUID, StationStoragePlaceRow> places = new HashMap<>();
+    for (StationStoragePlaceRow place : locationRepository.findStationStoragePlaces()) {
+      Stream.of(place.getCityId(), place.getSpaceStationId())
+          .filter(Objects::nonNull)
+          .forEach(station -> places.putIfAbsent(station, place));
+    }
+    return places;
+  }
+
+  /**
+   * Reads the live cities and space stations that link to a starmap object.
+   *
+   * @return the rows by the object they link to, a city before a space station
+   */
+  @NotNull
+  public Map<UUID, List<StarmapPlaceRow>> liveByObject() {
+    return rows()
+        .filter(row -> isLive(row) && row.starmapObjectId() != null)
+        .collect(
+            Collectors.groupingBy(
+                StarmapPlaceRow::starmapObjectId, Collectors.toUnmodifiableList()));
+  }
+
+  /**
+   * Reads the live cities and space stations that link to no starmap object and have no storage
+   * place.
+   *
+   * @return the rows, cities before space stations
+   */
+  @NotNull
+  public List<StarmapPlaceRow> liveWithoutObject() {
+    Set<UUID> placed = storagePlacesByStation().keySet();
+    return rows()
+        .filter(row -> isLive(row) && row.starmapObjectId() == null && !placed.contains(row.id()))
+        .toList();
+  }
+
+  /**
+   * Reads since when the longest waiting of some cities and space stations is without a storage
+   * place.
+   *
+   * @param rows the rows
+   * @return the earliest time, empty without rows
+   */
+  @NotNull
+  public Optional<Instant> missingSince(@NotNull Collection<StarmapPlaceRow> rows) {
+    Map<StarmapPlaceKind, Set<UUID>> ids =
+        rows.stream()
+            .collect(
+                Collectors.groupingBy(
+                    StarmapPlaceRow::kind,
+                    Collectors.mapping(StarmapPlaceRow::id, Collectors.toSet())));
+    Set<UUID> cities = ids.getOrDefault(StarmapPlaceKind.CITY, Set.of());
+    Set<UUID> stations = ids.getOrDefault(StarmapPlaceKind.SPACE_STATION, Set.of());
+    return Stream.of(
+            cities.isEmpty()
+                ? Optional.<Instant>empty()
+                : cityRepository.findEarliestStoragePlaceMissingSince(cities),
+            stations.isEmpty()
+                ? Optional.<Instant>empty()
+                : spaceStationRepository.findEarliestStoragePlaceMissingSince(stations))
+        .flatMap(Optional::stream)
+        .min(Comparator.naturalOrder());
+  }
+
+  /**
+   * Notes that the city and the space station of a deleted storage place are without one from now
+   * on.
+   *
+   * @param place the place
+   */
+  public void placeDeleted(@NotNull Location place) {
+    Instant now = Instant.now();
+    if (place.getCity() != null) {
+      place.getCity().setStoragePlaceMissingSince(now);
+    }
+    if (place.getSpaceStation() != null) {
+      place.getSpaceStation().setStoragePlaceMissingSince(now);
+    }
+  }
+
+  /**
+   * Gives a new storage place the city and the space station that link to its starmap object; of
+   * several of one table a live one wins, then the lowest UEX id.
+   *
+   * @param place the unsaved place
+   * @param objectId its starmap object, whose id it shares
+   */
+  public void reference(@NotNull Location place, @NotNull UUID objectId) {
+    Map<StarmapPlaceKind, UUID> first =
+        rows()
+            .filter(row -> objectId.equals(row.starmapObjectId()))
+            .collect(
+                Collectors.toMap(StarmapPlaceRow::kind, StarmapPlaceRow::id, (kept, _) -> kept));
+    UUID city = first.get(StarmapPlaceKind.CITY);
+    if (city != null) {
+      place.setCity(cityRepository.getReferenceById(city));
+    }
+    UUID station = first.get(StarmapPlaceKind.SPACE_STATION);
+    if (station != null) {
+      place.setSpaceStation(spaceStationRepository.getReferenceById(station));
+    }
+  }
+
+  /**
+   * Reads every city and space station in the order that decides between several on one object.
+   *
+   * @return the rows
+   */
+  @NotNull
+  private Stream<StarmapPlaceRow> rows() {
+    return Stream.of(StarmapPlaceKind.CITY, StarmapPlaceKind.SPACE_STATION)
+        .flatMap(kind -> placeRows.rows(kind).stream())
+        .sorted(ORDER);
+  }
+
+  /**
+   * Whether UEX reports a row available live.
+   *
+   * @param row the row
+   * @return {@code true} when it is live
+   */
+  private static boolean isLive(@NotNull StarmapPlaceRow row) {
+    return Boolean.TRUE.equals(row.live());
+  }
+}

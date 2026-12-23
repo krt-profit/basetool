@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
@@ -82,8 +81,6 @@ class ExchangeChangeFeedTriggerIntegrationTest {
           "job_order_assignees");
 
   @Autowired private JdbcTemplate jdbc;
-
-  @Autowired private CityRepository cityRepository;
 
   @Autowired private UserRepository userRepository;
   @Autowired private ExchangeChangeRepository changeRepository;
@@ -1204,7 +1201,7 @@ class ExchangeChangeFeedTriggerIntegrationTest {
   private @NotNull UUID location(@NotNull String name) {
     Location location = new Location();
     location.setName(name);
-    return locationRepository.saveAndFlush(TestPlaces.onOwnCity(location, cityRepository)).getId();
+    return locationRepository.saveAndFlush(TestPlaces.onOwnObject(location, jdbc)).getId();
   }
 
   /**

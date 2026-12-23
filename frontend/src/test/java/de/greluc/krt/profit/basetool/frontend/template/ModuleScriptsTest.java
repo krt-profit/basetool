@@ -43,8 +43,9 @@ import org.junit.jupiter.api.Test;
 /**
  * Guards the ES-module step (REQ-FE-035, plan F5): a script is a module unless {@code
  * module-ratchet.json} lists it as classic, a module is linked with {@code type="module"} and a
- * classic script without it, a module imports only absolute {@code /js/} paths of its own domain or
- * of the kernel, imports form no cycle, and the classic list only shrinks.
+ * classic script without it, a module imports only absolute {@code /js/} paths of its own domain,
+ * of the kernel or, outside the kernel, of the vendored library (ADR-0484), imports form no cycle,
+ * and the classic list only shrinks.
  */
 class ModuleScriptsTest {
 
@@ -172,9 +173,7 @@ class ModuleScriptsTest {
         offenders.add(script + " uses a dynamic import()");
       }
       for (String specifier : specifiers(source)) {
-        Matcher match = SPECIFIER.matcher(specifier);
-        if (!match.matches()
-            || !(match.group(1).equals(domain) || match.group(1).equals("kernel"))) {
+        if (!isInBoundary(domain, specifier)) {
           offenders.add(script + " imports " + specifier);
         } else if (!Files.isRegularFile(SCRIPTS.resolve(specifier.substring("/js/".length())))
             || classic.contains(specifier.substring("/js/".length()))) {
@@ -184,6 +183,16 @@ class ModuleScriptsTest {
     }
 
     assertThat(offenders).as("module imports outside the boundary").isEmpty();
+  }
+
+  @Test
+  void theBoundaryAdmitsTheOwnDomainTheKernelAndForADomainTheVendoredLibrary() {
+    assertThat(isInBoundary("bank", "/js/bank/a.js")).isTrue();
+    assertThat(isInBoundary("bank", "/js/kernel/a.js")).isTrue();
+    assertThat(isInBoundary("bank", "/js/vendor/three.js")).isTrue();
+    assertThat(isInBoundary("kernel", "/js/vendor/three.js")).isFalse();
+    assertThat(isInBoundary("bank", "/js/mission/a.js")).isFalse();
+    assertThat(isInBoundary("bank", "three")).isFalse();
   }
 
   @Test
@@ -228,6 +237,14 @@ class ModuleScriptsTest {
     assertThat(specifiers(source))
         .containsExactlyInAnyOrder(
             "/js/bank/a.js", "/js/bank/c.js", "/js/bank/d.js", "/js/bank/e.js", "/js/bank/f.js");
+  }
+
+  private static boolean isInBoundary(@NotNull String domain, @NotNull String specifier) {
+    Matcher match = SPECIFIER.matcher(specifier);
+    return match.matches()
+        && (match.group(1).equals(domain)
+            || match.group(1).equals("kernel")
+            || (match.group(1).equals("vendor") && !domain.equals("kernel")));
   }
 
   private static @NotNull Set<String> specifiers(@NotNull String source) {

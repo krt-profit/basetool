@@ -34,6 +34,8 @@ import org.jetbrains.annotations.Nullable;
  * @param starmapObjectGuid that object's P4K GUID, or {@code null}
  * @param starmapObjectClassName that object's Record name, or {@code null}
  * @param manual whether an admin set or cleared the link, so no APPLY changes it
+ * @param storagePlaceId the storage place of a city or space station, or {@code null}
+ * @param storagePlaceName that place's curated name, or {@code null}
  */
 public record StarmapPlaceLinkDto(
     @NotNull StarmapPlaceKind kind,
@@ -43,4 +45,6 @@ public record StarmapPlaceLinkDto(
     @Nullable UUID starmapObjectId,
     @Nullable UUID starmapObjectGuid,
     @Nullable String starmapObjectClassName,
-    boolean manual) {}
+    boolean manual,
+    @Nullable UUID storagePlaceId,
+    @Nullable String storagePlaceName) {}

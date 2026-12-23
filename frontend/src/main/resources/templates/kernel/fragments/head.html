@@ -25,6 +25,7 @@
     <link th:if="${pagePickers != false}" rel="stylesheet" th:href="@{/css/kernel/pickers.css}">
     <link th:if="${pageFilters != false}" rel="stylesheet" th:href="@{/css/kernel/filters.css}">
     <link th:if="${pageOverflow != false}" rel="stylesheet" th:href="@{/css/kernel/overflow.css}">
+    <link th:if="${pageStarmap == true}" rel="stylesheet" th:href="@{/css/kernel/starmap.css}">
     <script th:src="@{/js/kernel/krt-client-error.js}" th:attr="nonce=${cspNonce}"></script>
     <script type="importmap" th:with="importMapJson=${@moduleImportMap.json(#execInfo.processedTemplateName)}" th:attr="nonce=${cspNonce}" th:utext="${importMapJson}"></script>
     <script th:attr="nonce=${cspNonce}">

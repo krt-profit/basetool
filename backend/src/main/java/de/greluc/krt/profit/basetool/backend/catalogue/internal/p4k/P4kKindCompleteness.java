@@ -24,7 +24,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Whether one kind lists every Record of the Build, {@code completeness.<kind>} of the contract.
  *
- * @param status {@code complete} or {@code partial}
+ * @param status {@code complete}, {@code partial} or {@code empty}
  * @param filter the p4kx Filter text of a partial kind, else {@code null}
  */
 public record P4kKindCompleteness(@Nullable String status, @Nullable String filter) {
@@ -35,6 +35,9 @@ public record P4kKindCompleteness(@Nullable String status, @Nullable String filt
   /** The status of a kind that lists only some Records. */
   public static final String PARTIAL = "partial";
 
+  /** The status of a kind one of whose datasets the export lists no row of. */
+  public static final String EMPTY = "empty";
+
   /**
    * Whether the kind is complete; any status other than {@code complete} reads as partial.
    *
@@ -42,5 +45,14 @@ public record P4kKindCompleteness(@Nullable String status, @Nullable String filt
    */
   public boolean isComplete() {
     return COMPLETE.equals(status);
+  }
+
+  /**
+   * Whether the export lists no row of a dataset the kind is built from.
+   *
+   * @return {@code true} for {@code empty}
+   */
+  public boolean isEmpty() {
+    return EMPTY.equals(status);
   }
 }

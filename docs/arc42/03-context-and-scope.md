@@ -19,10 +19,10 @@
                          └───────────────────────────────────────────────┘      (account mails)
                                 │                 │                │
                                 ▼                 ▼                ▼
-                        Let's Encrypt        GHCR + GitHub      Nextcloud
+                        Let's Encrypt        GHCR + GitHub      Backup store
                         (certificates)       + Sigstore         (off-site
                                              (images, bundles,   backup via
-                                              signatures)        restic/rclone)
+                                              signatures)        restic)
 ```
 
 | Neighbour | Direction | What crosses the boundary | Why it is outside |
@@ -32,13 +32,13 @@
 | **GitHub Pages** | out | The third-party documentation at <https://krt-profit.github.io/basetool/> (`docs/exchange/`, rendered OpenAPI reference, schemas), built by `exchange-docs.yml` and deployed from `main` only; the service document's `docsUrl` points there. A static site, no runtime unit — the schemas' permanent `$id`s stay on the ingest host (REQ-XCH-002, REQ-XCH-011) | Documentation hosting |
 | **Discord** | both | OAuth2 social login, guild membership, in-guild role and nickname — all asked by the Keycloak SPI, fail-closed; the applications never call Discord | An identity the organisation already uses; the tool does not own it |
 | **Keycloak** | — | *Inside* the boundary as a deployed component, but *outside* the applications: they never see a credential | See §5 |
-| **UEX** | out | Commodity and item prices, the universe's locations, vehicles, refinery methods and yields (`catalogue/internal/UexClient`); for the specified route tool also hourly commodity prices, orbit distances and jump points, all without a token ([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-001, -002, -010, -028) | Third-party game-economy data |
+| **UEX** | out | Commodity and item prices, the universe's locations, vehicles, refinery methods and yields, the jump points between the systems and the distances between orbits (`catalogue/internal/UexClient`); for the specified route tool also hourly commodity prices, all without a token ([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-001, -002, -010, -028) | Third-party game-economy data |
 | **Star Citizen wiki** | out | Versioned game reference data synchronised by the backend (`catalogue.internal.ScWikiClient`) | Third-party game data |
 | **scmdb (`KrovaxCode/SCMDB_DATA`)** | out | The LIVE list of known errors in CIG's game data for the imported build, read from `raw.githubusercontent.com` before each P4K APPLY (`ScmdbDataClient`, REQ-P4K-096) | Community corrections, used with scmdb's consent |
 | **SMTP relay** | out | Lettermint (EU, [processors.md](../privacy/processors.md#outbound-e-mail-relay)): Keycloak's address confirmation and password reset, and the backend's approval and rejection notices (`REQ-NOTIF-013/-014`, a no-op unless `SPRING_MAIL_HOST` is set) | Mail delivery is not something to host |
 | **Let's Encrypt** | out | ACME HTTP-01 for the three public names | Certificate authority |
 | **GHCR / GitHub / Sigstore** | out | Signed images, the promotable config and provider-JAR bundles, provenance and attestations; the host verifies every digest against Sigstore before applying it (`REQ-OPS-015`) | Build and distribution |
-| **Nextcloud (WebDAV)** | out | The nightly encrypted restic backup | Off-site storage, deliberately not on the same host or provider account |
+| **Backup store (`rest-server`)** | out | The nightly encrypted restic backup; append-only for the host (ADR-0496) | Off-site storage, deliberately not on the same host or provider account |
 
 > [!note] WoltLab is not a neighbour yet
 > The organisation's forum is intended to become the roster's source of truth. Nothing in the code talks to it or anticipates it today.

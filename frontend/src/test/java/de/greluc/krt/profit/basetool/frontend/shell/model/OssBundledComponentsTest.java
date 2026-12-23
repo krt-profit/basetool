@@ -37,9 +37,10 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Asserts that every directory holding a bundled font file also holds its licence text, that the
- * font is listed in {@code frontend/oss-bundled-components.json}, and that every container image
- * the list names is still the one its Dockerfile pins (REQ-UI-021, ADR-0422). Runs with the {@code
- * frontend} module as working directory.
+ * font is listed in {@code frontend/oss-bundled-components.json}, that every container image the
+ * list names is still the one its Dockerfile pins (REQ-UI-021, ADR-0422), and that the vendored
+ * script library is listed in the version it was built from, its licence beside it (ADR-0484). Runs
+ * with the {@code frontend} module as working directory.
  */
 @DisplayName("Bundled third-party files")
 class OssBundledComponentsTest {
@@ -55,6 +56,9 @@ class OssBundledComponentsTest {
   /** The Dockerfiles of the published images whose base layers the bundled list names. */
   private static final List<Path> IMAGE_DOCKERFILES =
       List.of(Path.of("../docker/app/Dockerfile"), Path.of("../docker/keycloak-server/Dockerfile"));
+
+  /** The folder of the vendored browser scripts. */
+  private static final Path VENDORED_SCRIPTS = Path.of("src/main/resources/static/js/vendor");
 
   /** An image reference with its tag, e.g. {@code eclipse-temurin:27-jre-alpine}. */
   private static final Pattern IMAGE_REFERENCE =
@@ -94,6 +98,36 @@ class OssBundledComponentsTest {
 
     assertThat(families).isNotEmpty();
     assertThat(listed).containsAll(families);
+  }
+
+  @Test
+  @DisplayName("the vendored three.js is listed in the installed version, its licence beside it")
+  void theVendoredLibraryIsListedInItsVersion() throws IOException {
+    String installed =
+        JsonMapper.builder()
+            .build()
+            .readTree(Path.of("package-lock.json").toFile())
+            .at("/packages/node_modules~1three/version")
+            .asString();
+
+    assertThat(bundledComponents())
+        .filteredOn(component -> "three.js".equals(component.name()))
+        .singleElement()
+        .extracting(OssComponent::version)
+        .isEqualTo(installed);
+    assertThat(VENDORED_SCRIPTS.resolve("three.LICENSE.txt"))
+        .content()
+        .contains("The MIT License", "three.js authors", "Permission is hereby granted");
+  }
+
+  @Test
+  @DisplayName("every vendored script belongs to a listed library")
+  void everyVendoredScriptBelongsToTheListedLibrary() throws IOException {
+    try (Stream<Path> files = Files.list(VENDORED_SCRIPTS)) {
+      assertThat(files.map(file -> file.getFileName().toString()))
+          .isNotEmpty()
+          .allMatch(name -> name.startsWith("three"));
+    }
   }
 
   @Test

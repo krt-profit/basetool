@@ -56,7 +56,7 @@ class V344MigrationTest {
   @BeforeEach
   void rewindToV337() {
     jdbc.execute("ALTER TABLE personal_inventory_item DROP COLUMN location_id");
-    jdbc.execute("ALTER TABLE location DROP COLUMN reference_only");
+    jdbc.execute("ALTER TABLE location DROP CONSTRAINT fk_location_starmap_object");
     jdbc.execute(
         "ALTER TABLE personal_inventory_item ADD COLUMN location_uex_id INTEGER,"
             + " ADD COLUMN location_type VARCHAR(20),"

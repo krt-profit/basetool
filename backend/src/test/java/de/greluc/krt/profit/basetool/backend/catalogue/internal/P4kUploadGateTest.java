@@ -308,6 +308,25 @@ class P4kUploadGateTest {
   }
 
   @Test
+  void aTextWithTheCharacterZero_isRefused_whereverItStands() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    exportHealth(root).put("krtNote", "Krt\u0000Note");
+
+    assertThatThrownBy(() -> gate().check(P4kTestCatalogues.bytes(root)))
+        .isInstanceOfSatisfying(
+            P4kUploadRejectedException.class,
+            e -> assertThat(e.getReason().tagValue()).isEqualTo("unstorable_text"));
+  }
+
+  @Test
+  void aTextThatSpellsTheEscapeOfTheCharacterZero_isAccepted() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    exportHealth(root).put("krtNote", "Krt\\u0000Note");
+
+    assertThat(gate().check(P4kTestCatalogues.bytes(root))).isNotNull();
+  }
+
+  @Test
   void anUploadAboveTheUploadLimit_isRefusedWithoutReadingIt() {
     byte[] upload = new byte[(int) P4kUploadGate.UPLOAD_LIMIT_BYTES + 1];
     Arrays.fill(upload, (byte) ' ');

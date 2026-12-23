@@ -1032,7 +1032,7 @@ the second line of defence and produce the same `?***`, so a line passes them un
   owner-approved data-protection decision (2026-07-02) for security monitoring and abuse
   detection; it is conditioned on the privacy-policy extension (`shell/privacy.html` + DE/EN
   bundles) that ships with the Phase-2 PR, and Loki is deliberately excluded from backups so
-  the GFS retention cannot silently extend those 31 days (ADR-0072). The host-auth and auditd
+  the backups' retention cannot silently extend those 31 days (ADR-0072). The host-auth and auditd
   tails pass `loki.process.host_credential_mask`, which masks the value of every `NAME=value`
   argument whose name holds `password`, `passwd`, `secret` or `token`: `sudo`'s `COMMAND=` and
   auditd's `EXECVE` record quote a command line verbatim, so a credential typed as an argument
@@ -1436,7 +1436,7 @@ NPM itself: the native edge (ADR-0162) has no admin UI, and its configuration is
 Binding conditions on this retention:
 
 - **31 days, then automatic deletion**, enforced by the Loki compactor (`retention_period: 744h`);
-  Loki is **deliberately excluded from backups** so restic's GFS retention cannot silently extend the
+  Loki is **deliberately excluded from backups** so the backups' retention cannot silently extend the
   31 days (ADR-0072).
 - **The host journal is held to the same 31 days** (since 2026-09-22). Under Podman every container
   logs with `LogDriver=journald`, so the edge's access log — every client address — sits in the host's
@@ -1681,10 +1681,10 @@ reports.
   `basetool_scheduled_job_duration_seconds{task}` timer,
   `basetool_scheduled_job_last_success_timestamp_seconds{task}` gauge,
   `basetool_scheduled_job_enabled{task}` gauge and — for the jobs that
-  process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the twenty
-  wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
+  process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the
+  twenty-two wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
   `rejected_registration_retention`, `audit_retention`,
-  `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `scwiki_sync`, `loaner_matrix_sync`,
+  `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `uex_jump_point_sync`, `uex_distance_sync`, `scwiki_sync`, `loaner_matrix_sync`,
   `loaner_reconcile`, `business_metrics`,
   `exchange_registry_reconcile`, `exchange_change_retention`, `exchange_connection_retention`, `name_retention`,
   `erasure_register`, `job_order_exchange_fingerprint`, `job_order_exchange_window`) via `TaskMetrics` (`record`
@@ -1714,7 +1714,7 @@ reports.
   `rejected_registration_retention` / `audit_retention` / `exchange_change_retention` /
   `exchange_connection_retention` / `name_retention` / `erasure_register` /
   `job_order_exchange_window` / `loaner_reconcile` / `exchange_catalog_snapshot_build` /
-  `exchange_catalog_snapshot_retention`, > 26 h),
+  `exchange_catalog_snapshot_retention` / `uex_jump_point_sync` / `uex_distance_sync`, > 26 h),
   `BankLedgerIntegritySweepStale` (`bank_ledger_integrity`, > 6 h, **critical** — while stale the
   violations gauge freezes and `BankLedgerIntegrityViolation` cannot fire),
   `JobOrderIntegritySweepStale` (`job_order_integrity`, > 6 h — same frozen-gauge trap for
@@ -2579,9 +2579,9 @@ reports.
   and a sudden swing from `forwarded` to `peer` is the signature of an edge/proxy-trust
   misconfiguration that would silently collapse every caller onto one bucket. The address itself
   never becomes a label. The per-subject limiter (`SubjectRateLimitingFilter`, REQ-SEC-033) writes
-  the same two counters with the bounded values `bucket="subject"` (writes and stream connects) and,
-  since 2026-09-22, `bucket="subject_export"` (the export carve-out, APPSEC-10); both are covered by
-  the `by (application, bucket)` aggregation of `RateLimitRejectionRatioHigh` without a rule change.
+  the same two counters with the bounded values `bucket="subject"` (writes and stream connects), `bucket="subject_export"` (the
+  export carve-out, APPSEC-10) and one label per operation with a budget of its own, so far
+  `bucket="subject_measure"` (REQ-MAP-007); all are covered by the `by (application, bucket)` aggregation of `RateLimitRejectionRatioHigh` without a rule change.
 
 - `basetool_api_client_requests_total{client_id}` counter (`ApiClientMetricsFilter`, A8) — one per
   authenticated `/api/**` request, keyed on the token's `azp` and bounded by
@@ -4851,17 +4851,20 @@ alerts never carry `source="P4K"`.
   no alert: a hide is an admin decision, audited one event per change.
 - **Storage-place proposals.** `basetool_catalogue_storage_place_proposals_open` (untagged,
   `StorageProposalBusinessGauges`) counts the open storage-place proposals of the admin starmap
-  page (REQ-P4K-086), read on every sample; the dashboard below shows it beside the hidden items.
+  page (REQ-P4K-086), those of the player storage and those of the live UEX cities and stations,
+  read on every sample; the dashboard below shows it beside the hidden items.
   It has no alert: a proposal waits for an admin's decision and harms nothing while it waits. A
   jump after an APPLY shows the registrations the game added; a drop to zero while places are
   still missing shows registrations the import stopped writing (REQ-P4K-083).
-- **UEX places without a storage place** (specified, not implemented).
-  `basetool_catalogue_uex_places_unconfirmed{state}` counts the live UEX cities and space stations
+- **UEX places without a storage place.**
+  `basetool_catalogue_uex_places_unconfirmed{state}` (`UnconfirmedUexPlaceGauges`) counts the live UEX cities and space stations
   without a storage place whose proposal was not dismissed, `state` being `proposed` or `waiting`
   (no starmap object yet), and
-  `basetool_catalogue_uex_place_unconfirmed_oldest_age_seconds` the age of the oldest (REQ-P4K-086).
-  `StoragePlaceUnconfirmed` (`warning`) fires when that age exceeds seven days, since members cannot
-  store there.
+  `basetool_catalogue_uex_place_unconfirmed_oldest_age_seconds` the age of the oldest (REQ-P4K-086),
+  counted from when its row was stored, went live or lost its storage place, whichever came last, and
+  `0` while there is none. Both are read on every sample; the dashboard below shows them under the
+  storage-place proposals. `StoragePlaceUnconfirmed` (`warning`) fires when that age exceeds seven
+  days, since members cannot store there.
 - **Live P4K corrections.** `basetool_p4k_corrections_live{source}` (`P4kCorrectionBusinessGauges`)
   counts the live corrections of single P4K values per source, `CURATOR` or `SCMDB` (REQ-P4K-091),
   read on every sample; both sources are registered at zero at start. The dashboard below shows it
@@ -4954,7 +4957,8 @@ alerts never carry `source="P4K"`.
 - **Refused uploads.** `basetool_p4k_import_rejected_total{reason}` counts every upload the
   synchronous gate refuses, and every PREVIEW or APPLY the Build order refuses, with `reason` one of
   `channel`, `schema_version`, `build_missing`, `incomplete_export`, `older_build`, `same_build`
-  (an APPLY of the newest applied run's Build without the override, REQ-P4K-107) and `too_large`;
+  (an APPLY of the newest applied run's Build without the override, REQ-P4K-107), `too_large` and
+  `unstorable_text`;
   every reason's series is registered at zero at start, so the first refusal is an increase.
 - **Alerts.** All `severity: warning`, in `monitoring/prometheus/alerts/business.yml`, each with a
   rule test in `monitoring/prometheus/tests/p4k_catalogue_alerts_test.yml`: `P4kImportDue` above;
@@ -4969,7 +4973,8 @@ alerts never carry `source="P4K"`.
   key or with encrypted entries unread; `P4kImportRunningStuck` (REQ-OBS-011), a job RUNNING for
   more than 3 h; `P4kScmdbSetMismatch`, the scmdb list in force has not been the imported build's for
   more than 7 days, and `P4kScmdbReadFailed`, an scmdb read broke off before it stored its outcome
-  (rule tests `p4k_scmdb_alerts_test.yml`).
+  (rule tests `p4k_scmdb_alerts_test.yml`); `StoragePlaceUnconfirmed`, a live UEX city or space
+  station has had no storage place for more than 7 days (rule tests `storage_place_alerts_test.yml`).
 - **Dashboard.** The Grafana dashboard "P4K catalogue" (`12-p4k-catalogue.json`, uid
   `basetool-p4k-catalogue`) shows the panels above; panel 29 „Pledge dataset held" stands beside
   the unknown values in the row „Last APPLY run", and the row „Loaner" gathers the loaner and
@@ -5406,7 +5411,8 @@ REQ-OBS-011, REQ-OBS-012 · **Issues:** #3109
 
 ### REQ-OBS-028 — The route tool is measured and alerted
 
-> [!note] Specified, not implemented. The route tool's own spec holds the rules
+> [!note] Built so far: the jobs `uex_jump_point_sync` and `uex_distance_sync` with their legs in
+> `ScheduledJobStale`; everything else is specified only. The route tool's own spec holds the rules
 > ([`trade-routes.md`](trade-routes.md), REQ-TRADE-177…182); this entry is the map the monitoring
 > plane reads them from.
 
@@ -5460,14 +5466,16 @@ split by length and channel, the refusals, the snapshot and price age, the switc
 
 ### REQ-OBS-029 — The starmap is measured and alerted
 
-> [!note] Specified, not implemented. The rules are REQ-MAP-007 and REQ-MAP-036 of
+> [!note] Partly implemented: the two measuring metrics and their panels. The object gauge, the
+> alerts and the other panels are specified. The rules are REQ-MAP-007 and REQ-MAP-036 of
 > [`starmap.md`](starmap.md); this entry is the map the monitoring plane reads them from.
 
 - **Metrics.** `basetool_starmap_objects{kind}`, `basetool_starmap_measurements_total{outcome}` and
   `basetool_starmap_measurement_duration_seconds` on the backend job. Every label is a fixed
   enumeration; no member, place, commodity, ship or search text is a label (REQ-OBS-006).
 - **Alerts**, all `warning`: `StarmapObjectsMissing`, `StarmapErrors`, `StarmapSlow`.
-- **Dashboard** `monitoring/grafana/dashboards/17-starmap.json`.
+- **Dashboard** `monitoring/grafana/dashboards/17-starmap.json`. It also shows the measurements refused
+  over the budget, from the `bucket="subject_measure"` series of REQ-SEC-033.
 
 **Acceptance**
 
@@ -5499,7 +5507,8 @@ Every label is a fixed enumeration (REQ-OBS-006).
   `basetool_sharing_bans`.
 - `basetool_catalogue_weapons_several_fire_modes`.
 - `basetool_catalogue_port_types_unknown` (implemented, `P4kCatalogueBusinessGauges`): the distinct
-  port types of the last APPLY run's `UNKNOWN_VALUE` rows with `field_name` `types`.
+  port types of the last APPLY run's `UNKNOWN_VALUE` rows with `field_name` `types`. Its alert
+  `PortTypeUnknown` and its panel come with #4479.
 - `loadout_report_cleanup` (daily) reports through `TaskMetrics` and joins `ScheduledJobStale`.
 
 Alerts, all `warning`: **`LoadoutCalculatorSlow`**, **`LoadoutCalculatorFailures`**,

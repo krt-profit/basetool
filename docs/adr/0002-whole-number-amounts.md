@@ -42,6 +42,8 @@ We will treat these amounts as **whole at the edges, precise in the middle**.
   module — `backend` and `frontend` share no code) passes when `value.remainder(BigDecimal.ONE)` is
   zero, so `500`, `500.00` and `500.0000` are accepted and only genuinely fractional values (`500.5`)
   are rejected. We do **not** use `@Digits(fraction = 0)`. This matches the value-based PIECE rule.
+  *Amended 2026-12-23:* the validator reads the same answer from the scale and the trailing zeros,
+  because the remainder writes a number with a very large exponent out in full.
 - **Mission-finance: reject fractional input, never round it.** `@WholeNumber` on the create/update
   DTOs and the form returns 400 for a fractional amount rather than rounding it; the stored
   `BigDecimal` is persisted exactly. The `≥ 0` lower bound (`@DecimalMin("0.0")`) stays — finance is

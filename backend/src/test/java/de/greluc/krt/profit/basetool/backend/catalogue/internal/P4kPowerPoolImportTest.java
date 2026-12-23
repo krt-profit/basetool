@@ -106,6 +106,24 @@ class P4kPowerPoolImportTest {
     assertThat(reload().getPowerPools().pools()).hasSize(1);
   }
 
+  @Test
+  void aChangedDistribution_readsDifferentlyInTheReport() {
+    runs.apply(P4kTestCatalogues.bytes(withPool("FixedPowerPool")), false);
+    ObjectNode root = withPool("FixedPowerPool");
+    ObjectNode network =
+        (ObjectNode)
+            P4kReducedRecords.value(
+                P4kReducedRecords.rows(root, NETWORKS).get(0).get("resourceNetworkPowerPools"));
+    ((ObjectNode) network.get("maxDefaultDistribution")).put("value", true);
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), false).runId();
+
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .filteredOn(change -> "power_pools".equals(change.getFieldName()))
+        .singleElement()
+        .satisfies(change -> assertThat(change.getNewValue()).isNotEqualTo(change.getOldValue()));
+  }
+
   /**
    * Builds the fixture catalogue whose Titan has one power pool.
    *

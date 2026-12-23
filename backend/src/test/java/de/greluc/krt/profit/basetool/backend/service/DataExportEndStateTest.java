@@ -29,7 +29,6 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
 import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprint;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
@@ -113,7 +112,6 @@ class DataExportEndStateTest {
 
   @Autowired private DataExportService dataExportService;
 
-  @Autowired private CityRepository cityRepository;
   @Autowired private JsonMapper jsonMapper;
   @Autowired private UserRepository userRepository;
   @Autowired private RoleRepository roleRepository;
@@ -205,7 +203,7 @@ class DataExportEndStateTest {
     squadron = squadronRepository.findById(Squadron.IRIDIUM_ID).orElseThrow();
     location = new Location();
     location.setName("Zzz Export Hub");
-    locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
     material = new Material();
     material.setName("Zzz Export Ore");
     material.setType(MaterialType.RAW);

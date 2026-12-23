@@ -81,6 +81,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.authentication.TestingAuthenticationToken;
@@ -104,6 +105,7 @@ class P4kImportJobRunnerTest {
   @Mock private CatalogueAdminLiveSync adminLiveSync;
   @Mock private P4kLoanerSettlement loanerSettlement;
   @Mock private ScmdbSync scmdbSync;
+  @Mock private ApplicationEventPublisher events;
 
   private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
 
@@ -146,7 +148,8 @@ class P4kImportJobRunnerTest {
         jobService,
         importService,
         new P4kPreviewReportCodec(JsonMapper.builder().build()),
-        new P4kCatalogueChange(cacheEvictionService, new CatalogueLiveSync(catalogueUpdates)),
+        new P4kCatalogueChange(
+            cacheEvictionService, new CatalogueLiveSync(catalogueUpdates), events),
         JsonMapper.builder().build(),
         authHelperService,
         syncCoordinator,
@@ -562,7 +565,7 @@ class P4kImportJobRunnerTest {
 
     InOrder order = inOrder(importService, catalogueUpdates);
     order.verify(importService).applyImport(eq(bytes), any(P4kImportService.P4kApplyRequest.class));
-    order.verify(catalogueUpdates).publish(any(), eq(List.of("catalogue")));
+    order.verify(catalogueUpdates).publish(any(), eq(List.of("catalogue", "starmap")));
   }
 
   @Test
@@ -577,7 +580,8 @@ class P4kImportJobRunnerTest {
     runner.run(job, P4kImportJobKind.APPLY, ADMIN);
 
     verify(catalogueUpdates)
-        .publish(LiveSyncTopic.global(LiveSyncTopicClass.CATALOGUE), List.of("catalogue"));
+        .publish(
+            LiveSyncTopic.global(LiveSyncTopicClass.CATALOGUE), List.of("catalogue", "starmap"));
   }
 
   @Test

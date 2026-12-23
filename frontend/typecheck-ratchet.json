@@ -75,6 +75,7 @@
       "catalogue/shops.js",
       "catalogue/starmap-common.js",
       "catalogue/starmap-proposals.js",
+      "catalogue/starmap-waiting.js",
       "catalogue/starmap.js",
       "catalogue/sync-reports.js",
       "catalogue/uex.js"
@@ -207,6 +208,7 @@
       "kernel/krt-i18n.js",
       "kernel/krt-list-count.js",
       "kernel/krt-list-filter.js",
+      "kernel/krt-location-filter.js",
       "kernel/krt-live-sync.js",
       "kernel/krt-localised-name.js",
       "kernel/krt-maintenance.js",

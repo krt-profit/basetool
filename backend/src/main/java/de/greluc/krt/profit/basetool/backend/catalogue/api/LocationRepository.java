@@ -30,50 +30,19 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-/**
- * Spring Data repository for Location.
- *
- * <p>Every list, picker and exchange read skips reference-only rows ({@link
- * Location#getReferenceOnly()}, REQ-P4K-039); only a lookup by id or by city / space station
- * reaches them.
- */
+/** Spring Data repository for the storage places. */
 @Repository
 public interface LocationRepository extends LookupTableRepository<Location, UUID> {
 
   /**
-   * Reads the links and potential name collisions used by one UEX storage-place chunk.
-   *
-   * @param cityIds local cities in the chunk
-   * @param stationIds local stations in the chunk
-   * @param names incoming names and deterministic fallback names
-   * @return matching locations, including reference-only rows
-   */
-  @Query(
-      "SELECT l FROM Location l LEFT JOIN l.city c LEFT JOIN l.spaceStation s "
-          + "WHERE c.id IN :cityIds OR s.id IN :stationIds OR l.name IN :names")
-  List<Location> findForUexChunk(
-      @Param("cityIds") Collection<UUID> cityIds,
-      @Param("stationIds") Collection<UUID> stationIds,
-      @Param("names") Collection<String> names);
-
-  /**
-   * A native SQL scalar subquery for the P4K starmap GUID of the {@code location} row aliased
-   * {@code l}: its own starmap object's, else its city's, else its space station's, else {@code
-   * NULL}; an object the sweep stamped or an admin hid carries none (REQ-P4K-037, REQ-XCH-018).
+   * A native SQL scalar subquery for the P4K GUID of the starmap object the {@code location} row
+   * aliased {@code l} stands for, or {@code NULL} when the sweep stamped the object or an admin hid
+   * it (REQ-P4K-037, REQ-XCH-018).
    */
   String EXCHANGE_GUID =
       """
-      (SELECT COALESCE(lso.p4k_uuid, cso.p4k_uuid, sso.p4k_uuid)
-       FROM location gl
-       LEFT JOIN starmap_object lso ON lso.id = gl.starmap_object_id
-           AND lso.p4k_deleted_at IS NULL AND lso.p4k_hidden_at IS NULL
-       LEFT JOIN city gc ON gc.id = gl.city_id
-       LEFT JOIN starmap_object cso ON cso.id = gc.starmap_object_id
-           AND cso.p4k_deleted_at IS NULL AND cso.p4k_hidden_at IS NULL
-       LEFT JOIN space_station gs ON gs.id = gl.space_station_id
-       LEFT JOIN starmap_object sso ON sso.id = gs.starmap_object_id
-           AND sso.p4k_deleted_at IS NULL AND sso.p4k_hidden_at IS NULL
-       WHERE gl.id = l.id)
+      (SELECT gso.p4k_uuid FROM starmap_object gso
+       WHERE gso.id = l.id AND gso.p4k_deleted_at IS NULL AND gso.p4k_hidden_at IS NULL)
       """;
 
   /**
@@ -84,7 +53,7 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
   @Query(
       """
       SELECT new de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto(l.id,
-      l.name) FROM Location l WHERE l.hidden = false AND l.referenceOnly = false ORDER BY l.name
+      l.name) FROM Location l WHERE l.hidden = false ORDER BY l.name
       """)
   List<LocationReferenceDto> findAllReference();
 
@@ -101,23 +70,24 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
               + EXCHANGE_GUID
               + " AS guid FROM location l LEFT JOIN city c ON c.id = l.city_id"
               + " LEFT JOIN space_station s ON s.id = l.space_station_id"
-              + " WHERE l.hidden = false AND l.reference_only = false ORDER BY l.name",
+              + " WHERE l.hidden = false ORDER BY l.name",
       nativeQuery = true)
   List<ExchangeLocationRow> findExchangeLocations();
 
   /**
-   * Finds the non-hidden storage place whose starmap GUID is {@code guid}; a place linked to the
-   * starmap object itself wins over one linked through its city or space station, then the name
-   * decides (REQ-P4K-037, REQ-XCH-016).
+   * Finds the non-hidden storage place whose starmap GUID is {@code guid} (REQ-P4K-037,
+   * REQ-XCH-016).
    *
    * @param guid the GUID of the P4K starmap object
    * @return the location, or empty when no non-hidden storage place carries the GUID
    */
   @Query(
       value =
-          "SELECT l.* FROM location l WHERE l.hidden = false AND l.reference_only = false AND "
-              + EXCHANGE_GUID
-              + " = :guid ORDER BY (l.starmap_object_id IS NULL), l.name, l.id LIMIT 1",
+          """
+          SELECT l.* FROM location l JOIN starmap_object o ON o.id = l.id
+          WHERE o.p4k_uuid = :guid AND o.p4k_deleted_at IS NULL AND o.p4k_hidden_at IS NULL
+            AND l.hidden = false
+          """,
       nativeQuery = true)
   Optional<Location> findExchangeByGuid(@Param("guid") UUID guid);
 
@@ -165,13 +135,13 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
       value =
           """
           SELECT new de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto(l.id,
-          l.name) FROM Location l WHERE l.hidden = false AND l.referenceOnly = false
+          l.name) FROM Location l WHERE l.hidden = false
           AND (cast(:q as string) IS NULL
           OR LOWER(l.name) LIKE LOWER(CONCAT('%', cast(:q as string), '%')) ESCAPE '\\')
           """,
       countQuery =
           """
-          SELECT COUNT(l) FROM Location l WHERE l.hidden = false AND l.referenceOnly = false
+          SELECT COUNT(l) FROM Location l WHERE l.hidden = false
           AND (cast(:q as string) IS NULL
           OR LOWER(l.name) LIKE LOWER(CONCAT('%', cast(:q as string), '%')) ESCAPE '\\')
           """)
@@ -184,98 +154,47 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
   Optional<Location> findByCityId(UUID cityId);
 
   /**
-   * Whether a storage place sits on a starmap object (REQ-P4K-036).
+   * Lists the storage places of the cities and space stations, hidden ones included (REQ-P4K-035).
    *
-   * @param starmapObjectId the starmap object
-   * @return {@code true} when a location names it
-   */
-  boolean existsByStarmapObjectId(UUID starmapObjectId);
-
-  /**
-   * Lists the starmap objects storage places sit on (REQ-P4K-036).
-   *
-   * @return the ids of the starmap objects, each once
-   */
-  @Query("SELECT DISTINCT l.starmapObjectId FROM Location l WHERE l.starmapObjectId IS NOT NULL")
-  List<UUID> findStarmapObjectIds();
-
-  /**
-   * A native SQL expression for the starmap object the {@code location} row aliased {@code l} sits
-   * on: its own, else its city's ({@code c}), else its space station's ({@code s}).
-   */
-  String PLACE_STARMAP_OBJECT =
-      "COALESCE(l.starmap_object_id, c.starmap_object_id, s.starmap_object_id)";
-
-  /**
-   * A native SQL {@code FROM} clause of the offered storage places, neither hidden nor kept for
-   * reference only, with their city and space station joined.
-   */
-  String OFFERED_PLACES =
-      " FROM location l LEFT JOIN city c ON c.id = l.city_id"
-          + " LEFT JOIN space_station s ON s.id = l.space_station_id"
-          + " WHERE l.hidden = false AND l.reference_only = false";
-
-  /**
-   * Lists the offered storage places that sit on a starmap object, directly or through their city
-   * or space station (REQ-P4K-088).
-   *
-   * @return one row per such place
+   * @return one row per storage place that references a city or a space station
    */
   @Query(
-      value =
-          "SELECT l.id AS locationId, l.name AS name, "
-              + PLACE_STARMAP_OBJECT
-              + " AS starmapObjectId"
-              + OFFERED_PLACES
-              + " AND "
-              + PLACE_STARMAP_OBJECT
-              + " IS NOT NULL",
-      nativeQuery = true)
-  List<StoragePlaceObjectRow> findOfferedStoragePlaces();
+      """
+      SELECT l.id AS locationId, l.name AS name, l.city.id AS cityId,
+      l.spaceStation.id AS spaceStationId FROM Location l
+      WHERE l.city.id IS NOT NULL OR l.spaceStation.id IS NOT NULL ORDER BY l.name, l.id
+      """)
+  List<StationStoragePlaceRow> findStationStoragePlaces();
 
   /**
-   * Finds the offered storage places that sit on one starmap object, directly or through their city
-   * or space station (REQ-P4K-088).
+   * Lists the ids of every storage place, which are those of the starmap objects they stand for
+   * (REQ-P4K-115).
    *
-   * @param starmapObjectId the starmap object
-   * @return the places, empty when none is offered on it
+   * @return the ids
    */
-  @Query(
-      value =
-          "SELECT l.*"
-              + OFFERED_PLACES
-              + " AND "
-              + PLACE_STARMAP_OBJECT
-              + " = :starmapObjectId ORDER BY l.name",
-      nativeQuery = true)
-  List<Location> findOfferedOnStarmapObject(@Param("starmapObjectId") UUID starmapObjectId);
+  @Query("SELECT l.id FROM Location l")
+  List<UUID> findAllIds();
 
   /**
-   * Finds the storage places on a set of starmap objects.
+   * Finds which of a set of starmap objects carry a storage place, hidden ones included
+   * (REQ-P4K-036).
    *
-   * @param starmapObjectIds the starmap objects
-   * @return the locations on them
+   * @param ids the starmap objects; never empty
+   * @return the ids of those that carry one
    */
-  List<Location> findByStarmapObjectIdIn(Collection<UUID> starmapObjectIds);
+  @Query("SELECT l.id FROM Location l WHERE l.id IN :ids")
+  List<UUID> findIdsIn(@Param("ids") Collection<UUID> ids);
 
   /** Derived Spring-Data query - returns entities matching {@code SpaceStationId}. */
   Optional<Location> findBySpaceStationId(UUID spaceStationId);
 
   /**
-   * Pages every storage place, hidden ones included, for the admin list.
-   *
-   * @param pageable page request
-   * @return paged locations without the reference-only rows
-   */
-  Page<Location> findByReferenceOnlyFalse(Pageable pageable);
-
-  /**
    * Pages the non-hidden storage places.
    *
    * @param pageable page request
-   * @return paged non-hidden locations without the reference-only rows
+   * @return paged non-hidden locations
    */
-  Page<Location> findByHiddenFalseAndReferenceOnlyFalse(Pageable pageable);
+  Page<Location> findByHiddenFalse(Pageable pageable);
 
   /**
    * Pages every storage place, hidden ones included, whose name contains {@code name}
@@ -283,10 +202,9 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
    *
    * @param name the search fragment
    * @param pageable page request
-   * @return paged matching locations without the reference-only rows
+   * @return paged matching locations
    */
-  Page<Location> findByReferenceOnlyFalseAndNameContainingIgnoreCase(
-      String name, Pageable pageable);
+  Page<Location> findByNameContainingIgnoreCase(String name, Pageable pageable);
 
   /**
    * Pages the non-hidden storage places whose name contains {@code name} case-insensitively; LIKE
@@ -294,10 +212,9 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
    *
    * @param name the search fragment
    * @param pageable page request
-   * @return paged matching non-hidden locations without the reference-only rows
+   * @return paged matching non-hidden locations
    */
-  Page<Location> findByHiddenFalseAndReferenceOnlyFalseAndNameContainingIgnoreCase(
-      String name, Pageable pageable);
+  Page<Location> findByHiddenFalseAndNameContainingIgnoreCase(String name, Pageable pageable);
 
   /**
    * Returns the curated, non-hidden home locations ordered by name descending (Z-&gt;A). Backs the
@@ -306,7 +223,7 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
    *
    * @return curated home locations, name descending
    */
-  List<Location> findByHomeLocationTrueAndHiddenFalseAndReferenceOnlyFalseOrderByNameDesc();
+  List<Location> findByHomeLocationTrueAndHiddenFalseOrderByNameDesc();
 
   /**
    * Returns every non-hidden location whose city or space station hosts a live refinery terminal,
@@ -318,7 +235,7 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
   @Query(
       """
       SELECT l FROM Location l LEFT JOIN l.city c LEFT JOIN l.spaceStation s
-      WHERE l.hidden = false AND l.referenceOnly = false
+      WHERE l.hidden = false
       AND (c.hasRefineryTerminal = true OR s.hasRefineryTerminal = true)
       """)
   List<Location> findLocationsWithRefinery();
@@ -332,7 +249,7 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
   @Query(
       """
       SELECT l FROM Location l JOIN l.city c WHERE c.idCity = :idCity AND l.hidden = false
-      AND l.referenceOnly = false ORDER BY l.name ASC
+      ORDER BY l.name ASC
       """)
   List<Location> findExchangeByCity(@Param("idCity") Integer idCity);
 
@@ -345,7 +262,7 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
   @Query(
       """
       SELECT l FROM Location l JOIN l.spaceStation s WHERE s.idSpaceStation = :idSpaceStation
-      AND l.hidden = false AND l.referenceOnly = false ORDER BY l.name ASC
+      AND l.hidden = false ORDER BY l.name ASC
       """)
   List<Location> findExchangeBySpaceStation(@Param("idSpaceStation") Integer idSpaceStation);
 
@@ -355,7 +272,7 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
    * @param name the name
    * @return the location, or empty
    */
-  Optional<Location> findFirstByNameAndHiddenFalseAndReferenceOnlyFalseOrderByIdAsc(String name);
+  Optional<Location> findFirstByNameAndHiddenFalseOrderByIdAsc(String name);
 
   /**
    * Finds the non-hidden storage places whose name starts with a prefix, for an exchange write that
@@ -364,7 +281,7 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
    * @param prefix the start of the name, compared exactly
    * @return every such place
    */
-  List<Location> findAllByNameStartingWithAndHiddenFalseAndReferenceOnlyFalse(String prefix);
+  List<Location> findAllByNameStartingWithAndHiddenFalse(String prefix);
 
   /** One non-hidden location as the exchange catalogue reads it from the database. */
   interface ExchangeLocationRow {
@@ -399,34 +316,6 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
      */
     @Nullable
     UUID getGuid();
-  }
-
-  /**
-   * One offered storage place and its starmap object, as {@link #findOfferedStoragePlaces()} reads
-   * it.
-   */
-  interface StoragePlaceObjectRow {
-
-    /**
-     * The storage place.
-     *
-     * @return the location id
-     */
-    UUID getLocationId();
-
-    /**
-     * The storage place's curated name.
-     *
-     * @return the name
-     */
-    String getName();
-
-    /**
-     * The starmap object the place sits on, directly or through its city or space station.
-     *
-     * @return the starmap object id
-     */
-    UUID getStarmapObjectId();
   }
 
   /** The starmap GUID of one location, as {@link #findExchangeGuids(Collection)} reads it. */
@@ -483,5 +372,39 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
      */
     @Nullable
     UUID getGuid();
+  }
+
+  /** A storage place and the city and space station it references. */
+  interface StationStoragePlaceRow {
+
+    /**
+     * Returns the storage place.
+     *
+     * @return the location id
+     */
+    UUID getLocationId();
+
+    /**
+     * Returns the storage place's curated name.
+     *
+     * @return the name
+     */
+    String getName();
+
+    /**
+     * Returns the city the place references.
+     *
+     * @return the city row, or {@code null}
+     */
+    @Nullable
+    UUID getCityId();
+
+    /**
+     * Returns the space station the place references.
+     *
+     * @return the space station row, or {@code null}
+     */
+    @Nullable
+    UUID getSpaceStationId();
   }
 }

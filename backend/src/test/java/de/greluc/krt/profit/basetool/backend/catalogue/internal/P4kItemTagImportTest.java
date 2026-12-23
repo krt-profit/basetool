@@ -54,6 +54,7 @@ class P4kItemTagImportTest {
 
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
+  @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private GameItemRepository gameItemRepository;
   @Autowired private GameItemTagsRepository tagsRepository;
   @Autowired private CatalogueItemReassignmentRepository reassignments;
@@ -106,11 +107,28 @@ class P4kItemTagImportTest {
   }
 
   @Test
+  void rowsPastTheMassGuard_areKept_andReported() {
+    GameItem unlisted = saved("Krt Guarded Item");
+    tagsRepository.save(new GameItemTags(unlisted.getId(), List.of("krt"), List.of(), null));
+    byte[] catalogue = P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE);
+
+    UUID runId = runs.apply(catalogue, true).runId();
+
+    assertThat(tagsRepository.findById(unlisted.getId())).isPresent();
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .filteredOn(change ->
+            change.getChangeType() == P4kChangeType.SWEEP_SKIPPED
+                && "itemTags".equals(change.getClassName()))
+        .extracting(P4kImportChange::getFieldName)
+        .containsExactly(P4kSweepOutcome.SKIPPED_MASS_GUARD.name());
+  }
+
+  @Test
   void aCompleteItemKind_dropsTheTagsOfAnItemItNoLongerLists() {
     GameItem unlisted = saved("Krt Unlisted Tagged Item");
     tagsRepository.save(new GameItemTags(unlisted.getId(), List.of("krt"), List.of(), null));
 
-    runs.apply(P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE), true);
+    runs.apply(P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE), true, true);
 
     assertThat(tagsRepository.findById(unlisted.getId())).isEmpty();
   }

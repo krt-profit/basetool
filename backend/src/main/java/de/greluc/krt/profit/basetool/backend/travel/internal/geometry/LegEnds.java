@@ -1,0 +1,285 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.travel.internal.geometry;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GatewayFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpConnection;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpGateway;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpTunnelSize;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelCatalogueFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelTerminalFacts;
+import de.greluc.krt.profit.basetool.backend.travel.api.PathPoint;
+import de.greluc.krt.profit.basetool.backend.travel.api.TravelPlace;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/** Finds where the places a leg joins lie (REQ-TRADE-010). */
+final class LegEnds {
+
+  private final Map<UUID, TravelObjectFacts> objects;
+  private final Map<UUID, TravelTerminalFacts> terminals;
+
+  /** The gateways by orbit. */
+  private final Map<UUID, GatewayFacts> gateways;
+
+  /** The placed planets and moons of each star system. */
+  private final Map<UUID, List<Body>> bodies;
+
+  /**
+   * Indexes the places.
+   *
+   * @param facts the data
+   */
+  LegEnds(@NotNull TravelCatalogueFacts facts) {
+    objects =
+        facts.objects().stream()
+            .collect(Collectors.toMap(TravelObjectFacts::id, Function.identity()));
+    terminals =
+        facts.terminals().stream()
+            .collect(Collectors.toMap(TravelTerminalFacts::terminalId, Function.identity()));
+    gateways =
+        facts.gateways().stream()
+            .collect(Collectors.toMap(GatewayFacts::orbitId, Function.identity()));
+    bodies =
+        facts.objects().stream()
+            .filter(LegEnds::isPlacedBody)
+            .collect(
+                Collectors.groupingBy(
+                    object -> Objects.requireNonNull(object.starSystemId()),
+                    Collectors.mapping(LegEnds::bodyOf, Collectors.toList())));
+  }
+
+  /**
+   * Tells what an object is.
+   *
+   * @param objectId the object
+   * @return its kind, or {@code null} for an unknown object
+   */
+  @Nullable
+  TravelObjectKind kindOf(@NotNull UUID objectId) {
+    TravelObjectFacts object = objects.get(objectId);
+    return object == null ? null : object.kind();
+  }
+
+  /**
+   * Finds what is known of a place.
+   *
+   * @param place the place
+   * @return the end; one that knows nothing but its point for an unknown place
+   */
+  @NotNull
+  LegEnd of(@NotNull TravelPlace place) {
+    return switch (place) {
+      case TravelPlace.MapObject(UUID objectId) -> ofObject(objectId);
+      case TravelPlace.Terminal(UUID terminalId) -> ofTerminal(terminalId);
+    };
+  }
+
+  /**
+   * Finds what is known of a gateway (REQ-TRADE-031): the position of its jump point, else of a
+   * station in its orbit, else only its orbit.
+   *
+   * @param gateway the gateway
+   * @param connection the jump connection it belongs to
+   * @return the end
+   */
+  @NotNull
+  LegEnd ofGateway(@NotNull JumpGateway gateway, @NotNull JumpConnection connection) {
+    List<TravelObjectFacts> linked =
+        objectsAt(gateway.orbitId()).stream()
+            .map(objects::get)
+            .filter(Objects::nonNull)
+            .filter(object -> gateway.starSystemId().equals(object.starSystemId()))
+            .toList();
+    TravelObjectFacts shown =
+        linked.stream()
+            .filter(LegEnds::isPlaced)
+            .findFirst()
+            .orElse(linked.isEmpty() ? null : linked.getFirst());
+    return new LegEnd(
+        shown == null
+            ? new PathPoint.UnlinkedGateway(connection, gateway.orbitId())
+            : new PathPoint.MapObject(shown.id()),
+        gateway.starSystemId(),
+        gateway.orbitId(),
+        shown == null ? null : shown.position(),
+        null,
+        null);
+  }
+
+  /**
+   * Lists the starmap objects at a gateway.
+   *
+   * @param orbitId the gateway's orbit
+   * @return the jump point, then the stations
+   */
+  @NotNull
+  List<UUID> objectsAt(@NotNull UUID orbitId) {
+    GatewayFacts gateway = gateways.get(orbitId);
+    return gateway == null
+        ? List.of()
+        : Stream.concat(Stream.ofNullable(gateway.jumpPointId()), gateway.stationIds().stream())
+            .toList();
+  }
+
+  /**
+   * Returns the largest ship the jump tunnel at a gateway takes.
+   *
+   * @param orbitId the gateway's orbit
+   * @return the size, or {@code null} when it is unknown
+   */
+  @Nullable
+  JumpTunnelSize largestShipAt(@NotNull UUID orbitId) {
+    GatewayFacts gateway = gateways.get(orbitId);
+    TravelObjectFacts jumpPoint =
+        gateway == null || gateway.jumpPointId() == null
+            ? null
+            : objects.get(gateway.jumpPointId());
+    return jumpPoint == null ? null : jumpPoint.largestShipSize();
+  }
+
+  @NotNull
+  private LegEnd ofObject(@NotNull UUID objectId) {
+    PathPoint point = new PathPoint.MapObject(objectId);
+    TravelObjectFacts object = objects.get(objectId);
+    if (object == null) {
+      return LegEnd.unplaced(point, null, null);
+    }
+    return isPlaced(object)
+        ? new LegEnd(
+            point,
+            object.starSystemId(),
+            object.orbitId(),
+            object.position(),
+            groundOf(object),
+            null)
+        : LegEnd.unplaced(point, object.starSystemId(), object.orbitId());
+  }
+
+  @NotNull
+  private LegEnd ofTerminal(@NotNull UUID terminalId) {
+    TravelTerminalFacts terminal = terminals.get(terminalId);
+    if (terminal == null) {
+      return LegEnd.unplaced(new PathPoint.UnlinkedTerminal(terminalId), null, null);
+    }
+    TravelObjectFacts placed = firstPlaced(terminal.placeObjectIds());
+    if (placed != null) {
+      return new LegEnd(
+          new PathPoint.MapObject(placed.id()),
+          placed.starSystemId(),
+          terminal.orbitId(),
+          placed.position(),
+          groundOf(placed),
+          null);
+    }
+    PathPoint point =
+        terminal.placeObjectIds().stream()
+            .filter(objects::containsKey)
+            .findFirst()
+            .<PathPoint>map(PathPoint.MapObject::new)
+            .orElseGet(() -> new PathPoint.UnlinkedTerminal(terminalId));
+    TravelObjectFacts around = firstPlaced(terminal.surroundingObjectIds());
+    return around == null
+        ? LegEnd.unplaced(point, terminal.starSystemId(), terminal.orbitId())
+        : new LegEnd(
+            point, around.starSystemId(), terminal.orbitId(), around.position(), null, around.id());
+  }
+
+  @Nullable
+  private TravelObjectFacts firstPlaced(@NotNull List<UUID> objectIds) {
+    return objectIds.stream()
+        .map(objects::get)
+        .filter(Objects::nonNull)
+        .filter(LegEnds::isPlaced)
+        .findFirst()
+        .orElse(null);
+  }
+
+  /**
+   * Finds the body a ground place stands on: the nearest one it lies at. The starmap tree does not
+   * decide it, because the game files hang some places under another body.
+   *
+   * @param object the placed object
+   * @return the body, or {@code null} for any other object and a place inside a station
+   */
+  @Nullable
+  private Body groundOf(@NotNull TravelObjectFacts object) {
+    StarmapPosition position = object.position();
+    if (position == null
+        || object.kind() != TravelObjectKind.GROUND_PLACE
+        || isInsideStation(object)) {
+      return null;
+    }
+    return bodies.getOrDefault(object.starSystemId(), List.of()).stream()
+        .filter(body -> body.centre().distanceTo(position) <= body.reach())
+        .min(Comparator.comparingDouble(body -> body.centre().distanceTo(position)))
+        .orElse(null);
+  }
+
+  private boolean isInsideStation(@NotNull TravelObjectFacts object) {
+    Set<UUID> seen = new HashSet<>();
+    UUID above = object.parentId();
+    while (above != null && seen.add(above)) {
+      TravelObjectFacts parent = objects.get(above);
+      if (parent == null) {
+        return false;
+      }
+      if (parent.kind() == TravelObjectKind.STATION) {
+        return true;
+      }
+      above = parent.parentId();
+    }
+    return false;
+  }
+
+  private static boolean isPlaced(@NotNull TravelObjectFacts object) {
+    return object.position() != null && object.starSystemId() != null;
+  }
+
+  private static boolean isPlacedBody(@NotNull TravelObjectFacts object) {
+    return object.kind().isBody() && isPlaced(object) && reachOf(object) != null;
+  }
+
+  @NotNull
+  private static Body bodyOf(@NotNull TravelObjectFacts object) {
+    return new Body(
+        object.id(),
+        Objects.requireNonNull(object.position()),
+        Objects.requireNonNull(reachOf(object)));
+  }
+
+  @Nullable
+  private static Double reachOf(@NotNull TravelObjectFacts body) {
+    return body.arrivalRadius() != null ? body.arrivalRadius() : body.obstructionRadius();
+  }
+}

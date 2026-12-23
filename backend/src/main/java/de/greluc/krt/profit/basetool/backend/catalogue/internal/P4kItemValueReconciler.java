@@ -23,7 +23,6 @@ import static java.util.stream.Collectors.toUnmodifiableSet;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemValueRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemLoadoutValues;
@@ -50,9 +49,6 @@ final class P4kItemValueReconciler<R extends GameItemValueRow<V>, V>
   /** The stored rows. */
   private final JpaRepository<R, UUID> repository;
 
-  /** The dataset's completeness key, also the prefix an unreadable field is reported under. */
-  private final String dataset;
-
   /** Reads the table's values from an item's. */
   private final Function<P4kItemLoadoutValues, P4kComponentValue<V>> values;
 
@@ -64,7 +60,8 @@ final class P4kItemValueReconciler<R extends GameItemValueRow<V>, V>
    *
    * @param repository the stored rows
    * @param entityManager the run's entity manager
-   * @param dataset the dataset's completeness key
+   * @param dataset the dataset's completeness key, also the prefix an unreadable field is reported
+   *     under
    * @param values reads the table's values from an item's; {@code null} without the component
    * @param rows creates a row
    */
@@ -76,7 +73,6 @@ final class P4kItemValueReconciler<R extends GameItemValueRow<V>, V>
       @NotNull RowFactory<R, V> rows) {
     super(repository, entityManager, dataset);
     this.repository = repository;
-    this.dataset = dataset;
     this.values = values;
     this.rows = rows;
   }
@@ -120,18 +116,13 @@ final class P4kItemValueReconciler<R extends GameItemValueRow<V>, V>
   }
 
   @Override
-  boolean listsEveryValue(@NotNull P4kCatalogueHead head) {
-    return head.isComplete(dataset);
-  }
-
-  @Override
   @NotNull
   P4kItemReading<P4kSourced<V>> read(@NotNull P4kItemDto item) {
     P4kComponentValue<V> read = values.apply(item.loadoutValues());
     if (read != null && !read.unreadable().isEmpty()) {
       return new P4kItemReading.Unknown<>(
           read.unreadable().stream()
-              .map(path -> dataset + '.' + path)
+              .map(path -> getDataset() + '.' + path)
               .collect(toUnmodifiableSet()));
     }
     return read == null || read.value() == null

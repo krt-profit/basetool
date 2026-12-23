@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.joborder.internal;
 import static de.greluc.krt.profit.basetool.backend.support.StatementCounter.measured;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
@@ -56,6 +55,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -80,7 +80,7 @@ class JobOrderLinkedStockReadNoNPlusOneTest {
 
   @Autowired private JobOrderStockReadService stockReadService;
 
-  @Autowired private CityRepository cityRepository;
+  @Autowired private JdbcTemplate jdbc;
 
   @Autowired private JobOrderQueryService queryService;
   @Autowired private JobOrderStockProjectionService projectionService;
@@ -130,8 +130,7 @@ class JobOrderLinkedStockReadNoNPlusOneTest {
         case Material material -> materialRepository.deleteById(material.getId());
         case GameItem gameItem -> gameItemRepository.deleteById(gameItem.getId());
         case Location location -> {
-          locationRepository.deleteById(location.getId());
-          cityRepository.deleteById(location.getCity().getId());
+          TestPlaces.deleteLocation(jdbc, location.getId());
         }
         case User user -> userRepository.deleteById(user.getId());
         default -> throw new IllegalStateException("unexpected " + entity);
@@ -226,7 +225,7 @@ class JobOrderLinkedStockReadNoNPlusOneTest {
     created.add(gameItem);
     Location location = new Location();
     location.setName("Linked Depot " + tag);
-    location = locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    location = locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
     created.add(location);
     JobOrder order =
         jobOrderRepository.save(

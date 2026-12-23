@@ -29,7 +29,8 @@
       "orgunit::api",
       "platform::api",
       "scope::api",
-      "sharing::api"
+      "sharing::api",
+      "travel::api"
     })
 package de.greluc.krt.profit.basetool.backend.admin;
 

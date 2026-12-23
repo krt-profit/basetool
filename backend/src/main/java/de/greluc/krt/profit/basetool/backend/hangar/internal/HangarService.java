@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedLocations;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
@@ -36,7 +37,6 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoadoutCount;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoadoutObserver;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipReadinessDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
@@ -249,39 +249,54 @@ public class HangarService {
   }
 
   /**
-   * Returns one page of the user's own ships and loaners in the personal-hangar order, optionally
-   * filtered by ship-type or manufacturer name, by the fitted flag (REQ-HANGAR-002), by the
-   * effective origin (REQ-HANGAR-017), by the kind of entry (REQ-HANGAR-042) and by the hide marks
-   * (REQ-HANGAR-044). Ordering and filtering run in the repository across the whole fleet.
+   * Returns one page of the user's own ships and loaners in the personal-hangar order under the
+   * filters. Ordering and filtering run in the repository across the whole fleet.
    *
    * @param userId owner id; only this user's ships are returned
-   * @param search optional ship-type/manufacturer name filter; {@code null}/blank means no filter
-   * @param fitted optional fitted filter; {@code null} means fitted and unfitted ships
-   * @param origin optional origin filter; {@code null} means every origin
-   * @param kind optional kind filter; {@code null} means the own ships and the loaners
-   * @param visibility which entries the hide marks let through; {@code null} means the own ships
-   *     and the shown loaners
+   * @param filter the list filters
    * @param pageable page request, unsorted (the query defines the order)
    * @return one ordered, optionally filtered page of the user's ships
    */
   public Page<Ship> getMyShipsFiltered(
-      @NotNull UUID userId,
-      @Nullable String search,
-      @Nullable Boolean fitted,
-      @Nullable ShipOrigin origin,
-      @Nullable ShipKind kind,
-      @Nullable LoanerVisibility visibility,
-      @NotNull Pageable pageable) {
+      @NotNull UUID userId, @NotNull OwnShipFilter filter, @NotNull Pageable pageable) {
+    String search = filter.search();
+    ShipKind kind = filter.kind();
     String normalizedSearch =
         search == null || search.isBlank() ? null : LikePatterns.escape(search.trim());
     return shipRepository.findByOwnerIdFiltered(
         userId,
         normalizedSearch,
-        fitted,
-        origin,
+        filter.fitted(),
+        filter.origin(),
         kind == null ? null : kind.loaners(),
-        (visibility == null ? LoanerVisibility.SHOWN : visibility).hidden(),
+        hiddenFlag(filter.visibility()),
+        filter.locationId(),
         pageable);
+  }
+
+  /**
+   * Lists the storage places the user's ships and loaners lie at, the choice of the location filter
+   * (REQ-HANGAR-045).
+   *
+   * @param userId owner id
+   * @param visibility which entries the hide marks let through; {@code null} means the own ships
+   *     and the shown loaners
+   * @return each place once, by name
+   */
+  public @NotNull List<LocationReferenceDto> getMyShipLocations(
+      @NotNull UUID userId, @Nullable LoanerVisibility visibility) {
+    return shipRepository.findLocationsByOwnerId(userId, hiddenFlag(visibility));
+  }
+
+  /**
+   * Reads which entries the hide marks let through as the repository's flag.
+   *
+   * @param visibility the requested visibility; {@code null} means the shown entries
+   * @return {@code false} for the shown entries, {@code true} for the hidden loaners, {@code null}
+   *     for both
+   */
+  private static @Nullable Boolean hiddenFlag(@Nullable LoanerVisibility visibility) {
+    return (visibility == null ? LoanerVisibility.SHOWN : visibility).hidden();
   }
 
   /**
@@ -289,10 +304,12 @@ public class HangarService {
    * concept ships and hidden loaners count in neither (REQ-HANGAR-016, REQ-HANGAR-044).
    *
    * @param userId owner id
+   * @param locationId the storage place the entries lie at, or {@code null} for every place
+   *     (REQ-HANGAR-045)
    * @return the user's hangar readiness
    */
-  public ShipReadinessDto getMyReadiness(@NotNull UUID userId) {
-    return shipRepository.readinessOf(userId);
+  public ShipReadinessDto getMyReadiness(@NotNull UUID userId, @Nullable UUID locationId) {
+    return shipRepository.readinessOf(userId, locationId);
   }
 
   /**
@@ -638,7 +655,7 @@ public class HangarService {
    * @return the number of ships updated
    * @throws BadRequestException when the location does not exist or is not a home location
    * @throws de.greluc.krt.profit.basetool.backend.catalogue.api.LocationNotOfferedException when
-   *     the location is hidden or reference-only
+   *     the location is hidden
    */
   @Transactional
   public int setHomeLocationForMyShips(@NotNull UUID userId, @NotNull UUID locationId) {

@@ -69,6 +69,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.web.RefiningMethodControl
 import de.greluc.krt.profit.basetool.backend.catalogue.web.ShipTypeController;
 import de.greluc.krt.profit.basetool.backend.catalogue.web.StarSystemController;
 import de.greluc.krt.profit.basetool.backend.catalogue.web.TerminalController;
+import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import jakarta.persistence.EntityManagerFactory;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
@@ -143,6 +144,7 @@ class CatalogueCachedReadsTest {
   @Autowired private TerminalController terminalController;
   @Autowired private RefiningMethodService refiningMethodService;
   @Autowired private DataSource dataSource;
+  @Autowired private JdbcTemplate jdbc;
   @Autowired private CityRepository cityRepository;
   @Autowired private FrequencyTypeRepository frequencyTypeRepository;
   @Autowired private JobTypeRepository jobTypeRepository;
@@ -564,6 +566,7 @@ class CatalogueCachedReadsTest {
                         0L,
                         null,
                         null,
+                        null,
                         null)),
             node ->
                 pinFields(
@@ -713,13 +716,17 @@ class CatalogueCachedReadsTest {
     cityId = cityRepository.save(city).getId();
     cleanup.push(() -> cityRepository.deleteById(cityId));
 
-    Location location = new Location();
+    Location location = TestPlaces.onOwnObject(new Location(), jdbc);
     location.setName("Cat Location " + tag);
     location.setDescription("cat location");
     location.setHomeLocation(true);
     location.setCity(city);
     locationId = locationRepository.save(location).getId();
-    cleanup.push(() -> locationRepository.deleteById(locationId));
+    cleanup.push(() -> jdbc.update("DELETE FROM starmap_object WHERE id = ?", locationId));
+    cleanup.push(() -> {
+      locationRepository.deleteById(locationId);
+      locationRepository.flush();
+    });
 
     Outpost outpost = new Outpost();
     outpost.setName("Cat Outpost " + tag);

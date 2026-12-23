@@ -182,6 +182,15 @@ await test('the modern-syntax rules report their shapes', async () => {
     }
 });
 
+await test('a domain module may import the vendored library, the kernel may not', async () => {
+    const vendored = "import { a } from '/js/vendor/three.js';\nconsole.log(a);";
+    assert.deepEqual(await rulesFor(vendored, 'bank/planted.js'), []);
+    assert.ok(
+        (await rulesFor(vendored, 'kernel/planted.js')).includes('no-restricted-imports'),
+        'the kernel is on every page and imports no library',
+    );
+});
+
 await test('a module imports only its own domain and the kernel, by absolute path', async () => {
     const own = "import { a } from '/js/bank/a.js';\nconsole.log(a);";
     const kernel = "import { a } from '/js/kernel/a.js';\nconsole.log(a);";

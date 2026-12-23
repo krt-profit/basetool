@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.hangar.api;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShipJpql;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import jakarta.persistence.LockModeType;
@@ -370,14 +371,18 @@ public interface ShipRepository
    * statement (REQ-HANGAR-016); a concept ship counts in neither.
    *
    * @param owner the member
+   * @param locationId the storage place the ships lie at, or {@code null} for every place
+   *     (REQ-HANGAR-045)
    * @return the totals; zero for a member without such ships
    */
   @Query(
       "SELECT new de.greluc.krt.profit.basetool.backend.hangar.api.ShipReadinessDto(COUNT(s),"
           + " COALESCE(SUM(CASE WHEN s.fitted = true THEN 1L ELSE 0L END), 0L))"
           + " FROM Ship s WHERE s.owner.id = :owner AND"
-          + COUNTS_FOR_READINESS)
-  ShipReadinessDto readinessOf(@Param("owner") UUID owner);
+          + COUNTS_FOR_READINESS
+          + LOCATION_FILTER)
+  ShipReadinessDto readinessOf(
+      @Param("owner") UUID owner, @Param("locationId") @Nullable UUID locationId);
 
   /**
    * Flips the {@code fitted} flag back to {@code false} on every ship; used by the fleet-import
@@ -629,6 +634,9 @@ public interface ShipRepository
           + NOT_HIDDEN_LOANER
           + ")) ";
 
+  /** The personal-hangar location filter (REQ-HANGAR-045); a loaner is read at its own place. */
+  String LOCATION_FILTER = " AND (:locationId IS NULL OR s.location.id = :locationId) ";
+
   /**
    * The personal-hangar order of REQ-HANGAR-002, a type's loaner after the member's own ships of
    * that type (REQ-HANGAR-042), with the row id as the stable tiebreaker.
@@ -663,6 +671,7 @@ public interface ShipRepository
    *     only, {@code null} both
    * @param hidden optional visibility filter: {@code false} leaves the hidden loaners out, {@code
    *     true} lists them only, {@code null} lists every entry
+   * @param locationId optional storage-place filter; {@code null} returns the ships of every place
    * @param pageable page and size only; the ordering lives in the query, so pass it unsorted
    * @return one ordered page of the user's ships
    */
@@ -681,6 +690,7 @@ public interface ShipRepository
               + EFFECTIVE_ORIGIN_FILTER
               + MY_SHIPS_KIND_FILTER
               + MY_SHIPS_VISIBILITY_FILTER
+              + LOCATION_FILTER
               + MY_SHIPS_SEARCH
               + MY_SHIPS_ORDER,
       countQuery =
@@ -694,6 +704,7 @@ public interface ShipRepository
               + EFFECTIVE_ORIGIN_FILTER
               + MY_SHIPS_KIND_FILTER
               + MY_SHIPS_VISIBILITY_FILTER
+              + LOCATION_FILTER
               + MY_SHIPS_SEARCH)
   Page<Ship> findByOwnerIdFiltered(
       @Param("ownerId") UUID ownerId,
@@ -702,7 +713,28 @@ public interface ShipRepository
       @Param("origin") @Nullable ShipOrigin origin,
       @Param("loaners") @Nullable Boolean loaners,
       @Param("hidden") @Nullable Boolean hidden,
+      @Param("locationId") @Nullable UUID locationId,
       Pageable pageable);
+
+  /**
+   * Lists the storage places one user's ships and loaners lie at (REQ-HANGAR-045).
+   *
+   * @param ownerId the owning user id
+   * @param hidden optional visibility filter: {@code false} leaves the hidden loaners out, {@code
+   *     true} reads them only, {@code null} reads every entry
+   * @return each place once, by name
+   */
+  @Query(
+      """
+      SELECT DISTINCT new de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto(
+        l.id, l.name)
+      FROM Ship s JOIN s.location l
+      WHERE s.owner.id = :ownerId
+      """
+          + MY_SHIPS_VISIBILITY_FILTER
+          + " ORDER BY l.name, l.id")
+  List<LocationReferenceDto> findLocationsByOwnerId(
+      @Param("ownerId") UUID ownerId, @Param("hidden") @Nullable Boolean hidden);
 
   /**
    * Returns every ship and shown loaner owned by any of the given users, eagerly fetching the

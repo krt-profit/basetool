@@ -25,9 +25,9 @@ import java.math.BigDecimal;
 
 /**
  * Validator backing {@link WholeNumber}: a {@link BigDecimal} is valid when it has no fractional
- * part. Wholeness is tested by value (remainder modulo one is zero), not by scale, so {@code
- * 500.00} passes while {@code 500.50} fails. {@code null} passes — null-ness is enforced separately
- * by {@code @NotNull}.
+ * part. Wholeness is tested by value, so {@code 500.00} passes while {@code 500.50} fails. The cost
+ * depends on the digits sent, never on the size of the exponent. {@code null} passes — null-ness is
+ * enforced separately by {@code @NotNull}.
  */
 public class WholeNumberValidator implements ConstraintValidator<WholeNumber, BigDecimal> {
 
@@ -40,6 +40,6 @@ public class WholeNumberValidator implements ConstraintValidator<WholeNumber, Bi
    */
   @Override
   public boolean isValid(BigDecimal value, ConstraintValidatorContext context) {
-    return value == null || value.remainder(BigDecimal.ONE).compareTo(BigDecimal.ZERO) == 0;
+    return value == null || value.scale() <= 0 || value.stripTrailingZeros().scale() <= 0;
   }
 }

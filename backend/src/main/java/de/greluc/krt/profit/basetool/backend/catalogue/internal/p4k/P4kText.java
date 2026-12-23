@@ -19,16 +19,39 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import java.util.regex.Pattern;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.Nullable;
 
-/** Text decoding for localized P4K strings (REQ-DATA-025). */
+/** Reads the display texts of the game's localisation (REQ-P4K-045, REQ-P4K-121). */
 final class P4kText {
 
   private static final String ESCAPED_LINE_BREAK = "\\n";
 
+  /** The markers the localisation writes where it has no text; only a whole text is one. */
+  private static final Pattern GAME_MARKER =
+      Pattern.compile(
+          "\\$%/[\\d.]+_N/A"
+              + "|PLACEHOLDER|PH|TBD"
+              + "|<[-=]+ ?[A-Z]+ ?[-=]+>"
+              + "|! \\S+ TRANSLATION NOT FOUND FOR LOCID: .+ !");
+
   /** Non-instantiable holder of static helpers. */
   private P4kText() {}
+
+  /**
+   * Reads a display text as the game writes it.
+   *
+   * @param value the localized text, may be {@code null}
+   * @return the text with real line breaks, or {@code null} when it is {@code null} or nothing but
+   *     a marker of the game files
+   */
+  @Contract(value = "null -> null", pure = true)
+  static @Nullable String display(@Nullable String value) {
+    return value == null || GAME_MARKER.matcher(value.strip()).matches()
+        ? null
+        : decodeLineBreaks(value);
+  }
 
   /**
    * Turns the game localization's escaped line break, a literal backslash followed by {@code n},

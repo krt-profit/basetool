@@ -93,7 +93,8 @@ class NoStoreApiScopesTest {
         "/api/v1/terms/status",
         "/api/v1/supply/needs",
         "/api/v1/purchasing/deals",
-        "/api/v1/navigation/preferences"
+        "/api/v1/navigation/preferences",
+        "/api/v1/starmap/measurements"
       })
   @DisplayName("every sensitive family is recognised, container path included")
   void sensitiveFamiliesMatch(String uri) {
@@ -129,6 +130,7 @@ class NoStoreApiScopesTest {
     "/api/v1/orders/requested, NO_STORE",
     "/api/v1/orders/settings, REVALIDATE",
     "/api/v1/refinery-orders/settings, REVALIDATE",
+    "/api/v1/starmap, REVALIDATE",
     "/api/v1/settings, NO_STORE",
     "/api/v1/settings/job_order.age_yellow_days, NO_STORE",
     "/api/v1/refinery-orders/all, NO_STORE",
@@ -200,7 +202,7 @@ class NoStoreApiScopesTest {
         .as(
             "the number of no-store families. Raise it here when you add one, and add the path to"
                 + " sensitiveFamiliesMatch in the same change")
-        .isEqualTo(41);
-    assertThat(NoStoreApiScopes.revalidateFamilies()).hasSize(28);
+        .isEqualTo(42);
+    assertThat(NoStoreApiScopes.revalidateFamilies()).hasSize(29);
   }
 }

@@ -382,7 +382,7 @@ gets past the public surface of §1. The tables carried an `Anonymous` column un
 
 | Function (gate) | Member | Log. | MM | Officer | Admin |
 |:---|:---:|:---:|:--:|:---:|:---:|
-| Read own hangar and its readiness (`GET /hangar/my-ships`, `/my-ships/readiness`, `isAuthenticated()` + Owner) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read own hangar and its readiness (`GET /hangar/my-ships`, `/my-ships/locations`, `/my-ships/readiness`, `isAuthenticated()` + Owner) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Maintain own ships / import (CCU, HangarXPLOR, Fleetyards, StarJump, Hangar Extension JSON / CSV); see own pledge data (`isAuthenticated()` + Owner; pledge data otherwise ADMIN only, REQ-HANGAR-015) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Delete all own ships (`DELETE /hangar/ships`, `HANGAR_WRITE`) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Change an own ship's org unit to an own direct unit or none (`PUT /hangar/ships/{id}/org-unit`, Owner, REQ-HANGAR-009) | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -626,7 +626,7 @@ Inventory, blueprint, mission and Bank permissions.
 
 | Function (gate) | Member | Log. | MM | Officer | Admin |
 |:---|:---:|:---:|:--:|:---:|:---:|
-| Read/create own refinery orders, incl. screenshot import (`POST /import-extract`) (`isAuthenticated()` [+ `canSeeRefineryOrder`]) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read/create own refinery orders, incl. the list's counters and places (`GET /counts`, `/locations`) and screenshot import (`POST /import-extract`) (`isAuthenticated()` [+ `canSeeRefineryOrder`]) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Edit/delete/store refinery order (`isAuthenticated()` + `canEditRefineryOrder`: Owner **or** Logistician) | ✅¹ | ✅ | ✅¹ | ✅ | ✅ |
 | Store refinery output onto **another member** (per-item `userId`, Logistician only) | ❌² | ✅ | ❌² | ✅ | ✅ |
 | Create/manage refinery orders **for others** (`/users/{id}`, `hasRole('LOGISTICIAN')` + `canViewUserRefineryOrders` / `canManageUserRefineryOrders` / `canEditRefineryOrder`, REQ-ROLE-002) | ❌ | ✅³ | ❌ | ✅³ | ✅ |
@@ -1293,8 +1293,8 @@ are documented exceptions (REQ-TRADE-170…175).
 
 ### 3.16 Sternenkarte (starmap, REQ-MAP-\*)
 
-> **Specified, not implemented** ([`starmap.md`](docs/specs/starmap.md), REQ-MAP-007, REQ-MAP-020,
-> REQ-MAP-035).
+> **Partly implemented** ([`starmap.md`](docs/specs/starmap.md), REQ-MAP-007, REQ-MAP-020,
+> REQ-MAP-035): the backend serves the map objects and measures; the pages are not built.
 
 | Action | Any signed-in member | Unit member | Admin |
 |:---|:---|:---|:---|

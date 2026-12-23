@@ -438,17 +438,54 @@ Deployment environment variables remain subject to the compose/Quadlet allow-lis
 Failed or partial source evidence never authorizes absence cleanup. The sync report distinguishes
 the latest attempt from the last complete source apply. See the [Wiki snapshot and cleanup requirements](docs/specs/data-persistence.md#req-data-032--one-wiki-snapshot-context-governs-every-request-of-a-sync-run).
 
-### UEX read retry
+### UEX reads
 
 A UEX read that failed in transit — an I/O failure or read timeout, or a `502`/`503`/`504` — is
 repeated before its slice records `PARTIAL` or `FAILED`; any other failure is final at once
 ([REQ-DATA-052](docs/specs/data-persistence.md#req-data-052--a-uex-read-that-failed-in-transit-is-repeated-bounded)).
-These canonical Spring properties bound it:
+These canonical Spring properties bound it and time the travel-data jobs:
 
 | Property | Default | Contract |
 | --- | --- | --- |
 | `krt.uex.max-attempts` | `3` | Total attempts per read, the first one included (`1`–`5`). |
 | `krt.uex.retry-delay-millis` | `2000` | Pause before the first repetition; doubles before each further one (`1`–`10000` ms). |
+| `krt.uex.travel-data-initial-delay` | `600000` | Wait after the boot before the first run of the daily travel-data jobs (the jump points and the orbit distances), so the UEX sweep has stored the orbits they bind to (ms). |
+
+### Trade-route stop limits
+
+The trade-route module reads its stop limits at startup and refuses to start when the search limit
+exceeds the route limit ([REQ-TRADE-033](docs/specs/trade-routes.md#req-trade-033--a-search-plans-up-to-the-search-limit-a-route-holds-up-to-the-route-limit)).
+These canonical Spring properties set them:
+
+| Property | Default | Contract |
+| --- | --- | --- |
+| `traderoute.limits.search` | `10` | Most stops a search plans; at least 2 and at most the route limit. |
+| `traderoute.limits.route` | `10` | Most stops any route holds, through editing, stored or flown; at least 2. |
+
+### Travel model
+
+Each backend replica keeps the positions, obstructions and system graph of the starmap in memory
+([REQ-TRADE-043](docs/specs/trade-routes.md#req-trade-043--the-engine-computes-on-an-in-memory-snapshot-per-data-version))
+and computes distances and flight times on it. These canonical Spring properties set it up:
+
+| Property | Default | Contract |
+| --- | --- | --- |
+| `travel.geometry.max-age` | `PT15M` | How long a replica uses a geometry before it reads the data again without an announced change; at least one second. |
+| `travel.time.alignment` | `PT10S` | Allowance per quantum jump for alignment and calibration ([REQ-TRADE-011](docs/specs/trade-routes.md#req-trade-011--quantum-travel-follows-the-two-stage-model-of-the-effective-drive)); not negative. |
+| `travel.time.crossing` | `PT5M` | What one jump tunnel costs from approach to exit ([REQ-TRADE-013](docs/specs/trade-routes.md#req-trade-013--a-jump-tunnel-crossing-costs-one-global-constant)); not negative. |
+
+### Starmap
+
+The starmap groups places by celestial body
+([REQ-MAP-011](docs/specs/starmap.md#req-map-011--places-belong-to-the-nearest-body-and-the-map-has-four-levels))
+and measures the way between them
+([REQ-MAP-007](docs/specs/starmap.md#req-map-007--measuring-is-a-direct-request-that-works-whatever-the-trade-route-switch-says)):
+
+| Property | Default | Contract |
+| --- | --- | --- |
+| `starmap.grouping.max-distance` | `100000` | How far a place may lie from the centre of a planet or moon to belong to it, in kilometres; above zero. |
+| `starmap.measure.max-points` | `10` | The most points of a measurement; at least two. |
+| `starmap.measure.budget` (`STARMAP_MEASURE_BUDGET`) | `60` | How many measurements one member may send per minute; at least one. Over it the backend answers `429` with `Retry-After`. |
 
 ### Loaner matrix read
 

@@ -138,7 +138,7 @@ public class MemberHomeLocationService implements HomeLocationPreference {
    * @param locationId the location
    * @return the location
    * @throws BadRequestException {@code error.profile.home_location_not_offered} when it is unknown,
-   *     not a home location, hidden or reference-only
+   *     not a home location or hidden
    */
   private @NotNull Location requireCurated(@NotNull UUID locationId) {
     return locations

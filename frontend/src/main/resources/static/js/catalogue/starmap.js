@@ -47,6 +47,7 @@ import {
     t,
 } from '/js/catalogue/starmap-common.js';
 import { bindProposals, loadProposals, reloadProposals } from '/js/catalogue/starmap-proposals.js';
+import { bindWaiting, loadWaiting, reloadWaiting } from '/js/catalogue/starmap-waiting.js';
 
 /** @typedef {ApiDto<'StarmapObjectAdminDto'>} StarmapObject */
 /** @typedef {ApiDto<'StarmapPlaceLinkDto'>} StarmapPlace */
@@ -87,12 +88,18 @@ const sections = krtPageSections.create({
     receiver: {
         coalesceMs: 1500,
         refresh() {
-            reloadProposals();
+            reloadUnconfirmed();
             loadObjects(objectsPage);
             loadPlaces(placesPage);
         },
     },
 });
+
+/** Reloads the two lists a link decides on: the proposals and the places without an object. */
+function reloadUnconfirmed() {
+    reloadProposals();
+    reloadWaiting();
+}
 
 /** The object picker of a link row. */
 const picker = createLinkPicker({
@@ -265,8 +272,9 @@ function onOverrideChange(select) {
 }
 
 /**
- * Opens the storage-place dialog for an object with an empty name: the P4K name is game text
- * (REQ-P4K-033) and `location.name` reaches the exchange, so the admin types the curated name.
+ * Opens the storage-place dialog for an object. The curated name starts with the UEX name of the
+ * city or space station a proposal stands for, else empty: the P4K name is game text
+ * (REQ-P4K-033) and `location.name` reaches the exchange.
  *
  * @param {StarmapObject | ApiDto<'StarmapStorageProposalDto'>} o the object, or the proposal on it
  */
@@ -277,7 +285,8 @@ function openStorageDialog(o) {
     const objectLabel = $('starmap-storage-object');
     if (objectLabel) objectLabel.textContent = objectName(o);
     const name = $('starmap-storage-name');
-    if (name instanceof HTMLInputElement) name.value = '';
+    const uexPlace = 'uexPlaces' in o ? o.uexPlaces?.[0] : null;
+    if (name instanceof HTMLInputElement) name.value = uexPlace?.name || '';
     krtModal.open('starmap-storage-modal', { focus: name });
 }
 
@@ -358,7 +367,8 @@ function onObjectsClick(e) {
 }
 
 /**
- * Renders one link row with the actions its state allows.
+ * Renders one link row with the actions its state allows; the link of a row with a storage place
+ * cannot be cleared.
  *
  * @param {StarmapPlace} p the row
  * @returns {KrtHtml} the row markup
@@ -368,11 +378,15 @@ function placeRow(p) {
         ? krtHtml`<span class="data-value--mono">${p.starmapObjectClassName || p.starmapObjectGuid || ''}</span>`
         : krtHtml`<span class="text-muted">${t('unlinked')}</span>`;
     const manual = p.manual ? krtHtml` <span class="chip chip--info">${t('manual')}</span>` : '';
-    const clear = p.starmapObjectId
-        ? krtHtml` <button type="button" class="btn btn-quiet-danger btn-xs" data-link-action="CLEAR">${t(
-              'actionClear',
-          )}</button>`
+    const storagePlace = p.storagePlaceId
+        ? krtHtml`<span class="cell-sub">${t('storagePlace')}: ${p.storagePlaceName || ''}</span>`
         : '';
+    const clear =
+        p.starmapObjectId && !p.storagePlaceId
+            ? krtHtml` <button type="button" class="btn btn-quiet-danger btn-xs" data-link-action="CLEAR">${t(
+                  'actionClear',
+              )}</button>`
+            : '';
     const release = p.manual
         ? krtHtml` <button type="button" class="btn btn-ghost btn-xs" data-link-action="RELEASE">${t(
               'actionRelease',
@@ -380,7 +394,7 @@ function placeRow(p) {
         : '';
     return krtHtml`<tr data-testid="starmap-place-row" data-place-id="${idOf(p)}"><td><span class="cell-title">${
         p.name || ''
-    }</span></td><td>${p.starSystem || ''}</td><td>${linked}${manual}</td><td class="cell-actions"><button type="button" class="btn btn-ghost btn-xs" data-link-open>${t(
+    }</span></td><td>${p.starSystem || ''}</td><td>${linked}${manual}${storagePlace}</td><td class="cell-actions"><button type="button" class="btn btn-ghost btn-xs" data-link-open>${t(
         'actionLink',
     )}</button>${clear}${release}</td></tr>`;
 }
@@ -423,8 +437,8 @@ function loadPlaces(page) {
 }
 
 /**
- * Sends a link change as a compare-and-set on the link the row shows and swaps the row in place;
- * a link that changed meanwhile closes the picker and reloads the list.
+ * Sends a link change as a compare-and-set on the link the row shows and swaps the row in place
+ * with the lists the link decides on; a link that changed meanwhile closes the picker and reloads the list.
  *
  * @param {StarmapPlace} p the row as shown
  * @param {LinkAction} action the change
@@ -453,6 +467,7 @@ function changeLink(p, action, objectId, submitter) {
             shownPlaces.set(idOf(updated), updated);
             const row = document.querySelector(`tr[data-place-id="${CSS.escape(idOf(updated))}"]`);
             if (row) swapRow(row, placeRow(updated));
+            reloadUnconfirmed();
         },
     });
 }
@@ -530,8 +545,10 @@ function initStarmap() {
     const storageForm = $('starmap-storage-form');
     if (storageForm) storageForm.addEventListener('submit', onStorageSubmit);
     bindProposals({ sections, createPlace: openStorageDialog });
+    bindWaiting();
 
     loadProposals(0);
+    loadWaiting(0);
     loadObjects(0);
     loadPlaces(0);
 }

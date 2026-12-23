@@ -429,6 +429,19 @@ final class P4kReducedRecords {
   }
 
   /**
+   * States whether the export could read a dataset.
+   *
+   * @param root the envelope
+   * @param path the path of a dataset below a family
+   * @param availability the availability
+   */
+  static void available(
+      @NotNull ObjectNode root, @NotNull String path, @NotNull String availability) {
+    String[] names = path.split("\\.", 2);
+    ((ObjectNode) catalog(root).get(names[0]).get(names[1])).put("availability", availability);
+  }
+
+  /**
    * Empties a dataset and drops its completeness row, as an export that does not state it.
    *
    * @param root the envelope
@@ -572,6 +585,16 @@ final class P4kReducedRecords {
     for (String path : ITEM_STATS) {
       remove(root, path, OWNER, guid.toString());
     }
+    unlistItem(root, guid);
+  }
+
+  /**
+   * Removes an item's {@code items} row and its definition, and leaves its stat rows.
+   *
+   * @param root the envelope
+   * @param guid the item's GUID
+   */
+  static void unlistItem(@NotNull ObjectNode root, @NotNull UUID guid) {
     remove(root, ITEM_DEFINITIONS, GUID, guid.toString());
     remove(root, ITEMS, GUID, guid.toString());
   }

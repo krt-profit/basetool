@@ -100,7 +100,7 @@ final class P4kReducedWeaponActions {
       new P4kItemStats.Tool(null, null, null, null, null);
 
   /** The heat of a node that states none. */
-  private static final WeaponHeat NO_HEAT = new WeaponHeat(null, null, null, null);
+  static final WeaponHeat NO_HEAT = new WeaponHeat(null, null, null, null);
 
   /** The six damage channels. */
   private static final List<String> CHANNELS =

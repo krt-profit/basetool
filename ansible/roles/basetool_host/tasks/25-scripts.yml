@@ -30,6 +30,7 @@
     - lib/deploy-drift.sh
     - lib/deploy-config.sh
     - lib/restic-repo.sh
+    - lib/backup-months.sh
     - render-env-d.py
     - env_file.py
     - host-companions.json

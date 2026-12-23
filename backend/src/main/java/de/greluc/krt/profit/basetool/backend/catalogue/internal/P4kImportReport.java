@@ -53,6 +53,9 @@ public final class P4kImportReport {
   /** The {@code field_name} of the row of a port type on neither list of REQ-LOADOUT-029. */
   static final String PORT_TYPE_FIELD = "types";
 
+  /** The {@code new_value} of the row of a value the catalogue cannot read. */
+  private static final String UNREADABLE = "unreadable";
+
   /** The {@code field_name} of a {@link P4kChangeType#LOADOUT_ISSUES} row. */
   private static final String LOADOUT_FIELD = "loadout";
 
@@ -88,6 +91,9 @@ public final class P4kImportReport {
 
   /** The mutable counts per kind. */
   private final Map<P4kKind, Tally> tallies = new EnumMap<>(P4kKind.class);
+
+  /** What the run did with the tables of item values, in run order. */
+  private final List<P4kImportResultDto.Sweep> tableSweeps = new ArrayList<>();
 
   /** The GUIDs of the records the run created a row from, or in a preview would, per kind. */
   private final Map<P4kKind, Set<UUID>> addedGuids = new EnumMap<>(P4kKind.class);
@@ -285,15 +291,63 @@ public final class P4kImportReport {
     tally.sweep = outcome;
     tally.known = known;
     tally.toStamp = toStamp;
-    if (outcome != P4kSweepOutcome.SWEPT) {
-      P4kImportChange change = new P4kImportChange();
-      change.setKind(kind);
-      change.setChangeType(P4kChangeType.SWEEP_SKIPPED);
-      change.setFieldName(outcome.name());
-      change.setOldValue(Integer.toString(known));
-      change.setNewValue(Integer.toString(toStamp));
-      add(change);
+    addSkippedSweep(kind, null, outcome, known, toStamp);
+  }
+
+  /**
+   * Records what the run did with the rows of a table of item values whose item no longer states
+   * one, and a report row when it kept them (REQ-P4K-119).
+   *
+   * @param dataset the completeness key of the table
+   * @param outcome whether the rows were removed or why they were kept
+   * @param known the table's rows
+   * @param toRemove the rows the run removes, or would have removed
+   */
+  void sweepTable(
+      @NotNull String dataset, @NotNull P4kSweepOutcome outcome, int known, int toRemove) {
+    int removed = outcome == P4kSweepOutcome.SWEPT ? toRemove : 0;
+    tableSweeps.add(
+        new P4kImportResultDto.Sweep(P4kKind.ITEM, dataset, outcome, known, toRemove, removed, 0));
+    addSkippedSweep(P4kKind.ITEM, dataset, outcome, known, toRemove);
+  }
+
+  /**
+   * Adds the report row of a skipped sweep.
+   *
+   * @param kind the kind
+   * @param dataset the completeness key of a table, {@code null} for the kind itself
+   * @param outcome the outcome; a sweep that ran has no row
+   * @param known the rows the sweep covers
+   * @param toRemove the rows it would have stamped or removed
+   */
+  private void addSkippedSweep(
+      @NotNull P4kKind kind,
+      @Nullable String dataset,
+      @NotNull P4kSweepOutcome outcome,
+      int known,
+      int toRemove) {
+    if (outcome == P4kSweepOutcome.SWEPT) {
+      return;
     }
+    P4kImportChange change = new P4kImportChange();
+    change.setKind(kind);
+    change.setChangeType(P4kChangeType.SWEEP_SKIPPED);
+    change.setClassName(dataset);
+    change.setFieldName(outcome.name());
+    change.setOldValue(Integer.toString(known));
+    change.setNewValue(Integer.toString(toRemove));
+    add(change);
+  }
+
+  /**
+   * Returns what the run did with the tables of item values.
+   *
+   * @return the sweep results in run order
+   */
+  @NotNull
+  @Unmodifiable
+  List<P4kImportResultDto.Sweep> tableSweeps() {
+    return List.copyOf(tableSweeps);
   }
 
   /**
@@ -335,6 +389,17 @@ public final class P4kImportReport {
     change.setFieldName(field);
     change.setNewValue(shorten(value));
     add(change);
+  }
+
+  /**
+   * Records a value the catalogue states but cannot read (REQ-P4K-003).
+   *
+   * @param kind the kind
+   * @param record the record
+   * @param field the column or catalogue field
+   */
+  public void unreadable(@NotNull P4kKind kind, @NotNull P4kRecord record, @NotNull String field) {
+    unknownValue(kind, record, field, UNREADABLE);
   }
 
   /**
@@ -574,7 +639,7 @@ public final class P4kImportReport {
   public P4kImportResultDto.Sweep sweepResult(@NotNull P4kKind kind) {
     Tally t = tally(kind);
     return new P4kImportResultDto.Sweep(
-        kind, t.sweep, t.known, t.toStamp, t.vanished, t.reappeared);
+        kind, null, t.sweep, t.known, t.toStamp, t.vanished, t.reappeared);
   }
 
   /**

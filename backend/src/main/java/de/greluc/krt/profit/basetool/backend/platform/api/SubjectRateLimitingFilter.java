@@ -28,9 +28,14 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.context.MessageSource;
@@ -52,8 +57,9 @@ import tools.jackson.databind.ObjectMapper;
  *
  * <p>Every {@code /api/**} write and the notification and live-sync stream connects share one
  * per-subject bucket; export, statement, report and PDF endpoints ({@link #EXPORT_SEGMENTS}) spend
- * from a separate, tighter bucket, and an export that is also a write spends from both. Other reads
- * and anonymous requests pass through to the per-IP limiter.
+ * from a separate, tighter bucket, and an export that is also a write spends from both. An
+ * operation with a {@link SubjectBudget} spends from that one and not from the write bucket. Other
+ * reads and anonymous requests pass through to the per-IP limiter.
  */
 @Slf4j
 public class SubjectRateLimitingFilter extends OncePerRequestFilter {
@@ -83,13 +89,21 @@ public class SubjectRateLimitingFilter extends OncePerRequestFilter {
   private final ProblemResponseFactory problemResponseFactory;
   private final ObjectMapper objectMapper;
   private final MeterRegistry meterRegistry;
-  private final KeyedTokenBudget<String> writeBudget;
-  private final KeyedTokenBudget<String> exportBudget;
+
+  /** The bucket every API write and the stream connect share. */
+  private final SubjectBuckets writes;
+
+  /** The bucket of the exports. */
+  private final SubjectBuckets exports;
+
+  /** The buckets of the operations that have a budget of their own. */
+  private final Map<SubjectBudget, SubjectBuckets> ownBuckets;
 
   /**
-   * Builds the filter and its two budgets.
+   * Builds the filter and its bounded bucket caches.
    *
-   * @param properties supplies the per-subject budget; never {@code null}.
+   * @param properties supplies the write and the export budget; never {@code null}.
+   * @param ownBudgets the budgets single operations have of their own.
    * @param messageSource localizes the 429 title and detail.
    * @param problemResponseFactory builds the RFC 7807 body.
    * @param objectMapper serialises that body.
@@ -97,6 +111,7 @@ public class SubjectRateLimitingFilter extends OncePerRequestFilter {
    */
   public SubjectRateLimitingFilter(
       @NotNull RateLimitProperties properties,
+      @NotNull List<SubjectBudget> ownBudgets,
       @NotNull MessageSource messageSource,
       @NotNull ProblemResponseFactory problemResponseFactory,
       @NotNull ObjectMapper objectMapper,
@@ -107,13 +122,30 @@ public class SubjectRateLimitingFilter extends OncePerRequestFilter {
     this.objectMapper = objectMapper;
     this.meterRegistry = meterRegistry;
     RateLimitProperties.Subject write = properties.subject();
-    this.writeBudget =
-        KeyedTokenBudget.refilledGradually(
-            write.capacity(), write.refillTokens(), write.refillPeriod());
+    this.writes =
+        new SubjectBuckets(
+            MetricNames.BUCKET_SUBJECT,
+            write.capacity(),
+            write.refillTokens(),
+            write.refillPeriod());
     RateLimitProperties.Export export = write.export();
-    this.exportBudget =
-        KeyedTokenBudget.refilledGradually(
-            export.capacity(), export.refillTokens(), export.refillPeriod());
+    this.exports =
+        new SubjectBuckets(
+            MetricNames.BUCKET_SUBJECT_EXPORT,
+            export.capacity(),
+            export.refillTokens(),
+            export.refillPeriod());
+    this.ownBuckets =
+        ownBudgets.stream()
+            .collect(
+                Collectors.toUnmodifiableMap(
+                    Function.identity(),
+                    budget ->
+                        new SubjectBuckets(
+                            budget.bucket(),
+                            budget.requests(),
+                            budget.requests(),
+                            budget.period())));
   }
 
   /**
@@ -123,7 +155,7 @@ public class SubjectRateLimitingFilter extends OncePerRequestFilter {
    * is percent-encoded, so an encoded spelling must not shed the budget.
    *
    * @param request the incoming request.
-   * @return {@code true} when the request is neither an API write, an SSE connect nor an export.
+   * @return {@code true} when the request spends from no budget.
    */
   @Override
   protected boolean shouldNotFilter(@NotNull HttpServletRequest request) {
@@ -135,10 +167,34 @@ public class SubjectRateLimitingFilter extends OncePerRequestFilter {
       return true;
     }
     PathContainer path = PathContainer.parsePath(uri);
-    if (!API_SCOPE.matches(path)) {
-      return true;
+    return !API_SCOPE.matches(path) || budgetsOf(request.getMethod(), path).isEmpty();
+  }
+
+  /**
+   * Finds the budgets a request spends from.
+   *
+   * @param method the request method; may be {@code null} for a malformed request.
+   * @param path the decoded-matchable request path, already known to be under {@code /api/**}.
+   * @return the budgets in the order they are asked; none for an ordinary read.
+   */
+  @NotNull
+  private List<SubjectBuckets> budgetsOf(String method, @NotNull PathContainer path) {
+    List<SubjectBuckets> budgets = new ArrayList<>();
+    if (spendsFromExportBudget(path)) {
+      budgets.add(exports);
     }
-    return !spendsFromWriteBudget(request.getMethod(), path) && !spendsFromExportBudget(path);
+    List<SubjectBuckets> own =
+        method == null
+            ? List.of()
+            : ownBuckets.entrySet().stream()
+                .filter(entry -> entry.getKey().covers(method, path))
+                .map(Map.Entry::getValue)
+                .toList();
+    budgets.addAll(own);
+    if (own.isEmpty() && spendsFromWriteBudget(method, path)) {
+      budgets.add(writes);
+    }
+    return budgets;
   }
 
   /**
@@ -191,61 +247,38 @@ public class SubjectRateLimitingFilter extends OncePerRequestFilter {
     }
 
     PathContainer path = PathContainer.parsePath(request.getRequestURI());
-    if (spendsFromExportBudget(path)
-        && !tryConsume(
-            request,
-            response,
-            exportBudget,
-            subject.get(),
-            MetricNames.BUCKET_SUBJECT_EXPORT,
-            properties.subject().export().capacity(),
-            properties.subject().export().refillPeriod())) {
-      return;
-    }
-    if (spendsFromWriteBudget(request.getMethod(), path)
-        && !tryConsume(
-            request,
-            response,
-            writeBudget,
-            subject.get(),
-            MetricNames.BUCKET_SUBJECT,
-            properties.subject().capacity(),
-            properties.subject().refillPeriod())) {
-      return;
+    for (SubjectBuckets budget : budgetsOf(request.getMethod(), path)) {
+      if (!tryConsume(request, response, budget, subject.get())) {
+        return;
+      }
     }
     chain.doFilter(request, response);
   }
 
   /**
-   * Spends one token of the subject, counting the attempt, and writes the 429 when none is left.
+   * Spends one token of an account, counting the attempt, and writes the 429 when none is left.
    *
    * @param request the request being budgeted.
    * @param response the response, written only on a rejection.
-   * @param budget the budget to spend from.
-   * @param subject the authenticated subject.
-   * @param bucketLabel the bounded {@code bucket} metric label of this budget.
-   * @param capacity the budget's capacity, reported in the rejection headers and log line.
-   * @param refillPeriod the budget's refill window, reported in the rejection log line.
+   * @param budget the budget it spends from.
+   * @param subject the account's JWT {@code sub}.
    * @return {@code true} when a token was spent and the request may continue.
    * @throws IOException if the rejection body cannot be written.
    */
   private boolean tryConsume(
       @NotNull HttpServletRequest request,
       @NotNull HttpServletResponse response,
-      @NotNull KeyedTokenBudget<String> budget,
-      @NotNull String subject,
-      @NotNull String bucketLabel,
-      int capacity,
-      @NotNull Duration refillPeriod)
+      @NotNull SubjectBuckets budget,
+      @NotNull String subject)
       throws IOException {
-    long retryAfterSeconds = budget.spend(subject);
+    long retryAfterSeconds = budget.spent.spend(subject);
     meterRegistry
-        .counter(MetricNames.RATELIMIT_REQUESTS, MetricNames.TAG_BUCKET, bucketLabel)
+        .counter(MetricNames.RATELIMIT_REQUESTS, MetricNames.TAG_BUCKET, budget.label)
         .increment();
     if (retryAfterSeconds == 0) {
       return true;
     }
-    reject(request, response, retryAfterSeconds, bucketLabel, capacity, refillPeriod);
+    reject(request, response, retryAfterSeconds, budget);
     return false;
   }
 
@@ -268,35 +301,31 @@ public class SubjectRateLimitingFilter extends OncePerRequestFilter {
    * @param request the refused request.
    * @param response the response to write.
    * @param retryAfter whole seconds until the subject's next token.
-   * @param bucketLabel the bounded {@code bucket} label of the budget that refused.
-   * @param capacity that budget's capacity, reported as {@code X-Rate-Limit-Limit}.
-   * @param refillPeriod that budget's refill window, for the log line.
+   * @param budget the budget that refused; its capacity is reported as {@code X-Rate-Limit-Limit}.
    * @throws IOException if the body cannot be written.
    */
   private void reject(
       HttpServletRequest request,
       HttpServletResponse response,
       long retryAfter,
-      String bucketLabel,
-      int capacity,
-      Duration refillPeriod)
+      SubjectBuckets budget)
       throws IOException {
     String correlationId = ProblemResponseFactory.correlationId();
     meterRegistry
-        .counter(MetricNames.RATELIMIT_REJECTIONS, MetricNames.TAG_BUCKET, bucketLabel)
+        .counter(MetricNames.RATELIMIT_REJECTIONS, MetricNames.TAG_BUCKET, budget.label)
         .increment();
     log.warn(
         "Per-subject rate limit exceeded (bucket={}, capacity={} per {}, retryAfter={}s,"
             + " correlationId={})",
-        bucketLabel,
-        capacity,
-        refillPeriod,
+        budget.label,
+        budget.capacity,
+        budget.refillPeriod,
         retryAfter,
         correlationId);
 
     response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
     response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-    response.setHeader("X-Rate-Limit-Limit", String.valueOf(capacity));
+    response.setHeader("X-Rate-Limit-Limit", String.valueOf(budget.capacity));
     response.setHeader("X-Rate-Limit-Remaining", "0");
     response.setHeader("X-Rate-Limit-Retry-After-Seconds", String.valueOf(retryAfter));
     response.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfter));
@@ -317,5 +346,37 @@ public class SubjectRateLimitingFilter extends OncePerRequestFilter {
             CODE_RATE_LIMIT_EXCEEDED,
             correlationId);
     response.getOutputStream().write(objectMapper.writeValueAsBytes(problem));
+  }
+
+  /** One budget with a token bucket per account (REQ-SEC-033). */
+  private static final class SubjectBuckets {
+
+    /** The bounded {@code bucket} metric label. */
+    private final String label;
+
+    /** The tokens an account may spend within the refill period. */
+    private final int capacity;
+
+    /** The refill window. */
+    private final Duration refillPeriod;
+
+    /** What each account, known by its JWT {@code sub}, has spent. */
+    private final KeyedTokenBudget<String> spent;
+
+    /**
+     * Creates the buckets, none yet.
+     *
+     * @param label the bounded {@code bucket} metric label
+     * @param capacity the tokens an account may spend within the refill period
+     * @param refillTokens the tokens it gets back each refill period
+     * @param refillPeriod the refill window
+     */
+    SubjectBuckets(
+        @NotNull String label, int capacity, int refillTokens, @NotNull Duration refillPeriod) {
+      this.label = label;
+      this.capacity = capacity;
+      this.refillPeriod = refillPeriod;
+      this.spent = KeyedTokenBudget.refilledGradually(capacity, refillTokens, refillPeriod);
+    }
   }
 }

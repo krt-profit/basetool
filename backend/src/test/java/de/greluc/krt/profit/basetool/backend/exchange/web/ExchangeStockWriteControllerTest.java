@@ -40,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LivesyncMetricNames;
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
+import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -106,7 +107,6 @@ class ExchangeStockWriteControllerTest {
   private final List<UUID> materialRedirects = new ArrayList<>();
   private final List<UUID> items = new ArrayList<>();
   private final List<UUID> locations = new ArrayList<>();
-  private final List<UUID> cities = new ArrayList<>();
   private final List<UUID> missions = new ArrayList<>();
   private final List<UUID> linkedOrders = new ArrayList<>();
   private final List<UUID> linkedUnits = new ArrayList<>();
@@ -153,8 +153,7 @@ class ExchangeStockWriteControllerTest {
     materialRedirects.forEach(id -> jdbc.update("DELETE FROM material_redirect WHERE id = ?", id));
     materials.forEach(id -> jdbc.update("DELETE FROM material WHERE id = ?", id));
     items.forEach(id -> jdbc.update("DELETE FROM game_item WHERE id = ?", id));
-    locations.forEach(id -> jdbc.update("DELETE FROM location WHERE id = ?", id));
-    cities.forEach(id -> jdbc.update("DELETE FROM city WHERE id = ?", id));
+    locations.forEach(id -> TestPlaces.deleteLocation(jdbc, id));
     ExchangeSettings settings =
         settingsRepository.findById(ExchangeSettings.SINGLETON_ID).orElseThrow();
     settings.setEnabled(wasEnabled);
@@ -1322,31 +1321,23 @@ class ExchangeStockWriteControllerTest {
     UUID city = UUID.randomUUID();
     jdbc.update(
         "INSERT INTO city (id, id_city, name) VALUES (?, ?, ?)", city, uexCity, "City " + city);
-    cities.add(city);
     UUID id = UUID.randomUUID();
-    jdbc.update(
-        "INSERT INTO location (id, name, hidden, city_id) VALUES (?, ?, false, ?)",
-        id,
-        "Place " + id,
-        city);
+    TestPlaces.insertLocation(jdbc, id, "Place " + id);
+    jdbc.update("UPDATE location SET city_id = ? WHERE id = ?", city, id);
     locations.add(id);
     return id;
   }
 
   /**
-   * Seeds a location with the given name on a new city without a UEX id, so it has neither a UEX
-   * link nor a starmap GUID and a write can name it only by its name.
+   * Seeds a location with the given name on a retired starmap object, so it has neither a UEX link
+   * nor a starmap GUID and a write can name it only by its name.
    *
    * @param name the name
    * @return its id
    */
   private @NotNull UUID namedLocation(@NotNull String name) {
-    UUID city = UUID.randomUUID();
-    jdbc.update("INSERT INTO city (id, id_city, name) VALUES (?, NULL, ?)", city, "City " + city);
-    cities.add(city);
-    UUID id = UUID.randomUUID();
-    jdbc.update(
-        "INSERT INTO location (id, name, hidden, city_id) VALUES (?, ?, false, ?)", id, name, city);
+    UUID id = TestPlaces.insertLocation(jdbc, UUID.randomUUID(), name);
+    jdbc.update("UPDATE starmap_object SET p4k_deleted_at = now() WHERE id = ?", id);
     locations.add(id);
     return id;
   }

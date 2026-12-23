@@ -91,6 +91,57 @@ class P4kLocationReviewActionsTest {
   }
 
   @Test
+  void aProtectedLinkOffersEveryOtherMatch_andPassesTheLinkTheRowShows() {
+    StarmapPlaceRows placeRows = mock(StarmapPlaceRows.class);
+    StarmapObjectRepository objects = mock(StarmapObjectRepository.class);
+    StarmapAdminService admin = mock(StarmapAdminService.class);
+    P4kStarmapReviewActions actions = new P4kStarmapReviewActions(placeRows, objects, admin);
+    StarmapObject planet = object("Hurston", "Planet", null);
+    StarmapObject current = object("Everus Harbor", "Manmade", planet.getId());
+    StarmapObject successor = object("Everus Harbor", "Manmade", planet.getId());
+    StarmapPlaceRow station =
+        place(
+            StarmapPlaceKind.SPACE_STATION,
+            UUID.randomUUID(),
+            "Everus Harbor",
+            "Hurston",
+            current.getId());
+    when(placeRows.rows(StarmapPlaceKind.SPACE_STATION)).thenReturn(List.of(station));
+    when(placeRows.rows(StarmapPlaceKind.PLANET))
+        .thenReturn(
+            List.of(
+                place(
+                    StarmapPlaceKind.PLANET, UUID.randomUUID(), "Hurston", null, planet.getId())));
+    when(objects.findAll()).thenReturn(List.of(planet, current, successor));
+    P4kReviewCaseDto review =
+        review(
+            P4kKind.STARMAP_OBJECT,
+            P4kStarmapLinker.caseGuid(station.kind(), station.id()),
+            P4kReviewReason.STARMAP_LINK_PROTECTED,
+            "space_station",
+            "Everus Harbor",
+            null);
+
+    P4kReviewOptions options = actions.options(review, null);
+
+    assertThat(options.readiness()).isEqualTo(P4kReviewReadiness.ACTIONABLE);
+    assertThat(options.candidates())
+        .singleElement()
+        .satisfies(candidate -> {
+          assertThat(candidate.targetId()).isEqualTo(successor.getId());
+          actions.apply(review, candidate, UUID.randomUUID());
+        });
+    verify(admin)
+        .changeLink(
+            station.kind(),
+            station.id(),
+            StarmapLinkAction.SET,
+            successor.getId(),
+            current.getId(),
+            false);
+  }
+
+  @Test
   void aShopOffersOnlyTerminalsAtItsPlaceAndShowsTheirUexIds() {
     ShopRepository shops = mock(ShopRepository.class);
     TerminalRepository terminals = mock(TerminalRepository.class);

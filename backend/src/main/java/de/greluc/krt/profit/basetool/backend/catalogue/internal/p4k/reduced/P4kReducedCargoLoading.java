@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoBoxValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCargoLoadingRuleDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -48,7 +49,7 @@ final class P4kReducedCargoLoading {
   private final List<P4kCargoLoadingRuleDto> rules = new ArrayList<>();
 
   /**
-   * Takes one row; a field the row's dataset does not hold is an absent value.
+   * Takes one row; about a field the row's dataset does not hold it tells nothing.
    *
    * @param row the row
    */
@@ -84,16 +85,28 @@ final class P4kReducedCargoLoading {
    *
    * @param cell the cell holding them, or {@code null}
    * @return the stated values by ascending size with the strictest origin of the cell; the absent
-   *     value when the cell states none
+   *     value when the cell states none, and the gap of the cell or {@link P4kGap#UNREADABLE} when
+   *     it or one of its values cannot be read
    */
   @NotNull
   private static P4kSourced<List<CargoBoxValue>> byBox(@Nullable JsonNode cell) {
+    JsonNode boxes = P4kReducedCells.field(cell, "byScu");
+    if (!boxes.isObject()) {
+      return P4kSourced.missing(
+          P4kReducedCells.gap(
+              P4kReducedCells.value(cell).isObject()
+                  ? P4kReducedCells.child(cell, "byScu")
+                  : cell));
+    }
     List<CargoBoxValue> values = new ArrayList<>();
-    for (Map.Entry<String, JsonNode> box : P4kReducedCells.field(cell, "byScu").properties()) {
+    for (Map.Entry<String, JsonNode> box : boxes.properties()) {
       Double boxScu = P4kReducedCells.number(StringNode.valueOf(box.getKey()));
-      Double value = P4kReducedCells.number(box.getValue());
-      if (boxScu != null && value != null) {
-        values.add(new CargoBoxValue(boxScu, value));
+      P4kSourced<Double> value = P4kReducedCells.sourcedNumber(box.getValue());
+      if (boxScu == null || value.gap() == P4kGap.UNREADABLE) {
+        return P4kSourced.missing(P4kGap.UNREADABLE);
+      }
+      if (value.value() != null) {
+        values.add(new CargoBoxValue(boxScu, value.value()));
       }
     }
     values.sort(Comparator.comparingDouble(CargoBoxValue::boxScu));

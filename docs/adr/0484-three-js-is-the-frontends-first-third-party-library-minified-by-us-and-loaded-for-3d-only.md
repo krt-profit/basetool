@@ -1,6 +1,6 @@
 # ADR-0484 — three.js is the frontend's first third-party library, minified by us and loaded for 3D only
 
-- **Status:** Accepted, not implemented
+- **Status:** Accepted (partly implemented: the vendored copy; no page loads it yet)
 - **Date:** 2026-12-22
 - **Deciders:** Repository owner (@greluc)
 - **Related:** spec [`starmap.md`](../specs/starmap.md) (REQ-MAP-028) · #4341 · #4351 ·

@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-09-22.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-23.
 > **Owner area:** MISSION / ORDERS / INV · **Related ADRs:**
 > [ADR-0002](../adr/0002-whole-number-amounts.md)
 
@@ -44,7 +44,9 @@ amount.
   (mirrored on the frontend form) rejects a genuinely fractional amount (`500.5`) while accepting any
   whole value regardless of representation (`500`, `500.00`) — so a non-browser client cannot bypass
   the rule, yet a whole amount sent with trailing zeros is not spuriously refused. This mirrors the
-  project's value-based PIECE rule rather than the scale-based `@Digits`. The existing `≥ 0` lower
+  project's value-based PIECE rule rather than the scale-based `@Digits`. The check decides from
+  the scale and the trailing zeros and never writes the number out, so an amount with a very large
+  exponent is answered at once like any other. The existing `≥ 0` lower
   bound (`@DecimalMin("0.0")`) is kept — finance amounts are whole, **not** strictly positive, so a
   `0` entry is valid — and the backend DTOs cap the amount at 1 000 000 000 aUEC
   (`@DecimalMax("1000000000.0")`) so a `1e100` cannot reach the entity. The stored value is never
@@ -60,11 +62,14 @@ amount.
 
 - [ ] The finance amount field is `type="number" step="1"`; a fractional value is rejected before submit and by the API.
 - [ ] A fractional amount sent to the create/update endpoint is rejected (`@WholeNumber`); a whole amount (incl. `500.00`) and `0` are accepted; a negative amount is rejected.
+- [x] An amount with a very large positive or negative exponent is answered at once, on the API and
+  on the form (`WholeNumberValidatorTest` in both modules).
 - [ ] Every displayed finance amount/total is a whole number rounded HALF_UP (`0.5 → 1`, `2.5 → 3`).
 - [ ] A mission total that folds in fractional refinery profit keeps full precision internally and is rounded only at display.
 - [ ] The edit-finance button's `data-amount` pre-fill renders without a Thymeleaf restricted-context error when a mission owns ≥ 1 finance entry (regression: the rounded value is bound via `th:with`, not by calling `@moneyFormat` inside `th:data-*`).
 
-**Enforced by:** `MissionFinanceEntryValidationTest`, `MissionFinanceEntryFormValidationTest`,
+**Enforced by:** `WholeNumberValidatorTest` (backend and frontend),
+`MissionFinanceEntryValidationTest`, `MissionFinanceEntryFormValidationTest`,
 `MoneyFormatTest`,
 `MissionPageControllerMvcTest#missionDetail_WithFinanceEntry_ShouldRenderEditButtonWithoutTemplateError`,
 `MissionFinanceEntryE2eTest` (e2e create→view: add a finance entry, reopen the detail page, assert

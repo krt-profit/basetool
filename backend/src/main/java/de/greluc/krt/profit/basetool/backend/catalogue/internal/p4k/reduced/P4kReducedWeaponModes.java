@@ -239,7 +239,7 @@ final class P4kReducedWeaponModes {
    *
    * @param role the ammunition's role, or {@code null}
    * @param values the values
-   * @param details what the entry states besides, of the first of its rows
+   * @param details what the entry states besides, without what its rows disagree on
    */
   private record Entry(
       @Nullable WeaponAmmunitionRole role,
@@ -553,13 +553,59 @@ final class P4kReducedWeaponModes {
               .findFirst()
               .orElse(null);
       Map<Values, WeaponModeDetails> distinct = new LinkedHashMap<>();
-      group.forEach(row -> distinct.putIfAbsent(row.values(), row.details()));
+      group.forEach(
+          row -> distinct.merge(row.values(), row.details(), P4kReducedWeaponModes::agreed));
       int together = kind == WeaponFireModeKind.PARALLEL && distinct.size() == 1 ? group.size() : 1;
       distinct.forEach(
           (values, details) -> out.add(new Entry(role, values.times(together), details)));
     }
     out.sort(BY_ROLE);
     return out;
+  }
+
+  /**
+   * Joins the details of two rows with the same values, which one entry stands for.
+   *
+   * @param first the details of one row
+   * @param second the details of the other
+   * @return the details; one the rows disagree on is unknown
+   */
+  @NotNull
+  private static WeaponModeDetails agreed(
+      @NotNull WeaponModeDetails first, @NotNull WeaponModeDetails second) {
+    return new WeaponModeDetails(
+        agreed(first.damagePerPellet(), second.damagePerPellet()),
+        agreed(first.burst(), second.burst()),
+        agreed(first.charge(), second.charge()),
+        agreedHeat(first.heat(), second.heat()),
+        agreed(first.penetration(), second.penetration()),
+        agreed(first.falloff(), second.falloff()));
+  }
+
+  @Nullable
+  private static <V> V agreed(@Nullable V first, @Nullable V second) {
+    return Objects.equals(first, second) ? first : null;
+  }
+
+  /**
+   * Joins the heats of two rows value by value.
+   *
+   * @param first the heat of one row, or {@code null}
+   * @param second the heat of the other, or {@code null}
+   * @return the values both rows state alike, or {@code null} for none
+   */
+  @Nullable
+  private static WeaponHeat agreedHeat(@Nullable WeaponHeat first, @Nullable WeaponHeat second) {
+    if (first == null || second == null) {
+      return null;
+    }
+    WeaponHeat heat =
+        new WeaponHeat(
+            agreed(first.heatPerShot(), second.heatPerShot()),
+            agreed(first.spinUpTime(), second.spinUpTime()),
+            agreed(first.spinDownTime(), second.spinDownTime()),
+            agreed(first.fireDuringSpinUp(), second.fireDuringSpinUp()));
+    return P4kReducedWeaponActions.NO_HEAT.equals(heat) ? null : heat;
   }
 
   /**

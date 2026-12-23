@@ -10,7 +10,8 @@
       "kernel",
       "livesync::api",
       "notification::api",
-      "platform::api"
+      "platform::api",
+      "travel::api"
     })
 package de.greluc.krt.profit.basetool.backend.sharing;
 

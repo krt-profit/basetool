@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationNotOfferedExc
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.PlaceFixtures;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QualityTier;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantityType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.RetiredGameItemException;
@@ -70,8 +71,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
@@ -456,9 +455,9 @@ class SupplyDonationServiceTest {
     verify(needService, never()).credit(any(), anyDouble());
   }
 
-  @ParameterizedTest
-  @MethodSource("de.greluc.krt.profit.basetool.backend.catalogue.api.NotOfferedPlaces#places")
-  void aReceiptOntoAPlaceNoPickerOffersIsRefused(Location place) {
+  @Test
+  void aReceiptOntoAPlaceNoPickerOffersIsRefused() {
+    Location place = PlaceFixtures.hiddenPlace();
     SupplyDonation donation = pledged(4.0);
     callerIs(HOLDER);
     when(donationRepository.findByIdForUpdate(donation.getId())).thenReturn(Optional.of(donation));
@@ -473,9 +472,9 @@ class SupplyDonationServiceTest {
     assertThat(donation.getStatus()).isEqualTo(DonationStatus.PLEDGED);
   }
 
-  @ParameterizedTest
-  @MethodSource("de.greluc.krt.profit.basetool.backend.catalogue.api.NotOfferedPlaces#places")
-  void aRecordedDonationOntoAPlaceNoPickerOffersIsRefused(Location place) {
+  @Test
+  void aRecordedDonationOntoAPlaceNoPickerOffersIsRefused() {
+    Location place = PlaceFixtures.hiddenPlace();
     callerIs(HOLDER);
     when(accessPolicy.canManageUnit(unit.getId())).thenReturn(true);
     unitAccepts(true);

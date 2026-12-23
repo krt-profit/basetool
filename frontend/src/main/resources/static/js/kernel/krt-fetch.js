@@ -1088,7 +1088,8 @@ function withoutFragmentParam(url, paramName) {
  * opts:
  *  - url             source URL (fragment param is added if missing)
  *  - container       target element or selector
- *  - indicator       optional loading element/selector toggled during the fetch
+ *  - indicator       optional loading element/selector, shown during the fetch through its
+ *                    `hidden` attribute
  *  - fragmentParam   query param name (default "fragment")
  *  - fragmentValue   query param value (default "results")
  *  - history         when true, the address-bar URL (minus the fragment param) is updated via
@@ -1130,7 +1131,7 @@ function swap(opts) {
     }
     function hideIndicatorIfCurrent() {
         if (indicator && isCurrent()) {
-            indicator.style.display = 'none';
+            indicator.hidden = true;
         }
     }
     function releaseAborter() {
@@ -1141,7 +1142,7 @@ function swap(opts) {
     }
 
     if (indicator) {
-        indicator.style.display = 'block';
+        indicator.hidden = false;
     }
     return get(url, { signal: aborter ? aborter.signal : undefined })
         .then((res) => {

@@ -26,7 +26,6 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -88,7 +87,6 @@ class SupplyDonationResourcePlanningIntegrationTest {
   @Autowired private SquadronRepository squadrons;
   @Autowired private SupplyUnitSettingRepository unitSettings;
   @Autowired private LocationRepository locations;
-  @Autowired private CityRepository cities;
   @Autowired private JobOrderRepository orders;
   @Autowired private InventoryItemRepository rows;
   @Autowired private StockReads stock;
@@ -460,8 +458,8 @@ class SupplyDonationResourcePlanningIntegrationTest {
       committed.material(material.getId());
       Location location = new Location();
       location.setName("Donation place " + UUID.randomUUID());
-      location = locations.saveAndFlush(TestPlaces.onOwnCity(location, cities));
-      committed.city(location.getCity().getId());
+      location = locations.saveAndFlush(TestPlaces.onOwnObject(location, jdbc));
+      committed.place(location.getId());
       JobOrder invalid = new JobOrder();
       invalid.setResponsibleOrgUnit(other);
       invalid.setRequestingOrgUnit(other);

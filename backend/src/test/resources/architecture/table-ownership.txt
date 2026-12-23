@@ -120,6 +120,7 @@ job_order_money_target_change joborder
 job_order_participation joborder
 job_order_unit_read_history joborder
 job_type catalogue
+jump_point_edge catalogue
 jurisdiction catalogue
 kommando_group orgunit
 loaner_matrix_application catalogue
@@ -189,6 +190,7 @@ notification_rule_selector notification
 operation operation
 operation_payout_status operation
 orbit catalogue
+orbit_distance catalogue
 org_unit orgunit
 org_unit_membership orgunit
 outpost catalogue
@@ -260,6 +262,7 @@ shop_item catalogue
 space_station catalogue
 star_system catalogue
 starmap_object catalogue
+starmap_object_redirect catalogue
 starmap_storage_proposal_dismissal catalogue
 supply_donation supply
 supply_need supply

@@ -214,7 +214,7 @@ distribution's own `dnf-automatic.timer` with a role drop-in; none rides the con
 | Timer | Schedule | Runs as | Does |
 | --- | --- | --- | --- |
 | `basetool-deploy` | every 5 min on the clock (:00, :05 …) | `deploy` | Pull, Cosign-verify, reconcile (§6.6) |
-| `basetool-backup` | daily 04:15 | `deploy` | The restic backup to Nextcloud (§6.7) |
+| `basetool-backup` | daily 04:15 | `deploy` | The restic backup to the backup store (§6.7) |
 | `basetool-restore-drill` | Sunday 05:30 | `deploy` | Restore the latest snapshot into a throwaway Postgres and score eight artifacts |
 | `basetool-cert-expiry` | daily 03:40, and at boot | `root` | Write `basetool_certificate_expiry_timestamp_seconds` for the certificate *files* |
 | `basetool-container-metrics` | every 30 s | `root` | The cgroup textfile collector that replaces part of cAdvisor |
@@ -222,8 +222,8 @@ distribution's own `dnf-automatic.timer` with a role drop-in; none rides the con
 | `dnf-automatic` | daily 07:00 (+ up to 15 min) | `root` | Security advisories only, container runtime excluded, never reboots; each run records itself for `HostSecurityUpdates*` / `HostRebootRequired` (`REQ-OPS-032`) |
 
 The application's own scheduled jobs are no host timers: they run inside the backend as
-`ScheduledJob`s with task metrics (REQ-OBS-011). The specified route tool adds five of them, which run
-whatever its switch ([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-169, REQ-TRADE-177).
+`ScheduledJob`s with task metrics (REQ-OBS-011). The route tool adds five of them, which run
+whatever its switch; so far `uex_jump_point_sync` and `uex_distance_sync` are built ([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-169, REQ-TRADE-177).
 
 ### 7.4a The weekly cleanup never prunes volumes
 
@@ -433,10 +433,11 @@ copied to the host for the run and installed by no role, empties its Basetool da
 
 ## 7.6 Backups leave the host
 
-`restic` through an `rclone` WebDAV remote to **Nextcloud**, on a GFS retention policy, with the
-repository password and the WebDAV app-password in `/etc/basetool/deploy/backup.env` — readable by `deploy`
-only. Deliberately a different provider account from the host, so that losing one does not lose
-both. Procedure: [`docs/backup.md`](../backup.md).
+`restic` to an append-only `rest-server` on the operator's own hardware, one repository per month, with
+the repository password and the store's login in `/etc/basetool/deploy/backup.env` — readable by `deploy`
+only. The store holds no key, refuses every delete by the host and removes expired months itself
+(ADR-0496). Deliberately separate from the host's provider, so that losing one does not lose both.
+Procedure: [`docs/backup.md`](../backup.md).
 
 A PostgreSQL major moves through the same dump: each cluster is restored into a fresh cluster of the
 new major beside its old data directory, which stays untouched until the new one is verified, backed

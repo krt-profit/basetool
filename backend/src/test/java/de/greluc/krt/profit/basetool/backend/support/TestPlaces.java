@@ -19,17 +19,15 @@
 
 package de.greluc.krt.profit.basetool.backend.support;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.City;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Gives a test location the place every {@code location} row names (REQ-P4K-036, {@code
- * ck_location_place}): a city of its own without a UEX id, so no exchange reference, no refinery
- * and no starmap link come with it.
+ * Gives a test location the starmap object every {@code location} row shares its id with
+ * (REQ-P4K-115): one of its own, without a city or a space station, so no UEX reference and no
+ * refinery come with it.
  */
 public final class TestPlaces {
 
@@ -37,45 +35,58 @@ public final class TestPlaces {
   private TestPlaces() {}
 
   /**
-   * Persists a city for a location and points the location at it.
+   * Inserts a starmap object for a location and gives the location its id.
    *
    * @param location the unsaved location
-   * @param cities the test's city repository
+   * @param jdbc the test's JDBC template
    * @return the same location
    */
   @NotNull
-  public static Location onOwnCity(@NotNull Location location, @NotNull CityRepository cities) {
-    City city = new City();
-    city.setName("Test city " + UUID.randomUUID());
-    location.setCity(cities.save(city));
+  public static Location onOwnObject(@NotNull Location location, @NotNull JdbcTemplate jdbc) {
+    location.setId(visibleNode(jdbc));
     return location;
   }
 
   /**
-   * Inserts a visible location on a city of its own, for a test that writes its rows with SQL.
+   * Inserts a visible location on a starmap object of its own, for a test that writes its rows with
+   * SQL.
    *
    * @param jdbc the test's JDBC template
    * @param id the location's id
    * @param name the location's name
-   * @return the id of the location's city
+   * @return the location's id
    */
   @NotNull
   public static UUID insertLocation(
       @NotNull JdbcTemplate jdbc, @NotNull UUID id, @NotNull String name) {
+    insertNode(jdbc, id);
+    jdbc.update("INSERT INTO location (id, name, hidden) VALUES (?, ?, false)", id, name);
+    return id;
+  }
+
+  /**
+   * Gives a location a city of its own without a UEX id, for a test that needs a refinery or a UEX
+   * reference there.
+   *
+   * @param jdbc the test's JDBC template
+   * @param id the location's id
+   * @return the city's id
+   */
+  @NotNull
+  public static UUID linkOwnCity(@NotNull JdbcTemplate jdbc, @NotNull UUID id) {
     UUID city = UUID.randomUUID();
     jdbc.update(
         "INSERT INTO city (id, version, created_at, updated_at, name) VALUES (?, 0, now(), now(),"
             + " ?)",
         city,
-        "Test city of " + name);
-    jdbc.update(
-        "INSERT INTO location (id, name, hidden, city_id) VALUES (?, ?, false, ?)", id, name, city);
+        "Test city " + city);
+    jdbc.update("UPDATE location SET city_id = ? WHERE id = ?", city, id);
     return city;
   }
 
   /**
-   * Inserts a curated home location on a city of its own, for a test whose patch change asks for a
-   * home location, which needs one on offer (REQ-PATCH-062).
+   * Inserts a curated home location on a starmap object of its own, for a test whose patch change
+   * asks for a home location, which needs one on offer (REQ-PATCH-062).
    *
    * @param jdbc the test's JDBC template
    * @param name the location's name
@@ -83,15 +94,13 @@ public final class TestPlaces {
    */
   @NotNull
   public static UUID insertHomeLocation(@NotNull JdbcTemplate jdbc, @NotNull String name) {
-    UUID id = UUID.randomUUID();
-    insertLocation(jdbc, id, name);
+    UUID id = insertLocation(jdbc, UUID.randomUUID(), name);
     jdbc.update("UPDATE location SET is_home_location = TRUE WHERE id = ?", id);
     return id;
   }
 
   /**
-   * Deletes a location {@link #insertLocation} or {@link #insertHomeLocation} inserted, with its
-   * city; does nothing when the location is gone already.
+   * Deletes a location with its starmap object and its city; does nothing when it is gone already.
    *
    * @param jdbc the test's JDBC template
    * @param id the location's id
@@ -99,6 +108,7 @@ public final class TestPlaces {
   public static void deleteLocation(@NotNull JdbcTemplate jdbc, @NotNull UUID id) {
     jdbc.queryForList("DELETE FROM location WHERE id = ? RETURNING city_id", UUID.class, id)
         .forEach(city -> jdbc.update("DELETE FROM city WHERE id = ?", city));
+    jdbc.update("DELETE FROM starmap_object WHERE id = ?", id);
   }
 
   /**
@@ -106,17 +116,21 @@ public final class TestPlaces {
    * (REQ-P4K-036, REQ-P4K-038).
    *
    * @param jdbc the test's JDBC template
-   * @return the object's id, for {@code location.starmap_object_id}
+   * @return the object's id, which its storage place takes
    */
   @NotNull
   public static UUID visibleNode(@NotNull JdbcTemplate jdbc) {
     UUID id = UUID.randomUUID();
+    insertNode(jdbc, id);
+    return id;
+  }
+
+  private static void insertNode(@NotNull JdbcTemplate jdbc, @NotNull UUID id) {
     jdbc.update(
         "INSERT INTO starmap_object (id, p4k_uuid, class_name, visibility_override, version)"
             + " VALUES (?, ?, ?, 'VISIBLE', 0)",
         id,
         UUID.randomUUID(),
         "Test_Node_" + id);
-    return id;
   }
 }

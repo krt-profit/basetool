@@ -49,13 +49,14 @@ class LiveSyncSectionMapParityTest {
     assertThat(readResource(module)).contains("topicClass: 'CATALOGUE'", "topic: 'catalogue'");
     assertThat(seamMapKeys(module, "sections"))
         .as("sections keys in ship-data.js vs LiveSyncTopicClass.CATALOGUE whitelist")
-        .containsExactlyInAnyOrderElementsOf(LiveSyncTopicClass.CATALOGUE.allowedSections());
+        .containsExactlyInAnyOrder("catalogue", "loaners")
+        .isSubsetOf(LiveSyncTopicClass.CATALOGUE.allowedSections());
   }
 
   @Test
   void sourceCatalogueViews_shareTheRoleGatedCatalogueRefreshContract() throws IOException {
     assertThat(LiveSyncTopicClass.CATALOGUE.allowedSections())
-        .containsExactlyInAnyOrder("catalogue", "loaners");
+        .containsExactlyInAnyOrder("catalogue", "loaners", "starmap");
     for (String module :
         List.of(
             "/static/js/catalogue/material-detail.js",
