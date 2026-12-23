@@ -878,7 +878,7 @@ The deployed release could not be restored: a container runs the target image bu
 
 ### DeployHeartbeatStale
 
-No tick has found the stack at target and healthy for over an hour (or the heartbeat was never written): the deployer stopped, is stuck on its lock, aborts before writing, or is deliberately skipping. `systemctl list-timers basetool-deploy.timer`, `systemctl status basetool-deploy.service`, then `{app="ops-deploy"}` for the last tick. A gated stateful-infra change and a post-rollback backoff also stop it — `DeployConfigBlocked` / `DeployRolledBack` name those.
+No tick has found the stack at target and healthy for over an hour (or the heartbeat was never written): the deployer stopped, is stuck on its lock, aborts before writing, or is deliberately skipping. `systemctl list-timers basetool-deploy.timer`, `systemctl status basetool-deploy.service`, then `{app="ops-deploy"}` for the last tick. A gated stateful-infra change and a post-rollback backoff also stop it — `DeployConfigBlocked` / `DeployRolledBack` name those. So does a release installed with `deploy.sh --install-only` and not applied since (REQ-OPS-075): finish the restore, then `deploy.sh --reapply`.
 
 ### DeployConfigBlocked
 

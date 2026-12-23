@@ -21,6 +21,10 @@ BASETOOL_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
 . "${BASETOOL_SCRIPT_DIR}/lib/deploy-drift.sh"
 
+# shellcheck source=lib/deploy-install-only.sh
+# shellcheck disable=SC1091
+. "${BASETOOL_SCRIPT_DIR}/lib/deploy-install-only.sh"
+
 # shellcheck source=lib/deploy-observability.sh
 # shellcheck disable=SC1091
 . "${BASETOOL_SCRIPT_DIR}/lib/deploy-observability.sh"
@@ -60,7 +64,7 @@ VERIFY_LAST_ERROR=""
 HOST_SCRIPTS_DIR="${BASETOOL_HOST_SCRIPTS_DIR:-${BASETOOL_SCRIPT_DIR}}"
 REQUIRE_CURRENT_SCRIPTS="${BASETOOL_REQUIRE_CURRENT_SCRIPTS:-true}"
 HOST_SCRIPTS_MANIFEST_NAME="host-scripts.sha256"
-APPLY_PATH_SCRIPTS=(deploy.sh lib/common.sh lib/container-runtime.sh lib/deploy-config.sh lib/deploy-drift.sh lib/deploy-observability.sh lib/deploy-release.sh render-env-d.py env_file.py)
+APPLY_PATH_SCRIPTS=(deploy.sh lib/common.sh lib/container-runtime.sh lib/deploy-config.sh lib/deploy-drift.sh lib/deploy-install-only.sh lib/deploy-observability.sh lib/deploy-release.sh render-env-d.py env_file.py)
 HS_DIFFERS=()
 HS_MISSING=()
 HS_CHECKED=0
@@ -70,6 +74,13 @@ TAG_GIVEN=false
 CHECK_ONLY=false
 FORCE=false
 REAPPLY_REQUESTED=false
+INSTALL_ONLY=false
+
+# The timer starts deploy.sh without options; every option is an operator's.
+AUTOMATIC_RUN=false
+if [[ $# -eq 0 ]]; then
+  AUTOMATIC_RUN=true
+fi
 
 BACKOFF_BASE="${BASETOOL_BACKOFF_BASE:-600}"
 BACKOFF_MAX="${BASETOOL_BACKOFF_MAX:-21600}"
@@ -100,9 +111,13 @@ while [[ $# -gt 0 ]]; do
       REAPPLY_REQUESTED=true
       shift
       ;;
+    --install-only)
+      INSTALL_ONLY=true
+      shift
+      ;;
     -h | --help)
       cat <<'USAGE'
-Usage: deploy.sh [--tag <ref> | --reapply] [--check-only] [--force]
+Usage: deploy.sh [--tag <ref>] [--install-only | --reapply] [--check-only] [--force]
 
 Options:
   --tag <ref>     Image tag/ref to deploy. Default: stable
@@ -118,6 +133,14 @@ Options:
                   Refused on a host with no deployed release, and with --tag.
                   Use it instead of deleting last-deployed.digests, which turns
                   the deployed release into a new one and rotates every anchor.
+  --install-only  Install the release and start nothing: verifies and pulls its
+                  images, installs its config, units, provider JAR and digest pin
+                  and records it in last-deployed.digests. For a restore: the
+                  databases can be put back before anything starts on them. Refused
+                  while frontend, ingest, backend or keycloak is not stopped, and
+                  with --reapply. Ignores the bad-digest backoff. Units can then be
+                  started one by one; the timer does nothing until deploy.sh
+                  --reapply (or a deploy with --tag) has applied a release.
   --check-only    Resolve digests + cosign-verify them, but do not apply
                   (dry-run / signature preflight). Exits non-zero if a signature
                   does not verify; writes no deploy metric. With --reapply, the
@@ -180,6 +203,10 @@ done
 
 if [[ "${REAPPLY_REQUESTED}" == "true" && "${TAG_GIVEN}" == "true" ]]; then
   echo "FATAL: --reapply re-applies the deployed release and cannot be combined with --tag (try --help)" >&2
+  exit 1
+fi
+if [[ "${REAPPLY_REQUESTED}" == "true" && "${INSTALL_ONLY}" == "true" ]]; then
+  echo "FATAL: --install-only starts nothing and cannot be combined with --reapply (try --help)" >&2
   exit 1
 fi
 
@@ -270,6 +297,7 @@ KEYCLOAK_SPI_STAGE_JAR="${STATE_DIR}/keycloak-spi-stage.jar"
 KEYCLOAK_SPI_PREVIOUS_JAR="${STATE_DIR}/keycloak-spi-previous.jar"
 HEALTH_RESTART_FILE="${STATE_DIR}/health-restart.digests"
 MIXED_RELEASE_FILE="${STATE_DIR}/mixed-release.since"
+INSTALL_ONLY_HOLD_FILE="${STATE_DIR}/install-only.hold"
 
 TEXTFILE_DIR="${BASETOOL_MONITORING_TEXTFILE_DIR:-/var/lib/basetool/textfile}"
 DEPLOY_METRIC_FILE="${TEXTFILE_DIR}/deploy.prom"
@@ -362,11 +390,15 @@ explain_gate_failure() {
 }
 
 # Refuses an operator-gated stateful-infra upgrade (REQ-OPS-006): the first tick for a target says
-# why and exits 3, every later tick for the same target skips quietly, and --force applies it.
+# why and exits 3, every later tick for the same target skips quietly, and --force applies it. An
+# --install-only run is refused every time and records nothing.
 block_stateful_infra_upgrade() {
   local what="$1" old="$2" new="$3"
   PRE_GATE_GUARD=false
   rm -f "${KEYCLOAK_SPI_STAGE_JAR}"
+  if [[ "${INSTALL_ONLY}" == "true" ]]; then
+    fail "--install-only: ${what} differs (on this host: ${old} — in the release: ${new}); nothing was changed. Install it on purpose with --force"
+  fi
   if [[ -f "${CONFIG_BLOCKED_FILE}" ]] && grep -qFx "${EXPECTED_MARKER}" "${CONFIG_BLOCKED_FILE}"; then
     log "stateful-infra upgrade still operator-gated for this target; skipping tick (run the manual upgrade then --force)"
     exit 0
@@ -456,8 +488,17 @@ on_pre_gate_exit() {
 
 exec 200>"${LOCKFILE}"
 if ! flock -n 200; then
+  if [[ "${INSTALL_ONLY}" == "true" ]]; then
+    fail "--install-only: another deploy is in progress (lock: ${LOCKFILE}); nothing was changed. Wait for it, then run it again"
+  fi
   log "another deploy is in progress (lock: ${LOCKFILE}); exiting"
   exit 0
+fi
+
+if [[ "${AUTOMATIC_RUN}" == "true" ]]; then
+  skip_run_while_held
+elif [[ "${INSTALL_ONLY}" == "true" && "${CHECK_ONLY}" != "true" ]]; then
+  assert_applications_stopped
 fi
 
 REAPPLY_BACKEND="" REAPPLY_FRONTEND="" REAPPLY_INGEST="" REAPPLY_CONFIG="" REAPPLY_KCSPI="" REAPPLY_KEYCLOAK=""
@@ -554,6 +595,9 @@ if [[ -n "${KEYCLOAK_DIGEST}" ]]; then
 else
   log "target keycloak unavailable (${KEYCLOAK_IMAGE}:${TARGET_TAG} not resolvable) — keycloak runs its unit's own image"
 fi
+if [[ "${INSTALL_ONLY}" == "true" ]]; then
+  assert_install_target_complete
+fi
 # The sixth field, the Keycloak image, is present only when the target has one.
 EXPECTED_MARKER="${BACKEND_DIGEST}|${FRONTEND_DIGEST}|${INGEST_DIGEST}|${CONFIG_DIGEST}|${KEYCLOAK_SPI_DIGEST}${KEYCLOAK_DIGEST:+|${KEYCLOAK_DIGEST}}"
 
@@ -570,11 +614,9 @@ KEYCLOAK_SPI_CHANGED=false
 if [[ -n "${KEYCLOAK_SPI_DIGEST}" ]] && [[ "${KEYCLOAK_SPI_DIGEST}" != "${LAST_KEYCLOAK_SPI_DIGEST}" ]]; then
   KEYCLOAK_SPI_CHANGED=true
 fi
-if [[ "${REAPPLY_REQUESTED}" == "true" && -n "${CONFIG_DIGEST}" ]]; then
-  CONFIG_CHANGED=true
-fi
-if [[ "${REAPPLY_REQUESTED}" == "true" && -n "${KEYCLOAK_SPI_DIGEST}" ]]; then
-  KEYCLOAK_SPI_CHANGED=true
+if [[ "${REAPPLY_REQUESTED}" == "true" || "${INSTALL_ONLY}" == "true" ]]; then
+  [[ -z "${CONFIG_DIGEST}" ]] || CONFIG_CHANGED=true
+  [[ -z "${KEYCLOAK_SPI_DIGEST}" ]] || KEYCLOAK_SPI_CHANGED=true
 fi
 
 if [[ "${CONFIG_CHANGED}" != "true" ]]; then
@@ -604,6 +646,9 @@ running_stack_drift() {
   shopt -u nullglob
   if ((${#units[@]} == 0)); then
     echo "structural quadlet: no unit files in ${RT_UNIT_DIR}"
+  fi
+  if install_only_hold_active; then
+    echo "structural stack: ${INSTALL_ONLY_PENDING}"
   fi
   for entry in "${entries[@]}"; do
     IFS='|' read -r svc image digest <<<"${entry}"
@@ -665,6 +710,11 @@ if [[ "${REAPPLY_REQUESTED}" == "true" ]]; then
   if [[ -n "${HEALTH_LEFT_OVER}" ]]; then
     log "drift: [${HEALTH_LEFT_OVER}] unhealthy on the deployed image — not recreated by this re-apply, left for the targeted heal"
   fi
+elif [[ "${INSTALL_ONLY}" == "true" ]]; then
+  if grep -qFx "${EXPECTED_MARKER}" "${LAST_DEPLOYED_FILE}" 2>/dev/null; then
+    REAPPLY=true
+    log "--install-only: the release is the recorded one — the rollback anchors keep naming the release before it"
+  fi
 elif [[ -f "${LAST_DEPLOYED_FILE}" ]] \
   && grep -qFx "${EXPECTED_MARKER}" "${LAST_DEPLOYED_FILE}"; then
   DRIFT_REPORT="$(running_stack_drift)"
@@ -701,6 +751,8 @@ fi
 if [[ "${CHECK_ONLY}" == "true" ]]; then
   if [[ "${REAPPLY_REQUESTED}" == "true" ]]; then
     log "check-only: would re-apply the deployed release (--reapply; no anchor rotates, no rollback)"
+  elif [[ "${INSTALL_ONLY}" == "true" ]]; then
+    log "check-only: would install the release and start nothing (--install-only)"
   elif [[ "${NOOP}" == "true" ]]; then
     log "check-only: no change (already at target digests, running stack verified)"
   elif [[ "${HEALTH_DRIFT}" == "true" ]]; then
@@ -799,7 +851,9 @@ if [[ "${HEALTH_DRIFT}" == "true" ]]; then
   exit 1
 fi
 
-if [[ "${REAPPLY}" == "true" ]]; then
+if [[ "${INSTALL_ONLY}" == "true" ]]; then
+  log "--install-only: a recorded failure of the release does not hold the install back, since nothing is started"
+elif [[ "${REAPPLY}" == "true" ]]; then
   if [[ -f "${REAPPLY_FAILED_FILE}" ]]; then
     read -r REC_MARKER REC_COUNT REC_EPOCH _ <"${REAPPLY_FAILED_FILE}" || true
     if [[ "${REC_MARKER:-}" != "${EXPECTED_MARKER}" ]] \
@@ -865,6 +919,10 @@ export RT_PIN_FILE="${PIN_FILE_CURRENT}"
 export RT_PIN_FILE_PREVIOUS="${PIN_FILE_PREVIOUS}"
 trap on_pre_gate_exit EXIT
 PRE_GATE_GUARD=true
+if [[ "${INSTALL_ONLY}" == "true" ]]; then
+  DEPLOY_STEP="hold the automatic runs"
+  hold_automatic_runs
+fi
 
 if [[ "${KEYCLOAK_SPI_CHANGED}" == "true" ]]; then
   if [[ "${REAPPLY_REQUESTED}" == "true" ]]; then
@@ -934,6 +992,7 @@ if [[ "${CONFIG_CHANGED}" == "true" ]]; then
   log "config applied — stack units, from the installed units: [${RT_STACK_SERVICES}]"
 fi
 
+note_units_on_old_definitions
 UNITS_REDEFINED="${RT_CHANGED_SERVICES}"
 UNITS_RETIRED="${RT_RETIRED_SERVICES}"
 RELEASE_IMAGES=(
@@ -990,6 +1049,11 @@ if [[ "${KEYCLOAK_SPI_CHANGED}" == "true" ]]; then
 fi
 
 log "release parts: $(release_parts)"
+if [[ "${INSTALL_ONLY}" == "true" ]]; then
+  finish_install_only
+  PRE_GATE_GUARD=false
+  exit 0
+fi
 if [[ -n "${RT_RETIRED_SERVICES}" ]]; then
   log "one restart window: retiring [${RT_RETIRED_SERVICES}] first — each is stopped, and its unit file removed once it is down"
 fi
@@ -1010,6 +1074,7 @@ if rt_apply_stack; then
   record_restart_window
 
   echo "${EXPECTED_MARKER}" >"${LAST_DEPLOYED_FILE}"
+  release_automatic_runs
   if [[ "${REAPPLY}" == "true" ]]; then
     rm -f "${REAPPLY_FAILED_FILE}"
     if [[ -f "${FAILED_FILE}" ]] && grep -qF "${EXPECTED_MARKER} " "${FAILED_FILE}"; then

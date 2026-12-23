@@ -559,3 +559,4 @@ either end.
 | [0495](0495-loadouts-are-a-resource-of-their-own-on-the-exchange.md) | Loadouts are a resource of their own on the exchange | Accepted |
 | [0496](0496-backups-go-to-an-append-only-store-one-repository-per-month.md) | Backups go to an append-only store, one repository per month | Accepted |
 | [0497](0497-the-fan-kit-band-shows-one-trademark-attribution.md) | The Fan Kit band shows one trademark attribution | Accepted |
+| [0500](0500-a-release-can-be-installed-without-starting-it.md) | A release can be installed without starting it, and the timer waits until it is applied | Accepted |

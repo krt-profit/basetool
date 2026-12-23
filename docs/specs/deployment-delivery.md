@@ -4767,6 +4767,50 @@ that fails on the code before the fix, and CI says on the pull request whether i
 [ADR-0445](../adr/0445-a-fix-is-checked-against-the-code-before-the-fix.md) · **Related:**
 REQ-OPS-037
 
+### REQ-OPS-075 — A release can be installed without starting it
+
+**Status:** Accepted
+
+A restore puts the databases back between the installation of a release and its first start.
+`deploy.sh --install-only`, with `--tag <ref>` or for `:stable`, does everything a deploy does up to the
+start: it resolves and verifies the release (REQ-OPS-015), pulls its images, installs its
+configuration, units, provider JAR and digest pin, and makes systemd read the units. It starts,
+restarts and rolls back nothing. The only unit it stops is one the release retires (REQ-OPS-004).
+
+- **Refused, with nothing changed and exit 1**, while `frontend`, `ingest`, `backend`,
+  `backend-migrate` or `keycloak` is not stopped, while another run holds the deploy lock, together with
+  `--reapply`, and when the config bundle or the provider JAR of the tag does not resolve.
+- **The gates of a deploy hold**: signatures, one release, the host scripts, the Keycloak line and the
+  stateful-infra pins; the last three yield to `--force`. The bad-digest backoff does not hold it back,
+  because nothing is started; its record stays.
+- **`last-deployed.digests` names the installed release** afterwards. Installing the release it already
+  names rotates no rollback anchor; any other release rotates them like a deploy.
+- **`install-only.hold` keeps the timer off the host**, from the first change until a run has passed the
+  health gate. While it exists, a run without options contacts and changes nothing and exits 0: it
+  neither brings the stopped services back nor deploys another release.
+- **`deploy.sh --reapply` applies the installed release** behind the health gate and removes the hold, and
+  so does a deploy with `--tag`. A unit that ran on while its definition changed is restarted by it.
+- **No metric of a deploy outcome or of a healthy stack is written** by a successful installation.
+- **A failed installation** puts the files of the release before back like any failure before the gate
+  (REQ-OPS-003), starts nothing and leaves the hold.
+
+**Acceptance**
+
+- [x] After `--tag <ref> --install-only` the images, configuration, units, provider JAR and pin are the
+  release's, the record names it, and no unit was started, restarted or stopped.
+- [x] The next run without options changes nothing, whether `:stable` names the installed release or
+  another one.
+- [x] `--reapply` then starts the stopped services once, restarts a running unit whose definition
+  changed, stamps the healthy heartbeat and removes the hold.
+- [x] A host without any release gets its units and pins.
+- [x] The installation is refused as listed above, and `--check-only --install-only` verifies the release
+  under a running stack.
+
+**Enforced by:** `scripts/deploy.sh` · `scripts/lib/deploy-install-only.sh` · `scripts/deploy.test.sh`
+(`scenario_install_only_*`) · **Decision:**
+[ADR-0500](../adr/0500-a-release-can-be-installed-without-starting-it.md) · **Runbook:**
+[`docs/backup.md`](../backup.md) → *Restoring*, `docs/deployment.md` → *Manual deploy, rollback and checks*
+
 ## Open questions
 
 - Deepening the infra health gate beyond `redis-cli ping` / `pg_isready` (which do not

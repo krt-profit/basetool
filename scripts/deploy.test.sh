@@ -4853,11 +4853,266 @@ scenario_keycloak_reapply_reads_the_sixth_field() {
   rm -rf "${tmp}"
 }
 
+STOPPED_APPLICATIONS="FAKE_NOT_LOADED_UNITS=frontend ingest backend backend-migrate keycloak"
+NO_APPLICATION_CONTAINERS=("FAKE_PS_backend=" "FAKE_PS_frontend=" "FAKE_PS_ingest=")
+MARKER_INSTALLED="${DIG_BACKEND_NEXT}|${DIG_FRONTEND}|${DIG_INGEST}|${DIG_CONFIG_NEXT}|${DIG_KCSPI}"
+
+install_only_host() {
+  reapply_host "$1"
+  seed_release_tree "${T_BUNDLE}" "N+1"
+  printf '%s\n' frontend ingest backend keycloak >"${T_DOWN}"
+  mapfile -t T_INSTALL_FAKE < <(spi_env)
+  T_INSTALL_FAKE+=("${NO_APPLICATION_CONTAINERS[@]}" "${STOPPED_APPLICATIONS}" "FAKE_CONFIG_BUNDLE=${T_BUNDLE}"
+    "FAKE_REMOTE_BACKEND=${DIG_BACKEND_NEXT}" "FAKE_REMOTE_CONFIG=${DIG_CONFIG_NEXT}")
+}
+
+assert_hold() {
+  local want="$1" desc="$2" got=no
+  [[ -e "${T_STATE_DIR}/install-only.hold" ]] && got=yes
+  if [[ "${got}" == "${want}" ]]; then
+    record 1 "${desc}"
+  else
+    record 0 "${desc} (hold present: ${got}, expected ${want})"
+  fi
+}
+
+assert_untouched_units() {
+  assert_count '^systemctl --user (start|restart|stop) ' 0 "$1"
+}
+
+scenario_install_only_installs_a_release_and_starts_nothing() {
+  echo "Scenario: --install-only --tag installs everything of the release, records it, and starts nothing; the timer waits until --reapply has applied it"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  echo "Environment=REDEFINED=1" >>"${T_BUNDLE}/quadlet/systemd/edge.container"
+  echo "Environment=REDEFINED=1" >>"${T_BUNDLE}/quadlet/systemd/backend.container"
+  printf '%s 3 %d\n' "${MARKER_INSTALLED}" "$(date +%s)" >"${T_STATE_DIR}/failed.digests"
+  run_deploy --tag 1.2.3 --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 0 "$rc" "install only: the run succeeds"
+  assert_docker "basetool-backend:1.2.3" "install only: the given tag is resolved"
+  assert_docker "cosign verify ghcr.io/krt-profit/basetool-backend@${DIG_BACKEND_NEXT}" "install only: its signatures are verified"
+  assert_docker "podman pull --quiet ghcr.io/krt-profit/basetool-backend@${DIG_BACKEND_NEXT}" "install only: its images are pulled"
+  assert_file_says "${T_COMPOSE_DIR}/docker/edge/nginx.conf" "N+1 edge" "install only: its config tree is live"
+  assert_file_says "${T_COMPOSE_DIR}/keycloak/providers/keycloak-spi.jar" "NEW jar" "install only: its provider JAR is live"
+  assert_pin_binds backend "${DIG_BACKEND_NEXT}" "install only: its digests are pinned"
+  assert_docker "systemctl --user daemon-reload" "install only: systemd knows the installed units"
+  assert_before "podman pull" "systemctl --user daemon-reload" "install only: ...once everything is in place"
+  assert_untouched_units "install only: no unit is started, restarted or stopped"
+  assert_marker "${MARKER_INSTALLED}" "install only: last-deployed.digests names the installed release"
+  assert_failed_record "${MARKER_INSTALLED}" 3 "install only: a release in backoff is installed, and its record stays"
+  assert_contains "nothing was started" "install only: the log says so"
+  assert_contains "deploy.sh --reapply" "install only: ...and how to go on"
+  assert_no_deploy_stamp basetool_deploy_last_success_timestamp "install only: no success is stamped"
+  assert_health_stamp basetool_deploy_last_stack_healthy_timestamp no "install only: no healthy stack is stamped"
+  assert_hold yes "install only: the timer is held"
+
+  : >"${T_DOCKER_LOG}"
+  rc=0
+  run_deploy -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 0 "$rc" "held, same release: the tick exits 0"
+  assert_contains "--install-only has run on this host and no release has been applied since" "held, same release: the log says why it does nothing"
+  assert_untouched_units "held, same release: the missing containers are not brought back"
+
+  : >"${T_DOCKER_LOG}"
+  rc=0
+  run_deploy -- "${T_INSTALL_FAKE[@]}" "FAKE_REMOTE_BACKEND=${DIG_BACKEND}" || rc=$?
+  assert_exit 0 "$rc" "held, another release promoted: the tick exits 0"
+  assert_no_docker "podman pull" "held, another release promoted: it is not deployed"
+  assert_untouched_units "held, another release promoted: nothing is started"
+  assert_marker "${MARKER_INSTALLED}" "held, another release promoted: the record still names the installed one"
+
+  : >"${T_DOCKER_LOG}"
+  : >"${T_DOWN}.starts"
+  rc=0
+  run_deploy --reapply -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 0 "$rc" "applied: --reapply succeeds"
+  assert_starts frontend 1 "applied: frontend is started"
+  assert_starts ingest 1 "applied: ingest is started"
+  assert_docker "systemctl --user restart edge.service" "applied: the edge, which ran on through the install, gets its new definition"
+  assert_docker "systemctl --user stop acme.service" "applied: ...and so does acme, whose mounted files changed"
+  assert_count '^systemctl --user (stop|restart) .*(frontend|ingest|backend|keycloak)\.service' 0 \
+    "applied: a unit that was stopped during the install is only started"
+  assert_nothing_down "applied: the stack is up"
+  assert_marker "${MARKER_INSTALLED}" "applied: the record names the installed release"
+  assert_health_stamp basetool_deploy_last_stack_healthy_timestamp yes "applied: the healthy heartbeat is stamped"
+  assert_hold no "applied: the timer runs again"
+  rm -rf "${tmp}"
+}
+
+scenario_install_only_of_the_deployed_release_keeps_the_anchors() {
+  echo "Scenario: --install-only of the release the host already records re-delivers it and rotates no rollback anchor"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  seed_release_tree "${T_BUNDLE}" "N"
+  echo "half of another release" >"${T_COMPOSE_DIR}/docker/edge/nginx.conf"
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" "FAKE_REMOTE_BACKEND=${DIG_BACKEND}" \
+    "FAKE_REMOTE_CONFIG=${DIG_CONFIG}" || rc=$?
+  assert_exit 0 "$rc" "install the deployed release: the run succeeds"
+  assert_file_says "${T_COMPOSE_DIR}/docker/edge/nginx.conf" "N edge" "install the deployed release: its config is delivered again"
+  assert_file_says "${T_COMPOSE_DIR}/keycloak/providers/keycloak-spi.jar" "NEW jar" "install the deployed release: ...and its provider JAR"
+  assert_anchors_keep_previous "install the deployed release"
+  assert_untouched_units "install the deployed release: nothing is started"
+  assert_marker "${MARKER}" "install the deployed release: the record is unchanged"
+  assert_hold yes "install the deployed release: the timer is held"
+
+  : >"${T_DOCKER_LOG}"
+  rc=0
+  mapfile -t fake < <(spi_env)
+  run_deploy --tag 1.2.3 -- "${fake[@]}" "FAKE_CONFIG_BUNDLE=${T_BUNDLE}" || rc=$?
+  assert_exit 0 "$rc" "services started by hand: a deploy of the same release succeeds"
+  assert_contains "drift: stack: --install-only has run on this host" \
+    "services started by hand: ...as a re-apply, not as 'no change'"
+  assert_hold no "services started by hand: ...and ends the hold"
+  rm -rf "${tmp}"
+}
+
+scenario_install_only_on_a_new_host() {
+  echo "Scenario: --install-only on a host that never had a release installs its units and pins and records it"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  rm -rf "${T_UNIT_DIR:?}"/* "${T_STATE_DIR:?}"/* "${T_COMPOSE_DIR:?}/quadlet" "${T_COMPOSE_DIR:?}/keycloak"
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 0 "$rc" "new host: the run succeeds"
+  assert_unit_installed db-backend "new host: the database unit is installed"
+  assert_unit_installed backend "new host: ...and the backend's"
+  assert_pin_binds backend "${DIG_BACKEND_NEXT}" "new host: the digests are pinned"
+  assert_file_says "${T_COMPOSE_DIR}/keycloak/providers/keycloak-spi.jar" "NEW jar" "new host: the provider JAR is in place"
+  assert_untouched_units "new host: nothing is started"
+  assert_marker "${MARKER_INSTALLED}" "new host: the release is recorded"
+  rm -rf "${tmp}"
+}
+
+scenario_install_only_stops_only_a_retired_unit() {
+  echo "Scenario: a unit the installed release no longer names is stopped and removed; a unit that will not stop fails the install"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  rm -f "${T_BUNDLE}/quadlet/systemd/acme.container"
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" "FAKE_STOP_FAIL_UNITS=acme" || rc=$?
+  assert_exit 1 "$rc" "retired unit will not stop: the install fails"
+  assert_contains "[acme] could not be stopped" "retired unit will not stop: the log names it"
+  assert_marker "${MARKER}" "retired unit will not stop: the record still names the release before"
+
+  : >"${T_DOCKER_LOG}"
+  rc=0
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 0 "$rc" "retired unit: the install succeeds"
+  assert_docker "systemctl --user stop acme.service" "retired unit: it is stopped"
+  assert_unit_gone acme "retired unit: its file is removed"
+  assert_count '^systemctl --user (start|restart) ' 0 "retired unit: nothing is started"
+  assert_count '^systemctl --user stop ' 1 "retired unit: nothing else is stopped"
+  rm -rf "${tmp}"
+}
+
+scenario_install_only_is_refused_before_anything_changes() {
+  echo "Scenario: --install-only is refused while an application runs, while a deploy holds the lock, with --reapply, and for a release that does not resolve completely"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" "FAKE_NOT_LOADED_UNITS=frontend ingest backend-migrate" || rc=$?
+  assert_exit 1 "$rc" "applications running: refused"
+  assert_contains "--install-only: [backend keycloak] not stopped" "applications running: the refusal names them"
+  assert_no_docker "podman login" "applications running: the registry is not contacted"
+  assert_hold no "applications running: the timer is not held"
+
+  rc=0
+  run_deploy --install-only --reapply -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "with --reapply: refused"
+  assert_contains "cannot be combined with --reapply" "with --reapply: the refusal says why"
+
+  sed -i 's#\*basetool-keycloak-spi:\*) d=.*#*basetool-keycloak-spi:*) exit 1 ;;#' "${T_FAKE_BIN}/skopeo"
+  rc=0
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "provider JAR not resolvable: refused"
+  assert_contains "basetool-keycloak-spi:stable" "provider JAR not resolvable: the refusal names it"
+  assert_file_says "${T_COMPOSE_DIR}/docker/edge/nginx.conf" "N edge" "refused: the live config tree is untouched"
+  assert_marker "${MARKER}" "refused: the record is unchanged"
+  assert_hold no "refused: the timer is not held"
+
+  printf '#!/usr/bin/env bash\nexit 1\n' >"${T_FAKE_BIN}/flock"
+  rc=0
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "a deploy is running: an install that did not happen is no success"
+  assert_contains "another deploy is in progress" "a deploy is running: the refusal says why"
+  assert_untouched_units "refused: nothing is started or stopped"
+  rm -rf "${tmp}"
+}
+
+scenario_install_only_that_fails_leaves_the_release_before_and_the_hold() {
+  echo "Scenario: an --install-only that fails puts the files of the release before back, starts nothing, and keeps the timer held"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" "FAKE_PULL_RC=1" || rc=$?
+  assert_exit 1 "$rc" "install fails: the run fails"
+  assert_contains "step 'pull the release images' failed" "install fails: the log names the step"
+  assert_file_says "${T_COMPOSE_DIR}/docker/edge/nginx.conf" "N edge" "install fails: the config tree is the one before"
+  assert_pin_binds backend "${DIG_BACKEND}" "install fails: ...and so is the pin"
+  assert_marker "${MARKER}" "install fails: the record still names the release before"
+  assert_untouched_units "install fails: nothing is started"
+  assert_hold yes "install fails: the timer is held"
+  rc=0
+  run_deploy -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_untouched_units "install fails: the next tick starts nothing either"
+  rm -rf "${tmp}"
+}
+
+scenario_install_only_of_another_database_image_needs_force() {
+  echo "Scenario: --install-only of a release with another PostgreSQL image is refused every time, records no operator gate, and installs with --force"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  echo "Image=docker.io/library/postgres:18.1" >>"${T_COMPOSE_DIR}/quadlet/systemd/db-backend.container"
+  echo "Image=docker.io/library/postgres:17.9" >>"${T_BUNDLE}/quadlet/systemd/db-backend.container"
+  for _ in 1 2; do
+    rc=0
+    run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
+    assert_exit 1 "$rc" "other database image: refused"
+    assert_contains "in the release: postgres:17.9" "other database image: the refusal names it"
+  done
+  assert_file_says "${T_COMPOSE_DIR}/docker/edge/nginx.conf" "N edge" "other database image: nothing is changed"
+  if [[ ! -e "${T_STATE_DIR}/config-blocked.marker" && ! -e "${T_STATE_DIR}/textfile/deploy.prom" ]]; then
+    record 1 "other database image: no gate and no metric is recorded"
+  else
+    record 0 "other database image: no gate and no metric is recorded"
+  fi
+  rc=0
+  run_deploy --install-only --force -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 0 "$rc" "other database image, --force: installed"
+  assert_marker "${MARKER_INSTALLED}" "other database image, --force: recorded"
+  rm -rf "${tmp}"
+}
+
+scenario_install_only_check_changes_nothing() {
+  echo "Scenario: --check-only --install-only verifies the release under a running stack and changes nothing"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  run_deploy --install-only --check-only -- "${T_INSTALL_FAKE[@]}" "FAKE_NOT_LOADED_UNITS=" || rc=$?
+  assert_exit 0 "$rc" "check: the run succeeds"
+  assert_contains "check-only: would install the release and start nothing" "check: the log says what a run would do"
+  assert_contains "all signatures verified OK" "check: the signatures are verified"
+  assert_no_docker "podman pull" "check: nothing is pulled"
+  assert_marker "${MARKER}" "check: the record is unchanged"
+  assert_hold no "check: the timer is not held"
+  rm -rf "${tmp}"
+}
 scenario_keycloak_image_is_verified_pinned_and_pulled
 scenario_keycloak_line_change_waits_for_force
 scenario_keycloak_unit_without_a_resolved_image_is_refused
 scenario_keycloak_rollback_drops_a_pin_the_previous_release_lacked
 scenario_keycloak_reapply_reads_the_sixth_field
+scenario_install_only_installs_a_release_and_starts_nothing
+scenario_install_only_of_the_deployed_release_keeps_the_anchors
+scenario_install_only_on_a_new_host
+scenario_install_only_stops_only_a_retired_unit
+scenario_install_only_is_refused_before_anything_changes
+scenario_install_only_that_fails_leaves_the_release_before_and_the_hold
+scenario_install_only_of_another_database_image_needs_force
+scenario_install_only_check_changes_nothing
 
 echo
 if [[ "$tests_failed" -eq 0 ]]; then

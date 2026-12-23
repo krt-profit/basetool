@@ -338,13 +338,18 @@ rt_window_services() {
   printf '%s\n' "${out}"
 }
 
+# Stops and removes the retired units and makes systemd read the installed ones; starts nothing.
+rt_load_definitions() {
+  rt_retire_services || return 1
+  ${RT_SYSTEMCTL} daemon-reload
+}
+
 # A re-defined edge is restarted alone before the window opens, so the maintenance page answers while
 # it is open; an edge that does not come back fails the apply before anything else is stopped.
 rt_apply_stack() {
   RT_FAILED_SERVICES=""
   RT_WINDOW_SECONDS=""
-  rt_retire_services || return 1
-  ${RT_SYSTEMCTL} daemon-reload || return 1
+  rt_load_definitions || return 1
   local svc rc=0
   if [[ $# -eq 0 ]]; then
     local -a svcs=()
