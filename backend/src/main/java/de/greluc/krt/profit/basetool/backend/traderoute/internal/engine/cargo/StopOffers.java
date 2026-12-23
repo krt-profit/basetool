@@ -1,0 +1,137 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo;
+
+import java.util.List;
+import org.jetbrains.annotations.NotNull;
+
+/**
+ * What one stop of a route trades, laid out for the planner: at most one purchase and one sale per
+ * commodity. Commodities are numbered from zero and money counts in hundredths of an aUEC.
+ */
+public final class StopOffers {
+
+  /** The demand of a sale nobody reported, which only the hold limits (REQ-TRADE-035). */
+  public static final int UNKNOWN_DEMAND = Integer.MAX_VALUE;
+
+  private final int[] boughtCommodity;
+  private final long[] purchasePrice;
+  private final int[] stock;
+  private final int[] soldCommodity;
+  private final long[] salePrice;
+  private final int[] demand;
+  private final int commodityBound;
+
+  /**
+   * Lays out the offers of a stop.
+   *
+   * @param purchases what the route can buy there
+   * @param sales what the route can sell there
+   */
+  public StopOffers(@NotNull List<Purchase> purchases, @NotNull List<Sale> sales) {
+    boughtCommodity = purchases.stream().mapToInt(Purchase::commodity).toArray();
+    purchasePrice = purchases.stream().mapToLong(Purchase::price).toArray();
+    stock = purchases.stream().mapToInt(Purchase::stock).toArray();
+    soldCommodity = sales.stream().mapToInt(Sale::commodity).toArray();
+    salePrice = sales.stream().mapToLong(Sale::price).toArray();
+    demand = sales.stream().mapToInt(Sale::demand).toArray();
+    int highest = -1;
+    for (int commodity : boughtCommodity) {
+      highest = Math.max(highest, commodity);
+    }
+    for (int commodity : soldCommodity) {
+      highest = Math.max(highest, commodity);
+    }
+    commodityBound = highest + 1;
+  }
+
+  /**
+   * A commodity the terminal sells to the route.
+   *
+   * @param commodity the commodity's number
+   * @param price the price per SCU
+   * @param stock the SCU in stock, the most the route can buy
+   */
+  public record Purchase(int commodity, long price, int stock) {}
+
+  /**
+   * A commodity the terminal buys from the route.
+   *
+   * @param commodity the commodity's number
+   * @param price the price per SCU
+   * @param demand the SCU the terminal takes, or {@link #UNKNOWN_DEMAND}
+   */
+  public record Sale(int commodity, long price, int demand) {}
+
+  /**
+   * Returns the most a purchase here multiplies the money spent on it when it is sold at another
+   * stop.
+   *
+   * @param later the other stop
+   * @return the factor, one when nothing earns anything
+   */
+  public double bestRatioTo(@NotNull StopOffers later) {
+    double best = 1;
+    for (int purchase = 0; purchase < boughtCommodity.length; purchase++) {
+      for (int sale = 0; sale < later.soldCommodity.length; sale++) {
+        if (boughtCommodity[purchase] == later.soldCommodity[sale]) {
+          best = Math.max(best, (double) later.salePrice[sale] / purchasePrice[purchase]);
+        }
+      }
+    }
+    return best;
+  }
+
+  int commodityBound() {
+    return commodityBound;
+  }
+
+  int purchaseCount() {
+    return boughtCommodity.length;
+  }
+
+  int boughtCommodity(int index) {
+    return boughtCommodity[index];
+  }
+
+  long purchasePrice(int index) {
+    return purchasePrice[index];
+  }
+
+  int stock(int index) {
+    return stock[index];
+  }
+
+  int saleCount() {
+    return soldCommodity.length;
+  }
+
+  int soldCommodity(int index) {
+    return soldCommodity[index];
+  }
+
+  long salePrice(int index) {
+    return salePrice[index];
+  }
+
+  int demand(int index) {
+    return demand[index];
+  }
+}

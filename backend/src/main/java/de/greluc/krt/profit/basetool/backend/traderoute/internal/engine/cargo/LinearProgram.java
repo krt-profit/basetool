@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine;
+package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo;
 
 import org.jetbrains.annotations.NotNull;
 import org.ojalgo.array.operation.NativeLibrary;

@@ -81,7 +81,7 @@ class TradeRouteArchitectureTest {
   void ojAlgoStaysBehindTheLinearProgram() {
     ArchRule rule =
         noClasses()
-            .that(not(name(MODULE + ".internal.engine.LinearProgram")))
+            .that(not(name(MODULE + ".internal.engine.cargo.LinearProgram")))
             .should()
             .dependOnClassesThat(SOLVER)
             .because("the class keeps ojAlgo off a system library (ADR-0472)");

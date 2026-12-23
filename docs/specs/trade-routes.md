@@ -426,7 +426,9 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 
 **Acceptance**
 
-- [ ] A route whose later purchase needs an earlier sale is planned only when the sale comes first.
+- [x] A route whose later purchase needs an earlier sale is planned only when the sale comes first.
+
+**Enforced by:** `CargoPlannerTest`
 
 #### REQ-TRADE-023 — Place filters limit where stops lie
 
@@ -667,7 +669,8 @@ Stops, loading and cargo stay in `traderoute`.
 
 - For a fixed stop order the cargo plan is a min-cost flow with whole SCU, cargo staying aboard
   across any number of stops. When a starting capital binds, it is a small LP solved with ojAlgo,
-  rounded down to whole SCU per buy-sell path.
+  rounded down to whole SCU per buy-sell path; what the rounding leaves free is filled again as far
+  as hold, cash, stock and demand allow.
 - The price is constant per SCU (the UEX point price).
 - Several commodities per stop follow from the model; the hold is filled as fully as is profitable.
 - The cargo plan always maximises profit for its stop order; the objective chooses among stop
@@ -676,7 +679,12 @@ Stops, loading and cargo stay in `traderoute`.
 
 **Acceptance**
 
-- [ ] On reference instances the plan equals an independent LP's optimum.
+- [x] Without a binding capital the plan equals the optimum exactly.
+- [x] With a binding capital it is never above the LP's optimum, and the gap stays below what the
+  rounding costs: per buy-sell path that was rounded the profit of one SCU, times what that money
+  could still grow by on the rest of the route.
+
+**Enforced by:** `CargoPlannerTest`, `LinearProgramTest`
 
 #### REQ-TRADE-035 — Stock caps purchases, reported demand caps sales
 
@@ -688,6 +696,8 @@ Stops, loading and cargo stay in `traderoute`.
 **Acceptance**
 
 - [ ] A sale without reported demand is capped by the hold and marked.
+
+**Enforced by (the caps):** `CargoPlannerTest`, `RouteOffersTest`
 
 #### REQ-TRADE-036 — A route says how often today's stock covers it, and plans for k runs
 
@@ -727,7 +737,8 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   reserve on every leg and each ship's cash flow; stock and demand shared by the convoy; whole SCU
   per ship and path, rounded down. A first pass maximises the convoy total; a second, holding that
   total, brings each ship's profit as close as its budget allows to its share of the effective
-  capacity.
+  capacity. When every ship can pay for its share of the best cargo of the combined hold, that cargo
+  is divided by capacity instead, which loses nothing to rounding.
 - **Search:** a stop order is scored with the combined hold and the summed budgets as one pool;
   the beam's candidates and the alternatives are then re-planned with the exact per-ship LP and
   ranked again. Only exact plans are shown.
