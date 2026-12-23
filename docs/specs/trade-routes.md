@@ -542,8 +542,8 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 - The graph is read from UEX `/jump_points` by a daily job of its own (REQ-TRADE-169). Each directed edge is bound to
   the synced orbits by its two gateway orbit ids; an edge with an unknown orbit is skipped and
   counted, one with an unknown star system, with a system its orbit does not lie in or from an orbit to
-  itself likewise. The graph holds one edge per ordered pair of orbits. A failed, incomplete or empty answer and one without a single usable edge
-  keep the last graph and fail the run; a change is a new data version (REQ-TRADE-043).
+  itself likewise. The graph holds one edge per ordered pair of orbits. A failed, incomplete or empty
+  answer and one without a single usable edge keep the last graph and fail the run; a change is a new data version (REQ-TRADE-043).
 - The graph is stored in `jump_point_edge` and read through `catalogue.api.SystemGraphSource`. The
   job is `UexTravelDataScheduler.syncJumpPoints`; its first run starts
   `krt.uex.travel-data-initial-delay` (default 10 minutes) after the boot, because it needs the
