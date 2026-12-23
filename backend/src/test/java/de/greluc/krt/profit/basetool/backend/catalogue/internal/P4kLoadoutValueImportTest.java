@@ -21,6 +21,10 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditDomain;
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventDto;
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoGridValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.FlightValues;
@@ -40,6 +44,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.PilotControlValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceFlowUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SignatureValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
@@ -51,6 +56,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -69,6 +75,10 @@ class P4kLoadoutValueImportTest {
   /** A {@code player} salvage head of the reduced fixture. */
   private static final UUID SALVAGE_HEAD = UUID.fromString("f8aabcb1-83b9-4b08-8846-acc77082cd4d");
 
+  /** The dataset that states whether the pilot fires a turret. */
+  private static final String TURRETS = "configurations.turretHealth";
+
+  @Autowired private AuditService auditService;
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
   @Autowired private P4kImportChangeRepository changeRepository;
@@ -186,7 +196,7 @@ class P4kLoadoutValueImportTest {
     ObjectNode second = P4kTestCatalogues.reducedTree();
     grid(second, CANNON, P4kCells.number(0), P4kCells.cell("false"));
 
-    apply(second);
+    applyOverridingTheMassGuard(second);
 
     assertThat(cargoGrid(CANNON).getValues().capacityScu()).isZero();
     assertThat(cargoGrid(SALVAGE_HEAD)).isNull();
@@ -229,6 +239,117 @@ class P4kLoadoutValueImportTest {
   }
 
   @Test
+  void anEmptyDataset_removesNothing_andThePreviewAndTheReportSaySo() {
+    ObjectNode first = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(first, TURRETS).add(turret(CANNON, P4kCells.cell("false")));
+    apply(first);
+    ObjectNode empty = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(empty, TURRETS).removeAll();
+    P4kReducedRecords.available(empty, TURRETS, "absent");
+
+    List<P4kImportChange> preview =
+        runs.previewWithReport(P4kTestCatalogues.bytes(empty)).changes();
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(empty), true).runId();
+
+    assertThat(pilotControls.findById(itemId(CANNON))).isPresent();
+    assertHeldBack(preview, P4kSweepOutcome.SKIPPED_EMPTY, "1", "0");
+    assertHeldBack(
+        P4kImportRuns.report(changeRepository, runId), P4kSweepOutcome.SKIPPED_EMPTY, "1", "0");
+  }
+
+  @Test
+  void aPartialDataset_isReportedAsPartial() {
+    ObjectNode partial = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.partial(partial, TURRETS);
+
+    assertHeldBack(
+        runs.previewWithReport(P4kTestCatalogues.bytes(partial)).changes(),
+        P4kSweepOutcome.SKIPPED_PARTIAL,
+        "0",
+        "0");
+  }
+
+  @Test
+  void aDatasetThatShrinksPastTheMassGuard_removesNothing_butStillUpdatesTheOtherRows() {
+    ObjectNode first = P4kTestCatalogues.reducedTree();
+    ArrayNode turrets = P4kReducedRecords.rows(first, TURRETS);
+    turrets.add(turret(CANNON, P4kCells.cell("false")));
+    turrets.add(turret(SALVAGE_HEAD, P4kCells.cell("false")));
+    apply(first);
+    ObjectNode shrunken = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(shrunken, TURRETS).add(turret(CANNON, P4kCells.cell("true")));
+
+    List<P4kImportChange> preview =
+        runs.previewWithReport(P4kTestCatalogues.bytes(shrunken)).changes();
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(shrunken), true).runId();
+
+    assertThat(pilotControls.findById(itemId(CANNON)).orElseThrow().getValues())
+        .isEqualTo(new PilotControlValues(true));
+    assertThat(pilotControls.findById(itemId(SALVAGE_HEAD))).isPresent();
+    assertHeldBack(preview, P4kSweepOutcome.SKIPPED_MASS_GUARD, "2", "1");
+    assertHeldBack(
+        P4kImportRuns.report(changeRepository, runId),
+        P4kSweepOutcome.SKIPPED_MASS_GUARD,
+        "2",
+        "1");
+  }
+
+  @Test
+  void theAdminsOverride_removesTheRowsPastTheMassGuard_andIsAudited() {
+    ObjectNode first = P4kTestCatalogues.reducedTree();
+    ArrayNode turrets = P4kReducedRecords.rows(first, TURRETS);
+    turrets.add(turret(CANNON, P4kCells.cell("false")));
+    turrets.add(turret(SALVAGE_HEAD, P4kCells.cell("false")));
+    apply(first);
+    ObjectNode shrunken = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(shrunken, TURRETS).add(turret(CANNON, P4kCells.cell("false")));
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(shrunken), true, true).runId();
+
+    assertThat(pilotControls.findById(itemId(SALVAGE_HEAD))).isEmpty();
+    assertThat(
+            auditService
+                .getEvents(
+                    AuditDomain.CATALOGUE,
+                    null,
+                    null,
+                    null,
+                    CatalogueAuditEventType.CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN,
+                    null,
+                    PageRequest.of(0, 50))
+                .getContent())
+        .filteredOn(event -> runId.equals(event.subjectId()))
+        .extracting(AuditEventDto::details)
+        .containsExactly("kind=ITEM dataset=pilotControl count=1 sharePercent=50.0");
+  }
+
+  /**
+   * Asserts the one report row that says the rows of the pilot-control table were held back.
+   *
+   * @param changes the report
+   * @param outcome why
+   * @param known the stored rows
+   * @param toRemove the rows a complete dataset would remove
+   */
+  private static void assertHeldBack(
+      @NotNull List<P4kImportChange> changes,
+      @NotNull P4kSweepOutcome outcome,
+      @NotNull String known,
+      @NotNull String toRemove) {
+    assertThat(changes)
+        .filteredOn(change ->
+            change.getChangeType() == P4kChangeType.SWEEP_SKIPPED
+                && P4kCatalogue.PILOT_CONTROL.equals(change.getClassName()))
+        .singleElement()
+        .satisfies(change -> {
+          assertThat(change.getKind()).isEqualTo(P4kKind.ITEM);
+          assertThat(change.getFieldName()).isEqualTo(outcome.name());
+          assertThat(change.getOldValue()).isEqualTo(known);
+          assertThat(change.getNewValue()).isEqualTo(toRemove);
+        });
+  }
+
+  @Test
   void aMerge_givesTheRowToASurvivorWithoutOne_andKeepsASurvivorsOwn() {
     GameItem retired = saved("Krt Retired Grid");
     GameItem survivor = saved("Krt Surviving Grid");
@@ -254,6 +375,17 @@ class P4kLoadoutValueImportTest {
    */
   private void apply(@NotNull ObjectNode root) {
     runs.apply(P4kTestCatalogues.bytes(root), true);
+    entityManager.flush();
+    entityManager.clear();
+  }
+
+  /**
+   * Applies a catalogue past the mass guard and clears the persistence context.
+   *
+   * @param root the catalogue
+   */
+  private void applyOverridingTheMassGuard(@NotNull ObjectNode root) {
+    runs.apply(P4kTestCatalogues.bytes(root), true, true);
     entityManager.flush();
     entityManager.clear();
   }

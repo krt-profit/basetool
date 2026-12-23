@@ -126,7 +126,8 @@ class P4kImportServiceSweepTest {
           assertThat(c.isStillLiveElsewhere()).isFalse();
         });
     assertThat(sweep(result, P4kKind.ITEM))
-        .isEqualTo(new P4kImportResultDto.Sweep(P4kKind.ITEM, P4kSweepOutcome.SWEPT, 20, 1, 1, 0));
+        .isEqualTo(
+            new P4kImportResultDto.Sweep(P4kKind.ITEM, null, P4kSweepOutcome.SWEPT, 20, 1, 1, 0));
   }
 
   @Test
@@ -270,7 +271,7 @@ class P4kImportServiceSweepTest {
     assertThat(sweep(result, P4kKind.ITEM))
         .isEqualTo(
             new P4kImportResultDto.Sweep(
-                P4kKind.ITEM, P4kSweepOutcome.SKIPPED_MASS_GUARD, 21, 2, 0, 0));
+                P4kKind.ITEM, null, P4kSweepOutcome.SKIPPED_MASS_GUARD, 21, 2, 0, 0));
   }
 
   @Test
@@ -285,7 +286,7 @@ class P4kImportServiceSweepTest {
     assertThat(sweep(preview.result(), P4kKind.ITEM))
         .isEqualTo(
             new P4kImportResultDto.Sweep(
-                P4kKind.ITEM, P4kSweepOutcome.SKIPPED_MASS_GUARD, 50, 3, 0, 0));
+                P4kKind.ITEM, null, P4kSweepOutcome.SKIPPED_MASS_GUARD, 50, 3, 0, 0));
     assertThat(gone).allSatisfy(row -> assertThat(row.getP4kDeletedAt()).isNull());
     assertThat(preview.changes())
         .filteredOn(c -> c.getChangeType() == P4kChangeType.SWEEP_SKIPPED)
@@ -305,7 +306,7 @@ class P4kImportServiceSweepTest {
   private void assertSkipped(P4kImportResultDto result, P4kSweepOutcome outcome) {
     assertThat(sweep(result, P4kKind.ITEM).outcome()).isEqualTo(outcome);
     assertThat(changes(result.runId(), P4kChangeType.SWEEP_SKIPPED))
-        .filteredOn(c -> c.getKind() == P4kKind.ITEM)
+        .filteredOn(c -> c.getKind() == P4kKind.ITEM && c.getClassName() == null)
         .singleElement()
         .satisfies(c -> assertThat(c.getFieldName()).isEqualTo(outcome.name()));
     assertThat(changes(result.runId(), P4kChangeType.VANISHED))

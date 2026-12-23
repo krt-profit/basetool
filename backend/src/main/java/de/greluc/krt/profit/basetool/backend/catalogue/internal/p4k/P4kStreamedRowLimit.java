@@ -37,15 +37,19 @@ public record P4kStreamedRowLimit(long limitBytes) {
    * without reading its text counts in full; the separator after a row counts with it.
    *
    * @param parser the parser on the array's {@code START_ARRAY}; it ends on the {@code END_ARRAY}
+   * @return whether the array holds a row
    * @throws P4kContentTooLargeException when a row passes the limit
    */
-  public void skipRows(@NotNull JsonParser parser) {
+  public boolean skipRows(@NotNull JsonParser parser) {
     long rowStart = parser.currentTokenLocation().getByteOffset();
+    boolean filled = false;
     while (parser.nextToken() != JsonToken.END_ARRAY) {
+      filled = true;
       rowStart = checkedUpTo(parser, rowStart);
       parser.skipChildren();
     }
     checkedUpTo(parser, rowStart);
+    return filled;
   }
 
   /**

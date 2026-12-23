@@ -72,8 +72,9 @@ import org.jetbrains.annotations.Nullable;
  *     the lines of the recipes the P4K delivers, and the newly linked lines of a recipe the Wiki
  *     wrote
  * @param runId the {@code p4k_import_run} of an APPLY, {@code null} for a preview
- * @param sweeps the sweep result per kind (REQ-P4K-011, REQ-P4K-012), in the order of the kinds;
- *     {@code null} in a result stored before the sweep existed
+ * @param sweeps the sweep result per kind (REQ-P4K-011, REQ-P4K-012), in the order of the kinds,
+ *     then the one per table of item values (REQ-P4K-119); {@code null} in a result stored before
+ *     the sweep existed
  * @param massGuardPercent the share of a kind's live P4K-known rows above which the sweep holds the
  *     kind back unless the admin overrides it ({@link P4kSweeper#MASS_GUARD_PERCENT}, REQ-P4K-012);
  *     {@code null} in a result that names none
@@ -109,18 +110,21 @@ public record P4kImportResultDto(
     @Nullable Integer massGuardPercent) {
 
   /**
-   * What the sweep did, or in a preview would do, with one kind (REQ-P4K-011, REQ-P4K-012).
+   * What the sweep did, or in a preview would do, with one kind (REQ-P4K-011, REQ-P4K-012) or with
+   * one table of item values, whose rows it removes instead of stamping them (REQ-P4K-119).
    *
    * @param kind the kind
+   * @param dataset the completeness key of the table, {@code null} for the kind itself
    * @param outcome whether it swept or why it skipped
-   * @param known the kind's live P4K-known rows, those no sweep stamped yet, the base of the mass
-   *     guard
+   * @param known the kind's live P4K-known rows, those no sweep stamped yet, or the table's rows,
+   *     the base of the mass guard
    * @param toStamp the rows the sweep stamps, or would have stamped
    * @param vanished the rows the sweep stamped; in a preview the rows it would stamp
    * @param reappeared stamped rows the run matched again
    */
   public record Sweep(
       P4kKind kind,
+      @Nullable String dataset,
       @Nullable P4kSweepOutcome outcome,
       int known,
       int toStamp,

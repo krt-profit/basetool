@@ -347,7 +347,8 @@ class P4kWeaponModeImportTest {
     assertThat(modes(smg)).hasSize(2);
 
     ObjectNode complete = P4kTestCatalogues.tree();
-    P4kReducedRecords.remove(complete, COMBAT_BASES, OWNER, SMG.toString());
+    P4kReducedRecords.rows(complete, COMBAT_BASES)
+        .forEach(row -> ((ObjectNode) row).put(OWNER, UUID.randomUUID().toString()));
     runs.apply(buildAfterNext(complete), false);
     assertThat(modes(smg)).isEmpty();
   }

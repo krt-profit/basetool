@@ -745,6 +745,13 @@ stamped. A `partial` kind is neither stamped nor cleared, and the report records
 partial". A later match sets `p4k_deleted_at` back to `null` and the report lists the row as
 `REAPPEARED`; the GUID stays, so no new row is created.
 
+**What counts as complete.** A kind, and a value of the items with a completeness key of its own
+(REQ-P4K-119), is complete when the export is complete and **every dataset it is built from is
+available, holds at least one row and is listed in full**. The selection alone does not tell: p4kx
+states `all` for a dataset without rows as well, for example when a patch renames the component type
+it is read from. A dataset that is absent, unavailable or empty therefore removes nothing anywhere:
+its kind is not swept, and no stored value is taken for one the game no longer states.
+
 The sweep covers the five base kinds (items, ships, manufacturers, commodities, blueprints), the
 two category tables (commodity categories from `resourceGroups`, REQ-P4K-025, and blueprint
 categories from `blueprintCategories`, REQ-P4K-027), the starmap objects (REQ-P4K-034) and the shops
@@ -756,6 +763,8 @@ categories from `blueprintCategories`, REQ-P4K-027), the starmap objects (REQ-P4
 - [x] A kind with a repeated GUID, an empty kind and a partial kind each stamp nothing, and the
   report says why.
 - [x] A stamped row matched again is cleared and reported `REAPPEARED`.
+- [x] A dataset without a row, or one the export marks unavailable, leaves every kind built from
+  it incomplete, whatever its selection says.
 
 `P4kSweeper` runs after the reconcilers, in the APPLY's transaction; a preview computes the same
 outcome and writes nothing. A row whose GUID the catalogue lists is never stamped, also when the
@@ -773,7 +782,7 @@ source lists them either.
 The shops are the target `SHOP`, keyed by the name-based UUID of their `key`; a report row names a
 shop by its entity name, and no other source lists them.
 
-**Enforced by:** `P4kImportServiceSweepTest` · **Code:** `P4kSweeper`, `P4kSweepTarget`,
+**Enforced by:** `P4kImportServiceSweepTest`, `P4kReducedCatalogueReaderTest` · **Code:** `P4kSweeper`, `P4kReducedCompleteness`, `P4kSweepTarget`,
 `P4kSweepOutcome` · **ADR:** [ADR-0336](../adr/0336-a-complete-p4k-kind-sweeps-vanished-rows-behind-a-mass-guard-and-every-run-keeps-a-change-report.md) · **Issues:** #2888
 
 ### REQ-P4K-012 — a sweep that would stamp more than 5 % of a kind needs the admin's confirmation
@@ -793,9 +802,11 @@ sweep is skipped, and the report records it. Each override is an audit event
 - [x] 5 % exactly sweeps without the box.
 - [x] Rows an earlier sweep stamped do not count: 2 of 21 live rows hold the kind back, however many
   stamped rows it keeps.
+- [x] The same guard and the same box hold for each table of item values (REQ-P4K-119).
 
 The box is the APPLY parameter `overrideMassGuard`, stored on the job (`override_mass_guard`); the
-audit event's subject is the run, its details `kind`, `count` and `sharePercent`.
+audit event's subject is the run, its details `kind`, for a table also `dataset`, `count` and
+`sharePercent`.
 
 **Enforced by:** `P4kImportServiceSweepTest`, `P4kImportReportControllerMvcTest` · **ADR:**
 [ADR-0336](../adr/0336-a-complete-p4k-kind-sweeps-vanished-rows-behind-a-mass-guard-and-every-run-keeps-a-change-report.md) · **Issues:** #2888, #2901
@@ -5246,10 +5257,17 @@ shows on its own. The import stores each kind in a table of its own, written by 
 - **Unreadable.** Every run, a preview too, reports each value it cannot read as an
   `UNKNOWN_VALUE` row of the item (field `<key>.<path>`, such as `cargoGrids.capacity.scu`,
   REQ-P4K-003) and keeps the item's stored row.
-- **Writes.** An APPLY writes a table only while the catalogue lists its dataset completely. It
-  stores changed values, removes the row of a listed item that states none, and a complete item
-  kind also removes the rows of items it no longer lists. An item merge moves a row onto a survivor
-  that has none.
+- **Writes.** An APPLY writes a table only while the catalogue lists its dataset completely, which an
+  absent, unavailable or empty dataset does not (REQ-P4K-011). It stores changed values, removes the
+  row of a listed item that states none, and a complete item kind also removes the rows of items it
+  no longer lists. An item merge moves a row onto a survivor that has none.
+- **Nothing is removed unseen.** Removing more than 5 % of a table's rows needs the admin's box of
+  REQ-P4K-012; without it the run keeps those rows and still stores what changed. The result lists
+  each table beside the kinds with its rows and the rows to remove, a preview too, and a table whose
+  rows were kept is one `SWEEP_SKIPPED` report row of the kind `ITEM` with the completeness key as
+  its record and `SKIPPED_EMPTY`, `SKIPPED_PARTIAL` or `SKIPPED_MASS_GUARD` as its field. The fuel
+  tank capacities (REQ-P4K-100), the mining lasers (REQ-P4K-105) and the item tags (REQ-P4K-102)
+  follow the same rule.
 - **Not on the exchange.** The exchange's `stats` do not carry these values.
 
 **Evidence for the axes and the unit of the rotation.** Neither the game records nor the p4kx
@@ -5287,9 +5305,14 @@ other assignment fits, for example:
 - [x] A turret's mark is stored with `true` and `false`; one without a mark has no row.
 - [x] A second APPLY updates a changed value and removes the row of an item without the component; a
   partial dataset and a preview change nothing.
+- [x] An absent or empty dataset removes no row, and the preview and the report say so.
+- [x] A dataset that shrinks past the mass guard removes no row but still updates the others; with the
+  box the rows go and one audit event names the table, the count and the share. The same holds for
+  the fuel tanks, the mining lasers and the item tags.
 - [x] An item merge moves a row onto a survivor without one and keeps a survivor's own.
 
-**Enforced by:** `P4kLoadoutValueImportTest`, `P4kReducedCargoGridsTest`,
+**Enforced by:** `P4kLoadoutValueImportTest`, `P4kFuelCapacityImportTest`,
+`P4kMiningLaserImportTest`, `P4kItemTagImportTest`, `P4kReducedCargoGridsTest`,
 `P4kReducedLoadoutValuesTest`, `P4kReducedPowerPoolsTest`, `P4kPowerPoolImportTest`,
 `P4kReducedWeaponModesTest`, `P4kWeaponModeImportTest`,
 `GameItemWeaponModeWriterTest` · **Code:** `P4kItemLoadoutValues`, `P4kReducedLoadoutValues`,
