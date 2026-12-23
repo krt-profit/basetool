@@ -26,6 +26,7 @@ blueprint_pool_slot catalogue
 blueprint_requirement_group catalogue
 blueprint_requirement_modifier catalogue
 blueprint_summary_property catalogue
+cargo_loading_rule catalogue
 city catalogue
 default_blueprint blueprint
 deletion_request identity
@@ -79,6 +80,7 @@ game_item_loadout_digest catalogue
 game_item_loadout_port catalogue
 game_item_mining_laser catalogue
 game_item_missile catalogue
+game_item_pilot_control catalogue
 game_item_port catalogue
 game_item_price catalogue
 game_item_redirect catalogue

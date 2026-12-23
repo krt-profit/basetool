@@ -30,7 +30,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapProfile;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapTravel;
+import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -44,6 +46,7 @@ class P4kReducedStarmapTest {
   private static final String TYPE = "00000000-0000-4000-8000-000000004183";
 
   private final P4kReducedStarmap starmap = new P4kReducedStarmap();
+  private final P4kReducedStarmapAmenities amenities = new P4kReducedStarmapAmenities();
 
   @Test
   void anObject_statesItsRadii_anExplicitZeroIncluded_andTheRulesOfItsType() {
@@ -91,7 +94,7 @@ class P4kReducedStarmapTest {
     assertThat(travel.arrivalRadius()).isEqualTo(P4kSourced.absent());
     assertThat(travel.adoptionRadius()).isEqualTo(stated(5.0));
     assertThat(travel.destination()).isEqualTo(P4kSourced.absent());
-    assertThat(starmap.build(new P4kReducedTexts(), new P4kReducedStorage()).getLast().travel())
+    assertThat(objects().getLast().travel())
         .isEqualTo(
             new P4kStarmapTravel(
                 P4kSourced.absent(),
@@ -111,6 +114,69 @@ class P4kReducedStarmapTest {
     assertThat(travel.destination().origin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
     assertThat(travel.ignoredAsObstacle())
         .isEqualTo(new P4kSourced<>(true, P4kValueOrigin.ENCRYPTED));
+  }
+
+  @Test
+  void theAmenities_keepTheOrderAndRepeatsOfTheLinks_andNoLinksAreAnEmptyList() {
+    acceptAmenity("a", text("Clinic"));
+    acceptAmenity("b", encrypted("\"Garage\""));
+    acceptObject("amenities", cell("[" + link("a", "x/y") + "," + link("a", "x/y") + "]"));
+    acceptObject("amenities", cell("[" + link("b", "x/y") + "," + link("a", "x/y") + "]"));
+    acceptObject("amenities", cell("[]"));
+
+    assertThat(objects())
+        .extracting(object -> object.profile().amenities())
+        .containsExactly(
+            stated(List.of("Clinic", "Clinic")),
+            new P4kSourced<>(List.of("Garage", "Clinic"), P4kValueOrigin.ENCRYPTED),
+            stated(List.of()));
+  }
+
+  @Test
+  void anAmenityWithoutAName_leavesTheWholeListUnstated() {
+    acceptAmenity("a", text("Clinic"));
+    acceptAmenity("b", ABSENT);
+    acceptObject("amenities", cell("[" + link("a", "x/y") + "," + link("b", "x/y") + "]"));
+    acceptObject("amenities", cell("[" + link("missing", "x/y") + "]"));
+    acceptObject("amenities", ABSENT);
+
+    assertThat(objects())
+        .allSatisfy(
+            object -> assertThat(object.profile().amenities()).isEqualTo(P4kSourced.absent()));
+  }
+
+  @Test
+  void theFactionAndTheJurisdiction_areTheNamesOfTheirRecords() {
+    acceptObject(
+        "affiliation",
+        link("f", "libs/records/factions_legacy/headhunters"),
+        "jurisdiction",
+        ABSENT);
+
+    P4kStarmapProfile profile = build().profile();
+    assertThat(profile.affiliation()).isEqualTo(stated("headhunters"));
+    assertThat(profile.jurisdiction()).isEqualTo(P4kSourced.absent());
+  }
+
+  @Test
+  void aPlacedBody_statesItsSurfaceRadius_andAPlaceWithoutOneStatesNone() {
+    acceptObject();
+    assertThat(build().profile().bodyRadius()).isEqualTo(P4kSourced.absent());
+
+    starmap.accept(
+        P4kReducedStarmap.PLACEMENTS,
+        read(object("objectGuid", text(OBJECT), "planetRadius", number(325000))));
+
+    assertThat(build().profile().bodyRadius()).isEqualTo(stated(325000.0));
+  }
+
+  private void acceptAmenity(@NotNull String guid, @NotNull String name) {
+    amenities.accept(read(object("guid", text(guid), "name", name)));
+  }
+
+  @NotNull
+  private static String link(@NotNull String guid, @NotNull String recordPath) {
+    return cell(object("guid", text(guid), "recordPath", text(recordPath)));
   }
 
   private void acceptType(@NotNull String destination, @NotNull String ignored) {
@@ -145,7 +211,13 @@ class P4kReducedStarmapTest {
 
   @NotNull
   private P4kStarmapObjectDto build() {
-    return starmap.build(new P4kReducedTexts(), new P4kReducedStorage()).getFirst();
+    return objects().getFirst();
+  }
+
+  @NotNull
+  private List<P4kStarmapObjectDto> objects() {
+    return starmap.build(
+        new P4kReducedTexts(), new P4kReducedStorage(), new P4kReducedJumpPoints(), amenities);
   }
 
   @NotNull

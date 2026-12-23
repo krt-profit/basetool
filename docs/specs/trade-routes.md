@@ -320,7 +320,7 @@ a row cost their loading only, no second overhead.
 
 **Acceptance**
 
-- [ ] A complete freight total wins; an incomplete one falls back with the mining exclusion.
+- [x] A complete freight total wins; an incomplete one falls back with the mining exclusion.
 - [ ] The reserve lowers the planned capacity and cannot exceed it.
 - [ ] A loadout that changes no cargo grid leaves the type's value, its fallback included.
 
@@ -852,7 +852,7 @@ Each value keeps its provenance (REQ-P4K-085).
 
 **Acceptance**
 
-- [ ] An import stores each value; an absent radius stays unknown, an explicit zero stays zero.
+- [x] An import stores each value; an absent radius stays unknown, an explicit zero stays zero.
 
 #### REQ-TRADE-047 — The trading lists filter and group commodities by their category
 

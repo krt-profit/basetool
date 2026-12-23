@@ -29,6 +29,7 @@ GAUGE|basetool.operation.open.oldest.age|{}|seconds
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=BLUEPRINT_CATEGORY}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=BLUEPRINT_POOL}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=BLUEPRINT}|null
+GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=CARGO_LOADING_RULE}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=COMMODITY}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=CONTRACT_SCENARIO}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=CONTRACT}|null
@@ -71,6 +72,12 @@ GAUGE|basetool.p4k.import.last.run.rows|{kind=BLUEPRINT_POOL, outcome=matched}|n
 GAUGE|basetool.p4k.import.last.run.rows|{kind=BLUEPRINT_POOL, outcome=reappeared}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=BLUEPRINT_POOL, outcome=unmatched}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=BLUEPRINT_POOL, outcome=vanished}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=CARGO_LOADING_RULE, outcome=added}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=CARGO_LOADING_RULE, outcome=changed}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=CARGO_LOADING_RULE, outcome=matched}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=CARGO_LOADING_RULE, outcome=reappeared}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=CARGO_LOADING_RULE, outcome=unmatched}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=CARGO_LOADING_RULE, outcome=vanished}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=COMMODITY, outcome=added}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=COMMODITY, outcome=changed}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=COMMODITY, outcome=matched}|null
@@ -179,6 +186,7 @@ GAUGE|basetool.p4k.review.case.open.oldest.age|{}|seconds
 GAUGE|basetool.p4k.review.cases.open|{kind=BLUEPRINT_CATEGORY}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=BLUEPRINT_POOL}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=BLUEPRINT}|null
+GAUGE|basetool.p4k.review.cases.open|{kind=CARGO_LOADING_RULE}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=COMMODITY}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=CONTRACT_SCENARIO}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=CONTRACT}|null

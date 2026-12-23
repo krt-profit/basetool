@@ -28,7 +28,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * The facts of a kind the import mirrors one to one from a record into a column, an unstated one as
- * {@code null}, each attested with the origin the record states for it (REQ-P4K-085).
+ * {@code null} unless the fact {@linkplain Fact#keepingUnstated() keeps the stored value}, each
+ * attested with the origin the record states for it (REQ-P4K-085).
  *
  * @param facts the mirrored columns
  * @param <R> the record type
@@ -53,6 +54,7 @@ record P4kMirroredFacts<R, E>(@NotNull List<Fact<R, E, ?>> facts) {
    * @param setter writes the value
    * @param stated reads the record's value with its origin
    * @param label renders a value for the change report
+   * @param keepsUnstated whether an unstated value leaves the stored one
    * @param <R> the record type
    * @param <E> the row type
    * @param <V> the value type
@@ -62,7 +64,8 @@ record P4kMirroredFacts<R, E>(@NotNull List<Fact<R, E, ?>> facts) {
       @NotNull Function<E, V> stored,
       @NotNull BiConsumer<E, V> setter,
       @NotNull Function<R, P4kSourced<V>> stated,
-      @NotNull Function<V, String> label) {
+      @NotNull Function<V, String> label,
+      boolean keepsUnstated) {
 
     /**
      * Creates a column whose values the report shows as they are.
@@ -80,17 +83,46 @@ record P4kMirroredFacts<R, E>(@NotNull List<Fact<R, E, ?>> facts) {
       this(column, stored, setter, stated, String::valueOf);
     }
 
+    /**
+     * Creates a column that mirrors an unstated value as {@code null}.
+     *
+     * @param column the column
+     * @param stored reads the stored value
+     * @param setter writes the value
+     * @param stated reads the record's value with its origin
+     * @param label renders a value for the change report
+     */
+    Fact(
+        @NotNull String column,
+        @NotNull Function<E, V> stored,
+        @NotNull BiConsumer<E, V> setter,
+        @NotNull Function<R, P4kSourced<V>> stated,
+        @NotNull Function<V, String> label) {
+      this(column, stored, setter, stated, label, false);
+    }
+
+    /**
+     * Returns the column for a fact whose absence can also mean the catalogue could not read it.
+     *
+     * @return the column, keeping the stored value, without its attestation, when none is stated
+     */
+    @NotNull
+    Fact<R, E, V> keepingUnstated() {
+      return new Fact<>(column, stored, setter, stated, label, true);
+    }
+
     private void copy(@NotNull R record, @NotNull E row) {
       setter.accept(row, stated.apply(record).value());
     }
 
     private void mirror(@NotNull R record, @NotNull E row, @NotNull P4kRowWriter writer) {
-      writer.mirror(
-          column,
-          stored.apply(row),
-          stated.apply(record).value(),
-          value -> setter.accept(row, value),
-          label);
+      V current = stored.apply(row);
+      V incoming = stated.apply(record).value();
+      if (keepsUnstated) {
+        writer.lead(column, current, incoming, value -> setter.accept(row, value), label);
+      } else {
+        writer.mirror(column, current, incoming, value -> setter.accept(row, value), label);
+      }
     }
 
     @NotNull

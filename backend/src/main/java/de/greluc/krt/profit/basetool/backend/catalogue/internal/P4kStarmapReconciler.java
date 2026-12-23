@@ -71,6 +71,12 @@ public class P4kStarmapReconciler {
   /** The column of the English name. */
   private static final String NAME = "name";
 
+  /** The column of the English description. */
+  private static final String DESCRIPTION = "description";
+
+  /** The column of the German description. */
+  private static final String DESCRIPTION_DE = "description_de";
+
   /** The columns of the position's coordinates, by axis. */
   private static final List<String> POSITION = List.of("position_x", "position_y", "position_z");
 
@@ -107,6 +113,7 @@ public class P4kStarmapReconciler {
         continue;
       }
       run.put(guid, write(record, guid, byGuid, storageStated, context));
+      reportUnknownShipSize(record, context);
     }
     run.forEach((guid, pending) -> {
       linkParent(pending, guid, byGuid, parents, context);
@@ -185,6 +192,16 @@ public class P4kStarmapReconciler {
         target.getNameDe(),
         P4kFields.germanName(record.name()),
         target::setNameDe);
+    writer.leadGameText(
+        DESCRIPTION,
+        target.getDescription(),
+        P4kStarmapFacts.descriptionEn(record),
+        target::setDescription);
+    writer.leadGameText(
+        DESCRIPTION_DE,
+        target.getDescriptionDe(),
+        P4kStarmapFacts.descriptionDe(record),
+        target::setDescriptionDe);
     P4kStarmapFacts.FACTS.mirror(record, target, writer);
     if (storageStated) {
       writer.mirror(
@@ -195,6 +212,20 @@ public class P4kStarmapReconciler {
           P4kStorageRegistration::label);
     }
     return new Pending(record, target, writer);
+  }
+
+  /**
+   * Reports a size code of a jump gate the Basetool does not know (REQ-P4K-003).
+   *
+   * @param record the record
+   * @param context the run
+   */
+  private static void reportUnknownShipSize(
+      @NotNull P4kStarmapObjectDto record, @NotNull P4kImportContext context) {
+    String code = record.largestShipSizeCode().value();
+    if (code != null && P4kStarmapFacts.largestShipSize(record).value() == null) {
+      context.getReport().unknownValue(KIND, record, "largestShipSizeCode", code);
+    }
   }
 
   /**
@@ -316,6 +347,7 @@ public class P4kStarmapReconciler {
     StarmapObject row = pending.row();
     P4kValueOrigin identity = record.identityOrigin();
     P4kValueOrigin name = P4kLocalisedText.originOf(record.name());
+    P4kValueOrigin description = P4kLocalisedText.originOf(record.profile().description());
     P4kValueOrigin position = record.position().origin();
     P4kSourced<P4kStorageRegistration> storage =
         storageStated ? record.storage() : P4kSourced.absent();
@@ -344,6 +376,16 @@ public class P4kStarmapReconciler {
                 row.getNameDe(),
                 P4kFields.germanName(record.name()),
                 name)
+            .confirm(
+                DESCRIPTION,
+                row.getDescription(),
+                P4kStarmapFacts.descriptionEn(record),
+                description)
+            .confirm(
+                DESCRIPTION_DE,
+                row.getDescriptionDe(),
+                P4kStarmapFacts.descriptionDe(record),
+                description)
             .confirm(
                 P4kReportColumns.PARENT_ID,
                 row.getParentId(),
@@ -417,6 +459,8 @@ public class P4kStarmapReconciler {
     row.setPositionZ(record.coordinate(2));
     row.setName(P4kLocalisedText.enOf(record.name()));
     row.setNameDe(P4kFields.germanName(record.name()));
+    row.setDescription(P4kStarmapFacts.descriptionEn(record));
+    row.setDescriptionDe(P4kStarmapFacts.descriptionDe(record));
     P4kStarmapFacts.FACTS.copy(record, row);
   }
 

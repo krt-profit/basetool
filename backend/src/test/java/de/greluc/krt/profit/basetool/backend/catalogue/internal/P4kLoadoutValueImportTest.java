@@ -29,12 +29,14 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemCargoGrid;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemCargoGridRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFlightControllerRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemMissileRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemPilotControlRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemResourceOutputRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSignatureRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MissileValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.PilotControlValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceFlowUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SignatureValues;
@@ -50,6 +52,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -74,6 +77,7 @@ class P4kLoadoutValueImportTest {
   @Autowired private GameItemMissileRepository missiles;
   @Autowired private GameItemResourceOutputRepository outputs;
   @Autowired private GameItemSignatureRepository signatures;
+  @Autowired private GameItemPilotControlRepository pilotControls;
   @Autowired private GameItemFlightControllerRepository controllers;
   @Autowired private P4kLoadoutValueReconciler reconciler;
   @Autowired private EntityManager entityManager;
@@ -140,6 +144,25 @@ class P4kLoadoutValueImportTest {
 
     assertThat(controllers.findById(itemId(CANNON)).orElseThrow().getValues())
         .isEqualTo(new FlightValues(212.0, 1200.0, 450.0, 240.0, 38.0, 110.0, 32.0));
+  }
+
+  @Test
+  void anApply_storesWhetherThePilotFiresATurret_andNoRowForOneThatDoesNotSay() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ArrayNode turrets = P4kReducedRecords.rows(root, "configurations.turretHealth");
+    turrets.add(turret(CANNON, P4kCells.cell("false")));
+    turrets.add(turret(SALVAGE_HEAD, P4kCells.ABSENT));
+
+    apply(root);
+
+    assertThat(pilotControls.findById(itemId(CANNON)).orElseThrow().getValues())
+        .isEqualTo(new PilotControlValues(false));
+    assertThat(pilotControls.findById(itemId(SALVAGE_HEAD))).isEmpty();
+  }
+
+  @NotNull
+  private static ObjectNode turret(@NotNull UUID owner, @NotNull String vehiclePilot) {
+    return P4kCells.component(owner.toString(), 0, "allowVehiclePilot", vehiclePilot);
   }
 
   @Test

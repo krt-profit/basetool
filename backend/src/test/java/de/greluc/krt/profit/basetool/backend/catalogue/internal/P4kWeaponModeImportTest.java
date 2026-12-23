@@ -194,11 +194,15 @@ class P4kWeaponModeImportTest {
     assertThat(modes(smg))
         .extracting(GameItemWeaponMode::getDetails)
         .containsExactly(
-            new WeaponModeDetails(new DamageByType(0.0, 13.0, 0.0, 0.0, 0.0, 0.0), null, null),
+            new WeaponModeDetails(
+                new DamageByType(0.0, 13.0, 0.0, 0.0, 0.0, 0.0), null, null, null, null, null),
             new WeaponModeDetails(
                 new DamageByType(0.0, SMG_FULL_CHARGE_DAMAGE, 0.0, 0.0, 0.0, 0.0),
                 new WeaponBurst(3, 0.3),
-                new WeaponCharge(3.0, 0.8, true, false, 1.2)));
+                new WeaponCharge(3.0, 0.8, true, false, 1.2),
+                null,
+                null,
+                null));
   }
 
   @Test
