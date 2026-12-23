@@ -40,6 +40,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 /** Verifies the needs table's responsive layout and row actions (REQ-SUP-021). */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class SupplyNeedsTableLayoutE2eTest {
 
   /** Provisions (or, in staging mode, targets) the stack for the whole run. */

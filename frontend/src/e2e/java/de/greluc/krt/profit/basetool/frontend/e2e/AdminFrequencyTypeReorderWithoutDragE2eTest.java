@@ -44,6 +44,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * the live region announces the move. Runs as {@code test-admin}.
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class AdminFrequencyTypeReorderWithoutDragE2eTest {
 
   /** Provisions (or, in staging mode, targets) the shared stack for the whole run. */

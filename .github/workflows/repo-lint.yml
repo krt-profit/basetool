@@ -1,8 +1,8 @@
 name: Repo Lint
 
 on:
-  push:
-    branches: [main]
+  schedule:
+    - cron: '29 3 * * *'
   pull_request:
     branches: [main]
   merge_group:
@@ -263,13 +263,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/check_e2e_docs.py
 
-      - name: e2e-device-matrix / Self-test the comparison
+      - name: e2e-matrix / Self-test the matrix check
         if: ${{ !cancelled() }}
-        run: python3 .github/scripts/check_e2e_device_matrix.py --selftest
+        run: python3 .github/scripts/check_e2e_matrix.py --selftest
 
-      - name: e2e-device-matrix / Check the E2E device matrix against DEVICE_CLASSES
+      - name: e2e-matrix / Check that the E2E matrix runs the whole suite
         if: ${{ !cancelled() }}
-        run: python3 .github/scripts/check_e2e_device_matrix.py
+        run: python3 .github/scripts/check_e2e_matrix.py
 
       - name: app-version / Self-test the version resolver
         if: ${{ !cancelled() }}
@@ -531,6 +531,19 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/image_reuse_plan.py --selftest
 
+      - name: gradle-cache / Only workflows set up Gradle
+        if: ${{ !cancelled() }}
+        run: |
+          if grep -rnE 'uses: (\./\.github/actions/setup-jdk-gradle|gradle/actions/setup-gradle)' \
+            .github/actions --exclude-dir=setup-jdk-gradle; then
+            echo "::error::setup-jdk-gradle loses cache-read-only in a nested composite action; call it from the workflow (REQ-OPS-074)"
+            exit 1
+          fi
+
+      - name: sandbox-image-plan / Self-test the pull-request image selection
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/sandbox_image_plan.py --selftest
+
       - name: ci-superseded / Self-test the superseded main-push decision
         if: ${{ !cancelled() }}
         run: bash scripts/ci-superseded.test.sh
@@ -642,3 +655,31 @@ jobs:
       - name: loki-rules / Check Loki alerting rules
         if: ${{ !cancelled() }}
         run: scripts/check-loki-rules.sh
+
+  report:
+    name: Report a failed nightly run
+    needs: [linters, repo-gates, self-tests, container-checks]
+    if: always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/report-failed-run
+
+      - name: Open or update the failed-run issue
+        uses: ./.github/actions/report-failed-run
+        with:
+          title: Nightly Repo Lint failed on main
+          message: >-
+            The nightly Repo Lint run on `main` failed. Every pull request and merge group passed the
+            same checks, so the cause is outside the diff: an expired pin, a changed advisory or a
+            tool that is no longer downloadable. Read the log of the failed job.
+          label: ci
+          token: ${{ github.token }}

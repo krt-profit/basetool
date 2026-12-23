@@ -276,7 +276,10 @@ and "works in the IDE" is not a passing state.
 ### CI
 
 The [CI workflow](.github/workflows/ci.yml) runs `./gradlew build --continue
---configuration-cache` on every PR, merge group and push to `main`. That includes Spotless, Checkstyle,
+--configuration-cache` on every PR, merge group and push to `main`: on a PR and in a merge group as two
+parallel jobs, the backend and everything else, whose verdict is the check *Build, Test & Lint*; on
+`main` in one job that takes over the merge group's build cache and writes the caches every other run
+reads (REQ-OPS-074). That includes Spotless, Checkstyle,
 SpotBugs, the frontend asset linters and JS type check, the full JUnit
 suite, and the JaCoCo coverage report. Reports are uploaded as workflow
 artefacts so reviewers can download them when investigating a failure.
@@ -430,6 +433,7 @@ signer identity, image pins, dashboards, log masking, ansible-lint, …),
 (Prometheus rules and config, Alertmanager, Alloy, Loki, the edge nginx,
 the Keycloak issuer). Every repo-lint check is a step named `<check> / …` and runs
 even when an earlier one failed, so the job log lists every finding.
+The workflow runs on PRs, in merge groups and nightly on `main`, not on a push.
 Further PR checks run alongside (some only when their paths are
 touched) and are expected to pass:
 [`vulnerability-scan.yml`](.github/workflows/vulnerability-scan.yml),
@@ -438,7 +442,7 @@ touched) and are expected to pass:
 [`cache-janitor.yml`](.github/workflows/cache-janitor.yml) is housekeeping,
 not a check: after each CodeQL run on `main`, daily and when a PR closes it deletes
 Actions caches nothing will read again — superseded CodeQL dependency caches,
-every Gradle cache on `main` but the newest `gradle-home-` entry per job family
+every Gradle cache on `main` but the newest `gradle-home-` entry per runner platform
 and the extracted bundles it was saved or restored with
 ([`prune_gradle_caches.py`](.github/scripts/prune_gradle_caches.py); anything
 touched in the last two hours stays, for runs in flight) and a closed PR's caches —
@@ -475,9 +479,11 @@ all four; a finding you accept goes into `.github/zizmor.yml` with its
 reason.
 
 The Playwright end-to-end suite ([`e2e.yml`](.github/workflows/e2e.yml))
-runs on a PR **only when it carries the `e2e` label** (and once a day on
+runs on a PR **only when it carries the `e2e` label and is not a draft** (and once a day on
 `main`; GitHub starts scheduled runs hours after their cron time, so none
-of this repository's schedules is a clock time). Maintainers apply the label to any PR that touches frontend
+of this repository's schedules is a clock time). A PR runs the whole suite on Chromium and the
+tests tagged `browser-sensitive` on Firefox and WebKit; the daily run covers everything on all three
+(ADR-0498). Maintainers apply the label to any PR that touches frontend
 flows, auth / session, controllers or migrations; ask for it if your PR
 does.
 
@@ -509,14 +515,14 @@ GitHub Advisory Database, not the NVD (REQ-OPS-054, ADR-0325):
   submits the PR's resolved Gradle graph, then fails when the PR adds a
   dependency with a HIGH or CRITICAL advisory, in any scope. In the merge
   queue both jobs skip, which reports the required check as passed.
-- **Every `main` push, weekly and on PRs that touch the build files, the
+- **Daily, and on PRs and `main` pushes that touch the build files, the
   catalog or a lockfile**, the
   [Vulnerability Scan](.github/workflows/vulnerability-scan.yml) builds the
   four CycloneDX SBOMs and runs Trivy over them and over the npm lockfiles
   (dev dependencies included). A HIGH or CRITICAL finding with a fixed version
-  fails its `Scan (<target>)` job; outside PRs the SARIF goes to the Security
-  tab under `trivy-deps-<target>`. A failed weekly scan opens the issue
-  *Weekly vulnerability scan failed*.
+  fails its `Scan <target>` step; outside PRs the SARIF goes to the Security
+  tab under `trivy-deps-<target>`. A failed scheduled scan opens the issue
+  *Scheduled vulnerability scan failed*.
 - **The same workflow scans every digest-pinned image of the Quadlet units**,
   advisory, under `trivy-image-<repository>`. A change that drops an image
   repository from the units is followed by a run of the workflow with

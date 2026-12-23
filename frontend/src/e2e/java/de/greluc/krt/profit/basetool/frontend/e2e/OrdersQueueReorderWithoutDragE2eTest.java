@@ -44,6 +44,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * touch target.
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class OrdersQueueReorderWithoutDragE2eTest {
 
   /** Provisions (or, in staging mode, targets) the shared stack for the whole run. */

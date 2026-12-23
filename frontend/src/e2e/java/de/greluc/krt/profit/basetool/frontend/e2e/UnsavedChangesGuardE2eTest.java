@@ -38,6 +38,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * data form still does.
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class UnsavedChangesGuardE2eTest {
 
   /** Provisions (or, in staging mode, targets) the stack for the whole run. */

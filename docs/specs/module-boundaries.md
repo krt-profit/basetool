@@ -223,8 +223,9 @@ Spring Modulith and ArchUnit. Module detection is `explicitly-annotated`
 (`spring.modulith.detection-strategy` in the backend's `application-test.yml`): only a package whose
 `package-info` carries `@ApplicationModule` is a Modulith module. `ModularityTest` asserts that the
 detected module set equals its declared list (REQ-MOD-006) and that `ApplicationModules.verify()`
-passes. The `Documenter` output is written to `backend/build/spring-modulith-docs` and is not
-committed.
+passes. `:backend:moduleDocumentation` writes the `Documenter` output to
+`backend/build/spring-modulith-docs`; it is not committed. `module-documentation.yml` runs it weekly
+and uploads the result, so no build of a pull request renders it (ADR-0499).
 
 The annotation types come from `spring-modulith-api`, a `compileOnly` dependency of the backend's
 main source set (ADR-0233 amendment 1); the engine (`core`, `docs`) stays `testImplementation`.
