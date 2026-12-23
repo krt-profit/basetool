@@ -85,9 +85,10 @@ class ModularityTest {
           "refinery",
           "reputation",
           "scope",
+          "starmap",
           "supply");
 
-  private static final int DECLARED_MODULE_FLOOR = 30;
+  private static final int DECLARED_MODULE_FLOOR = 31;
 
   /**
    * Modules without an {@code api} package: their types lie in the base package, which is their
@@ -100,7 +101,7 @@ class ModularityTest {
    * other module may depend on them and no declaration allows them.
    */
   private static final Set<String> INTERNAL_ONLY_MODULES =
-      Set.of("dashboard", "leadership", "navigation", "personalinventory");
+      Set.of("dashboard", "leadership", "navigation", "personalinventory", "starmap");
 
   private static final String API = "api";
 

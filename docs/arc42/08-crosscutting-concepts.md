@@ -322,7 +322,7 @@ shape change there can break a login while both artifacts look healthy. That one
 only genuine cross-artifact contract the backend has, and the machinery never covered it: the tiers
 were keyed to the OpenAPI document, which does not describe `/internal/**`.
 
-Every operation of the document carries one domain tag (`x-domain`, 23 domains) and every schema
+Every operation of the document carries one domain tag (`x-domain`, 25 domains) and every schema
 name belongs to one Java type (REQ-API-018); `CommittedOpenApi` and the committed `openapi.json`
 stay, because they are the input the frontend's generated DTO types and the DTO mirror tests read
 (REQ-API-007) — drift between our own two modules, not a promise to a third party.
@@ -746,7 +746,7 @@ third-party view is published from `docs/exchange/`.
 
 The backend is cut into domain modules inside its one Gradle module (plan
 [`DOMAIN_MODULARISATION_PLAN.md`](../archive/DOMAIN_MODULARISATION_PLAN.md)); every domain class lies
-in a module package, and the domain map declares 30 modules
+in a module package, and the domain map declares 31 modules
 ([`module-boundaries.md`](../specs/module-boundaries.md)). Five rules hold for every module:
 
 - **One package per domain, with a rank.** A module depends only on lower ranks or on what its

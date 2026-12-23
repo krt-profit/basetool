@@ -4,7 +4,7 @@
 > [ADR-0482](../adr/0482-the-starmap-draws-three-views-from-one-scene.md),
 > [ADR-0483](../adr/0483-the-starmap-draws-stock-route-and-measurement-as-layers-that-supply-data-only.md),
 > [ADR-0484](../adr/0484-three-js-is-the-frontends-first-third-party-library-minified-by-us-and-loaded-for-3d-only.md)
-> **Status:** Specified, not implemented. The decisions come from the wayfinder map
+> **Status:** Implementation in progress; a ticked acceptance item is built. The decisions come from the wayfinder map
 > [#4338](https://github.com/krt-profit/basetool/issues/4338); the roadmap item is
 > [#2827](https://github.com/krt-profit/basetool/issues/2827).
 
@@ -52,9 +52,9 @@ for every signed-in member but linked nowhere.
 
 **Acceptance**
 
-- [ ] A hidden object is drawn once it carries a storage place, and is not drawn when an admin set it
+- [x] A hidden object is drawn once it carries a storage place, and is not drawn when an admin set it
   to `HIDDEN`; the list names it in both cases.
-- [ ] An object without a position, link or storage place appears nowhere.
+- [x] An object without a position, link or storage place appears nowhere.
 
 #### REQ-MAP-010 — Nine kinds tell the objects apart, and three start switched off
 
@@ -79,7 +79,7 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 
 **Acceptance**
 
-- [ ] Each rule gives its kind on a fixture object, and a gateway is never a station.
+- [x] Each rule gives its kind on a fixture object, and a gateway is never a station.
 - [ ] An asteroid base with a UEX link shows in the starting state and disappears when the member
   switches its kind off.
 
@@ -97,7 +97,7 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 
 **Acceptance**
 
-- [ ] A place 99,000 km from a moon belongs to it; one 101,000 km from every body stands free.
+- [x] A place 99,000 km from a moon belongs to it; one 101,000 km from every body stands free.
 - [ ] The overview draws one line per jump connection of the system graph.
 
 #### REQ-MAP-012 — Crowded places become a group, and important names always show

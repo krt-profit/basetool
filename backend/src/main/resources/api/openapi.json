@@ -59,6 +59,8 @@
   }, {
     "name" : "reputation"
   }, {
+    "name" : "starmap"
+  }, {
     "name" : "supply"
   } ],
   "paths" : {
@@ -88207,6 +88209,117 @@
         "x-domain" : "catalogue"
       }
     },
+    "/api/v1/starmap" : {
+      "get" : {
+        "operationId" : "getStarmap",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StarmapResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "tags" : [ "starmap" ],
+        "x-domain" : "starmap"
+      }
+    },
     "/api/v1/supply/admin/settings" : {
       "get" : {
         "operationId" : "settings",
@@ -107259,6 +107372,57 @@
         },
         "required" : [ "scwikiUuid", "version" ]
       },
+      "MapShopFacts" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "terminalId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "MapTerminalFacts" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        }
+      },
+      "MapUexName" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "nickname" : {
+            "type" : "string"
+          }
+        }
+      },
       "MaterialAttributionTargetDto" : {
         "type" : "object",
         "properties" : {
@@ -118316,6 +118480,74 @@
           }
         }
       },
+      "StarmapObjectDto" : {
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "type" : "string",
+            "enum" : [ "STAR", "PLANET", "MOON" ]
+          },
+          "bodyId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "drawn" : {
+            "type" : "boolean"
+          },
+          "equipment" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "REFINERY", "CLINIC", "REFUEL", "REPAIR", "FREIGHT_ELEVATOR", "LOADING_DOCK" ]
+            }
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "CELESTIAL_BODY", "LANDING_ZONE", "GATEWAY", "STATION", "OUTPOST", "LAGRANGE_POINT", "ASTEROID_BASE", "INSTALLATION", "SPECIAL_SITE" ]
+          },
+          "mark" : {
+            "type" : "string",
+            "enum" : [ "HIDDEN_IN_GAME", "POSITION_UNKNOWN", "HIDDEN_BY_ADMIN", "NOT_IN_GAME" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "nameDe" : {
+            "type" : "string"
+          },
+          "position" : {
+            "$ref" : "#/components/schemas/StarmapPositionDto"
+          },
+          "shops" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MapShopFacts"
+            }
+          },
+          "shownAtFirst" : {
+            "type" : "boolean"
+          },
+          "storagePlace" : {
+            "type" : "string"
+          },
+          "terminals" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MapTerminalFacts"
+            }
+          },
+          "uexNames" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MapUexName"
+            }
+          }
+        }
+      },
       "StarmapObjectRefDto" : {
         "type" : "object",
         "properties" : {
@@ -118371,6 +118603,34 @@
           },
           "storagePlaceName" : {
             "type" : "string"
+          }
+        }
+      },
+      "StarmapPositionDto" : {
+        "type" : "object",
+        "properties" : {
+          "x" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "y" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "z" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "StarmapResponse" : {
+        "type" : "object",
+        "properties" : {
+          "systems" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StarmapSystemDto"
+            }
           }
         }
       },
@@ -118434,6 +118694,27 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/StarmapUexPlaceDto"
+            }
+          }
+        }
+      },
+      "StarmapSystemDto" : {
+        "type" : "object",
+        "properties" : {
+          "checksum" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "objects" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StarmapObjectDto"
             }
           }
         }

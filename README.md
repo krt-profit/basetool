@@ -451,6 +451,15 @@ These canonical Spring properties bound it and time the travel-data jobs:
 | `krt.uex.retry-delay-millis` | `2000` | Pause before the first repetition; doubles before each further one (`1`–`10000` ms). |
 | `krt.uex.travel-data-initial-delay` | `600000` | Wait after the boot before the first run of the daily travel-data jobs (the jump points), so the UEX sweep has stored the orbits they bind to (ms). |
 
+### Starmap
+
+The starmap groups places by celestial body
+([REQ-MAP-011](docs/specs/starmap.md#req-map-011--places-belong-to-the-nearest-body-and-the-map-has-four-levels)):
+
+| Property | Default | Contract |
+| --- | --- | --- |
+| `starmap.grouping.max-distance` | `100000` | How far a place may lie from the centre of a planet or moon to belong to it, in kilometres; above zero. |
+
 ### Loaner matrix read
 
 The backend reads the RSI Knowledge Base article "Loaner Ship Matrix" through the anonymous Zendesk
