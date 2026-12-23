@@ -285,6 +285,21 @@ Rules:
     `location.starmap_object_id` and `location.reference_only` are dropped in the migration that
     gives a storage place and its starmap object one id (REQ-P4K-115). Going back needs the backup
     taken before the release; the alternative is a forward migration.
+  - **Owner-approved single-phase exception: V525** (`move_material_p4k_overrides_into_corrections`,
+    2026-12-23, REQ-P4K-024/025). `material.resource_group_manual` and
+    `material.refined_material_manual` are dropped in the migration that turns each manual override
+    into a P4K correction. An override without a known author, or whose value has no P4K identity,
+    becomes no correction and loses its flag. Going back to 1.30.4 needs the backup taken directly
+    before the update; otherwise the way is a fix forward, a migration that re-adds both columns.
+  - **Owner-approved single-phase exception: V650 / V651** (`material_price_inventory_grades`,
+    `ship_type_container_sizes_list`, 2026-12-23, #4177, #4186). V650 renames
+    `material_price.status_buy` and `status_sell` to `inventory_grade_buy` and
+    `inventory_grade_sell` and turns them from Boolean into the UEX grade 0 to 7; V651 turns
+    `ship_type.container_sizes` from text into a list of numbers. `true` became grade 1; what is lost
+    is `false`, which stood for every other grade and became `NULL` until the next price sync, and a
+    container-size text with an entry that is no number, which became `NULL` until the next vehicle
+    sync. Going back to 1.30.4 needs the backup taken directly before the update; otherwise the way
+    is a fix forward.
 * **Drop-then-add in one file is allowed only on tables that did not yet ship
   to production**, i.e. for migrations younger than the most recently
   deployed version. Use sparingly and only during the very first iteration of

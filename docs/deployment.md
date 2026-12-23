@@ -1071,6 +1071,13 @@ none of this: the drift re-apply of the next tick brings it back the same way.
 > Redis `default` back on ([The Redis ACL](#the-redis-acl)) and the confidential frontend client
 > back to public ([`OAUTH2_CONFIDENTIAL_CLIENT_MIGRATION.md`](archive/OAUTH2_CONFIDENTIAL_CLIENT_MIGRATION.md)).
 
+> [!warning] 1.31.0 does not go back to 1.30.4 without a restore
+> 1.31.0 drops, renames and retypes columns 1.30.4 reads, so 1.30.4 does not start on its schema and
+> the automatic rollback of the health gate cannot bring it back either. Going back is a restore of
+> the backup taken directly before the update ([`backup.md`](backup.md)); without it the way is a fix
+> forward. The migrations, and what each loses, are the single-phase exceptions in the
+> [migration rules](../backend/src/main/resources/db/migration/README.md).
+
 `--check-only` doubles as the signature preflight in the real `deploy` context and writes no metric.
 
 ---
