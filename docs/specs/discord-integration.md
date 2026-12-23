@@ -214,6 +214,14 @@ requirement is that the member is never stranded:
   started in, an old login page was reopened, or cookies are blocked — and the member starts again
   from the link, completing every step in the same browser. Keycloak's own text blames disabled
   cookies only.
+- **The expired page's language links lead on.** A Discord button or callback that was already used
+  ends on Keycloak's *"Diese Seite ist nicht mehr gültig"* page, rendered at
+  `/broker/discord/{login|endpoint}`. Keycloak 26.8.4 builds that page's language links from the
+  request path without its `session_code` or `state`, so each of them answered `400` and logged
+  `ERROR … IdentityBrokerService … invalidRequestMessage`. On a broker path the login forms provider
+  `krt-freemarker` points them at the login's last step instead, the target of the page's own
+  continue link, in the chosen language (ADR-0228 amendment 2). On every other path the links stay
+  Keycloak's.
 - **Nothing new is logged or measured.** The event stays in Keycloak's event log and in
   `keycloak_user_events_total{event="identity_provider_login", error="cookie_not_found"}`, which the existing
   `KeycloakLoginErrorSpike` alert already reads.
@@ -225,6 +233,10 @@ requirement is that the member is never stranded:
   the public origin; without it, it carries none. _(reproduced 2026-09-25 against a local Keycloak
   26.7.4 distribution with the krt-theme and a throwaway realm; the theme has no automated harness.)_
 - [x] The page shows the krt-theme text in German and English.
+- [x] On the expired page of a reused Discord button and of a reloaded Discord callback, both
+  language links open the login page in the chosen language, and Keycloak logs no
+  `invalidRequestMessage`. _(`ExpiredPageLanguageLinksTest`; reproduced and checked 2026-12-23
+  against a local Keycloak 26.8.4 with the krt-theme and a throwaway realm.)_
 - [x] `provision-keycloak-realm.test.sh` cases 2 and 5: a new frontend client is created with the
   `baseUrl`, and an existing one without it is converged.
 - [x] Production's `basetool-frontend` carries the `baseUrl`. _(2026-09-25: set by the owner by
@@ -233,11 +245,15 @@ requirement is that the member is never stranded:
   the value the provisioner converges to, so its next production run should plan no `baseUrl`
   change.)_
 
-**Enforced by:** `scripts/provision-keycloak-realm.test.sh` · review of the theme bundles ·
+**Enforced by:** `scripts/provision-keycloak-realm.test.sh` · `ExpiredPageLanguageLinksTest`
+(keycloak-spi) · review of the theme bundles ·
 **Code:** `scripts/provision-keycloak-realm.py` (`client_specs`, `basetool-frontend`),
-`keycloak-theme/krt-theme/login/messages/messages_{de,en}.properties` · **Decision:**
+`keycloak-theme/krt-theme/login/messages/messages_{de,en}.properties`,
+`DeviceConsentLoginFormsProvider.createCommonAttributes` · **Decisions:**
 [ADR-0202](../adr/0202-a-realm-is-brought-to-the-production-shape-by-a-provisioner-that-never-deletes.md)
-amendment 3
+amendment 3,
+[ADR-0228](../adr/0228-a-login-forms-provider-shows-the-device-code-on-the-consent-page.md)
+amendment 2
 
 ### REQ-SEC-022 — Deny a colliding Discord first-login & redirect to account linking (fail-open)
 

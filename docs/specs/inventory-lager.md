@@ -750,7 +750,9 @@ of the sale proceeds **proportional to the SCU deducted from its earmark** — `
 amount_j / X`, one squadron-`INCOME` `MissionFinanceEntry` per credited mission — with the rest (SCU
 taken from the mission rest, plus SCU deducted from a mission the seller does not participate in)
 staying the seller's personal proceeds. Only missions the seller participates in receive an entry;
-there is no separate income-attribution input.
+there is no separate income-attribution input. `sellAmount` carries at most 15 integer digits and 4
+decimals, what a finance entry stores; any other amount is refused with `400` before the sale is
+computed.
 
 **Acceptance**
 
@@ -796,6 +798,8 @@ there is no separate income-attribution input.
 - [ ] A SELL credits each mission proportionally to the SCU deducted from its earmark
   (`sellAmount × scu/sold`), leaves the rest (unassigned + non-participated) personal, and books no
   entry when nothing is deducted from a mission earmark.
+- [x] A `sellAmount` with more than 15 integer digits or 4 decimals, a very large exponent included,
+  is refused by the request validation (`InventoryItemBookOutDtoValidationTest`).
 - [ ] Each allocation add / change / remove records the matching `INVENTORY_ALLOCATION_*` audit event.
 - [ ] A book-in naming exactly one order / mission with a blank amount earmarks the entry's full
   amount to it (per dimension); with two or more targets a blank row is refused with `422`
@@ -811,7 +815,7 @@ ops `allocation-add`, `allocation-change` and `allocation-remove` (REQ-XCH-045),
 events; there the entry's version advances once per op, at the write, so the ops of one batch chain.
 
 **Enforced by:** `InventoryItemServiceTest`, `InventoryItemServiceBookOutTest`,
-`InventoryAllocationServiceTest`, `InventoryCheckoutServiceAuditTest`, `InventoryStockMergeTest`, `JobOrderHandoverServiceTest`,
+`InventoryItemBookOutDtoValidationTest`, `InventoryAllocationServiceTest`, `InventoryCheckoutServiceAuditTest`, `InventoryStockMergeTest`, `JobOrderHandoverServiceTest`,
 `InventoryAllocationSoakDataTest`, `InventoryItemControllerTest`, `InventoryPageControllerMvcTest`,
 `DatabaseIndexMigrationTest`, `InventoryInputAjaxControllerTest` (single-target shorthand),
 `MissionEarmarkTargetsTest`, `InventoryEarmarkTargetCacheTest`,

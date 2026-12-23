@@ -536,7 +536,8 @@ that has to cross that boundary — the active-OrgUnit pin, the correlation id �
   shows the gate's denials (ADR-0030 amendment 1, REQ-SEC-016), the `basetool-exchange` admin
   extension that ends one client inside a member's shared sessions (ADR-0226, REQ-XCH-008), and the
   `krt-freemarker` login forms provider that hands a device login's user code to the consent page
-  (ADR-0228, REQ-XCH-005); every Discord call
+  and keeps the language links of an expired Discord login working
+  (ADR-0228, REQ-XCH-005, REQ-SEC-071); every Discord call
   goes through one shared HTTP client, and a first login reads the guild-member object once. Analysed by SpotBugs +
   FindSecBugs and held to its own JaCoCo floor like the applications (since 2026-09-22;
   `build-settings.properties`, REQ-OPS-037). Shipped as its
@@ -643,7 +644,7 @@ of its own to the backend rows below, writing through the refinery module's serv
 | frontend | „Verbundene Anwendungen" (`/connected-apps`, `/connected-apps/confirm`) | The member's clients, installations and activity; disconnect, undo, confirm a mass change — over `/api/v1/connected-apps`, member session only |
 | frontend | Admin „Verbundene Anwendungen" (`/admin/exchange-clients`) | The registry, the global switch and the area switches (`ExchangeAreaSwitch`); a client's undo for every member with its runs |
 | keycloak-spi | `ExchangeClientSessionResourceProviderFactory` (`basetool-exchange`) | Ends one client inside a member's shared user sessions when the member disconnects it (ADR-0226, REQ-XCH-008) |
-| keycloak-spi | `DeviceConsentLoginFormsProviderFactory` (`krt-freemarker`) | Hands a device login's user code to the consent page, beside the phishing warning (ADR-0228, REQ-XCH-005) |
+| keycloak-spi | `DeviceConsentLoginFormsProviderFactory` (`krt-freemarker`) | Hands a device login's user code to the consent page, beside the phishing warning (ADR-0228, REQ-XCH-005), and points the language links of an expired Discord login at its last step (REQ-SEC-071) |
 
 The stock book-in is the one exchange write that does not go through the domain's own services: it
 is a second write path into the Lager, routed through the inventory module's command API
