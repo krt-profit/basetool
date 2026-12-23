@@ -36,6 +36,23 @@ public record SystemSpace(
   /** A system without an obstacle and without a waypoint. */
   static final SystemSpace EMPTY = new SystemSpace(List.of(), List.of());
 
+  /**
+   * Leaves out the waypoints no jump can reach because they lie inside an obstacle.
+   *
+   * @param obstacles the spheres no jump may cross
+   * @param waypoints the objects a jump may go over by the game's flags
+   * @return the space
+   */
+  @NotNull
+  static SystemSpace of(@NotNull List<Sphere> obstacles, @NotNull List<Waypoint> waypoints) {
+    return new SystemSpace(
+        obstacles,
+        waypoints.stream()
+            .filter(waypoint ->
+                obstacles.stream().noneMatch(sphere -> sphere.contains(waypoint.position())))
+            .toList());
+  }
+
   /** Copies the lists. */
   public SystemSpace {
     obstacles = List.copyOf(obstacles);

@@ -90,7 +90,7 @@ public final class StarmapGeometry implements TravelGeometry {
         systems.computeIfAbsent(
             object.starSystemId(),
             id ->
-                new SystemSpace(
+                SystemSpace.of(
                     obstacles.getOrDefault(id, List.of()), waypoints.getOrDefault(id, List.of())));
       }
     }
@@ -121,33 +121,34 @@ public final class StarmapGeometry implements TravelGeometry {
       @NotNull TravelPlace from, @NotNull TravelPlace to, @NotNull TravelConditions conditions) {
     LegEnd start = ends.of(from);
     LegEnd end = ends.of(to);
-    LegPath path = pathBetween(start, end);
-    if (path == null) {
-      return new TravelLeg.Unknown(start.point(), end.point(), TravelGap.NO_DISTANCE);
-    }
-    return new TravelLeg.Known(
-        path.points(),
-        path.sections(),
-        straightMetres(start, end),
-        conditions.drives().stream()
-            .map(drive -> times.seconds(path.sections(), drive))
-            .max(Comparator.naturalOrder())
-            .orElse(null),
-        path.estimates());
+    return switch (pathBetween(start, end)) {
+      case WaySearch.Blocked(TravelGap gap) ->
+          new TravelLeg.Unknown(start.point(), end.point(), gap);
+      case LegPath path ->
+          new TravelLeg.Known(
+              path.points(),
+              path.sections(),
+              straightMetres(start, end),
+              conditions.drives().stream()
+                  .map(drive -> times.seconds(path.sections(), drive))
+                  .max(Comparator.naturalOrder())
+                  .orElse(null),
+              path.estimates());
+    };
   }
 
-  @Nullable
-  private LegPath pathBetween(@NotNull LegEnd from, @NotNull LegEnd to) {
+  @NotNull
+  private WaySearch pathBetween(@NotNull LegEnd from, @NotNull LegEnd to) {
     if (from.point().equals(to.point())) {
       return new LegPath(List.of(from.point()), List.of(), Set.of());
     }
     if (areInDifferentSystems(from, to)) {
-      return null;
+      return new WaySearch.Blocked(TravelGap.NO_DISTANCE);
     }
-    if (from.position() == null || to.position() == null) {
+    if (from.position() == null || to.position() == null || from.starSystemId() == null) {
       Double metres = orbitDistances.metresBetween(from.orbitId(), to.orbitId());
       return metres == null
-          ? null
+          ? new WaySearch.Blocked(TravelGap.NO_DISTANCE)
           : LegPath.direct(
               from, to, new PathSection.Jump(metres), Set.of(TravelEstimate.ORBIT_DISTANCE));
     }
@@ -158,8 +159,17 @@ public final class StarmapGeometry implements TravelGeometry {
           new PathSection.Arc(from.ground().arcMetres(from.position(), to.position())),
           Set.of(TravelEstimate.SURFACE_ARC));
     }
-    return LegPath.direct(
-        from, to, new PathSection.Jump(from.position().distanceTo(to.position())), Set.of());
+    List<Waypoint> over =
+        JumpRoute.between(
+            systemOf(from.starSystemId()),
+            _ -> true,
+            from.position(),
+            from.ground(),
+            to.position(),
+            to.ground());
+    return over == null
+        ? new WaySearch.Blocked(TravelGap.NO_PATH)
+        : LegPath.over(from.point(), from.position(), over, to.point(), to.position());
   }
 
   @Nullable

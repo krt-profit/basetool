@@ -23,5 +23,8 @@ package de.greluc.krt.profit.basetool.backend.travel.api;
 public enum TravelGap {
 
   /** An end has no position, and UEX lists no distance between the orbits of the two ends. */
-  NO_DISTANCE
+  NO_DISTANCE,
+
+  /** No waypoint leads past the bodies between the two ends. */
+  NO_PATH
 }

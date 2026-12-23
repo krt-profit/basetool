@@ -30,4 +30,39 @@ import org.jetbrains.annotations.NotNull;
  * @param centre the object's position
  * @param radius the radius in metres, above zero
  */
-public record Sphere(@NotNull UUID objectId, @NotNull StarmapPosition centre, double radius) {}
+public record Sphere(@NotNull UUID objectId, @NotNull StarmapPosition centre, double radius) {
+
+  /**
+   * Whether a place lies inside, the surface left out.
+   *
+   * @param place the place
+   * @return {@code true} when it is nearer to the centre than the radius
+   */
+  boolean contains(@NotNull StarmapPosition place) {
+    return centre.distanceTo(place) < radius;
+  }
+
+  /**
+   * Whether a jump line crosses the sphere; one that only touches it does not.
+   *
+   * @param from where the line starts
+   * @param to where it ends
+   * @return {@code true} when a point of the line lies inside
+   */
+  boolean blocks(@NotNull StarmapPosition from, @NotNull StarmapPosition to) {
+    double dx = to.x() - from.x();
+    double dy = to.y() - from.y();
+    double dz = to.z() - from.z();
+    double lengthSquared = dx * dx + dy * dy + dz * dz;
+    if (lengthSquared == 0) {
+      return contains(from);
+    }
+    double alongLine =
+        ((centre.x() - from.x()) * dx + (centre.y() - from.y()) * dy + (centre.z() - from.z()) * dz)
+            / lengthSquared;
+    double nearest = Math.clamp(alongLine, 0.0, 1.0);
+    return contains(
+        new StarmapPosition(
+            from.x() + nearest * dx, from.y() + nearest * dy, from.z() + nearest * dz));
+  }
+}

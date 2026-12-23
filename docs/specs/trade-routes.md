@@ -216,12 +216,17 @@ shown as an estimate ("≈") with its breakdown.
   a body without a stated obstruction radius is no obstacle and its legs carry no detour.
 - An object flagged `ignoreAsRoutingObstacle` never obstructs; one flagged `blockTravel` is never a
   waypoint.
-- A surface stop's own body does not obstruct its legs; ascent and descent belong to the stop
-  overhead. Orbital (spline) jumps are not modelled.
+- A surface stop's own body does not obstruct its legs, nor does a sphere that holds an end of the
+  leg; ascent and descent belong to the stop overhead. Orbital (spline) jumps are not modelled.
+- A waypoint is a visible object with a position outside every obstruction sphere. The shortest path
+  is the one with the least distance, whatever the drive; of two equal ones the one with fewer jumps.
+  A leg no waypoint leads past the bodies in its way is unknown.
 
 **Acceptance**
 
-- [ ] A leg through a planet takes a waypoint; a leg past a body without a radius goes straight.
+- [x] A leg through a planet takes a waypoint; a leg past a body without a radius goes straight.
+
+**Enforced by:** `DetourTest`, `SphereTest`, `StoredTravelCatalogueIntegrationTest`
 
 #### REQ-TRADE-013 — A jump-tunnel crossing costs one global constant
 
