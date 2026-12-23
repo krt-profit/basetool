@@ -118732,6 +118732,16 @@
           }
         }
       },
+      "StarmapProposalDismissalRequest" : {
+        "type" : "object",
+        "properties" : {
+          "starmapObjectGuid" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "starmapObjectGuid" ]
+      },
       "StarmapResponse" : {
         "type" : "object",
         "properties" : {
@@ -118748,16 +118758,6 @@
             }
           }
         }
-      },
-      "StarmapProposalDismissalRequest" : {
-        "type" : "object",
-        "properties" : {
-          "starmapObjectGuid" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        },
-        "required" : [ "starmapObjectGuid" ]
       },
       "StarmapStorageDto" : {
         "type" : "object",
