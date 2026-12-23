@@ -43,6 +43,7 @@ import org.junit.jupiter.params.provider.CsvSource;
  * or focused, and the section an in-page link jumps to.
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class SiteChromeScrollPaddingE2eTest {
 
   /** Provisions (or, in staging mode, targets) the stack for the whole run. */

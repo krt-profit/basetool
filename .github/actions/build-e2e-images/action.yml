@@ -3,7 +3,8 @@ name: Build the E2E images
 description: >
   Builds the backend, frontend, ingest and sandbox Keycloak images for the E2E suite with a BuildKit
   registry cache on GHCR, saves them and uploads them as the e2e-images artifact (ADR-0200,
-  ADR-0317). The cache is always read; it is written only when cache-write is 'true'.
+  ADR-0317). The cache is always read; it is written only when cache-write is 'true', and
+  nothing is uploaded when upload is 'false'.
 
 inputs:
   token:
@@ -14,6 +15,16 @@ inputs:
       'true' exports the layer cache to GHCR after each build; the calling job then needs
       packages: write. 'false' only imports it.
     required: true
+  aot-training:
+    description: >
+      'false' builds the application images without the AOT cache; they start slower and are not the
+      form that ships. For pull-request runs only.
+    required: false
+    default: 'true'
+  upload:
+    description: "'false' skips the e2e-images artifact, for a run that only refreshes the cache."
+    required: false
+    default: 'true'
 
 runs:
   using: composite
@@ -32,9 +43,11 @@ runs:
       shell: bash
       env:
         CACHE_WRITE: ${{ inputs.cache-write }}
+        AOT_TRAINING: ${{ inputs.aot-training }}
       run: bash .github/scripts/build_e2e_images.sh
 
     - name: Save the images
+      if: inputs.upload == 'true'
       shell: bash
       run: |
         set -euo pipefail
@@ -43,6 +56,7 @@ runs:
         ls -l e2e-images.tar.zst
 
     - name: Upload the images
+      if: inputs.upload == 'true'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         name: e2e-images

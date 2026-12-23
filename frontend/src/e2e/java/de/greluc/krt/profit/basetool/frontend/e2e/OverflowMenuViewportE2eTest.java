@@ -41,6 +41,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * order detail's „⋯" menu opens below its toggle without overrunning either screen edge.
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class OverflowMenuViewportE2eTest {
 
   /** Provisions (or, in staging mode, targets) the stack for the whole run. */

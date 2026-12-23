@@ -4,7 +4,6 @@ on:
   workflow_run:
     workflows: [CodeQL]
     types: [completed]
-    branches: [main]
   pull_request:
     types: [closed]
   schedule:

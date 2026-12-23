@@ -52,17 +52,24 @@ jobs:
             {
               printf '### CI: skipped -- superseded\n\n'
               printf '%s.\n\n' "$reason"
-              printf 'Nothing is built, tested or linted by this run; the build job is skipped.\n'
+              printf 'Nothing is built, tested or linted by this run; the build jobs are skipped.\n'
             } >> "$GITHUB_STEP_SUMMARY"
             printf '::notice title=CI skipped::%s\n' "$reason"
           fi
 
-  build:
-    name: Build, Test & Lint
-    needs: supersede
-    if: ${{ !cancelled() && needs.supersede.outputs.skip != 'true' }}
+  modules:
+    name: Build ${{ matrix.part }}
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: backend
+            tasks: ':backend:build'
+          - part: everything else
+            tasks: 'build -x :backend:build'
 
     steps:
       - name: Checkout
@@ -73,89 +80,60 @@ jobs:
       - name: Set up JDK 27 and Gradle
         uses: ./.github/actions/setup-jdk-gradle
         with:
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
-      - name: Fetch the previous release's exchange schemas
+      - name: Run the Gradle checks
+        uses: ./.github/actions/gradle-checks
+        with:
+          tasks: ${{ matrix.tasks }}
+          artifact-suffix: ${{ strategy.job-index }}
+          repository-checks: ${{ matrix.part == 'everything else' }}
+          hand-over-build-cache: ${{ github.event_name == 'merge_group' }}
+
+  main:
+    name: Refresh the caches of main
+    needs: supersede
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.supersede.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 27 and Gradle
+        uses: ./.github/actions/setup-jdk-gradle
+        with:
+          cache-read-only: 'false'
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Run the Gradle checks on the merge group's build cache
+        uses: ./.github/actions/gradle-checks
+        with:
+          tasks: build
+          repository-checks: 'true'
+          take-over-build-cache: 'true'
+          token: ${{ github.token }}
+
+  build:
+    name: Build, Test & Lint
+    needs: [supersede, modules, main]
+    if: ${{ always() && needs.supersede.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+
+    steps:
+      - name: Require every build job of this event
+        env:
+          RESULT: ${{ github.event_name == 'push' && needs.main.result || needs.modules.result }}
         run: |
-          set -u
-          tag=$(git -c versionsort.suffix=- ls-remote --tags --refs --sort=-v:refname origin 'v*' \
-                | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
-          if [ -z "$tag" ]; then
-            echo "::error::no release tag found on origin; the previous-release exchange-schema comparison is required (REQ-XCH-026)"
+          if [ "$RESULT" != success ]; then
+            echo "::error::the build jobs of this run ended with '${RESULT}'"
             exit 1
           fi
-          echo "baseline tag: $tag"
-          if ! git fetch --depth=1 origin "refs/tags/$tag:refs/tags/$tag"; then
-            echo "::error::could not fetch $tag; the previous-release exchange-schema comparison is required (REQ-XCH-026) -- re-run the job"
-            exit 1
-          fi
-          schemas=ingest/src/main/resources/exchange/v1/schemas
-          mkdir -p ingest/build/exchange-baseline
-          git ls-tree --name-only "$tag" "$schemas/" | while IFS= read -r file; do
-            git show "$tag:$file" > "ingest/build/exchange-baseline/${file##*/}"
-          done
-          count=$(find ingest/build/exchange-baseline -name '*.json' | wc -l)
-          echo "exchange schemas in $tag: $count"
-          if [ "$count" -eq 0 ]; then
-            echo "::error::$tag carries no exchange schema under $schemas; the previous-release exchange-schema comparison is required (REQ-XCH-026)"
-            exit 1
-          fi
-
-      - name: Build, run tests and lint
-        run: ./gradlew build --continue --stacktrace --configuration-cache
-
-      - name: Fail if a committed OpenAPI document is stale
-        run: |
-          if ! git diff --exit-code --stat -- '*/src/main/resources/api/openapi.json' \
-            backend/src/main/resources/api/exchange-relay.openapi.json; then
-            echo "::error::an OpenAPI document is stale -- run ./gradlew :backend:test --tests '*.OpenApiGeneratorTest' and commit the result"
-            exit 1
-          fi
-
-      - name: Check the SBOMs against the resolved runtime classpath
-        run: >-
-          ./gradlew :backend:cyclonedxBom :frontend:cyclonedxBom
-          :ingest:cyclonedxBom :keycloak-spi:cyclonedxBom
-          --no-build-cache --stacktrace --configuration-cache
-
-      - name: Check the frontend stores its configuration cache without git on PATH
-        run: scripts/check-gitless-config-cache.sh
-
-      - name: Upload JUnit test reports
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: test-reports
-          path: |
-            **/build/reports/tests/**
-            **/build/test-results/**
-          retention-days: 14
-          if-no-files-found: ignore
-
-      - name: Upload JaCoCo coverage reports
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: jacoco-reports
-          path: '**/build/reports/jacoco/**'
-          retention-days: 14
-          if-no-files-found: ignore
-
-      - name: Upload Checkstyle reports
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: checkstyle-reports
-          path: '**/build/reports/checkstyle/**'
-          retention-days: 14
-          if-no-files-found: ignore
-
-      - name: Upload SpotBugs reports
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: spotbugs-reports
-          path: '**/build/reports/spotbugs/**'
-          retention-days: 14
-          if-no-files-found: ignore

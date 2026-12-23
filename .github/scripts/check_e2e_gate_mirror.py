@@ -3,8 +3,8 @@
 
 ``concurrency.group`` holds the gate once, selects ``'suite'`` for admitted runs and falls back to
 ``github.run_id`` otherwise; every gated job (``e2e``, ``build-stack``, ``build-stack-main``) must
-carry that gate verbatim as one ``&&`` conjunct of its ``if``, and ``pull_request.types`` must
-contain ``labeled`` (ADR-0169, ADR-0317).
+carry that gate verbatim as one ``&&`` conjunct of its ``if``. ``pull_request.types`` must contain
+``labeled``, and ``ready_for_review`` when the gate excludes drafts (ADR-0169, ADR-0317).
 
 Exit codes:
   0  -> every gated job still mirrors the selector.
@@ -31,6 +31,10 @@ SUITE_KEY = "'suite'"
 UNIQUE_KEY = "github.run_id"
 
 REQUIRED_PR_TYPE = "labeled"
+
+DRAFT_FIELD = "github.event.pull_request.draft"
+
+READY_PR_TYPE = "ready_for_review"
 
 SELECTOR = re.compile(r"\$\{\{(?P<gate>(?:(?!\$\{\{).)*?)&&\s*'suite'", re.DOTALL)
 
@@ -118,6 +122,11 @@ def check(document: str) -> list[str]:
             f"pull_request.types no longer contains `{REQUIRED_PR_TYPE}`, so the gate's label "
             "clause is unreachable and a label applied after open never starts the suite."
         )
+    if DRAFT_FIELD in gate and READY_PR_TYPE not in types:
+        problems.append(
+            f"the gate excludes drafts, but pull_request.types does not contain `{READY_PR_TYPE}`, "
+            "so a draft that becomes ready merges without the suite."
+        )
 
     return problems
 
@@ -201,6 +210,22 @@ def selftest() -> int:
             "`labeled` dropped from the trigger",
             _GOOD.replace("[opened, synchronize, reopened, labeled]", "[opened, synchronize]"),
             True,
+        ),
+        (
+            "drafts excluded without `ready_for_review`",
+            _GOOD.replace(
+                "(github.event_name != 'pull_request' ||",
+                "(github.event_name != 'pull_request' || !github.event.pull_request.draft &&",
+            ),
+            True,
+        ),
+        (
+            "drafts excluded with `ready_for_review`",
+            _GOOD.replace(
+                "(github.event_name != 'pull_request' ||",
+                "(github.event_name != 'pull_request' || !github.event.pull_request.draft &&",
+            ).replace("reopened, labeled]", "reopened, labeled, ready_for_review]"),
+            False,
         ),
         (
             "cache-writer gate deleted",
