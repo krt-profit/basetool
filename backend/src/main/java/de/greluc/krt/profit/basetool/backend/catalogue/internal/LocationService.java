@@ -308,7 +308,8 @@ public class LocationService {
   }
 
   /**
-   * Hard-deletes a location after checking it is unreferenced.
+   * Hard-deletes a location after checking it is unreferenced, and announces the admin starmap
+   * page's section, whose object is without a storage place afterwards.
    *
    * @param id location primary key
    * @throws EntityInUseException when a registered usage still references the location; the first
@@ -330,6 +331,7 @@ public class LocationService {
     locationRepository.delete(location);
     auditRecorder.record(
         CatalogueAuditEventType.CATALOGUE_LOCATION_DELETED, id, location.getName(), null, null);
+    adminLiveSync.starmapChanged();
   }
 
   /**

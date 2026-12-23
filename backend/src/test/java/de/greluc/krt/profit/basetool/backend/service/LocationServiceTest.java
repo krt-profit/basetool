@@ -183,6 +183,7 @@ class LocationServiceTest {
 
     assertEquals(
         "Cannot delete location: It is currently used by one or more ships.", thrown.getMessage());
+    verifyNoInteractions(adminLiveSync);
     verify(orderUsage, never()).isUsed(any(UUID.class));
     verify(locationRepository, never()).delete(any(Location.class));
   }
@@ -221,6 +222,7 @@ class LocationServiceTest {
     verify(shipUsage).isUsed(locId);
     verify(orderUsage).isUsed(locId);
     verify(locationRepository).delete(location);
+    verify(adminLiveSync).starmapChanged();
   }
 
   @Test
