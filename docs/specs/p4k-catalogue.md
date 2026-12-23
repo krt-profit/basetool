@@ -3483,9 +3483,10 @@ rule (REQ-REFINERY-020) and the exchange `uex` reference keep running through ci
 
 **A place completes its references.** A place without a city, or without a station, takes the one the
 same rule picks as soon as one links to its object. A place whose city or station UEX no longer
-reports live takes a live one on its object instead, and the row it leaves behind is without a
-storage place from then on (REQ-P4K-086). A live reference stays, and a row another place references
-is never taken. This happens in every APPLY for all places, which reports each new reference as a
+reports live, or that the last complete UEX feed no longer contained, takes a live one on its object
+instead, and the row it leaves behind is without a storage place from then on (REQ-P4K-086). A feed
+with a failed part or a row without an id decides nothing (REQ-DATA-014). A live reference stays, and
+a row another place references is never taken. This happens in every APPLY for all places, which reports each new reference as a
 `CHANGED` row `location.city_id` or `location.space_station_id` by UEX name and which a preview shows
 without writing it; after every UEX sync; and for the one place when an admin links a row to its
 object.
@@ -3496,11 +3497,16 @@ object.
 - [x] A place confirmed for a city's object carries the city, and a refinery there is offered.
 - [x] A station linked after its place exists becomes the place's station: its refinery is offered,
   the feeds announce the entries at the place, and its link is protected (REQ-P4K-035).
-- [x] A live station replaces one UEX no longer reports; a second live station replaces none.
+- [x] A live station replaces one UEX no longer reports, whether UEX marks it as not live or drops it
+  from the feed; a second live station replaces none, and an incomplete feed replaces none.
 - [x] An admin creates a storage place on a visible outpost; a hidden object is refused.
 - [x] An admin creates a storage place on a hidden object with an open proposal; the object stays
   hidden, and a second place on it is refused.
 - [x] An APPLY creates no `location` row.
+
+`city.uex_reported` and `space_station.uex_reported` note whether the last complete feed contained the
+row; the UEX sync alone writes them, and only this rule reads them. `is_available_live` stays as UEX
+last stated it.
 
 `POST /api/v1/locations` creates a storage place only on a starmap object (`starmapObjectId`, `400`
 without one or on an object that is neither visible nor carries an open proposal) that carries none

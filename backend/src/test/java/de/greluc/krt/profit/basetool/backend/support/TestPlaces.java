@@ -61,7 +61,8 @@ public final class TestPlaces {
   public static UUID insertLocation(
       @NotNull JdbcTemplate jdbc, @NotNull UUID id, @NotNull String name) {
     insertNode(jdbc, id);
-    jdbc.update("INSERT INTO location (id, name, hidden) VALUES (?, ?, false)", id, name);
+    jdbc.update(
+        "INSERT INTO location (id, version, name, hidden) VALUES (?, 0, ?, false)", id, name);
     return id;
   }
 

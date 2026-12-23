@@ -22,10 +22,12 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.kernel.UuidArrayLiteral;
 import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -116,5 +118,20 @@ public class StarmapPlaceRows {
                 "expectedObjectId", expectedObjectId == null ? null : expectedObjectId.toString())
             .executeUpdate()
         == 1;
+  }
+
+  /**
+   * Notes which rows of a table a complete UEX feed contained.
+   *
+   * @param kind the table, one whose rows a storage place references
+   * @param uexIds the UEX ids of the feed
+   */
+  public void noteReported(@NotNull StarmapPlaceKind kind, @NotNull Collection<Integer> uexIds) {
+    entityManager
+        .createNativeQuery(kind.reportedStatement())
+        .setParameter(
+            "uexIds",
+            uexIds.stream().map(String::valueOf).collect(Collectors.joining(",", "{", "}")))
+        .executeUpdate();
   }
 }

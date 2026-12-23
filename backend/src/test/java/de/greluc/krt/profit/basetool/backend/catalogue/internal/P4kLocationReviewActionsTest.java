@@ -365,7 +365,7 @@ class P4kLocationReviewActionsTest {
       StarmapPlaceKind kind, UUID id, String name, String planet, UUID linked) {
     return new StarmapPlaceRow(
         kind, id, null, name, null, "Stanton", planet, null, null, null, null, null, true, null,
-        linked, false);
+        linked, false, true);
   }
 
   private static StarmapObject object(String name, String type, UUID parentId) {

@@ -57,17 +57,17 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class UexStoragePlaceRows {
 
-  /** Cities before space stations, live rows first, then by UEX id. */
+  /** Cities before space stations, rows UEX reports live first, then by UEX id. */
   private static final Comparator<StarmapPlaceRow> ORDER =
       Comparator.comparing(StarmapPlaceRow::kind)
-          .thenComparing(row -> !isLive(row))
+          .thenComparing(row -> !isReportedLive(row))
           .thenComparing(
               StarmapPlaceRow::uexId, Comparator.nullsLast(Comparator.<Integer>naturalOrder()))
           .thenComparing(StarmapPlaceRow::id);
 
   /** The tables whose rows a storage place references. */
   private static final List<StarmapPlaceKind> KINDS =
-      List.of(StarmapPlaceKind.CITY, StarmapPlaceKind.SPACE_STATION);
+      Stream.of(StarmapPlaceKind.values()).filter(StarmapPlaceKind::isOnStoragePlaces).toList();
 
   /**
    * A city or space station a storage place takes as its own.
@@ -223,6 +223,19 @@ public class UexStoragePlaceRows {
   }
 
   /**
+   * Notes which cities or space stations a complete UEX feed contained, so a storage place leaves a
+   * vanished one for its successor; the live flag of a vanished row stays as UEX last stated it.
+   *
+   * @param kind the table
+   * @param uexIds the UEX ids of the feed
+   */
+  @Transactional
+  public void noteCompleteFeed(
+      @NotNull StarmapPlaceKind kind, @NotNull Collection<Integer> uexIds) {
+    placeRows.noteReported(kind, uexIds);
+  }
+
+  /**
    * Gives every storage place the city and the space station on its starmap object that it lacks,
    * by the current starmap links.
    */
@@ -248,8 +261,8 @@ public class UexStoragePlaceRows {
   /**
    * Finds the cities and space stations the storage places take as their own (REQ-P4K-036). A place
    * without a city, or without a space station, takes the one {@link #reference} would give it; a
-   * live row also replaces a referenced one that UEX no longer reports live. A row another place
-   * references is never taken.
+   * row UEX reports live also replaces a referenced one that UEX no longer reports live, or that
+   * its last complete feed no longer contained. A row another place references is never taken.
    *
    * @param placeOf the storage place on the starmap object a row links to; {@code null}, or an id
    *     that is no place's, without one
@@ -281,7 +294,7 @@ public class UexStoragePlaceRows {
           .forEach((kind, row) -> {
             UUID current = referenceOf(place, kind);
             StarmapPlaceRow previous = current == null ? null : byId.get(current);
-            if (previous == null || (isLive(row) && !isLive(previous))) {
+            if (previous == null || (isReportedLive(row) && !isReportedLive(previous))) {
               references.add(
                   new NewReference(place.getLocationId(), place.getName(), row, previous));
             }
@@ -352,6 +365,16 @@ public class UexStoragePlaceRows {
   @NotNull
   private Stream<StarmapPlaceRow> rows() {
     return KINDS.stream().flatMap(kind -> placeRows.rows(kind).stream()).sorted(ORDER);
+  }
+
+  /**
+   * Whether UEX reports a row available live and its last complete feed contained it.
+   *
+   * @param row the row
+   * @return {@code true} when a storage place may keep or take it before others
+   */
+  private static boolean isReportedLive(@NotNull StarmapPlaceRow row) {
+    return row.reported() && isLive(row);
   }
 
   /**
