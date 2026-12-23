@@ -115,13 +115,17 @@ final class P4kReducedItemPorts {
    * @param guid the item's GUID, or {@code null}
    * @param recordIndex the item's record index, or {@code null}
    * @param texts the text tables
-   * @return the ports, or {@code null} when the catalogue lists no row of the item
+   * @return the ports, or {@code null} when the catalogue lists no row of the item; unreadable ones
+   *     for an item without a record index
    */
   @Nullable
   P4kItemPorts ports(
       @Nullable String guid, @Nullable Long recordIndex, @NotNull P4kReducedTexts texts) {
-    if (guid == null || recordIndex == null) {
+    if (guid == null) {
       return null;
+    }
+    if (recordIndex == null) {
+      return new P4kItemPorts(List.of(), Set.of("recordIndex"));
     }
     Reading reading = readings.get(new Owner(guid, recordIndex));
     return reading == null ? null : reading.build(texts);

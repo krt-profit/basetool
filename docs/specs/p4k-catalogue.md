@@ -176,7 +176,16 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   For the starmap objects and the loading times (REQ-P4K-034, REQ-P4K-120), the stats, facts and
   fire modes of an item (REQ-P4K-030, REQ-P4K-111), its default mounts (REQ-P4K-084), the values
   of its loadout parts (REQ-P4K-119) and a ship's power pools, such a cell keeps the stored value
-  and is one `UNKNOWN_VALUE` row with the new value `unreadable`, in a preview too.
+  and is one `UNKNOWN_VALUE` row with the new value `unreadable`, in a preview too. An item's P4K
+  attributes (type, subtype, size, grade, class, mass, manufacturer) and a resource group's parent
+  keep the stored value as well and are reported.
+- **A row nobody can place is no missing row.** A row whose key cell — the GUID or ordinal that
+  names its record — holds no value belongs to a record the import cannot tell. Every kind and
+  every table built from its dataset then counts as not fully readable (`partial`, REQ-P4K-006), so
+  the run removes nothing the lost row may have stated, and one `UNKNOWN_VALUE` row names the
+  dataset, the key field, the number of such rows and `unreadable`, in a preview too. The watched
+  datasets are those of the items and their values, ships, loadouts, starmap objects, commodities,
+  resource groups and manufacturers (`P4kReducedRowKeys`).
 - **The old formats are gone:** the flat format of the KRT P4K Reader and the version-2 catalogue
   of p4kx 0.4 have no reader; such a file fails the gate as `schema_version`.
 
@@ -189,6 +198,9 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
 - [x] A sourced cell whose `state` is not `present` reads as `null` even when it holds a value.
 - [x] For each cell state the schema lists, a fact of a starmap object is written, cleared or kept,
   and only `unreadable`, `unsupported` and `invalid` are reported.
+- [x] A stat, a weapon's fire modes, an item's P4K attributes, a ship's port tree, a starmap object's
+  position and a resource group's parent stay when the key of the row that stated them cannot be
+  read, no item is swept, and preview and APPLY report the dataset and the key field.
 
 An unknown value is an `UNKNOWN_VALUE` report row (field and value) and counts in the run's
 `unknownValues`. The reduced
@@ -197,7 +209,7 @@ the one the import tests share, validate against `p4k/basetool-catalog-reduced.s
 output of `p4kx catalog schema --profile basetool` of p4kx 0.5.6.
 
 **Enforced by:** `P4kCatalogueContractTest`, `P4kImportServiceSeedingTest`, `P4kReducedCellsTest`,
-`P4kReducedLiveCatalogueTest`, `P4kReducedFixtureSchemaTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) · **Issues:** #2885,
+`P4kReducedRowKeysTest`, `P4kUnreadableKeyImportTest`, `P4kReducedLiveCatalogueTest`, `P4kReducedFixtureSchemaTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) · **Issues:** #2885,
 #2887
 
 ### REQ-P4K-082 — the reduced Basetool catalogue fills the import's model

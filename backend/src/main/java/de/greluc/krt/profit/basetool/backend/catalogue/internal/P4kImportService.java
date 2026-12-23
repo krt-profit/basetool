@@ -261,6 +261,7 @@ public class P4kImportService {
       byte @NotNull [] payload,
       @NotNull P4kCatalogue catalogue,
       @NotNull P4kImportContext context) {
+    catalogue.head().unreadKeys().forEach(context.getReport()::unreadableKey);
     return reconcilers.reconcile(
         catalogue,
         action ->
