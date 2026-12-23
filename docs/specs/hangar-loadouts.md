@@ -221,9 +221,10 @@ shows as an external link with `rel="noopener noreferrer"`.
 **Acceptance**
 
 - [x] Another host, another scheme, an address with user info and one with a port are refused.
-- [x] No code path requests the link: the backend checks it as text (`@ErkulLink`) and stores it.
+- [x] No code path requests the link: the backend checks it as text (`@ErkulLink`) and stores it. The
+  loadout module uses no HTTP client and no other module reads a loadout's link.
 
-**Tests:** `LoadoutRequestValidationTest`
+**Tests:** `LoadoutRequestValidationTest`, `ErkulLinkIsNeverRequestedTest`
 
 #### REQ-LOADOUT-013 — The server stamps the Build
 

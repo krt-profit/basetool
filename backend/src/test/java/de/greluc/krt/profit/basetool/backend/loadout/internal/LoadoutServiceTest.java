@@ -26,14 +26,18 @@ import static org.assertj.core.api.Assertions.tuple;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
+import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,6 +62,7 @@ class LoadoutServiceTest {
   private static final String LINK = "https://www.erkul.games/loadout/ZzzCodeZzz";
 
   @Autowired private LoadoutService service;
+  @Autowired private HangarService hangarService;
   @Autowired private ApplicationContext context;
   @Autowired private EntityManager entityManager;
   @Autowired private JdbcTemplate jdbc;
@@ -233,6 +238,21 @@ class LoadoutServiceTest {
   }
 
   @Test
+  void anEditOfTheShipsLocation_andWritesOfItsLoadouts_neverConflict() {
+    long seenBeforeTheLoadout = version(ship);
+
+    LoadoutDto loadout = create("Escort", null);
+    long seenBeforeTheRename = moveSomewhere(seenBeforeTheLoadout);
+    LoadoutDto renamed = relabel(loadout, "Racing", null);
+    moveSomewhere(seenBeforeTheRename);
+
+    assertThat(renamed.name()).isEqualTo("Racing");
+    assertThat(seenBeforeTheRename)
+        .as("the edit itself counts")
+        .isGreaterThan(seenBeforeTheLoadout);
+  }
+
+  @Test
   void anotherMembersShipAndLoadout_readAsMissing() {
     LoadoutDto loadout = create("Escort", null);
     UUID stranger = other.getId();
@@ -289,6 +309,26 @@ class LoadoutServiceTest {
                 "SELECT COUNT(*) FROM ship_loadout WHERE ship_id = ?", Long.class, ship.getId()))
         .isZero();
     assertThat(audits()).hasSize(before);
+  }
+
+  /** Edits the ship's location behind the version the caller last saw and returns the new one. */
+  private long moveSomewhere(long version) {
+    UUID location = UUID.randomUUID();
+    TestPlaces.insertLocation(jdbc, location, "Place " + location);
+    Ship moved =
+        hangarService
+            .updateShip(
+                member.getId(),
+                ship.getId(),
+                new ShipRequestDto(
+                    null, type.getId(), "LTI", location, false, version, null, ShipOrigin.PLEDGE))
+            .ship();
+    entityManager.flush();
+    return version(moved);
+  }
+
+  private static long version(Ship ship) {
+    return Objects.requireNonNull(ship.getVersion());
   }
 
   private LoadoutDto create(String name, String link) {
