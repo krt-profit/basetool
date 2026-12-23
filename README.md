@@ -459,6 +459,7 @@ The starmap groups places by celestial body
 | Property | Default | Contract |
 | --- | --- | --- |
 | `starmap.grouping.max-distance` | `100000` | How far a place may lie from the centre of a planet or moon to belong to it, in kilometres; above zero. |
+| `starmap.shops.old-after-days` | `30` | Age in days from which on an item price is marked as old at a shop; above zero. |
 
 ### Loaner matrix read
 

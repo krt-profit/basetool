@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.starmap.internal;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
+import java.time.Duration;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
@@ -30,10 +31,30 @@ import org.springframework.validation.annotation.Validated;
  * Settings of the starmap, bound from {@code starmap.*} and checked at startup.
  *
  * @param grouping how places are grouped
+ * @param shops how the shops of a place show
  */
 @Validated
 @ConfigurationProperties(prefix = "starmap")
-public record StarmapProperties(@DefaultValue @NotNull @Valid Grouping grouping) {
+public record StarmapProperties(
+    @DefaultValue @NotNull @Valid Grouping grouping, @DefaultValue @NotNull @Valid Shops shops) {
+
+  /**
+   * How the shops of a place show (REQ-MAP-018).
+   *
+   * @param oldAfterDays from which age on a price is marked as old, in days
+   */
+  public record Shops(@DefaultValue("30") @Positive int oldAfterDays) {
+
+    /**
+     * Returns the age as a duration.
+     *
+     * @return the age from which on a price is old
+     */
+    @NotNull
+    Duration oldAfter() {
+      return Duration.ofDays(oldAfterDays);
+    }
+  }
 
   /**
    * How places are grouped by celestial body (REQ-MAP-011).

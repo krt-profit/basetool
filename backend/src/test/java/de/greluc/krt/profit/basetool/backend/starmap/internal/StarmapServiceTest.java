@@ -50,7 +50,8 @@ class StarmapServiceTest {
   private static final UUID OTHER = UUID.fromString("7e5b0000-0000-4000-8000-0000000000c2");
 
   private static final StarmapProperties PROPERTIES =
-      new StarmapProperties(new StarmapProperties.Grouping(100_000));
+      new StarmapProperties(
+          new StarmapProperties.Grouping(100_000), new StarmapProperties.Shops(30));
 
   @Test
   @DisplayName("an object carries what the page searches, filters and draws")
@@ -92,7 +93,8 @@ class StarmapServiceTest {
                 List.of(MapEquipment.REFINERY),
                 List.of(terminal, fuel),
                 List.of(shop),
-                1));
+                1,
+                2));
   }
 
   @Test

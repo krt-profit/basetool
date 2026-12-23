@@ -20,18 +20,26 @@
 package de.greluc.krt.profit.basetool.backend.starmap.web;
 
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
+import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
+import de.greluc.krt.profit.basetool.backend.platform.api.PaginationUtil;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapPlaceDto;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapPlaceService;
+import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapShopItemDto;
+import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapShopService;
+import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapShopsDto;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapTradeDto;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapTradeService;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** The details of the places on the starmap, open to every signed-in member (REQ-MAP-015). */
@@ -43,6 +51,7 @@ public class StarmapPlaceController {
 
   private final StarmapPlaceService places;
   private final StarmapTradeService trade;
+  private final StarmapShopService shops;
 
   /**
    * Returns a place's head and overview.
@@ -65,6 +74,44 @@ public class StarmapPlaceController {
   @GetMapping("/{id}/trade")
   public StarmapTradeDto getTrade(@PathVariable UUID id) {
     return found(trade.read(id));
+  }
+
+  /**
+   * Returns the shops of a place.
+   *
+   * @param id the starmap object
+   * @return the shops; {@code 404} for an object the starmap neither shows nor lists, or one that
+   *     is no longer in the game
+   */
+  @GetMapping("/{id}/shops")
+  public StarmapShopsDto getShops(@PathVariable UUID id) {
+    return found(shops.read(id));
+  }
+
+  /**
+   * Returns one page of a shop's items, those with a price first and then by name.
+   *
+   * @param id the starmap object
+   * @param shopId the shop
+   * @param query a part of an item's name; blank for every item
+   * @param page zero-based page index
+   * @param size page size
+   * @return the items; {@code 404} when the place has no such shop with an item list
+   */
+  @GetMapping("/{id}/shops/{shopId}/items")
+  public PageResponse<StarmapShopItemDto> getShopItems(
+      @PathVariable UUID id,
+      @PathVariable UUID shopId,
+      @RequestParam(required = false) @Nullable String query,
+      @RequestParam(required = false) @Nullable Integer page,
+      @RequestParam(required = false) @Nullable Integer size) {
+    return PageResponse.of(
+        found(
+            shops.items(
+                id,
+                shopId,
+                StringNormalization.trimToNull(query),
+                PaginationUtil.createUnsortedPageRequest(page, size))));
   }
 
   /**

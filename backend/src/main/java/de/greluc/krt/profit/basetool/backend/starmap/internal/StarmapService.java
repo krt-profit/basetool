@@ -154,7 +154,8 @@ public class StarmapService {
         (int)
             facts.terminals().stream()
                 .filter(terminal -> terminal.kind() == MapTerminalKind.COMMODITY)
-                .count());
+                .count(),
+        StarmapShop.at(facts).size());
   }
 
   /**
