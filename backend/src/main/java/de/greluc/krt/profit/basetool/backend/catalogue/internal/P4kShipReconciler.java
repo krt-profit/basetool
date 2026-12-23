@@ -421,5 +421,6 @@ public class P4kShipReconciler {
       context.shipRows().add(shipTypeRepository.save(row));
     }
     context.getReport().added(P4kKind.SHIP, ship);
+    baseData.reportUnreadable(ship, context);
   }
 }

@@ -22,6 +22,8 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -62,6 +64,7 @@ class P4kUnreadableValueImportTest {
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
   @Autowired private P4kImportChangeRepository changeRepository;
+  @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private EntityManager entityManager;
   @Autowired private JdbcTemplate jdbc;
 
@@ -324,6 +327,55 @@ class P4kUnreadableValueImportTest {
         .containsOnly(false);
     assertThat(entries("shop", guid, "shop_item", "shop_id")).isNotEmpty().isEqualTo(items);
     assertThat(attestedEntries("shop", guid, "shop_item", "shop_id")).isZero();
+  }
+
+  @Test
+  void aShipKeepsItsValues_whenTheirCellsCannotBeRead() {
+    ShipType titan = new ShipType();
+    titan.setName("Avenger Titan");
+    titan.setClassName("AEGS_Avenger_Titan");
+    shipTypeRepository.save(titan);
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    UUID guid = P4kTestCatalogues.PLAYER_SHIP;
+    List<String> columns = List.of("mass", "health", "role", "item_port_tags", "scu");
+    final List<String> before =
+        columns.stream().map(column -> new Column("ship_type", column, guid).value()).toList();
+
+    assertReported(unreadableShip(), guid, columns.toArray(String[]::new));
+
+    assertThat(before).doesNotContainNull();
+    assertThat(columns.stream().map(column -> new Column("ship_type", column, guid).value()))
+        .containsExactlyElementsOf(before);
+    assertThat(columns.stream().map(column -> new Column("ship_type", column, guid).isAttested()))
+        .containsOnly(false);
+  }
+
+  @Test
+  void aShipTheRunCreates_reportsTheCellsItCannotRead() {
+    byte[] catalogue = P4kTestCatalogues.bytes(unreadableShip());
+
+    UUID runId = runs.apply(catalogue, true).runId();
+
+    assertThat(
+            unreadable(
+                P4kImportRuns.report(changeRepository, runId), P4kTestCatalogues.PLAYER_SHIP))
+        .containsExactlyInAnyOrder("mass", "health", "role", "item_port_tags", "scu");
+  }
+
+  /**
+   * Builds the fixture with five cells of the player ship that cannot be read.
+   *
+   * @return the catalogue tree
+   */
+  @NotNull
+  private static ObjectNode unreadableShip() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode ship = P4kReducedRecords.ship(root, P4kTestCatalogues.PLAYER_SHIP);
+    for (String cell : List.of("mass", "hullHealth", "role", "itemPortTags")) {
+      setState(ship, cell, UNREADABLE);
+    }
+    setState(P4kReducedRecords.cargo(root, P4kTestCatalogues.PLAYER_SHIP), "scu", UNREADABLE);
+    return root;
   }
 
   /**

@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
@@ -57,12 +58,15 @@ import org.springframework.stereotype.Component;
  * {@code freight_complete}), its power pools ({@code power_pools}, REQ-P4K-119), the fuel capacity
  * its default loadout sums to ({@code fuel_hydrogen}, {@code fuel_quantum}) and the insurance
  * facts, plus the cargo ({@code scu}) when every cargo grid was read. A {@code null} catalogue
- * value never clears a stored one. An APPLY attests the origin of each of these columns
- * (REQ-P4K-085).
+ * value never clears a stored one, and one the catalogue cannot read is reported (REQ-P4K-003). An
+ * APPLY attests the origin of each of these columns (REQ-P4K-085).
  */
 @Component
 @RequiredArgsConstructor
 class P4kShipBaseData {
+
+  /** The column of the cargo. */
+  private static final String SCU = "scu";
 
   /** The scale of {@code ship_type.scu}. */
   private static final int SCU_SCALE = 3;
@@ -85,8 +89,7 @@ class P4kShipBaseData {
      *
      * @param column the column
      * @param current the row's value
-     * @param incoming the catalogue's value
-     * @param origin the origin of the catalogue's value
+     * @param incoming the catalogue's value with its origin
      * @param setter writes the value
      * @param label renders a value for the report
      * @param <V> the value type
@@ -94,8 +97,7 @@ class P4kShipBaseData {
     <V> void put(
         @NotNull String column,
         @Nullable V current,
-        @Nullable V incoming,
-        @NotNull P4kValueOrigin origin,
+        @NotNull P4kSourced<V> incoming,
         @NotNull Consumer<V> setter,
         @NotNull Function<V, String> label);
   }
@@ -132,12 +134,15 @@ class P4kShipBaseData {
     if (context.isApply()) {
       row.capCrewMinAtCrewMax();
     }
+    if (ship.cargoScu().gap() == P4kGap.UNREADABLE) {
+      context.getReport().unreadable(P4kKind.SHIP, ship, SCU);
+    }
     BigDecimal cargo = cargo(ship);
     if (cargo == null) {
       return;
     }
     if (cargoComplete(ship)) {
-      writer.lead("scu", row.getScu(), cargo, row::setScu, BigDecimal::toPlainString);
+      writer.lead(SCU, row.getScu(), cargo, row::setScu, BigDecimal::toPlainString);
     } else {
       reportKeptCargo(row, ship, cargo, context);
     }
@@ -155,6 +160,20 @@ class P4kShipBaseData {
     BigDecimal cargo = cargo(ship);
     if (cargo != null && cargoComplete(ship)) {
       row.setScu(cargo);
+    }
+  }
+
+  /**
+   * Reports the values of a ship the run creates that the catalogue states but cannot read, in a
+   * preview as in an APPLY.
+   *
+   * @param ship the record
+   * @param context the run
+   */
+  void reportUnreadable(@NotNull P4kShipDto ship, @NotNull P4kImportContext context) {
+    facts(new ShipType(), ship, new Unreadable(ship, context));
+    if (ship.cargoScu().gap() == P4kGap.UNREADABLE) {
+      context.getReport().unreadable(P4kKind.SHIP, ship, SCU);
     }
   }
 
@@ -186,7 +205,7 @@ class P4kShipBaseData {
                     manufacturer.value(),
                     manufacturer.origin())
                 .confirm(
-                    "scu",
+                    SCU,
                     row.getScu(),
                     cargoComplete(ship) ? cargo(ship) : null,
                     ship.cargoScu().origin()));
@@ -273,11 +292,10 @@ class P4kShipBaseData {
     public <V> void put(
         @NotNull String column,
         @Nullable V current,
-        @Nullable V incoming,
-        @NotNull P4kValueOrigin origin,
+        @NotNull P4kSourced<V> incoming,
         @NotNull Consumer<V> setter,
         @NotNull Function<V, String> label) {
-      complete &= current == null || incoming != null;
+      complete &= current == null || incoming.value() != null;
     }
   }
 
@@ -292,11 +310,32 @@ class P4kShipBaseData {
     public <V> void put(
         @NotNull String column,
         @Nullable V current,
-        @Nullable V incoming,
-        @NotNull P4kValueOrigin origin,
+        @NotNull P4kSourced<V> incoming,
         @NotNull Consumer<V> setter,
         @NotNull Function<V, String> label) {
-      writer.lead(column, current, incoming, setter, label);
+      writer.leadSourced(column, current, incoming, setter, label);
+    }
+  }
+
+  /**
+   * Reports each fact column the catalogue states but cannot read.
+   *
+   * @param ship the record
+   * @param context the run
+   */
+  private record Unreadable(@NotNull P4kShipDto ship, @NotNull P4kImportContext context)
+      implements Sink {
+
+    @Override
+    public <V> void put(
+        @NotNull String column,
+        @Nullable V current,
+        @NotNull P4kSourced<V> incoming,
+        @NotNull Consumer<V> setter,
+        @NotNull Function<V, String> label) {
+      if (incoming.gap() == P4kGap.UNREADABLE) {
+        context.getReport().unreadable(P4kKind.SHIP, ship, column);
+      }
     }
   }
 
@@ -311,11 +350,10 @@ class P4kShipBaseData {
     public <V> void put(
         @NotNull String column,
         @Nullable V current,
-        @Nullable V incoming,
-        @NotNull P4kValueOrigin origin,
+        @NotNull P4kSourced<V> incoming,
         @NotNull Consumer<V> setter,
         @NotNull Function<V, String> label) {
-      origins = origins.confirm(column, current, incoming, origin);
+      origins = origins.confirm(column, current, incoming.value(), incoming.origin());
     }
   }
 
@@ -327,7 +365,18 @@ class P4kShipBaseData {
    */
   @Nullable
   static ShipVehicleKind vehicleKind(@NotNull P4kShipDto ship) {
-    P4kVehicleKind kind = P4kClosedSet.parse(P4kVehicleKind.class, ship.vehicleKind().value());
+    return vehicleKind(ship.vehicleKind().value());
+  }
+
+  /**
+   * Reads a vehicle kind as the catalogue writes it.
+   *
+   * @param raw the kind, or {@code null}
+   * @return the kind, or {@code null} when absent or unknown
+   */
+  @Nullable
+  private static ShipVehicleKind vehicleKind(@Nullable String raw) {
+    P4kVehicleKind kind = P4kClosedSet.parse(P4kVehicleKind.class, raw);
     return kind == null ? null : kind.toShipVehicleKind();
   }
 
@@ -340,113 +389,70 @@ class P4kShipBaseData {
    * @param sink takes one column
    */
   private static void facts(@NotNull ShipType row, @NotNull P4kShipDto ship, @NotNull Sink sink) {
-    sink.put(
-        "crew_max",
-        row.getCrewMax(),
-        ship.crewSize().value(),
-        ship.crewSize().origin(),
-        row::setCrewMax,
-        String::valueOf);
-    sink.put(
-        "role",
-        row.getRole(),
-        text(ship.role()),
-        P4kLocalisedText.originOf(ship.role()),
-        row::setRole,
-        Function.identity());
-    sink.put(
-        "career",
-        row.getCareer(),
-        text(ship.career()),
-        P4kLocalisedText.originOf(ship.career()),
-        row::setCareer,
-        Function.identity());
-    sink.put(
-        "mass",
-        row.getMass(),
-        ship.mass().value(),
-        ship.mass().origin(),
-        row::setMass,
-        String::valueOf);
-    sink.put(
-        "health",
-        row.getHealth(),
-        ship.hullHealth().value(),
-        ship.hullHealth().origin(),
-        row::setHealth,
-        String::valueOf);
+    sink.put("crew_max", row.getCrewMax(), ship.crewSize(), row::setCrewMax, String::valueOf);
+    sink.put("role", row.getRole(), text(ship.role()), row::setRole, Function.identity());
+    sink.put("career", row.getCareer(), text(ship.career()), row::setCareer, Function.identity());
+    sink.put("mass", row.getMass(), ship.mass(), row::setMass, String::valueOf);
+    sink.put("health", row.getHealth(), ship.hullHealth(), row::setHealth, String::valueOf);
     sink.put(
         "size_class",
         row.getSizeClass(),
-        P4kFields.nonNegative(ship.size().value()),
-        ship.size().origin(),
+        ship.size().resolve(P4kFields::nonNegative),
         row::setSizeClass,
         String::valueOf);
     sink.put(
         "vehicle_kind",
         row.getVehicleKind(),
-        vehicleKind(ship),
-        ship.vehicleKind().origin(),
+        ship.vehicleKind().resolve(P4kShipBaseData::vehicleKind),
         row::setVehicleKind,
         Enum::name);
     sink.put(
         "item_port_tags",
         row.getItemPortTags(),
-        ship.itemPortTags().value(),
-        ship.itemPortTags().origin(),
+        ship.itemPortTags(),
         row::setItemPortTags,
         List::toString);
     sink.put(
         "required_item_tags",
         row.getRequiredItemTags(),
-        ship.requiredItemTags().value(),
-        ship.requiredItemTags().origin(),
+        ship.requiredItemTags(),
         row::setRequiredItemTags,
         List::toString);
     sink.put(
         "cargo_container_scu",
         row.getCargoContainerScu(),
-        ship.cargoContainerScu().value(),
-        ship.cargoContainerScu().origin(),
+        ship.cargoContainerScu(),
         row::setCargoContainerScu,
         List::toString);
-    P4kSourced<Double> freight = ship.freight().scu();
     sink.put(
         "freight_scu",
         row.getFreightScu(),
-        inCargoScale(freight.value()),
-        freight.origin(),
+        ship.freight().scu().map(P4kShipBaseData::inCargoScale),
         row::setFreightScu,
         BigDecimal::toPlainString);
-    P4kSourced<Boolean> freightComplete = ship.freight().complete();
     sink.put(
         "freight_complete",
         row.getFreightComplete(),
-        freightComplete.value(),
-        freightComplete.origin(),
+        ship.freight().complete(),
         row::setFreightComplete,
         String::valueOf);
-    P4kSourced<ShipPowerPools> pools = powerPools(ship);
     sink.put(
         "power_pools",
         row.getPowerPools(),
-        pools.value(),
-        pools.origin(),
+        powerPools(ship),
         row::setPowerPools,
         P4kShipBaseData::describe);
     P4kShipFuel fuel = ship.fuel();
     sink.put(
         "fuel_hydrogen",
         row.getFuelHydrogen(),
-        fuel.hydrogenScu().value(),
-        fuel.hydrogenScu().origin(),
+        fuel.hydrogenScu(),
         row::setFuelHydrogen,
         String::valueOf);
     sink.put(
         "fuel_quantum",
         row.getFuelQuantum(),
-        fuel.quantumScu().value(),
-        fuel.quantumScu().origin(),
+        fuel.quantumScu(),
         row::setFuelQuantum,
         String::valueOf);
     P4kShipInsurance insurance = ship.insurance();
@@ -506,36 +512,31 @@ class P4kShipBaseData {
     sink.put(
         "insurance_restore_on_claim",
         row.getInsuranceRestoreOnClaim(),
-        insurance.restoreOnClaim(),
-        origin,
+        P4kSourced.of(insurance.restoreOnClaim(), origin),
         row::setInsuranceRestoreOnClaim,
         String::valueOf);
     sink.put(
         "insurance_ship_class_name",
         row.getInsuranceShipClassName(),
-        StringNormalization.blankToNull(insurance.shipEntityClassName()),
-        origin,
+        P4kSourced.of(StringNormalization.blankToNull(insurance.shipEntityClassName()), origin),
         row::setInsuranceShipClassName,
         Function.identity());
     sink.put(
         "insurance_claim_minutes",
         row.getInsuranceClaimMinutes(),
-        insurance.baseWaitTimeMinutes(),
-        origin,
+        P4kSourced.of(insurance.baseWaitTimeMinutes(), origin),
         row::setInsuranceClaimMinutes,
         String::valueOf);
     sink.put(
         "insurance_mandatory_claim_minutes",
         row.getInsuranceMandatoryClaimMinutes(),
-        insurance.mandatoryWaitTimeMinutes(),
-        origin,
+        P4kSourced.of(insurance.mandatoryWaitTimeMinutes(), origin),
         row::setInsuranceMandatoryClaimMinutes,
         String::valueOf);
     sink.put(
         "insurance_expedite_fee",
         row.getInsuranceExpediteFee(),
-        insurance.expediteFee(),
-        origin,
+        P4kSourced.of(insurance.expediteFee(), origin),
         row::setInsuranceExpediteFee,
         String::valueOf);
   }
@@ -591,7 +592,7 @@ class P4kShipBaseData {
         row,
         ship,
         context,
-        P4kFields.disagreement("scu", stored.toPlainString(), cargo.toPlainString())
+        P4kFields.disagreement(SCU, stored.toPlainString(), cargo.toPlainString())
             + ";cargoComplete="
             + ship.cargoComplete());
   }
@@ -669,12 +670,16 @@ class P4kShipBaseData {
    * Returns the English text of a localised label.
    *
    * @param text the label, or {@code null}
-   * @return the trimmed English text, or {@code null} when absent or blank
+   * @return the trimmed English text; without one, {@link P4kGap#UNREADABLE} for a label the
+   *     catalogue names but cannot give
    */
-  @Nullable
-  private static String text(@Nullable P4kLocalisedText text) {
+  @NotNull
+  private static P4kSourced<String> text(@Nullable P4kLocalisedText text) {
+    if (P4kLocalisedText.isUnreadable(text)) {
+      return P4kSourced.missing(P4kGap.UNREADABLE);
+    }
     String en = StringNormalization.blankToNull(P4kLocalisedText.enOf(text));
-    return en == null ? null : en.strip();
+    return P4kSourced.of(en == null ? null : en.strip(), P4kLocalisedText.originOf(text));
   }
 
   /**
@@ -683,7 +688,6 @@ class P4kShipBaseData {
    * @param column the column, unused
    * @param current the row's value, unused
    * @param incoming the catalogue's value
-   * @param origin unused
    * @param setter writes the value
    * @param label unused
    * @param <V> the value type
@@ -691,12 +695,12 @@ class P4kShipBaseData {
   private static <V> void setPresent(
       @NotNull String column,
       @Nullable V current,
-      @Nullable V incoming,
-      @NotNull P4kValueOrigin origin,
+      @NotNull P4kSourced<V> incoming,
       @NotNull Consumer<V> setter,
       @NotNull Function<V, String> label) {
-    if (incoming != null) {
-      setter.accept(incoming);
+    V value = incoming.value();
+    if (value != null) {
+      setter.accept(value);
     }
   }
 }
