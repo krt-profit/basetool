@@ -361,6 +361,8 @@ class AdminP4kCorrectionControllerMvcTest {
             createBody("MANUFACTURER", "identityOrigin", "\"x\"", REASON_DE, null),
             createBody("SHIP_PLEDGE", "code", "\"x\"", REASON_DE, null),
             createBody("MANUFACTURER", "code", "{\"a\":1}", REASON_DE, null),
+            createBody("ITEM", "stats.weapon.fireModes[0]", "null", REASON_DE, null),
+            createBody("SHOP", "itemGuids[0]", "null", REASON_DE, null),
             createBody("MANUFACTURER", "code", "\"GDX\"", "Zeile eins.\nZeile zwei.", null),
             createBody("MANUFACTURER", "code", "\"GDX\"", " ", null),
             createBody("MANUFACTURER", "code", "\"GDX\"", REASON_DE, "ftp://example.org/x"),

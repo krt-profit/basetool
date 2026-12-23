@@ -50,6 +50,7 @@ import org.junit.jupiter.params.provider.FieldSource;
  */
 @Tag("smoke")
 @Tag("e2e")
+@Tag("browser-sensitive")
 class ScriptLoadOrderE2eTest {
 
   /** Provisions (or, in staging mode, targets) the stack for the whole run. */

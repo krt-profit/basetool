@@ -40,6 +40,7 @@ import org.junit.jupiter.params.provider.EnumSource;
  * list panel's frame, while every visible row above it keeps its rule (REQ-UI-007, REQ-INV-002).
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class LagerTreeLastRowE2eTest {
 
   private static final String ORIGIN = "https://lager-tree.test";

@@ -257,6 +257,17 @@ final class P4kReducedCells {
     return paths;
   }
 
+  /**
+   * Whether a path of {@link #unreadable} is another one or leads below it.
+   *
+   * @param path the path
+   * @param outer the other path
+   * @return {@code true} when it is
+   */
+  static boolean isWithin(@NotNull String path, @NotNull String outer) {
+    return path.equals(outer) || path.startsWith(outer + '.');
+  }
+
   private static void collectUnreadable(
       @Nullable JsonNode node, @NotNull String path, @NotNull Set<String> paths) {
     if (node == null) {

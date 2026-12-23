@@ -189,6 +189,31 @@ class P4kRecordPathsTest {
   }
 
   @Test
+  void aPathIntoOneEntry_leadsThroughItsListOnly() {
+    P4kBlueprintDto blueprint = blueprint();
+
+    P4kRecordPaths.InEntry reached =
+        P4kRecordPaths.inEntry(
+            blueprint, P4kCorrectionPath.parse("tiers[1].craftTimeSeconds"), "tiers");
+
+    assertThat(reached).isNotNull();
+    assertThat(reached.entry()).isEqualTo(blueprint.tiers().get(1));
+    assertThat(reached.list()).isEqualTo(blueprint.tiers());
+    assertThat(reached.rest()).isEqualTo(P4kCorrectionPath.parse("craftTimeSeconds"));
+    for (String path :
+        List.of(
+            "tiers[1]",
+            "tiers",
+            "tiers[7].craftTimeSeconds",
+            "tiers[1].optional[slot=second].count",
+            "craftTimeSeconds")) {
+      assertThat(P4kRecordPaths.inEntry(blueprint, P4kCorrectionPath.parse(path), "tiers"))
+          .as(path)
+          .isNull();
+    }
+  }
+
+  @Test
   void theTarget_namesTheTypeAndWhetherItIsAGameText() {
     assertThat(
             P4kRecordPaths.target(P4kManufacturerDto.class, P4kCorrectionPath.parse("code"), null))

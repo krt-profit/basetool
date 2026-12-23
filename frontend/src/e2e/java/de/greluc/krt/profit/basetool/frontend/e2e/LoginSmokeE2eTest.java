@@ -46,6 +46,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * <p>Targets an ephemeral local stack, or the deployment named by {@code E2E_BASE_URL}.
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class LoginSmokeE2eTest {
 
   /**

@@ -24,6 +24,7 @@ import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kRecordCorrections;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
@@ -136,7 +137,7 @@ class P4kValueOriginReaderTest {
     assertThat(stats.origin()).isEqualTo(ENCRYPTED);
     assertThat(stats.originOf(P4kStatSource.DURABILITY)).isEqualTo(ENCRYPTED);
     assertThat(stats.originOf(P4kStatSource.SHIELD)).isEqualTo(UNENCRYPTED);
-    assertThat(P4kItemStatExtractor.origins(stats))
+    assertThat(P4kItemStatExtractor.read(stats, P4kRecordCorrections.NONE).origins())
         .containsEntry(BlueprintStatProperty.HEALTH_MAX_HEALTH, ENCRYPTED)
         .containsEntry(BlueprintStatProperty.SHIELD_MAX_HEALTH, UNENCRYPTED);
   }

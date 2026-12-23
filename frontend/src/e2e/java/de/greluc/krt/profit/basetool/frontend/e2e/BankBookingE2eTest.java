@@ -215,6 +215,7 @@ class BankBookingE2eTest {
    * sideways scroll.
    */
   @Test
+  @Tag("browser-sensitive")
   void bookingsTableFitsItsBoxOnTheTabletClass() {
     String account = freshAccount("E2E Booking Tablet");
     assertEquals(201, seeder.bankDeposit(MGMT_USER, MGMT_PASSWORD, account, holderBId, 240_000));

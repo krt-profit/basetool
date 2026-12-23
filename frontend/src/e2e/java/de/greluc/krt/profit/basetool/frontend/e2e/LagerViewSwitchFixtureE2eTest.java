@@ -36,6 +36,7 @@ import org.junit.jupiter.api.Test;
 
 /** Verifies Lager view swaps and the replacement filter controls in a browser. */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class LagerViewSwitchFixtureE2eTest {
 
   private static final String ORIGIN = "https://lager-view.test";

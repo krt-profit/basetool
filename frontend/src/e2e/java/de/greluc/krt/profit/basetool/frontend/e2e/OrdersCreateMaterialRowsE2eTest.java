@@ -44,6 +44,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * <p>Read-only: never submits.
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class OrdersCreateMaterialRowsE2eTest {
 
   /** Provisions (or, in staging mode, targets) the stack for the whole run. */

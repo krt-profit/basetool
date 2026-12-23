@@ -44,6 +44,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * <p>Read-only: never submits the form; runs as {@code test-admin}.
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class OrdersCreateItemLineRendersE2eTest {
 
   /** Provisions (or, in staging mode, targets) the stack for the whole run. */
