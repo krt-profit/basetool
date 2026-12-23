@@ -2978,6 +2978,9 @@ module imports, CSP nonces and hashed import maps stay binding. The capability i
 literal fragments, static imports and the domain fragments a scripted page can insert; it rejects
 disabling a component used in those trees (`:frontend:testPageCapabilitiesJs`). Picker, filter and
 overflow styles retain their existing layers and declarations in separate selectively linked files.
+The starmap patterns work the other way round: a page asks for them with `pageStarmap=true` and gets
+`kernel/starmap.css` and the symbols of `kernel/fragments/map-symbols.html`; the inventory rejects a
+page that uses them without asking, and one that asks without using them.
 Each extracted component keeps its responsive overrides beside its base rules, preserving cascade
 precedence and touch-target sizes when the stylesheets are delivered independently. The isolated
 `FilterResetTouchTargetE2eTest` checks the actual component assets and filter fragment at all six

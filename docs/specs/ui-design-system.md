@@ -78,6 +78,11 @@ components in `krt-components.css`.
   declares the same 48 tokens in `colors_and_type.css` (krt-profit/design-system#4, submodule at
   `06e47e5`); all 48 values were compared and are identical, case aside.
 
+- [x] The starmap's tones are tokens as well: `--krt-star`, the one tone of all stars, and four steps
+  `--krt-body-<type>-1` … `-4` for each of the eight painted surfaces (rock, ice, desert, gas, city,
+  temperate, volcanic, star). They tell a celestial body apart and carry no status
+  (`StarmapPatternsTest`).
+
 - [x] Every fallback-free `var(--token)` in the stylesheets, the templates (inline and `th:style`
   values) and the scripts names a custom property that a stylesheet, a script or a template
   declares; an undefined one silently drops its declaration (the material demand search header was

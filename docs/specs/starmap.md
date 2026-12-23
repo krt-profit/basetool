@@ -431,6 +431,8 @@ accepted this.
   back.
 - **Below 768 px:** the details are a sheet from below with three heights (head only, half, 82 %). The
   place list uses the same sheet.
+- These widths are those of the page itself, not of the window, so a pinned navigation rail counts. The
+  page is a size container and arranges itself by container queries (REQ-UI-009).
 
 **Acceptance**
 

@@ -63,8 +63,8 @@ class ItemClassChipContrastTest {
   @MethodSource("itemClasses")
   void chipUsesTheTokensAndKeepsItsLabelReadable(String itemClass) throws IOException {
     String css = stylesheet();
-    String hue = token(css, "--krt-item-class-" + itemClass);
-    String text = token(css, "--krt-item-class-" + itemClass + "-text");
+    String hue = CssColours.token(css, "--krt-item-class-" + itemClass);
+    String text = CssColours.token(css, "--krt-item-class-" + itemClass + "-text");
 
     Matcher rule =
         Pattern.compile("\\.chip--item-class-" + itemClass + "\\s*\\{([^}]*)}").matcher(css);
@@ -79,8 +79,10 @@ class ItemClassChipContrastTest {
                 + ") 15%, transparent)");
 
     for (String surfaceToken : SURFACE_TOKENS) {
-      double[] fill = mix(rgb(hue), rgb(token(css, surfaceToken)), 0.15);
-      assertThat(contrast(rgb(text), fill))
+      double[] fill =
+          CssColours.mix(
+              CssColours.rgb(hue), CssColours.rgb(CssColours.token(css, surfaceToken)), 0.15);
+      assertThat(CssColours.contrast(CssColours.rgb(text), fill))
           .as("%s label on its fill over %s", itemClass, surfaceToken)
           .isGreaterThanOrEqualTo(MIN_CONTRAST);
     }
@@ -120,75 +122,5 @@ class ItemClassChipContrastTest {
       assertThat(in).as("styles.css on the classpath").isNotNull();
       return new String(in.readAllBytes(), StandardCharsets.UTF_8);
     }
-  }
-
-  /**
-   * Returns the hex value a custom property is declared with.
-   *
-   * @param css the stylesheet
-   * @param name the custom property
-   * @return its {@code #rrggbb} value
-   */
-  private static String token(String css, String name) {
-    Matcher m = Pattern.compile(Pattern.quote(name) + ":\\s*(#[0-9a-fA-F]{6});").matcher(css);
-    assertThat(m.find()).as("%s is declared", name).isTrue();
-    return m.group(1);
-  }
-
-  /**
-   * Parses a {@code #rrggbb} colour.
-   *
-   * @param hex the colour
-   * @return its red, green and blue channels in 0..255
-   * @throws NumberFormatException when the text after {@code #} is not a hexadecimal {@code int}
-   */
-  private static double[] rgb(String hex) throws NumberFormatException {
-    int v = Integer.parseInt(hex.substring(1), 16);
-    return new double[] {(v >> 16) & 0xff, (v >> 8) & 0xff, v & 0xff};
-  }
-
-  /**
-   * Composites {@code top} at {@code alpha} over {@code bottom}, as {@code color-mix} with {@code
-   * transparent} renders on an opaque surface.
-   *
-   * @param top the tint
-   * @param bottom the surface
-   * @param alpha the tint's share
-   * @return the resulting channels
-   */
-  private static double[] mix(double[] top, double[] bottom, double alpha) {
-    double[] out = new double[3];
-    for (int i = 0; i < 3; i++) {
-      out[i] = top[i] * alpha + bottom[i] * (1 - alpha);
-    }
-    return out;
-  }
-
-  /**
-   * Computes the WCAG contrast ratio of two colours.
-   *
-   * @param a the first colour
-   * @param b the second colour
-   * @return the ratio, at least 1
-   */
-  private static double contrast(double[] a, double[] b) {
-    double la = luminance(a);
-    double lb = luminance(b);
-    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
-  }
-
-  /**
-   * Computes the WCAG relative luminance of a colour.
-   *
-   * @param c the colour's channels in 0..255
-   * @return the luminance in 0..1
-   */
-  private static double luminance(double[] c) {
-    double[] lin = new double[3];
-    for (int i = 0; i < 3; i++) {
-      double s = c[i] / 255.0;
-      lin[i] = s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-    }
-    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
   }
 }
