@@ -51,7 +51,7 @@ const STUBS = {
         '}',
     ].join('\n'),
     '/js/kernel/krt-modal.js':
-        'const krtModal = { open(id) { __ui.opened.push(id); }, close(id) { __ui.closed.push(id); } };',
+        'const krtModal = { open(id) { __ui.opened.push(id); __ui.shown = id; }, close(id) { __ui.closed.push(id); __ui.shown = null; }, isOpen(id) { return __ui.shown === id; } };',
     '/js/kernel/krt-fetch.js': [
         'const krtFetch = {',
         '  get(url, opts) { return __net.read(url, opts || {}); },',
@@ -182,6 +182,7 @@ function load(entry, elements, read = () => new Promise(() => {}), extraStubs = 
         successes: [],
         opened: [],
         closed: [],
+        shown: null,
         pickers: [],
         linkChanges: [],
         confirms: [],
@@ -934,7 +935,8 @@ await test('a taken name is told at the name field and keeps the dialog with its
     assert.deepEqual(page.ui.errors, []);
     assert.deepEqual(page.ui.closed, []);
 
-    page.fn('clearNameError')();
+    page.fn('initStarmap')();
+    name.listeners.input();
     assert.equal(error.textContent, '', 'typing another name clears the message');
     assert.equal(name.attributes['aria-invalid'], undefined);
     assert.equal(name.classes.has('input-error'), false);

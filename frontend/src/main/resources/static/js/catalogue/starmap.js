@@ -318,6 +318,16 @@ function openStorageDialog(o) {
     krtModal.open('starmap-storage-modal', { focus: name });
 }
 
+/**
+ * Whether the storage-place dialog still shows the object an answer belongs to.
+ *
+ * @param {StarmapObject | ApiDto<'StarmapStorageProposalDto'>} target the object sent
+ * @returns {boolean} false once the dialog is closed or shows another object
+ */
+function dialogShows(target) {
+    return storageTarget === target && krtModal.isOpen('starmap-storage-modal');
+}
+
 /** Removes the message at the storage-place dialog's name field. */
 function clearNameError() {
     const slot = $('starmap-storage-name-error');
@@ -341,7 +351,8 @@ function showNameTaken() {
 
 /**
  * Creates the storage place the dialog describes and settles it in both lists. A name another
- * place has is told at its field and keeps the dialog; any other conflict closes it.
+ * place has is told at its field and keeps the dialog; any other conflict closes it. An answer that
+ * finds the dialog closed or on another object leaves it alone and is told in a toast.
  *
  * @param {SubmitEvent} e the submit
  */
@@ -369,8 +380,10 @@ function onStorageSubmit(e) {
             toast: false,
             errorMessage: t('error'),
             onConflict(body) {
+                const shown = dialogShows(target);
                 if (body?.code === 'DUPLICATE_ENTITY') {
-                    showNameTaken();
+                    if (shown) showNameTaken();
+                    else showFrontendErrorToast(t('nameTaken'));
                     return true;
                 }
                 showFrontendErrorToast(t('conflict'));
@@ -388,8 +401,10 @@ function onStorageSubmit(e) {
         .then((result) => {
             if (!result.ok) return;
             const created = /** @type {ApiDto<'LocationDto'>} */ (result.body);
-            krtModal.close('starmap-storage-modal');
-            storageTarget = null;
+            if (dialogShows(target)) {
+                krtModal.close('starmap-storage-modal');
+                storageTarget = null;
+            }
             showFrontendSuccessToast(t('toastStorage'));
             settleStoragePlace(objectId, created);
         });
