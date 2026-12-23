@@ -33,14 +33,16 @@ import org.springframework.data.repository.query.Param;
 interface QuantumDriveRepository extends Repository<GameItem, UUID> {
 
   /**
-   * Reads every item of a type as a quantum drive.
+   * Reads every item of a type as a quantum drive. Type, subtype and size are those of the game
+   * files, and the Wiki's where the game files state none.
    *
    * @param type the item type of a quantum drive
    * @return the drives, ordered by id
    */
   @Query(
       "SELECT new de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveFacts("
-          + "gi.id, gi.wikiSubType, gi.sizeClass, (CASE WHEN "
+          + "gi.id, COALESCE(gi.p4kSubType, gi.wikiSubType), COALESCE(gi.p4kSize, gi.sizeClass),"
+          + " (CASE WHEN "
           + SelectableGameItemJpql.SELECTABLE_ITEM
           + "THEN TRUE ELSE FALSE END), speed.baseValue, engage.factValue, one.factValue,"
           + " two.factValue, spool.factValue, cooldown.factValue) FROM GameItem gi"
@@ -56,6 +58,6 @@ interface QuantumDriveRepository extends Repository<GameItem, UUID> {
           + " ON spool.gameItem = gi AND spool.fact = QUANTUM_SPOOL_UP_TIME"
           + " LEFT JOIN GameItemFactValue cooldown"
           + " ON cooldown.gameItem = gi AND cooldown.fact = QUANTUM_COOLDOWN_TIME"
-          + " WHERE gi.wikiType = :type ORDER BY gi.id")
+          + " WHERE COALESCE(gi.p4kType, gi.wikiType) = :type ORDER BY gi.id")
   List<QuantumDriveFacts> findAllOfType(@Param("type") String type);
 }

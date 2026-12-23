@@ -225,6 +225,25 @@ class LoadoutConditionsTest {
   }
 
   @Test
+  void aLoadoutThatBecameStaleWhileDormant_isFlaggedWhenItWakesUp_andNotAnnounced() {
+    loadout(ada, ship, "One", null, entry(SHIELD, parts.otherShield));
+    duringAnImport(() -> hangar.markConcept(parts.type));
+    duringAnImport(() -> parts.retire(parts.otherShield));
+
+    duringAnImport(() -> {
+      jdbc.update(
+          "UPDATE ship_type SET concept_override = 'FLIGHT_READY' WHERE id = ?",
+          parts.type.getId());
+      entityManager.clear();
+    });
+
+    assertThat(conditions.ofShips(List.of(ship)))
+        .extracting(LoadoutCondition::dormant, LoadoutCondition::stale)
+        .containsExactly(tuple(false, true));
+    assertThat(notices()).isEmpty();
+  }
+
+  @Test
   void judgingEveryLoadout_leavesNoneOfThemToTheNextFlush() {
     loadout(ada, ship, "One", parts.paint, entry(SHIELD, parts.otherShield));
     entityManager.flush();

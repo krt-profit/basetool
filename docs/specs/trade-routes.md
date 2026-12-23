@@ -360,6 +360,8 @@ a row cost their loading only, no second overhead.
 
 - **Precedence:** the drive chosen in the request > the drive of the hangar ship's loadout > the
   type's default drive (the default item of its `QuantumDrive` port).
+- **A drive is** a catalogue item whose type in the game files is `QuantumDrive`. Type, subtype and
+  size come from the Wiki only where the game files state none.
 - **A crafted drive** in a loadout changes the model's top speed, computed by p4kx's formula; when a
   size median stands in for it, it no longer counts as crafted. A drive whose fit is unverified counts
   like a fitting one.
@@ -381,6 +383,8 @@ a row cost their loading only, no second overhead.
 
 - [x] The precedence holds; a non-fitting drive is refused; a missing default takes the median.
 - [x] A withdrawn drive is refused in the request and counts in a stored loadout.
+- [x] A drive that only the game files describe counts in a stored loadout
+  (`QuantumDriveFactsIntegrationTest`, `ShipOutfitServiceTest`).
 - [x] A stale entry and an empty slot each use the factory drive and name their reason.
 
 **Enforced by:** `EffectiveShipDrivesTest`, `DrivePortFitTest`, `RouteShipResolverTest`,

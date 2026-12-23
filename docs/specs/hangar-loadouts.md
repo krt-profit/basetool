@@ -443,6 +443,7 @@ takes its loadouts with it. An erasure removes every loadout and note of the mem
 - **After a P4K import** each affected member gets at most one inbox notice, with the number of their
   ships and loadouts that this import made stale, inactive loadouts included. What was stale before
   is not announced again. The member can mute it.
+- **A loadout that wakes up stale** from being dormant is flagged and not announced.
 - **After a patch change that cleared active marks** each affected member gets one notice with the
   number of ships.
 
@@ -450,7 +451,7 @@ takes its loadouts with it. An erasure removes every loadout and note of the mem
 
 - [x] An import that makes three loadouts of one member stale sends that member one notice.
 - [x] The next import, which changes nothing about them, sends none.
-- [x] A stale loadout that went dormant and awakes is not announced again.
+- [x] A loadout that is stale when it wakes up is flagged and not announced.
 
 A dormant loadout carries no flag. The import compares the loadouts before and after its writes, so an
 admin's hide of an item shows the flag at once and sends no notice. A loadout that was dormant before an
@@ -565,7 +566,9 @@ second request is `GET /api/v1/loadouts/marks`.
 - [ ] The starmap and a trade route give the same flight time for a ship with an active loadout.
 
 The read is `loadout.api.ShipOutfitReader`. The flight values come from `travel.api.ShipDrives`, which the
-starmap and the trade routes ask as well, so an active loadout has one drive for all three.
+starmap and the trade routes ask as well, so an active loadout has one drive for all three. The open
+box is closed by the slice in which the measuring tool takes a ship of the member's hangar
+(REQ-MAP-004); until then it takes a ship type only.
 
 **Tests:** `ShipOutfitServiceTest`, `EffectiveShipDrivesTest`
 
