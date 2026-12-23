@@ -29,7 +29,6 @@ import static org.mockito.Mockito.when;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteAvoidances;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
@@ -45,6 +44,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShi
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
+import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.StarmapGeometry;
 import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.TravelFactsBuilder;
 import de.greluc.krt.profit.basetool.backend.travel.internal.time.TravelTimes;

@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.traderoute.api;
+package de.greluc.krt.profit.basetool.backend.travel.api;
 
 import jakarta.validation.constraints.NotNull;
 import java.util.UUID;

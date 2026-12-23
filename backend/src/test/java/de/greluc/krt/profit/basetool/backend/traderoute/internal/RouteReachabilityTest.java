@@ -30,9 +30,7 @@ import static org.mockito.Mockito.mock;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.AvoidedConnection;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteAvoidances;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
@@ -155,21 +153,6 @@ class RouteReachabilityTest {
 
     assertThat(reachability.restrict(query, large, SNAPSHOT, geometry)).isEqualTo(query);
     refusesNyx(query, large.withLargestShip(LandingPadSize.XL));
-  }
-
-  @Test
-  @DisplayName("an avoided connection is found from either end, one gone from the graph is ignored")
-  void theAvoidedConnectionsAreFoundInTheGraph() {
-    AvoidedConnection known =
-        new AvoidedConnection(id(gate("nyx", "stanton")), id(gate("stanton", "nyx")));
-    AvoidedConnection gone = new AvoidedConnection(id("gone"), id(gate("stanton", "nyx")));
-    AvoidedConnection same = new AvoidedConnection(id("gone"), id("gone"));
-
-    assertThat(
-            RouteReachability.avoidancesOf(
-                new RouteAvoidances(Set.of(known, gone, same), Set.of(id("pyro"))),
-                geometry.systemGraph()))
-        .isEqualTo(new Avoidances(Set.of(connection("stanton", "nyx")), Set.of(id("pyro"))));
   }
 
   @Test

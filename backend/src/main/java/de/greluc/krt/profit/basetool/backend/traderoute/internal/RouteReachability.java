@@ -19,9 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraph;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteAvoidances;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
@@ -47,26 +45,6 @@ import org.springframework.stereotype.Component;
 class RouteReachability {
 
   private final TradeCatalogueReader catalogue;
-
-  /**
-   * Finds what a request avoids in the system graph, passing over what the graph does not hold.
-   *
-   * @param avoided what the request avoids
-   * @param graph the jump tunnels there are
-   * @return the avoidances the travel model takes
-   */
-  @NotNull
-  static Avoidances avoidancesOf(@NotNull RouteAvoidances avoided, @NotNull SystemGraph graph) {
-    return new Avoidances(
-        graph.connections().stream()
-            .filter(connection ->
-                avoided.connections().stream()
-                    .anyMatch(asked ->
-                        asked.isBetween(
-                            connection.first().orbitId(), connection.second().orbitId())))
-            .collect(Collectors.toSet()),
-        avoided.starSystemIds());
-  }
 
   /**
    * Excludes the terminals the avoidances take out. A forced terminal at an avoided gateway is
