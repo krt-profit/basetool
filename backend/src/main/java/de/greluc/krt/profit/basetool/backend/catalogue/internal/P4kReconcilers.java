@@ -120,9 +120,9 @@ class P4kReconcilers {
       P4kStarmapAbsence absence =
           P4kStarmapAbsence.of(
               catalogue, tree, sweeper.plan(catalogue, P4kKind.STARMAP_OBJECT, context).marks());
-      P4kStarmapLinker.GonePlaces gonePlaces = starmapLinker.link(tree, absence, context);
-      storagePlaceFollower.follow(gonePlaces.moves(), context);
-      storagePlaceReview.review(tree, catalogue, absence, gonePlaces, context);
+      P4kStarmapLinker.StoragePlaces places = starmapLinker.link(tree, absence, context);
+      storagePlaceFollower.follow(places, tree, context);
+      storagePlaceReview.review(tree, catalogue, absence, places, context);
     }
     if (!catalogue.shops().isEmpty()) {
       shopLinker.link(

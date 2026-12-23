@@ -178,7 +178,8 @@ public class StarmapAdminService {
   /**
    * Sets, clears or releases a UEX location row's starmap link by hand (REQ-P4K-035), when the row
    * still holds the link the admin saw. The link of a city or space station with a storage place is
-   * not cleared, and only {@link #relinkStoragePlace} sets it to another object than the place's.
+   * not cleared, and only {@link #relinkStoragePlace} sets it to another object than the place's. A
+   * storage place on the linked object takes the city or space station it lacks (REQ-P4K-036).
    *
    * @param kind the table
    * @param id the row
@@ -253,11 +254,13 @@ public class StarmapAdminService {
         AuditDetails.of("kind", kind.name())
             .with("starmapObjectId", targetId)
             .with("previousStarmapObjectId", row.starmapObjectId()));
+    if (action == StarmapLinkAction.SET && targetId != null) {
+      uexStoragePlaceRows.completeReferences(targetId);
+    }
     adminLiveSync.starmapLinksChanged();
     StarmapPlaceRow after = requireRow(kind, id);
-    Map<UUID, StationStoragePlaceRow> storagePlaces =
-        storagePlace == null ? Map.of() : Map.of(id, storagePlace);
-    return toDto(after, shownObjects(List.of(after), storagePlaces), storagePlace);
+    Map<UUID, StationStoragePlaceRow> storagePlaces = uexStoragePlaceRows.storagePlacesByStation();
+    return toDto(after, shownObjects(List.of(after), storagePlaces), storagePlaces.get(id));
   }
 
   /**

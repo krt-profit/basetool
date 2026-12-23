@@ -64,14 +64,14 @@ public class P4kStoragePlaceReview {
    * @param tree the starmap tree after the run's reconciliation and linking
    * @param catalogue the catalogue
    * @param absence the objects that left the game
-   * @param gonePlaces what became of the places of cities and space stations whose object did
+   * @param places what the run's links mean for the storage places
    * @param context the run
    */
   void review(
       @NotNull P4kStarmapTree tree,
       @NotNull P4kCatalogue catalogue,
       @NotNull P4kStarmapAbsence absence,
-      @NotNull P4kStarmapLinker.GonePlaces gonePlaces,
+      @NotNull P4kStarmapLinker.StoragePlaces places,
       @NotNull P4kImportContext context) {
     Map<UUID, P4kStarmapObjectDto> recordByGuid = new HashMap<>();
     for (P4kStarmapObjectDto record : catalogue.starmapObjects()) {
@@ -87,12 +87,12 @@ public class P4kStoragePlaceReview {
         objectById.put(id, object);
       }
     }
-    gonePlaces.moves().forEach(move -> objectById.put(move.placeId(), move.successor()));
+    places.moves().forEach(move -> objectById.put(move.placeId(), move.successor()));
     boolean storageStated = catalogue.head().isComplete(P4kCatalogue.STORAGE_REGISTRATIONS);
     Set<P4kRunResolvedCases.Found> found = new HashSet<>();
     for (LocationReferenceDto place : locationRepository.findAllReference()) {
       StarmapObject object = objectById.get(place.id());
-      if (object == null || gonePlaces.reviewed().contains(place.id())) {
+      if (object == null || places.reviewed().contains(place.id())) {
         continue;
       }
       UUID guid = object.getP4kUuid();

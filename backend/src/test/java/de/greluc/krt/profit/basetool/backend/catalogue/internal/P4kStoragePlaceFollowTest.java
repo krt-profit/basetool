@@ -290,6 +290,49 @@ class P4kStoragePlaceFollowTest {
   }
 
   @Test
+  void aCityTheImportLinksAfterItsPlaceExists_becomesThePlacesCity_andIsReported() {
+    UUID placeId = place(null, null);
+    jdbc.update("UPDATE city SET starmap_object_id = NULL WHERE id = ?", city.getId());
+
+    List<P4kImportChange> preview = runs.previewWithReport(tree(lorville(OLD))).changes();
+
+    assertThat(newCities(preview)).containsExactly(LORVILLE);
+    assertThat(locationRepository.findById(placeId).orElseThrow().getCity()).isNull();
+
+    UUID runId = runs.apply(tree(lorville(OLD)), false).runId();
+
+    assertThat(newCities(P4kImportRuns.report(changeRepository, runId))).containsExactly(LORVILLE);
+    assertThat(locationRepository.findById(placeId).orElseThrow().getCity()).isEqualTo(city);
+    UUID again = runs.apply(tree(lorville(OLD)), false).runId();
+    assertThat(newCities(P4kImportRuns.report(changeRepository, again))).isEmpty();
+  }
+
+  @Test
+  void aStationLinkedToTheNewObjectOfAPlace_becomesItsStation() {
+    UUID placeId = placeOnCity();
+    SpaceStation station = new SpaceStation();
+    station.setName("Krt Lorville Gate");
+    station.setIsAvailableLive(true);
+    stationRepository.saveAndFlush(station);
+    runs.apply(partialTree(lorville(NEXT)), false);
+    UUID successor = objectRepository.findByP4kUuid(NEXT).orElseThrow().getId();
+    adminService.changeLink(
+        StarmapPlaceKind.SPACE_STATION,
+        station.getId(),
+        StarmapLinkAction.SET,
+        successor,
+        null,
+        false);
+
+    runs.apply(tree(lorville(NEXT)), false);
+
+    Location place = locationRepository.findById(placeId).orElseThrow();
+    assertThat(objectRepository.findById(placeId).orElseThrow().getP4kUuid()).isEqualTo(NEXT);
+    assertThat(place.getCity()).isEqualTo(city);
+    assertThat(place.getSpaceStation()).isEqualTo(station);
+  }
+
+  @Test
   void aPlaceWithoutACityOrStation_movesNowhere_andOpensOneCase() {
     UUID placeId = place(null, null);
 
@@ -512,6 +555,21 @@ class P4kStoragePlaceFollowTest {
         userRepository.saveAndFlush(owner).getId(),
         placeId);
     return ship;
+  }
+
+  /**
+   * Lists the cities a report gives to storage places.
+   *
+   * @param report the report
+   * @return the cities' names
+   */
+  @NotNull
+  private static List<String> newCities(@NotNull List<P4kImportChange> report) {
+    return report.stream()
+        .filter(change -> change.getChangeType() == P4kChangeType.CHANGED)
+        .filter(change -> "location.city_id".equals(change.getFieldName()))
+        .map(P4kImportChange::getNewValue)
+        .toList();
   }
 
   private UUID linkOf(StarmapPlaceKind kind, UUID rowId) {

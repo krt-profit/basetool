@@ -3438,10 +3438,22 @@ to takes over both references, and a city and a station on one object share the 
 cities or several stations on one object a live one wins, then the lowest UEX id. The refinery
 rule (REQ-REFINERY-020) and the exchange `uex` reference keep running through city and station.
 
+**A place completes its references.** A place without a city, or without a station, takes the one the
+same rule picks as soon as one links to its object. A place whose city or station UEX no longer
+reports live takes a live one on its object instead, and the row it leaves behind is without a
+storage place from then on (REQ-P4K-086). A live reference stays, and a row another place references
+is never taken. This happens in every APPLY for all places, which reports each new reference as a
+`CHANGED` row `location.city_id` or `location.space_station_id` by UEX name and which a preview shows
+without writing it; after every UEX sync; and for the one place when an admin links a row to its
+object.
+
 **Acceptance**
 
 - [x] The UEX sync creates no `location` row for a new live city or station.
 - [x] A place confirmed for a city's object carries the city, and a refinery there is offered.
+- [x] A station linked after its place exists becomes the place's station: its refinery is offered,
+  the feeds announce the entries at the place, and its link is protected (REQ-P4K-035).
+- [x] A live station replaces one UEX no longer reports; a second live station replaces none.
 - [x] An admin creates a storage place on a visible outpost; a hidden object is refused.
 - [x] An admin creates a storage place on a hidden object with an open proposal; the object stays
   hidden, and a second place on it is refused.
@@ -3454,7 +3466,9 @@ id lets one object carry at most one place. A fresh installation has no storage 
 first P4K import; demo and E2E data create their own starmap objects.
 
 **Enforced by:** `LocationStarmapNodeTest`, `LocationServiceTest`, `P4kStarmapImportTest`,
-`UexSyncStoragePlacesTest` · **Code:** `LocationService`, `UexStoragePlaceRows` · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md),
+`UexSyncStoragePlacesTest`, `StoragePlaceRelinkTest`, `P4kStoragePlaceFollowTest`,
+`UexSchedulerTest` · **Code:** `LocationService`, `UexStoragePlaceRows`, `P4kStoragePlaceFollower`,
+`UexScheduler` · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md),
 [ADR-0450](../adr/0450-the-p4k-import-proposes-storage-places-and-an-admin-confirms-or-dismisses-them.md),
 [ADR-0480](../adr/0480-a-storage-place-and-its-starmap-object-share-one-id.md) · **Issues:** #2896, #3044, #4020, #4361
 
@@ -3462,17 +3476,20 @@ first P4K import; demo and E2E data create their own starmap objects.
 
 `location.id` is a foreign key to `starmap_object.id`. `location` holds only what the administration
 writes: name, description, `hidden`, the home-location mark, and its references to city and space
-station; the import writes `starmap_object` only, apart from the admin columns there. Neither UEX nor
-the P4K import writes `location`. `location.starmap_object_id` and `location.reference_only` do not
-exist.
+station; the import writes `starmap_object` only, apart from the admin columns there. Of `location`,
+UEX and the P4K import write nothing but the references to city and space station, by the rule of
+REQ-P4K-036. `location.starmap_object_id` and `location.reference_only` do not exist.
 
 The migration keeps the storage place's id. The seven tables that point at `location`, and the
 exchange's stock lot keys, stay as they are; the references to the starmap object's id move: the nine
 UEX tables, the parent, the storage inventory, the shops and the dismissed proposals. It runs in one
 transaction and stops, naming the ids, when a storage place has no object, two places share one, a
-place is marked `reference_only`, or the object a place would take gives another `guid` than the
-place has; nothing changes then and the backend does not start. The moved ids
-of the starmap objects are published as redirects (REQ-CATX-008), and the feeds announce nothing,
+place is marked `reference_only`, a place's id is already the id of an object, or the object a place
+would take gives another `guid` than the place has; nothing changes then and the backend does not
+start. The read-only `scripts/storage-place-id-precheck.sql` reports those states, and cities and
+stations that link elsewhere than their place, on the schema of 1.30.4; the
+[1.31.0 runbook](../RELEASE_1.31.0_PRODUCTION_RUNBOOK.md) says when it runs and how each is resolved.
+The moved ids of the starmap objects are published as redirects (REQ-CATX-008), and the feeds announce nothing,
 since name, `uex` and `guid` of every place stay.
 
 **Acceptance**
@@ -3481,6 +3498,7 @@ since name, `uex` and `guid` of every place stay.
   before, and every place reads its game data through its own id.
 - [x] A database with an unlinked place, a shared object or a reference-only place stops the
   migration with the ids and keeps its data.
+- [x] The check finds each state that stops the migration, and a database it calls clean migrates.
 - [x] A `location` without a starmap object of its id is refused by the database.
 - [x] The migration writes no entry into an exchange feed, and lists each moved id as a redirect.
 
@@ -3489,7 +3507,8 @@ origin attestation (REQ-P4K-085), its digest covers the id and moves with it, so
 public. The review cases of a starmap object move as well; an audit event keeps the id it was written
 with, which `starmap_object_redirect` resolves.
 
-**Enforced by:** `V562StoragePlaceIdMigrationTest`, `LocationStarmapNodeTest`,
+**Enforced by:** `V562StoragePlaceIdMigrationTest`, `StoragePlaceIdPrecheckTest`,
+`LocationStarmapNodeTest`,
 `ExchangeLocationReannounceIntegrationTest`, `ExchangeLocationGuidIntegrationTest`,
 `CatalogueRedirectServiceTest`, `ExchangeCatalogStarmapRowsTest` · **Code:** `catalogue.api.Location`,
 `catalogue.internal.StarmapObjectRedirect`,

@@ -73,12 +73,24 @@ public class P4kStarmapLinker {
   private final P4kRunResolvedCases runResolvedCases;
 
   /**
-   * What became of the storage places of cities and space stations whose object left the game.
+   * What the run's links mean for the storage places.
+   *
+   * @param moves the places whose object left the game and that follow their station to a new one
+   * @param reviewed the places whose object left the game and that a link case was raised for
+   * @param references the cities and space stations the places take as their own
+   */
+  record StoragePlaces(
+      @NotNull @Unmodifiable List<P4kStoragePlaceFollower.Move> moves,
+      @NotNull @Unmodifiable Set<UUID> reviewed,
+      @NotNull @Unmodifiable List<UexStoragePlaceRows.NewReference> references) {}
+
+  /**
+   * What became of the places whose object left the game.
    *
    * @param moves the places that follow their station to a new object
    * @param reviewed the places a link case was raised for
    */
-  record GonePlaces(
+  private record GonePlaces(
       @NotNull @Unmodifiable List<P4kStoragePlaceFollower.Move> moves,
       @NotNull @Unmodifiable Set<UUID> reviewed) {}
 
@@ -88,10 +100,10 @@ public class P4kStarmapLinker {
    * @param tree the starmap tree after the run's reconciliation
    * @param absence the objects that left the game
    * @param context the run
-   * @return what became of the storage places whose object left the game
+   * @return what the links mean for the storage places
    */
   @NotNull
-  GonePlaces link(
+  StoragePlaces link(
       @NotNull P4kStarmapTree tree,
       @NotNull P4kStarmapAbsence absence,
       @NotNull P4kImportContext context) {
@@ -103,7 +115,8 @@ public class P4kStarmapLinker {
     for (StarmapPlaceKind kind : StarmapPlaceKind.values()) {
       rows.put(kind, placeRows.rows(kind));
     }
-    Set<UUID> carriers = storagePlaces(guidById);
+    Map<UUID, UUID> placeByGuid = storagePlaces(guidById);
+    Set<UUID> carriers = Set.copyOf(placeByGuid.keySet());
     StarmapLinkRun run =
         new StarmapLinkRun(
             new StarmapCandidates(tree, absence.unlinkable()),
@@ -136,7 +149,14 @@ public class P4kStarmapLinker {
       pass.writes().forEach(placeRows::autoLink);
       runResolvedCases.settle(KIND, REASONS, pass.found(), context.getNow());
     }
-    return outcome;
+    for (P4kStoragePlaceFollower.Move move : outcome.moves()) {
+      placeByGuid.remove(move.object().getP4kUuid());
+      placeByGuid.put(move.successor().getP4kUuid(), move.placeId());
+    }
+    return new StoragePlaces(
+        outcome.moves(),
+        outcome.reviewed(),
+        uexStoragePlaceRows.newReferences(row -> placeByGuid.get(run.linkOf(row.id()))));
   }
 
   /**
@@ -227,21 +247,21 @@ public class P4kStarmapLinker {
   }
 
   /**
-   * Returns the GUIDs of the starmap objects a storage place sits on.
+   * Returns the storage places by the starmap object they sit on.
    *
    * @param guidById the GUIDs of the stored objects by id
-   * @return the GUIDs of those objects the tree holds
+   * @return the places by the GUID of their object, for the objects the tree holds
    */
   @NotNull
-  private Set<UUID> storagePlaces(@NotNull Map<UUID, UUID> guidById) {
-    Set<UUID> guids = new HashSet<>();
-    for (UUID objectId : locationRepository.findAllIds()) {
-      UUID guid = guidById.get(objectId);
+  private Map<UUID, UUID> storagePlaces(@NotNull Map<UUID, UUID> guidById) {
+    Map<UUID, UUID> places = new HashMap<>();
+    for (UUID placeId : locationRepository.findAllIds()) {
+      UUID guid = guidById.get(placeId);
       if (guid != null) {
-        guids.add(guid);
+        places.put(guid, placeId);
       }
     }
-    return guids;
+    return places;
   }
 
   /**

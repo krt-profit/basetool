@@ -69,6 +69,9 @@ class StoragePlaceRelinkTest {
   /** The curated name of the storage place. */
   private static final String DEPOT = "Krt Relink Depot";
 
+  /** The UEX id of the test station, which its reference on the exchange carries. */
+  private static final int GATE_UEX_ID = 990_117;
+
   @Autowired private StarmapAdminService adminService;
   @Autowired private P4kReviewWorkspaceService workspaceService;
   @Autowired private P4kReviewCaseRepository caseRepository;
@@ -81,6 +84,7 @@ class StoragePlaceRelinkTest {
   @Autowired private SpaceStationRepository stationRepository;
   @Autowired private LocationRepository locationRepository;
   @Autowired private StarmapPlaceRows placeRows;
+  @Autowired private UexStoragePlaceRows placeStations;
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private UserRepository userRepository;
   @Autowired private AuditService auditService;
@@ -197,6 +201,97 @@ class StoragePlaceRelinkTest {
     assertThat(guidOf(linkOf(StarmapPlaceKind.SPACE_STATION, atA.getId()))).isEqualTo(guidA);
     assertThat(stationRepository.findEarliestStoragePlaceMissingSince(Set.of(atA.getId())))
         .hasValueSatisfying(since -> assertThat(since).isAfterOrEqualTo(before));
+  }
+
+  @Test
+  void aStationLinkedAfterThePlaceExists_isItsStation_offersItsRefinery_andKeepsItsLink() {
+    SpaceStation gate = station("Krt Gate", targetId);
+    UUID ship = ship();
+    jdbc.update(
+        "UPDATE space_station SET has_refinery_terminal = true, id_space_station = ? WHERE id = ?",
+        GATE_UEX_ID,
+        gate.getId());
+    jdbc.update("DELETE FROM exchange_change WHERE tx = (pg_current_xact_id()::text)::bigint");
+    assertThat(refineryPlaces()).doesNotContain(placeId);
+
+    StarmapPlaceLinkDto row = setStation(gate, targetId);
+
+    assertThat(row.storagePlaceId()).isEqualTo(placeId);
+    assertThat(refineryPlaces()).contains(placeId);
+    assertThat(
+            jdbc.queryForList(
+                "SELECT entity_key FROM exchange_change"
+                    + " WHERE tx = (pg_current_xact_id()::text)::bigint AND resource = 'SHIP'",
+                String.class))
+        .containsExactly(ship.toString());
+    assertThatThrownBy(() ->
+            adminService.changeLink(
+                StarmapPlaceKind.SPACE_STATION,
+                gate.getId(),
+                StarmapLinkAction.CLEAR,
+                null,
+                placeId,
+                true))
+        .isInstanceOf(BusinessConflictException.class);
+  }
+
+  @Test
+  void aLiveStation_takesThePlaceOfTheOneUexNoLongerReports() {
+    SpaceStation gone = station("Krt Old Gate", placeId);
+    referenceStation(gone);
+    gone.setIsAvailableLive(false);
+    stationRepository.saveAndFlush(gone);
+    SpaceStation next = station("Krt New Gate", targetId);
+    final Instant before = Instant.now();
+
+    setStation(next, targetId);
+
+    assertThat(locationRepository.findById(placeId).orElseThrow().getSpaceStation())
+        .isEqualTo(next);
+    assertThat(stationRepository.findEarliestStoragePlaceMissingSince(Set.of(gone.getId())))
+        .hasValueSatisfying(since -> assertThat(since).isAfterOrEqualTo(before));
+  }
+
+  @Test
+  void aStationThatGoesOfflineInUex_leavesThePlaceToTheLiveOneOnItsObject() {
+    SpaceStation gone = station("Krt Old Gate", placeId);
+    referenceStation(gone);
+    SpaceStation next = station("Krt New Gate", placeId);
+    placeStations.completeReferences();
+    assertThat(locationRepository.findById(placeId).orElseThrow().getSpaceStation())
+        .isEqualTo(gone);
+    gone.setIsAvailableLive(false);
+    stationRepository.saveAndFlush(gone);
+
+    placeStations.completeReferences();
+
+    assertThat(locationRepository.findById(placeId).orElseThrow().getSpaceStation())
+        .isEqualTo(next);
+  }
+
+  @Test
+  void aStationOfAnotherPlace_isNeverTaken() {
+    SpaceStation gate = station("Krt Gate", placeId);
+    storagePlace(targetId, "Krt Second Depot", null, gate);
+
+    placeStations.completeReferences();
+
+    assertThat(locationRepository.findById(placeId).orElseThrow().getSpaceStation()).isNull();
+    assertThat(locationRepository.findById(targetId).orElseThrow().getSpaceStation())
+        .isEqualTo(gate);
+  }
+
+  @Test
+  void aSecondStation_leavesTheLiveOneOfThePlace() {
+    SpaceStation first = station("Krt First Gate", placeId);
+    referenceStation(first);
+    SpaceStation second = station("Krt Second Gate", targetId);
+
+    StarmapPlaceLinkDto row = setStation(second, targetId);
+
+    assertThat(row.storagePlaceId()).isNull();
+    assertThat(locationRepository.findById(placeId).orElseThrow().getSpaceStation())
+        .isEqualTo(first);
   }
 
   @Test
@@ -396,6 +491,36 @@ class StoragePlaceRelinkTest {
     place.setCity(onCity);
     place.setSpaceStation(onStation);
     locationRepository.saveAndFlush(place);
+  }
+
+  /**
+   * Links a space station to the place's object by hand.
+   *
+   * @param station the station
+   * @param linkedBefore the object it links to so far
+   * @return the station's row
+   */
+  @NotNull
+  private StarmapPlaceLinkDto setStation(
+      @NotNull SpaceStation station, @NotNull UUID linkedBefore) {
+    return adminService.changeLink(
+        StarmapPlaceKind.SPACE_STATION,
+        station.getId(),
+        StarmapLinkAction.SET,
+        placeId,
+        linkedBefore,
+        false);
+  }
+
+  private void referenceStation(@NotNull SpaceStation station) {
+    Location place = locationRepository.findById(placeId).orElseThrow();
+    place.setSpaceStation(station);
+    locationRepository.saveAndFlush(place);
+  }
+
+  @NotNull
+  private List<UUID> refineryPlaces() {
+    return locationRepository.findLocationsWithRefinery().stream().map(Location::getId).toList();
   }
 
   @NotNull

@@ -116,6 +116,17 @@ final class StarmapLinkRun {
   }
 
   /**
+   * Returns the link a row has after the run.
+   *
+   * @param rowId the row
+   * @return the GUID of the object it links to, or {@code null}
+   */
+  @Nullable
+  UUID linkOf(@NotNull UUID rowId) {
+    return linkByRow.get(rowId);
+  }
+
+  /**
    * Returns the planet row an orbit shares its UEX id with.
    *
    * @param orbit the orbit row
