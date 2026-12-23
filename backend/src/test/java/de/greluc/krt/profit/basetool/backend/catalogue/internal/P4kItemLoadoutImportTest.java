@@ -29,6 +29,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ItemLoadoutPortDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortEditability;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortVisibility;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Set;
@@ -194,6 +196,9 @@ class P4kItemLoadoutImportTest {
     assertThat(nose.getGameItemId()).isEqualTo(gimbal.getId());
     assertThat(nose.getTypes()).containsExactly("Turret.Gun", "Turret.GunTurret", "WeaponGun.Gun");
     assertThat(nose.getDisplayNameEn()).isNull();
+    assertThat(nose.getMountEditability()).isEqualTo(P4kPortEditability.EDITABLE);
+    assertThat(nose.getMountSwapOnly()).isFalse();
+    assertThat(nose.getVisibility()).isEqualTo(P4kPortVisibility.VISIBLE);
     GameItemLoadoutPort gun = port(ports, "hardpoint_class_2", nose);
     assertThat(gun.getDisplayNameKey()).isEqualTo(SLOT_KEY);
     assertThat(gun.getDisplayNameEn()).isEqualTo("Weapon Slot");
@@ -291,8 +296,7 @@ class P4kItemLoadoutImportTest {
     GameItem cooler = item(P4kTestCatalogues.COOLER, "Cooler");
     runs.apply(P4kTestCatalogues.bytes(withShieldLoadout()), false);
     ObjectNode coolerOnly = withItemLoadout(P4kTestCatalogues.tree(), P4kTestCatalogues.COOLER);
-    P4kTestCatalogues.withSelection(
-        coolerOnly, P4kReducedRecords.LOADOUTS, "shipAndVehicleRoots");
+    P4kTestCatalogues.withSelection(coolerOnly, P4kReducedRecords.LOADOUTS, "shipAndVehicleRoots");
 
     runs.apply(P4kTestCatalogues.bytes(coolerOnly), false);
 

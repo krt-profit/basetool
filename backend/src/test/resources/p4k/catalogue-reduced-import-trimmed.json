@@ -14067,6 +14067,20 @@
        ],
        "containsEncryptedSource": true
       },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "editable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": true
+      },
+      "visibility": {
+       "state": "present",
+       "value": "visible",
+       "containsEncryptedSource": true
+      },
       "portTags": {
        "state": "present",
        "value": [
@@ -14141,6 +14155,25 @@
         "invisible",
         "editable"
        ],
+       "containsEncryptedSource": true
+      },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "editable",
+        "swapOnly": false,
+        "unknownWords": [
+         {
+          "word": "left",
+          "suggestedEditability": null
+         }
+        ]
+       },
+       "containsEncryptedSource": true
+      },
+      "visibility": {
+       "state": "present",
+       "value": "invisible",
        "containsEncryptedSource": true
       },
       "portTags": {
@@ -14242,6 +14275,20 @@
        ],
        "containsEncryptedSource": true
       },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "editable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": true
+      },
+      "visibility": {
+       "state": "present",
+       "value": "visible",
+       "containsEncryptedSource": true
+      },
       "portTags": {
        "state": "present",
        "value": [
@@ -14319,6 +14366,20 @@
          ],
          "containsEncryptedSource": false
         },
+        "mountFlags": {
+         "state": "present",
+         "value": {
+          "editability": "editable",
+          "swapOnly": false,
+          "unknownWords": []
+         },
+         "containsEncryptedSource": false
+        },
+        "visibility": {
+         "state": "present",
+         "value": "unspecified",
+         "containsEncryptedSource": null
+        },
         "portTags": {
          "state": "present",
          "value": [],
@@ -14394,6 +14455,20 @@
            ],
            "containsEncryptedSource": false
           },
+          "mountFlags": {
+           "state": "present",
+           "value": {
+            "editability": "uneditable",
+            "swapOnly": false,
+            "unknownWords": []
+           },
+           "containsEncryptedSource": false
+          },
+          "visibility": {
+           "state": "present",
+           "value": "unspecified",
+           "containsEncryptedSource": null
+          },
           "portTags": {
            "state": "present",
            "value": [],
@@ -14467,6 +14542,20 @@
         "invisible",
         "uneditable"
        ],
+       "containsEncryptedSource": true
+      },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": true
+      },
+      "visibility": {
+       "state": "present",
+       "value": "invisible",
        "containsEncryptedSource": true
       },
       "portTags": {
@@ -14557,6 +14646,20 @@
       "flags": {
        "state": "present",
        "value": [],
+       "containsEncryptedSource": true
+      },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "presentUnmarked",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": true
+      },
+      "visibility": {
+       "state": "present",
+       "value": "visible",
        "containsEncryptedSource": true
       },
       "portTags": {

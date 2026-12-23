@@ -351,8 +351,10 @@ states:
   import writes them, so every fact has one, and an APPLY rewrites a changed origin of an
   unchanged value.
 - **Loadout ports** keep in `ship_type_loadout_port.p4k_value_origin` the strictest origin of the
-  cells the port stores (`name`, `minSize`, `maxSize`, `types`, `flags`, `portTags`,
-  `requiredTags`, `displayNameKey`, `itemGuid`), its nested ports left out; an empty port whose absent item p4kx
+  cells the port stores (`name`, `minSize`, `maxSize`, `types`, `flags`, `mountFlags`, `portTags`,
+  `requiredTags`, `displayNameKey`, `itemGuid`), its nested ports left out; its `visibility` keeps an
+  origin of its own in `visibility_value_origin`, since p4kx states it for every port and leaves its
+  marker open where no file does; an empty port whose absent item p4kx
   leaves unmarked is `ENCRYPTED`. The origin enters the tree digest of REQ-P4K-040, so a changed
   origin rewrites the tree; a port stored before has none.
 - **Link rows only the P4K import writes** keep their origin in `p4k_value_origin`: a shop's item
@@ -3674,18 +3676,19 @@ The tree is `ship_type_loadout_port` (`V353`): one row per port with its ship ty
 place among its siblings, `types` as `Type` or `Type.SubType` per entry (the reduced catalogue
 also names the subtypes of vehicle ports), `item_guid` (the
 catalogue's GUID, kept for an entity without a row, a docked vehicle included), `game_item_id` and
-`p4k_value_origin` (REQ-P4K-085). An unknown `source` reads as `null` and counts as an `UNKNOWN_VALUE` (REQ-P4K-003); a negative
+`p4k_value_origin` (REQ-P4K-085). `V541` adds what p4kx reads from the port's flags,
+`mount_editability` (`EDITABLE`, `UNEDITABLE`, `CONFLICTING` or `PRESENT_UNMARKED`) and
+`mount_swap_only`, from `mountFlags`, and `visibility` (`VISIBLE`, `INVISIBLE` or `UNSPECIFIED`); all
+are `null` when the export omits them, an item port's (REQ-P4K-101) the same. A word in
+`unknownWords` is never interpreted: each is one `UNKNOWN_VALUE` row per run and kind (field
+`mountFlags.unknownWords`, `new_value` the word, `old_value` the ports that carry it) on the first
+ship or item with such a port. An unknown `editability` or `visibility` reads as `null` and counts
+like an unknown `source`. An unknown `source` reads as `null` and counts as an `UNKNOWN_VALUE` (REQ-P4K-003); a negative
 `minSize` or `maxSize`, which the contract declares unsigned, is stored as `null`. A ship loadout
 with `issues` or unresolved ports is one `LOADOUT_ISSUES` report row (`old_value` the issue codes,
 `new_value` the unresolved ports). A complete but empty kind removes nothing, as the sweep skips an
 empty kind. The import streams the kind in a second pass over the upload, one loadout at a time,
 because it is most of the file. An item merge moves the default item of a port onto the survivor.
-
-> [!note] Specified, not implemented
-> For the loadouts of hangar ships ([#4316](https://github.com/krt-profit/basetool/issues/4316)), a ship port also stores
-> p4kx's `mountFlags` (`editability` and `swapOnly`) and `visibility`, both `null` when the export
-> omits them; an item port does the same (REQ-P4K-101). A word in `unknownWords` is counted in the
-> change report and never interpreted. The digest covers both, and REQ-P4K-103 reads them.
 
 **Acceptance**
 
@@ -3696,10 +3699,13 @@ because it is most of the file. An item merge moves the default item of a port o
 - [x] The digest covers every stored value of a port and its place in the tree, not the row ids.
 - [x] A ship port stores the display names of its key with their origin; a changed text rewrites
   the tree.
-- [ ] A ship port and an item port store `mountFlags` and `visibility`; an export without them leaves
+- [x] A ship port and an item port store `mountFlags` and `visibility`; an export without them leaves
   both `null`.
+- [x] A flag p4kx does not interpret is one report row per run and kind with its ports; an unknown
+  editability or visibility is stored as `null` and reported.
 
-**Enforced by:** `P4kLoadoutImportTest`, `LoadoutTreeDigestTest`, `CanonicalDigestTest` ·
+**Enforced by:** `P4kLoadoutImportTest`, `P4kItemLoadoutImportTest`, `LoadoutTreeDigestTest`,
+`CanonicalDigestTest`, `P4kEnumCheckConstraintTest` ·
 **Related:** ADR-0447, ADR-0457 · **Issues:** #3027, #3045, #2822
 
 ### REQ-P4K-041 — a paint is an item, and its ships are a link table
@@ -4420,7 +4426,7 @@ Amendment 2
 
 The `loadouts` kind also lists the default loadout of items (`entityKind = item`). The import stores
 each listed item's tree in `game_item_loadout_port` (`V510`) with the columns of
-`ship_type_loadout_port` (REQ-P4K-040), the item as `owner_item_id`, and the port's display name
+`ship_type_loadout_port` (REQ-P4K-040; mount flags and visibility included), the item as `owner_item_id`, and the port's display name
 in `display_name_en` and `display_name_de`: the catalogue names it by localisation key
 (`displayNameKey`), which the import resolves through the text tables, case-insensitively. The names
 are game texts (REQ-P4K-033); a resolved name's origin joins the port's (REQ-P4K-085), and a key
