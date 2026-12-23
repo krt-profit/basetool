@@ -96,7 +96,7 @@ val moduleDocumentationTag = "module-documentation"
 
 tasks.named<Test>("test") {
   useJUnitPlatform { excludeTags(moduleDocumentationTag) }
-  maxParallelForks = 2
+  maxParallelForks = providers.gradleProperty("backend.testForks").map(String::toInt).getOrElse(2)
 
   inputs
     .files(

@@ -67,7 +67,7 @@ jobs:
       matrix:
         include:
           - part: backend
-            tasks: ':backend:build'
+            tasks: ':backend:build -Pbackend.testForks=3'
           - part: everything else
             tasks: 'build -x :backend:build'
 
