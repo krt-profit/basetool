@@ -212,7 +212,7 @@ game showed, with an optional sentence on the setup.
   weapon assignment, the calculator's value and the member's. **It never holds notes, the loadout's
   name or its Erkul link.**
 - The backend computes the calculator's value itself and takes none from the request.
-- The number of reports per member and hour is limited.
+- The number of reports per member and hour is limited (REQ-LOADOUT-049).
 - A report never changes a value.
 
 **Acceptance**
@@ -251,5 +251,6 @@ An admin takes a confirmed one to p4kx as an issue by hand; the Basetool sends n
 
 ## Follows in later sections
 
-Audit, metrics, alerts, the limit's number, retention, export and erasure of the reports follow with
-the cross-cutting docs; the scopes for connected applications with the exchange spec.
+Audit, metrics, alerts, the limit's number, retention, export and erasure of the reports are in
+REQ-LOADOUT-045 to REQ-LOADOUT-054; the scopes for connected applications follow with the exchange
+spec.

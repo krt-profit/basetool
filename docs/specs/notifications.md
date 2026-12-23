@@ -1263,7 +1263,9 @@ member's own decision; it changes nothing for anybody else and nothing about wha
   `ACCOUNT_DELETION_REQUEST_DECLINED` (legal deadlines, REQ-SEC-061) and
   `EXCHANGE_INSTALLATION_CONNECTED` (the phishing signal, REQ-XCH-032). Such a type is never
   filtered, whatever rows exist, and muting it is refused. The method is an exhaustive switch, so a
-  new type fails the build until its mutability is decided.
+  new type fails the build until its mutability is decided. The specified notices on an admin's
+  deletion of a loadout, end of a share and sharing ban will not be mutable either
+  (REQ-LOADOUT-047; not implemented).
 - **API.** `GET /api/v1/notifications/preferences` lists every type with `mutable` and `muted`;
   `PUT /api/v1/notifications/preferences/{type}` with `{muted}` stores the choice. Both are
   `isAuthenticated()` and keyed on the caller; the write is idempotent and carries no version (a

@@ -5471,3 +5471,30 @@ split by length and channel, the refusals, the snapshot and price age, the switc
 
 **Related:** REQ-OBS-006, REQ-OBS-011, REQ-MAP-007, REQ-MAP-036 · **Issues:**
 [#4355](https://github.com/krt-profit/basetool/issues/4355)
+
+### REQ-OBS-030 — Loadouts, their calculator and share codes are measured and alerted
+
+> [!note] Specified, not implemented. The rules are in [`hangar-loadouts.md`](hangar-loadouts.md)
+> (REQ-LOADOUT-053, REQ-LOADOUT-054); this entry is the map the monitoring plane reads them from.
+
+Every label is a fixed enumeration (REQ-OBS-006).
+
+- `basetool_loadout_calculation_seconds{outcome}`, a histogram with a bucket at 300 ms.
+- `basetool_loadouts{state}` with `total`, `active`, `shared`, `stale`, `dormant`.
+- `basetool_loadout_reports{kind,state}`, `basetool_loadout_report_oldest_open_seconds` and
+  `basetool_loadout_disputed_values`.
+- `basetool_share_code_lookups_total{outcome}` with `loadout`, `route`, `unknown`, `limited`, and
+  `basetool_sharing_bans`.
+- `basetool_catalogue_weapons_several_fire_modes` and `basetool_catalogue_port_types_unknown`.
+- `loadout_report_cleanup` (daily) reports through `TaskMetrics` and joins `ScheduledJobStale`.
+
+Alerts, all `warning`: **`LoadoutCalculatorSlow`**, **`LoadoutCalculatorFailures`**,
+**`WeaponWithSeveralFireModes`**, **`LoadoutReportWaiting`** and **`PortTypeUnknown`**, with the
+conditions of REQ-LOADOUT-054. The dashboard „Loadouts" shows every metric listed here.
+
+**Acceptance**
+
+- [ ] Every alert has a promtool rule test that fires and stays silent.
+- [ ] The dashboard renders each panel from a metric listed here.
+
+**Related:** REQ-OBS-005, REQ-OBS-006, REQ-OBS-011, REQ-LOADOUT-053, REQ-LOADOUT-054

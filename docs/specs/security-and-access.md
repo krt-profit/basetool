@@ -3838,6 +3838,8 @@ user-deletion flow's job and carries its own fail-closed Keycloak probe (REQ-DAT
 
 - [x] What the source owns lands on the target; a row only the source has moves rather than being
   dropped.
+- [ ] Loadouts, reports and a sharing ban follow REQ-LOADOUT-050: a ban on either account bans the
+  survivor.
 - [x] A row the target already has is dropped instead of violating the unique constraint.
 - [x] A row recording an act stays on the source.
 - [x] Two bank ledgers refuse the merge; an account cannot be merged into itself.
@@ -5283,6 +5285,7 @@ Beyond the sections above, the export therefore carries:
 |---|---|---|
 | `hangarLoaners` | the member's loaners (REQ-HANGAR-034), which `hangar` leaves out | loaner type, location, fitted mark, unit, the member's own ship types that grant it under the applied loaner matrix, when added and last changed |
 | `hangarLoanerHideMarks` | the loaner types the member hid (REQ-HANGAR-044), held or not | loaner type, when hidden |
+| loadout sections (specified, not implemented) | REQ-LOADOUT-050 | loadouts with notes, shares, choices for missions, own reports, reports about the member without reporter and text, a sharing ban |
 | `refineryOrderGoods` | ores of the member's refinery orders | ore and yield material, quantities, quality |
 | `warehouseReservations` | reservations of the member's warehouse rows | kind, material or item, order number or mission (scrubbed), amount, delivered |
 | `missionCrewAssignments` | crew places of the member's participations | mission and unit (scrubbed), ship type, crew functions |
@@ -5819,7 +5822,9 @@ searched for would be a second store of exactly the data the search exists to he
 is likewise kept out of every log line.
 
 **Hits are listed, not edited.** Each carries its area, the `table.column` it came from, the matched
-text clipped to 200 characters, and a link where the row has a page of its own. Rectification
+text clipped to 200 characters, and a link where the row has a page of its own. A hit in a private
+loadout note names the member instead of the text (REQ-LOADOUT-051; specified, not implemented).
+Rectification
 happens on the record's own screen; an edit-in-place here would be a second write path to a dozen
 aggregates.
 

@@ -540,7 +540,9 @@ transaction as `MANDATORY` (`REQ-AUDIT-007`).
 
 The specified route tool adds the area Handelsrouten (`TRADE_ROUTE`) and five documented exceptions
 — route jobs, reading, personal settings, single rating reports and personal flights
-([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-170…175).
+([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-170…175). The specified loadouts add the area
+Loadouts (`LOADOUT`) with three exceptions: writes of private notes, making a report, and reading
+([`hangar-loadouts.md`](../specs/hangar-loadouts.md), REQ-LOADOUT-045, REQ-LOADOUT-046).
 
 Authority: [`audit.md`](../specs/audit.md) (`REQ-AUDIT-001`, `REQ-AUDIT-007`).
 

@@ -973,6 +973,27 @@ exhaustive domain switches carry the new case.
   client id.
 - [ ] A search, a single rating report and a personal flight's tick record no row.
 
+#### The loadout area (REQ-LOADOUT-045)
+
+> **Status: specified, not implemented** ([`hangar-loadouts.md`](hangar-loadouts.md),
+> REQ-LOADOUT-045, REQ-LOADOUT-046). The counts of areas and tabs rise by one with the slice that adds
+> the domain.
+
+The coverage list gains the **Loadouts** area and entries in three existing areas:
+
+- **Loadouts** (`AuditDomain.LOADOUT`, `ADMIN` only, every channel): creating, relabelling, changing and
+  deleting a loadout, its active mark, sharing and its end, closed reports, the sharing ban, and the
+  summaries of a patch change, the report cleanup and an account's deletion. The subject label is the
+  ship type. The area is exempt from `AuditDomainSilenceAnomaly`.
+- **Missionen**: the owner's choice of a loadout for a mission (`MISSION_UNIT_LOADOUT_CHOSEN`).
+- **Handelsrouten**: `SHARED_ROUTE_REVOKED` names a sharing ban as its cause.
+- **Hangar**: events that change, delete or end a ship or loaner carry the numbers of loadouts, active
+  marks and shares concerned.
+
+**Deliberately not audited** (REQ-LOADOUT-046): writes of private notes, since a row would tell admins
+that they exist; making a report, since a row would outlive it with the reporter's name; calculating,
+reading and opening a code.
+
 ### REQ-AUDIT-002 — Unified admin audit viewer
 
 All seventeen logs are read on **one** admin page (`/admin/audit-log`) with a **tab switcher**

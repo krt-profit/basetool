@@ -18,7 +18,8 @@ loadout as a port tree (REQ-P4K-040) and a rule that judges whether an item fits
 (REQ-P4K-103). A loadout stores only what the member set; everything else follows the default
 loadout.
 
-This file holds the model, its checks, its lifecycle, the editor, who sees a loadout and sharing. The calculator has its own spec,
+This file holds the model, its checks, its lifecycle, the editor, who sees a loadout, sharing, and the
+audit, notices, live update, data protection and monitoring of all of it. The calculator has its own spec,
 [`loadout-calculator.md`](loadout-calculator.md), and the exchange contract gets one. The terms are in [arc42 §12.12](../arc42/12-glossary.md#1212-loadouts).
 
 Only the game knows what a ship really carries. A loadout is the member's statement or plan, and no
@@ -756,3 +757,203 @@ bans or lifts.
 
 - [ ] Only an admin opens the page and calls its endpoints.
 - [ ] A ban set on the page, on a share or in the member hangar shows in the third tab.
+
+### Audit, notices and live update
+
+#### REQ-LOADOUT-045 — Loadout writes are audited in an area of their own
+
+A new `AuditDomain` `LOADOUT` („Loadouts"), `ADMIN` only like every area, with its enum
+`LoadoutAuditEventType` (ADR-0430):
+
+| Event type | When | Details beyond the subject |
+| --- | --- | --- |
+| `LOADOUT_CREATED` | a loadout is created, copied or taken over from a share | which of the three; number of entries |
+| `LOADOUT_DELETED` | the owner or an admin deletes it | number of entries |
+| `LOADOUT_LABEL_CHANGED` | name or Erkul link changed | which of the two, never the value |
+| `LOADOUT_EQUIPMENT_CHANGED` | a save changed slots, paint or weapon assignment, one row per save | slots set, emptied and reset; whether paint or assignment changed; the version written |
+| `LOADOUT_ACTIVE_CHANGED` | the member sets or clears the active mark | set or cleared |
+| `LOADOUT_SHARED`, `LOADOUT_SHARE_ENDED` | a share starts, ends | who ended it: owner, admin, ban or an undo |
+| `LOADOUT_REPORTS_CLOSED` | an admin closes reports | kind, `confirmed` or `rejected`, number of reports |
+| `SHARING_BAN_SET`, `SHARING_BAN_LIFTED` | an admin bans a member or lifts the ban | loadout and route shares ended |
+| `LOADOUT_ACTIVE_CLEARED_BY_PATCH` | a patch change cleared active marks, one summary | ships and members |
+| `LOADOUT_REPORT_CLEANUP_FINISHED` | the daily cleanup deleted reports, actor `system` | number deleted |
+| `LOADOUTS_PURGED_ON_USER_DELETION` | an account's deletion removed its loadouts, one summary | loadouts, shares |
+| `LOADOUT_AUDIT_EXPORTED`, `LOADOUT_AUDIT_PURGED` | the area's export and purge | as every area |
+
+- The subject is the loadout, labelled by its ship type; the target is its owner. A client's write names
+  the client (REQ-AUDIT-005).
+- **Never in a row:** a loadout's name, a share code, an Erkul link, a part, an acquisition, a quality, a
+  report's text, the reporter, and anything about notes.
+- `loadout` sets and lifts a ban through `sharing.api` and records it; `traderoute` records the route
+  shares it ends.
+- **In other areas:** the owner's choice for a mission is `MISSION_UNIT_LOADOUT_CHOSEN` in `MISSION`. A
+  route share ended by a ban is `SHARED_ROUTE_REVOKED` in `TRADE_ROUTE` with the ban as cause. Where a
+  ship or loaner changes, is deleted or ends, the hangar's event gains the numbers of loadouts, active
+  marks and shares concerned.
+- The area is exempt from `AuditDomainSilenceAnomaly`.
+
+**Acceptance**
+
+- [ ] Each write of the table records exactly one event of its type, in the transaction of the write.
+- [ ] A test with a name, a link, a code, a part and a note in the request finds none of them in a row.
+- [ ] Deleting a ship with loadouts records the hangar's event with the numbers and no event per loadout.
+
+#### REQ-LOADOUT-046 — Notes, reports and reads leave no audit row
+
+Documented exceptions of REQ-AUDIT-001:
+
+- **Note writes,** from the web and from clients: a row would tell admins that notes exist
+  (REQ-LOADOUT-036).
+- **Making a report:** a row would keep the reporter's name far longer than the report. The disputed mark
+  that reports set belongs to them.
+- **Calculating, reading, and opening a code.**
+
+Loadouts that an import makes stale are measured (REQ-LOADOUT-053), not audited.
+
+**Acceptance**
+
+- [ ] Writing and deleting a note and making a report record no row.
+
+#### REQ-LOADOUT-047 — Six events tell someone, and an admin's acts cannot be muted
+
+| Notice | To | Can be muted |
+| --- | --- | --- |
+| an admin deleted a loadout or ended a share | the owner | no |
+| an admin set or lifted a sharing ban | the member | no |
+| an import made loadouts stale, at most one per import | the member | yes |
+| a patch change cleared active marks, one per change | the member | yes |
+| the first report on a share | the admins | yes |
+| a value became disputed (REQ-LCALC-011) | the admins | yes |
+
+No notice carries a loadout's name, a code, a report's text or the reporter.
+
+**Acceptance**
+
+- [ ] Muting one of the first two is refused (REQ-NOTIF-027).
+- [ ] A second report on the same share sends no notice while the first is open.
+
+#### REQ-LOADOUT-048 — Live-update rooms reach only those who may see the loadout
+
+| Room | Heard by | Says that |
+| --- | --- | --- |
+| `loadouts:{userId}` | that member only, no admin | a loadout, a note or a share changed |
+| `hangar:{userId}`, new section `loadouts` | the member, and admins in the member hangar | a loadout changed; **never that a note did** |
+| `mission-loadouts:{missionId}` | managers, registered participants and admins, until the mission ends | a loadout shown there changed |
+| `hangar-unit:{orgUnitId}`, `hangar-units` | as today | the existing section `ships` changed |
+| `loadout-share:{id}` | signed-in members with the page open | the share changed or ended |
+| `loadout-admin` | admins | reports or bans changed |
+
+- No signal carries data; each page fetches what its reader may see.
+- A mission has a room of its own because readers outside the circle listen to `mission:{id}` and would
+  notice each change.
+- `mission-loadouts:{missionId}` is authorized by a check of its own for managers and participants. The
+  re-check of REQ-FE-015 repeats it at most every two minutes, so a participant who leaves the roster
+  stops hearing the room. The read itself refuses at once.
+- The id in `loadout-share:{id}` is random and never the code.
+- A client's write, an import and a patch change announce like a web write.
+
+**Acceptance**
+
+- [ ] An admin's subscribe to `loadouts:{userId}` of another member is refused.
+- [ ] A note write sends nothing to `hangar:{userId}`.
+- [ ] A participant who left the roster is evicted from the mission's room by the next re-check.
+
+### Data protection
+
+#### REQ-LOADOUT-049 — Reports are limited and go 90 days after they are closed
+
+- A member makes at most **10 reports an hour,** shares and values together
+  (`app.loadouts.reports-per-hour`). The number is an estimate.
+- An open report stays until it is closed. A daily job deletes closed ones after **90 days**
+  (`app.loadouts.report-retention.max-age`).
+
+**Acceptance**
+
+- [ ] The eleventh report within an hour is refused, whatever the mix of kinds.
+- [ ] The job deletes a report closed 91 days ago and no open one.
+
+#### REQ-LOADOUT-050 — Export, account deletion and merge cover loadouts, shares, reports and the ban
+
+- **Data export** (REQ-SEC-058): loadouts with entries, weapon assignment and notes, shares with their
+  code, choices for missions, the member's own reports and a sharing ban; journal entries come with the
+  exchange's sections. **Reports about the member** come with time, reported name, ship type and
+  outcome. The reporter and the text are left out, and the export says so.
+- **Account deletion** removes loadouts, notes, shares, choices and the ban, and reports about the
+  member's shares. Of the member's own reports, an open one on another member's share stays without name
+  and text; value reports go, since they hold the member's parts and qualities.
+- **Account merge** (REQ-SEC-046): loadouts move with their ships, and so do own reports and those about
+  the member. Two merged accounts count as one reporter. **If either account was banned, the surviving
+  one is,** and its running shares end.
+
+**Acceptance**
+
+- [ ] The export of a reported member names neither the reporter nor the text.
+- [ ] After a deletion, no row names the member, and an open report on another's share is still there.
+- [ ] Merging a banned account into a free one bans the survivor and ends its shares.
+
+#### REQ-LOADOUT-051 — The person search names the owner of a note, never its text
+
+A private note is free text, so REQ-SEC-060 searches it. A hit shows the area and the member and **leaves
+the text out**; the admin turns to the member. Loadout names and report texts are searched like any
+other text. An admin can thereby learn that a member has a note with the searched name in it; this is
+the one exception to REQ-LOADOUT-036 and accepted.
+
+**Acceptance**
+
+- [ ] A hit in a note carries no excerpt, not in the page's source either.
+
+#### REQ-LOADOUT-052 — The privacy documents change with the first slice that stores loadouts
+
+The record of processing activities, the retention table and the privacy policy describe what the
+Basetool does. They change in the pull request that first stores the data, and then say:
+
+- **What:** loadouts with notes, acquisition and qualities; shares; reports; the sharing ban; the drive
+  values kept in flights and in shared and unit routes.
+- **Who sees it:** managers and participants of a mission, and officer reach in the ship's unit, each with
+  the fields of REQ-LOADOUT-034; everyone with a share code; admins; connected applications by their
+  scopes.
+- **Legal basis:** Art. 6(1)(b) GDPR for a member's own loadouts, notes and shares; Art. 6(1)(f) for the
+  view of others, the reports and the ban, with a short balancing of interests.
+- **How long:** with the ship or the account; closed reports 90 days.
+
+The threshold assessment is due before the processing starts and is recorded in
+[`dpia-threshold-assessment.md`](../privacy/dpia-threshold-assessment.md).
+
+**Acceptance**
+
+- [ ] No release stores loadouts without these entries.
+
+### Monitoring
+
+#### REQ-LOADOUT-053 — The module is measured without naming anyone
+
+- calculator: duration and outcome;
+- loadouts: total, active, shared, stale and dormant;
+- reports: open and closed by kind, the age of the oldest open one, and disputed values;
+- lookups of share codes by outcome, and active bans;
+- ship weapons with more than one fire mode, and port types on neither list of REQ-LOADOUT-029;
+- the daily cleanup through `TaskMetrics`.
+
+No label carries a member, ship, loadout, mission, share or code. A dashboard of its own shows them. The
+metric names and the monitoring's view are in REQ-OBS-030.
+
+**Acceptance**
+
+- [ ] Every metric exists at zero before its first event.
+
+#### REQ-LOADOUT-054 — Five warnings watch the calculator, the reports and the catalogue
+
+| Alert | Fires when |
+| --- | --- |
+| calculator slow | the 95th percentile is above 300 ms for 15 minutes, with enough requests to judge |
+| calculator failing | more than 5 % of calculations fail over 30 minutes |
+| several fire modes | a ship weapon in the catalogue has more than one, so that "exactly one fire mode" no longer holds |
+| report waiting | the oldest open report is older than 7 days |
+| port type unknown | an import brought a type on neither list of REQ-LOADOUT-029 |
+
+- The cleanup joins `ScheduledJobStale`. Stale loadouts have no alert; the dashboard shows them.
+- **300 ms has not been measured.** A load test before the release checks the threshold.
+
+**Acceptance**
+
+- [ ] Every alert has a promtool rule test that fires and stays silent.
