@@ -114755,6 +114755,10 @@
           "buyTerminalName" : {
             "type" : "string"
           },
+          "categoryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "categoryName" : {
             "type" : "string"
           },

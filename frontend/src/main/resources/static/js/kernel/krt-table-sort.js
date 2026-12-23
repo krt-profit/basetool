@@ -25,7 +25,8 @@
  * @typedef {object} KrtRowGroups
  * @property {(row: HTMLTableRowElement) => string | null} keyOf the group of a row; `null` leaves
  *     the row without a group head
- * @property {(key: string) => HTMLTableRowElement} headOf builds the head row of a group
+ * @property {(first: HTMLTableRowElement) => HTMLTableRowElement} headOf builds the head row of a
+ *     group from its first row
  */
 
 /**
@@ -145,7 +146,7 @@ function attach(table, options) {
         groupInOrder(rows, (row) => (rowGroups ? rowGroups.keyOf(row) : null)).forEach(
             (members, key) => {
                 if (rowGroups && key !== null) {
-                    const head = rowGroups.headOf(key);
+                    const head = rowGroups.headOf(members[0]);
                     heads.push(head);
                     body.appendChild(head);
                 }

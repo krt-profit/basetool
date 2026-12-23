@@ -168,8 +168,12 @@ class ProfitCalculationServiceTest {
     assertEquals(
         List.of("Metal", "Alloy"),
         filtered.stream().map(ProfitCalculationDto::categoryName).toList());
+    assertEquals(
+        List.of(metal.getId(), alloy.getId()),
+        filtered.stream().map(ProfitCalculationDto::categoryId).toList());
     assertEquals(4, all.size());
     assertNull(all.get(2).categoryName(), "Scrap has no category");
+    assertNull(all.get(2).categoryId(), "Scrap has no category");
   }
 
   @Test

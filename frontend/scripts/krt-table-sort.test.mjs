@@ -276,7 +276,8 @@ test('set adopts a stored order only when it names a sortable column', () => {
 function kindGroups(active) {
     return {
         keyOf: (row) => (active() ? row.getAttribute('data-kind') : null),
-        headOf: (key) => new FakeElement('tr', { 'data-id': `[${key}]` }),
+        headOf: (first) =>
+            new FakeElement('tr', { 'data-id': `[${first.getAttribute('data-kind')}]` }),
     };
 }
 
@@ -299,6 +300,19 @@ test('groups stand in the order of their first row, each under one head', () => 
     assert.equal(t.order(), '[Gas],b,n,[Metal],c,a');
     t.click('name');
     assert.equal(t.order(), '[Metal],a,c,[Gas],b,n');
+});
+
+test('two groups with one name keep a head each, told apart by their key', () => {
+    const t = buildTable(COLUMNS, KIND_RECORDS);
+    krtTableSort.attach(t.table, {
+        initial: { key: 'profit', dir: 'desc' },
+        valueOf,
+        groups: {
+            keyOf: (row) => row.getAttribute('data-id'),
+            headOf: () => new FakeElement('tr', { 'data-id': '[Metal]' }),
+        },
+    });
+    assert.equal(t.order().split('[Metal]').length - 1, KIND_RECORDS.length);
 });
 
 test('apply drops the heads when the rows are no longer grouped', () => {

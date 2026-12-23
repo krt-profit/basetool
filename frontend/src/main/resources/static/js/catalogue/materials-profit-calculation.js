@@ -22,7 +22,7 @@ import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
 import { krtTableSort } from '/js/kernel/krt-table-sort.js';
-import { chosenCategory, restoreCategory } from '/js/catalogue/category-filter.js';
+import { categoryGroupOf, chosenCategory, restoreCategory } from '/js/catalogue/category-filter.js';
 
 /** @typedef {ApiDto<'ProfitCalculationDto'>} ProfitRow */
 
@@ -220,8 +220,8 @@ const sorter = resultsTable
               key === 'material' ? row.getAttribute('data-material') || '' : numberOf(row, key),
           tiebreak: (a, b) => (numberOf(a, 'rank') || 0) - (numberOf(b, 'rank') || 0),
           groups: {
-              keyOf: (row) => (isGrouped() ? row.getAttribute('data-category') : null),
-              headOf: groupHead,
+              keyOf: (row) => (isGrouped() ? categoryGroupOf(row) : null),
+              headOf: (first) => groupHead(first.getAttribute('data-category') || ''),
           },
           onChange: () => {
               persistProfitFilters();
@@ -254,7 +254,7 @@ function renderRows(data) {
             rank === 1 ? ' profit-row--top' : ''
         }" data-testid="profit-row" data-rank="${rank}" data-material="${
             item.materialName || ''
-        }" data-category="${item.categoryName || label('unsorted')}" data-per-scu="${attr(item.profitPerScu)}" data-margin="${attr(
+        }" data-category-id="${item.categoryId || ''}" data-category="${item.categoryName || label('unsorted')}" data-per-scu="${attr(item.profitPerScu)}" data-margin="${attr(
             item.marginPercent,
         )}" data-capital="${attr(item.fullLoadCost)}" data-profit="${attr(
             item.maxProfitFullLoad,

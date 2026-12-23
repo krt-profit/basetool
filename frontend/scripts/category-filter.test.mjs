@@ -43,6 +43,7 @@ function load(select) {
     return {
         chosen: vm.runInContext('chosenCategory', context),
         restore: vm.runInContext('restoreCategory', context),
+        groupOf: vm.runInContext('categoryGroupOf', context),
     };
 }
 
@@ -65,6 +66,34 @@ function test(name, fn) {
         console.error(`not ok - ${name}\n${e.stack}`);
     }
 }
+
+/**
+ * A result row of a trading list.
+ *
+ * @param {string} id the category's id, empty without a category
+ * @param {string} name the category's name
+ */
+function resultRow(id, name) {
+    const attributes = { 'data-category-id': id, 'data-category': name };
+    return { getAttribute: (key) => attributes[key] ?? null };
+}
+
+test('rows of two categories with one name stand in two groups', () => {
+    const page = load(null);
+    assert.notEqual(
+        page.groupOf(resultRow('id-1', 'Metal')),
+        page.groupOf(resultRow('id-2', 'Metal')),
+    );
+    assert.equal(
+        page.groupOf(resultRow('id-1', 'Metal')),
+        page.groupOf(resultRow('id-1', 'Metal')),
+    );
+});
+
+test('rows without a category share one group', () => {
+    const page = load(null);
+    assert.equal(page.groupOf(resultRow('', 'Ohne')), page.groupOf(resultRow('', 'Ohne')));
+});
 
 test('the chosen category is its id, all categories are null', () => {
     assert.equal(load(categorySelect('gas')).chosen(), 'gas');

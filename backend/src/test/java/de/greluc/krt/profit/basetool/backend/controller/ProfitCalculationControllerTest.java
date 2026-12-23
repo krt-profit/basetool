@@ -86,8 +86,11 @@ class ProfitCalculationControllerTest {
         .andExpect(jsonPath("$[0].sellTerminalName").value("Admin - ARC-L1"))
         .andExpect(jsonPath("$[0].sellTerminalLocation").value("Stanton · ARC-L1"))
         .andExpect(jsonPath("$[0].maxProfitFullLoad").value(80))
-        .andExpect(jsonPath("$[0].categoryName").value("Metal"));
+        .andExpect(jsonPath("$[0].categoryName").value("Metal"))
+        .andExpect(jsonPath("$[0].categoryId").value(METAL.toString()));
   }
+
+  private static final UUID METAL = UUID.fromString("00000000-0000-0000-0000-0000000000a1");
 
   private static ProfitCalculationDto laranite(UUID materialId) {
     return new ProfitCalculationDto(
@@ -104,6 +107,7 @@ class ProfitCalculationControllerTest {
         "Admin - ARC-L1",
         "Stanton · ARC-L1",
         null,
+        METAL,
         "Metal");
   }
 }

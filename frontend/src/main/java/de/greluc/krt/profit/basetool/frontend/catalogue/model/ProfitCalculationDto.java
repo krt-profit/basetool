@@ -41,6 +41,7 @@ import org.jetbrains.annotations.Nullable;
  * @param sellTerminalName the best selling terminal
  * @param sellTerminalLocation that terminal's location
  * @param materialNameDe the material's German name, or {@code null} (REQ-P4K-023)
+ * @param categoryId the id of the material's commodity category, or {@code null} without one
  * @param categoryName the name of the material's commodity category, or {@code null} without one
  */
 @DtoMirror
@@ -58,6 +59,7 @@ public record ProfitCalculationDto(
     String sellTerminalName,
     String sellTerminalLocation,
     @Nullable String materialNameDe,
+    @Nullable UUID categoryId,
     @Nullable String categoryName) {
 
   /**
@@ -102,6 +104,7 @@ public record ProfitCalculationDto(
         buyTerminalLocation,
         sellTerminalName,
         sellTerminalLocation,
+        null,
         null,
         null);
   }

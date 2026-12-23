@@ -37,6 +37,17 @@ export function chosenCategory() {
 }
 
 /**
+ * The group of a result row under category heads. Category names need not be unique, so the id
+ * tells two groups apart.
+ *
+ * @param {HTMLTableRowElement} row the row, carrying `data-category-id`
+ * @returns {string} the category's id, empty for the shared group of the rows without one
+ */
+export function categoryGroupOf(row) {
+    return row.getAttribute('data-category-id') || '';
+}
+
+/**
  * Chooses a saved category again; one the page no longer offers leaves all categories.
  *
  * @param {unknown} saved the saved id

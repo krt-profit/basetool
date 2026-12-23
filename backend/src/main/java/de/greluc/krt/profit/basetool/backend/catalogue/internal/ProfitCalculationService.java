@@ -159,6 +159,7 @@ public class ProfitCalculationService {
         BigDecimal maxProfitFullLoad =
             profitPerScu.multiply(shipScu).setScale(profitPerScu.scale(), RoundingMode.HALF_UP);
 
+        MaterialCategory category = material.getCategory();
         results.add(
             new ProfitCalculationDto(
                 material.getId(),
@@ -174,7 +175,8 @@ public class ProfitCalculationService {
                 bestSell.getTerminal().getName(),
                 location(bestSell.getTerminal()),
                 material.getNameDe(),
-                categoryName(material)));
+                category == null ? null : category.getId(),
+                category == null ? null : category.getName()));
       }
     }
 
@@ -193,18 +195,6 @@ public class ProfitCalculationService {
   private static boolean isIn(@NotNull Material material, @NotNull Set<UUID> categoryIds) {
     MaterialCategory category = material.getCategory();
     return category != null && categoryIds.contains(category.getId());
-  }
-
-  /**
-   * The name of a material's category.
-   *
-   * @param material the material
-   * @return the name, or {@code null} without a category
-   */
-  @Nullable
-  private static String categoryName(@NotNull Material material) {
-    MaterialCategory category = material.getCategory();
-    return category == null ? null : category.getName();
   }
 
   /**
