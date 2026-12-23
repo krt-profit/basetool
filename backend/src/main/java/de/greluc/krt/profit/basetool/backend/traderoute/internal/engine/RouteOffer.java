@@ -19,8 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceAge;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import java.time.Instant;
 import java.util.UUID;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -42,7 +45,7 @@ public record RouteOffer(
     @NotNull UUID commodityId,
     @NotNull TradeSide side,
     long price,
-    @Nullable Integer scu,
+    @With @Nullable Integer scu,
     @NotNull PriceAge age,
     boolean likely,
     @NotNull Instant reportedAt) {}

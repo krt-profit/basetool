@@ -28,7 +28,6 @@ import org.jetbrains.annotations.Unmodifiable;
  * One landing of a route with its cargo and its time (REQ-TRADE-009, REQ-TRADE-038).
  *
  * @param terminalId the terminal
- * @param marked whether it is a stop only because the member named it
  * @param trades the sales, then the purchases, each by the commodity's id
  * @param ships what each ship does, in the order of the ships
  * @param overheadSeconds arrival and departure; zero for a stop at the place of the one before and
@@ -37,7 +36,6 @@ import org.jetbrains.annotations.Unmodifiable;
  */
 public record PlannedStop(
     @NotNull UUID terminalId,
-    boolean marked,
     @NotNull @Unmodifiable List<TradeLine> trades,
     @NotNull @Unmodifiable List<ShipHandling> ships,
     double overheadSeconds,

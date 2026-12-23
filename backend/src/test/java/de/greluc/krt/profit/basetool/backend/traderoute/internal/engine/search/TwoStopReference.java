@@ -20,10 +20,10 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.TradeSide;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -79,7 +79,7 @@ final class TwoStopReference {
         RouteTerminal[] ends = {
           market.snapshot().terminals().get(from), market.snapshot().terminals().get(to)
         };
-        List<Deal> cargo = fill(deals(market, from, to), ship.capacityScu());
+        List<Deal> cargo = fill(deals(market, from, to), ship.plannedScu());
         double travel =
             market.legs().seconds(from, to)
                 + (ends[0].placeId().equals(ends[1].placeId()) ? OVERHEAD : 2 * OVERHEAD);
@@ -188,10 +188,7 @@ final class TwoStopReference {
               Math.max(
                   best,
                   bestCargo(
-                      deals(market, from, to),
-                      0,
-                      ship.capacityScu(),
-                      ship.startingCapital() * 100));
+                      deals(market, from, to), 0, ship.plannedScu(), ship.startingCapital() * 100));
         }
       }
     }

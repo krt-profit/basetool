@@ -39,7 +39,7 @@ record CargoOptimum(double profit, double roundingLoss) {
 
   static CargoOptimum of(List<StopOffers> stops, List<CargoHold> holds) {
     List<TradePath> paths = TradePath.along(stops);
-    double[] amounts = new BudgetProgram(stops, holds).relaxed();
+    double[] amounts = new BudgetProgram(CargoChoice.free(stops, holds)).relaxed();
     double profit = 0;
     double loss = 0;
     double[] onward = onwardGrowth(paths, stops.size());

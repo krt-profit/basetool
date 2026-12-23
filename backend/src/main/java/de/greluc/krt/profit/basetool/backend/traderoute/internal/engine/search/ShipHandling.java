@@ -19,8 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.StopEstimate;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.loading.LoadingJob;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.loading.StopEstimate;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;

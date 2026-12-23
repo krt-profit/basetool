@@ -21,11 +21,12 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlaceFilters;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceAge;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
@@ -33,7 +34,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQue
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.loading.BoxRate;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.loading.LoadingRules;
 import java.time.Duration;
@@ -268,19 +268,15 @@ final class RouteInstances {
     Long capital = limited ? (long) (hold * Math.exp(random.nextDouble(5, 9.5))) : null;
     return new RouteShip(
         new UUID(random.nextLong(), random.nextLong()),
-        null,
         hold,
-        0,
         capital,
-        null,
         true,
         hold < 100 ? List.of(1, 2, 4, 8) : List.of(1, 2, 4, 8, 16, 24, 32));
   }
 
   /** A ship that takes every box size. */
   static RouteShip ship(int hold, @Nullable Long capital) {
-    return new RouteShip(
-        new UUID(hold, 1), null, hold, 0, capital, null, true, List.of(1, 2, 4, 8, 16, 24, 32));
+    return new RouteShip(new UUID(hold, 1), hold, capital, true, List.of(1, 2, 4, 8, 16, 24, 32));
   }
 
   /** The same request with stops the route must have. */
@@ -298,6 +294,7 @@ final class RouteInstances {
         query.places(),
         forced,
         query.excludedTerminalIds(),
+        Map.of(),
         query.commodities(),
         query.offers(),
         query.overheads(),
@@ -319,6 +316,7 @@ final class RouteInstances {
         RoutePlaceFilters.DEFAULT,
         Set.of(),
         Set.of(),
+        Map.of(),
         RouteCommodityFilters.DEFAULT,
         RouteOfferFilters.DEFAULT,
         RouteQueries.OVERHEADS,
@@ -339,6 +337,7 @@ final class RouteInstances {
         query.places(),
         query.forcedTerminalIds(),
         query.excludedTerminalIds(),
+        Map.of(),
         query.commodities(),
         query.offers(),
         query.overheads(),
@@ -359,6 +358,7 @@ final class RouteInstances {
         query.places(),
         query.forcedTerminalIds(),
         query.excludedTerminalIds(),
+        Map.of(),
         query.commodities(),
         query.offers(),
         query.overheads(),

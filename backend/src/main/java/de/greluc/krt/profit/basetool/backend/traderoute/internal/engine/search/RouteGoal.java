@@ -60,9 +60,35 @@ record RouteGoal(@NotNull RouteObjective objective, double limitSeconds, long mi
         minimum == null ? 0 : minimum * HUNDREDTHS);
   }
 
+  /** Returns the same goal without a limit, for a route that breaks it all the same. */
+  @NotNull
+  RouteGoal withoutLimits() {
+    return new RouteGoal(objective, Double.POSITIVE_INFINITY, minimumProfit);
+  }
+
   /** Whether a route without a known duration is no answer (REQ-TRADE-016). */
   boolean needsTime() {
     return objective != RouteObjective.MAX_PROFIT || limitSeconds < Double.POSITIVE_INFINITY;
+  }
+
+  /** Whether a duration breaks the time limit; an unknown one may. */
+  boolean isExceededBy(double seconds) {
+    return limitSeconds < Double.POSITIVE_INFINITY && !(seconds <= limitSeconds);
+  }
+
+  /**
+   * Rates a route a member may choose although it meets no goal: by its profit, or by its profit
+   * per hour as soon as time counts.
+   *
+   * @param profit the profit in hundredths of an aUEC
+   * @param seconds the duration
+   * @return the rate, {@link #NO_ANSWER} when it needs a time nobody knows
+   */
+  double rate(long profit, double seconds) {
+    if (objective == RouteObjective.MAX_PROFIT) {
+      return profit;
+    }
+    return Double.isNaN(seconds) ? NO_ANSWER : profit * SECONDS_PER_HOUR / seconds;
   }
 
   /** Whether leaving cargo behind can make a route better (REQ-TRADE-034). */

@@ -20,11 +20,13 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Buying a commodity at one stop and selling it at a later one for more.
+ * Buying a commodity at one stop and selling it at a later one.
  *
  * @param commodity the commodity's number
  * @param buyStop the stop it is bought at
@@ -42,6 +44,15 @@ record TradePath(
     long salePrice,
     int stock,
     int demand) {
+
+  /** Sorts by buying stop, then selling stop, then commodity. */
+  static final Comparator<TradePath> FLYING_ORDER =
+      Comparator.comparingInt(TradePath::buyStop)
+          .thenComparingInt(TradePath::sellStop)
+          .thenComparingInt(TradePath::commodity);
+
+  /** The stock of cargo that is aboard already. */
+  private static final int BOUGHT = Integer.MAX_VALUE;
 
   /**
    * Finds every path that earns something.
@@ -80,6 +91,62 @@ record TradePath(
     }
   }
 
+  /**
+   * Finds the path a lot takes at the prices and amounts the stops offer now.
+   *
+   * @param lot the lot
+   * @param stops what each stop trades, in flying order
+   * @return the path, or nothing when one of the two stops no longer trades the commodity so
+   */
+  @NotNull
+  static Optional<TradePath> like(@NotNull CargoLot lot, @NotNull List<StopOffers> stops) {
+    StopOffers from = stops.get(lot.buyStop());
+    StopOffers to = stops.get(lot.sellStop());
+    int purchase = from.purchaseOf(lot.commodity());
+    int sale = to.saleOf(lot.commodity());
+    return purchase < 0 || sale < 0
+        ? Optional.empty()
+        : Optional.of(
+            new TradePath(
+                lot.commodity(),
+                lot.buyStop(),
+                lot.sellStop(),
+                from.purchasePrice(purchase),
+                to.salePrice(sale),
+                from.stock(purchase),
+                to.demand(sale)));
+  }
+
+  /**
+   * Finds every stop that buys what is aboard, whatever it earns there.
+   *
+   * @param lot the cargo aboard, at the price it was bought for
+   * @param stops what each stop trades, in flying order
+   * @param openFrom the first stop it can be sold at
+   * @return a path to each of them
+   */
+  @NotNull
+  static List<TradePath> fromAboard(
+      @NotNull CargoLot lot, @NotNull List<StopOffers> stops, int openFrom) {
+    List<TradePath> paths = new ArrayList<>();
+    for (int stop = openFrom; stop < stops.size(); stop++) {
+      StopOffers offers = stops.get(stop);
+      int sale = offers.saleOf(lot.commodity());
+      if (sale >= 0) {
+        paths.add(
+            new TradePath(
+                lot.commodity(),
+                lot.buyStop(),
+                stop,
+                lot.purchasePrice(),
+                offers.salePrice(sale),
+                BOUGHT,
+                offers.demand(sale)));
+      }
+    }
+    return paths;
+  }
+
   long margin() {
     return salePrice - purchasePrice;
   }
@@ -92,6 +159,21 @@ record TradePath(
   @NotNull
   Side sale() {
     return new Side(commodity, sellStop);
+  }
+
+  /** Whether a lot is bought and sold where this path buys and sells. */
+  boolean carries(@NotNull CargoLot lot) {
+    return purchase().equals(purchaseOf(lot)) && sellStop == lot.sellStop();
+  }
+
+  @NotNull
+  static Side purchaseOf(@NotNull CargoLot lot) {
+    return new Side(lot.commodity(), lot.buyStop());
+  }
+
+  @NotNull
+  static Side saleOf(@NotNull CargoLot lot) {
+    return new Side(lot.commodity(), lot.sellStop());
   }
 
   @NotNull

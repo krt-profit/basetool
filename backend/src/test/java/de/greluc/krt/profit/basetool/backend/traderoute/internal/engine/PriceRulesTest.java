@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceAge;
 import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;

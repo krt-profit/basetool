@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.loading.LoadingTimes;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -30,6 +29,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -55,7 +55,11 @@ public final class RouteSearch {
    */
   private static final int ORDERS_PER_FINALIST = 6;
 
+  /** The length of stops before any is searched. */
+  private static final int NO_LENGTH = 0;
+
   private final RouteQuery query;
+  private final RouteMarket market;
   private final SearchEffort effort;
   private final BooleanSupplier stopped;
   private final StopRules rules;
@@ -98,17 +102,13 @@ public final class RouteSearch {
     this.query = query;
     this.effort = effort;
     this.stopped = stopped;
-    this.goal = RouteGoal.of(query);
-    RouteMarket market = RouteMarket.of(query, snapshot);
-    this.rules = new StopRules(query, market);
-    this.clock =
-        new RouteClock(
-            query,
-            market,
-            new LoadingTimes(snapshot.loading(), query.places().loadingModes()),
-            legTimes);
-    this.evaluator = new RouteEvaluator(query, market, clock, goal, Set.copyOf(rules.required()));
-    this.plans = new RoutePlans(market, clock);
+    RouteGround ground = RouteGround.of(query, snapshot, legTimes);
+    this.market = ground.market();
+    this.goal = ground.goal();
+    this.rules = ground.rules();
+    this.clock = ground.clock();
+    this.evaluator = ground.evaluator();
+    this.plans = ground.plans();
     RouteRanking ranking = new RouteRanking(plans, goal);
     this.candidates =
         query.ships().size() == 1
@@ -116,7 +116,28 @@ public final class RouteSearch {
             : new BestRoutes(effort.finalists(), ORDERS_PER_FINALIST, ranking);
     this.answers = new BestRoutes(effort.answers(), 1, ranking);
     this.tradePairs =
-        new TradePairs(market, clock, evaluator.commonScu(), query.roundTrip(), this::isCut);
+        new TradePairs(market, clock, evaluator.pool().scu(), query.roundTrip(), this::isCut);
+  }
+
+  /**
+   * Starts with a given route, so that the search finds nothing worse.
+   *
+   * @param stops the terminals of the route in flying order; it counts only if the request lets
+   *     every one of them be a stop there
+   * @return this search
+   */
+  @NotNull
+  public RouteSearch startingFrom(@NotNull List<UUID> stops) {
+    if (stops.size() >= StopRules.SMALLEST_ROUTE
+        && stops.size() <= query.maxStops()
+        && market.trades(stops)) {
+      StopOrder order = market.orderOf(stops);
+      if (rules.allows(order) && evaluator.bound(order).isPresent()) {
+        evaluate(order, RouteGoal.NO_ANSWER);
+        settle(NO_LENGTH, (_, _) -> {});
+      }
+    }
+    return this;
   }
 
   /**
@@ -129,6 +150,10 @@ public final class RouteSearch {
   @NotNull
   public SearchResult run(@NotNull Consumer<RoutePlan> improved) {
     Set<StopOrder> published = new HashSet<>();
+    answers.inOrder().stream()
+        .limit(1)
+        .filter(route -> published.add(route.order()))
+        .forEach(route -> improved.accept(plans.describe(route)));
     List<EvaluatedRoute> found =
         answers((_, routes) ->
             routes.stream()
@@ -209,7 +234,9 @@ public final class RouteSearch {
       return Optional.of(paid);
     }
     settled.add(busy);
-    return busy.size() < StopRules.SMALLEST_ROUTE || evaluator.bound(busy).isEmpty()
+    return busy.size() < StopRules.SMALLEST_ROUTE
+            || !rules.allows(busy)
+            || evaluator.bound(busy).isEmpty()
         ? Optional.empty()
         : evaluator.evaluate(busy, RouteGoal.NO_ANSWER).flatMap(this::paid);
   }

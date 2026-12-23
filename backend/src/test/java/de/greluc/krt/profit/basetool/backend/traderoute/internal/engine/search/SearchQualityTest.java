@@ -30,6 +30,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.UUID;
@@ -61,6 +62,7 @@ class SearchQualityTest {
     END((query, ids) -> RouteInstances.through(query, null, ids.get(5), Set.of())),
     START_AND_END((query, ids) -> RouteInstances.through(query, ids.get(3), ids.get(5), Set.of())),
     FORCED((query, ids) -> RouteInstances.through(query, null, null, Set.of(ids.get(1)))),
+    PINNED((query, ids) -> query.withPinnedPositions(Map.of(ids.get(3), 0, ids.get(5), 2))),
     THREE_RUNS((query, _) -> RouteInstances.repeated(query, 3));
 
     private final BiFunction<RouteQuery, List<UUID>, RouteQuery> added;

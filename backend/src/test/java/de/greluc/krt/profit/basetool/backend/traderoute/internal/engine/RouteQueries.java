@@ -68,6 +68,7 @@ public final class RouteQueries {
         query.places(),
         Set.of(),
         Set.of(),
+        Map.of(),
         query.commodities(),
         query.offers(),
         query.overheads(),
@@ -84,7 +85,7 @@ public final class RouteQueries {
       @Nullable UUID end,
       Set<UUID> forced,
       Set<UUID> excluded) {
-    RouteShip ship = new RouteShip(UUID.randomUUID(), null, 100, 0, null, null, true, List.of());
+    RouteShip ship = new RouteShip(UUID.randomUUID(), 100, null, true, List.of());
     return new RouteQuery(
         List.of(ship),
         3,
@@ -97,6 +98,7 @@ public final class RouteQueries {
         places,
         forced,
         excluded,
+        Map.of(),
         RouteCommodityFilters.DEFAULT,
         RouteOfferFilters.DEFAULT,
         OVERHEADS,

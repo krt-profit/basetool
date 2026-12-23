@@ -25,11 +25,12 @@ import static org.assertj.core.api.Assertions.tuple;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.TradeSide;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
@@ -326,6 +327,7 @@ class RoutePlanTest {
             any.places(),
             any.forcedTerminalIds(),
             any.excludedTerminalIds(),
+            Map.of(),
             any.commodities(),
             new RouteOfferFilters(true, null, null, null),
             any.overheads(),
@@ -385,6 +387,7 @@ class RoutePlanTest {
         query.places(),
         query.forcedTerminalIds(),
         query.excludedTerminalIds(),
+        Map.of(),
         query.commodities(),
         query.offers(),
         query.overheads(),

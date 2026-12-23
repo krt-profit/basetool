@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.StopEstimate;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import java.util.List;
@@ -171,6 +172,6 @@ class LoadingTimesTest {
   }
 
   private static RouteShip ship(List<Integer> containerSizes) {
-    return new RouteShip(UUID.randomUUID(), null, 4_000, 0, null, null, true, containerSizes);
+    return new RouteShip(UUID.randomUUID(), 4_000, null, true, containerSizes);
   }
 }

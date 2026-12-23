@@ -34,6 +34,7 @@ import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * Finds the cargo and the time of a stop order and rates them. Serves one thread.
@@ -80,11 +81,6 @@ final class RouteEvaluator {
     this.pool = PooledCargo.pool(holds);
     this.growth = new CashGrowth(market);
     this.ceiling = new ValueCeiling(market, clock, goal, pool, growth, required);
-  }
-
-  /** Returns the hold of all ships together. */
-  int commonScu() {
-    return pool.scu();
   }
 
   @NotNull
@@ -196,7 +192,10 @@ final class RouteEvaluator {
       boolean payable,
       double needed) {
     CargoTrim cargo =
-        new CargoTrim(clock, goal, order, plans, travel, payable ? holds : List.of(pool));
+        new CargoTrim(
+            goal,
+            order,
+            new CargoAboard(clock, order, plans, travel, payable ? holds : List.of(pool)));
     return !goal.trims() || cargo.run(new CargoCeiling(clock, goal, order, travel), needed)
         ? Optional.of(cargo.route(payable))
         : Optional.empty();
@@ -206,8 +205,35 @@ final class RouteEvaluator {
     return IntStream.range(0, plans.size()).allMatch(ship -> holds.get(ship).pays(plans.get(ship)));
   }
 
+  /**
+   * Finds the cargo that earns most on a stop order and that every ship can pay for.
+   *
+   * @param order the stops
+   * @return the cargo of each ship
+   */
   @NotNull
-  private List<StopOffers> offersAlong(@NotNull StopOrder order) {
+  List<CargoPlan> payablePlans(@NotNull StopOrder order) {
+    List<StopOffers> offers = offersAlong(order);
+    List<CargoPlan> plans = PooledCargo.divide(planner.plan(offers, pool), holds);
+    return eachPays(plans) ? plans : planner.planWithinBudgets(offers, holds);
+  }
+
+  /** Returns the hold and the cash of each ship. */
+  @NotNull
+  @Unmodifiable
+  List<CargoHold> holds() {
+    return holds;
+  }
+
+  /** Returns the hold and the cash of all ships together. */
+  @NotNull
+  CargoHold pool() {
+    return pool;
+  }
+
+  /** Lists what the landings of a stop order trade. */
+  @NotNull
+  List<StopOffers> offersAlong(@NotNull StopOrder order) {
     return IntStream.range(0, clock.landings(order))
         .mapToObj(landing -> market.stops().get(clock.stopAt(order, landing)).offers())
         .toList();

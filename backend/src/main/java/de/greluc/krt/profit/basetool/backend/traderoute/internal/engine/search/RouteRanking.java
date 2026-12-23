@@ -43,7 +43,7 @@ final class RouteRanking implements Comparator<EvaluatedRoute> {
             .thenComparing(otherMeasure(goal))
             .thenComparingInt(route -> route.order().size())
             .thenComparingLong(EvaluatedRoute::capital)
-            .thenComparing(plans::oldestPrice, Comparator.reverseOrder())
+            .thenComparing(plans::oldestPrice, Comparator.nullsFirst(Comparator.reverseOrder()))
             .thenComparing(EvaluatedRoute::order);
   }
 

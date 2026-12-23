@@ -24,7 +24,10 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlaceFilters;
 import java.time.Duration;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -50,6 +53,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param places where stops may lie
  * @param forcedTerminalIds the terminals that must be stops, none of them excluded
  * @param excludedTerminalIds the terminals that are never stops
+ * @param pinnedPositions the stops that keep their place, with their position counted from zero
  * @param commodities which commodities may be traded
  * @param offers how good data and ratings must be
  * @param overheads how long a stop takes besides its loading
@@ -67,6 +71,7 @@ public record RouteQuery(
     @NotNull RoutePlaceFilters places,
     @With @NotNull @Unmodifiable Set<UUID> forcedTerminalIds,
     @With @NotNull @Unmodifiable Set<UUID> excludedTerminalIds,
+    @With @NotNull @Unmodifiable Map<UUID, Integer> pinnedPositions,
     @NotNull RouteCommodityFilters commodities,
     @NotNull RouteOfferFilters offers,
     @NotNull StopOverheads overheads,
@@ -77,10 +82,12 @@ public record RouteQuery(
     ships = List.copyOf(ships);
     forcedTerminalIds = Set.copyOf(forcedTerminalIds);
     excludedTerminalIds = Set.copyOf(excludedTerminalIds);
+    pinnedPositions = Map.copyOf(pinnedPositions);
   }
 
   /**
-   * Returns every terminal the route must visit: the forced ones, the start and the end.
+   * Returns every terminal the route must visit: the forced and the pinned ones, the start and the
+   * end.
    *
    * @return their ids, each once
    */
@@ -89,9 +96,39 @@ public record RouteQuery(
   public Set<UUID> namedTerminalIds() {
     return Stream.of(
             forcedTerminalIds.stream(),
+            pinnedPositions.keySet().stream(),
             Stream.ofNullable(startTerminalId),
             Stream.ofNullable(endTerminalId))
         .flatMap(Function.identity())
         .collect(Collectors.toUnmodifiableSet());
+  }
+
+  /**
+   * Returns the same request on given stops.
+   *
+   * @param stops the terminals, whatever the request excludes
+   * @return the request that names just these
+   */
+  @NotNull
+  public RouteQuery onStops(@NotNull Collection<UUID> stops) {
+    Set<UUID> excluded = new HashSet<>(excludedTerminalIds);
+    excluded.removeAll(stops);
+    return new RouteQuery(
+        ships,
+        stops.size(),
+        roundTrip,
+        null,
+        null,
+        objective,
+        timeLimit,
+        minimumProfit,
+        places,
+        Set.copyOf(stops),
+        excluded,
+        Map.of(),
+        commodities,
+        offers,
+        overheads,
+        plannedRuns);
   }
 }

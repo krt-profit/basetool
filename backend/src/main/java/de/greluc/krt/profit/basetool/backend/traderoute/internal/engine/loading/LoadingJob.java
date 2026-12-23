@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.loading;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.StopEstimate;
 import java.util.Collections;
 import java.util.Set;
 import java.util.TreeSet;

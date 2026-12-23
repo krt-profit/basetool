@@ -22,13 +22,15 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.TradeSide;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -115,6 +117,63 @@ class RouteSearchTest {
 
     assertThat(found).hasSize(1);
     assertThat(stops(found.getFirst())).containsExactlyInAnyOrderElementsOf(forced);
+  }
+
+  @Test
+  void pinnedStopsKeepTheirPositions() {
+    List<UUID> ids = market.terminalIds();
+    RouteQuery pinned =
+        RouteInstances.through(free, null, null, Set.of(ids.get(5)))
+            .withPinnedPositions(Map.of(ids.get(9), 1, ids.get(2), 3));
+
+    assertThat(routes(pinned))
+        .isNotEmpty()
+        .allSatisfy(plan -> {
+          assertThat(stops(plan)).contains(ids.get(5));
+          assertThat(stops(plan).get(1)).isEqualTo(ids.get(9));
+          assertThat(stops(plan).get(3)).isEqualTo(ids.get(2));
+        });
+  }
+
+  @Test
+  void aRouteWithEveryStopPinnedStaysAsItIs() {
+    List<UUID> stops = market.terminalIds().subList(2, 7);
+    Map<UUID, Integer> positions = new HashMap<>();
+    stops.forEach(stop -> positions.put(stop, positions.size()));
+
+    assertThat(routes(free.withPinnedPositions(positions)))
+        .singleElement()
+        .satisfies(plan -> assertThat(stops(plan)).isEqualTo(stops));
+  }
+
+  @Test
+  void aSearchFromAGivenRouteStartsWithItAndEndsNoWorse() {
+    SearchEffort hasty = new SearchEffort(1, 1, 1, 0, 1);
+    List<UUID> stops = stops(routes(free).getFirst());
+    long given = routes(free).getFirst().profit();
+    List<RoutePlan> improved = new ArrayList<>();
+
+    List<RoutePlan> found =
+        new RouteSearch(free, market.snapshot(), market.legs(), hasty, () -> false)
+            .startingFrom(stops)
+            .run(improved::add)
+            .routes();
+
+    assertThat(stops(improved.getFirst())).isEqualTo(stops);
+    assertThat(found.getFirst().profit()).isGreaterThanOrEqualTo(given);
+  }
+
+  @Test
+  void aGivenRouteTheRequestForbidsDoesNotCount() {
+    List<UUID> stops = stops(routes(free).getFirst());
+    RouteQuery excluding = free.withExcludedTerminalIds(Set.of(stops.getFirst()));
+
+    assertThat(
+            new RouteSearch(excluding, market.snapshot(), market.legs(), EFFORT, () -> false)
+                .startingFrom(stops)
+                .run(_ -> {})
+                .routes())
+        .isEqualTo(routes(excluding));
   }
 
   @Test

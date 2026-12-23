@@ -152,6 +152,24 @@ public final class StopOffers {
     return stock[index];
   }
 
+  /** Returns the index of a commodity's purchase, negative without one. */
+  int purchaseOf(int commodity) {
+    return indexOf(boughtCommodity, commodity);
+  }
+
+  /** Returns the index of a commodity's sale, negative without one. */
+  int saleOf(int commodity) {
+    return indexOf(soldCommodity, commodity);
+  }
+
+  private static int indexOf(int @NotNull [] commodities, int commodity) {
+    int index = commodities.length - 1;
+    while (index >= 0 && commodities[index] != commodity) {
+      index--;
+    }
+    return index;
+  }
+
   int saleCount() {
     return soldCommodity.length;
   }

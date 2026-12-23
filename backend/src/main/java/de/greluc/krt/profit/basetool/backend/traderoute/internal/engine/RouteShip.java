@@ -26,38 +26,23 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * One ship of a route.
+ * One ship of a route, with nothing that tells whose it is.
  *
  * @param shipTypeId its type
- * @param hangarShipId the member's hangar ship, or {@code null} for a catalogue type
- * @param capacityScu its cargo capacity
- * @param reservedScu what it keeps free, at most its capacity
+ * @param plannedScu the hold a route plans with, its capacity minus the reserve (REQ-TRADE-018)
  * @param startingCapital the aUEC it starts with, or {@code null} for unlimited
- * @param quantumDriveId the drive the member chose, or {@code null} for the ship's own
  * @param driveKnown whether its drive is known, so its flights have a duration
  * @param containerSizes the box sizes it takes in SCU, empty when nothing states them
  */
 public record RouteShip(
     @NotNull UUID shipTypeId,
-    @Nullable UUID hangarShipId,
-    int capacityScu,
-    int reservedScu,
+    int plannedScu,
     @Nullable Long startingCapital,
-    @Nullable UUID quantumDriveId,
     boolean driveKnown,
     @NotNull @Unmodifiable List<Integer> containerSizes) {
 
   /** Copies the sizes. */
   public RouteShip {
     containerSizes = List.copyOf(containerSizes);
-  }
-
-  /**
-   * Returns the hold a route plans with (REQ-TRADE-018).
-   *
-   * @return the capacity minus the reserve
-   */
-  public int plannedScu() {
-    return capacityScu - reservedScu;
   }
 }

@@ -24,6 +24,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -35,6 +36,7 @@ import org.jetbrains.annotations.NotNull;
  */
 final class CargoLedger {
 
+  private final CargoChoice choice;
   private final List<TradePath> paths;
 
   /** Free SCU by ship and leg. */
@@ -48,29 +50,65 @@ final class CargoLedger {
   private final int[][] booked;
 
   /**
-   * Opens a ledger without a booking.
+   * Opens a ledger with what is settled already.
    *
-   * @param paths the paths
-   * @param stops how many stops the route has
-   * @param holds the ships
+   * @param choice the ships and the paths
    */
-  CargoLedger(@NotNull List<TradePath> paths, int stops, @NotNull List<CargoHold> holds) {
-    this.paths = paths;
-    free = new int[holds.size()][stops - 1];
-    cash = new long[holds.size()][];
-    booked = new int[holds.size()][paths.size()];
-    for (int ship = 0; ship < holds.size(); ship++) {
-      CargoHold hold = holds.get(ship);
-      Arrays.fill(free[ship], hold.scu());
-      cash[ship] = new long[hold.capital() == null ? 0 : stops];
-      if (hold.capital() != null) {
-        Arrays.fill(cash[ship], hold.capital());
-      }
-    }
+  CargoLedger(@NotNull CargoChoice choice) {
+    this.choice = choice;
+    this.paths = choice.paths();
+    int ships = choice.holds().size();
+    free = new int[ships][choice.stops() - 1];
+    cash = new long[ships][];
+    booked = new int[ships][paths.size()];
     for (TradePath path : paths) {
       stockLeft.put(path.purchase(), path.stock());
       demandLeft.put(path.sale(), path.demand());
     }
+    for (int ship = 0; ship < ships; ship++) {
+      CargoHold hold = choice.holds().get(ship);
+      Arrays.fill(free[ship], hold.scu());
+      cash[ship] = new long[hold.capital() == null ? 0 : choice.stops()];
+      if (hold.capital() != null) {
+        Arrays.fill(cash[ship], hold.capital());
+      }
+      for (CargoLot lot : choice.settled().get(ship).lots()) {
+        move(ship, lot.buyStop(), lot.sellStop(), lot.scu(), lot.purchasePrice(), lot.salePrice());
+        stockLeft.computeIfPresent(TradePath.purchaseOf(lot), (_, left) -> left - lot.scu());
+        demandLeft.computeIfPresent(TradePath.saleOf(lot), (_, left) -> left - lot.scu());
+      }
+    }
+  }
+
+  /** Takes cargo aboard for some legs and settles what it costs and brings in. */
+  private void move(
+      int ship, int buyStop, int sellStop, int scu, long purchasePrice, long salePrice) {
+    for (int leg = buyStop; leg < sellStop; leg++) {
+      free[ship][leg] -= scu;
+    }
+    for (int stop = buyStop; stop < cash[ship].length; stop++) {
+      cash[ship][stop] += scu * (stop < sellStop ? -purchasePrice : salePrice - purchasePrice);
+    }
+  }
+
+  /** Returns the SCU a ship has free on the leg that starts at a stop. */
+  int freeScu(int ship, int stop) {
+    return Math.max(0, free[ship][stop]);
+  }
+
+  /** Returns the cash a ship with limited cash has after the purchases of a stop. */
+  long cashAfter(int ship, int stop) {
+    return Math.max(0, cash[ship][stop]);
+  }
+
+  /** Returns how much of a path's stock is left for all ships. */
+  int stockLeft(@NotNull TradePath path) {
+    return Math.max(0, stockLeft.getOrDefault(path.purchase(), 0));
+  }
+
+  /** Returns how much of a path's demand is left for all ships. */
+  int demandLeft(@NotNull TradePath path) {
+    return Math.max(0, demandLeft.getOrDefault(path.sale(), 0));
   }
 
   /**
@@ -83,16 +121,14 @@ final class CargoLedger {
    */
   int book(int ship, int index, int scu) {
     TradePath path = paths.get(index);
-    int units = Math.min(scu, room(ship, path));
+    int units =
+        Math.min(
+            Math.min(scu, choice.most().get(ship).get(index) - booked[ship][index]),
+            room(ship, path));
     if (units <= 0) {
       return 0;
     }
-    for (int leg = path.buyStop(); leg < path.sellStop(); leg++) {
-      free[ship][leg] -= units;
-    }
-    for (int stop = path.buyStop(); stop < cash[ship].length; stop++) {
-      cash[ship][stop] += units * (stop < path.sellStop() ? -path.purchasePrice() : path.margin());
-    }
+    move(ship, path.buyStop(), path.sellStop(), units, path.purchasePrice(), path.salePrice());
     stockLeft.merge(path.purchase(), -units, Integer::sum);
     demandLeft.merge(path.sale(), -units, Integer::sum);
     booked[ship][index] += units;
@@ -100,22 +136,42 @@ final class CargoLedger {
   }
 
   private int room(int ship, @NotNull TradePath path) {
-    int room =
-        Math.min(
-            stockLeft.getOrDefault(path.purchase(), 0), demandLeft.getOrDefault(path.sale(), 0));
+    int room = Math.min(stockLeft(path), demandLeft(path));
     for (int leg = path.buyStop(); leg < path.sellStop(); leg++) {
       room = Math.min(room, free[ship][leg]);
     }
     if (cash[ship].length > 0 && path.purchasePrice() > 0) {
       for (int stop = path.buyStop(); stop < path.sellStop(); stop++) {
-        room = (int) Math.min(room, cash[ship][stop] / path.purchasePrice());
+        room = (int) Math.min(room, cashAfter(ship, stop) / path.purchasePrice());
       }
+    }
+    for (int stop = path.sellStop(); path.margin() < 0 && stop < cash[ship].length; stop++) {
+      room = (int) Math.min(room, cashAfter(ship, stop) / -path.margin());
     }
     return room;
   }
 
   /**
-   * Returns what is booked for a ship.
+   * Books a path for all ships together, each as close to its share by capacity as it can.
+   *
+   * @param index the path's index
+   * @param scu the most to book
+   * @return the SCU booked
+   */
+  int bookForAll(int index, int scu) {
+    long capacity = choice.holds().stream().mapToLong(CargoHold::scu).sum();
+    int left = scu;
+    for (int ship = 0; ship < booked.length; ship++) {
+      left -= book(ship, index, (int) ((long) scu * choice.holds().get(ship).scu() / capacity));
+    }
+    for (int ship = 0; ship < booked.length; ship++) {
+      left -= book(ship, index, left);
+    }
+    return scu - left;
+  }
+
+  /**
+   * Returns what is settled and booked for a ship.
    *
    * @param ship the ship
    * @return its plan
@@ -123,9 +179,11 @@ final class CargoLedger {
   @NotNull
   CargoPlan planOf(int ship) {
     return new CargoPlan(
-        IntStream.range(0, paths.size())
-            .filter(index -> booked[ship][index] > 0)
-            .mapToObj(index -> paths.get(index).lot(booked[ship][index]))
+        Stream.concat(
+                choice.settled().get(ship).lots().stream(),
+                IntStream.range(0, paths.size())
+                    .filter(index -> booked[ship][index] > 0)
+                    .mapToObj(index -> paths.get(index).lot(booked[ship][index])))
             .toList());
   }
 }

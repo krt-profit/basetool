@@ -21,11 +21,11 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.TradeSide;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -205,7 +205,7 @@ final class WholeBoxReference {
       for (int i = 0; i < boxes.length; i++) {
         aboard += deals.get(i).from <= leg && leg < deals.get(i).to ? boxes[i] : 0;
       }
-      if (aboard * BOX > ship.capacityScu()) {
+      if (aboard * BOX > ship.plannedScu()) {
         return false;
       }
     }

@@ -54,6 +54,9 @@ final class CargoAboard {
   /** The SCU by ship and trade. */
   private final int[][] scu;
 
+  /** The SCU by ship and trade that no cut may leave behind. */
+  private final int[][] held;
+
   private final Landing[] landings;
 
   /** The loading seconds by landing and ship, {@link #IDLE} without any. */
@@ -91,11 +94,8 @@ final class CargoAboard {
         plans.stream().flatMap(plan -> plan.lots().stream()).map(Trade::of).distinct().toList();
     this.boxSizes = new ArrayList<>(Collections.nCopies(trades.size(), List.of()));
     this.scu = new int[plans.size()][trades.size()];
-    for (int ship = 0; ship < plans.size(); ship++) {
-      for (CargoLot lot : plans.get(ship).lots()) {
-        scu[ship][trades.indexOf(Trade.of(lot))] += lot.scu();
-      }
-    }
+    this.held = new int[plans.size()][trades.size()];
+    addUp(plans, scu);
     this.landings =
         IntStream.range(0, clock.landings(order))
             .mapToObj(landing -> new Landing(trades, landing))
@@ -103,6 +103,26 @@ final class CargoAboard {
     this.loading = new double[landings.length][plans.size()];
     this.handling = new double[landings.length];
     settle();
+  }
+
+  private void addUp(@NotNull List<CargoPlan> plans, int @NotNull [] @NotNull [] amounts) {
+    for (int ship = 0; ship < plans.size(); ship++) {
+      for (CargoLot lot : plans.get(ship).lots()) {
+        amounts[ship][trades.indexOf(Trade.of(lot))] += lot.scu();
+      }
+    }
+  }
+
+  /**
+   * Keeps some of the cargo aboard whatever a cut says.
+   *
+   * @param plans the part of each ship's cargo that stays
+   * @return this cargo
+   */
+  @NotNull
+  CargoAboard holding(@NotNull List<CargoPlan> plans) {
+    addUp(plans, held);
+    return this;
   }
 
   /** Works out profit and time of what is aboard. */
@@ -209,7 +229,9 @@ final class CargoAboard {
     long left = profit;
     for (int ship = cut.firstShip(); ship < cut.endShip(scu.length); ship++) {
       for (int trade : cut.trades) {
-        left -= Math.max(0, scu[ship][trade] - cut.most) * trades.get(trade).margin();
+        left -=
+            (scu[ship][trade] - cut.leaves(ship, trade, scu[ship][trade], held[ship][trade]))
+                * trades.get(trade).margin();
       }
     }
     return left;
@@ -269,7 +291,7 @@ final class CargoAboard {
       trial[landing] = loading[landing].clone();
       double longest = 0;
       for (int ship = 0; ship < scu.length; ship++) {
-        if (cut.changes(ship, before[ship])) {
+        if (cut.changes(ship, before[ship], held[ship])) {
           trial[landing][ship] = loadingSeconds(landing, ship, trial[landing]);
         }
         longest = Math.max(longest, trial[landing][ship]);
@@ -290,10 +312,10 @@ final class CargoAboard {
   private int @NotNull [] @NotNull [] make(@NotNull Cut cut) {
     int[][] before = scu.clone();
     for (int ship = cut.firstShip(); ship < cut.endShip(scu.length); ship++) {
-      if (cut.changes(ship, scu[ship])) {
+      if (cut.changes(ship, scu[ship], held[ship])) {
         scu[ship] = scu[ship].clone();
         for (int trade : cut.trades) {
-          scu[ship][trade] = Math.min(scu[ship][trade], cut.most);
+          scu[ship][trade] = cut.leaves(ship, trade, scu[ship][trade], held[ship][trade]);
         }
       }
     }
@@ -331,7 +353,7 @@ final class CargoAboard {
     for (int ship = firstShip; ship < endShip; ship++) {
       for (int number = 0; number < trades.size(); number++) {
         Trade trade = trades.get(number);
-        long amount = cut.leaves(ship, number, scu[ship][number]);
+        long amount = cut.leaves(ship, number, scu[ship][number], held[ship][number]);
         outlay[trade.buyStop()] += amount * trade.purchasePrice();
         outlay[trade.sellStop()] -= amount * trade.salePrice();
       }
@@ -405,10 +427,10 @@ final class CargoAboard {
     private final int most;
 
     /** Whether a ship with these amounts leaves something behind. */
-    private boolean changes(int carrier, int @NotNull [] amounts) {
+    private boolean changes(int carrier, int @NotNull [] amounts, int @NotNull [] held) {
       if (ship == EVERY_SHIP || ship == carrier) {
         for (int trade : trades) {
-          if (amounts[trade] > most) {
+          if (amounts[trade] > Math.max(most, held[trade])) {
             return true;
           }
         }
@@ -416,12 +438,12 @@ final class CargoAboard {
       return false;
     }
 
-    /** Returns how much of a trade a ship keeps. */
-    private int leaves(int carrier, int trade, int amount) {
+    /** Returns how much of a trade a ship keeps, never less than it holds on to. */
+    private int leaves(int carrier, int trade, int amount, int held) {
       if (ship == EVERY_SHIP || ship == carrier) {
         for (int cut : trades) {
           if (cut == trade) {
-            return Math.min(amount, most);
+            return Math.min(amount, Math.max(most, held));
           }
         }
       }

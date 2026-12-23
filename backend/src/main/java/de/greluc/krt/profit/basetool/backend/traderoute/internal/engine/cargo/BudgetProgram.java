@@ -48,20 +48,23 @@ final class BudgetProgram {
   /** Hundredths of an aUEC in the program's unit of money, which keeps its numbers near one. */
   private static final double MONEY_UNIT = 100_000;
 
-  private final List<StopOffers> stops;
+  private final CargoChoice choice;
   private final List<TradePath> paths;
   private final List<CargoHold> holds;
+
+  /** What the settled cargo leaves free; the solution is booked into it. */
+  private final CargoLedger ledger;
 
   /**
    * Sets the program up.
    *
-   * @param stops what each stop trades, in flying order
-   * @param holds the ships
+   * @param choice what it decides
    */
-  BudgetProgram(@NotNull List<StopOffers> stops, @NotNull List<CargoHold> holds) {
-    this.stops = stops;
-    this.paths = TradePath.along(stops);
-    this.holds = holds;
+  BudgetProgram(@NotNull CargoChoice choice) {
+    this.choice = choice;
+    this.paths = choice.paths();
+    this.holds = choice.holds();
+    this.ledger = new CargoLedger(choice);
   }
 
   /**
@@ -72,23 +75,41 @@ final class BudgetProgram {
   @NotNull
   List<CargoPlan> solve() {
     double[] amounts = holds.size() == 1 ? relaxed() : fair(relaxed());
-    CargoLedger ledger = new CargoLedger(paths, stops.size(), holds);
-    for (int path = 0; path < paths.size(); path++) {
+    bookAboard(amounts);
+    for (int path = choice.firstOpenPath(); path < paths.size(); path++) {
       for (int ship = 0; ship < holds.size(); ship++) {
         ledger.book(ship, path, (int) Math.floor(amounts[variable(ship, path)] + SOLVER_ERROR));
       }
     }
-    fill(ledger);
+    fill();
     return IntStream.range(0, holds.size()).mapToObj(ledger::planOf).toList();
   }
 
+  /**
+   * Books the sales of what is aboard so that no SCU is lost: counted from the last buyer on, the
+   * amounts are rounded down, and what that leaves is sold at the buyer before.
+   */
+  private void bookAboard(double @NotNull [] amounts) {
+    for (CargoChoice.Aboard aboard : choice.aboard()) {
+      for (int ship = 0; ship < holds.size(); ship++) {
+        double wanted = 0;
+        int sold = 0;
+        for (int path = aboard.endPath() - 1; path >= aboard.firstPath(); path--) {
+          wanted += amounts[variable(ship, path)];
+          int whole = (int) Math.floor(wanted + SOLVER_ERROR);
+          sold += ledger.book(ship, path, whole - sold);
+        }
+      }
+    }
+  }
+
   /** Books what the rounding left free; a booking can bring in the cash another one lacked. */
-  private void fill(@NotNull CargoLedger ledger) {
+  private void fill() {
     int[] mostProfitableFirst =
-        IntStream.range(0, paths.size())
+        IntStream.range(choice.firstOpenPath(), paths.size())
             .boxed()
             .sorted(
-                Comparator.comparingLong((Integer path) -> paths.get(path).margin())
+                Comparator.comparingLong((Integer path) -> choice.worth(paths.get(path)))
                     .reversed()
                     .thenComparing(Function.identity()))
             .mapToInt(Integer::intValue)
@@ -123,24 +144,27 @@ final class BudgetProgram {
   private double @NotNull [] fair(double @NotNull [] best) {
     double total = 0;
     for (int variable = 0; variable < best.length; variable++) {
-      total += best[variable] * paths.get(variable % paths.size()).margin() / MONEY_UNIT;
+      total += best[variable] * choice.worth(paths.get(variable % paths.size())) / MONEY_UNIT;
     }
     LinearProgram program = amounts(0);
     double capacity = holds.stream().mapToDouble(CargoHold::scu).sum();
+    double settled = choice.settled().stream().mapToLong(CargoPlan::profit).sum() / MONEY_UNIT;
     Terms everyone = new Terms(best.length);
     for (int ship = 0; ship < holds.size(); ship++) {
-      double share = total * holds.get(ship).scu() / capacity;
+      double share =
+          (total + settled) * holds.get(ship).scu() / capacity
+              - choice.settled().get(ship).profit() / MONEY_UNIT;
       Terms own = new Terms(paths.size() + 1);
       for (int path = 0; path < paths.size(); path++) {
-        double loss = -paths.get(path).margin() / MONEY_UNIT;
+        double loss = -choice.worth(paths.get(path)) / MONEY_UNIT;
         own.add(variable(ship, path), loss);
         everyone.add(variable(ship, path), loss);
       }
-      own.add(program.variable(-1, share), -1);
+      own.add(program.variable(-1, Math.max(0, share)), -1);
       own.limit = -share;
       own.addTo(program);
     }
-    everyone.limit = -total * (1 - TOTAL_SLACK);
+    everyone.limit = -total + Math.abs(total) * TOTAL_SLACK;
     everyone.addTo(program);
     return program.maximise();
   }
@@ -153,17 +177,23 @@ final class BudgetProgram {
   @NotNull
   private LinearProgram amounts(double profitWeight) {
     LinearProgram program = new LinearProgram();
-    for (CargoHold hold : holds) {
-      for (TradePath path : paths) {
+    for (int ship = 0; ship < holds.size(); ship++) {
+      for (int index = 0; index < paths.size(); index++) {
+        TradePath path = paths.get(index);
         program.variable(
-            profitWeight * path.margin() / MONEY_UNIT,
-            Math.min(hold.scu(), Math.min(path.stock(), path.demand())));
+            profitWeight * choice.worth(path) / MONEY_UNIT,
+            Math.min(
+                choice.most().get(ship).get(index),
+                Math.min(ledger.stockLeft(path), ledger.demandLeft(path))));
       }
     }
-    limitShared(program, TradePath::purchase, TradePath::stock);
-    limitShared(program, TradePath::sale, TradePath::demand);
+    limitShared(program, TradePath::purchase, ledger::stockLeft);
+    limitShared(program, TradePath::sale, ledger::demandLeft);
     for (int ship = 0; ship < holds.size(); ship++) {
-      for (int stop = 0; stop < stops.size() - 1; stop++) {
+      for (CargoChoice.Aboard aboard : choice.aboard()) {
+        sellAll(program, ship, aboard);
+      }
+      for (int stop = 0; stop < choice.stops() - 1; stop++) {
         limitHold(program, ship, stop);
         limitCash(program, ship, stop);
       }
@@ -188,6 +218,19 @@ final class BudgetProgram {
     sharing.values().forEach(terms -> terms.addTo(program));
   }
 
+  /** Makes a ship sell all of what it has aboard: no more than that, and no less. */
+  private void sellAll(
+      @NotNull LinearProgram program, int ship, @NotNull CargoChoice.Aboard aboard) {
+    for (int sign = 1; sign >= -1; sign -= 2) {
+      Terms terms = new Terms(aboard.endPath() - aboard.firstPath());
+      for (int path = aboard.firstPath(); path < aboard.endPath(); path++) {
+        terms.add(variable(ship, path), sign);
+      }
+      terms.limit = (double) sign * aboard.scu().get(ship);
+      terms.addTo(program);
+    }
+  }
+
   /** Limits what a ship carries on the leg that starts at a stop. */
   private void limitHold(@NotNull LinearProgram program, int ship, int stop) {
     Terms terms = new Terms(paths.size());
@@ -196,14 +239,13 @@ final class BudgetProgram {
         terms.add(variable(ship, path), 1);
       }
     }
-    terms.limit = holds.get(ship).scu();
+    terms.limit = ledger.freeScu(ship, stop);
     terms.addTo(program);
   }
 
   /** Limits what a ship paid up to and at a stop to its cash and what it sold by then. */
   private void limitCash(@NotNull LinearProgram program, int ship, int stop) {
-    Long capital = holds.get(ship).capital();
-    if (capital == null) {
+    if (holds.get(ship).capital() == null) {
       return;
     }
     Terms terms = new Terms(paths.size());
@@ -214,7 +256,7 @@ final class BudgetProgram {
         terms.add(variable(ship, index), outlay / MONEY_UNIT);
       }
     }
-    terms.limit = capital / MONEY_UNIT;
+    terms.limit = ledger.cashAfter(ship, stop) / MONEY_UNIT;
     terms.addTo(program);
   }
 

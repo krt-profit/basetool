@@ -21,12 +21,12 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
-import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /** Which stops a route must have, and how it may change without breaking that (REQ-TRADE-020). */
@@ -37,10 +37,17 @@ final class StopRules {
 
   private static final int NONE = -1;
 
+  private final int maxStops;
   private final int stopCount;
-  private final int start;
   private final int end;
+
+  /** The position a stop has to have, by its number, or {@link #NONE}. */
+  private final int[] positions;
+
   private final List<Integer> required;
+
+  /** Whether every order of the required stops will do. */
+  private final boolean free;
 
   /**
    * Reads the rules of a request.
@@ -49,29 +56,65 @@ final class StopRules {
    * @param market the terminals, among them every named one
    */
   StopRules(@NotNull RouteQuery query, @NotNull RouteMarket market) {
-    List<UUID> ids = market.stops().stream().map(stop -> stop.terminal().id()).toList();
-    this.stopCount = ids.size();
-    this.start = numberOf(query.startTerminalId(), ids);
-    this.end = numberOf(query.endTerminalId(), ids);
-    this.required = query.namedTerminalIds().stream().map(ids::indexOf).sorted().toList();
+    this.maxStops = query.maxStops();
+    this.stopCount = market.stops().size();
+    this.positions = new int[stopCount];
+    Arrays.fill(positions, NONE);
+    query
+        .pinnedPositions()
+        .forEach((terminal, position) -> positions[market.numberOf(terminal)] = position);
+    if (query.startTerminalId() != null) {
+      positions[market.numberOf(query.startTerminalId())] = 0;
+    }
+    this.end = query.endTerminalId() == null ? NONE : market.numberOf(query.endTerminalId());
+    this.required =
+        query.namedTerminalIds().stream()
+            .map(market::numberOf)
+            .sorted(
+                Comparator.comparing((Integer stop) -> positions[stop] == NONE)
+                    .thenComparing(Comparator.naturalOrder()))
+            .toList();
+    this.free = end == NONE && Arrays.stream(positions).allMatch(position -> position == NONE);
   }
 
-  private static int numberOf(@Nullable UUID terminal, @NotNull List<UUID> ids) {
-    return terminal == null ? NONE : ids.indexOf(terminal);
-  }
-
-  /** Returns the stops every route has, by number. */
+  /** Returns the stops every route has, first those with a given position. */
   @NotNull
   @Unmodifiable
   List<Integer> required() {
     return required;
   }
 
-  /** Whether an order starts, ends and stops where it must. */
+  /** Whether an order has every stop it must have, each where it must be. */
   boolean allows(@NotNull StopOrder order) {
-    return (start == NONE || order.at(0) == start)
-        && (end == NONE || order.at(order.size() - 1) == end)
+    return canBecomeAllowed(order)
+        && IntStream.range(0, order.size())
+            .allMatch(at -> positions[order.at(at)] == NONE || positions[order.at(at)] == at)
         && required.stream().allMatch(order::contains);
+  }
+
+  /**
+   * Whether further stops can still bring every stop to its place. A stop moves back by those
+   * inserted before it, which move the stops after it as far.
+   */
+  private boolean canBecomeAllowed(@NotNull StopOrder order) {
+    if (free) {
+      return true;
+    }
+    int missingBefore = 0;
+    for (int at = 0; at < order.size(); at++) {
+      int stop = order.at(at);
+      if (stop == end && at != order.size() - 1) {
+        return false;
+      }
+      if (positions[stop] != NONE) {
+        int missing = positions[stop] - at;
+        if (missing < missingBefore) {
+          return false;
+        }
+        missingBefore = missing;
+      }
+    }
+    return missingBefore == 0 || missingBefore <= maxStops - order.size();
   }
 
   /**
@@ -82,15 +125,8 @@ final class StopRules {
    * @param longer takes the orders
    */
   void insert(@NotNull StopOrder order, int stop, @NotNull Consumer<StopOrder> longer) {
-    int last = order.size() - (order.contains(end) ? 1 : 0);
-    int first = order.contains(start) ? 1 : 0;
-    if (stop == start) {
-      last = 0;
-    } else if (stop == end) {
-      first = order.size();
-    }
-    for (int position = first; position <= last; position++) {
-      longer.accept(order.insert(position, stop));
+    for (int position = 0; position <= order.size(); position++) {
+      offer(order.insert(position, stop), longer);
     }
   }
 
@@ -106,10 +142,14 @@ final class StopRules {
     if (order.contains(pair.at(0)) || order.contains(pair.at(1))) {
       return;
     }
-    int first = order.contains(start) ? 1 : 0;
-    int last = order.size() - (order.contains(end) ? 1 : 0);
-    for (int position = first; position <= last; position++) {
-      longer.accept(order.insert(position, pair.at(1)).insert(position, pair.at(0)));
+    for (int position = 0; position <= order.size(); position++) {
+      offer(order.insert(position, pair.at(1)).insert(position, pair.at(0)), longer);
+    }
+  }
+
+  private void offer(@NotNull StopOrder order, @NotNull Consumer<StopOrder> longer) {
+    if (canBecomeAllowed(order)) {
+      longer.accept(order);
     }
   }
 

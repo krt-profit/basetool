@@ -32,14 +32,12 @@ import org.jetbrains.annotations.Unmodifiable;
  * A terminal a route may stop at, with what the request lets it trade there.
  *
  * @param terminal the terminal
- * @param marked whether it is a stop only because the member named it (REQ-TRADE-024)
  * @param purchases the rows the route can buy from, by the commodity's number
  * @param sales the rows the route can sell to, by the commodity's number
  * @param offers the same rows laid out for the cargo planner
  */
 public record StopCandidate(
     @NotNull RouteTerminal terminal,
-    boolean marked,
     @NotNull @Unmodifiable Map<Integer, RouteOffer> purchases,
     @NotNull @Unmodifiable Map<Integer, RouteOffer> sales,
     @NotNull StopOffers offers) {
@@ -54,7 +52,6 @@ public record StopCandidate(
    * Lays the rows out.
    *
    * @param terminal the terminal
-   * @param marked whether it is a stop only because the member named it
    * @param purchases the rows the route can buy from, by the commodity's number
    * @param sales the rows the route can sell to, by the commodity's number
    * @param runs how often the route is to be flown on this stock and demand
@@ -63,7 +60,6 @@ public record StopCandidate(
   @NotNull
   static StopCandidate of(
       @NotNull RouteTerminal terminal,
-      boolean marked,
       @NotNull Map<Integer, RouteOffer> purchases,
       @NotNull Map<Integer, RouteOffer> sales,
       int runs) {
@@ -81,7 +77,7 @@ public record StopCandidate(
                 new StopOffers.Sale(
                     row.getKey(), row.getValue().price(), perRun(row.getValue(), runs)))
             .toList();
-    return new StopCandidate(terminal, marked, purchases, sales, new StopOffers(bought, sold));
+    return new StopCandidate(terminal, purchases, sales, new StopOffers(bought, sold));
   }
 
   /**

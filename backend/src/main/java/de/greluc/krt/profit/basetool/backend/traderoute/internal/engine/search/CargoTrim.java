@@ -19,8 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.CargoHold;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.CargoPlan;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.CargoAboard.Cut;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
@@ -45,23 +43,14 @@ final class CargoTrim {
   /**
    * Starts with full holds.
    *
-   * @param clock the times
    * @param goal what counts
    * @param order the stops
-   * @param plans the cargo of each ship
-   * @param travel the seconds no cargo changes
-   * @param purses the hold and cash of each ship, or the common one of all ships
+   * @param cargo what is aboard
    */
-  CargoTrim(
-      @NotNull RouteClock clock,
-      @NotNull RouteGoal goal,
-      @NotNull StopOrder order,
-      @NotNull List<CargoPlan> plans,
-      double travel,
-      @NotNull List<CargoHold> purses) {
+  CargoTrim(@NotNull RouteGoal goal, @NotNull StopOrder order, @NotNull CargoAboard cargo) {
     this.goal = goal;
     this.order = order;
-    this.cargo = new CargoAboard(clock, order, plans, travel, purses);
+    this.cargo = cargo;
   }
 
   /**

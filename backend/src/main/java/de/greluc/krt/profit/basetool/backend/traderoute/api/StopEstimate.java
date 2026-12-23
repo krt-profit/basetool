@@ -17,14 +17,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine;
+package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
-/** What a route does with a commodity at a stop. */
-public enum TradeSide {
+/** Why the time of a stop is an estimate (REQ-TRADE-016). */
+public enum StopEstimate {
 
-  /** The route buys it from the terminal. */
-  PURCHASE,
+  /** The game's loading values are not imported. */
+  DEFAULT_LOADING_VALUES,
 
-  /** The route sells it to the terminal. */
-  SALE
+  /** Nothing states which box sizes the ship takes. */
+  MISSING_BOX_SIZES
 }

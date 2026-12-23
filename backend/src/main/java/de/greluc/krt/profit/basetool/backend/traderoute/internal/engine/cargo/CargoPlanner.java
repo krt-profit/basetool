@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -29,6 +31,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * SCU. An instance keeps its working memory between plans and serves one thread.
  */
 public final class CargoPlanner {
+
+  private static final int NONE = -1;
 
   private final HoldFlow flow = new HoldFlow();
 
@@ -101,6 +105,99 @@ public final class CargoPlanner {
   @Unmodifiable
   public List<CargoPlan> planWithinBudgets(
       @NotNull List<StopOffers> stops, @NotNull List<CargoHold> holds) {
-    return new BudgetProgram(stops, holds).solve();
+    return new BudgetProgram(CargoChoice.free(stops, holds)).solve();
+  }
+
+  /**
+   * Plans the cargo from a stop on while everything bought before stays as it is (REQ-TRADE-044).
+   *
+   * @param stops what each stop trades, in flying order; at least two
+   * @param holds the hold and cash of each ship
+   * @param held the cargo bought before, which the ships can carry, pay and sell as it was planned
+   * @return the plan of each ship, the held cargo included
+   */
+  @NotNull
+  @Unmodifiable
+  public List<CargoPlan> planBeyond(
+      @NotNull List<StopOffers> stops, @NotNull List<CargoHold> holds, @NotNull HeldCargo held) {
+    List<CargoPlan> plans = new BudgetProgram(CargoChoice.beyond(stops, holds, held)).solve();
+    return held.isSoldBy(plans)
+        ? plans
+        : new BudgetProgram(CargoChoice.beyond(stops, holds, held.asPlanned())).solve();
+  }
+
+  /**
+   * Cuts plans to what the stops, the holds and the cash allow now, without a new trade
+   * (REQ-TRADE-057).
+   *
+   * @param stops what each stop trades, in flying order; at least two
+   * @param holds the hold and cash of each ship
+   * @param wanted what each ship is to trade
+   * @return as much of it as earns the most
+   */
+  @NotNull
+  @Unmodifiable
+  public List<CargoPlan> keep(
+      @NotNull List<StopOffers> stops,
+      @NotNull List<CargoHold> holds,
+      @NotNull List<CargoPlan> wanted) {
+    return new BudgetProgram(CargoChoice.within(stops, holds, wanted)).solve();
+  }
+
+  /**
+   * Lists what the ships could buy at a stop in addition to their plans (REQ-TRADE-060).
+   *
+   * @param stops what each stop trades, in flying order; at least two
+   * @param holds the hold and cash of each ship
+   * @param plans the cargo of each ship
+   * @param stop the stop to buy at
+   * @return every trade that earns something, each as large as fits on its own, for all ships
+   *     together
+   */
+  @NotNull
+  @Unmodifiable
+  public List<CargoLot> alternatives(
+      @NotNull List<StopOffers> stops,
+      @NotNull List<CargoHold> holds,
+      @NotNull List<CargoPlan> plans,
+      int stop) {
+    CargoChoice choice = CargoChoice.beside(stops, holds, plans);
+    int room = PooledCargo.pool(holds).scu();
+    return IntStream.range(0, choice.paths().size())
+        .filter(path -> choice.paths().get(path).buyStop() == stop)
+        .mapToObj(
+            path -> choice.paths().get(path).lot(new CargoLedger(choice).bookForAll(path, room)))
+        .filter(lot -> lot.scu() > 0)
+        .toList();
+  }
+
+  /**
+   * Adds trades to plans that stay as they are.
+   *
+   * @param stops what each stop trades, in flying order; at least two
+   * @param holds the hold and cash of each ship
+   * @param plans the cargo of each ship
+   * @param added the trades with the SCU of all ships together
+   * @return the plan of each ship, or nothing when some trade does not fit in full
+   */
+  @NotNull
+  public Optional<List<CargoPlan>> add(
+      @NotNull List<StopOffers> stops,
+      @NotNull List<CargoHold> holds,
+      @NotNull List<CargoPlan> plans,
+      @NotNull List<CargoLot> added) {
+    CargoChoice choice = CargoChoice.beside(stops, holds, plans);
+    CargoLedger ledger = new CargoLedger(choice);
+    for (CargoLot lot : added) {
+      int path =
+          IntStream.range(0, choice.paths().size())
+              .filter(index -> choice.paths().get(index).carries(lot))
+              .findFirst()
+              .orElse(NONE);
+      if (path == NONE || ledger.bookForAll(path, lot.scu()) < lot.scu()) {
+        return Optional.empty();
+      }
+    }
+    return Optional.of(IntStream.range(0, holds.size()).mapToObj(ledger::planOf).toList());
   }
 }

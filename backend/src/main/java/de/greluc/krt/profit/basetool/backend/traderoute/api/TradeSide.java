@@ -17,17 +17,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine;
+package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
-/** How old UEX's report of a price is (REQ-TRADE-004). */
-public enum PriceAge {
+/** What a route does with a commodity at a stop. */
+public enum TradeSide {
 
-  /** Recent enough to be used as it is. */
-  FRESH,
+  /** The route buys it from the terminal. */
+  PURCHASE,
 
-  /** Used and marked at the stop. */
-  STALE,
-
-  /** Too old for any route. */
-  EXPIRED
+  /** The route sells it to the terminal. */
+  SALE
 }

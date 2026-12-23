@@ -26,12 +26,16 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.OptionalInt;
+import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Describes the routes of a search in full.
@@ -51,6 +55,7 @@ record RoutePlans(@NotNull RouteMarket market, @NotNull RouteClock clock) {
         IntStream.range(1, landings)
             .mapToObj(landing -> clock.legSeconds(route.order(), landing))
             .toList(),
+        lots(route),
         route.plans().stream().map(RoutePlans::result).toList(),
         runsCovered(stops),
         oldestPrice(route));
@@ -60,6 +65,35 @@ record RoutePlans(@NotNull RouteMarket market, @NotNull RouteClock clock) {
   private static ShipResult result(@NotNull CargoPlan plan) {
     return new ShipResult(
         plan.peakOutlay(), plan.lots().stream().mapToLong(CargoLot::revenue).sum(), plan.profit());
+  }
+
+  @NotNull
+  private List<RouteLot> lots(@NotNull EvaluatedRoute route) {
+    Map<Path, List<CargoLot>> byPath = new TreeMap<>();
+    route.plans().stream()
+        .flatMap(plan -> plan.lots().stream())
+        .forEach(lot -> byPath.computeIfAbsent(Path.of(lot), _ -> new ArrayList<>()).add(lot));
+    return byPath.entrySet().stream()
+        .map(entry -> {
+          Path path = entry.getKey();
+          CargoLot any = entry.getValue().getFirst();
+          return new RouteLot(
+              market.commodities().get(path.commodity()).id(),
+              path.buyStop(),
+              path.sellStop(),
+              scuPerShip(route, lot -> Path.of(lot).equals(path)),
+              any.purchasePrice(),
+              any.salePrice());
+        })
+        .toList();
+  }
+
+  @NotNull
+  private static List<Integer> scuPerShip(
+      @NotNull EvaluatedRoute route, @NotNull Predicate<CargoLot> counted) {
+    return route.plans().stream()
+        .map(plan -> plan.lots().stream().filter(counted).mapToInt(CargoLot::scu).sum())
+        .toList();
   }
 
   @NotNull
@@ -75,7 +109,6 @@ record RoutePlans(@NotNull RouteMarket market, @NotNull RouteClock clock) {
     }
     return new PlannedStop(
         candidate.terminal().id(),
-        candidate.marked(),
         trades,
         clock.handling(route.order(), landing, route.plans()),
         clock.overheadSeconds(route.order(), landing),
@@ -105,14 +138,7 @@ record RoutePlans(@NotNull RouteMarket market, @NotNull RouteClock clock) {
       @NotNull ToIntFunction<CargoLot> side,
       @NotNull RouteOffer offer) {
     List<Integer> scuPerShip =
-        route.plans().stream()
-            .map(plan ->
-                plan.lots().stream()
-                    .filter(lot -> side.applyAsInt(lot) == landing)
-                    .filter(lot -> lot.commodity() == commodity)
-                    .mapToInt(CargoLot::scu)
-                    .sum())
-            .toList();
+        scuPerShip(route, lot -> side.applyAsInt(lot) == landing && lot.commodity() == commodity);
     return new TradeLine(offer, scuPerShip.stream().mapToInt(Integer::intValue).sum(), scuPerShip);
   }
 
@@ -126,8 +152,8 @@ record RoutePlans(@NotNull RouteMarket market, @NotNull RouteClock clock) {
         .min();
   }
 
-  /** Finds when the oldest price a route uses was reported. */
-  @NotNull
+  /** Finds when the oldest price a route uses was reported, {@code null} without cargo. */
+  @Nullable
   Instant oldestPrice(@NotNull EvaluatedRoute route) {
     return route.plans().stream()
         .flatMap(plan -> plan.lots().stream())
@@ -137,11 +163,30 @@ record RoutePlans(@NotNull RouteMarket market, @NotNull RouteClock clock) {
                 offersAt(route, lot.sellStop()).saleOf(lot.commodity())))
         .map(RouteOffer::reportedAt)
         .min(Comparator.naturalOrder())
-        .orElse(Instant.MAX);
+        .orElse(null);
   }
 
   @NotNull
   private StopCandidate offersAt(@NotNull EvaluatedRoute route, int landing) {
     return market.stops().get(clock.stopAt(route.order(), landing));
+  }
+
+  /** Where cargo is bought and sold, ordered as the route flies. */
+  private record Path(int buyStop, int sellStop, int commodity) implements Comparable<Path> {
+
+    private static final Comparator<Path> ORDER =
+        Comparator.comparingInt(Path::buyStop)
+            .thenComparingInt(Path::sellStop)
+            .thenComparingInt(Path::commodity);
+
+    @NotNull
+    private static Path of(@NotNull CargoLot lot) {
+      return new Path(lot.buyStop(), lot.sellStop(), lot.commodity());
+    }
+
+    @Override
+    public int compareTo(@NotNull Path other) {
+      return ORDER.compare(this, other);
+    }
   }
 }

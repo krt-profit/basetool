@@ -67,17 +67,14 @@ class RouteMarketTest {
   }
 
   @Test
-  void aForcedTerminalOutsideTheFiltersTradesAndIsMarked() {
+  void aForcedTerminalOutsideTheFiltersTrades() {
     RouteMarket market =
         RouteMarket.of(DOCKS_ONLY.withForcedTerminalIds(Set.of(id(3))), trade.snapshot());
 
     assertThat(market.stops())
-        .filteredOn(StopCandidate::marked)
+        .filteredOn(stop -> stop.terminal().id().equals(id(3)))
         .singleElement()
-        .satisfies(stop -> {
-          assertThat(stop.terminal().id()).isEqualTo(id(3));
-          assertThat(stop.sales()).hasSize(1);
-        });
+        .satisfies(stop -> assertThat(stop.sales()).hasSize(1));
   }
 
   @Test

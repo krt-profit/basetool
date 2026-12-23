@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceAge;
 import java.time.Duration;
 import java.time.Instant;
 import org.jetbrains.annotations.NotNull;
@@ -52,6 +53,22 @@ public record PriceRules(
       return PriceAge.EXPIRED;
     }
     return reportedAt.isBefore(now.minus(fresh)) ? PriceAge.STALE : PriceAge.FRESH;
+  }
+
+  /**
+   * Tells until when a price stays in its band.
+   *
+   * @param reportedAt when UEX's data of the row was reported
+   * @param age the band it is in, never {@link PriceAge#EXPIRED}
+   * @return the last instant of the band
+   */
+  @NotNull
+  public Instant until(@NotNull Instant reportedAt, @NotNull PriceAge age) {
+    return switch (age) {
+      case FRESH -> reportedAt.plus(fresh);
+      case STALE -> reportedAt.plus(expire);
+      case EXPIRED -> throw new IllegalArgumentException("An expired price stays expired");
+    };
   }
 
   /**

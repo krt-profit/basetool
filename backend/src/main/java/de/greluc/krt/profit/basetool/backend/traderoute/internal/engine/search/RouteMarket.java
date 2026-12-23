@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.Admission;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.CommodityAdmission;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
@@ -27,7 +27,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQue
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.TerminalAdmission;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.TradeSide;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.CargoPlan;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -35,9 +35,11 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -68,7 +70,7 @@ public record RouteMarket(
    */
   @NotNull
   public static RouteMarket of(@NotNull RouteQuery query, @NotNull RouteSnapshot snapshot) {
-    List<Admitted> terminals = admittedTerminals(query, snapshot);
+    List<RouteTerminal> terminals = admittedTerminals(query, snapshot);
     List<RouteOffer> rows = admittedRows(query, snapshot, terminals);
     List<RouteCommodity> commodities = tradableBothWays(rows, snapshot);
     Map<UUID, Integer> numbers = new HashMap<>();
@@ -87,27 +89,91 @@ public record RouteMarket(
         terminals.stream()
             .filter(stop -> byTerminal.containsKey(stop.id()) || named.contains(stop.id()))
             .map(stop ->
-                byTerminal
-                    .getOrDefault(stop.id(), new Rows())
-                    .candidate(stop.terminal(), stop.marked(), query.plannedRuns()))
+                byTerminal.getOrDefault(stop.id(), new Rows()).candidate(stop, query.plannedRuns()))
             .toList();
     return new RouteMarket(stops, commodities);
   }
 
+  /**
+   * Returns the number of a terminal.
+   *
+   * @param terminal a terminal of this market, as every named one is
+   * @return its number
+   */
+  int numberOf(@NotNull UUID terminal) {
+    return IntStream.range(0, stops.size())
+        .filter(number -> stops.get(number).terminal().id().equals(terminal))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  /**
+   * Whether all of some terminals can be stops.
+   *
+   * @param terminals the terminals
+   * @return {@code false} when the request does not let one of them in
+   */
+  boolean trades(@NotNull Collection<UUID> terminals) {
+    return stops.stream()
+        .map(stop -> stop.terminal().id())
+        .collect(Collectors.toSet())
+        .containsAll(terminals);
+  }
+
+  /**
+   * Finds the stop order of some terminals.
+   *
+   * @param terminals terminals of this market in flying order
+   * @return their order
+   */
+  @NotNull
+  StopOrder orderOf(@NotNull List<UUID> terminals) {
+    return new StopOrder(terminals.stream().mapToInt(this::numberOf).toArray());
+  }
+
+  /**
+   * Returns the number of a commodity.
+   *
+   * @param commodity a commodity
+   * @return its number, or nothing when the request does not let it be traded
+   */
+  @NotNull
+  OptionalInt commodityNumber(@NotNull UUID commodity) {
+    return IntStream.range(0, commodities.size())
+        .filter(number -> commodities.get(number).id().equals(commodity))
+        .findFirst();
+  }
+
+  /**
+   * Turns cargo into the numbers of this market.
+   *
+   * @param lots the cargo
+   * @param ships how many ships carry it
+   * @return the cargo of each ship, without what the request does not let it trade
+   */
+  @NotNull
+  List<CargoPlan> cargoOf(@NotNull List<WantedLot> lots, int ships) {
+    return IntStream.range(0, ships)
+        .mapToObj(ship ->
+            new CargoPlan(
+                lots.stream()
+                    .filter(lot -> lot.scuPerShip().get(ship) > 0)
+                    .flatMap(lot ->
+                        commodityNumber(lot.commodityId()).stream()
+                            .mapToObj(commodity -> lot.of(ship, commodity)))
+                    .toList()))
+        .toList();
+  }
+
   /** Finds the terminals a route may stop at, in the order of their ids. */
   @NotNull
-  private static List<Admitted> admittedTerminals(
+  private static List<RouteTerminal> admittedTerminals(
       @NotNull RouteQuery query, @NotNull RouteSnapshot snapshot) {
     TerminalAdmission admission = new TerminalAdmission(query);
-    List<Admitted> admitted = new ArrayList<>();
-    for (RouteTerminal terminal : snapshot.terminals().values()) {
-      Admission verdict = admission.judge(terminal);
-      if (verdict.isAdmitted()) {
-        admitted.add(new Admitted(terminal, verdict == Admission.ADMITTED_MARKED));
-      }
-    }
-    admitted.sort(Comparator.comparing(Admitted::id));
-    return admitted;
+    return snapshot.terminals().values().stream()
+        .filter(terminal -> admission.judge(terminal).isAdmitted())
+        .sorted(Comparator.comparing(RouteTerminal::id))
+        .toList();
   }
 
   /** Finds the rows of the admitted terminals; one without a loading mode trades nothing. */
@@ -115,11 +181,11 @@ public record RouteMarket(
   private static List<RouteOffer> admittedRows(
       @NotNull RouteQuery query,
       @NotNull RouteSnapshot snapshot,
-      @NotNull List<Admitted> terminals) {
+      @NotNull List<RouteTerminal> terminals) {
     Set<UUID> trading =
         terminals.stream()
-            .filter(stop -> !stop.terminal().loadingModes().isEmpty())
-            .map(Admitted::id)
+            .filter(stop -> !stop.loadingModes().isEmpty())
+            .map(RouteTerminal::id)
             .collect(Collectors.toSet());
     CommodityAdmission admission = new CommodityAdmission(query.commodities());
     Set<UUID> commodities =
@@ -152,15 +218,6 @@ public record RouteMarket(
     return commodities;
   }
 
-  /** A terminal a route may stop at, marked when only its name in the request lets it in. */
-  private record Admitted(@NotNull RouteTerminal terminal, boolean marked) {
-
-    @NotNull
-    private UUID id() {
-      return terminal.id();
-    }
-  }
-
   /** The rows of one terminal by the commodity's number. */
   private static final class Rows {
 
@@ -172,8 +229,8 @@ public record RouteMarket(
     }
 
     @NotNull
-    private StopCandidate candidate(@NotNull RouteTerminal terminal, boolean marked, int runs) {
-      return StopCandidate.of(terminal, marked, purchases, sales, runs);
+    private StopCandidate candidate(@NotNull RouteTerminal terminal, int runs) {
+      return StopCandidate.of(terminal, purchases, sales, runs);
     }
   }
 }

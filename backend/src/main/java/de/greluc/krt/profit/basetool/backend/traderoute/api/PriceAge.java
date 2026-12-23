@@ -17,14 +17,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.loading;
+package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
-/** Why the time of a stop is an estimate (REQ-TRADE-016). */
-public enum StopEstimate {
+/** How old UEX's report of a price is (REQ-TRADE-004). */
+public enum PriceAge {
 
-  /** The game's loading values are not imported. */
-  DEFAULT_LOADING_VALUES,
+  /** Recent enough to be used as it is. */
+  FRESH,
 
-  /** Nothing states which box sizes the ship takes. */
-  MISSING_BOX_SIZES
+  /** Used and marked at the stop. */
+  STALE,
+
+  /** Too old for any route. */
+  EXPIRED
 }

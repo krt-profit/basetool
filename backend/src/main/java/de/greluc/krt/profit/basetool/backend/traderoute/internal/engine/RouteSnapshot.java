@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -44,7 +45,7 @@ public record RouteSnapshot(
     @NotNull @Unmodifiable Set<UUID> categoryIds,
     @NotNull @Unmodifiable Map<UUID, RouteCommodity> commodities,
     @NotNull LoadingRules loading,
-    @NotNull @Unmodifiable List<RouteOffer> offers) {
+    @With @NotNull @Unmodifiable List<RouteOffer> offers) {
 
   /** Copies every collection. */
   public RouteSnapshot {
