@@ -65,9 +65,9 @@ import org.testcontainers.utility.DockerImageName;
  * Runs the backend's two Redis fan-outs under its own ACL user, against the committed ACL template
  * with {@code default} switched off (REQ-SEC-068, ADR-0207).
  *
- * <p>The backend holds no key at all. It publishes and subscribes on the notification and live-sync
- * channels and asks {@code INFO} for its health indicator; everything else — a session key, a
- * handoff key, {@code SCAN}, the frontend's presence channel — is refused.
+ * <p>The backend writes the exchange registry and the route jobs, publishes and subscribes on the
+ * notification and live-sync channels and asks {@code INFO} for its health indicator; everything
+ * else — a session key, a handoff key, {@code SCAN}, the frontend's presence channel — is refused.
  */
 @Testcontainers
 class RedisAclBackendIntegrationTest {

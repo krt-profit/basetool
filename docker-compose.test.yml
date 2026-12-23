@@ -13,6 +13,7 @@ services:
       SPRING_PROFILES_ACTIVE: dev
       SERVER_SSL_KEY_STORE_PASSWORD: basetool-test
       APP_NOTIFICATIONS_REDIS_FANOUT_ENABLED: "false"
+      APP_TRADEROUTE_JOBS_REDIS_ENABLED: "false"
       KEYCLOAK_ISSUER_URI: http://host.docker.internal:18080/auth/realms/basetool
       KEYCLOAK_ADMIN_URL: http://keycloak:18080/auth
       KEYCLOAK_REALM: basetool

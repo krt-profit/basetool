@@ -26,6 +26,7 @@ import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.time.Duration;
+import org.hibernate.validator.constraints.time.DurationMax;
 import org.hibernate.validator.constraints.time.DurationMin;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -41,6 +42,7 @@ import org.springframework.validation.annotation.Validated;
  * @param snapshot how long the data in memory is used
  * @param time what a stop costs in time
  * @param search what a search returns
+ * @param jobs how route jobs run
  */
 @Validated
 @ConfigurationProperties(prefix = "traderoute")
@@ -50,7 +52,8 @@ public record TradeRouteProperties(
     @DefaultValue @NotNull @Valid Availability availability,
     @DefaultValue @NotNull @Valid Snapshot snapshot,
     @DefaultValue @NotNull @Valid RouteTimeSettings time,
-    @DefaultValue @NotNull @Valid Search search) {
+    @DefaultValue @NotNull @Valid Search search,
+    @DefaultValue @NotNull @Valid Jobs jobs) {
 
   /** The lowest inventory grade UEX reports, an empty terminal. */
   private static final int LOWEST_GRADE = 1;
@@ -102,6 +105,26 @@ public record TradeRouteProperties(
    * @param alternatives the most routes beside the best one
    */
   public record Search(@DefaultValue("4") @Min(0) @Max(MOST_ALTERNATIVES) int alternatives) {}
+
+  /**
+   * How route jobs run (REQ-TRADE-041, REQ-TRADE-042). A queue counts what may wait beside the jobs
+   * that run.
+   *
+   * @param deadline how long a computation may take
+   * @param budget how many jobs a member may start within a minute
+   * @param shortQueue how many short searches may wait
+   * @param longQueue how many long searches may wait
+   * @param fastQueue how many edit steps may wait
+   * @param redisEnabled whether the replicas share the jobs through Redis
+   */
+  public record Jobs(
+      @DefaultValue("PT1M") @NotNull @DurationMin(seconds = 1) @DurationMax(minutes = 10)
+          Duration deadline,
+      @DefaultValue("30") @Min(1) int budget,
+      @DefaultValue("4") @Min(0) int shortQueue,
+      @DefaultValue("2") @Min(0) int longQueue,
+      @DefaultValue("16") @Min(0) int fastQueue,
+      @DefaultValue("false") boolean redisEnabled) {}
 
   /**
    * The age limits of a price in days (REQ-TRADE-004).

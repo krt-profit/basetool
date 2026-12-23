@@ -6292,7 +6292,7 @@ the internet-facing ingest gateway above all — was a compromise of every membe
 | --- | --- | --- | --- | --- |
 | `redis-session` | `basetool-frontend` | `basetool:session:*` | `basetool:session:*`, the created-event pattern, `__keyevent@0__:del` / `:expired` | read, write, keyspace, hash, set, sorted set, string, pub/sub, transaction, `INFO`; no dangerous command, no `CONFIG` |
 | `redis-shared` | `basetool-frontend` | `ingest:handoff:*` | `basetool:livesync:changed` / `:presence` | `GETDEL`, `PUBLISH`, `SUBSCRIBE`, `UNSUBSCRIBE`, `INFO` |
-| `redis-shared` | `basetool-backend` | `exchange:*` | `basetool:livesync:changed`, `basetool:notify:published` | `PUBLISH`, `SUBSCRIBE`, `UNSUBSCRIBE`, `GET`, `SET`, `INFO` |
+| `redis-shared` | `basetool-backend` | `exchange:*`, `traderoute:*` | `basetool:livesync:changed`, `basetool:notify:published` | `PUBLISH`, `SUBSCRIBE`, `UNSUBSCRIBE`, `GET`, `SET`, `DEL`, `INCR`, `EXPIRE`, `PEXPIRE`, `SADD`, `SREM`, `SMEMBERS`, `INFO` |
 | `redis-shared` | `basetool-ingest` | `ingest:*`, read-only `exchange:*` | none | `GET`, `SET`/`SETEX`/`PSETEX`, `INCR`/`INCRBY`/`DECRBY`, `ZADD`, `ZRANGE`/`ZRANGEBYSCORE`, `ZREM`, `ZSCORE`, `ZCARD`, `RPUSH`, `LPOP`, `EXPIRE`/`PEXPIRE`, `DEL`, `WATCH`/`UNWATCH`/`MULTI`/`EXEC`/`DISCARD`, `INFO`; no script |
 | both | `monitoring` | none | none | only what `redis_exporter` sends: `PING`, `CLIENT SETNAME`/`SETINFO`, `COMMAND INFO`, `INFO`, `CONFIG GET`, `LATENCY LATEST`/`HISTOGRAM`; **not** `SCAN` or `RANDOMKEY`, which are not key-checked and would list every session id, nor `CLIENT TRACKING`/`LIST`/`KILL`/`PAUSE` or `SLOWLOG` |
 | both | `admin` | all | all | all — the operator's, never in an application's environment |
@@ -6308,6 +6308,8 @@ the internet-facing ingest gateway above all — was a compromise of every membe
   optimistic transactions that check and record the budget, add to and refund a quota and release
   an idempotency claim atomically (`OptimisticTransactions`, ADR-0389). `WATCH` is key-checked like
   every other command.
+- **The route jobs' key family** (ADR-0473, REQ-TRADE-039…042). The backend's replicas share the route
+  jobs, their results, leases and budgets under `traderoute:*`; no other application user reaches it.
 - **No user but `admin` may track keys.** `CLIENT TRACKING` in broadcast mode is not key-checked:
   a user holding it would be sent the name — for a session, the id — of every key written under a
   prefix. Every application user drops `client|tracking` and `client|caching` after its
@@ -6324,8 +6326,8 @@ the internet-facing ingest gateway above all — was a compromise of every membe
   and refuses, naming variables only: a partial render, an unset `REDIS_DEFAULT_USER` (it has no
   default), one password under two variables — on one instance or across both —, an application
   user granted a key or channel outside its instance's prefixes (the session store:
-  `basetool:session:` and the keyspace events; the shared Redis: `ingest:`, `exchange:`, the
-  live-sync and notification channels), and a file without exactly one `default` line. The
+  `basetool:session:` and the keyspace events; the shared Redis: `ingest:`, `exchange:`,
+  `traderoute:`, the live-sync and notification channels), and a file without exactly one `default` line. The
   Testcontainers suites and the E2E stack load the same templates.
 - **Merging changes nothing for the applications.** A service uses its own user only when its
   `REDIS_<SVC>_USERNAME` is set; empty, it sends a password-only `AUTH` with the shared

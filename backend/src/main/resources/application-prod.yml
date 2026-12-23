@@ -126,3 +126,6 @@ krt:
     manufacturer-sync-enabled: true
     sync-all-items: true
     reconcile-uuidless-by-name: true
+traderoute:
+  jobs:
+    redis-enabled: ${APP_TRADEROUTE_JOBS_REDIS_ENABLED:true}

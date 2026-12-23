@@ -300,3 +300,6 @@ management:
       export:
         otlp:
           endpoint: ${MONITORING_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+traderoute:
+  jobs:
+    redis-enabled: ${APP_TRADEROUTE_JOBS_REDIS_ENABLED:false}

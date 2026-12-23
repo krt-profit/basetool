@@ -51,7 +51,7 @@ COMMITTED_TEMPLATES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("basetool:session:", "__keyevent@0__:"),
     ),
     "redis-shared-users.acl.tmpl": (
-        ("ingest:", "exchange:"),
+        ("ingest:", "exchange:", "traderoute:"),
         ("basetool:livesync:", "basetool:notify:"),
     ),
 }
