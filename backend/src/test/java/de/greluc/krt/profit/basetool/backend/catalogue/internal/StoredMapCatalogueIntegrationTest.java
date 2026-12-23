@@ -253,6 +253,8 @@ class StoredMapCatalogueIntegrationTest {
         stored(object -> {
           object.setStarSystem(null);
           object.setPositionX(null);
+          object.setPositionY(null);
+          object.setPositionZ(null);
           object.setParentId(linked.getId());
         });
     StarmapObject byAdmin =
