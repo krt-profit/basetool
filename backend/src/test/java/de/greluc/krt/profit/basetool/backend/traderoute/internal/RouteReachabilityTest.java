@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlaceFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
@@ -226,6 +227,7 @@ class RouteReachabilityTest {
         forced,
         Set.of(),
         RouteCommodityFilters.DEFAULT,
-        RouteOfferFilters.DEFAULT);
+        RouteOfferFilters.DEFAULT,
+        RouteQueries.OVERHEADS);
   }
 }

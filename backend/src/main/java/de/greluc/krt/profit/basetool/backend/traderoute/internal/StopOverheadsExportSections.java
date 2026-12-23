@@ -1,0 +1,57 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.internal;
+
+import static de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection.Right.ART_15_20;
+
+import de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection;
+import java.util.List;
+import org.jetbrains.annotations.NotNull;
+import org.springframework.stereotype.Component;
+
+/**
+ * The trade-route module's part of the Art. 15 / Art. 20 data export: the member's own stop
+ * overheads (REQ-SEC-058).
+ */
+@Component
+class StopOverheadsExportSections implements PersonalDataExportSection {
+
+  private static final int POSITION = 510;
+
+  @Override
+  public @NotNull List<Section> sections() {
+    return List.of(
+        new Section(
+                POSITION,
+                "tradeRouteStopOverheads",
+                ART_15_20,
+                "Set by the member: minutes per kind of place; an empty value is the default.",
+                """
+                SELECT o.station_overhead_minutes, o.outpost_overhead_minutes,
+                       o.city_overhead_minutes, o.other_overhead_minutes,
+                       o.station_surcharge_minutes, o.outpost_surcharge_minutes,
+                       o.city_surcharge_minutes, o.other_surcharge_minutes,
+                       o.created_at, o.updated_at
+                FROM trade_route_stop_overheads o
+                WHERE o.user_id = :userId
+                """)
+            .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER));
+  }
+}

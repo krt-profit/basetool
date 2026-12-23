@@ -1254,8 +1254,8 @@ of the selection (ADR-0329, REQ-PUR-023).
 
 ### 3.15 Handelsrouten (trade routes, REQ-TRADE-\*)
 
-> **Specified, not implemented** ([`trade-routes.md`](docs/specs/trade-routes.md), REQ-TRADE-165…168).
-> The rows below are the target the implementing slices pin in the authorization golden
+> **Specified, not implemented** apart from the own stop overheads
+> ([`trade-routes.md`](docs/specs/trade-routes.md), REQ-TRADE-165…168). The other rows below are the target the implementing slices pin in the authorization golden
 > (`authorization-matrix.txt`, REQ-SEC-074).
 
 The route tool (`/trade-routes/...`, group „Handel", and the exchange family
@@ -1269,6 +1269,7 @@ data; stop ratings are anonymous to everyone, admins included.
 | Action | Member | Unit member | Officer / MM of the unit | Mission reader | Mission manager | Fleet crew | Admin |
 |:---|:---|:---|:---|:---|:---|:---|:---|
 | Compute and edit routes, build stop by stop (route jobs) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read and set own stop overheads and convoy surcharges | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) |
 | Save, rename, update and delete own saved routes | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) |
 | Share a route, list and revoke own shares | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) |
 | Open a share code (lookup budget) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |

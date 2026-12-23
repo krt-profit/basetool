@@ -1568,6 +1568,25 @@
     } ],
     "truncated" : false
   }, {
+    "key" : "tradeRouteStopOverheads",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "station_overhead_minutes" : null,
+      "outpost_overhead_minutes" : null,
+      "city_overhead_minutes" : 7,
+      "other_overhead_minutes" : null,
+      "station_surcharge_minutes" : null,
+      "outpost_surcharge_minutes" : null,
+      "city_surcharge_minutes" : null,
+      "other_surcharge_minutes" : null,
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
     "key" : "registrationDecisionsMade",
     "right" : "ART_15",
     "activity" : "ACCOUNT",

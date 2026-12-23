@@ -44,6 +44,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQue
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.StopOverheads;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.StarmapGeometry;
 import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.TravelFactsBuilder;
@@ -89,6 +90,9 @@ class RouteRequestResolverTest {
           Map.of(COMMODITY, new RouteCommodity(COMMODITY, Set.of(CATEGORY), false, Set.of())),
           List.of());
 
+  private static final StopOverheads OWN_OVERHEADS =
+      new KindMinutes(1, 2, 3, 4).with(new KindMinutes(5, 6, 7, 8));
+
   private static final RouteData DATA =
       new RouteData(
           SNAPSHOT,
@@ -96,11 +100,13 @@ class RouteRequestResolverTest {
           "version");
 
   private final RouteShipResolver ships = mock(RouteShipResolver.class);
+  private final MemberStopOverheadsService overheads = mock(MemberStopOverheadsService.class);
   private final TradeCatalogueReader catalogue = mock(TradeCatalogueReader.class);
 
   @BeforeEach
   void setUp() {
     lenient().when(ships.resolve(any(), any())).thenReturn(List.of(ship(true)));
+    lenient().when(overheads.effective(MEMBER)).thenReturn(OWN_OVERHEADS);
   }
 
   @Test
@@ -113,6 +119,13 @@ class RouteRequestResolverTest {
     assertThat(query.objective()).isEqualTo(RouteObjective.PROFIT_PER_HOUR);
     assertThat(query.timeLimit()).isNull();
     assertThat(query.namedTerminalIds()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("the query computes with the stop overheads of the member who asks")
+  void theQueryTakesTheMembersOverheads() {
+    assertThat(resolver(10).resolve(new Draft().build(), MEMBER).query().overheads())
+        .isEqualTo(OWN_OVERHEADS);
   }
 
   @Test
@@ -327,6 +340,7 @@ class RouteRequestResolverTest {
         ships,
         new RouteReferenceResolver(catalogue),
         new RouteReachability(catalogue),
+        overheads,
         TradeRouteSettings.withSearchLimit(searchLimit));
   }
 

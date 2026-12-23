@@ -52,6 +52,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param excludedTerminalIds the terminals that are never stops
  * @param commodities which commodities may be traded
  * @param offers how good data and ratings must be
+ * @param overheads how long a stop takes besides its loading
  */
 public record RouteQuery(
     @NotNull @Unmodifiable List<RouteShip> ships,
@@ -66,7 +67,8 @@ public record RouteQuery(
     @With @NotNull @Unmodifiable Set<UUID> forcedTerminalIds,
     @With @NotNull @Unmodifiable Set<UUID> excludedTerminalIds,
     @NotNull RouteCommodityFilters commodities,
-    @NotNull RouteOfferFilters offers) {
+    @NotNull RouteOfferFilters offers,
+    @NotNull StopOverheads overheads) {
 
   /** Copies the lists. */
   public RouteQuery {

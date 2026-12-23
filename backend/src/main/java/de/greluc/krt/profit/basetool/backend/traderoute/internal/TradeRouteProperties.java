@@ -39,6 +39,7 @@ import org.springframework.validation.annotation.Validated;
  * @param prices up to which age a price is used
  * @param availability which grades make a price row probably available
  * @param snapshot how long the data in memory is used
+ * @param time what a stop costs in time
  */
 @Validated
 @ConfigurationProperties(prefix = "traderoute")
@@ -46,7 +47,8 @@ public record TradeRouteProperties(
     @DefaultValue @NotNull @Valid Limits limits,
     @DefaultValue @NotNull @Valid Prices prices,
     @DefaultValue @NotNull @Valid Availability availability,
-    @DefaultValue @NotNull @Valid Snapshot snapshot) {
+    @DefaultValue @NotNull @Valid Snapshot snapshot,
+    @DefaultValue @NotNull @Valid RouteTimeSettings time) {
 
   /** The lowest inventory grade UEX reports, an empty terminal. */
   private static final int LOWEST_GRADE = 1;

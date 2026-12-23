@@ -260,7 +260,7 @@ a row cost their loading only, no second overhead.
 
 **Acceptance**
 
-- [ ] A member's override replaces the default in their own routes only.
+- [x] A member's override replaces the default in their own routes only.
 
 #### REQ-TRADE-015 — Loading time follows the loading mode; the auto-load fee is shown, not deducted
 
@@ -515,7 +515,9 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 
 - A member's stop overheads and convoy surcharges per stop kind (REQ-TRADE-014, REQ-TRADE-038) are
   stored server-side in their own table with their own version counter. The engine uses them for
-  web requests, exchange requests and recomputations of that member's routes.
+  web requests, exchange requests and recomputations of that member's routes. A value is a whole
+  number of minutes from 0 to 120; a kind without one takes the default.
+  `GET`/`PUT /api/v1/trade-routes/stop-overheads` reads and replaces the caller's own.
 - The form's last values (ships, drives, reserves, filters, lists, objective) are kept per browser
   (REQ-UI-017).
 - A fresh form: profit per hour, up to 3 stops, no round trip, no start or end terminal; all
@@ -525,7 +527,7 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 
 **Acceptance**
 
-- [ ] A stale overhead version answers `409`; the defaults of a fresh form match the list.
+- [x] A stale overhead version answers `409`; the defaults of a fresh form match the list.
 
 ### Systems and jump connections
 

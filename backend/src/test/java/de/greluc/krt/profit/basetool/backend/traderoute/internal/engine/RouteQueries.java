@@ -19,17 +19,25 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlaceFilters;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.Nullable;
 
 /** Builds queries for the engine's tests. */
-final class RouteQueries {
+public final class RouteQueries {
+
+  /** Five minutes per stop and one more per further ship, whatever the place. */
+  public static final StopOverheads OVERHEADS = new StopOverheads(everywhere(5), everywhere(1));
 
   private RouteQueries() {}
 
@@ -57,6 +65,12 @@ final class RouteQueries {
         forced,
         excluded,
         RouteCommodityFilters.DEFAULT,
-        RouteOfferFilters.DEFAULT);
+        RouteOfferFilters.DEFAULT,
+        OVERHEADS);
+  }
+
+  private static Map<LocationKind, Integer> everywhere(int minutes) {
+    return Arrays.stream(LocationKind.values())
+        .collect(Collectors.toMap(Function.identity(), _ -> minutes));
   }
 }

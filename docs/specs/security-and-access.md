@@ -3861,6 +3861,11 @@ The member's stored choice of the active org unit (`member_active_org_unit.user_
 `ActiveOrgUnitChoiceUserReassignment`, position 70) stays with the source account: the surviving
 account keeps its own choice, because a choice is not a belonging that can be held twice.
 
+#### Amendment (REQ-TRADE-027)
+
+The member's stop overheads for trade routes (`trade_route_stop_overheads.user_id`,
+`StopOverheadsUserReassignment`, position 230) stay with the source account for the same reason.
+
 #### Amendment (ADR-0298)
 
 > **Status: shipped** (ADR-0298, ADR-0299, map #2800). The root row, the favourites, the hidden

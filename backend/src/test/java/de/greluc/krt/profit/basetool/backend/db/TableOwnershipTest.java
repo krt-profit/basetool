@@ -108,6 +108,7 @@ class TableOwnershipTest {
           "operation",
           "bank",
           "supply",
+          "traderoute",
           "purchasing",
           "exchange",
           "patchchange",

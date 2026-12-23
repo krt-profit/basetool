@@ -123,7 +123,8 @@ class UserReassignmentOrderTest {
               + "purchasing_deal_settlement.recorded_by,purchasing_setting.paused_by,"
               + "purchasing_unit_pause.paused_by|",
           "210:NavigationUserReassignment|navigation_preferences.user_id|",
-          "220:PatchChangeUserReassignment||patch_change_relocation.user_id");
+          "220:PatchChangeUserReassignment||patch_change_relocation.user_id",
+          "230:StopOverheadsUserReassignment||trade_route_stop_overheads.user_id");
 
   @Autowired private UserAccountMergeService mergeService;
 
@@ -149,7 +150,7 @@ class UserReassignmentOrderTest {
   void noColumnIsDeclaredTwice() {
     List<String> all = new ArrayList<>(mergeService.followedColumns());
     all.addAll(mergeService.staysWithTheAct());
-    assertThat(all).doesNotHaveDuplicates().hasSize(98);
+    assertThat(all).doesNotHaveDuplicates().hasSize(99);
   }
 
   private static List<String> describe(List<UserReassignmentParticipant> participants) {

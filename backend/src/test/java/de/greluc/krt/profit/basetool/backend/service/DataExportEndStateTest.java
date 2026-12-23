@@ -349,6 +349,12 @@ class DataExportEndStateTest {
         "INSERT INTO member_active_org_unit (user_id, org_unit_id) VALUES (?, NULL)",
         other.getId());
 
+    jdbc.update(
+        "INSERT INTO trade_route_stop_overheads (user_id, city_overhead_minutes) VALUES (?, 7)", s);
+    jdbc.update(
+        "INSERT INTO trade_route_stop_overheads (user_id, city_overhead_minutes) VALUES (?, 9)",
+        other.getId());
+
     Role role = new Role();
     role.setName("ZZZ Export Role");
     role.setCode("ZZZ_EXPORT_ROLE");

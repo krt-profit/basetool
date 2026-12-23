@@ -819,6 +819,8 @@ GET /api/v1/terms/admin | AdminTermsController#listAcceptanceStatus | pre=hasRol
 GET /api/v1/terms/admin/pending-count | AdminTermsController#getPendingCount | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 GET /api/v1/terms/document | TermsDocumentController#document | pre=permitAll() | url=GET /api/v1/terms/document -> permitAll
 GET /api/v1/terms/status | TermsController#getStatus | pre=isAuthenticated() | url=anyRequest -> authenticated
+GET /api/v1/trade-routes/stop-overheads | StopOverheadsController#readStopOverheads | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+PUT /api/v1/trade-routes/stop-overheads | StopOverheadsController#replaceStopOverheads | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/users | UserProfileController#getAllUsers | pre=hasAnyRole('ADMIN', 'KRT_MEMBER') | url=GET /api/v1/users -> hasAnyAuthority(ROLE_ADMIN,ROLE_KRT_MEMBER)
 GET /api/v1/users/admin/deletion-requests | AdminDeletionRequestController#pending | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 POST /api/v1/users/admin/deletion-requests/{id}/decline | AdminDeletionRequestController#decline | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)

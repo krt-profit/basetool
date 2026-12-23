@@ -52,6 +52,7 @@ public class RouteRequestResolver {
   private final RouteShipResolver ships;
   private final RouteReferenceResolver references;
   private final RouteReachability reachability;
+  private final MemberStopOverheadsService overheads;
   private final TradeRouteProperties properties;
 
   /**
@@ -86,7 +87,8 @@ public class RouteRequestResolver {
             known.forcedTerminalIds(),
             known.excludedTerminalIds(),
             known.commodities(),
-            known.offers());
+            known.offers(),
+            overheads.effective(memberId));
     TravelConditions conditions =
         FlyingShip.conditionsOf(
             flying, RouteReachability.avoidancesOf(known.avoided(), geometry.systemGraph()));
