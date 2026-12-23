@@ -39,13 +39,38 @@ pure Java, MIT-licensed and without dependencies. The owner wants searches of up
    99 % of the optimum on every instance, the optimum on at least 90 %); monotonicity in n up to 10.
    A benchmark on a live snapshot reports run times and does not gate CI.
 
+8. **An order is planned in full only while it may still reach the value it needs.** Two ceilings,
+   both upper bounds of that value, leave the others out:
+   - *Before the cargo is planned* (`ValueCeiling`). A value stands for a price λ per second: a route
+     has it exactly when its profit, less λ times its seconds, is at least a constant. Loading q SCU
+     takes at least the shortest job plus q times the least seconds per SCU; ships load side by side,
+     so the slowest takes at least the average; and moving q SCU needs at least q divided by the
+     largest hold as many ships, each beyond the first adding its surcharge. These terms are linear in
+     the cargo, so they become part of the prices, and the rest is constant. The budget says that at no
+     stop the purchases so far, less the sales so far, exceed the capital. Each such limit multiplied
+     by some factor of at least zero and added to the profit never lowers it for a plan that keeps the
+     limits. The factors add up from the last stop to the first to a premium p per stop, which turns
+     every price into price times (1 + p) and adds the first stop's p times the capital. What is left
+     is the hold without a budget, which the min-cost flow solves exactly. So for **any** falling
+     premiums the result is a bound; subgradient steps only look for a low one. The shortest job of a
+     stop counts because a stop nobody named must trade; a named one is exempt.
+   - *Once the cargo is planned, and after every cut* (`CargoCeiling`). The same λ prices the lots
+     aboard. What a landing costs once, its shortest job, and what a ship at a landing costs once,
+     its surcharge, are spread over the lots that need it. A part of the cargo that uses the landing
+     pays at most what the landing costs, one that does not pays nothing, so the lots that still pay
+     bound every part of the cargo.
+
 ## Consequences
 
 - One small dependency (ojAlgo) enters the catalog, the verification metadata and the licence gate;
   no native library enters the image.
 - Above 4 stops quality rests on the heuristic and the monotonicity gate, with no exact reference.
-- A 10-stop search costs about ten times a 5-stop search (an estimate); the job layer bounds it with
-  a deadline and its own slot ([ADR-0473](0473-route-computations-are-redis-held-jobs-with-a-shared-result-cache.md)).
+- Measured on a seeded market of 160 terminals and 90 commodities, one thread of a busy developer
+  machine, up to 10 stops: one ship 3 to 6 s without a cash limit, 7 to 30 s with one; ten ships 21
+  to 38 s for the most profit, 1 s for the fastest route, but 146 s for the most profit per hour and
+  402 s with limited cash. A convoy's long search per hour therefore ends at the deadline with the
+  best route so far; up to 6 stops it takes 23 s. The job layer bounds a search with the deadline and
+  its own slot ([ADR-0473](0473-route-computations-are-redis-held-jobs-with-a-shared-result-cache.md)).
 
 ## Alternatives considered
 

@@ -744,6 +744,7 @@ Stops, loading and cargo stay in `traderoute`.
 
 **Acceptance**
 
+- [x] A side of grade 0 is no offer though it has a price.
 - [x] A sale without reported demand is capped by the hold and marked.
 
 **Enforced by:** `CargoPlannerTest`, `RouteOffersTest`, `RoutePlanTest`
@@ -763,7 +764,6 @@ Stops, loading and cargo stay in `traderoute`.
 
 #### REQ-TRADE-037 — A search returns the best route and up to four alternatives
 
-- [x] A side of grade 0 is no offer though it has a price.
 - Up to 4 alternatives (`traderoute.search.alternatives`). An alternative differs from every
   better-ranked route in its set of stop terminals.
 - **Ties** on the rounded objective value: the other main measure (shorter duration under profit
@@ -896,12 +896,16 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   `traderoute.snapshot.check-interval` (1 minute) a replica brings its snapshot up to date and drops
   it once the switch is off. Equal data has equal versions on every replica, and a rebuild that finds
   nothing new keeps the version and announces none.
+- The version is a digest of the rows as stored and of the age and grade limits, never of the time: a
+  price that ages changes no version. Age, expiry and availability of a price are judged when a
+  request is computed, once for the whole computation.
 - Drive-dependent leg times are computed per request from the geometry; avoided connections and
   systems change the cross-system paths per request.
 
 **Acceptance**
 
 - [x] A job started before a rebuild finishes on its own data version.
+- [x] A price that turns stale or expired changes no version, and the next request judges it anew.
 - [x] With the switch off the geometry is kept and rebuilt, and no offer is held in memory.
 - [x] The geometry is rebuilt after each listed change commits, and a geometry already handed out
       keeps its data and its version.
@@ -914,16 +918,12 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 Each block is a route job on **current** data and returns one route with its last full cargo plan.
 A block names a **base** (the job id and route index of a readable route job of the same member and
 channel, or a flight) and sends only what changes; the job layer resolves the base and feeds the
-- The version is a digest of the rows as stored and of the age and grade limits, never of the time: a
-  price that ages changes no version. Age, expiry and availability of a price are judged when a
-  request is computed, once for the whole computation.
 engine.
 
 1. **Re-plan cargo** for a given stop order, with a diff against the base's plan naming what can no
    longer be sold as planned. A **keep mode** bounds each buy-sell path by the base's last full plan.
    Without a base it runs from a request and a stop sequence. Fast lane.
 2. **Optimise with pinned stops:** stops held at given positions; free positions and forced
-- [x] A price that turns stale or expired changes no version, and the next request judges it anew.
    terminals are searched up to the greater of n and the current stop count. Search lane; disabled
    above the search limit.
 3. **Candidates for a position:** the 10 best terminals for a stop inserted at position i,
@@ -3046,6 +3046,9 @@ jobs themselves
 - [ ] Switching off and on again keeps every stored route, report and flight.
 - [ ] With the switch off a starmap link with a route opens the map and its note, and measuring works.
 
+**Enforced by (the backend):** `TradeRouteGateTest`, which calls every endpoint of the module ·
+**Code:** `TradeRouteGate`, `AnswersWhileSwitchedOff`
+
 #### REQ-TRADE-169 — The data jobs run whatever the switch; the snapshot is built only while it is on
 
 - The hourly price job (REQ-TRADE-002, it also serves `/materials`), the daily orbit-distance job
@@ -3061,9 +3064,6 @@ jobs themselves
 
 - [x] With the switch off the price job still runs and stores prices, and no snapshot is built.
 - [x] Switching on builds a snapshot before the first route job runs.
-
-**Enforced by (the backend):** `TradeRouteGateTest`, which calls every endpoint of the module ·
-**Code:** `TradeRouteGate`, `AnswersWhileSwitchedOff`
 
 ### Audit
 
