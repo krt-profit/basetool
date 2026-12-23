@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.travel.internal.geometry;
 import de.greluc.krt.profit.basetool.backend.travel.api.PathSection;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelEstimate;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGap;
+import de.greluc.krt.profit.basetool.backend.travel.internal.time.JumpPace;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -38,44 +39,55 @@ final class SystemWays {
   private final OrbitDistances orbitDistances;
 
   /**
-   * Finds the shortest way.
+   * Finds the fastest way, or without a ship the shortest one.
    *
    * @param from where it starts
    * @param to where it leads, in the same star system
+   * @param paces the pace of each ship, or none
    * @param isOpenWaypoint tells which objects a jump may go over
-   * @return the way, or what is missing for one
+   * @return the ways no other one beats, or what is missing for one
    */
   @NotNull
   WaySearch between(
-      @NotNull LegEnd from, @NotNull LegEnd to, @NotNull Predicate<UUID> isOpenWaypoint) {
+      @NotNull LegEnd from,
+      @NotNull LegEnd to,
+      @NotNull List<JumpPace> paces,
+      @NotNull Predicate<UUID> isOpenWaypoint) {
     if (from.point().equals(to.point())) {
-      return LegPath.at(from.point());
+      return WaySearch.Found.of(LegPath.at(from.point()));
     }
     if (from.position() == null || to.position() == null || from.starSystemId() == null) {
       Double metres = orbitDistances.metresBetween(from.orbitId(), to.orbitId());
       return metres == null
           ? new WaySearch.Blocked(TravelGap.NO_DISTANCE)
-          : LegPath.direct(
-              from, to, new PathSection.Jump(metres), Set.of(TravelEstimate.ORBIT_DISTANCE));
+          : WaySearch.Found.of(
+              LegPath.direct(
+                  from, to, new PathSection.Jump(metres), Set.of(TravelEstimate.ORBIT_DISTANCE)));
     }
     if (from.ground() != null && from.ground().equals(to.ground())) {
-      return LegPath.direct(
-          from,
-          to,
-          new PathSection.Arc(from.ground().arcMetres(from.position(), to.position())),
-          Set.of(TravelEstimate.SURFACE_ARC));
+      return WaySearch.Found.of(
+          LegPath.direct(
+              from,
+              to,
+              new PathSection.Arc(from.ground().arcMetres(from.position(), to.position())),
+              Set.of(TravelEstimate.SURFACE_ARC)));
     }
-    List<Waypoint> over =
+    List<List<Waypoint>> ways =
         JumpRoute.between(
             spaceOf(from.starSystemId()),
             isOpenWaypoint,
             from.position(),
             from.ground(),
             to.position(),
-            to.ground());
-    return over == null
+            to.ground(),
+            paces);
+    return ways.isEmpty()
         ? new WaySearch.Blocked(TravelGap.NO_PATH)
-        : LegPath.over(from.point(), from.position(), over, to.point(), to.position());
+        : new WaySearch.Found(
+            ways.stream()
+                .map(over ->
+                    LegPath.over(from.point(), from.position(), over, to.point(), to.position()))
+                .toList());
   }
 
   /**

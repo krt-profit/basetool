@@ -40,8 +40,7 @@ import org.jetbrains.annotations.NotNull;
 record LegPath(
     @NotNull List<PathPoint> points,
     @NotNull List<PathSection> sections,
-    @NotNull Set<TravelEstimate> estimates)
-    implements WaySearch {
+    @NotNull Set<TravelEstimate> estimates) {
 
   /**
    * Builds the way of a single section.

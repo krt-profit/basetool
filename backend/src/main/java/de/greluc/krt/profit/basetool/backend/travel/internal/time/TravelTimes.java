@@ -41,23 +41,31 @@ public record TravelTimes(double alignmentSeconds, double crossingSeconds) {
    * @return the time in seconds
    */
   public double seconds(@NotNull List<PathSection> sections, @NotNull QuantumDrive drive) {
-    QuantumTravelModel model = new QuantumTravelModel(drive);
+    JumpPace pace = paceOf(drive);
     double seconds = 0;
     boolean first = true;
     for (PathSection section : sections) {
       if (section instanceof PathSection.Crossing) {
         seconds += crossingSeconds;
       } else {
-        seconds += overhead(drive, first) + model.seconds(section.metres());
-        first = false;
+        seconds += pace.furtherJumpSeconds(section.metres());
+        if (first) {
+          seconds += pace.firstJumpSurcharge();
+          first = false;
+        }
       }
     }
     return seconds;
   }
 
-  private double overhead(@NotNull QuantumDrive drive, boolean first) {
-    double drivePreparation =
-        first ? drive.spoolUpSeconds() : Math.max(drive.cooldownSeconds(), drive.spoolUpSeconds());
-    return drivePreparation + alignmentSeconds;
+  /**
+   * Prepares how long a drive needs for a jump.
+   *
+   * @param drive the drive
+   * @return its pace, overheads included
+   */
+  @NotNull
+  public JumpPace paceOf(@NotNull QuantumDrive drive) {
+    return new JumpPace(drive, alignmentSeconds);
   }
 }

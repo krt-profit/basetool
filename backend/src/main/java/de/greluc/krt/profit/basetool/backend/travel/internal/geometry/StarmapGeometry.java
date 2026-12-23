@@ -146,14 +146,7 @@ public final class StarmapGeometry implements TravelGeometry {
     return switch (wayBetween(start, end, conditions.drives(), closures)) {
       case WaySearch.Blocked(TravelGap gap) ->
           new TravelLeg.Unknown(start.point(), end.point(), gap);
-      case LegPath path ->
-          new TravelLeg.Known(
-              path.points(),
-              path.sections(),
-              straightMetres(start, end),
-              slowestSeconds(path, conditions.drives()),
-              path.estimates(),
-              detourOf(path, start, end, conditions.drives(), closures));
+      case WaySearch.Found found -> known(found.best(), start, end, conditions.drives(), closures);
     };
   }
 
@@ -191,6 +184,22 @@ public final class StarmapGeometry implements TravelGeometry {
   }
 
   @NotNull
+  private TravelLeg known(
+      @NotNull LegPath path,
+      @NotNull LegEnd from,
+      @NotNull LegEnd to,
+      @NotNull List<QuantumDrive> drives,
+      @NotNull Closures closures) {
+    return new TravelLeg.Known(
+        path.points(),
+        path.sections(),
+        straightMetres(from, to),
+        slowestSeconds(path, drives),
+        path.estimates(),
+        detourOf(path, from, to, drives, closures));
+  }
+
+  @NotNull
   private WaySearch wayBetween(
       @NotNull LegEnd from,
       @NotNull LegEnd to,
@@ -198,7 +207,8 @@ public final class StarmapGeometry implements TravelGeometry {
       @NotNull Closures closures) {
     return areInDifferentSystems(from, to)
         ? new TunnelRoute(systemGraph, ends, ways, times, drives, closures).between(from, to)
-        : ways.between(from, to, closures::isOpenWaypoint);
+        : ways.between(
+            from, to, drives.stream().map(times::paceOf).toList(), closures::isOpenWaypoint);
   }
 
   /** Whether tunnels lead from the one end's system to the other's, as far as both are known. */
@@ -218,9 +228,10 @@ public final class StarmapGeometry implements TravelGeometry {
       @NotNull Closures closures) {
     if (closures.isEmpty()
         || !areInDifferentSystems(from, to)
-        || !(wayBetween(from, to, drives, Closures.none()) instanceof LegPath free)) {
+        || !(wayBetween(from, to, drives, Closures.none()) instanceof WaySearch.Found found)) {
       return null;
     }
+    LegPath free = found.best();
     List<ClosedTunnel> closed = new ArrayList<>();
     for (PathSection section : free.sections()) {
       if (section instanceof PathSection.Crossing(JumpConnection connection)) {

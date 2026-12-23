@@ -20,20 +20,26 @@
 package de.greluc.krt.profit.basetool.backend.travel.internal.geometry;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
+import de.greluc.krt.profit.basetool.backend.travel.internal.time.JumpPace;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
+import java.util.PriorityQueue;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * Searches the shortest way of jumps between two places of one star system whose lines cross no
- * obstruction sphere (REQ-TRADE-012): A* over the waypoints, the straight line to the destination
- * as the estimate. Of two equally long ways the one with fewer jumps is taken.
+ * Searches the ways of jumps between two places of one star system whose lines cross no obstruction
+ * sphere (REQ-TRADE-012): A* over the waypoints, one unobstructed jump to the destination as the
+ * estimate. That estimate is never too high, because a jump over a distance takes less time than
+ * several jumps over it.
  *
- * <p>A sphere one of the ends lies in, and the body an end stands on, obstruct none of the jumps:
+ * <p>Different ships may be fastest on different ways, so every way no other one beats is kept. A
+ * sphere one of the ends lies in, and the body an end stands on, obstruct none of the jumps:
  * leaving and reaching it belongs to the stop.
  */
 final class JumpRoute {
@@ -43,38 +49,34 @@ final class JumpRoute {
 
   private final List<Sphere> obstacles;
   private final List<Waypoint> waypoints;
+  private final List<JumpPace> paces;
   private final List<StarmapPosition> places;
   private final int destination;
 
-  /** The shortest known way to each place in metres. */
-  private final double[] metres;
+  private final PriorityQueue<Partial> open = new PriorityQueue<>(Partial.BEST_FIRST);
 
-  private final int[] jumps;
-  private final int[] previous;
-  private final boolean[] settled;
+  /** The ways to each place no other one beats. */
+  private final List<List<Partial>> unbeaten;
 
   private JumpRoute(
       @NotNull List<Sphere> obstacles,
       @NotNull List<Waypoint> waypoints,
       @NotNull StarmapPosition from,
-      @NotNull StarmapPosition to) {
+      @NotNull StarmapPosition to,
+      @NotNull List<JumpPace> paces) {
     this.obstacles = obstacles;
     this.waypoints = waypoints;
-    this.places = new ArrayList<>();
-    places.add(from);
-    waypoints.forEach(waypoint -> places.add(waypoint.position()));
-    places.add(to);
+    this.paces = paces;
+    this.places =
+        Stream.of(Stream.of(from), waypoints.stream().map(Waypoint::position), Stream.of(to))
+            .flatMap(part -> part)
+            .toList();
     this.destination = places.size() - 1;
-    this.metres = new double[places.size()];
-    this.jumps = new int[places.size()];
-    this.previous = new int[places.size()];
-    this.settled = new boolean[places.size()];
-    Arrays.fill(metres, Double.POSITIVE_INFINITY);
-    metres[START] = 0;
+    this.unbeaten = Stream.<List<Partial>>generate(ArrayList::new).limit(places.size()).toList();
   }
 
   /**
-   * Finds the waypoints a leg goes over.
+   * Finds the ways of a leg, each as the waypoints it goes over in flying order.
    *
    * @param space the star system
    * @param isOpen tells which waypoints may be used
@@ -82,89 +84,93 @@ final class JumpRoute {
    * @param fromGround the body the start stands on, or {@code null}
    * @param to where it leads
    * @param toGround the body the destination stands on, or {@code null}
-   * @return the waypoints in flying order, none for a straight jump, or {@code null} when no way
-   *     past the obstructions exists
+   * @param paces the pace of each ship, or none for the shortest way
+   * @return the ways no other one beats, the one the slowest ship flies fastest first; empty when
+   *     none leads past the obstructions
    */
-  @Nullable
-  static List<Waypoint> between(
+  @NotNull
+  @Unmodifiable
+  static List<List<Waypoint>> between(
       @NotNull SystemSpace space,
       @NotNull Predicate<UUID> isOpen,
       @NotNull StarmapPosition from,
       @Nullable Body fromGround,
       @NotNull StarmapPosition to,
-      @Nullable Body toGround) {
+      @Nullable Body toGround,
+      @NotNull List<JumpPace> paces) {
     List<Sphere> obstacles =
         space.obstacles().stream()
             .filter(sphere -> !sphere.contains(from) && !sphere.contains(to))
             .filter(sphere -> !isGround(sphere, fromGround) && !isGround(sphere, toGround))
             .toList();
     if (isFree(obstacles, from, to)) {
-      return List.of();
+      return List.of(List.of());
     }
     List<Waypoint> open =
         space.waypoints().stream().filter(waypoint -> isOpen.test(waypoint.objectId())).toList();
-    return new JumpRoute(obstacles, open, from, to).search();
-  }
-
-  @Nullable
-  private List<Waypoint> search() {
-    for (int place = nearest(); place >= 0; place = nearest()) {
-      if (place == destination) {
-        return wayTo(place);
-      }
-      settled[place] = true;
-      jumpFrom(place);
-    }
-    return null;
-  }
-
-  /**
-   * Picks the reached place the shortest way to the destination may lead over.
-   *
-   * @return its index, or {@code -1} when no reached place is left
-   */
-  private int nearest() {
-    int best = -1;
-    double bestMetres = Double.POSITIVE_INFINITY;
-    for (int place = 0; place < places.size(); place++) {
-      if (settled[place] || Double.isInfinite(metres[place])) {
-        continue;
-      }
-      double whole = metres[place] + places.get(place).distanceTo(places.get(destination));
-      if (best < 0 || isBetter(whole, jumps[place], bestMetres, jumps[best])) {
-        best = place;
-        bestMetres = whole;
-      }
-    }
-    return best;
-  }
-
-  private void jumpFrom(int place) {
-    for (int next = 0; next < places.size(); next++) {
-      if (settled[next]) {
-        continue;
-      }
-      double whole = metres[place] + places.get(place).distanceTo(places.get(next));
-      if (isBetter(whole, jumps[place] + 1, metres[next], jumps[next])
-          && isFree(obstacles, places.get(place), places.get(next))) {
-        metres[next] = whole;
-        jumps[next] = jumps[place] + 1;
-        previous[next] = place;
-      }
-    }
+    return new JumpRoute(obstacles, open, from, to, paces).search();
   }
 
   @NotNull
-  private List<Waypoint> wayTo(int place) {
-    List<Waypoint> way = new ArrayList<>();
-    for (int step = previous[place]; step != START; step = previous[step]) {
-      way.addFirst(waypoints.get(step - 1));
+  @Unmodifiable
+  private List<List<Waypoint>> search() {
+    List<List<Waypoint>> ways = new ArrayList<>();
+    JumpCost start = JumpCost.ofStart(paces);
+    jumpFrom(new Partial(START, start, start, null));
+    for (Partial best = open.poll(); best != null; best = open.poll()) {
+      if (!unbeaten.get(best.place()).contains(best)) {
+        continue;
+      }
+      if (best.place() == destination) {
+        ways.add(wayOf(best));
+      } else {
+        jumpFrom(best);
+      }
     }
-    return way;
+    return List.copyOf(ways);
   }
 
-  private static boolean isBetter(double metres, int jumps, double otherMetres, int otherJumps) {
-    return metres < otherMetres || (metres == otherMetres && jumps < otherJumps);
+  private void jumpFrom(@NotNull Partial partial) {
+    StarmapPosition here = places.get(partial.place());
+    for (int next = START + 1; next < places.size(); next++) {
+      StarmapPosition there = places.get(next);
+      if (next == partial.place()) {
+        continue;
+      }
+      JumpCost cost = partial.cost().afterJump(here.distanceTo(there), paces);
+      JumpCost least =
+          next == destination
+              ? cost
+              : cost.afterJump(there.distanceTo(places.get(destination)), paces);
+      if (!isBeaten(next, cost)
+          && !isBeaten(destination, least)
+          && isFree(obstacles, here, there)) {
+        follow(new Partial(next, cost, least, partial));
+      }
+    }
+  }
+
+  private void follow(@NotNull Partial partial) {
+    List<Partial> others = unbeaten.get(partial.place());
+    others.removeIf(other -> partial.cost().isNowhereWorseThan(other.cost()));
+    others.add(partial);
+    open.add(partial);
+  }
+
+  private boolean isBeaten(int place, @NotNull JumpCost cost) {
+    return unbeaten.get(place).stream().anyMatch(other -> other.cost().isNowhereWorseThan(cost));
+  }
+
+  @NotNull
+  @Unmodifiable
+  private List<Waypoint> wayOf(@NotNull Partial arrived) {
+    List<Waypoint> way = new ArrayList<>();
+    for (Partial step = arrived.previous();
+        step != null && step.place() != START;
+        step = step.previous()) {
+      way.addFirst(waypoints.get(step.place() - 1));
+    }
+    return List.copyOf(way);
   }
 
   private static boolean isFree(
@@ -174,5 +180,20 @@ final class JumpRoute {
 
   private static boolean isGround(@NotNull Sphere sphere, @Nullable Body ground) {
     return ground != null && ground.objectId().equals(sphere.objectId());
+  }
+
+  /**
+   * A way from the start to a place.
+   *
+   * @param place the index of the place
+   * @param cost what it costs
+   * @param least the least it costs once continued to the destination
+   * @param previous the way up to the last jump, or {@code null} at the start
+   */
+  private record Partial(
+      int place, @NotNull JumpCost cost, @NotNull JumpCost least, @Nullable Partial previous) {
+
+    static final Comparator<Partial> BEST_FIRST =
+        Comparator.comparing(Partial::least, JumpCost.CHEAPEST_FIRST);
   }
 }

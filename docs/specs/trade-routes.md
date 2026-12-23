@@ -207,9 +207,14 @@ shown as an estimate ("≈") with its breakdown.
 
 #### REQ-TRADE-012 — A jump line avoids obstruction spheres over quantum-travel waypoints
 
-- A jump line must not cross a body's obstruction sphere; otherwise the leg takes the shortest path
-  over quantum-travel waypoints (`validQuantumTravelDestination`), each extra jump with its own
-  acceleration, deceleration and overhead.
+- A jump line must not cross a body's obstruction sphere; otherwise the leg goes over quantum-travel
+  waypoints (`validQuantumTravelDestination`), each extra jump with its own acceleration,
+  deceleration and overhead.
+- **With known drives the leg takes the path of the least travel time**, overheads included, so the
+  path depends on the drives; in a convoy the time of its slowest ship counts. Of equally fast
+  paths the shorter one is taken, of equally long ones the one with fewer jumps. **Without a ship,
+  or with one whose drive is unknown,** the path of the least distance is taken, then the one with
+  fewer jumps. Between systems REQ-TRADE-029 decides the same way.
 - The radii (`obstructionRadius`, `arrivalRadius`, `adoptionRadius` of
   `definitions.starmapObjects.rows[].quantumTravelData`) are metres, compared directly with the
   system-frame distances. A radius counts only when present and finite; an explicit zero is kept;
@@ -218,15 +223,18 @@ shown as an estimate ("≈") with its breakdown.
   waypoint.
 - A surface stop's own body does not obstruct its legs, nor does a sphere that holds an end of the
   leg; ascent and descent belong to the stop overhead. Orbital (spline) jumps are not modelled.
-- A waypoint is a visible object with a position outside every obstruction sphere. The shortest path
-  is the one with the least distance, whatever the drive; of two equal ones the one with fewer jumps.
-  A leg no waypoint leads past the bodies in its way is unknown.
+- A waypoint is a visible object with a position outside every obstruction sphere. A leg no waypoint
+  leads past the bodies in its way is unknown.
 
 **Acceptance**
 
 - [x] A leg through a planet takes a waypoint; a leg past a body without a radius goes straight.
+- [x] From Security Post Awala to the comm array `Stanton2_comm001` (4.10.0) a Beacon drive takes
+  the one waypoint of 173.4 Mm and 47.7 s, not the two of 171.0 Mm and 72.3 s; without a ship the
+  leg is the one of 171.0 Mm.
 
-**Enforced by:** `DetourTest`, `SphereTest`, `StoredTravelCatalogueIntegrationTest`
+**Enforced by:** `FastestWayTest`, `JumpCostTest`, `DetourTest`, `SphereTest`,
+`StoredTravelCatalogueIntegrationTest`
 
 #### REQ-TRADE-013 — A jump-tunnel crossing costs one global constant
 
@@ -804,12 +812,12 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   (15 minutes) at the latest. Its version is a digest of the data, so equal data has equal versions on
   every replica, and a rebuild that finds nothing new keeps the geometry.
 - While the switch is on, each replica builds a snapshot per **data version**: offers by terminal and
-  commodity, terminal attributes, the leg geometry per terminal pair (distances, jump segments,
-  obstruction detours) taken from `travel`, and the rating aggregates. It is rebuilt after a price
+  commodity, terminal attributes, the ends of the legs taken from `travel`, and the rating
+  aggregates. It is rebuilt after a price
   sync, a new geometry, the hourly rating aggregation or an admin change to terminals. A computation
   sees one consistent data version, geometry included.
-- Drive-dependent leg times are computed per request from the geometry; avoided connections and
-  systems change the cross-system paths per request.
+- The path of a leg depends on the drives and the avoidances, so legs are computed per request from
+  the geometry. A leg may be kept only together with its drives, avoidances and ship size.
 
 **Acceptance**
 

@@ -32,13 +32,9 @@ import de.greluc.krt.profit.basetool.backend.travel.api.TravelGap;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelLeg;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelPlace;
 import de.greluc.krt.profit.basetool.backend.travel.internal.time.TravelTimes;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.Random;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.RepeatedTest;
-import org.junit.jupiter.api.RepetitionInfo;
 import org.junit.jupiter.api.Test;
 
 /** How a leg passes the bodies in its way (REQ-TRADE-012, REQ-TRADE-187). */
@@ -130,61 +126,6 @@ class DetourTest {
         new TravelFactsBuilder().planet("planet", 0, 10.0).station("a", -5, 0).station("b", 100, 0);
 
     assertThat(known(map).path()).containsExactly(point("a"), point("b"));
-  }
-
-  @RepeatedTest(40)
-  @DisplayName("on a random map the way is as short as the best of all ways")
-  void theWayIsTheShortestOfAll(RepetitionInfo repetition) {
-    Random random = new Random(repetition.getCurrentRepetition());
-    TravelFactsBuilder map = ends(new TravelFactsBuilder());
-    List<StarmapPosition> places = new ArrayList<>();
-    places.add(new StarmapPosition(-100, 0, 0));
-    places.add(new StarmapPosition(100, 0, 0));
-    for (int i = 0; i < 12; i++) {
-      StarmapPosition place =
-          new StarmapPosition(random.nextInt(-90, 90), random.nextInt(-90, 90), 0);
-      places.add(place);
-      map.station("w" + i, place.x(), place.y());
-    }
-    List<Sphere> spheres = new ArrayList<>();
-    for (int i = 0; i < 5; i++) {
-      double x = random.nextInt(-60, 60);
-      double radius = random.nextInt(5, 35);
-      spheres.add(new Sphere(id("p" + i), new StarmapPosition(x, 0, 0), radius));
-      map.planet("p" + i, x, radius);
-    }
-
-    double shortest = shortestOfAll(places, spheres);
-
-    if (Double.isInfinite(shortest)) {
-      assertThat(leg(map, TravelConditions.WITHOUT_SHIP)).isInstanceOf(TravelLeg.Unknown.class);
-    } else {
-      assertThat(known(map).metres()).isCloseTo(shortest, within(1e-6));
-    }
-  }
-
-  /** Relaxes every pair of places over every third one; the ends are the first two. */
-  private static double shortestOfAll(List<StarmapPosition> places, List<Sphere> spheres) {
-    int count = places.size();
-    double[][] metres = new double[count][count];
-    for (int i = 0; i < count; i++) {
-      for (int j = 0; j < count; j++) {
-        StarmapPosition from = places.get(i);
-        StarmapPosition to = places.get(j);
-        metres[i][j] =
-            spheres.stream().anyMatch(sphere -> sphere.blocks(from, to))
-                ? Double.POSITIVE_INFINITY
-                : from.distanceTo(to);
-      }
-    }
-    for (int over = 0; over < count; over++) {
-      for (int i = 0; i < count; i++) {
-        for (int j = 0; j < count; j++) {
-          metres[i][j] = Math.min(metres[i][j], metres[i][over] + metres[over][j]);
-        }
-      }
-    }
-    return metres[0][1];
   }
 
   /** Adds the ends of the leg, 100 m to either side of the origin. */

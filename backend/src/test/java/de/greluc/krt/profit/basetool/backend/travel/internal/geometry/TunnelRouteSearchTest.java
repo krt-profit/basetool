@@ -26,6 +26,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
+import de.greluc.krt.profit.basetool.backend.travel.api.Avoidances;
+import de.greluc.krt.profit.basetool.backend.travel.api.Detour;
 import de.greluc.krt.profit.basetool.backend.travel.api.PathSection;
 import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
@@ -33,11 +35,15 @@ import de.greluc.krt.profit.basetool.backend.travel.api.TravelLeg;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelPlace;
 import de.greluc.krt.profit.basetool.backend.travel.internal.time.TravelTimes;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Random;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.RepetitionInfo;
@@ -61,16 +67,86 @@ class TunnelRouteSearchTest {
 
     if (all.isEmpty()) {
       assertThat(leg).isInstanceOf(TravelLeg.Unknown.class);
-      return;
+    } else {
+      assertThat(Objects.requireNonNull(((TravelLeg.Known) leg).seconds()))
+          .isCloseTo(fastest(all), within(1e-6));
     }
-    double fastest =
-        all.stream()
-            .mapToDouble(way ->
-                CONVOY.stream().mapToDouble(drive -> TIMES.seconds(way, drive)).max().orElseThrow())
-            .min()
-            .orElseThrow();
-    assertThat(Objects.requireNonNull(((TravelLeg.Known) leg).seconds()))
-        .isCloseTo(fastest, within(1e-6));
+  }
+
+  @RepeatedTest(60)
+  @DisplayName("without a ship the fewest tunnels win, then the shortest way")
+  void withoutAShipTheFewestTunnelsWin(RepetitionInfo repetition) {
+    RandomMap map = new RandomMap(new Random(repetition.getCurrentRepetition()));
+    TravelLeg leg = map.leg(TravelConditions.WITHOUT_SHIP);
+
+    Optional<List<PathSection>> best =
+        map.everyWay().stream()
+            .min(
+                Comparator.comparingLong(TunnelRouteSearchTest::crossings)
+                    .thenComparingDouble(TunnelRouteSearchTest::metres));
+
+    if (best.isEmpty()) {
+      assertThat(leg).isInstanceOf(TravelLeg.Unknown.class);
+    } else {
+      TravelLeg.Known known = (TravelLeg.Known) leg;
+      assertThat(crossings(known.sections())).isEqualTo(crossings(best.get()));
+      assertThat(known.metres()).isCloseTo(metres(best.get()), within(1e-3));
+      assertThat(known.seconds()).isNull();
+    }
+  }
+
+  @RepeatedTest(60)
+  @DisplayName(
+      "with closed tunnels the fastest open way is taken, and the detour says what it costs")
+  void closedTunnelsAreNeverTaken(RepetitionInfo repetition) {
+    Random random = new Random(repetition.getCurrentRepetition());
+    RandomMap map = new RandomMap(random);
+    Avoidances avoided = map.someAvoidances(random);
+    List<List<PathSection>> all = map.everyWay();
+    List<List<PathSection>> open = all.stream().filter(way -> isOpen(way, avoided)).toList();
+    TravelLeg leg = map.leg(TravelConditions.with(CONVOY).withAvoided(avoided));
+
+    if (all.isEmpty()) {
+      assertThat(leg).isInstanceOf(TravelLeg.Unknown.class);
+    } else if (open.isEmpty()) {
+      assertThat(leg).isInstanceOf(TravelLeg.Unreachable.class);
+    } else {
+      TravelLeg.Known known = (TravelLeg.Known) leg;
+      double extraSeconds = known.detour() == null ? 0 : extraSeconds(known.detour());
+      assertThat(Objects.requireNonNull(known.seconds())).isCloseTo(fastest(open), within(1e-6));
+      assertThat(isOpen(known.sections(), avoided)).isTrue();
+      assertThat(extraSeconds).isCloseTo(fastest(open) - fastest(all), within(1e-6));
+    }
+  }
+
+  private static double extraSeconds(Detour detour) {
+    return Objects.requireNonNull(detour.extraSeconds());
+  }
+
+  private static double fastest(List<List<PathSection>> ways) {
+    return ways.stream()
+        .mapToDouble(way ->
+            CONVOY.stream().mapToDouble(drive -> TIMES.seconds(way, drive)).max().orElseThrow())
+        .min()
+        .orElseThrow();
+  }
+
+  private static double metres(List<PathSection> way) {
+    return way.stream().mapToDouble(PathSection::metres).sum();
+  }
+
+  private static long crossings(List<PathSection> way) {
+    return way.stream().filter(PathSection.Crossing.class::isInstance).count();
+  }
+
+  private static boolean isOpen(List<PathSection> way, Avoidances avoided) {
+    return way.stream()
+        .filter(PathSection.Crossing.class::isInstance)
+        .map(section -> ((PathSection.Crossing) section).connection())
+        .noneMatch(connection ->
+            avoided.connections().contains(connection)
+                || avoided.starSystemIds().contains(connection.first().starSystemId())
+                || avoided.starSystemIds().contains(connection.second().starSystemId()));
   }
 
   /** Systems on lines of their own with random tunnels between them. */
@@ -113,6 +189,16 @@ class TunnelRouteSearchTest {
               new TravelPlace.MapObject(id("start")),
               new TravelPlace.MapObject(id("end")),
               conditions);
+    }
+
+    /** Avoids about every third tunnel and one of the systems between the ends. */
+    Avoidances someAvoidances(Random random) {
+      return new Avoidances(
+          tunnels.stream()
+              .filter(_ -> random.nextInt(3) == 0)
+              .map(tunnel -> connection(name(tunnel.getFirst()), name(tunnel.getLast())))
+              .collect(Collectors.toSet()),
+          Set.of(id(name(random.nextInt(1, SYSTEMS - 1)))));
     }
 
     List<List<PathSection>> everyWay() {

@@ -172,14 +172,20 @@ public final class TravelFactsBuilder {
    * @return this builder
    */
   public TravelFactsBuilder planet(String name, double x, @Nullable Double obstructionRadius) {
-    return placed(
-        name,
-        null,
-        TravelObjectKind.PLANET,
-        new StarmapPosition(x, 0, 0),
-        obstructionRadius,
-        null,
-        false);
+    return planet(name, new StarmapPosition(x, 0, 0), obstructionRadius);
+  }
+
+  /**
+   * Adds a planet with an obstruction sphere anywhere in space.
+   *
+   * @param name the planet's name
+   * @param centre its centre
+   * @param obstructionRadius the radius of its sphere in metres, or {@code null}
+   * @return this builder
+   */
+  public TravelFactsBuilder planet(
+      String name, StarmapPosition centre, @Nullable Double obstructionRadius) {
+    return placed(name, null, TravelObjectKind.PLANET, centre, obstructionRadius, null, false);
   }
 
   /**
@@ -191,8 +197,18 @@ public final class TravelFactsBuilder {
    * @return this builder
    */
   public TravelFactsBuilder station(String name, double x, double y) {
-    return placed(
-        name, null, TravelObjectKind.STATION, new StarmapPosition(x, y, 0), null, null, true);
+    return station(name, new StarmapPosition(x, y, 0));
+  }
+
+  /**
+   * Adds a station a jump may go over anywhere in space.
+   *
+   * @param name the station's name
+   * @param position its position
+   * @return this builder
+   */
+  public TravelFactsBuilder station(String name, StarmapPosition position) {
+    return placed(name, null, TravelObjectKind.STATION, position, null, null, true);
   }
 
   /**
