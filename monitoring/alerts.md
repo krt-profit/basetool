@@ -308,7 +308,7 @@ See the [incident response notes](incident-response.md) for additional diagnosti
 
 | Alert | Summary | Recovery |
 | --- | --- | --- |
-| [`BackupRetentionNotApplied`](prometheus/alerts/ops-automation.yml#L104) | Backup repository keeps more snapshots than its retention allows ({{ $value }}) | — |
+| [`BackupRetentionNotApplied`](prometheus/alerts/ops-automation.yml#L104) | Backup store still holds {{ $value }} month(s) past their retention | [Notes](incident-response.md#backupretentionnotapplied) |
 | [`BackupStaleOrMissing`](prometheus/alerts/ops-automation.yml#L46) | Backup stale &gt;26h or metric absent | [Notes](incident-response.md#backupstaleormissing) |
 | [`ContainerCleanupStaleOrMissing`](prometheus/alerts/ops-automation.yml#L113) | container-cleanup stale &gt;8d or metric absent | — |
 | [`DeployConfigBlocked`](prometheus/alerts/ops-automation.yml#L37) | Deploy stuck on a gated config change (&gt;6h) | [Notes](incident-response.md#deployconfigblocked) |

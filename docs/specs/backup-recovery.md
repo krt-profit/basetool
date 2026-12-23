@@ -1,5 +1,6 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-25.
-> **Owner area:** OPS · **Related ADRs:** [ADR-0056](../adr/0056-offsite-encrypted-backup-to-nextcloud.md)
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-23.
+> **Owner area:** OPS · **Related ADRs:** [ADR-0056](../adr/0056-offsite-encrypted-backup-to-nextcloud.md) ·
+> [ADR-0496](../adr/0496-backups-go-to-an-append-only-store-one-repository-per-month.md)
 
 # Backup & disaster recovery
 
@@ -16,9 +17,10 @@ off-site** backup of everything needed for a full restore, plus a recurring proo
 backups are actually recoverable. The implementation is `scripts/backup.sh` /
 `scripts/restore-drill.sh` driven by the `basetool-backup.{service,timer}` and
 `basetool-restore-drill.{service,timer}` systemd units; the operator runbook (the *how-to*) lives in
-[`docs/backup.md`](../backup.md). See [ADR-0056](../adr/0056-offsite-encrypted-backup-to-nextcloud.md)
-for the decision record (restic over rclone WebDAV to Nextcloud; why not a NAS vendor's share link
-or SMB-over-VPN).
+[`docs/backup.md`](../backup.md). The decision records are
+[ADR-0056](../adr/0056-offsite-encrypted-backup-to-nextcloud.md) (restic, what is captured, the online
+dump) and [ADR-0496](../adr/0496-backups-go-to-an-append-only-store-one-repository-per-month.md) (the
+append-only store, one repository per month).
 
 These requirements continue the `REQ-OPS-*` series begun in
 [`deployment-delivery.md`](deployment-delivery.md) (`REQ-OPS-001..007`).
@@ -30,25 +32,31 @@ These requirements continue the `REQ-OPS-*` series begun in
 A scheduled job captures the full-restore surface (REQ-OPS-010), encrypts it **client-side**,
 and stores it on an **off-site** target that is independent of the production host. Encryption
 is mandatory and non-negotiable: every backup contains host secrets (`basetool.env`, keystore) and
-PII (the Keycloak user database), so the storage target must never see plaintext. The default
-schedule is **daily at 04:15 host-local**, with **GFS retention** (keep 7 daily, 4 weekly, 6
-monthly) and a post-upload **integrity check**. Delivery is **outbound-only** (the host pushes;
+PII (the Keycloak user database), so the storage target must never see plaintext and never holds the
+repository password. The default schedule is **daily at 04:15 host-local**, with a post-upload
+**integrity check**; the retention is REQ-OPS-074. Delivery is **outbound-only** (the host pushes;
 nothing is pulled or exposed), consistent with the pull-only host posture of REQ-OPS-001.
+
+The target is **append-only for the host**: the host may add snapshots and must not be able to delete
+or change one, so whoever takes the host over cannot take the backups with it.
 
 **Acceptance**
 
 - [ ] `basetool-backup.timer` fires `backup.sh` daily at 04:15; `Persistent=true` catches up a missed run.
   That catch-up is the only run at boot — the timer does not pull the service in — and it waits for
   the service user's manager instead of failing (REQ-OPS-016, since 2026-09-25).
-- [ ] The repository is a restic repo (client-side encrypted, deduplicated); the storage target
-  (Nextcloud over rclone WebDAV) only ever receives encrypted blobs.
-- [ ] After each upload the job runs `restic forget --group-by host,tags --keep-daily 7
-  --keep-weekly 4 --keep-monthly 6 --prune` and `restic check`. The retention groups by host and
-  tag, because every run backs up from its own timestamped staging path and restic's default
-  grouping by path keeps every snapshot. `basetool_backup_snapshots` above
-  `basetool_backup_retention_limit` pages `BackupRetentionNotApplied` (`scripts/restic-repo.test.sh`).
-- [ ] The job initialises the repository only when restic reports that it does not exist (exit
-  code 10). A store that refuses (`403`), a wrong password or a lock is `FATAL` with restic's own
+- [ ] The repositories are restic repositories (client-side encrypted, deduplicated); the storage target
+  (an append-only `rest-server`, TLS 1.3 against a pinned certificate) only ever receives encrypted
+  blobs and answers every delete by the host with `403`, locks excepted.
+- [ ] Every UTC month has its own repository: `<RESTIC_REPOSITORY>-YYYY-MM` for the databases and the
+  host configuration, `<RESTIC_REPOSITORY>-metrics-YYYY-MM` for the weekly Prometheus snapshot
+  (`scripts/container-runtime.test.sh`, `scripts/backup-store-expire.test.sh`).
+- [ ] The job runs `restic check` after each upload and never `forget` or `prune`
+  (`scripts/container-runtime.test.sh`).
+- [ ] The metrics are uploaded after the databases. A failing metrics upload makes the unit `failed`
+  (`SystemdUnitFailed`) and does not unmark the databases as backed up.
+- [ ] The job initialises a repository only when restic reports that it does not exist (exit
+  code 10). A store that refuses (`401`, `403`), a wrong password or a lock is `FATAL` with restic's own
   error in the log, never an `init` over an existing repository; stale locks are cleared with
   `restic unlock` before the upload.
 - [ ] The job opens no listening socket and requires no inbound access to the host.
@@ -108,8 +116,8 @@ The backup set is exactly what a full restore needs, and exclusions are delibera
 accidental. **Captured:** `pg_dump -Fc` of `krt_basetool`; `pg_dump -Fc` of `keycloak` (the live
 source of truth — **not** the sanitized `realm-export.json`) **without the rows** of
 `event_entity`, `admin_event_entity`, `offline_user_session` and `offline_client_session`
-(`--exclude-table-data`): the event store expires after 30 days and must not live six months in the
-GFS set, and a restore that drops the sessions only makes members and connected apps sign in again
+(`--exclude-table-data`): the event store expires after 30 days and must not live for months in the
+backups, and a restore that drops the sessions only makes members and connected apps sign in again
 (privacy policy, section 17); the **edge's TLS material and ACME
 account state** (the `edge-certs`, `edge-acme-state` and `edge-acme-webroot` volumes); and the host
 secrets/config needed to stand the stack up (`basetool.env`, `keystore.p12`, `realm-export.json`,
@@ -118,7 +126,7 @@ ADR-0388); and the monitoring plane (ADR-0072) — the
 Grafana SQLite database, the rendered monitoring secrets/certs, the Alertmanager state, and a weekly
 Prometheus TSDB snapshot. **Excluded by design:** the Redis data of both instances — `appendonlydir` and
 `dump.rdb`: the sessions transparently re-login, and the shared instance's exchange and ingest
-state is rewritten from Postgres or expires within the hour — logs, and the Loki log store (its GFS retention would
+state is rewritten from Postgres or expires within the hour — logs, and the Loki log store (the backups' retention would
 silently extend the approved 31-day IP retention, ADR-0072); Tempo traces and exporter data are
 regenerable.
 
@@ -193,6 +201,8 @@ content, so nothing it logs can carry a key — and reports each through
 **Acceptance**
 
 - [ ] `basetool-restore-drill.timer` runs `restore-drill.sh` weekly.
+- [ ] The drill reads this month's repository, and the month before only while this month has none yet
+  (`scripts/container-runtime.test.sh`).
 - [ ] The drill restores into an ephemeral container and tears it down; it never writes to a
   production database, volume, or the live stack.
 - [ ] An empty/garbage restore (no `flyway_schema_history` rows, or table counts below the floor)
@@ -213,25 +223,54 @@ missing and partially restored data with an otherwise plausible schema.
 
 ### REQ-OPS-012 — Backup credentials are host-only secrets
 
-The restic repository password and the rclone/Nextcloud **app password** are host-only secrets in
-`/etc/basetool/deploy/backup.env` (and the rclone config), readable only by the backup user. They are **never**
-committed to git and **never** carried in the `basetool-config` OCI bundle — the same prohibition
-REQ-OPS-005 places on `basetool.env`/keystore. The Nextcloud target is accessed via a **dedicated,
-non-admin account + revocable app password** (not the human account password, not a public share
-link), so a host compromise is contained by revoking one token.
+The restic repository password and the store's login are host-only secrets in
+`/etc/basetool/deploy/backup.env`, readable only by the backup user. They are **never** committed to git
+and **never** carried in the `basetool-config` OCI bundle — the same prohibition REQ-OPS-005 places on
+`basetool.env`/keystore. The repository password is **never** on the store or in a copy of it
+(REQ-OPS-008). The login is a user of its own at the store that reaches only its own path, so a host
+compromise is contained by replacing that one login.
 
 **Acceptance**
 
-- [ ] `/etc/basetool/deploy/backup.env` and the rclone config are mode `0600`/owner-restricted and outside the repo.
-- [ ] No backup credential, restic password, or Nextcloud app password appears in git history or the
-  config bundle.
-- [ ] The runbook provisions a dedicated Nextcloud account with an app password and quota, not a
-  public/anonymous share link.
+- [ ] `/etc/basetool/deploy/backup.env` is mode `0600`/owner-restricted and outside the repo.
+- [ ] No store login and no restic password appears in git history or the config bundle.
+- [ ] The login reaches the logs in no form: it is passed as `RESTIC_REST_USERNAME` /
+  `RESTIC_REST_PASSWORD` and never as part of `RESTIC_REPOSITORY`, which the scripts log.
+- [ ] The runbook gives the store a user of its own for the host, not a shared or anonymous access.
 - [ ] Every manual restic call in the runbook reads `backup.env` inside the target process; no
   command line it gives carries a credential value, because `sudo` and auditd log command lines
   and both logs reach Loki (REQ-OBS-007 `host_credential_mask`).
 
-**Enforced by:** `/etc/basetool/deploy/backup.env` (host) · `scripts/backup.sh` (sources it, never logs it) · **Runbook:** [`docs/backup.md`](../backup.md) → *Set up the Nextcloud target*
+**Enforced by:** `/etc/basetool/deploy/backup.env` (host) · `scripts/backup.sh` (sources it, never logs it) · **Runbook:** [`docs/backup.md`](../backup.md) → *Set up the backup store*
+
+### REQ-OPS-074 — The store deletes expired months itself
+
+Backups hold personal data and must not outlive the retention the privacy policy states (section 17):
+**a deleted record is gone from every backup after about six months**. The deletion runs by itself, on
+the store, and needs neither the repository password nor any right of the host.
+
+- The databases and the host configuration of a month go **120 days** after the month's newest snapshot,
+  the metrics after **35 days**.
+- Copies of the store count towards the six months: at most four weekly copies are kept.
+- Nothing is deleted while backups are not arriving.
+
+**Acceptance**
+
+- [ ] `scripts/backup-store-expire.sh` runs daily on the store and deletes only
+  `<name>-YYYY-MM` and `<name>-metrics-YYYY-MM` directories past their limit, and those set aside for
+  a new password as `…-old` (`scripts/backup-store-expire.test.sh`).
+- [ ] The age is the time the store wrote the newest snapshot file; a snapshot time claimed by the host
+  does not count.
+- [ ] Without a database snapshot from the last 48 hours the run deletes nothing and exits non-zero.
+- [ ] An interrupted delete leaves no half repository under a month's name and is finished by the next
+  run.
+- [ ] After each upload the host asks for the months that must be gone four days after their limit and
+  writes their number as `basetool_backup_overdue_repositories`; more than zero pages
+  `BackupRetentionNotApplied`. A store that gives no clear answer writes no number, never a zero
+  (`scripts/restic-repo.test.sh`).
+
+**Enforced by:** `scripts/backup-store-expire.sh` · `scripts/lib/backup-months.sh` ·
+`scripts/backup.sh` · **Runbook:** [`docs/backup.md`](../backup.md) → *Set up the backup store*
 
 ## Out of scope
 

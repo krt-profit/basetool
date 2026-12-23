@@ -2569,8 +2569,8 @@ def check_epel_branch(ctx: Context) -> str:
         )
     if not resolved:
         raise CheckFailed(
-            "no enabled EPEL repository -- node_exporter, the podman exporter, fail2ban, restic "
-            "and rclone come from EPEL and have no update source; run the role with --tags epel"
+            "no enabled EPEL repository -- node_exporter, the podman exporter, fail2ban and "
+            "restic come from EPEL and have no update source; run the role with --tags epel"
         )
 
     major, minor = int(host.group(1)), int(host.group(2))
