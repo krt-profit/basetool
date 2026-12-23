@@ -5168,7 +5168,8 @@ shows on its own. The import stores each kind in a table of its own, written by 
   mining flag, no limits or no container shape.
 - **Missile and torpedo.** The damage of one explosion in damage points, one column per damage type,
   and its radii in metres, from the `missile` configuration's `explosionParams`. The selection
-  `missileItems` lists every one. A damage payload other than `info` is unreadable.
+  `missileItems` lists every one. A damage payload other than `info` is unreadable. The reduced
+  catalogue of p4kx 0.5.6 holds no damage of the three bombs, so a bomb has no row.
 - **Generated power and coolant.** The first generation flow of each, the one the blueprint stat
   reads (REQ-P4K-030), with the unit it is stated in: power segments, or standard, hundredth or
   millionth resource units per second. Amounts of different units are never converted. An unknown
