@@ -147,7 +147,8 @@ class P4kItemValueGuardImportTest {
     List<GameItemFact> before = shieldFacts(shield);
     assertThat(before).isNotEmpty();
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kReducedRecords.remove(root, SHIELD_GENERATORS, OWNER, P4kTestCatalogues.SHIELD.toString());
+    P4kReducedRecords.row(root, SHIELD_GENERATORS, OWNER, P4kTestCatalogues.SHIELD.toString())
+        .put(OWNER, UUID.randomUUID().toString());
 
     assertHeld(root, "itemFacts", String.valueOf(before.size()));
 
