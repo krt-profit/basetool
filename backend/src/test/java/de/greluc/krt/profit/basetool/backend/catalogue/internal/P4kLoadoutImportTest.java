@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepositor
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortEditability;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortVisibility;
 import de.greluc.krt.profit.basetool.backend.support.StatementCounter;
@@ -418,6 +419,32 @@ class P4kLoadoutImportTest {
           assertThat(c.getNewValue()).isEqualTo("1");
         });
     assertThat(portRepository.count()).isZero();
+  }
+
+  @Test
+  void aPreviewReportsTheIssuesOfAShipTheApplyWouldCreate_asTheApplyDoes() {
+    List<P4kImportChange> preview =
+        runs.previewWithReport(P4kTestCatalogues.fixtureBytes()).changes();
+    UUID runId = runs.apply(P4kTestCatalogues.fixtureBytes(), true).runId();
+
+    assertThat(loadoutIssues(preview))
+        .containsExactly(tuple(P4kTestCatalogues.SPECIAL_SHIP, "unknown_class", "1"));
+    assertThat(loadoutIssues(P4kImportRuns.report(changeRepository, runId)))
+        .isEqualTo(loadoutIssues(preview));
+  }
+
+  /**
+   * Lists the ship loadouts a report says were not read in full.
+   *
+   * @param changes the report's rows
+   * @return the owner, the issues and the unresolved ports of each row
+   */
+  private static @NotNull List<Tuple> loadoutIssues(@NotNull List<P4kImportChange> changes) {
+    return changes.stream()
+        .filter(c -> c.getChangeType() == P4kChangeType.LOADOUT_ISSUES)
+        .filter(c -> c.getKind() == P4kKind.SHIP)
+        .map(c -> tuple(c.getGuid(), c.getOldValue(), c.getNewValue()))
+        .toList();
   }
 
   @Test

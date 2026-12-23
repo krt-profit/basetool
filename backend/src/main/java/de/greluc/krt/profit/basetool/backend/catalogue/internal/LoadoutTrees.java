@@ -118,6 +118,9 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
   /** The unknown closed-set values already reported, each once per owner. */
   private final Set<UnknownValue> unknownValues = new HashSet<>();
 
+  /** The owners whose loadout was checked for what kept it from being read in full. */
+  private final Set<String> checkedForIssues = new HashSet<>();
+
   /** The port types on neither list of REQ-LOADOUT-029, each with the ports that carry it. */
   private final Map<String, PortCount> unknownTypes = new TreeMap<>();
 
@@ -221,17 +224,13 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
    */
   final void accept(@NotNull P4kLoadoutDto loadout) {
     reportUnknown(listOf(loadout.ports()), loadout.entityGuid());
+    reportIssues(loadout);
     UUID ownerId = owners.id(loadout.entityGuid());
     if (ownerId == null || !stored.add(ownerId)) {
       return;
     }
-    P4kRecord owner = record(loadout.entityGuid());
     Tree tree = new Tree(ownerId);
     tree.add(listOf(loadout.ports()), null);
-    List<String> issues = listOf(loadout.issues());
-    if (!issues.isEmpty() || tree.unresolved > 0) {
-      context.getReport().loadoutIssues(kind, owner, issues, tree.unresolved);
-    }
     counted(tree.ports.size());
     if (context.isApply()) {
       rewriteIfChanged(ownerId, tree.ports);
@@ -246,6 +245,36 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
     writePending();
     report(P4kImportReport.PORT_FLAG_FIELD, unknownFlags);
     report(P4kImportReport.PORT_TYPE_FIELD, unknownTypes);
+  }
+
+  /**
+   * Reports a loadout that was not read in full, the first one of each owner.
+   *
+   * @param loadout the loadout
+   */
+  private void reportIssues(@NotNull P4kLoadoutDto loadout) {
+    if (!checkedForIssues.add(loadout.entityGuid())) {
+      return;
+    }
+    List<String> issues = listOf(loadout.issues());
+    int unresolved = unresolved(listOf(loadout.ports()));
+    if (!issues.isEmpty() || unresolved > 0) {
+      context.getReport().loadoutIssues(kind, record(loadout.entityGuid()), issues, unresolved);
+    }
+  }
+
+  /**
+   * Counts the ports whose attachment could not be resolved, nested ones included.
+   *
+   * @param ports the ports
+   * @return the unresolved ports
+   */
+  private static int unresolved(@NotNull List<P4kLoadoutPortDto> ports) {
+    int unresolved = 0;
+    for (P4kLoadoutPortDto port : ports) {
+      unresolved += (port.unresolved() == null ? 0 : 1) + unresolved(listOf(port.ports()));
+    }
+    return unresolved;
   }
 
   /**
@@ -485,9 +514,6 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
     /** The ports in insertion order: every parent before its children. */
     private final List<P> ports = new ArrayList<>();
 
-    /** The ports whose attachment could not be resolved. */
-    private int unresolved;
-
     /**
      * Starts the tree of one owner.
      *
@@ -522,9 +548,6 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
      */
     @NotNull
     private P port(@NotNull P4kLoadoutPortDto dto, @Nullable UUID parentId, int position) {
-      if (dto.unresolved() != null) {
-        unresolved++;
-      }
       P port = newPort(ownerId);
       port.setId(UUID.randomUUID());
       port.setParentId(parentId);
