@@ -47,6 +47,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -546,7 +547,7 @@ class P4kLoadoutImportTest {
     ((ObjectNode) titanPort(root, "hardpoint_scanner").get("mountFlags").get("value"))
         .putArray("unknownWords")
         .addObject()
-        .put("word", "left");
+        .put("word", "krt_flag");
 
     List<P4kImportChange> changes = runs.previewWithReport(P4kTestCatalogues.bytes(root)).changes();
 
@@ -556,20 +557,27 @@ class P4kLoadoutImportTest {
         .satisfies(c -> {
           assertThat(c.getChangeType()).isEqualTo(P4kChangeType.UNKNOWN_VALUE);
           assertThat(c.getGuid()).isEqualTo(P4kTestCatalogues.PLAYER_SHIP);
-          assertThat(c.getNewValue()).isEqualTo("left");
-          assertThat(c.getOldValue()).isEqualTo("2");
+          assertThat(c.getNewValue()).isEqualTo("krt_flag");
+          assertThat(c.getOldValue()).isEqualTo("1");
         });
   }
 
   @Test
-  void aPreviewReportsTheUnknownFlagsOfAShipTheApplyWouldCreate() {
-    List<P4kImportChange> changes =
-        runs.previewWithReport(P4kTestCatalogues.fixtureBytes()).changes();
+  void aPreviewReportsTheUnknownFlagsOfAShipTheApplyWouldCreate_butNoneTheGameIsKnownToUse() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    ArrayNode words =
+        ((ObjectNode) titanPort(root, "hardpoint_scanner").get("mountFlags").get("value"))
+            .putArray("unknownWords");
+    for (String word : List.of("left", "Hanging", "+Z", "\uFFFDuneditable")) {
+      words.addObject().put("word", word);
+    }
+
+    List<P4kImportChange> changes = runs.previewWithReport(P4kTestCatalogues.bytes(root)).changes();
 
     assertThat(changes)
         .filteredOn(c -> P4kImportReport.PORT_FLAG_FIELD.equals(c.getFieldName()))
         .extracting(P4kImportChange::getGuid, P4kImportChange::getNewValue)
-        .containsExactly(tuple(P4kTestCatalogues.PLAYER_SHIP, "left"));
+        .containsExactly(tuple(P4kTestCatalogues.PLAYER_SHIP, "\uFFFDuneditable"));
   }
 
   @Test

@@ -3753,9 +3753,12 @@ catalogue's GUID, kept for an entity without a row, a docked vehicle included), 
 `mount_editability` (`EDITABLE`, `UNEDITABLE`, `CONFLICTING` or `PRESENT_UNMARKED`) and
 `mount_swap_only`, from `mountFlags`, and `visibility` (`VISIBLE`, `INVISIBLE` or `UNSPECIFIED`); all
 are `null` when the export omits them, an item port's (REQ-P4K-101) the same. A word in
-`unknownWords` is never interpreted: each is one `UNKNOWN_VALUE` row per run and kind (field
-`mountFlags.unknownWords`, `new_value` the word, `old_value` the ports that carry it) on the first
-listed ship or item with such a port, whether the Basetool holds its row or not. An unknown `source`,
+`unknownWords` is never interpreted. Most are ordinary words of the game for a place, a side or a
+body slot, which `P4kPortFlagWords` lists; every other word is one `UNKNOWN_VALUE` row per run and
+kind (field `mountFlags.unknownWords`, `new_value` the word, `old_value` the ports that carry it) on
+the first listed ship or item with such a port, whether the Basetool holds its row or not. A damaged
+spelling of `editable` or `uneditable` is not listed, since it leaves open whether the port can be
+changed. An unknown `source`,
 `editability` or `visibility` reads as `null` and is one `UNKNOWN_VALUE` row (REQ-P4K-003) per listed ship
 or item and value, whether the Basetool holds its row or not, so a preview shows what the APPLY that
 creates the ship reports; a loadout that was not read in full is reported the same way. A negative
@@ -3776,7 +3779,8 @@ because it is most of the file. An item merge moves the default item of a port o
   the tree.
 - [x] A ship port and an item port store `mountFlags` and `visibility`; an export without them leaves
   both `null`.
-- [x] A flag p4kx does not interpret is one report row per run and kind with its ports; an unknown
+- [x] A flag neither p4kx nor the list of known words knows is one report row per run and kind with
+  its ports, and a known one is none; an unknown
   source, editability or visibility is stored as `null` and reported once per ship.
 - [x] A preview reports the unknown source, editability and visibility and the issues of a ship the
   APPLY would create, as the APPLY does.

@@ -238,8 +238,8 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
   }
 
   /**
-   * Writes the trees still queued and reports each flag p4kx does not interpret and each port type
-   * the loadouts do not know once.
+   * Writes the trees still queued and reports each unknown flag and each port type the loadouts do
+   * not know once.
    */
   final void finish() {
     writePending();
@@ -278,8 +278,9 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
   }
 
   /**
-   * Reports the closed-set values the import does not know, and counts the flags p4kx does not
-   * interpret and the types the loadouts neither offer nor leave out, nested ports included.
+   * Reports the closed-set values the import does not know, and counts the flags neither p4kx nor
+   * {@link P4kPortFlagWords} knows and the types the loadouts neither offer nor leave out, nested
+   * ports included.
    *
    * @param ports the ports
    * @param ownerGuid the GUID text of their owner
@@ -289,7 +290,9 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
       P4kMountFlags flags = port.mountFlags();
       if (flags != null) {
         reportUnknown(P4kPortEditability.class, EDITABILITY, flags.editability(), ownerGuid);
-        flags.unknownWords().forEach(word -> count(unknownFlags, word, ownerGuid));
+        flags.unknownWords().stream()
+            .filter(word -> !P4kPortFlagWords.isKnown(word))
+            .forEach(word -> count(unknownFlags, word, ownerGuid));
       }
       reportUnknown(P4kPortSource.class, SOURCE, port.source(), ownerGuid);
       reportUnknown(P4kPortVisibility.class, VISIBILITY, port.visibility().value(), ownerGuid);
