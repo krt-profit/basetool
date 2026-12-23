@@ -17,6 +17,27 @@
     .starmap-object-key {
         overflow-wrap: anywhere;
     }
+    .starmap-override {
+        display: inline-flex;
+        gap: var(--space-2);
+        align-items: center;
+        max-width: 100%;
+    }
+    /* The stacked row shows no column heads, and the shared data-label rule skips these two. */
+    @media (width <= 768px) {
+        .starmap-phone-label::before {
+            content: attr(data-label) ': ';
+            font-size: 0.85rem;
+            color: var(--color-gray-2-text);
+        }
+        td.starmap-phone-label {
+            text-align: right;
+        }
+        /* Above the chip, so the label takes no width from the title beside it. */
+        td.starmap-phone-label::before {
+            display: block;
+        }
+    }
     .starmap-candidates {
         display: grid;
         gap: var(--space-2);

@@ -3853,7 +3853,8 @@ case is never visible. The override is `starmap_object.visibility_override` (`VI
 `null` for the rule), set at `PUT /api/v1/catalog/admin/starmap/objects/{id}/visibility` with the
 object's version and audited `CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN` (`visibility=VISIBLE|HIDDEN|RULE`).
 The admin page `/admin/starmap` lists the objects with their visibility and the UEX rows with their
-links. It names each P4K fact of an object, and every action and setting of a row is reachable on
+links. It names each P4K fact of an object, on a phone also the visibility, the setting, the system and the
+linked object, which carry their column's label there, and every action and setting of a row is reachable on
 every device class without scrolling the list sideways. A peer admin's link, visibility or storage-place change and an APPLY reload both lists in
 place through the `catalogue-admin` room's `starmap` section (REQ-FE-010). Every list read of the admin
 starmap, shops and P4K import pages names its render target (`catalogue-link-admin.js`,

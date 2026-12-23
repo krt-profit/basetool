@@ -191,13 +191,17 @@ function objectRow(o) {
         o,
     )}</span><span class="cell-sub data-value--mono">${o.className || ''}</span>${storagePlace}${retired}</td><td data-testid="starmap-object-data">${gameDataCell(
         o,
-    )}</td><td class="cell-status">${visibility}</td><td class="cell-actions">${create} <select data-override data-current="${
+    )}</td><td class="cell-status starmap-phone-label" data-label="${t(
+        'visibility',
+    )}">${visibility}</td><td class="cell-actions">${create} <span class="starmap-override starmap-phone-label" data-label="${t(
+        'overrideLabel',
+    )}"><select data-override data-current="${
         o.visibilityOverride || ''
     }" aria-label="${t('overrideLabel')}"><option value="">${t(
         'override.rule',
     )}</option><option value="VISIBLE">${t('override.VISIBLE')}</option><option value="HIDDEN">${t(
         'override.HIDDEN',
-    )}</option></select></td></tr>`;
+    )}</option></select></span></td></tr>`;
 }
 
 /**
@@ -387,7 +391,7 @@ function onStorageSubmit(e) {
                     return true;
                 }
                 showFrontendErrorToast(t('conflict'));
-                krtModal.close('starmap-storage-modal');
+                if (shown) krtModal.close('starmap-storage-modal');
                 reloadProposals();
                 loadObjects(objectsPage);
                 return true;
@@ -469,7 +473,9 @@ function placeRow(p) {
         : '';
     return krtHtml`<tr data-testid="starmap-place-row" data-place-id="${idOf(p)}"><td><span class="cell-title">${
         p.name || ''
-    }</span></td><td>${p.starSystem || ''}</td><td>${linked}${manual}${storagePlace}</td><td class="cell-actions"><button type="button" class="btn btn-ghost btn-xs" data-link-open>${t(
+    }</span></td><td data-label="${t('system')}">${p.starSystem || ''}</td><td data-label="${t(
+        'linkedObject',
+    )}">${linked}${manual}${storagePlace}</td><td class="cell-actions"><button type="button" class="btn btn-ghost btn-xs" data-link-open>${t(
         'actionLink',
     )}</button>${clear}${release}</td></tr>`;
 }

@@ -355,7 +355,8 @@ await test('a link row with a storage place names it and offers no clear', () =>
         manual: true,
     };
 
-    const free = rendered(placeRow(linked));
+    const free = rendered(placeRow({ ...linked, starSystem: 'Stanton' }));
+    assert.match(free, /<td data-label="system">Stanton<\/td><td data-label="linkedObject">/);
     assert.match(free, /data-link-action="CLEAR"/);
     assert.doesNotMatch(free, /storagePlace/);
 
@@ -661,7 +662,7 @@ await test('a proposal row names its object, its registration, the objects shari
     assert.match(row, /cell-title">Rest Stop</);
     assert.match(
         row,
-        /<td data-testid="starmap-proposal-storage"><span>Outpost · stanton<\/span><span class="cell-sub"><span class="chip chip--info">/,
+        /<td data-testid="starmap-proposal-storage"><span>type: Outpost · system: stanton<\/span><span class="cell-sub"><span class="chip chip--info">/,
     );
     assert.match(row, /chip--info">storageRegistered</);
     assert.match(row, /cell-sub">proposalSharedBy: Apron, bay</);
@@ -767,7 +768,10 @@ await test('the waiting list names each UEX place without an object and its empt
     assert.equal(elements['starmap-waiting-empty'].hidden, true);
     const row = rendered(elements['starmap-waiting'].markup[0]);
     assert.match(row, /cell-title">Area 18</);
-    assert.match(row, /<td>waitingKind.CITY<\/td><td>Stanton<\/td>/);
+    assert.match(
+        row,
+        /<td data-label="type">waitingKind.CITY<\/td><td data-label="system">Stanton<\/td>/,
+    );
 
     page.fn('reloadWaiting')();
     await settled();
@@ -995,16 +999,24 @@ await test('an object row says what each fact means and keeps the setting beside
         visible: true,
     };
     const row = rendered(page.fn('objectRow')(object));
-    assert.match(row, /<td data-testid="starmap-object-data"><span>Outpost · stanton<\/span>/);
+    assert.match(
+        row,
+        /<td data-testid="starmap-object-data"><span>type: Outpost · system: stanton<\/span>/,
+    );
+    assert.match(row, /<td class="cell-status starmap-phone-label" data-label="visibility">/);
     assert.match(row, /<span class="cell-sub">position: yes<\/span>/);
     assert.match(row, /<span class="cell-sub">hiddenInGame: unknown<\/span>/);
     assert.match(
         row,
-        /<td class="cell-actions"><button [^>]*data-storage-create>storageCreate<\/button> <select data-override/,
+        /<td class="cell-actions"><button [^>]*data-storage-create>storageCreate<\/button> <span class="starmap-override starmap-phone-label" data-label="overrideLabel"><select data-override/,
     );
 
     const systemless = rendered(page.fn('objectRow')({ ...object, starSystem: null }));
-    assert.match(systemless, /<span>Outpost<\/span>/, 'a missing system leaves nothing behind');
+    assert.match(
+        systemless,
+        /<span>type: Outpost<\/span>/,
+        'a missing system leaves nothing behind',
+    );
     assert.doesNotMatch(row, /retired|storagePlace/);
 
     const placed = rendered(

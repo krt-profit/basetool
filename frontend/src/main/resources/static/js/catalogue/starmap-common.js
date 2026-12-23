@@ -86,13 +86,17 @@ export function questionLabel(o) {
 }
 
 /**
- * Renders an object's type and, when it has one, its star system.
+ * Renders an object's type and, when it has one, its star system, each with its label.
  *
  * @param {StarmapObject | StarmapProposal} o the object
  * @returns {KrtHtml} the first line of the object's P4K data
  */
 export function typeAndSystem(o) {
-    return krtHtml`<span>${[o.type, o.starSystem].filter(Boolean).join(' · ')}</span>`;
+    const facts = [
+        o.type ? `${t('type')}: ${o.type}` : '',
+        o.starSystem ? `${t('system')}: ${o.starSystem}` : '',
+    ];
+    return krtHtml`<span>${facts.filter(Boolean).join(' · ')}</span>`;
 }
 
 /**
