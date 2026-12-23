@@ -20,13 +20,16 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapTravel;
+import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /** The facts of a starmap object the import mirrors column by column (REQ-P4K-034). */
 final class P4kStarmapFacts {
@@ -70,10 +73,54 @@ final class P4kStarmapFacts {
                       StarmapObject::getLargestShipSize,
                       StarmapObject::setLargestShipSize,
                       P4kStarmapFacts::largestShipSize)
-                  .keepingUnstated()));
+                  .keepingUnstated(),
+              new P4kMirroredFacts.Fact<P4kStarmapObjectDto, StarmapObject, List<String>>(
+                      "amenities",
+                      StarmapObject::getAmenities,
+                      StarmapObject::setAmenities,
+                      record -> record.profile().amenities(),
+                      names -> String.join(", ", names))
+                  .keepingUnstated(),
+              new P4kMirroredFacts.Fact<>(
+                  "affiliation",
+                  StarmapObject::getAffiliation,
+                  StarmapObject::setAffiliation,
+                  record -> record.profile().affiliation()),
+              new P4kMirroredFacts.Fact<>(
+                  "jurisdiction",
+                  StarmapObject::getJurisdiction,
+                  StarmapObject::setJurisdiction,
+                  record -> record.profile().jurisdiction()),
+              new P4kMirroredFacts.Fact<>(
+                  "body_radius",
+                  StarmapObject::getBodyRadius,
+                  StarmapObject::setBodyRadius,
+                  record -> record.profile().bodyRadius())));
 
   /** Non-instantiable holder of the columns. */
   private P4kStarmapFacts() {}
+
+  /**
+   * Reads the English description.
+   *
+   * @param record the record
+   * @return the text, or {@code null} when the catalogue states none
+   */
+  @Nullable
+  static String descriptionEn(@NotNull P4kStarmapObjectDto record) {
+    return StringNormalization.blankToNull(P4kLocalisedText.enOf(record.profile().description()));
+  }
+
+  /**
+   * Reads the German description.
+   *
+   * @param record the record
+   * @return the text, or {@code null} when the catalogue states none
+   */
+  @Nullable
+  static String descriptionDe(@NotNull P4kStarmapObjectDto record) {
+    return StringNormalization.blankToNull(P4kLocalisedText.deOf(record.profile().description()));
+  }
 
   /**
    * Reads the largest ship a jump gate admits.

@@ -332,6 +332,23 @@ final class P4kReducedCells {
   }
 
   /**
+   * Reads the name of a linked record, the last segment of its path, with the stricter origin of
+   * the path and the link.
+   *
+   * @param node the link, or {@code null}
+   * @return the record name; the absent value for no link and a dangling link
+   */
+  @NotNull
+  static P4kSourced<String> sourcedLinkName(@Nullable JsonNode node) {
+    P4kSourced<String> path = sourcedText(child(node, "recordPath"));
+    if (path.value() == null || link(node) == null) {
+      return P4kSourced.absent();
+    }
+    return new P4kSourced<>(
+        path.value().substring(path.value().lastIndexOf('/') + 1), path.origin().and(origin(node)));
+  }
+
+  /**
    * Pairs a value with the origin of the node it was read from.
    *
    * @param value the value, or {@code null}

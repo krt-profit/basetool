@@ -19,19 +19,24 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import java.util.List;
 import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -150,6 +155,100 @@ class P4kStarmapImportTest {
 
     assertThat(stored(JUMP_POINT).getLargestShipSize()).isNull();
     assertThat(result.starmapObjects().unknownValues()).isEqualTo(1);
+  }
+
+  @Test
+  void anApply_storesTheProfileOfAnObject_andAChangedOneIsAChangedRow() {
+    ObjectNode planet = profiled("Krt Clinic", "Krt Garage");
+    runs.apply(P4kTestCatalogues.bytes(withAmenities(planet)), false);
+
+    StarmapObject stored = stored(PLANET);
+    assertThat(stored.getAmenities()).containsExactly("Krt Clinic", "Krt Garage");
+    assertThat(stored.getAffiliation()).isEqualTo("headhunters");
+    assertThat(stored.getJurisdiction()).isEqualTo("crusaderindustries");
+    assertThat(stored.getBodyRadius()).isEqualTo(325000.0);
+    assertThat(stored.getDescription()).isEqualTo("Krt lore");
+    assertThat(stored.getDescriptionDe()).isEqualTo("Krt Lore (DE)");
+
+    ObjectNode changed = profiled("Krt Garage", "Krt Clinic");
+    changed.remove("jurisdiction");
+    ((ObjectNode) changed.get("description")).put("en", "Krt new lore");
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(withAmenities(changed)), false).runId();
+
+    assertThat(stored(PLANET).getAmenities()).containsExactly("Krt Garage", "Krt Clinic");
+    assertThat(stored(PLANET).getJurisdiction()).isNull();
+    assertThat(stored(PLANET).getDescription()).isEqualTo("Krt new lore");
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .filteredOn(change -> PLANET.equals(change.getGuid()))
+        .extracting(
+            P4kImportChange::getFieldName,
+            P4kImportChange::getOldValue,
+            P4kImportChange::getNewValue)
+        .containsExactlyInAnyOrder(
+            tuple("amenities", "Krt Clinic, Krt Garage", "Krt Garage, Krt Clinic"),
+            tuple("jurisdiction", "crusaderindustries", null),
+            tuple("description", null, null));
+  }
+
+  @Test
+  void amenitiesTheCatalogueCannotName_keepTheStoredOnes() {
+    runs.apply(P4kTestCatalogues.bytes(withAmenities(profiled("Krt Clinic"))), false);
+
+    runs.apply(
+        P4kTestCatalogues.bytes(P4kStarmapFixtures.catalogue(profiled("Krt Clinic"))), false);
+
+    assertThat(stored(PLANET).getAmenities()).containsExactly("Krt Clinic");
+  }
+
+  /**
+   * Builds the planet with a profile whose amenities are linked by a GUID derived from their name.
+   *
+   * @param amenities the names of its amenities
+   * @return the record
+   */
+  @NotNull
+  private static ObjectNode profiled(@NotNull String... amenities) {
+    ObjectNode planet = P4kStarmapFixtures.object(PLANET, "Planet", "Krt Hurston", null);
+    ArrayNode links = planet.putArray("amenities");
+    for (String amenity : amenities) {
+      links.addObject().put("guid", amenityGuid(amenity)).put("recordPath", "records/amenities");
+    }
+    planet
+        .putObject("affiliation")
+        .put("guid", SYSTEM.toString())
+        .put("recordPath", "records/factions_legacy/headhunters");
+    planet
+        .putObject("jurisdiction")
+        .put("guid", SYSTEM.toString())
+        .put("recordPath", "records/jurisdictions/stanton/crusaderindustries");
+    planet.put("planetRadius", 325000);
+    planet
+        .putObject("description")
+        .put("key", "@krt_hurston_desc")
+        .put("en", "Krt lore")
+        .put("de", "Krt Lore (DE)");
+    return planet;
+  }
+
+  /**
+   * Builds the catalogue of one object and the amenity types it links to.
+   *
+   * @param object the object
+   * @return the catalogue tree
+   */
+  @NotNull
+  private static ObjectNode withAmenities(@NotNull ObjectNode object) {
+    ObjectNode root = P4kStarmapFixtures.catalogue(object);
+    ArrayNode types = P4kReducedRecords.rows(root, "definitions.starmapAmenities");
+    for (String name : List.of("Krt Clinic", "Krt Garage")) {
+      types.addObject().put("guid", amenityGuid(name)).put("name", name);
+    }
+    return root;
+  }
+
+  @NotNull
+  private static String amenityGuid(@NotNull String name) {
+    return UUID.nameUUIDFromBytes(name.getBytes(UTF_8)).toString();
   }
 
   @Test

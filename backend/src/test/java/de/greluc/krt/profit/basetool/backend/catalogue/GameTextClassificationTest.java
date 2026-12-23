@@ -116,6 +116,9 @@ class GameTextClassificationTest {
               "definitions.starmapObjects:name",
               List.of("StarmapObject.name", "StarmapObject.nameDe")),
           Map.entry(
+              "definitions.starmapObjects:description",
+              List.of("StarmapObject.description", "StarmapObject.descriptionDe")),
+          Map.entry(
               "definitions.reputationStandings:displayName",
               List.of("ReputationStanding.name", "ReputationStanding.nameDe")),
           Map.entry(
@@ -152,7 +155,6 @@ class GameTextClassificationTest {
   private static final Set<String> NOT_IMPORTED =
       Set.of(
           "definitions.items:components[].value.displayType",
-          "definitions.starmapObjects:description",
           "projections.commodityPresentation:displayType",
           "definitions.reputationScopes:description",
           "definitions.factionReputations:entityDescription",

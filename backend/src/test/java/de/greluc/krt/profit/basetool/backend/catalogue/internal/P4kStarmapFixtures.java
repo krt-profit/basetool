@@ -51,7 +51,8 @@ record P4kStarmapFixtures(
   /** The fields of a record a test may add to an object. */
   private static final int GATE_OWNER = 990_185;
 
-  private static final List<String> STATED_FIELDS = List.of("quantumTravelData", "blockTravel");
+  private static final List<String> STATED_FIELDS =
+      List.of("quantumTravelData", "blockTravel", "amenities", "affiliation", "jurisdiction");
 
   /**
    * The fixture catalogue with exactly the given starmap objects: each object's record, its type
@@ -95,6 +96,19 @@ record P4kStarmapFixtures(
               .put("system", object.get("system").asString())
               .put("entityName", P4kReducedRecords.text(object, "entityName"));
       placement.set("position", object.get("position"));
+      if (object.has("planetRadius")) {
+        placement.set("planetRadius", object.get("planetRadius"));
+      }
+      if (object.has("description")) {
+        JsonNode description = object.get("description");
+        record.put(
+            "description",
+            P4kReducedRecords.text(
+                root,
+                description.get("key").asString(),
+                P4kReducedRecords.text(description, "en"),
+                P4kReducedRecords.text(description, "de")));
+      }
     }
     return root;
   }

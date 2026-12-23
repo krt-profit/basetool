@@ -3063,8 +3063,11 @@ UEX row linked to it stays usable.
 
 - [x] An object whose parent is imported in the same run gets its parent link, whatever the order.
 - [x] A jump point without a UEX counterpart is imported and is no trade place.
-- [ ] An APPLY stores `navIcon`, the amenities in the catalogue's order, affiliation, jurisdiction and
-  the description of an object, and a changed one is a `CHANGED` row.
+- [ ] An APPLY stores the `navIcon` of an object and the name of its jurisdiction, and a changed one
+  is a `CHANGED` row. *The reduced catalogue of p4kx 0.5.6 holds neither.*
+- [x] An APPLY stores the amenities in the catalogue's order, the records of the affiliation and the
+  jurisdiction, the body radius and the description of an object, and a changed one is a `CHANGED`
+  row.
 - [x] An APPLY stores an object's quantum travel radii, the routing rules of its type and its travel
   block with their origins; an absent radius stays unstated, an explicit zero stays zero.
 - [x] A jump gate stores the largest ship its configuration admits; a catalogue that states none
@@ -3076,6 +3079,17 @@ For routing (REQ-TRADE-012) an object stores `obstruction_radius`, `arrival_radi
 (`ignoreAsRoutingObstacle`). A radius counts only when present and finite. Each carries its origin
 (REQ-P4K-085), a value of the type the stricter one of the value and the link.
 
+For the starmap (REQ-MAP-003, REQ-MAP-016) an object stores:
+
+- `amenities`, the names of the `definitions.starmapAmenities` it links to in the catalogue's order,
+  repeats included. An object without any holds an empty list; when a link leads to no name, the list
+  counts as unstated and the stored one stays without its attestation;
+- `affiliation` and `jurisdiction`, the linked record (the last segment of its path, e.g.
+  `headhunters`), which is no name to show. The catalogue names no affiliation, so the starmap takes
+  the faction's name from UEX (REQ-MAP-016);
+- `body_radius`, the surface radius of a celestial body in metres (`planetRadius` of its placement);
+- `description` and `description_de`, game texts like the name.
+
 A jump gate stores `largest_ship_size` (`XS` to `XL`, REQ-TRADE-031): the `largestShipSizeCode` of
 the `configurations.jumpPointConfigurations` its gate entities operate, joined through
 `placements.jumpEndpoints`. An object without a joined configuration, or with several that disagree,
@@ -3085,15 +3099,15 @@ to read a placement. A code outside `XS` to `XL` is an unknown value (REQ-P4K-00
 Every record with a GUID is matched by that GUID or added (`ADDED`); the P4K writes every column
 but the admin's visibility override, a `null` included, and a changed column is a `CHANGED` report
 row. The parent is set once the whole kind is read; a `parentGuid` the catalogue does not list
-leaves the parent `null`. A GUID the catalogue repeats is read once. `name` and `name_de` are game
-texts (`@GameText`): a report row names the object by its class name only. A catalogue without
+leaves the parent `null`. A GUID the catalogue repeats is read once. `name`, `name_de` and the
+descriptions are game texts (`@GameText`): a report row names the object by its class name only. A catalogue without
 starmap objects leaves the tree and the links as they are. The result's `starmapObjects` counts the
 objects (`matched`, `enriched`, `created`) and the UEX rows left unlinked (`unmatched`, `review`).
 
 **Enforced by:** `P4kStarmapImportTest`, `P4kReducedStarmapTest`, `P4kReducedJumpPointsTest`,
  `GameTextClassificationTest` ·
 **Code:** `P4kStarmapReconciler`, `P4kStarmapFacts`, `P4kMirroredFacts`, `P4kReducedStarmap`,
-`P4kReducedJumpPoints`, `StarmapObject` (V352, V546, V550) · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) · **Issues:** #2896, #3044, #4182, #4185
+`P4kReducedJumpPoints`, `P4kReducedStarmapAmenities`, `StarmapObject` (V352, V546, V550, V551) · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) · **Issues:** #2896, #3044, #4182, #4185, #4387
 
 ### REQ-P4K-083 — a starmap object carries the player storage the game registers for it
 
