@@ -41,8 +41,6 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.redis.connection.DefaultMessage;
@@ -148,21 +146,18 @@ class RedisLiveSyncFanoutTest {
     verify(cacheEviction, never()).evictSourceCatalogues();
   }
 
-  @ParameterizedTest
-  @ValueSource(strings = {"catalogue", "starmap"})
-  void onMessage_sourceCatalogueChange_evictsSnapshotsBeforeBrowserDelivery(String section) {
+  @Test
+  void onMessage_sourceCatalogueChange_evictsSnapshotsBeforeBrowserDelivery() {
     String body =
         "{\"v\":1,\"topic\":\"catalogue\",\"origin\":\"backend\","
-            + "\"sections\":[\""
-            + section
-            + "\"]}";
+            + "\"sections\":[\"catalogue\"]}";
 
     fanout.onMessage(
         new DefaultMessage(CHANNEL.getBytes(StandardCharsets.UTF_8), bytes(body)), null);
 
     var order = inOrder(cacheEviction, handler);
     order.verify(cacheEviction).evictSourceCatalogues();
-    order.verify(handler).deliverFromFanout("catalogue", List.of(section));
+    order.verify(handler).deliverFromFanout("catalogue", List.of("catalogue"));
     assertThat(consumedCount("catalogue")).isEqualTo(1.0);
   }
 

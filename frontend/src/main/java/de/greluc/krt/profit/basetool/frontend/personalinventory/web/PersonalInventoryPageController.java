@@ -25,7 +25,6 @@ import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintD
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
-import de.greluc.krt.profit.basetool.frontend.kernel.web.ListAddress;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.LocationFilterView;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.RelayParams;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
@@ -41,6 +40,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -62,6 +62,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.util.UriComponentsBuilder;
 
 /**
  * Page controller backing the personal inventory user area. Renders the list view, the create/edit
@@ -372,10 +373,12 @@ public class PersonalInventoryPageController {
    * @return the encoded base URL without paging params
    */
   private static @NotNull String paginationBaseUrl(@Nullable String q, @Nullable UUID locationId) {
-    return ListAddress.of("/personal-inventory")
-        .with("q", q)
-        .with("locationId", locationId)
-        .toString();
+    return UriComponentsBuilder.fromPath("/personal-inventory")
+        .queryParamIfPresent("q", Optional.ofNullable(q))
+        .queryParamIfPresent("locationId", Optional.ofNullable(locationId))
+        .encode()
+        .build()
+        .toUriString();
   }
 
   private PageResponse<PersonalInventoryItemDto> fetchItems(
