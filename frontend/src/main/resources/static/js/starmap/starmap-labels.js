@@ -23,8 +23,10 @@
 
 import { isMarker, staysSingle, stepsBack } from '/js/starmap/starmap-crowding.js';
 import { MARKER_RADIUS } from '/js/starmap/starmap-frame.js';
+import { outerRadius } from '/js/starmap/starmap-rings.js';
 
 /** @import { MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
+/** @import { SceneState } from '/js/starmap/starmap-scene.js' */
 
 /**
  * A name on the map.
@@ -51,7 +53,7 @@ const CHARACTER = 0.56;
 /** The room for the number of places after a name, in pixels. */
 const COUNT_WIDTH = 24;
 
-/** The gap between a node and its name, in pixels. */
+/** The gap between the outermost ring of a node and its name, in pixels. */
 const LABEL_GAP = 5;
 
 /** The gap between a name and the edge of the map area, in pixels. */
@@ -96,12 +98,13 @@ function overlap(a, b) {
  * @param {MapNode} node the node
  * @param {string} text the name
  * @param {number} fontSize its font size
+ * @param {number} outer the radius of the node with its rings
  * @returns {{ x: number, y: number, anchor: MapLabel['anchor'], text: string, box: LabelBox }[]} right,
  *     left, below and above
  */
-function spotsAround(node, text, fontSize) {
+function spotsAround(node, text, fontSize, outer) {
     const width = text.length * fontSize * CHARACTER + (node.count === null ? 0 : COUNT_WIDTH);
-    const reach = node.r + LABEL_GAP;
+    const reach = outer + LABEL_GAP;
     const half = fontSize * 0.62;
     /** @type {[number, number, MapLabel['anchor'], number][]} */
     const spots = [
@@ -124,21 +127,22 @@ function spotsAround(node, text, fontSize) {
  *
  * @param {MapNode[]} nodes the nodes on screen
  * @param {number} width the room of a name in pixels
- * @param {{ selected: string | null, front: Set<string> | null }} state the chosen object and the only
- *     places that show a name
+ * @param {SceneState} state the chosen object, the node the keyboard stands on and the only places
+ *     that show a name
  * @returns {MapLabel[]} the names
  */
-export function placeRowLabels(nodes, width, { selected, front }) {
+export function placeRowLabels(nodes, width, { selected, cursor, front }) {
     return nodes
         .filter((node) => !stepsBack(node, front, selected))
         .map((node) => {
             const body = !isMarker(node);
             const fontSize = body ? FONT_SIZE.body : FONT_SIZE.place;
-            const room = width - (node.count === null ? 0 : COUNT_WIDTH);
+            const outer = outerRadius(node, { selected, cursor });
+            const room = width - (outer - MARKER_RADIUS) - (node.count === null ? 0 : COUNT_WIDTH);
             const most = Math.max(1, Math.floor(room / (fontSize * CHARACTER)));
             return {
                 id: node.id,
-                x: node.x + MARKER_RADIUS + LABEL_GAP,
+                x: node.x + outer + LABEL_GAP,
                 y: node.y,
                 anchor: 'start',
                 text:
@@ -157,15 +161,18 @@ export function placeRowLabels(nodes, width, { selected, front }) {
  *
  * @param {MapNode[]} nodes the nodes on screen
  * @param {MapSize} size the map area
- * @param {{ selected: string | null, single: Set<string>, front: Set<string> | null }} state the
- *     chosen object, the objects that must stay single, and the only places that show a name
+ * @param {SceneState & { single: Set<string> }} state the chosen object, the node the keyboard stands
+ *     on, the only places that show a name, and the objects that must stay single
  * @returns {MapLabel[]} the names
  */
-export function placeLabels(nodes, size, { selected, single, front }) {
+export function placeLabels(nodes, size, { selected, cursor, single, front }) {
     /** @type {LabelBox[]} */
     const taken = nodes
         .filter((node) => !node.own)
-        .map(({ x, y, r }) => [x - r, y - r, x + r, y + r]);
+        .map((node) => {
+            const r = outerRadius(node, { selected, cursor });
+            return [node.x - r, node.y - r, node.x + r, node.y + r];
+        });
     const orderOf = (/** @type {MapNode} */ node) => {
         if (node.id === selected) return ORDER.selected;
         if (!isMarker(node)) return ORDER.body;
@@ -188,13 +195,14 @@ export function placeLabels(nodes, size, { selected, single, front }) {
     for (const node of named.sort((a, b) => orderOf(a) - orderOf(b))) {
         const body = !isMarker(node);
         const fontSize = body ? FONT_SIZE.body : FONT_SIZE.place;
+        const outer = outerRadius(node, { selected, cursor });
         const free = [node.name, shortName(node.name)]
-            .flatMap((text) => spotsAround(node, text, fontSize))
+            .flatMap((text) => spotsAround(node, text, fontSize, outer))
             .find((spot) => cost(spot) < 1);
         const spot =
             free ||
             (orderOf(node) < ORDER.other
-                ? spotsAround(node, shortName(node.name), fontSize).reduce((a, b) =>
+                ? spotsAround(node, shortName(node.name), fontSize, outer).reduce((a, b) =>
                       cost(b) < cost(a) ? b : a,
                   )
                 : null);

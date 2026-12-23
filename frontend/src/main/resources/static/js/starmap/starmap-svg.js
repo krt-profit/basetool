@@ -26,18 +26,13 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { stepsBack } from '/js/starmap/starmap-crowding.js';
 import { isLarge } from '/js/starmap/starmap-frame.js';
 import { marksMarkup, pathsMarkup } from '/js/starmap/starmap-overlay-svg.js';
+import { BODY_RINGS, CHOSEN_RADIUS, CURSOR_GAP } from '/js/starmap/starmap-rings.js';
 import { surfaceKey } from '/js/starmap/starmap-surface.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 
 /** @import { MapNode } from '/js/starmap/starmap-frame.js' */
 /** @import { MapLabel } from '/js/starmap/starmap-labels.js' */
 /** @import { MapScene, SceneState } from '/js/starmap/starmap-scene.js' */
-
-/** The radius of the ring behind a chosen place. */
-const CHOSEN_RADIUS = 14;
-
-/** How far the keyboard cursor stands off a node. */
-const CURSOR_GAP = 5;
 
 /** The size of a place symbol. */
 const SYMBOL_SIZE = 22;
@@ -104,7 +99,7 @@ function toneAttribute(tone) {
  */
 function bodyMark(node) {
     return krtHtml`<g class="map-body map-body--${node.type}${node.solid ? ' map-body--solid' : ''}"${toneAttribute(node.tone)}>${
-        node.type === 'star' ? circle('map-body__glow', node.r + 5) : ''
+        node.type === 'star' ? circle('map-body__glow', node.r + BODY_RINGS.glow) : ''
     }${circle('map-body__disc', node.r)}${
         isLarge(node)
             ? [
@@ -113,8 +108,8 @@ function bodyMark(node) {
                       : krtHtml`<circle class="map-body__surface" r="${px(node.r)}" fill="url(#${surfaceKey(
                             node,
                         )})"></circle>`,
-                  circle('map-body__ring', node.r + 1.5),
-                  circle('map-body__edge', node.r + 3.5),
+                  circle('map-body__ring', node.r + BODY_RINGS.hue),
+                  circle('map-body__edge', node.r + BODY_RINGS.edge),
               ]
             : ''
     }</g>`;

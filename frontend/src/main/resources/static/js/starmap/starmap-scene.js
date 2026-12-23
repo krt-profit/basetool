@@ -90,8 +90,8 @@ export function composeScene(frame, size, { selected, cursor }, { layers, model 
         nodes,
         labels:
             frame.nameWidth === null
-                ? placeLabels(nodes, size, { selected, single, front })
-                : placeRowLabels(nodes, frame.nameWidth, { selected, front }),
+                ? placeLabels(nodes, size, { selected, cursor, single, front })
+                : placeRowLabels(nodes, frame.nameWidth, { selected, cursor, front }),
         lines: frame.lines,
         orbits: frame.orbits,
         equator: frame.equator,

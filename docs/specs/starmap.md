@@ -110,6 +110,7 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   that would overlap is pushed aside with a thin line to its true spot.
 - Celestial bodies, landing zones, stations and gateways always show their name, shortened or left out
   only where there is no room. Other places show it when chosen or touched, or when there is room.
+- A name beside a mark starts 5 px beyond its outermost ring, so nothing touches its first letter.
 
 **Acceptance**
 
@@ -451,6 +452,8 @@ accepted this.
   back.
 - **Below 768 px:** the details are a sheet from below with three heights (head only, half, 82 %). The
   place list uses the same sheet.
+- The head and the tabs stay in place while three rows of 44 px fit under them; on a lower page the
+  whole panel scrolls. It starts at its top when another place opens and at the least height.
 - These widths are those of the page itself, not of the window, so a pinned navigation rail counts. The
   page is a size container and arranges itself by container queries (REQ-UI-009).
 

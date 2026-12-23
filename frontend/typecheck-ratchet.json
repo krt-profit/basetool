@@ -389,6 +389,7 @@
       "starmap/starmap-painter.js",
       "starmap/starmap-place-groups.js",
       "starmap/starmap-region.js",
+      "starmap/starmap-rings.js",
       "starmap/starmap-rows.js",
       "starmap/starmap-scene.js",
       "starmap/starmap-search-list.js",

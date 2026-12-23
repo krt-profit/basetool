@@ -54,9 +54,10 @@ const {
     joinBadges,
     scatterStars,
     starfieldMarkup,
+    placeLabels,
 } = vm.runInThisContext(`(() => { ${source}
 return { StarmapModel, TopView, SchemaView, layOutLevel, composeScene, shownIn, nodeAt, pushApart, sceneMarkup,
-    symbolOf, LayerRegistry, joinBadges, scatterStars, starfieldMarkup }; })()`);
+    symbolOf, LayerRegistry, joinBadges, scatterStars, starfieldMarkup, placeLabels }; })()`);
 
 /** Composes a scene, without layers unless some are given. */
 function compose(frame, size, chosen, model = new StarmapModel(), layers = undefined) {
@@ -676,4 +677,41 @@ for (const size of [PHONE, MOUSE]) {
         cursor: /map-marker is-cursor/.test(String(sceneMarkup(scene))),
     }));
     assert.deepEqual(schema, top, 'both views show the same objects, choice and layers');
+}
+
+{
+    const under = model([
+        object('sun', 'CELESTIAL_BODY', [0, 0, 0], { body: 'STAR' }),
+        HURSTON,
+        object('everus', 'STATION', [0, -9_000_000, 0]),
+    ]);
+    /** Measures how far a name begins from the middle of its node. */
+    const gapOf = (scene, id) => {
+        const [node, label] = [scene.nodes, scene.labels].map((all) =>
+            all.find((entry) => entry.id === id),
+        );
+        const across = Math.abs(label.x - node.x);
+        return across > 0 ? across : Math.abs(label.y - node.y) - (label.body ? 12.8 : 11.2) * 0.62;
+    };
+    for (const view of [new TopView(), new SchemaView()]) {
+        const draw = (chosen) => compose(view.frame(under, 'stanton', MOUSE), MOUSE, chosen, under);
+        const scene = draw(NOTHING);
+        const star = scene.nodes.find(({ id }) => id === 'sun');
+        near(gapOf(scene, 'sun'), star.r + 11.5, 'the name stands clear of the glow of a star');
+        const glow = /class="map-body__glow"[^>]* r="([\d.]+)"/.exec(String(sceneMarkup(scene)));
+        near(Number(glow?.[1]), star.r + 3, 'the glow');
+        near(gapOf(scene, 'everus'), 16, 'and of the symbol of a place');
+        near(gapOf(draw({ selected: 'everus', cursor: null }), 'everus'), 20, 'of its ring');
+        near(gapOf(draw({ selected: 'everus', cursor: 'everus' }), 'everus'), 22, 'of the cursor');
+    }
+
+    const planet = { id: 'hurston', type: 'planet', name: 'Hurston', x: 500, y: 400, count: null };
+    const nameOf = (r) =>
+        placeLabels([{ ...planet, r, surface: 'DESERT' }], MOUSE, {
+            ...NOTHING,
+            single: new Set(),
+            front: null,
+        })[0].x - planet.x;
+    near(nameOf(20), 25, 'a small body is its disc');
+    near(nameOf(26), 35, 'a painted body has a light edge');
 }
