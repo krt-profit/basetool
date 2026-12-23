@@ -62,12 +62,13 @@ wrote it: `source.toolVersion` is a semantic version not older than `0.5.6`, a p
 `placements.locationInventories`, which marks the reduced profile. A reduced catalogue of an
 older p4kx, or one that names no version, is refused as `schema_version`, and so is every other format, the version-2 catalogue of p4kx 0.4 included. A
 catalogue is also refused when p4kx did not read the whole archive: `exportHealth.status` is not
-`complete`, `source.archiveKey` is not `given`, or `source.encryptedEntriesUnread` is not 0. The Channel
-rule is hard-wired in every profile: no property, no allow-list; tests use LIVE fixtures. A
+`complete`, `source.archiveKey` is not `given`, or `source.encryptedEntriesUnread` is not 0. It is refused as
+`unstorable_text` when a text anywhere in it holds the character `\u0000`, which PostgreSQL stores
+in no text, so that no import fails on it half-way. The Channel rule is hard-wired in every profile: no property, no allow-list; tests use LIVE fixtures. A
 catalogue of `PTU`, `EPTU`, `TECH-PREVIEW` or `HOTFIX` is never read in any form, not even as a
 preview. Each refusal is logged and counted in `basetool_p4k_import_rejected_total{reason}`
-(`schema_version`, `channel`, `build_missing`, `incomplete_export`; see REQ-OBS-022 and
-REQ-OBS-023).
+(`schema_version`, `channel`, `build_missing`, `incomplete_export`, `unstorable_text`; see
+REQ-OBS-022 and REQ-OBS-023).
 
 **Acceptance**
 
@@ -85,6 +86,8 @@ REQ-OBS-023).
   accepted.
 - [x] A reduced catalogue read without the archive key, with encrypted entries unread or with an
   export health other than `complete` is a `400` `incomplete_export`.
+- [x] A catalogue with the character `\u0000` in a text is a `400` `unstorable_text`; one whose text
+  only spells the six characters of the escape is accepted.
 
 The refusal is the problem code `P4K_UPLOAD_REJECTED` with the extension property `reason`. A
 head that cannot be read (not JSON, a broken compressed stream) counts as `schema_version`, and
