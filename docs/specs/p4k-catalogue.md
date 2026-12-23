@@ -376,7 +376,9 @@ states:
   its cell cannot be read or leaves the value unstated, its dataset is not complete, the catalogue
   does not list its owner, or the mass guard holds its removal back. A loadout tree loses the
   origins of all its ports and its digest, so the next APPLY that lists it writes it anew. A list a correction completes
-  (REQ-P4K-092) has none either. The value stays in the Basetool, counts as `ENCRYPTED` and so
+  (REQ-P4K-092) has none either. A row of a kind the run neither lists nor stamps, because the kind is
+  empty, partial, repeats a GUID or is held by the mass guard, loses every attestation of its columns.
+  The value stays in the Basetool, counts as `ENCRYPTED` and so
   leaves the public exchange until an APPLY confirms it. A row of a dataset that is not complete
   keeps its origin while the catalogue states the same values with the same origin.
 - **Blueprint stat base values** keep, per value, in `game_item_stat.p4k_value_origin` the
@@ -787,8 +789,9 @@ like any other.
 ### REQ-P4K-011 — a complete kind sweeps the rows it no longer lists, on a valid census only
 
 The sweep runs per kind on a **valid census**: the kind's `completeness` is `complete`, the run
-carries at least one record of it, and no GUID occurs twice within it (a duplicate voids the census:
-a `WARN`, and the sweep of that kind is skipped). It sets `p4k_deleted_at` only on rows with a
+carries at least one record of it, every record of it has a readable GUID, and no GUID occurs twice
+within it. A record without a readable GUID makes the kind `partial` for the sweep, whichever kind it
+is; a duplicate voids the census (each a `WARN`, and the sweep of that kind is skipped). It sets `p4k_deleted_at` only on rows with a
 `p4k_uuid` that this run did not match; rows the P4K never knew (UEX-only, Wiki-only) are never
 stamped. A `partial` kind is neither stamped nor cleared, and the report records "sweep skipped:
 partial". A later match sets `p4k_deleted_at` back to `null` and the report lists the row as
@@ -809,8 +812,10 @@ categories from `blueprintCategories`, REQ-P4K-027), the starmap objects (REQ-P4
 **Acceptance**
 
 - [x] A complete kind stamps a P4K-known row it no longer lists and leaves a UEX-only row alone.
-- [x] A kind with a repeated GUID, an empty kind and a partial kind each stamp nothing, and the
-  report says why.
+- [x] A kind with a repeated GUID, a record without a readable GUID, an empty kind and a partial kind
+  each stamp nothing, and the report says why.
+- [x] A row the run keeps although the catalogue does not list it loses its attestations, whatever
+  held the sweep back.
 - [x] A stamped row matched again is cleared and reported `REAPPEARED`.
 - [x] A dataset without a row, or one the export marks unavailable, leaves every kind built from
   it incomplete, whatever its selection says.

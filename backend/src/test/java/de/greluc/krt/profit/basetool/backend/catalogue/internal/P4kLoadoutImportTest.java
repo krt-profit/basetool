@@ -44,6 +44,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
@@ -402,6 +404,38 @@ class P4kLoadoutImportTest {
 
     assertThat(ports(other)).isEmpty();
     assertThat(ports(titan)).hasSize(6);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void aTreeTheRunKeepsWithoutListingIt_losesItsOrigins_untilARunListsItAgain(boolean partial) {
+    ShipType titan = ship("Avenger Titan", "AEGS_Avenger_Titan");
+    ShipType javelin = ship("Javelin", "AEGS_Javelin");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    final List<P4kValueOrigin> attested = origins(javelin);
+    ObjectNode withoutJavelin = P4kTestCatalogues.tree();
+    P4kReducedRecords.remove(
+        withoutJavelin,
+        P4kReducedRecords.LOADOUTS,
+        "entityGuid",
+        P4kTestCatalogues.SPECIAL_SHIP.toString());
+    if (partial) {
+      P4kReducedRecords.partial(withoutJavelin, P4kReducedRecords.LOADOUTS);
+    }
+
+    runs.apply(P4kTestCatalogues.bytes(withoutJavelin), false);
+
+    assertThat(attested).isNotEmpty().doesNotContainNull();
+    assertThat(origins(javelin)).hasSameSizeAs(attested).containsOnlyNulls();
+    assertThat(origins(titan)).isNotEmpty().doesNotContainNull();
+
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+
+    assertThat(origins(javelin)).isEqualTo(attested);
+  }
+
+  private @NotNull List<P4kValueOrigin> origins(@NotNull ShipType ship) {
+    return ports(ship).stream().map(ShipTypeLoadoutPort::getP4kValueOrigin).toList();
   }
 
   @Test

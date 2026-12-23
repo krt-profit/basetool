@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
@@ -27,11 +28,15 @@ import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Component;
 
@@ -52,9 +57,6 @@ public class P4kSweeper {
    * needs the admin's override.
    */
   static final int MASS_GUARD_PERCENT = 5;
-
-  /** The most ids one stamping query binds. */
-  private static final int STAMP_BATCH = 500;
 
   private final EntityManager entityManager;
 
@@ -90,7 +92,8 @@ public class P4kSweeper {
   }
 
   /**
-   * Sweeps one kind and records the outcome in the report.
+   * Sweeps one kind and records the outcome in the report. An APPLY that keeps rows the catalogue
+   * does not list withdraws their origins (REQ-P4K-085).
    *
    * @param catalogue the catalogue
    * @param kind the kind
@@ -99,39 +102,67 @@ public class P4kSweeper {
    */
   private boolean sweepKind(
       @NotNull P4kCatalogue catalogue, @NotNull P4kKind kind, @NotNull P4kImportContext context) {
-    P4kImportReport report = context.getReport();
-    List<? extends P4kRecord> records = catalogue.records(kind);
     P4kSweepTarget target = P4kSweepTarget.of(kind);
-    if (records.isEmpty()) {
-      report.sweep(kind, P4kSweepOutcome.SKIPPED_EMPTY, liveRows(target).size(), 0);
-      return false;
-    }
-    if (!catalogue.head().isComplete(kind)) {
-      report.sweep(kind, P4kSweepOutcome.SKIPPED_PARTIAL, liveRows(target).size(), 0);
-      return false;
-    }
-    Set<UUID> listed = new HashSet<>();
-    for (P4kRecord record : records) {
-      UUID guid = record.parsedGuid();
-      if (guid != null && !listed.add(guid)) {
-        log.warn("P4K sweep of {} skipped: GUID {} occurs twice in the catalogue.", kind, guid);
-        report.sweep(kind, P4kSweepOutcome.SKIPPED_DUPLICATE_GUID, liveRows(target).size(), 0);
-        return false;
-      }
-    }
+    List<? extends P4kRecord> records = catalogue.records(kind);
+    P4kSweepOutcome obstacle = obstacle(kind, records, catalogue.head().isComplete(kind));
+    Set<UUID> listed =
+        records.stream()
+            .map(P4kRecord::parsedGuid)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
     List<P4kKnownRow> live = liveRows(target);
-    List<P4kKnownRow> vanished = live.stream().filter(row -> !listed.contains(row.guid())).toList();
-    boolean guarded = exceedsMassGuard(live.size(), vanished.size());
-    if (guarded && !context.isOverrideMassGuard()) {
-      report.sweep(kind, P4kSweepOutcome.SKIPPED_MASS_GUARD, live.size(), vanished.size());
+    List<P4kKnownRow> unlisted = live.stream().filter(row -> !listed.contains(row.guid())).toList();
+    P4kImportReport report = context.getReport();
+    if (obstacle != null) {
+      report.sweep(kind, obstacle, live.size(), 0);
+      keep(target, unlisted, context);
       return false;
     }
-    report.sweep(kind, P4kSweepOutcome.SWEPT, live.size(), vanished.size());
-    vanished.forEach(row -> report.vanished(kind, row));
+    boolean guarded = exceedsMassGuard(live.size(), unlisted.size());
+    if (guarded && !context.isOverrideMassGuard()) {
+      report.sweep(kind, P4kSweepOutcome.SKIPPED_MASS_GUARD, live.size(), unlisted.size());
+      keep(target, unlisted, context);
+      return false;
+    }
+    report.sweep(kind, P4kSweepOutcome.SWEPT, live.size(), unlisted.size());
+    unlisted.forEach(row -> report.vanished(kind, row));
     if (context.isApply()) {
-      stamp(target, vanished, context);
+      change(target, unlisted, row -> row.setP4kDeletedAt(context.getNow()));
     }
     return guarded;
+  }
+
+  /**
+   * Tells why the catalogue's records of a kind do not tell which rows are gone.
+   *
+   * @param kind the kind
+   * @param records the kind's records
+   * @param complete whether the catalogue states the kind complete
+   * @return the reason, or {@code null} when they name every record of the kind once
+   */
+  @Nullable
+  private static P4kSweepOutcome obstacle(
+      @NotNull P4kKind kind, @NotNull List<? extends P4kRecord> records, boolean complete) {
+    if (records.isEmpty()) {
+      return P4kSweepOutcome.SKIPPED_EMPTY;
+    }
+    if (!complete) {
+      return P4kSweepOutcome.SKIPPED_PARTIAL;
+    }
+    Set<UUID> seen = new HashSet<>();
+    P4kSweepOutcome repeated = null;
+    for (P4kRecord record : records) {
+      UUID guid = record.parsedGuid();
+      if (guid == null) {
+        log.warn("P4K sweep of {} skipped: a record has no readable GUID.", kind);
+        return P4kSweepOutcome.SKIPPED_PARTIAL;
+      }
+      if (!seen.add(guid) && repeated == null) {
+        log.warn("P4K sweep of {} skipped: GUID {} occurs twice in the catalogue.", kind, guid);
+        repeated = P4kSweepOutcome.SKIPPED_DUPLICATE_GUID;
+      }
+    }
+    return repeated;
   }
 
   /**
@@ -146,24 +177,39 @@ public class P4kSweeper {
   }
 
   /**
-   * Stamps the vanished rows through their entities, so their version and update time move.
+   * Withdraws the origins of the rows an APPLY keeps although the catalogue does not list them.
    *
    * @param target the kind's table
-   * @param vanished the rows to stamp
-   * @param context the run, for the stamp time
+   * @param unlisted the rows
+   * @param context the run
    */
-  private void stamp(
+  private void keep(
       @NotNull P4kSweepTarget target,
-      @NotNull List<P4kKnownRow> vanished,
+      @NotNull List<P4kKnownRow> unlisted,
       @NotNull P4kImportContext context) {
-    List<UUID> ids = vanished.stream().map(P4kKnownRow::id).toList();
-    for (int from = 0; from < ids.size(); from += STAMP_BATCH) {
-      List<UUID> batch = ids.subList(from, Math.min(ids.size(), from + STAMP_BATCH));
-      entityManager
-          .createQuery(target.rowsByIdQuery(), P4kKeyedRow.class)
-          .setParameter("ids", batch)
-          .getResultList()
-          .forEach(row -> row.setP4kDeletedAt(context.getNow()));
+    if (context.isApply()) {
+      change(target, unlisted, row -> row.setP4kValueOrigins(P4kValueOrigins.NONE));
     }
+  }
+
+  /**
+   * Changes rows through their entities, so the version and update time of a changed one move.
+   *
+   * @param target the kind's table
+   * @param rows the rows
+   * @param change the change
+   */
+  private void change(
+      @NotNull P4kSweepTarget target,
+      @NotNull List<P4kKnownRow> rows,
+      @NotNull Consumer<P4kKeyedRow> change) {
+    P4kLinkDiff.inChunks(
+        rows.stream().map(P4kKnownRow::id).toList(),
+        ids ->
+            entityManager
+                .createQuery(target.rowsByIdQuery(), P4kKeyedRow.class)
+                .setParameter("ids", ids)
+                .getResultList()
+                .forEach(change));
   }
 }

@@ -157,3 +157,18 @@ completes has none.
 **Consequences.** Such a value leaves the public exchange until an export confirms it, and stays for
 members. An export with an incomplete dataset hides that dataset's values until a complete one is
 applied.
+
+## Amendment 8 (2026-12-23) — the rows of a kind and the loadout trees follow the same rule
+
+**Context.** Amendment 7 covers the tables of item values. An item, a ship or a row of another kind
+that the export does not list kept the attestations of its columns while the sweep left it alone, and
+so did the ports of a loadout tree a run kept without its loadout.
+
+**Decision.** When the sweep of a kind is held back, an APPLY withdraws every attestation of the rows
+the catalogue does not list. A loadout tree loses the origins of its ports together with its digest,
+since the digest covers the origins; the next APPLY that lists the loadout writes the tree again
+(ADR-0336 Amendment 3). The sweep decides this for every kind in one place. A row it stamps keeps its
+attestations: it is out of the game and shown as such.
+
+**Consequences.** An export of a selection, or one whose sweep the mass guard holds, hides the values
+of the rows it does not list from the public exchange until an APPLY lists them again.
