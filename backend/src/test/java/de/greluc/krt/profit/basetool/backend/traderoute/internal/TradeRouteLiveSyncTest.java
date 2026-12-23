@@ -1,0 +1,74 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.internal;
+
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+/** The route tool's rooms get frames only while its switch is on (REQ-TRADE-183, REQ-TRADE-186). */
+class TradeRouteLiveSyncTest {
+
+  private static final UUID MEMBER = UUID.fromString("5c1e7a2b-3d4f-4a6b-8c9d-0e1f2a3b4c5d");
+
+  private final LiveSyncPublisher publisher = mock(LiveSyncPublisher.class);
+  private final TradeRouteSwitch tool = mock(TradeRouteSwitch.class);
+  private final TradeRouteLiveSync liveSync = new TradeRouteLiveSync(publisher, tool);
+
+  @Test
+  void aNewDataVersionIsAnnouncedToEveryone() {
+    when(tool.isEnabled()).thenReturn(true);
+
+    liveSync.dataVersionBuilt();
+
+    verify(publisher)
+        .publishAfterCommit(
+            LiveSyncTopic.global(LiveSyncTopicClass.TRADE_ROUTES_DATA), List.of("data"));
+  }
+
+  @Test
+  void aMembersChangedOverheadsAreAnnouncedInTheirOwnRoom() {
+    when(tool.isEnabled()).thenReturn(true);
+
+    liveSync.overheadsChanged(MEMBER);
+
+    verify(publisher)
+        .publishAfterCommit(
+            LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_OWN, MEMBER), List.of("overheads"));
+  }
+
+  @Test
+  void nothingIsPublishedWhileTheToolIsOff() {
+    when(tool.isEnabled()).thenReturn(false);
+
+    liveSync.dataVersionBuilt();
+    liveSync.overheadsChanged(MEMBER);
+
+    verifyNoInteractions(publisher);
+  }
+}

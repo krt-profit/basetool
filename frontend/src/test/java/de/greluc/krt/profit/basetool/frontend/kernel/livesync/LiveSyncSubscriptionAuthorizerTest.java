@@ -116,6 +116,34 @@ class LiveSyncSubscriptionAuthorizerTest {
   }
 
   @Test
+  void aMembersRouteRoomAdmitsNobodyElse_notEvenAnAdmin() {
+    UUID member = UUID.randomUUID();
+    LiveSyncTopic routes = LiveSyncTopic.parse("traderoutes:" + member);
+
+    assertThat(authorizer.authorize(routes, TOKEN, PIN, Set.of(), member))
+        .isEqualTo(Decision.ALLOW);
+    assertThat(authorizer.authorize(routes, TOKEN, PIN, Set.of("ROLE_ADMIN"), UUID.randomUUID()))
+        .isEqualTo(Decision.DENY);
+    assertThat(authorizer.authorize(routes, TOKEN, PIN, Set.of(), null)).isEqualTo(Decision.DENY);
+    assertThat(server.getRequestCount()).isZero();
+  }
+
+  @Test
+  void theRouteDataRoomAdmitsMembersAndAdminsWithoutAskingTheBackend() {
+    LiveSyncTopic topic = LiveSyncTopic.parse("traderoutes-data");
+
+    assertThat(authorizer.authorize(topic, TOKEN, PIN, Set.of("ROLE_KRT_MEMBER"), null))
+        .isEqualTo(Decision.ALLOW);
+    assertThat(authorizer.authorize(topic, TOKEN, PIN, Set.of("ROLE_ADMIN"), null))
+        .isEqualTo(Decision.ALLOW);
+    assertThat(authorizer.authorize(topic, TOKEN, PIN, Set.of("ROLE_PENDING_APPROVAL"), null))
+        .isEqualTo(Decision.DENY);
+    assertThat(authorizer.authorize(topic, TOKEN, PIN, null, null))
+        .isEqualTo(Decision.DENY_INDETERMINATE);
+    assertThat(server.getRequestCount()).isZero();
+  }
+
+  @Test
   void theAdminDashboardRoomAdmitsOnlyAnAdminWithoutAskingTheBackend() {
     LiveSyncTopic topic = LiveSyncTopic.parse("admin-dashboard");
 

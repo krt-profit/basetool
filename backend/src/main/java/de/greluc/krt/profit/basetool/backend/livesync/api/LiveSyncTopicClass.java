@@ -147,7 +147,13 @@ public enum LiveSyncTopicClass {
    * Global admin room of the patch-change page: the backend pokes {@code history} after a trigger
    * or a label correction; only administrators may listen (REQ-PATCH-008).
    */
-  PATCH_CHANGE("patch-change", false, "patch_change");
+  PATCH_CHANGE("patch-change", false, "patch_change"),
+
+  /** A member's own state in the route tool, keyed by the member's id (REQ-TRADE-183). */
+  TRADE_ROUTES_OWN("traderoutes", true, "traderoutes_own"),
+
+  /** Global route-data room; the backend pokes {@code data} for a new data version. */
+  TRADE_ROUTES_DATA("traderoutes-data", false, "traderoutes_data");
 
   private static final Set<String> INVENTORY_ALL_SECTIONS = Set.of("stock", "stock-levels");
   private static final Set<String> SHIPS_SECTIONS = Set.of("ships");
@@ -167,6 +173,8 @@ public enum LiveSyncTopicClass {
           "loaner-revisions",
           "loaner-texts",
           "loaner-pairs");
+  private static final Set<String> TRADE_ROUTES_OWN_SECTIONS =
+      Set.of("jobs", "saved", "shares", "overheads", "reports", "flight", "flight-history");
   private static final Set<String> ADMIN_DASHBOARD_SECTIONS =
       Set.of(
           AdminDashboardLiveSync.DELETION_REQUESTS,
@@ -243,6 +251,8 @@ public enum LiveSyncTopicClass {
       case ORGUNIT_BANK -> Set.of("orgUnitBank");
       case ADMIN_DASHBOARD -> ADMIN_DASHBOARD_SECTIONS;
       case PATCH_CHANGE -> Set.of("history");
+      case TRADE_ROUTES_OWN -> TRADE_ROUTES_OWN_SECTIONS;
+      case TRADE_ROUTES_DATA -> Set.of("data");
     };
   }
 

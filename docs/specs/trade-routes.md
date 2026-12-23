@@ -3220,7 +3220,10 @@ backend's registry where the backend publishes, under the section-map parity of 
 **Acceptance**
 
 - [ ] Saving a route in one tab adds it to the open list of another tab of the member in place.
-- [ ] Another member's subscribe to the room is refused.
+- [x] Another member's subscribe to the room is refused.
+
+**Enforced by (the room):** `LiveSyncSubscriptionAuthorizerTest`, `LiveSyncTopicTest`,
+`LiveSyncTopicRegistryParityTest`, `TradeRouteLiveSyncTest`
 
 #### REQ-TRADE-184 — `traderoutes-unit:{orgUnitId}` carries a unit's route list
 

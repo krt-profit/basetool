@@ -186,6 +186,24 @@ class LiveSyncTopicTest {
   }
 
   @Test
+  void parse_acceptsAMembersRouteRoomAndTheGlobalRouteDataRoom() {
+    UUID member = UUID.randomUUID();
+    LiveSyncTopic own = LiveSyncTopic.parse("traderoutes:" + member);
+    LiveSyncTopic data = LiveSyncTopic.parse("traderoutes-data");
+
+    assertThat(own).isNotNull();
+    assertThat(own.topicClass()).isEqualTo(LiveSyncTopicClass.TRADE_ROUTES_OWN);
+    assertThat(own.topicClass().allowedSections())
+        .containsExactlyInAnyOrder(
+            "jobs", "saved", "shares", "overheads", "reports", "flight", "flight-history");
+    assertThat(data).isNotNull();
+    assertThat(data.topicClass()).isEqualTo(LiveSyncTopicClass.TRADE_ROUTES_DATA);
+    assertThat(data.topicClass().allowedSections()).containsExactly("data");
+    assertThat(LiveSyncTopic.parse("traderoutes")).isNull();
+    assertThat(LiveSyncTopic.parse("traderoutes-data:" + member)).isNull();
+  }
+
+  @Test
   void parse_acceptsTheMemberRoomOfOneMember_gatedByTheAdminRole() {
     UUID memberId = UUID.randomUUID();
     LiveSyncTopic topic = LiveSyncTopic.parse("member:" + memberId);

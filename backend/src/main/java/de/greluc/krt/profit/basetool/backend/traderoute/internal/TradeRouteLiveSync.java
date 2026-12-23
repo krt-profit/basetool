@@ -1,0 +1,64 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.internal;
+
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
+import java.util.List;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.springframework.stereotype.Component;
+
+/**
+ * Tells open route pages what changed, after the commit and only while the tool is switched on
+ * (REQ-TRADE-183, REQ-TRADE-186).
+ */
+@Component
+@RequiredArgsConstructor
+class TradeRouteLiveSync {
+
+  private static final String DATA = "data";
+  private static final String OVERHEADS = "overheads";
+
+  private final LiveSyncPublisher publisher;
+  private final TradeRouteSwitch tool;
+
+  /** Announces a new data version to every open route page. */
+  void dataVersionBuilt() {
+    publish(LiveSyncTopic.global(LiveSyncTopicClass.TRADE_ROUTES_DATA), DATA);
+  }
+
+  /**
+   * Announces a member's changed stop overheads to the member's own pages.
+   *
+   * @param memberId the member
+   */
+  void overheadsChanged(@NotNull UUID memberId) {
+    publish(LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_OWN, memberId), OVERHEADS);
+  }
+
+  private void publish(@NotNull LiveSyncTopic topic, @NotNull String section) {
+    if (tool.isEnabled()) {
+      publisher.publishAfterCommit(topic, List.of(section));
+    }
+  }
+}

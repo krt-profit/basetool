@@ -444,7 +444,40 @@ public enum LiveSyncTopicClass {
    * refresh reads through the backend's own gates.
    */
   PURCHASING_DEALS(
-      "purchasing-deals", false, Set.of("deals"), false, "purchasing_deals", null, null);
+      "purchasing-deals", false, Set.of("deals"), false, "purchasing_deals", null, null),
+
+  /**
+   * A member's own state in the route tool, keyed by the member's id: route jobs, saved and shared
+   * routes, stop overheads, stop reports and flights; only that member may subscribe ({@link
+   * #personal}, REQ-TRADE-183).
+   */
+  TRADE_ROUTES_OWN(
+      "traderoutes",
+      true,
+      Set.of("jobs", "saved", "shares", "overheads", "reports", "flight", "flight-history"),
+      false,
+      "traderoutes_own",
+      null,
+      null,
+      null,
+      null,
+      true),
+
+  /**
+   * Global room of the route tool's data with the {@code data} section, which the backend publishes
+   * for a new data version; authorized locally by {@code ROLE_KRT_MEMBER} or {@code ROLE_ADMIN}
+   * ({@link #requiredAnyRole}, REQ-TRADE-186).
+   */
+  TRADE_ROUTES_DATA(
+      "traderoutes-data",
+      false,
+      Set.of("data"),
+      false,
+      "traderoutes_data",
+      null,
+      null,
+      null,
+      Set.of(Roles.authority(Roles.ADMIN), Roles.authority(Roles.KRT_MEMBER)));
 
   /** The wire prefix identifying the class. */
   private final @NotNull String prefix;
