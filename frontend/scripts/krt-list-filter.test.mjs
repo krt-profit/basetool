@@ -423,6 +423,16 @@ test('a denied storage leaves the filter working', () => {
     assert.deepEqual(urls(h.ui), [`${LIST}?faction=f-2&sort=name&size=50`]);
 });
 
+test('a form without the remembered select leaves the stored choice alone', () => {
+    const h = load({
+        remember: { key: 'member_filter', names: ['locationId'] },
+        stored: { member_filter: '{"locationId":"l-1"}' },
+    });
+    h.faction.value = 'f-1';
+    h.form.fire('change', h.faction);
+    assert.deepEqual(JSON.parse(h.stored.member_filter), { locationId: 'l-1' });
+});
+
 test('a list that remembers nothing never touches the storage', () => {
     const h = load({ stored: { member_filter: '{"faction":"f-2"}' } });
     h.faction.value = 'f-1';

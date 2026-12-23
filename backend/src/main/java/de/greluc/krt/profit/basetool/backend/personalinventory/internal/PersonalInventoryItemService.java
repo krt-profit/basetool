@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.PersonalInventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.City;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
@@ -83,17 +84,30 @@ public class PersonalInventoryItemService {
    *
    * @param ownerUserId {@code app_user.id} of the caller
    * @param query optional case-insensitive substring filter on the item name
+   * @param locationId optional storage place the items lie at (REQ-INV-076)
    * @param pageable page request (sort fields whitelisted by {@link #SORTABLE_FIELDS})
    * @return paged response DTOs
    */
   public Page<PersonalInventoryItemResponse> listOwn(
-      @NotNull UUID ownerUserId, @Nullable String query, @NotNull Pageable pageable) {
-    Page<PersonalInventoryItem> page =
-        (query == null || query.isBlank())
-            ? repository.findAllByOwnerUserId(ownerUserId, pageable)
-            : repository.findAllByOwnerUserIdAndNameContainingIgnoreCase(
-                ownerUserId, query.trim(), pageable);
-    return page.map(mapper::toResponse);
+      @NotNull UUID ownerUserId,
+      @Nullable String query,
+      @Nullable UUID locationId,
+      @NotNull Pageable pageable) {
+    String needle = query == null || query.isBlank() ? null : query.trim();
+    return repository
+        .findOwnedFiltered(ownerUserId, LikePatterns.escapeNullable(needle), locationId, pageable)
+        .map(mapper::toResponse);
+  }
+
+  /**
+   * Lists the storage places the caller's items name, the choice of the location filter
+   * (REQ-INV-076).
+   *
+   * @param ownerUserId {@code app_user.id} of the caller
+   * @return each place once, by name
+   */
+  public @NotNull List<LocationReferenceDto> listItemLocations(@NotNull UUID ownerUserId) {
+    return repository.findItemLocations(ownerUserId);
   }
 
   /**
@@ -190,7 +204,7 @@ public class PersonalInventoryItemService {
    */
   public Page<PersonalInventoryItemResponse> listForUser(
       @NotNull UUID targetSub, @Nullable String query, @NotNull Pageable pageable) {
-    return listOwn(targetSub, query, pageable);
+    return listOwn(targetSub, query, null, pageable);
   }
 
   /**

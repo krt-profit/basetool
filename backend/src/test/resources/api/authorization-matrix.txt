@@ -666,6 +666,7 @@ PUT /api/v1/personal-inventory/admin/items/{id} | AdminPersonalInventoryControll
 GET /api/v1/personal-inventory/admin/{userId} | AdminPersonalInventoryController#listForUser | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 POST /api/v1/personal-inventory/admin/{userId} | AdminPersonalInventoryController#createForUser | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 GET /api/v1/personal-inventory/admin/{userId}/locations | AdminPersonalInventoryController#searchSelectableLocationsForUser | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
+GET /api/v1/personal-inventory/item-locations | PersonalInventoryController#listItemLocations | pre=isAuthenticated() | url=/api/v1/personal-inventory/** -> authenticated
 GET /api/v1/personal-inventory/locations | PersonalInventoryController#searchSelectableLocations | pre=isAuthenticated() | url=/api/v1/personal-inventory/** -> authenticated
 DELETE /api/v1/personal-inventory/{id} | PersonalInventoryController#delete | pre=isAuthenticated() | url=/api/v1/personal-inventory/** -> authenticated
 GET /api/v1/personal-inventory/{id} | PersonalInventoryController#get | pre=isAuthenticated() | url=/api/v1/personal-inventory/** -> authenticated

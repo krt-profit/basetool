@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.personalinventory.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -45,17 +46,45 @@ import org.springframework.stereotype.Repository;
 public interface PersonalInventoryItemRepository
     extends JpaRepository<PersonalInventoryItem, UUID> {
 
-  /** Returns every entity matching the derived {@code findAllByOwnerUserId} criteria. */
-  @EntityGraph(attributePaths = "location")
-  Page<PersonalInventoryItem> findAllByOwnerUserId(UUID ownerUserId, Pageable pageable);
-
   /**
-   * Returns every entity matching the derived {@code
-   * findAllByOwnerUserIdAndNameContainingIgnoreCase} criteria.
+   * Returns one page of the owner's items under the list filters, with their place.
+   *
+   * @param ownerUserId {@code app_user.id} of the inventory's owner
+   * @param q the LIKE-escaped fragment of the item name, or {@code null} for every name
+   * @param locationId the storage place the items lie at, or {@code null} for every place
+   *     (REQ-INV-076)
+   * @param pageable the page and its order
+   * @return the matching items
    */
   @EntityGraph(attributePaths = "location")
-  Page<PersonalInventoryItem> findAllByOwnerUserIdAndNameContainingIgnoreCase(
-      UUID ownerUserId, String nameFragment, Pageable pageable);
+  @Query(
+      """
+      SELECT p FROM PersonalInventoryItem p WHERE p.ownerUserId = :ownerUserId
+      AND (cast(:q as string) IS NULL
+      OR LOWER(p.name) LIKE LOWER(CONCAT('%', cast(:q as string), '%')) ESCAPE '\\')
+      AND (:locationId IS NULL OR p.location.id = :locationId)
+      """)
+  Page<PersonalInventoryItem> findOwnedFiltered(
+      @Param("ownerUserId") UUID ownerUserId,
+      @Param("q") @Nullable String q,
+      @Param("locationId") @Nullable UUID locationId,
+      Pageable pageable);
+
+  /**
+   * Lists the storage places the owner's items name (REQ-INV-076).
+   *
+   * @param ownerUserId {@code app_user.id} of the inventory's owner
+   * @return each place once, by name
+   */
+  @Query(
+      """
+      SELECT DISTINCT new de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto(
+        l.id, l.name)
+      FROM PersonalInventoryItem p JOIN p.location l
+      WHERE p.ownerUserId = :ownerUserId
+      ORDER BY l.name, l.id
+      """)
+  List<LocationReferenceDto> findItemLocations(@Param("ownerUserId") UUID ownerUserId);
 
   /** Derived Spring-Data query - returns entities matching {@code IdAndOwnerUserId}. */
   Optional<PersonalInventoryItem> findByIdAndOwnerUserId(UUID id, UUID ownerUserId);

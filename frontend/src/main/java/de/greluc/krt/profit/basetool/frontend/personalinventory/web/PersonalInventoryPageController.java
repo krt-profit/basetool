@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintD
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.LocationFilterView;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.RelayParams;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import de.greluc.krt.profit.basetool.frontend.personalinventory.client.PersonalInventoryBackendClient;
@@ -39,6 +40,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -60,6 +62,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.util.UriComponentsBuilder;
 
 /**
  * Page controller backing the personal inventory user area. Renders the list view, the create/edit
@@ -81,6 +84,8 @@ public class PersonalInventoryPageController {
    * Renders the personal-inventory list with the create/edit modal.
    *
    * @param q optional free-text filter, echoed into the search input
+   * @param locationId optional storage place the items lie at (REQ-INV-076); anything but a UUID
+   *     means every place
    * @param page zero-based page index
    * @param size page size, defaults to 50
    * @param sort optional sort spec ({@code field,asc|desc}), whitelisted by the backend
@@ -93,6 +98,7 @@ public class PersonalInventoryPageController {
   @GetMapping
   public String view(
       @RequestParam(required = false) String q,
+      @RequestParam(required = false) String locationId,
       @RequestParam(required = false) Integer page,
       @RequestParam(required = false) Integer size,
       @RequestParam(required = false) String sort,
@@ -101,7 +107,7 @@ public class PersonalInventoryPageController {
     if (!model.containsAttribute("personalInventoryForm")) {
       model.addAttribute("personalInventoryForm", new PersonalInventoryForm());
     }
-    populateListing(model, q, page, size, sort);
+    populateListing(model, q, RelayParams.uuidOrNull(locationId), page, size, sort);
     if ("results".equals(fragment)) {
       return "personalinventory/personal-inventory :: results";
     }
@@ -144,7 +150,7 @@ public class PersonalInventoryPageController {
     if (bindingResult.hasErrors()) {
       model.addAttribute("showItemModal", true);
       model.addAttribute("modalAction", "/personal-inventory/add");
-      populateListing(model, null, null, null, null);
+      populateListing(model, null, null, null, null, null);
       return "personalinventory/personal-inventory";
     }
 
@@ -185,7 +191,7 @@ public class PersonalInventoryPageController {
     if (bindingResult.hasErrors()) {
       model.addAttribute("showItemModal", true);
       model.addAttribute("modalAction", "/personal-inventory/" + id + "/update");
-      populateListing(model, null, null, null, null);
+      populateListing(model, null, null, null, null, null);
       return "personalinventory/personal-inventory";
     }
 
@@ -333,27 +339,62 @@ public class PersonalInventoryPageController {
 
   /**
    * Populates the model attributes that the {@code personal-inventory} template needs to render the
-   * listing under the modal: the filter query echoed into the search input, the fetched item list
-   * and the page metadata used by the pagination fragment. Used both by the GET handler and by the
-   * POST handlers when re-rendering after a validation error.
+   * listing under the modal: the filter query echoed into the search input, the location filter,
+   * the fetched item list and the page metadata used by the pagination fragment. Used both by the
+   * GET handler and by the POST handlers when re-rendering after a validation error.
    */
   private void populateListing(
-      @NotNull Model model, String q, Integer page, Integer size, String sort) {
+      @NotNull Model model,
+      @Nullable String q,
+      @Nullable UUID locationId,
+      @Nullable Integer page,
+      @Nullable Integer size,
+      @Nullable String sort) {
+    boolean searching = q != null && !q.isBlank();
     model.addAttribute("filterQuery", q == null ? "" : q);
-    PageResponse<PersonalInventoryItemDto> items = fetchItems(q, page, size, sort);
+    model.addAttribute("filtered", searching || locationId != null);
+    model.addAttribute(
+        LocationFilterView.MODEL_ATTRIBUTE,
+        new LocationFilterView(
+            locationId,
+            SectionFallback.load(
+                log, "item-locations", personalInventoryClient::itemLocations, List.of())));
+    model.addAttribute("paginationBaseUrl", paginationBaseUrl(searching ? q : null, locationId));
+    PageResponse<PersonalInventoryItemDto> items = fetchItems(q, locationId, page, size, sort);
     model.addAttribute("items", items != null ? items.content() : Collections.emptyList());
     model.addAttribute("page", items);
   }
 
+  /**
+   * Builds the pagination base URL keeping the active filters.
+   *
+   * @param q the search term, or {@code null} for none
+   * @param locationId the chosen place, or {@code null} for every place
+   * @return the encoded base URL without paging params
+   */
+  private static @NotNull String paginationBaseUrl(@Nullable String q, @Nullable UUID locationId) {
+    return UriComponentsBuilder.fromPath("/personal-inventory")
+        .queryParamIfPresent("q", Optional.ofNullable(q))
+        .queryParamIfPresent("locationId", Optional.ofNullable(locationId))
+        .encode()
+        .build()
+        .toUriString();
+  }
+
   private PageResponse<PersonalInventoryItemDto> fetchItems(
-      String q, Integer page, Integer size, String sort) {
+      @Nullable String q,
+      @Nullable UUID locationId,
+      @Nullable Integer page,
+      @Nullable Integer size,
+      @Nullable String sort) {
     return SectionFallback.load(
         log,
         "items",
         () ->
             personalInventoryClient.itemPage(
                 new PersonalInventoryBackendClient.ItemQuery(
-                    page, size == null ? 50 : size, RelayParams.sortSpecOrNull(sort), q)),
+                    page, size == null ? 50 : size, RelayParams.sortSpecOrNull(sort), q),
+                locationId),
         new PageResponse<>(new ArrayList<>(), 0, size == null ? 50 : size, 0, 0, List.of()));
   }
 

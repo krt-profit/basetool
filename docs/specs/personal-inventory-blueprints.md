@@ -106,17 +106,32 @@ the form modal on validation errors (`showItemModal`).
 
 ### REQ-INV-076 — „Mein Inventar" filters by location
 
-> **Status:** Specified, not implemented.
-
 The items page takes an optional `locationId` beside `q` that keeps only the caller's items at that
 storage place, asked from the backend and combined with the search as AND. It has a control in the
 toolbar that offers the places the caller's items name. The choice is remembered (REQ-UI-017) and
 mirrored to the address, so the starmap links to it (REQ-MAP-034).
 
+- `GET /api/v1/personal-inventory` takes the `locationId`; an unknown id lists nothing.
+  `GET /api/v1/personal-inventory/item-locations` names the places of the caller's items. An item
+  whose place no longer resolves has none and shows only without the filter.
+- The control, its offer and the remembering are those of REQ-HANGAR-045; the browser key is
+  `personal_inventory_filter`.
+- A filtered list without an entry says „Keine Treffer" and offers „Filter zurücksetzen".
+
 **Acceptance**
 
-- [ ] The filter swaps the list in place, survives a write and combines with the search.
-- [ ] A link with a `locationId` beats the remembered choice.
+- [x] The filter swaps the list in place, survives a write and combines with the search.
+  *`PersonalInventoryItemRepositoryTest`, `PersonalInventoryPageControllerMvcTest`,
+  `krt-list-filter.test.mjs`, `krt-location-filter.test.mjs`.*
+- [x] A link with a `locationId` beats the remembered choice. *`krt-list-filter.test.mjs`.*
+
+**Enforced by:** `PersonalInventoryItemRepositoryTest`, `PersonalInventoryItemServiceTest`,
+`PersonalInventoryControllerTest`, `PersonalInventoryBackendClientTest`,
+`PersonalInventoryPageControllerMvcTest`, `krt-list-filter.test.mjs`,
+`krt-location-filter.test.mjs` · **Code:** `PersonalInventoryItemRepository#findOwnedFiltered`,
+`PersonalInventoryItemRepository#findItemLocations`, `PersonalInventoryController`,
+`PersonalInventoryPageController`, `LocationFilterView`, `kernel/krt-list-filter.js`,
+`kernel/krt-location-filter.js`, `templates/personalinventory/personal-inventory.html`
 
 **Issues:** [#4349](https://github.com/krt-profit/basetool/issues/4349)
 

@@ -138,12 +138,13 @@ export function bindListFilter({ form, results, searchId, listPath, remember }) 
         ).filter((select) => names.includes(select.name));
     }
 
-    /** Stores the current choice of the remembered selects. */
+    /** Stores the current choice of the remembered selects, if the form holds any. */
     function persist() {
-        if (!remember) return;
+        const selects = rememberedSelects();
+        if (!remember || selects.length === 0) return;
         writeChoice(
             remember.key,
-            Object.fromEntries(rememberedSelects().map((select) => [select.name, select.value])),
+            Object.fromEntries(selects.map((select) => [select.name, select.value])),
         );
     }
 
