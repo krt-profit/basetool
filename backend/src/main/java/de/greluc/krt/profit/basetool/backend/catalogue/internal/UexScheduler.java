@@ -121,14 +121,14 @@ public class UexScheduler {
       SyncRunService.Result items =
           syncRuns.run(
               SyncSourceSystem.UEX, SyncAggregate.GAME_ITEM, null, uexItemSyncService::syncItems);
-      requireComplete(SyncAggregate.GAME_ITEM, items);
+      items.requireComplete(SyncAggregate.GAME_ITEM);
       itemsProcessed = items.count();
       if (Boolean.TRUE.equals(properties.itemPriceSyncEnabled())) {
         runStep(SyncAggregate.ITEM_PRICE, uexItemPriceSyncService::syncItemPrices);
       }
       runStep(SyncAggregate.REFINING_METHOD, uexRefinerySyncService::syncRefiningMethods);
       runStep(SyncAggregate.REFINERY_YIELD, uexRefinerySyncService::syncRefineryYields);
-      requireComplete(SyncAggregate.SHIP_TYPE, shipTypes);
+      shipTypes.requireComplete(SyncAggregate.SHIP_TYPE);
     } finally {
       try {
         uexUniverseSyncService.reconcileRefineryTerminalFlags();
@@ -142,7 +142,7 @@ public class UexScheduler {
   }
 
   private void runStep(SyncAggregate aggregate, Runnable task) {
-    requireComplete(aggregate, runSlice(aggregate, task));
+    runSlice(aggregate, task).requireComplete(aggregate);
   }
 
   private SyncRunService.Result runSlice(SyncAggregate aggregate, Runnable task) {
@@ -154,16 +154,6 @@ public class UexScheduler {
           task.run();
           return 0;
         });
-  }
-
-  private static void requireComplete(SyncAggregate aggregate, SyncRunService.Result result) {
-    if (!result.complete()) {
-      throw new IllegalStateException(
-          "UEX sync did not completely apply a catalogue slice: "
-              + aggregate
-              + "="
-              + result.status());
-    }
   }
 
   /**

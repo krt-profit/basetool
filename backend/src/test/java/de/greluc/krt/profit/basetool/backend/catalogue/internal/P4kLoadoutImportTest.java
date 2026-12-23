@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
@@ -28,6 +29,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepositor
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortEditability;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortVisibility;
 import de.greluc.krt.profit.basetool.backend.support.StatementCounter;
 import jakarta.persistence.EntityManager;
 import java.util.Comparator;
@@ -71,6 +74,8 @@ class P4kLoadoutImportTest {
 
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
+  @Autowired private P4kImportRunRepository runRepository;
+  @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private GameItemRepository gameItemRepository;
   @Autowired private ShipTypeLoadoutPortRepository portRepository;
@@ -422,9 +427,131 @@ class P4kLoadoutImportTest {
     assertThat(changes)
         .filteredOn(c -> c.getChangeType() == P4kChangeType.UNKNOWN_VALUE)
         .filteredOn(c -> P4kTestCatalogues.PLAYER_SHIP.equals(c.getGuid()))
+        .filteredOn(c -> "source".equals(c.getFieldName()))
         .singleElement()
         .satisfies(c -> assertThat(c.getNewValue()).isEqualTo("inherited"));
     assertThat(port(ports(titan), "hardpoint_paint", null).getSource()).isNull();
+  }
+
+  @Test
+  void aShipPortStoresItsMountFlagsAndVisibility() {
+    ShipType titan = ship("Avenger Titan", "AEGS_Avenger_Titan");
+    ObjectNode root = P4kTestCatalogues.tree();
+    ((ObjectNode) titanPort(root, "hardpoint_paint").get("mountFlags").get("value"))
+        .put("editability", "conflicting")
+        .put("swapOnly", true);
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+    List<ShipTypeLoadoutPort> ports = ports(titan);
+
+    ShipTypeLoadoutPort paint = port(ports, "hardpoint_paint", null);
+    assertThat(paint.getMountEditability()).isEqualTo(P4kPortEditability.CONFLICTING);
+    assertThat(paint.getMountSwapOnly()).isTrue();
+    assertThat(paint.getVisibility()).isEqualTo(P4kPortVisibility.VISIBLE);
+    ShipTypeLoadoutPort scanner = port(ports, "hardpoint_scanner", null);
+    assertThat(scanner.getMountEditability()).isEqualTo(P4kPortEditability.UNEDITABLE);
+    assertThat(scanner.getMountSwapOnly()).isFalse();
+    assertThat(scanner.getVisibility()).isEqualTo(P4kPortVisibility.INVISIBLE);
+    ShipTypeLoadoutPort nose = port(ports, "hardpoint_weapon_class2_nose", null);
+    ShipTypeLoadoutPort gun = port(ports, "hardpoint_class_2", nose);
+    assertThat(gun.getMountEditability()).isEqualTo(P4kPortEditability.EDITABLE);
+    assertThat(gun.getVisibility()).isEqualTo(P4kPortVisibility.UNSPECIFIED);
+  }
+
+  @Test
+  void theVisibilityKeepsAnOriginOfItsOwn_apartFromThePorts() {
+    ShipType titan = ship("Avenger Titan", "AEGS_Avenger_Titan");
+
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    List<ShipTypeLoadoutPort> ports = ports(titan);
+
+    ShipTypeLoadoutPort nose = port(ports, "hardpoint_weapon_class2_nose", null);
+    ShipTypeLoadoutPort gun = port(ports, "hardpoint_class_2", nose);
+    assertThat(gun.getP4kValueOrigin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+    assertThat(gun.getVisibilityValueOrigin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+  }
+
+  @Test
+  void aPortWithoutMountFlagsAndVisibilityStoresNeither() {
+    ShipType titan = ship("Avenger Titan", "AEGS_Avenger_Titan");
+    ObjectNode root = P4kTestCatalogues.tree();
+    titanPort(root, "hardpoint_paint").remove(List.of("mountFlags", "visibility"));
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    ShipTypeLoadoutPort paint = port(ports(titan), "hardpoint_paint", null);
+    assertThat(paint.getMountEditability()).isNull();
+    assertThat(paint.getMountSwapOnly()).isNull();
+    assertThat(paint.getVisibility()).isNull();
+    assertThat(paint.getVisibilityValueOrigin()).isNull();
+  }
+
+  @Test
+  void anUnknownEditabilityAndVisibilityAreStoredAsNoneAndReported() {
+    ShipType titan = ship("Avenger Titan", "AEGS_Avenger_Titan");
+    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode port = titanPort(root, "hardpoint_paint");
+    ((ObjectNode) port.get("mountFlags").get("value")).put("editability", "someday");
+    ((ObjectNode) port.get("visibility")).put("value", "blurred");
+
+    List<P4kImportChange> changes = runs.previewWithReport(P4kTestCatalogues.bytes(root)).changes();
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(changes)
+        .filteredOn(c -> c.getChangeType() == P4kChangeType.UNKNOWN_VALUE)
+        .filteredOn(c -> P4kTestCatalogues.PLAYER_SHIP.equals(c.getGuid()))
+        .extracting(P4kImportChange::getFieldName, P4kImportChange::getNewValue)
+        .contains(tuple("mountFlags.editability", "someday"), tuple("visibility", "blurred"));
+    ShipTypeLoadoutPort paint = port(ports(titan), "hardpoint_paint", null);
+    assertThat(paint.getMountEditability()).isNull();
+    assertThat(paint.getVisibility()).isNull();
+  }
+
+  @Test
+  void aFlagP4kxDoesNotInterpretIsReportedOncePerRunWithItsPorts() {
+    ship("Avenger Titan", "AEGS_Avenger_Titan");
+    ObjectNode root = P4kTestCatalogues.tree();
+    ((ObjectNode) titanPort(root, "hardpoint_scanner").get("mountFlags").get("value"))
+        .putArray("unknownWords")
+        .addObject()
+        .put("word", "left");
+
+    List<P4kImportChange> changes = runs.previewWithReport(P4kTestCatalogues.bytes(root)).changes();
+
+    assertThat(changes)
+        .filteredOn(c -> P4kImportReport.PORT_FLAG_FIELD.equals(c.getFieldName()))
+        .singleElement()
+        .satisfies(c -> {
+          assertThat(c.getChangeType()).isEqualTo(P4kChangeType.UNKNOWN_VALUE);
+          assertThat(c.getGuid()).isEqualTo(P4kTestCatalogues.PLAYER_SHIP);
+          assertThat(c.getNewValue()).isEqualTo("left");
+          assertThat(c.getOldValue()).isEqualTo("2");
+        });
+  }
+
+  @Test
+  void aPortTypeOnNeitherListIsReportedByNameAndCounted() {
+    ship("Avenger Titan", "AEGS_Avenger_Titan");
+    ObjectNode root = P4kTestCatalogues.tree();
+    ((ObjectNode) titanPort(root, "hardpoint_paint").at("/types/value/0/type"))
+        .put("value", "HoloEmitter");
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    UUID runId = runRepository.findTop2ByOrderByAppliedAtDesc().getFirst().getId();
+    assertThat(changeRepository.findAll())
+        .filteredOn(c -> P4kImportReport.PORT_TYPE_FIELD.equals(c.getFieldName()))
+        .singleElement()
+        .satisfies(c -> {
+          assertThat(c.getChangeType()).isEqualTo(P4kChangeType.UNKNOWN_VALUE);
+          assertThat(c.getGuid()).isEqualTo(P4kTestCatalogues.PLAYER_SHIP);
+          assertThat(c.getNewValue()).isEqualTo("HoloEmitter");
+          assertThat(c.getOldValue()).isEqualTo("1");
+        });
+    assertThat(
+            changeRepository.countDistinctNewValues(
+                runId, P4kChangeType.UNKNOWN_VALUE, P4kImportReport.PORT_TYPE_FIELD))
+        .isEqualTo(1L);
   }
 
   @Test

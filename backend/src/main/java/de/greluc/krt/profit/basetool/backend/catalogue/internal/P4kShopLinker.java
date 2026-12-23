@@ -63,7 +63,7 @@ public class P4kShopLinker {
   private static final List<P4kReviewReason> REASONS =
       List.of(P4kReviewReason.SHOP_LINK_AMBIGUOUS, P4kReviewReason.SHOP_LINK_NOT_FOUND);
 
-  private final StarmapPlaceRows placeRows;
+  private final TerminalPlaceObjects terminalPlaces;
   private final StarmapObjectRepository objectRepository;
   private final ShopRepository shopRepository;
   private final P4kRunResolvedCases runResolvedCases;
@@ -229,48 +229,18 @@ public class P4kShopLinker {
   }
 
   /**
-   * Groups the UEX terminals by the starmap object of their place: the terminal's own link, else
-   * that of its nearest linked parent.
+   * Groups the UEX terminals by the starmap object of their place.
    *
    * @return the terminals by place; a terminal without a linked place is left out
    */
   @NotNull
   Map<UUID, List<StarmapPlaceRow>> terminalsByPlace() {
-    StarmapParentLinks<UUID> links = new StarmapParentLinks<>();
-    for (StarmapPlaceKind kind : StarmapPlaceKind.values()) {
-      if (kind == StarmapPlaceKind.TERMINAL) {
-        continue;
-      }
-      for (StarmapPlaceRow row : placeRows.rows(kind)) {
-        if (row.starmapObjectId() != null) {
-          links.put(row, row.starmapObjectId());
-        }
-      }
-    }
-    Map<StarmapPlaceKind, Map<String, UUID>> linked = links.byKind();
     Map<UUID, List<StarmapPlaceRow>> byPlace = new HashMap<>();
-    for (StarmapPlaceRow terminal : placeRows.rows(StarmapPlaceKind.TERMINAL)) {
-      UUID place = placeOf(terminal, linked);
-      if (place != null) {
-        byPlace.computeIfAbsent(place, _ -> new ArrayList<>()).add(terminal);
-      }
-    }
+    terminalPlaces
+        .byTerminal()
+        .forEach((terminal, place) ->
+            byPlace.computeIfAbsent(place, _ -> new ArrayList<>()).add(terminal));
     return byPlace;
-  }
-
-  /**
-   * Returns the starmap object of a terminal's place.
-   *
-   * @param terminal the terminal
-   * @param linked the links of the other UEX rows by kind, star system and name
-   * @return the terminal's own link, else its nearest linked parent's, or {@code null}
-   */
-  @Nullable
-  private static UUID placeOf(
-      @NotNull StarmapPlaceRow terminal, @NotNull Map<StarmapPlaceKind, Map<String, UUID>> linked) {
-    return terminal.starmapObjectId() != null
-        ? terminal.starmapObjectId()
-        : terminal.nearestLinkedParent(linked);
   }
 
   /**

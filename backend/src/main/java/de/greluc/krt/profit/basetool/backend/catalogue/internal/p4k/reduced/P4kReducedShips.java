@@ -71,11 +71,13 @@ final class P4kReducedShips {
    * @param texts the text tables
    * @param cargo the cargo facts by ship GUID
    * @param containerSizes the container sizes a ship's cargo grids take, by ship GUID
+   * @param powerPools the ships' power pools
    */
   private record Built(
       @NotNull P4kReducedTexts texts,
       @NotNull Map<String, Cargo> cargo,
-      @NotNull Function<String, P4kSourced<List<Double>>> containerSizes) {}
+      @NotNull Function<String, P4kSourced<List<Double>>> containerSizes,
+      @NotNull P4kReducedPowerPools powerPools) {}
 
   /**
    * Takes one row.
@@ -141,6 +143,7 @@ final class P4kReducedShips {
           facts == null ? P4kSourced.absent() : facts.scu(),
           facts == null ? null : facts.complete(),
           guid == null ? P4kSourced.absent() : built.containerSizes().apply(guid),
+          built.powerPools().of(guid),
           insurance,
           P4kShipFuel.UNSTATED);
     });
@@ -151,13 +154,15 @@ final class P4kReducedShips {
    *
    * @param texts the text tables
    * @param containerSizes the container sizes a ship's cargo grids take, by ship GUID
+   * @param powerPools the ships' power pools
    * @return the ships
    */
   @NotNull
   List<P4kShipDto> build(
       @NotNull P4kReducedTexts texts,
-      @NotNull Function<String, P4kSourced<List<Double>>> containerSizes) {
-    Built built = new Built(texts, cargo, containerSizes);
+      @NotNull Function<String, P4kSourced<List<Double>>> containerSizes,
+      @NotNull P4kReducedPowerPools powerPools) {
+    Built built = new Built(texts, cargo, containerSizes, powerPools);
     return ships.stream().map(ship -> ship.apply(built)).toList();
   }
 

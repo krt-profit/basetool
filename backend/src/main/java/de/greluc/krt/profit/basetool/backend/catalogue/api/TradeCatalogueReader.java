@@ -1,0 +1,86 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.api;
+
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
+
+/** Reads the terminals, commodities and filter values trade routes are planned on. */
+public interface TradeCatalogueReader {
+
+  /**
+   * Reads the star systems that are open in the live game.
+   *
+   * @return their ids
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> liveStarSystemIds();
+
+  /**
+   * Reads every commodity terminal of the live game that no admin hid.
+   *
+   * @return the terminals, in no particular order
+   */
+  @NotNull
+  @Unmodifiable
+  List<TradeTerminalFacts> terminals();
+
+  /**
+   * Tells which terminals exist, whether they are offered or not.
+   *
+   * @param ids the ids to look up, at least one
+   * @return those that name a terminal
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> knownTerminalIds(@NotNull Set<UUID> ids);
+
+  /**
+   * Tells which commodities exist, whether they are offered or not.
+   *
+   * @param ids the ids to look up, at least one
+   * @return those that name a commodity
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> knownCommodityIds(@NotNull Set<UUID> ids);
+
+  /**
+   * Reads the resource groups a commodity filter offers (REQ-P4K-025).
+   *
+   * @return their ids
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> resourceGroupIds();
+
+  /**
+   * Reads every commodity the pickers offer.
+   *
+   * @return the commodities, in no particular order
+   */
+  @NotNull
+  @Unmodifiable
+  List<TradeCommodityFacts> commodities();
+}

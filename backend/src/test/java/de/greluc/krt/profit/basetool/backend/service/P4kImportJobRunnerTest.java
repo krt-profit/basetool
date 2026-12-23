@@ -81,6 +81,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.authentication.TestingAuthenticationToken;
@@ -104,6 +105,7 @@ class P4kImportJobRunnerTest {
   @Mock private CatalogueAdminLiveSync adminLiveSync;
   @Mock private P4kLoanerSettlement loanerSettlement;
   @Mock private ScmdbSync scmdbSync;
+  @Mock private ApplicationEventPublisher events;
 
   private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
 
@@ -146,7 +148,8 @@ class P4kImportJobRunnerTest {
         jobService,
         importService,
         new P4kPreviewReportCodec(JsonMapper.builder().build()),
-        new P4kCatalogueChange(cacheEvictionService, new CatalogueLiveSync(catalogueUpdates)),
+        new P4kCatalogueChange(
+            cacheEvictionService, new CatalogueLiveSync(catalogueUpdates), events),
         JsonMapper.builder().build(),
         authHelperService,
         syncCoordinator,

@@ -185,6 +185,7 @@ public class P4kStarmapReconciler {
         target.getNameDe(),
         P4kFields.germanName(record.name()),
         target::setNameDe);
+    P4kStarmapFacts.FACTS.mirror(record, target, writer);
     if (storageStated) {
       writer.mirror(
           STORAGE,
@@ -322,7 +323,8 @@ public class P4kStarmapReconciler {
     UUID inventoryId =
         storageStated ? idOf(resolve(record.parsedStorageInventoryGuid(), byGuid)) : null;
     row.setP4kValueOrigins(
-        row.getP4kValueOrigins()
+        P4kStarmapFacts.FACTS
+            .attest(row.getP4kValueOrigins(), record, row)
             .confirm(P4kReportColumns.CLASS_NAME, row.getClassName(), record.className(), identity)
             .confirm(RECORD_PATH, row.getRecordPath(), record.recordPath(), identity)
             .confirm(TYPE, row.getType(), record.type().value(), record.type().origin())
@@ -415,6 +417,7 @@ public class P4kStarmapReconciler {
     row.setPositionZ(record.coordinate(2));
     row.setName(P4kLocalisedText.enOf(record.name()));
     row.setNameDe(P4kFields.germanName(record.name()));
+    P4kStarmapFacts.FACTS.copy(record, row);
   }
 
   /**

@@ -22,10 +22,12 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutPortDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kMountFlags;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortTypeDto;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -36,7 +38,8 @@ import tools.jackson.databind.JsonNode;
  * <p>A port's {@code displayNameKey} is kept only as a localisation key of its port definition: a
  * key beginning with {@code @}, not a {@code @LOC…} placeholder, and not taken from an encrypted
  * vehicle implementation, whose {@code display_name} attribute holds raw names as often as keys. A
- * port's origin is the strictest of the cells it stores (REQ-P4K-085).
+ * port's origin is the strictest of the cells it stores but its visibility, which keeps an origin
+ * of its own (REQ-P4K-085).
  */
 final class P4kReducedLoadouts {
 
@@ -57,6 +60,7 @@ final class P4kReducedLoadouts {
           "maxSize",
           "types",
           "flags",
+          "mountFlags",
           "portTags",
           "requiredTags",
           "displayNameKey",
@@ -108,6 +112,8 @@ final class P4kReducedLoadouts {
         P4kReducedCells.integer(port.get("maxSize")),
         types(port.get("types")),
         orEmpty(P4kReducedCells.texts(port.get("flags"))),
+        mountFlags(port.get("mountFlags")),
+        P4kReducedCells.sourcedText(port.get("visibility")),
         orEmpty(P4kReducedCells.texts(port.get("portTags"))),
         orEmpty(P4kReducedCells.texts(port.get("requiredTags"))),
         displayNameKey(port.get("displayNameKey")),
@@ -115,6 +121,27 @@ final class P4kReducedLoadouts {
         P4kReducedCells.text(port.get("unresolved")),
         ports(port.get(PORTS)),
         origin(port));
+  }
+
+  /**
+   * Reads what a port's flags say about mounting an item.
+   *
+   * @param node the {@code mountFlags} cell, or {@code null}
+   * @return the mount flags, or {@code null} when the port states no flags
+   */
+  @Nullable
+  private static P4kMountFlags mountFlags(@Nullable JsonNode node) {
+    JsonNode flags = P4kReducedCells.value(node);
+    if (!flags.isObject()) {
+      return null;
+    }
+    return new P4kMountFlags(
+        P4kReducedCells.text(flags.get("editability")),
+        P4kReducedCells.bool(flags.get("swapOnly")),
+        P4kReducedCells.list(flags.get("unknownWords")).stream()
+            .map(word -> P4kReducedCells.text(word.get("word")))
+            .filter(Objects::nonNull)
+            .toList());
   }
 
   /**

@@ -123,6 +123,36 @@ public class StarmapObject extends AbstractEntity<UUID> implements P4kKeyedRow {
   @GameText
   private String nameDe;
 
+  /** The radius in metres a quantum jump must not cross, {@code null} when unstated. */
+  @Column(name = "obstruction_radius")
+  @Nullable
+  private Double obstructionRadius;
+
+  /** The distance in metres at which a quantum jump to the object ends. */
+  @Column(name = "arrival_radius")
+  @Nullable
+  private Double arrivalRadius;
+
+  /** The radius in metres within which the object is the traveller's location. */
+  @Column(name = "adoption_radius")
+  @Nullable
+  private Double adoptionRadius;
+
+  /** Whether objects of this type are quantum-travel destinations, {@code null} when unstated. */
+  @Column(name = "quantum_destination")
+  @Nullable
+  private Boolean quantumDestination;
+
+  /** Whether routing ignores objects of this type as obstacles, {@code null} when unstated. */
+  @Column(name = "ignored_as_obstacle")
+  @Nullable
+  private Boolean ignoredAsObstacle;
+
+  /** Whether the object is closed to quantum travel, {@code null} when unstated. */
+  @Column(name = "block_travel")
+  @Nullable
+  private Boolean blockTravel;
+
   /** How many storage slots the game registers for the object (REQ-P4K-083), or {@code null}. */
   @Column(name = "storage_slots")
   @Nullable

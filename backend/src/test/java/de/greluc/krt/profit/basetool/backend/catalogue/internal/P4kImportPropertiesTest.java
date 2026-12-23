@@ -46,7 +46,7 @@ class P4kImportPropertiesTest {
         assertThat(application.getBean(P4kImportProperties.class))
             .isEqualTo(
                 new P4kImportProperties(
-                    1_000_000_000L, 256_000_000L, P4kTestCatalogues.LOADOUT_ROW_LIMIT)));
+                    1_000_000_000L, 512_000_000L, P4kTestCatalogues.LOADOUT_ROW_LIMIT)));
   }
 
   @ParameterizedTest

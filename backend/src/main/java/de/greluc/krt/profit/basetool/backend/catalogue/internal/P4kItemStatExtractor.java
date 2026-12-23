@@ -20,9 +20,9 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.Damage;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.FireAction;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.FireMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatGap;
@@ -262,7 +262,7 @@ final class P4kItemStatExtractor {
     }
     return fireActions(stats.weapon())
         .filter(action -> MINING_BEAM.equals(action.hitType()))
-        .map(action -> sum(action.damagePerSecond()))
+        .map(action -> total(action.damagePerSecond()))
         .filter(Objects::nonNull)
         .findFirst()
         .orElse(null);
@@ -277,31 +277,18 @@ final class P4kItemStatExtractor {
   @Nullable
   private static Double projectileDamage(@NotNull P4kItemStats stats) {
     P4kItemStats.Weapon weapon = stats.weapon();
-    return weapon == null || weapon.ammo() == null ? null : sum(weapon.ammo().damage());
+    return weapon == null || weapon.ammo() == null ? null : total(weapon.ammo().damage());
   }
 
   /**
    * Sums the stated damage types.
    *
-   * @param damage the damage object, may be {@code null}
+   * @param damage the damage, may be {@code null}
    * @return the sum, or {@code null} when no type is stated
    */
   @Nullable
-  private static Double sum(@Nullable Damage damage) {
-    if (damage == null) {
-      return null;
-    }
-    List<Double> amounts =
-        Stream.of(
-                damage.physical(),
-                damage.energy(),
-                damage.distortion(),
-                damage.thermal(),
-                damage.biochemical(),
-                damage.stun())
-            .filter(Objects::nonNull)
-            .toList();
-    return amounts.isEmpty() ? null : amounts.stream().mapToDouble(Double::doubleValue).sum();
+  private static Double total(@Nullable DamageByType damage) {
+    return damage == null ? null : damage.sum();
   }
 
   @NotNull

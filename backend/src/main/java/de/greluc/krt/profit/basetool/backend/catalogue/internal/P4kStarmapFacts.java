@@ -1,0 +1,80 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapTravel;
+import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
+import org.jetbrains.annotations.NotNull;
+
+/** The facts of a starmap object the import mirrors column by column (REQ-P4K-034). */
+final class P4kStarmapFacts {
+
+  /** The mirrored columns. */
+  static final P4kMirroredFacts<P4kStarmapObjectDto, StarmapObject> FACTS =
+      new P4kMirroredFacts<>(
+          List.of(
+              travel(
+                  "obstruction_radius",
+                  StarmapObject::getObstructionRadius,
+                  StarmapObject::setObstructionRadius,
+                  P4kStarmapTravel::obstructionRadius),
+              travel(
+                  "arrival_radius",
+                  StarmapObject::getArrivalRadius,
+                  StarmapObject::setArrivalRadius,
+                  P4kStarmapTravel::arrivalRadius),
+              travel(
+                  "adoption_radius",
+                  StarmapObject::getAdoptionRadius,
+                  StarmapObject::setAdoptionRadius,
+                  P4kStarmapTravel::adoptionRadius),
+              travel(
+                  "quantum_destination",
+                  StarmapObject::getQuantumDestination,
+                  StarmapObject::setQuantumDestination,
+                  P4kStarmapTravel::destination),
+              travel(
+                  "ignored_as_obstacle",
+                  StarmapObject::getIgnoredAsObstacle,
+                  StarmapObject::setIgnoredAsObstacle,
+                  P4kStarmapTravel::ignoredAsObstacle),
+              travel(
+                  "block_travel",
+                  StarmapObject::getBlockTravel,
+                  StarmapObject::setBlockTravel,
+                  P4kStarmapTravel::blocked)));
+
+  /** Non-instantiable holder of the columns. */
+  private P4kStarmapFacts() {}
+
+  @NotNull
+  private static <V> P4kMirroredFacts.Fact<P4kStarmapObjectDto, StarmapObject, V> travel(
+      @NotNull String column,
+      @NotNull Function<StarmapObject, V> stored,
+      @NotNull BiConsumer<StarmapObject, V> setter,
+      @NotNull Function<P4kStarmapTravel, P4kSourced<V>> stated) {
+    return new P4kMirroredFacts.Fact<>(
+        column, stored, setter, record -> stated.apply(record.travel()));
+  }
+}

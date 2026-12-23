@@ -8,7 +8,8 @@
 > [ADR-0477](../adr/0477-unit-and-mission-routes-are-independent-copies-with-a-binding-mission-plan.md),
 > [ADR-0478](../adr/0478-stop-ratings-are-anonymous-per-visit-reports-one-member-one-vote-decayed-by-half-life-organisation-wide.md),
 > [ADR-0479](../adr/0479-route-flights-are-server-held-copies-with-per-part-locking-and-one-shared-flight-per-mission-route.md)
-> **Status:** Specified, not implemented. The decisions come from the wayfinder map
+> **Status:** In implementation; a ticked acceptance item is built, everything else is specified only.
+> The decisions come from the wayfinder map
 > [#3450](https://github.com/krt-profit/basetool/issues/3450); building them is the implementation
 > epic under the roadmap item [#2824](https://github.com/krt-profit/basetool/issues/2824).
 
@@ -50,7 +51,9 @@ Routes are computed by the Basetool's own engine on the locally synced UEX commo
 
 **Acceptance**
 
-- [ ] No code path of the `traderoute` module reaches the UEX client; an ArchUnit rule holds it.
+- [x] No code path of the `traderoute` module reaches the UEX client; an ArchUnit rule holds it.
+
+**Enforced by:** `TradeRouteArchitectureTest`
 
 #### REQ-TRADE-002 — Commodity prices sync hourly
 
@@ -168,6 +171,12 @@ shown as an estimate ("≈") with its breakdown.
   systems. It serves a leg whose end has no position: one jump over the orbit-to-orbit distance in
   whole Gm, no obstruction check, marked estimated. Two stops in one orbit (0 Gm) get no quantum
   time, only their overheads. `/terminals_distances` is not used.
+- **The job** (`UexTravelDataScheduler.syncOrbitDistances`) asks for every ordered pair of the systems
+  that are open in the live game, a system with itself included, and stores the answers in
+  `orbit_distance` in one transaction. A pair that could not be read, and a run without a single
+  distance between known orbits, keep every stored distance and fail the run; a pair answered with
+  an empty list keeps its own. A row with an unknown orbit or without a distance is skipped and
+  counted.
 - With neither source the leg, and the route's duration, are **unknown**. The review case for an
   unlinked place (REQ-P4K-035) closes the gap.
 
@@ -176,6 +185,8 @@ shown as an estimate ("≈") with its breakdown.
 - [ ] A leg uses the position chain, else the orbit distance marked estimated, else stays unknown.
 - [ ] Two outposts on opposite sides of a moon are half its circumference apart, not its diameter,
   and the time is marked estimated.
+
+**Enforced by (the job):** `UexOrbitDistanceSyncServiceTest`, `UexTravelDataSchedulerTest`
 
 #### REQ-TRADE-011 — Quantum travel follows the two-stage model of the effective drive
 
@@ -285,12 +296,17 @@ a row cost their loading only, no second overhead.
 - **Offered types:** spaceships (`vehicle_kind = SPACESHIP`) with a cargo capacity above 0
   (REQ-TRADE-018) and a quantum drive. Quantum-capable means the type's default port tree has a
   `QuantumDrive` port; a type without a port tree falls back to UEX `is_quantum_capable`.
+- A catalogue type must also be one the pickers offer (REQ-P4K-080); a hangar ship stays usable
+  after its type left them. Another member's hangar ship answers like an unknown one.
 
 **Acceptance**
 
-- [ ] A list of 11 ships, another member's hangar ship or a type without a quantum drive is refused.
+- [x] A list of 11 ships, another member's hangar ship or a type without a quantum drive is refused.
 - [ ] A Retaliator with cargo modules is offered; a hangar ship with 0 SCU is refused with the reason.
 - [ ] A loadout of another ship, or of another member, is refused.
+
+**Enforced by (the ship list without loadouts):** `RouteRequestValidationTest`,
+`RouteShipResolverTest`, `StoredQuantumDriveCatalogueTest`
 
 #### REQ-TRADE-018 — Cargo capacity is the P4K freight, minus the reserve
 
@@ -345,17 +361,22 @@ a row cost their loading only, no second overhead.
   refuelling belong to the terminal; location kind, armistice and monitoring to its place.
 - An optional **start terminal** and **end terminal** are the forced first and last stop and count
   towards n. There are no empty legs. Round trip and an end terminal exclude each other; a round trip
-  with a start terminal returns to it.
+  with a start terminal returns to it. Without a round trip the end is another terminal than the
+  start.
 
 **Acceptance**
 
-- [ ] n outside 2…search limit, and a round trip with an end terminal, fail validation.
+- [x] n outside 2…search limit, and a round trip with an end terminal, fail validation.
+
+**Enforced by:** `RouteRequestValidationTest`, `RouteRequestResolverTest`
 
 #### REQ-TRADE-021 — The objective is maximum profit, profit per hour or fastest
 
 - **Maximum profit**, with an optional time limit.
 - **Profit per hour** (the default).
 - **Fastest**, with a mandatory minimum profit.
+- Only maximum profit takes a time limit, only fastest a minimum profit; a request that gives one to
+  another objective fails validation.
 - A route with an unknown duration is skipped under profit per hour, fastest and maximum profit
   with a time limit. While a ship of the list has no known drive, the time objectives and the time
   limit are disabled.
@@ -364,6 +385,8 @@ a row cost their loading only, no second overhead.
 **Acceptance**
 
 - [ ] "Fastest" without a minimum profit fails validation; unknown durations are skipped as stated.
+
+**Enforced by (the validation):** `RouteRequestValidationTest`, `RouteRequestResolverTest`
 
 #### REQ-TRADE-022 — Each ship pays from its own cash at hand
 
@@ -379,21 +402,28 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 
 - **Systems** (multi-select, empty: all) limit where stops lie, not which systems a leg crosses.
 - **Location kinds:** space station, city, outpost, other; all by default. The kind is derived from
-  the terminal's place: a terminal linked under a space station (jump-point stations included), a
-  city or an outpost takes that kind; any other terminal (directly under a planet, moon, orbit or
-  point of interest) is "other". Where the starmap link is missing, UEX's `space_station_name`,
-  `city_name` and `outpost_name` decide in that order.
+  the terminal's place, which is its own starmap link, else that of its nearest linked UEX parent
+  (REQ-P4K-043). A place at or under a space station (jump-point stations included), a city or an
+  outpost takes the kind of the nearest one up the starmap tree; any other place (a planet, moon,
+  orbit or point of interest) is "other", even when UEX names an outpost for the terminal. Only
+  where the starmap link is missing altogether, on the terminal and on every UEX parent, do UEX's
+  `space_station_name`, `city_name` and `outpost_name` decide in that order.
 - **Allowed loading modes:** auto-load, loading dock, freight elevator; all by default. A stop needs
-  one allowed mode its terminal offers.
-- **Refuelling:** "only stops with refuelling", off by default; reads `terminal.is_refuel`, else the
-  place's `has_refuel`; unknown counts as no.
+  one allowed mode its terminal offers; a terminal without a known mode is no stop.
+- **Refuelling:** "only stops with refuelling", off by default. A stop has refuelling when
+  `terminal.is_refuel` or the place's `has_refuel` says yes; unknown on both counts as no. The
+  symbol follows the same rule.
 - **Armistice:** "only armistice stops", off by default. **Monitoring:** any / monitored only /
-  unmonitored only, any by default. Both read the place's UEX `is_armistice` and `is_monitored`.
+  unmonitored only, any by default. Both read the place's UEX `is_armistice` and `is_monitored`. A
+  place whose value is unknown, as that of a planet or moon always is, is neither an armistice stop,
+  nor monitored, nor unmonitored.
 - Every stop shows its refuelling, armistice and monitoring symbols whatever the filters.
 
 **Acceptance**
 
-- [ ] Each filter removes exactly the terminals it names; the kind derivation covers every branch.
+- [x] Each filter removes exactly the terminals it names; the kind derivation covers every branch.
+
+**Enforced by:** `TerminalAdmissionTest`, `TradePlacesTest`, `StoredTradeCatalogueIntegrationTest`
 
 #### REQ-TRADE-024 — Exclusions beat everything; forced terminals beat the place filters
 
@@ -401,18 +431,28 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 - A **forced terminal** must be a stop, at a position the engine picks. It holds even when it fails
   a place filter, and is marked.
 - A place can be added to either list with all its terminals in one step.
-- Forced terminals plus start and end terminal are at most n; otherwise validation fails.
+- Forced terminals plus start and end terminal are at most n, each terminal counted once; otherwise
+  validation fails.
+- A forced terminal that is also excluded is only excluded. An excluded start or end terminal fails
+  validation, since the route would have no such end.
+- An excluded terminal or commodity the catalogue knows but does not offer any more (hidden, no
+  longer live, dropped from the pickers) has no effect and is ignored, since the browser keeps the
+  lists (REQ-TRADE-027). An id the catalogue does not know is refused, as is any other named
+  terminal or commodity that is not offered (REQ-TXCH-021).
 
 **Acceptance**
 
 - [ ] A forced terminal outside the filters is a marked stop; an excluded one never appears.
+
+**Enforced by (the admission):** `TerminalAdmissionTest`, `RouteRequestResolverTest`,
+`StoredTradeCatalogueIntegrationTest`
 
 #### REQ-TRADE-025 — Commodity filters: categories, include, exclude, illegal and warning
 
 - **Categories:** a multi-select over the P4K resource-group tree (REQ-P4K-025); a group includes
   its subgroups; empty means all. A commodity without a group enters only when no category is chosen.
 - **Only these commodities** overrides the categories; **excluded commodities** beat every other
-  setting.
+  setting. One that is not offered any more is ignored (REQ-TRADE-024).
 - **Illegal** commodities are off by default ("allow illegal commodities"); allowed ones are marked.
   The engine does not assess scan risk.
 - **Warning commodities** (`is_volatile_qt`, `is_volatile_time`, `is_explosive`, `is_buggy`) are
@@ -422,7 +462,9 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 
 **Acceptance**
 
-- [ ] Each setting removes or admits exactly the commodities it names, in the stated precedence.
+- [x] Each setting removes or admits exactly the commodities it names, in the stated precedence.
+
+**Enforced by:** `CommodityAdmissionTest`, `StoredTradeCatalogueIntegrationTest`
 
 #### REQ-TRADE-026 — Data quality and rating thresholds narrow the offers
 
@@ -436,6 +478,8 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 **Acceptance**
 
 - [ ] A threshold leaves an object with too few ratings in the route.
+
+**Enforced by (the threshold):** `RatingAdmissionTest`, `RouteRequestValidationTest`
 
 #### REQ-TRADE-027 — Stop overheads are stored per member; the form is kept per browser
 
@@ -459,7 +503,14 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 
 - The graph is read from UEX `/jump_points` by a daily job of its own (REQ-TRADE-169). Each directed edge is bound to
   the synced orbits by its two gateway orbit ids; an edge with an unknown orbit is skipped and
-  counted. A failed sync keeps the last graph; a change is a new data version (REQ-TRADE-043).
+  counted, one with an unknown star system or from an orbit to itself likewise. The graph holds one
+  edge per ordered pair of orbits: the first listed one stays, a later one that states other systems
+  is skipped and counted. A failed, incomplete or empty answer and one without a single usable edge
+  keep the last graph and fail the run; a change is a new data version (REQ-TRADE-043).
+- The graph is stored in `jump_point_edge` and read through `catalogue.api.SystemGraphSource`. The
+  job is `UexTravelDataScheduler.syncJumpPoints`; its first run starts
+  `krt.uex.travel-data-initial-delay` (default 10 minutes) after the boot, because it needs the
+  orbits of the daily UEX sweep.
 - A **jump connection** is the pair of edges between the same two gateways, named by its systems.
 - When the P4K catalogue projects jump connections, they lead and UEX fills only the connections
   they lack; a disagreement is logged and counted. Under p4kx format version 1 the projection is
@@ -467,7 +518,10 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 
 **Acceptance**
 
-- [ ] The graph is replaced only by a successful sync; an edge with an unknown orbit is skipped.
+- [x] The graph is replaced only by a successful sync; an edge with an unknown orbit is skipped.
+
+**Enforced by:** `UexJumpPointSyncServiceTest`, `StoredSystemGraphIntegrationTest`,
+`SystemGraphTest`, `UexTravelDataSchedulerTest`
 
 #### REQ-TRADE-029 — A leg takes the fastest path past the member's avoided connections and systems
 
@@ -525,9 +579,11 @@ the jobs in [ADR-0473](../adr/0473-route-computations-are-redis-held-jobs-with-a
 
 #### REQ-TRADE-032 — The engine is a framework-free core of the `traderoute` module
 
-The backend has a Modulith module `traderoute` (`api`, `internal`, `web`). The engine core is a
-package inside it without Spring, JPA or Redis, fed through a snapshot port; an ArchUnit rule holds
-it. The engine is stateless: every input arrives with the call.
+The backend has a Modulith module `traderoute` (`api`, `internal`, `web`; rank 10 of the domain
+map). The engine core is the package `internal.engine` inside it without Spring, JPA or Redis, fed
+through the snapshot port `RouteSnapshotSource`; an ArchUnit rule holds it to the JDK, the request
+vocabulary of `traderoute.api` and itself. The engine is stateless: every input arrives with the
+call.
 
 Distances, obstructions, waypoints, the system graph, the effective drive and the drive times
 (REQ-TRADE-010…013, REQ-TRADE-019, REQ-TRADE-028, REQ-TRADE-029, REQ-TRADE-031) are computed by the
@@ -536,9 +592,11 @@ Stops, loading and cargo stay in `traderoute`.
 
 **Acceptance**
 
-- [ ] The ArchUnit rule fails on a Spring, JPA or Redis import in the core package.
+- [x] The ArchUnit rule fails on a Spring, JPA or Redis import in the core package.
 - [ ] A leg between two terminals and a measurement between their places give the same path, distance
   and time for the same drive and avoidances.
+
+**Enforced by:** `TradeRouteArchitectureTest`, `ModularityTest`, `DomainMapTest`
 
 #### REQ-TRADE-033 — A search plans up to the search limit; a route holds up to the route limit
 
@@ -556,8 +614,10 @@ Stops, loading and cargo stay in `traderoute`.
 
 **Acceptance**
 
-- [ ] Startup refuses a search limit above the route limit.
+- [x] Startup refuses a search limit above the route limit.
 - [ ] The same request gives the same route on every run.
+
+**Enforced by (the limits):** `TradeRoutePropertiesTest`
 
 #### REQ-TRADE-034 — The cargo plan is exact for a fixed stop order
 
@@ -710,7 +770,10 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 
 - Each backend replica keeps the **geometry** of the module `travel` in memory whatever the switch:
   positions, obstructions and waypoints per map object, and the system graph. It is rebuilt after a
-  P4K import, the distance or jump-point job or an admin change to a place's link or visibility.
+  P4K import, the distance or jump-point job or an admin change to a place's link or visibility, on
+  the replica that made the change at once and on every other one after `travel.geometry.max-age`
+  (15 minutes) at the latest. Its version is a digest of the data, so equal data has equal versions on
+  every replica, and a rebuild that finds nothing new keeps the geometry.
 - While the switch is on, each replica builds a snapshot per **data version**: offers by terminal and
   commodity, terminal attributes, the leg geometry per terminal pair (distances, jump segments,
   obstruction detours) taken from `travel`, and the rating aggregates. It is rebuilt after a price
@@ -723,6 +786,11 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 
 - [ ] A job started before a rebuild finishes on its own data version.
 - [ ] With the switch off the geometry is kept and rebuilt, and no offer is held in memory.
+- [x] The geometry is rebuilt after each listed change commits, and a geometry already handed out
+      keeps its data and its version.
+- [x] A failed rebuild fails no change, and the next caller gets a geometry of the committed data or
+      an error, never the outdated one.
+- [x] An object without a position is neither an obstruction nor a waypoint.
 
 #### REQ-TRADE-044 — Four stateless building blocks serve every edit
 

@@ -29,6 +29,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCommodityDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCommodityPriceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexItemDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexJumpPointDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexOrbitDistanceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexRefineryYieldDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexStarSystemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexVehicleDto;
@@ -485,6 +487,44 @@ class UexClientTest {
   @Test
   void getRefineriesMethods_hitsCorrectEndpoint() throws Exception {
     assertHitsEndpoint(client::getRefineriesMethods, "/refineries_methods");
+  }
+
+  @Test
+  void getJumpPoints_bindsTheGatewayOrbitsOfOneDirection() throws Exception {
+    server.enqueue(
+        jsonOk(
+            """
+            {"status":"ok","data":[
+              {"id": 1, "id_star_system_origin": 68, "id_star_system_destination": 64,
+               "id_orbit_origin": 360, "id_orbit_destination": 398}
+            ]}
+            """));
+
+    UexClient.FetchResult<UexJumpPointDto> result = client.getJumpPoints();
+
+    assertEquals("/jump_points", server.takeRequest().getPath().replace("//", "/"));
+    assertTrue(result.complete());
+    assertEquals(List.of(new UexJumpPointDto(1, 68, 64, 360, 398)), result.data());
+  }
+
+  @Test
+  void getOrbitDistances_asksForOnePairAndReadsTheDistanceString() throws Exception {
+    server.enqueue(
+        jsonOk(
+            """
+            {"status":"ok","data":[
+              {"id": 7, "id_star_system_origin": 68, "id_star_system_destination": 64,
+               "id_orbit_origin": 360, "id_orbit_destination": 398, "distance": "77"}
+            ]}
+            """));
+
+    UexClient.FetchResult<UexOrbitDistanceDto> result = client.getOrbitDistances(68, 64);
+
+    assertEquals(
+        "/orbits_distances?id_star_system_origin=68&id_star_system_destination=64",
+        server.takeRequest().getPath().replace("//", "/"));
+    assertTrue(result.complete());
+    assertEquals(List.of(new UexOrbitDistanceDto(7, 360, 398, 77)), result.data());
   }
 
   @Test

@@ -23,6 +23,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.City;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -46,6 +47,9 @@ record P4kStarmapFixtures(
 
   /** The UEX name of the test star system; no other test uses it. */
   static final String SYSTEM = "Krtstanton";
+
+  /** The fields of a record a test may add to an object. */
+  private static final List<String> STATED_FIELDS = List.of("quantumTravelData", "blockTravel");
 
   /**
    * The fixture catalogue with exactly the given starmap objects: each object's record, its type
@@ -79,6 +83,9 @@ record P4kStarmapFixtures(
               .put("type", type(root, object.get("type").asString()))
               .put("parent", P4kReducedRecords.text(object, "parentGuid"));
       record.set("hideInStarmap", object.get("hideInStarmap"));
+      STATED_FIELDS.stream()
+          .filter(object::has)
+          .forEach(field -> record.set(field, object.get(field)));
       ObjectNode placement =
           placements
               .addObject()

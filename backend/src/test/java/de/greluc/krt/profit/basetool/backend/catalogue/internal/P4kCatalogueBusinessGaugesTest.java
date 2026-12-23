@@ -84,6 +84,7 @@ class P4kCatalogueBusinessGaugesTest {
     assertThat(value(CatalogueMetricNames.P4K_IMPORT_LAST_RUN_ITEM_CLASS_NULL_RATIO_CHANGE))
         .isZero();
     assertThat(pledgeDatasetHeld()).isZero();
+    assertThat(value(CatalogueMetricNames.CATALOGUE_PORT_TYPES_UNKNOWN)).isZero();
   }
 
   @Test
@@ -154,7 +155,7 @@ class P4kCatalogueBusinessGaugesTest {
   }
 
   @Test
-  void theLastRunsUnknownGradesAndClassesAreCounted() {
+  void theLastRunsUnknownGradesClassesAndPortTypesAreCounted() {
     P4kImportRun last = run(null);
     when(runRepository.findTop2ByOrderByAppliedAtDesc()).thenReturn(List.of(last));
     when(changeRepository.countByRunIdAndKindAndChangeTypeAndFieldName(
@@ -164,8 +165,13 @@ class P4kCatalogueBusinessGaugesTest {
             last.getId(), P4kKind.ITEM, P4kChangeType.UNKNOWN_VALUE, P4kItemReconciler.ITEM_CLASS))
         .thenReturn(3L);
 
+    when(changeRepository.countDistinctNewValues(
+            last.getId(), P4kChangeType.UNKNOWN_VALUE, P4kImportReport.PORT_TYPE_FIELD))
+        .thenReturn(1L);
+
     gauges.sample();
 
+    assertThat(value(CatalogueMetricNames.CATALOGUE_PORT_TYPES_UNKNOWN)).isEqualTo(1.0d);
     assertThat(value(CatalogueMetricNames.P4K_IMPORT_LAST_RUN_UNKNOWN_GRADES)).isEqualTo(2.0d);
     assertThat(value(CatalogueMetricNames.P4K_IMPORT_LAST_RUN_UNKNOWN_CLASSES)).isEqualTo(3.0d);
   }

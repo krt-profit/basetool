@@ -129,6 +129,19 @@ final class P4kReducedCells {
   }
 
   /**
+   * Reads a number in a sourced container with the stricter origin of the number and the container.
+   *
+   * @param container the container's cell, or {@code null}
+   * @param name the number's field
+   * @return the number, the absent value when the container or the number is not stated or finite
+   */
+  @NotNull
+  static P4kSourced<Double> sourcedNumberIn(@Nullable JsonNode container, @NotNull String name) {
+    P4kSourced<Double> number = sourcedNumber(child(container, name));
+    return P4kSourced.of(number.value(), number.origin().and(origin(container)));
+  }
+
+  /**
    * Returns the origin of a value: the marker of the innermost sourced cell that holds it
    * (REQ-P4K-085).
    *
@@ -593,7 +606,7 @@ final class P4kReducedCells {
    * @return {@code true} for an object with a text {@code state} and a {@code
    *     containsEncryptedSource} field
    */
-  private static boolean isCell(@NotNull JsonNode node) {
+  static boolean isCell(@NotNull JsonNode node) {
     return node.isObject() && node.path(STATE).isString() && node.has(ENCRYPTED);
   }
 }

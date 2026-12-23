@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDefaultMounts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemLoadoutValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemTags;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
@@ -29,6 +30,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -154,6 +156,7 @@ final class P4kReducedItems {
    * @param fuelTanks the fuel tank capacities
    * @param miningLasers the mining laser components
    * @param itemPorts the port definitions by owner record
+   * @param loadoutValues reads the values a ship loadout adds up, by item GUID
    * @return the items
    */
   @NotNull
@@ -162,7 +165,8 @@ final class P4kReducedItems {
       @NotNull P4kReducedItemStats stats,
       @NotNull P4kReducedFuelTanks fuelTanks,
       @NotNull P4kReducedMiningLasers miningLasers,
-      @NotNull P4kReducedItemPorts itemPorts) {
+      @NotNull P4kReducedItemPorts itemPorts,
+      @NotNull Function<String, P4kItemLoadoutValues> loadoutValues) {
     List<P4kItemDto> out = new ArrayList<>(items.size());
     for (Item item : items) {
       Definition definition =
@@ -189,7 +193,8 @@ final class P4kReducedItems {
               definition.tags(),
               item.guid() == null ? null : miningLasers.laser(item.guid()),
               item.guid() == null ? null : stats.facts(item.guid()),
-              itemPorts.ports(item.guid(), item.recordIndex(), texts)));
+              itemPorts.ports(item.guid(), item.recordIndex(), texts),
+              item.guid() == null ? P4kItemLoadoutValues.NONE : loadoutValues.apply(item.guid())));
     }
     return out;
   }

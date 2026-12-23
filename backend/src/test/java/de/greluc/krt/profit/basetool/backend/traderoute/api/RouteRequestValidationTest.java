@@ -1,0 +1,245 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import java.lang.reflect.RecordComponent;
+import java.time.Duration;
+import java.util.Arrays;
+import java.util.Set;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** The shape a route request must have, read from the wire (REQ-TRADE-017 to REQ-TRADE-027). */
+class RouteRequestValidationTest {
+
+  private static final String ID = "3f1c2f3e-6a53-4c1a-9d0e-1b2c3d4e5f60";
+  private static final String OTHER = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+  private static final String SHIP = "{\"shipTypeId\":\"" + ID + "\"}";
+
+  private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+  private final JsonMapper json =
+      JsonMapper.builder()
+          .configure(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES, false)
+          .build();
+
+  @Test
+  @DisplayName("a request of only a ship list reads as a fresh form")
+  void aShipListAloneReadsAsAFreshForm() {
+    RouteRequest request = read("");
+
+    assertThat(violations(request)).isEmpty();
+    assertThat(request.maxStops()).isNull();
+    assertThat(request.roundTrip()).isFalse();
+    assertThat(request.objective()).isEqualTo(RouteObjective.PROFIT_PER_HOUR);
+    assertThat(request.timeLimitMinutes()).isNull();
+    assertThat(request.minimumProfit()).isNull();
+    assertThat(request.forcedTerminalIds()).isEmpty();
+    assertThat(request.excludedTerminalIds()).isEmpty();
+    assertThat(request.places()).isEqualTo(RoutePlaceFilters.DEFAULT);
+    assertThat(request.commodities()).isEqualTo(RouteCommodityFilters.DEFAULT);
+    assertThat(request.offers()).isEqualTo(RouteOfferFilters.DEFAULT);
+    RouteShipEntry ship = request.ships().getFirst();
+    assertThat(ship.ships()).isOne();
+    assertThat(ship.reservedScu()).isZero();
+    assertThat(ship.startingCapital()).isNull();
+  }
+
+  @Test
+  @DisplayName("an empty filter group reads as a fresh form's")
+  void anEmptyFilterGroupReadsAsAFreshForms() {
+    RouteRequest request = read("\"places\":{},\"commodities\":{},\"offers\":{}");
+
+    assertThat(request.places()).isEqualTo(RoutePlaceFilters.DEFAULT);
+    assertThat(request.places().locationKinds()).containsExactlyInAnyOrder(LocationKind.values());
+    assertThat(request.places().loadingModes()).containsExactlyInAnyOrder(LoadingMode.values());
+    assertThat(request.places().monitoring()).isEqualTo(MonitoringFilter.ANY);
+    assertThat(request.commodities()).isEqualTo(RouteCommodityFilters.DEFAULT);
+    assertThat(request.offers()).isEqualTo(RouteOfferFilters.DEFAULT);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "\"maxStops\":2",
+        "\"roundTrip\":true,\"startTerminalId\":\"" + ID + "\"",
+        "\"startTerminalId\":\"" + ID + "\",\"endTerminalId\":\"" + OTHER + "\"",
+        "\"objective\":\"MAX_PROFIT\"",
+        "\"objective\":\"MAX_PROFIT\",\"timeLimitMinutes\":90",
+        "\"objective\":\"FASTEST\",\"minimumProfit\":1",
+        "\"offers\":{\"maxDanger\":4.5,\"maxBugs\":1,\"minAvailabilityPercent\":90}"
+      })
+  @DisplayName("every shape a form can send is accepted")
+  void aFormsShapesAreAccepted(String fields) {
+    assertThat(violations(read(fields))).isEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "\"maxStops\":1",
+        "\"roundTrip\":true,\"endTerminalId\":\"" + ID + "\"",
+        "\"startTerminalId\":\"" + ID + "\",\"endTerminalId\":\"" + ID + "\"",
+        "\"objective\":\"FASTEST\"",
+        "\"objective\":\"FASTEST\",\"minimumProfit\":0",
+        "\"objective\":\"FASTEST\",\"minimumProfit\":1,\"timeLimitMinutes\":90",
+        "\"objective\":\"MAX_PROFIT\",\"timeLimitMinutes\":0",
+        "\"objective\":\"MAX_PROFIT\",\"minimumProfit\":1",
+        "\"timeLimitMinutes\":90",
+        "\"minimumProfit\":1",
+        "\"places\":{\"locationKinds\":[]}",
+        "\"places\":{\"loadingModes\":[]}",
+        "\"places\":{\"starSystemIds\":[null]}",
+        "\"forcedTerminalIds\":[null]",
+        "\"commodities\":{\"includedIds\":[null]}",
+        "\"offers\":{\"maxDanger\":0.5}",
+        "\"offers\":{\"maxDanger\":5}",
+        "\"offers\":{\"maxBugs\":2.3}",
+        "\"offers\":{\"minAvailabilityPercent\":0}",
+        "\"offers\":{\"minAvailabilityPercent\":100}",
+        "\"offers\":{\"minAvailabilityPercent\":45}"
+      })
+  @DisplayName("a contradictory or out-of-range request is refused")
+  void aContradictoryRequestIsRefused(String fields) {
+    assertThat(violations(read(fields))).isNotEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "[" + SHIP + "]",
+        "[{\"shipTypeId\":\"" + ID + "\",\"count\":10}]",
+        "[{\"shipTypeId\":\"" + ID + "\",\"count\":9}," + SHIP + "]",
+        "[{\"hangarShipId\":\"" + ID + "\",\"reservedScu\":5,\"startingCapital\":0}]"
+      })
+  @DisplayName("one to ten ships, of a type or from the hangar, are accepted")
+  void oneToTenShipsAreAccepted(String ships) {
+    assertThat(violations(readShips(ships))).isEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "null",
+        "[]",
+        "[null]",
+        "[{\"shipTypeId\":\"" + ID + "\",\"count\":11}]",
+        "[{\"shipTypeId\":\"" + ID + "\",\"count\":10}," + SHIP + "]",
+        "[{\"shipTypeId\":\"" + ID + "\",\"count\":0}]",
+        "[{}]",
+        "[{\"shipTypeId\":\"" + ID + "\",\"hangarShipId\":\"" + ID + "\"}]",
+        "[{\"hangarShipId\":\"" + ID + "\",\"count\":2}]",
+        "[{\"shipTypeId\":\"" + ID + "\",\"reservedScu\":-1}]",
+        "[{\"shipTypeId\":\"" + ID + "\",\"startingCapital\":-1}]"
+      })
+  @DisplayName("no ship, more than ten, or an entry that names no single source is refused")
+  void anInvalidShipListIsRefused(String ships) {
+    assertThat(violations(readShips(ships))).isNotEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "\"offers\":{\"maxDanger\":%s}",
+        "\"offers\":{\"maxBugs\":%s}",
+        "\"offers\":{\"minAvailabilityPercent\":%s}",
+        "\"maxStops\":%s",
+        "\"objective\":\"MAX_PROFIT\",\"timeLimitMinutes\":%s",
+        "\"objective\":\"FASTEST\",\"minimumProfit\":%s",
+        "\"ships\":[{\"shipTypeId\":\"" + ID + "\",\"count\":%s}]",
+        "\"ships\":[{\"shipTypeId\":\"" + ID + "\",\"reservedScu\":%s}]",
+        "\"ships\":[{\"shipTypeId\":\"" + ID + "\",\"startingCapital\":%s}]"
+      })
+  @DisplayName("a number with a huge exponent is refused at once, whichever field holds it")
+  void aHugeExponentIsRefusedAtOnce(String field) {
+    assertThat(violations(read(""))).isEmpty();
+
+    assertThat(
+            assertTimeoutPreemptively(
+                Duration.ofSeconds(5), () -> isRefused(field.formatted("1e100000000"))))
+        .isTrue();
+    assertThat(
+            assertTimeoutPreemptively(
+                Duration.ofSeconds(5), () -> isRefused(field.formatted("-1e100000000"))))
+        .isTrue();
+  }
+
+  @Test
+  @DisplayName("a request is written with its own fields only and reads back equal")
+  void aRequestSurvivesARoundTrip() {
+    RouteRequest request =
+        readShips(
+            "[{\"shipTypeId\":\"%1$s\",\"count\":2,\"quantumDriveId\":\"%2$s\",\"reservedScu\":4},{\"hangarShipId\":\"%2$s\",\"startingCapital\":7}],\"maxStops\":4,\"startTerminalId\":\"%1$s\",\"endTerminalId\":\"%2$s\",\"objective\":\"FASTEST\",\"minimumProfit\":9,\"forcedTerminalIds\":[\"%1$s\"],\"excludedTerminalIds\":[\"%2$s\"],\"offers\":{\"maxDanger\":2.5,\"minAvailabilityPercent\":40}"
+                .formatted(ID, OTHER));
+
+    String written = json.writeValueAsString(request);
+
+    assertThat(json.readValue(written, RouteRequest.class)).isEqualTo(request);
+    JsonNode tree = json.readTree(written);
+    hasOnlyTheFieldsOf(RouteRequest.class, tree);
+    hasOnlyTheFieldsOf(RouteShipEntry.class, tree.get("ships").get(0));
+    hasOnlyTheFieldsOf(RoutePlaceFilters.class, tree.get("places"));
+    hasOnlyTheFieldsOf(RouteCommodityFilters.class, tree.get("commodities"));
+    hasOnlyTheFieldsOf(RouteOfferFilters.class, tree.get("offers"));
+  }
+
+  private static void hasOnlyTheFieldsOf(Class<? extends Record> type, JsonNode written) {
+    assertThat(written.propertyNames())
+        .containsExactlyInAnyOrderElementsOf(
+            Arrays.stream(type.getRecordComponents()).map(RecordComponent::getName).toList());
+  }
+
+  private boolean isRefused(String field) {
+    try {
+      return !violations(
+              field.startsWith("\"ships\"")
+                  ? json.readValue("{" + field + "}", RouteRequest.class)
+                  : read(field))
+          .isEmpty();
+    } catch (JacksonException _) {
+      return true;
+    }
+  }
+
+  private Set<ConstraintViolation<RouteRequest>> violations(RouteRequest request) {
+    return validator.validate(request);
+  }
+
+  private RouteRequest read(String fields) {
+    return json.readValue(
+        "{\"ships\":[" + SHIP + "]" + (fields.isEmpty() ? "" : "," + fields) + "}",
+        RouteRequest.class);
+  }
+
+  private RouteRequest readShips(String ships) {
+    return json.readValue("{\"ships\":" + ships + "}", RouteRequest.class);
+  }
+}

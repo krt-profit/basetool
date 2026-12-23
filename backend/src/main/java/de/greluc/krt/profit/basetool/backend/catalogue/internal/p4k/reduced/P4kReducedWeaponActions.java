@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import java.util.ArrayList;
@@ -173,7 +174,7 @@ final class P4kReducedWeaponActions {
    * @return the damage, or {@code null} when the node holds no object
    */
   @Nullable
-  static P4kItemStats.Damage damage(@Nullable JsonNode node) {
+  static DamageByType damage(@Nullable JsonNode node) {
     JsonNode value = P4kReducedCells.value(node);
     if (value.isObject() && value.has(TYPE) && P4kReducedCells.value(value.get(VALUE)).isObject()) {
       value = P4kReducedCells.value(value.get(VALUE));
@@ -185,7 +186,7 @@ final class P4kReducedWeaponActions {
     for (String channel : CHANNELS) {
       amounts.add(P4kReducedCells.number(value.get(channel)));
     }
-    return new P4kItemStats.Damage(
+    return new DamageByType(
         amounts.get(0),
         amounts.get(1),
         amounts.get(2),
