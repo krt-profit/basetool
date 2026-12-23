@@ -3346,7 +3346,7 @@ successor for a vanished object (REQ-P4K-116), leaves the link and opens a revie
 - [x] A city whose name, type and linked planet match one object is linked.
 - [x] Two candidates open one review case and link nothing.
 - [x] A manual link survives an APPLY that would link elsewhere.
-- [ ] An APPLY that would relink or unlink a station with a storage place changes nothing and opens
+- [x] An APPLY that would relink or unlink a station with a storage place changes nothing and opens
   one review case; clearing that link by hand is refused.
 - [x] A station UEX names under a planet that the game hangs below the star system links through
   the next linked parent.
@@ -3399,17 +3399,21 @@ One candidate links. A row left unlinked is one `UNMATCHED` row and, unless REQ-
 case could settle nothing, one case `STARMAP_LINK_AMBIGUOUS` or `STARMAP_LINK_NOT_FOUND` of kind
 `STARMAP_OBJECT`, whose GUID is a name-based UUID of the table and the row; the report names the row
 by its table and its UEX name, and a run that links the row closes the case as `RESOLVED`. A link
-the run changes is a `CHANGED` row (`<table>.starmap_object_id`, old and new GUID).
+the run changes is a `CHANGED` row (`<table>.starmap_object_id`, old and new GUID). A protected link
+the run would change opens the case `STARMAP_LINK_PROTECTED` of the same kind and GUID instead; the
+row counts as linked, and the P4K import page offers the other objects that match it.
 
 The link columns are not mapped on the UEX entities, so a UEX sync never writes them. An admin sets
 (`SET`), clears (`CLEAR`) or hands back to the import (`RELEASE`) a link at
 `PUT /api/v1/catalog/admin/starmap/places/{kind}/{id}/link`; the request echoes the link and the
 manual flag the admin saw and is a `409` when either changed meanwhile, so it never collides with an
-edit of the row's UEX data. `SET` and `CLEAR` mark the link manual (`starmap_link_manual`), which
+edit of the row's UEX data. The row names its storage place, and the page offers no `CLEAR` for
+such a row. `SET` and `CLEAR` mark the link manual (`starmap_link_manual`), which
 every APPLY leaves alone.
 
 **Enforced by:** `P4kStarmapLinkTest`, `StarmapCandidatesTest`, `StarmapNameKeysTest`,
-`StarmapLinkRunTest`, `StarmapPlaceKindTest`, `StarmapParentLinksTest` ·
+`StarmapLinkRunTest`, `StarmapPlaceKindTest`, `StarmapParentLinksTest`,
+`P4kLocationReviewActionsTest`, `frontend/scripts/catalogue-admin.test.mjs` ·
 **Code:** `P4kStarmapLinker`, `StarmapLinkRun`, `StarmapCandidates`, `StarmapNameKeys`,
 `StarmapPlaceKind`, `StarmapParentLinks`, `StarmapPlaceRows`, `StarmapAdminService`,
 `P4kRunResolvedCases` · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md),

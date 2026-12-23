@@ -168,6 +168,19 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
   Optional<Location> findByCityId(UUID cityId);
 
   /**
+   * Lists the storage places of the cities and space stations, hidden ones included (REQ-P4K-035).
+   *
+   * @return one row per storage place that references a city or a space station
+   */
+  @Query(
+      """
+      SELECT l.id AS locationId, l.name AS name, l.city.id AS cityId,
+      l.spaceStation.id AS spaceStationId FROM Location l
+      WHERE l.city.id IS NOT NULL OR l.spaceStation.id IS NOT NULL ORDER BY l.name, l.id
+      """)
+  List<StationStoragePlaceRow> findStationStoragePlaces();
+
+  /**
    * Lists the starmap objects storage places sit on (REQ-P4K-036).
    *
    * @return the ids of the starmap objects, each once
@@ -473,5 +486,39 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
      */
     @Nullable
     UUID getGuid();
+  }
+
+  /** A storage place and the city and space station it references. */
+  interface StationStoragePlaceRow {
+
+    /**
+     * Returns the storage place.
+     *
+     * @return the location id
+     */
+    UUID getLocationId();
+
+    /**
+     * Returns the storage place's curated name.
+     *
+     * @return the name
+     */
+    String getName();
+
+    /**
+     * Returns the city the place references.
+     *
+     * @return the city row, or {@code null}
+     */
+    @Nullable
+    UUID getCityId();
+
+    /**
+     * Returns the space station the place references.
+     *
+     * @return the space station row, or {@code null}
+     */
+    @Nullable
+    UUID getSpaceStationId();
   }
 }

@@ -360,7 +360,8 @@ function onObjectsClick(e) {
 }
 
 /**
- * Renders one link row with the actions its state allows.
+ * Renders one link row with the actions its state allows; the link of a row with a storage place
+ * cannot be cleared.
  *
  * @param {StarmapPlace} p the row
  * @returns {KrtHtml} the row markup
@@ -370,11 +371,15 @@ function placeRow(p) {
         ? krtHtml`<span class="data-value--mono">${p.starmapObjectClassName || p.starmapObjectGuid || ''}</span>`
         : krtHtml`<span class="text-muted">${t('unlinked')}</span>`;
     const manual = p.manual ? krtHtml` <span class="chip chip--info">${t('manual')}</span>` : '';
-    const clear = p.starmapObjectId
-        ? krtHtml` <button type="button" class="btn btn-quiet-danger btn-xs" data-link-action="CLEAR">${t(
-              'actionClear',
-          )}</button>`
+    const storagePlace = p.storagePlaceId
+        ? krtHtml`<span class="cell-sub">${t('storagePlace')}: ${p.storagePlaceName || ''}</span>`
         : '';
+    const clear =
+        p.starmapObjectId && !p.storagePlaceId
+            ? krtHtml` <button type="button" class="btn btn-quiet-danger btn-xs" data-link-action="CLEAR">${t(
+                  'actionClear',
+              )}</button>`
+            : '';
     const release = p.manual
         ? krtHtml` <button type="button" class="btn btn-ghost btn-xs" data-link-action="RELEASE">${t(
               'actionRelease',
@@ -382,7 +387,7 @@ function placeRow(p) {
         : '';
     return krtHtml`<tr data-testid="starmap-place-row" data-place-id="${idOf(p)}"><td><span class="cell-title">${
         p.name || ''
-    }</span></td><td>${p.starSystem || ''}</td><td>${linked}${manual}</td><td class="cell-actions"><button type="button" class="btn btn-ghost btn-xs" data-link-open>${t(
+    }</span></td><td>${p.starSystem || ''}</td><td>${linked}${manual}${storagePlace}</td><td class="cell-actions"><button type="button" class="btn btn-ghost btn-xs" data-link-open>${t(
         'actionLink',
     )}</button>${clear}${release}</td></tr>`;
 }

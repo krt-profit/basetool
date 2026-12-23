@@ -23,8 +23,10 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository.StationStoragePlaceRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository.StoragePlaceObjectRow;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.LikePatterns;
 import de.greluc.krt.profit.basetool.backend.kernel.ListPages;
@@ -65,6 +67,7 @@ public class StarmapAdminService {
   private final StarmapPlaceRows placeRows;
   private final StarmapVisibility visibility;
   private final LocationRepository locationRepository;
+  private final UexStoragePlaceRows uexStoragePlaceRows;
   private final AuditRecorder auditRecorder;
   private final CatalogueAdminLiveSync adminLiveSync;
 
@@ -161,13 +164,18 @@ public class StarmapAdminService {
             .toList();
     Page<StarmapPlaceRow> page = ListPages.page(rows, pageable);
     Map<UUID, StarmapObject> objects = linkedObjects(page.getContent());
-    return page.map(
-        r -> toDto(r, r.starmapObjectId() == null ? null : objects.get(r.starmapObjectId())));
+    Map<UUID, StationStoragePlaceRow> storagePlaces = uexStoragePlaceRows.storagePlacesByStation();
+    return page.map(r ->
+        toDto(
+            r,
+            r.starmapObjectId() == null ? null : objects.get(r.starmapObjectId()),
+            storagePlaces.get(r.id())));
   }
 
   /**
    * Sets, clears or releases a UEX location row's starmap link by hand (REQ-P4K-035), when the row
-   * still holds the link the admin saw.
+   * still holds the link the admin saw. The link of a city or space station with a storage place is
+   * not cleared.
    *
    * @param kind the table
    * @param id the row
@@ -179,6 +187,7 @@ public class StarmapAdminService {
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the row or the
    *     object does not exist
    * @throws BadRequestException when {@code SET} names no object
+   * @throws BusinessConflictException when {@code CLEAR} meets a row with a storage place
    * @throws ObjectOptimisticLockingFailureException when the row's link changed meanwhile
    */
   @Transactional
@@ -192,6 +201,11 @@ public class StarmapAdminService {
       @Nullable UUID expectedStarmapObjectId,
       boolean expectedManual) {
     StarmapPlaceRow row = requireRow(kind, id);
+    StationStoragePlaceRow storagePlace = uexStoragePlaceRows.storagePlacesByStation().get(id);
+    if (action == StarmapLinkAction.CLEAR && storagePlace != null) {
+      throw new BusinessConflictException(
+          "The link of a city or space station with a storage place cannot be cleared.");
+    }
     StarmapObject target =
         switch (action) {
           case SET -> {
@@ -230,7 +244,7 @@ public class StarmapAdminService {
             .with("previousStarmapObjectId", row.starmapObjectId()));
     adminLiveSync.starmapLinksChanged();
     StarmapPlaceRow after = requireRow(kind, id);
-    return toDto(after, target);
+    return toDto(after, target, storagePlace);
   }
 
   /**
@@ -379,11 +393,14 @@ public class StarmapAdminService {
    *
    * @param row the row
    * @param object its linked object, or {@code null}
+   * @param storagePlace its storage place, or {@code null}
    * @return its DTO
    */
   @NotNull
   private static StarmapPlaceLinkDto toDto(
-      @NotNull StarmapPlaceRow row, @Nullable StarmapObject object) {
+      @NotNull StarmapPlaceRow row,
+      @Nullable StarmapObject object,
+      @Nullable StationStoragePlaceRow storagePlace) {
     return new StarmapPlaceLinkDto(
         row.kind(),
         row.id(),
@@ -392,7 +409,9 @@ public class StarmapAdminService {
         row.starmapObjectId(),
         object == null ? null : object.getP4kUuid(),
         object == null ? null : object.getClassName(),
-        row.manual());
+        row.manual(),
+        storagePlace == null ? null : storagePlace.getLocationId(),
+        storagePlace == null ? null : storagePlace.getName());
   }
 
   /**

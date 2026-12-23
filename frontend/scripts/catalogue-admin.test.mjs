@@ -326,6 +326,32 @@ await test('the storage cell shows the registration, its noteworthy flags and th
     );
 });
 
+await test('a link row with a storage place names it and offers no clear', () => {
+    const page = load('catalogue/starmap.js', {}, undefined, {
+        '/js/catalogue/catalogue-link-admin.js': LINK_ADMIN_AS_IMPORTED,
+    });
+    const placeRow = page.fn('placeRow');
+    const linked = {
+        id: 'c-1',
+        kind: 'CITY',
+        name: 'Area 18',
+        starmapObjectId: 'o-1',
+        starmapObjectClassName: 'Stanton3_Area18',
+        manual: true,
+    };
+
+    const free = rendered(placeRow(linked));
+    assert.match(free, /data-link-action="CLEAR"/);
+    assert.doesNotMatch(free, /storagePlace/);
+
+    const placed = rendered(
+        placeRow({ ...linked, storagePlaceId: 'l-1', storagePlaceName: 'Area18 Lager' }),
+    );
+    assert.match(placed, /cell-sub">storagePlace: Area18 Lager</);
+    assert.doesNotMatch(placed, /data-link-action="CLEAR"/);
+    assert.match(placed, /data-link-action="RELEASE"/);
+});
+
 /**
  * Loads the starmap page with the proposal list wired to a section seam whose writes the test
  * answers, and records every read of the transport.

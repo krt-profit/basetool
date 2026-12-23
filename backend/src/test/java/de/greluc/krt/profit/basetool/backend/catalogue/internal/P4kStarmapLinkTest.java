@@ -20,17 +20,20 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDomain;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.City;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -72,6 +75,7 @@ class P4kStarmapLinkTest {
   @Autowired private StarmapAdminService adminService;
   @Autowired private P4kReviewCaseRepository caseRepository;
   @Autowired private AuditService auditService;
+  @Autowired private LocationService locationService;
 
   private P4kImportRuns runs;
   private P4kStarmapFixtures fixtures;
@@ -334,5 +338,92 @@ class P4kStarmapLinkTest {
                 P4kReviewReason.STARMAP_LINK_NOT_FOUND))
         .hasValueSatisfying(
             c -> assertThat(c.getResolution()).isEqualTo(P4kReviewResolution.RESOLVED));
+  }
+
+  /**
+   * Creates the storage place of the linked test city.
+   *
+   * @return the place's name
+   */
+  private String placeOnLorville() {
+    Location place = new Location();
+    place.setName("Krt Lorville Depot");
+    place.setStarmapObjectId(idOf(LORVILLE));
+    return locationService.createLocation(place).getName();
+  }
+
+  @Test
+  void aCityWithAStoragePlace_keepsItsLink_whenARunWouldUnlinkIt_andOpensOneCase() {
+    City city = fixtures.city("Krt Lorville", P4kStarmapFixtures.SYSTEM, "Krt Hurston");
+    runs.apply(tree(), false);
+    placeOnLorville();
+
+    city.setPlanetName("Krt Unknown Planet");
+    cityRepository.saveAndFlush(city);
+    runs.apply(tree(), false);
+    runs.apply(tree(), false);
+
+    assertThat(linkOf(StarmapPlaceKind.CITY, city.getId())).isEqualTo(idOf(LORVILLE));
+    assertThat(
+            linkCase(StarmapPlaceKind.CITY, city.getId(), P4kReviewReason.STARMAP_LINK_PROTECTED))
+        .hasValueSatisfying(c -> assertThat(c.getStatus()).isEqualTo(P4kReviewStatus.OPEN));
+    assertThat(
+            linkCase(StarmapPlaceKind.CITY, city.getId(), P4kReviewReason.STARMAP_LINK_AMBIGUOUS))
+        .isEmpty();
+  }
+
+  @Test
+  void aCityWithAStoragePlace_keepsItsLink_whenARunWouldRelinkIt_untilTheMatchReturns() {
+    fixtures.planet("Krt ArcCorp", P4kStarmapFixtures.SYSTEM);
+    City city = fixtures.city("Krt Lorville", P4kStarmapFixtures.SYSTEM, "Krt Hurston");
+    runs.apply(tree(), false);
+    placeOnLorville();
+
+    city.setPlanetName("Krt ArcCorp");
+    cityRepository.saveAndFlush(city);
+    runs.apply(tree(), false);
+
+    assertThat(linkOf(StarmapPlaceKind.CITY, city.getId())).isEqualTo(idOf(LORVILLE));
+    assertThat(
+            linkCase(StarmapPlaceKind.CITY, city.getId(), P4kReviewReason.STARMAP_LINK_PROTECTED))
+        .hasValueSatisfying(c -> assertThat(c.getStatus()).isEqualTo(P4kReviewStatus.OPEN));
+
+    city.setPlanetName("Krt Hurston");
+    cityRepository.saveAndFlush(city);
+    runs.apply(tree(), false);
+
+    assertThat(
+            linkCase(StarmapPlaceKind.CITY, city.getId(), P4kReviewReason.STARMAP_LINK_PROTECTED))
+        .hasValueSatisfying(
+            c -> assertThat(c.getResolution()).isEqualTo(P4kReviewResolution.RESOLVED));
+  }
+
+  @Test
+  void theLinkOfACityWithAStoragePlace_isNotClearedByHand_andTheListNamesThePlace() {
+    City city = fixtures.city("Krt Lorville", P4kStarmapFixtures.SYSTEM, "Krt Hurston");
+    runs.apply(tree(), false);
+    final String placeName = placeOnLorville();
+    UUID lorville = idOf(LORVILLE);
+
+    assertThatThrownBy(() ->
+            adminService.changeLink(
+                StarmapPlaceKind.CITY,
+                city.getId(),
+                StarmapLinkAction.CLEAR,
+                null,
+                lorville,
+                false))
+        .isInstanceOf(BusinessConflictException.class);
+
+    assertThat(linkOf(StarmapPlaceKind.CITY, city.getId())).isEqualTo(lorville);
+    assertThat(
+            adminService
+                .places(StarmapPlaceKind.CITY, "krt lorville", false, PageRequest.of(0, 20))
+                .getContent())
+        .singleElement()
+        .satisfies(row -> {
+          assertThat(row.storagePlaceId()).isNotNull();
+          assertThat(row.storagePlaceName()).isEqualTo(placeName);
+        });
   }
 }

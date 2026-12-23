@@ -283,7 +283,8 @@ class AdminStarmapControllerMvcTest {
   @WithMockUser(roles = "ADMIN")
   void thePlaceList_relaysTheKindTheSearchAndTheLinkFilter() throws Exception {
     StarmapPlaceLinkDto lorville =
-        new StarmapPlaceLinkDto("CITY", PLACE, "Lorville", "Stanton", null, null, null, false);
+        new StarmapPlaceLinkDto(
+            "CITY", PLACE, "Lorville", "Stanton", null, null, null, false, null, null);
     when(backendApiClient.get(
             eq(BASE + "/places/{kind}" + PAGING + "&unlinkedOnly={unlinkedOnly}&query={query}"),
             anyTypeRef(),
@@ -317,7 +318,16 @@ class AdminStarmapControllerMvcTest {
             ROW))
         .thenReturn(
             new StarmapPlaceLinkDto(
-                "CITY", ROW, "Lorville", "Stanton", OBJECT, null, "Stanton1_Lorville", true));
+                "CITY",
+                ROW,
+                "Lorville",
+                "Stanton",
+                OBJECT,
+                null,
+                "Stanton1_Lorville",
+                true,
+                null,
+                null));
     when(backendApiClient.put(
             link,
             new StarmapLinkRequest("RELEASE", null, OBJECT, true),

@@ -21,10 +21,14 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository.StationStoragePlaceRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -51,6 +55,23 @@ public class UexStoragePlaceRows {
   private final StarmapPlaceRows placeRows;
   private final CityRepository cityRepository;
   private final SpaceStationRepository spaceStationRepository;
+  private final LocationRepository locationRepository;
+
+  /**
+   * Reads the storage places of the cities and space stations, hidden ones included (REQ-P4K-035).
+   *
+   * @return the storage place by the id of its city and of its space station row
+   */
+  @NotNull
+  public Map<UUID, StationStoragePlaceRow> storagePlacesByStation() {
+    Map<UUID, StationStoragePlaceRow> places = new HashMap<>();
+    for (StationStoragePlaceRow place : locationRepository.findStationStoragePlaces()) {
+      Stream.of(place.getCityId(), place.getSpaceStationId())
+          .filter(Objects::nonNull)
+          .forEach(station -> places.putIfAbsent(station, place));
+    }
+    return places;
+  }
 
   /**
    * Reads the live cities and space stations that link to a starmap object.
