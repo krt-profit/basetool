@@ -303,7 +303,7 @@ swap changes the slots below it. A stale counter answers `409`.
 
 **Acceptance**
 
-- [ ] Renaming a loadout while another tab saves its slots, notes or active mark conflicts with
+- [x] Renaming a loadout while another tab saves its slots, notes or active mark conflicts with
   none of them.
 - [x] Two edits of slots on one version: the second is refused.
 - [x] Editing the ship's location while a loadout is saved conflicts with nothing.
@@ -423,9 +423,10 @@ takes its loadouts with it. An erasure removes every loadout and note of the mem
 
 **Acceptance**
 
-- [ ] After a merge the target account holds the moved ships' loadouts with notes and active marks.
-  (Loadouts and marks: `LoadoutAccountLifecycleTest`; notes do not exist yet.)
-- [ ] After an erasure no loadout, entry or note of the member is left.
+- [x] After a merge the target account holds the moved ships' loadouts with notes and active marks.
+- [x] After an erasure no loadout, entry or note of the member is left.
+
+**Tests:** `LoadoutAccountLifecycleTest`
 
 #### REQ-LOADOUT-022 — A loadout that needs attention is flagged, and its owner hears once
 

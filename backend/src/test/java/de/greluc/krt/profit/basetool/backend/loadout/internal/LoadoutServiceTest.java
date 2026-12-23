@@ -62,6 +62,9 @@ class LoadoutServiceTest {
   private static final String LINK = "https://www.erkul.games/loadout/ZzzCodeZzz";
 
   @Autowired private LoadoutService service;
+  @Autowired private LoadoutEquipmentService equipment;
+  @Autowired private LoadoutNoteService notes;
+  @Autowired private ActiveLoadoutService activeLoadouts;
   @Autowired private HangarService hangarService;
   @Autowired private ApplicationContext context;
   @Autowired private EntityManager entityManager;
@@ -250,6 +253,35 @@ class LoadoutServiceTest {
     assertThat(seenBeforeTheRename)
         .as("the edit itself counts")
         .isGreaterThan(seenBeforeTheLoadout);
+  }
+
+  @Test
+  void aRename_andWritesOfTheSlotsANoteAndTheMark_neverConflict() {
+    LoadoutDto seen = create("Escort", null);
+    UUID owner = member.getId();
+
+    equipment.save(
+        owner,
+        seen.id(),
+        new LoadoutEquipmentRequest(
+            0L, List.of(EquipmentFixtures.entry("hardpoint_shield", null)), null, List.of()));
+    LoadoutNoteDto note =
+        notes.create(owner, seen.id(), new LoadoutNoteCreateRequest("hardpoint_shield", "Note"));
+    activeLoadouts.change(owner, ship.getId(), new ActiveLoadoutRequest(seen.id(), 0L));
+    LoadoutDto renamed = relabel(seen, "Racing", null);
+
+    assertThat(renamed.name()).isEqualTo("Racing");
+    assertThat(
+            equipment
+                .save(owner, seen.id(), new LoadoutEquipmentRequest(1L, List.of(), null, List.of()))
+                .equipmentVersion())
+        .isEqualTo(2);
+    notes.delete(owner, seen.id(), note.id(), note.version());
+    assertThat(
+            activeLoadouts
+                .change(owner, ship.getId(), new ActiveLoadoutRequest(null, 1L))
+                .activeVersion())
+        .isEqualTo(2);
   }
 
   @Test
