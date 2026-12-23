@@ -620,7 +620,7 @@ far. One ship's money never funds another ship's purchase. No member balance pre
   object hidden on the starmap (REQ-TRADE-189). Without any position UEX `/orbits_distances` steps in
   with the gateway orbit as an end, marked estimated; else the leg is unknown.
 - **The jump point of a gateway** is, in order:
-  1. the jump point the gateway orbit is linked to (REQ-P4K-035);
+  1. the jump point the gateway orbit is linked to (REQ-P4K-035), if it lies in the gateway's star system;
   2. the placed `JumpPoint` object of the star system whose English game name reads
      *system – destination Jump Point*. The class name does not count: `JumpPoint_Nyx_Castra` leads to
      Stanton;

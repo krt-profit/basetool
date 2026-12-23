@@ -158,6 +158,17 @@ class StoredTravelCatalogueIntegrationTest {
   }
 
   @Test
+  @DisplayName("a linked jump point of another star system does not count")
+  void aLinkedJumpPointOfAnotherSystemDoesNotCount() {
+    StarmapObject foreign = jumpPoint("Traveltest-Beyond - Traveltest Jump Point", 0);
+    foreign.setStarSystem("traveltest beyond");
+    StarmapObject named = jumpPoint("Traveltest - Traveltest-Beyond Jump Point", 0);
+    link("orbit", gate.getId(), foreign);
+
+    assertThat(gateway()).isEqualTo(new GatewayFacts(gate.getId(), named.getId(), List.of()));
+  }
+
+  @Test
   @DisplayName("a link to any other object counts as a station of the gateway")
   void anotherLinkedObjectCountsAsAStation() {
     StarmapObject linked = stored(_ -> {});

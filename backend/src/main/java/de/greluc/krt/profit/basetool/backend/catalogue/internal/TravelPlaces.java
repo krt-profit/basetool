@@ -188,7 +188,8 @@ final class TravelPlaces {
 
   /**
    * Finds what stands at the ends of the jump tunnels (REQ-TRADE-031). The link of a gateway's
-   * orbit names its jump point first; a link to any other object counts as a station there.
+   * orbit names its jump point first, unless that lies in another star system; a link to any other
+   * object counts as a station there.
    *
    * @param graph the tunnels
    * @param jumpPoints finds the jump points no link names
@@ -210,19 +211,35 @@ final class TravelPlaces {
     Map<UUID, List<UUID>> stations = stationsByOrbit();
     return destinations.entrySet().stream()
         .sorted(Comparator.comparing(entry -> entry.getKey().orbitId()))
-        .map(entry -> {
-          UUID orbit = entry.getKey().orbitId();
-          UUID link = links.get(orbit);
-          List<UUID> inOrbit = stations.getOrDefault(orbit, List.of());
-          if (link != null && jumpPoints.isJumpPoint(link)) {
-            return new GatewayFacts(orbit, link, inOrbit);
-          }
-          List<UUID> atGateway =
-              Stream.concat(Stream.ofNullable(link), inOrbit.stream()).distinct().toList();
-          return new GatewayFacts(
-              orbit, jumpPoints.find(entry.getKey(), entry.getValue(), atGateway), atGateway);
-        })
+        .map(entry ->
+            gatewayAt(
+                entry.getKey(),
+                entry.getValue(),
+                links.get(entry.getKey().orbitId()),
+                stations.getOrDefault(entry.getKey().orbitId(), List.of()),
+                jumpPoints))
         .toList();
+  }
+
+  @NotNull
+  private static GatewayFacts gatewayAt(
+      @NotNull JumpGateway gateway,
+      @NotNull Set<String> destinations,
+      @Nullable UUID link,
+      @NotNull List<UUID> stations,
+      @NotNull GatewayJumpPoints jumpPoints) {
+    if (link != null && jumpPoints.isJumpPoint(link)) {
+      return new GatewayFacts(
+          gateway.orbitId(),
+          jumpPoints.liesIn(link, gateway.starSystemId())
+              ? link
+              : jumpPoints.find(gateway, destinations, stations),
+          stations);
+    }
+    List<UUID> atGateway =
+        Stream.concat(Stream.ofNullable(link), stations.stream()).distinct().toList();
+    return new GatewayFacts(
+        gateway.orbitId(), jumpPoints.find(gateway, destinations, atGateway), atGateway);
   }
 
   @NotNull
