@@ -76,6 +76,7 @@ class RouteReachabilityTest {
               .collect(Collectors.toMap(RouteTerminal::id, Function.identity())),
           Set.of(),
           Map.of(),
+          RouteQueries.LOADING,
           List.of());
 
   private final StarmapGeometry geometry =
@@ -205,12 +206,12 @@ class RouteReachabilityTest {
 
   private static RouteTerminal terminal(UUID terminal, String system) {
     return new RouteTerminal(
-        terminal, id(system), null, LocationKind.SPACE_STATION, Set.of(), false, null, null);
+        terminal, id(system), null, LocationKind.SPACE_STATION, Set.of(), null, false, null, null);
   }
 
   private static FlyingShip ship(@Nullable QuantumDrive drive, @Nullable LandingPadSize size) {
     return new FlyingShip(
-        new RouteShip(id("type"), null, 100, 0, null, null, drive != null), drive, size);
+        new RouteShip(id("type"), null, 100, 0, null, null, drive != null, List.of()), drive, size);
   }
 
   private static RouteQuery query(@Nullable UUID start, @Nullable UUID end, Set<UUID> forced) {

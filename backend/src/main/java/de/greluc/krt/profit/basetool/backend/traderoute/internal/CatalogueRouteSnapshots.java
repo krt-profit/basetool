@@ -49,6 +49,7 @@ class CatalogueRouteSnapshots {
 
   private final TradeCatalogueReader catalogue;
   private final TradeRouteProperties properties;
+  private final CatalogueLoadingRules loading;
 
   /**
    * Reads the whole snapshot. The caller's transaction decides whether a sync can show half its
@@ -78,6 +79,7 @@ class CatalogueRouteSnapshots {
         terminals,
         catalogue.resourceGroupIds(),
         commodities,
+        loading.from(catalogue.cargoLoading()),
         new RouteOffers(properties.priceRules(), now).of(rows));
   }
 
@@ -93,6 +95,7 @@ class CatalogueRouteSnapshots {
         facts.placeObjectId(),
         locationKind(facts.placeKind()),
         modes,
+        facts.maxContainerScu(),
         facts.refuelling(),
         facts.armistice(),
         facts.monitored());

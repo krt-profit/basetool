@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.service.RecordingTransactionManager
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.TradeSide;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
@@ -230,6 +231,7 @@ class RouteDataKeeperTest {
         Map.of(),
         Set.of(),
         Map.of(),
+        RouteQueries.LOADING,
         List.of(
             new RouteOffer(
                 new UUID(0, 1),

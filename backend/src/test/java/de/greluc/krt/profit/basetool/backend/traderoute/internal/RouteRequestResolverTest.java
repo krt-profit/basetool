@@ -40,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCod
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.UnknownRouteReference;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
@@ -84,10 +85,11 @@ class RouteRequestResolverTest {
           TERMINALS.stream()
               .map(id ->
                   new RouteTerminal(
-                      id, SYSTEM, null, LocationKind.CITY, Set.of(), false, null, null))
+                      id, SYSTEM, null, LocationKind.CITY, Set.of(), null, false, null, null))
               .collect(Collectors.toMap(RouteTerminal::id, Function.identity())),
           Set.of(CATEGORY),
           Map.of(COMMODITY, new RouteCommodity(COMMODITY, Set.of(CATEGORY), false, Set.of())),
+          RouteQueries.LOADING,
           List.of());
 
   private static final StopOverheads OWN_OVERHEADS =
@@ -364,7 +366,7 @@ class RouteRequestResolverTest {
 
   private static FlyingShip ship(boolean driveKnown) {
     return new FlyingShip(
-        new RouteShip(CATEGORY, null, 100, 0, null, null, driveKnown),
+        new RouteShip(CATEGORY, null, 100, 0, null, null, driveKnown, List.of()),
         driveKnown ? TestDrives.TS_2 : null,
         null);
   }

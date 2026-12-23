@@ -31,6 +31,7 @@ import org.jetbrains.annotations.Nullable;
  * @param placeObjectId the starmap object of its place, or {@code null} when none is linked
  *     (REQ-TRADE-116)
  * @param placeKind the kind of its place
+ * @param maxContainerScu the largest box it handles in SCU, or {@code null} when unknown
  * @param autoLoad whether it loads ships itself
  * @param loadingDock whether it has a loading dock
  * @param freightElevator whether it has a freight elevator
@@ -43,6 +44,7 @@ public record TradeTerminalFacts(
     @Nullable UUID starSystemId,
     @Nullable UUID placeObjectId,
     @NotNull TradePlaceKind placeKind,
+    @Nullable Integer maxContainerScu,
     boolean autoLoad,
     boolean loadingDock,
     boolean freightElevator,

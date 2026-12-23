@@ -172,6 +172,6 @@ class TerminalAdmissionTest {
       @Nullable Boolean armistice,
       @Nullable Boolean monitored) {
     return new RouteTerminal(
-        UUID.randomUUID(), system, null, kind, modes, refuelling, armistice, monitored);
+        UUID.randomUUID(), system, null, kind, modes, null, refuelling, armistice, monitored);
   }
 }

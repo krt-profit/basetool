@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.loading.LoadingRules;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -34,6 +35,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param terminals the commodity terminals by id
  * @param categoryIds every resource group a commodity filter can name
  * @param commodities the tradable commodities by id
+ * @param loading the values loading jobs are computed with
  * @param offers what the terminals buy and sell, by terminal, commodity and side
  */
 public record RouteSnapshot(
@@ -41,6 +43,7 @@ public record RouteSnapshot(
     @NotNull @Unmodifiable Map<UUID, RouteTerminal> terminals,
     @NotNull @Unmodifiable Set<UUID> categoryIds,
     @NotNull @Unmodifiable Map<UUID, RouteCommodity> commodities,
+    @NotNull LoadingRules loading,
     @NotNull @Unmodifiable List<RouteOffer> offers) {
 
   /** Copies every collection. */

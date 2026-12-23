@@ -269,29 +269,39 @@ a row cost their loading only, no second overhead.
   18 s for a 32 SCU box in 4.10.0), the same for unloading. Unloading and loading at one stop are two
   jobs and add up.
 - **Box mix:** the largest box size that both the terminal (`max_container_size`) and the ship
-  allow, filled largest first. An unknown terminal size falls back to the ship's largest box; a ship
-  without a box-size list takes the terminal's maximum, marked estimated.
+  allow, filled largest first, each commodity in boxes of its own. An unknown terminal size falls
+  back to the ship's largest box; a ship without a box-size list takes the terminal's maximum, marked
+  estimated; without either the largest box of the game counts, marked estimated too.
 - **Freight elevator:** `traderoute.time.elevator-per-box` (20 s) with the same box mix.
 - **Loading dock:** `traderoute.time.dock-per-transfer` (5 min) per transfer.
-- The time of a stop uses the fastest allowed loading mode its terminal offers (REQ-TRADE-023).
+- The time of a stop uses the fastest allowed loading mode its terminal offers (REQ-TRADE-023). A
+  forced terminal that offers none of the allowed modes uses its own; one without a known mode trades
+  nothing.
 - **Auto-load fee:** shown at each auto-load job from `shopCommodityGlobals` (base price plus the
   price per box size). It is not deducted from the profit and plays no part in the optimisation.
 
 **Acceptance**
 
-- [ ] An auto-load job's time matches the record for a mixed box set.
+- [x] An auto-load job's time matches the record for a mixed box set.
 - [ ] The fee is shown and the route's profit does not change by it.
+
+**Enforced by:** `LoadingTimesTest`, `BoxSizesTest`, `BoxRateTest`, `CatalogueLoadingRulesTest`,
+`StoredTradeCatalogueIntegrationTest`
 
 #### REQ-TRADE-016 — A gap is estimated and marked; a missing distance stays unknown
 
 - One marker, **estimated**, on the route and on the affected leg or stop, with its reason: UEX
-  orbit distance, substitute drive, default loading values, missing box-size list, a factory part
+  orbit distance, an arc over a surface (REQ-TRADE-010), substitute drive, default loading values,
+  missing box-size list, a factory part
   standing in for a stale loadout entry (names the slot), no drive in the loadout, a cargo grid
   without a readable capacity.
 - A drive missing one of the model fields, or failing the plausibility check (`engageSpeed ≥
   driveSpeed`, an acceleration of 0), is replaced by the **median of the complete drives of the same
   size**, each value by its own median. Only a drive a new reference may take counts for it.
-- Loading values not imported fall back to configured defaults with the 4.10.0 values.
+- Loading values not imported fall back to configured defaults with the 4.10.0 values
+  (`traderoute.time.auto-load.*`). The loading and unloading times are taken together or not at all,
+  the fee on its own. Only an auto-load job is then estimated; a missing box-size list makes a job
+  at an elevator or by auto-load an estimate, not one at a loading dock.
 - A route with an unknown leg has an unknown duration: the time objectives skip it, maximum profit
   without a time limit shows it with "time unknown". Estimated routes compete normally.
 - A route shows the game version of its drive data.
@@ -300,7 +310,8 @@ a row cost their loading only, no second overhead.
 
 - [ ] Each gap reason sets the marker; an implausible drive is replaced by the size median.
 
-**Enforced by (the median):** `DriveTableTest`, `QuantumDriveFactsIntegrationTest`
+**Enforced by (the median):** `DriveTableTest`, `QuantumDriveFactsIntegrationTest`; **(the
+loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
 
 ### Ships
 

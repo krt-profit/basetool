@@ -49,6 +49,7 @@ interface TradeCatalogueRepository extends Repository<Terminal, UUID> {
                  t.is_auto_load AS "autoLoad",
                  t.has_loading_dock AS "loadingDock",
                  t.has_freight_elevator AS "freightElevator",
+                 t.max_container_size AS "maxContainerSize",
                  t.is_refuel AS "refuelling"
           FROM terminal t
           LEFT JOIN star_system s

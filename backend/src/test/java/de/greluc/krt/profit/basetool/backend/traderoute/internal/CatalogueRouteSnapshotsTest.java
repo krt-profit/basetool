@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoLoadingFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCommodityFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
@@ -41,6 +42,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -55,9 +57,18 @@ class CatalogueRouteSnapshotsTest {
   private static final UUID ID = UUID.randomUUID();
   private static final UUID PLACE = UUID.randomUUID();
 
+  private static final TradeRouteProperties PROPERTIES =
+      BoundProperties.defaults(TradeRouteProperties.class);
+
   private final TradeCatalogueReader catalogue = mock(TradeCatalogueReader.class);
   private final CatalogueRouteSnapshots snapshots =
-      new CatalogueRouteSnapshots(catalogue, BoundProperties.defaults(TradeRouteProperties.class));
+      new CatalogueRouteSnapshots(catalogue, PROPERTIES, new CatalogueLoadingRules(PROPERTIES));
+
+  @BeforeEach
+  void noLoadingValuesAreImported() {
+    when(catalogue.cargoLoading())
+        .thenReturn(new CargoLoadingFacts(null, null, null, null, null, null));
+  }
 
   @Test
   @DisplayName("a terminal keeps its place and offers the loading modes the catalogue states")
@@ -67,7 +78,17 @@ class CatalogueRouteSnapshotsTest {
         .thenReturn(
             List.of(
                 new TradeTerminalFacts(
-                    ID, SYSTEM, PLACE, TradePlaceKind.CITY, true, false, true, true, null, false)));
+                    ID,
+                    SYSTEM,
+                    PLACE,
+                    TradePlaceKind.CITY,
+                    24,
+                    true,
+                    false,
+                    true,
+                    true,
+                    null,
+                    false)));
 
     RouteSnapshot snapshot = snapshots.read(NOW);
 
@@ -81,6 +102,7 @@ class CatalogueRouteSnapshotsTest {
                 PLACE,
                 LocationKind.CITY,
                 Set.of(LoadingMode.AUTO_LOAD, LoadingMode.FREIGHT_ELEVATOR),
+                24,
                 true,
                 null,
                 false));
@@ -110,7 +132,17 @@ class CatalogueRouteSnapshotsTest {
         .thenReturn(
             List.of(
                 new TradeTerminalFacts(
-                    ID, null, null, TradePlaceKind.CITY, false, false, false, false, null, null)));
+                    ID,
+                    null,
+                    null,
+                    TradePlaceKind.CITY,
+                    null,
+                    false,
+                    false,
+                    false,
+                    false,
+                    null,
+                    null)));
     when(catalogue.commodities())
         .thenReturn(
             List.of(
@@ -141,7 +173,7 @@ class CatalogueRouteSnapshotsTest {
         .thenReturn(
             List.of(
                 new TradeTerminalFacts(
-                    ID, null, null, kind, false, false, false, false, null, null)));
+                    ID, null, null, kind, null, false, false, false, false, null, null)));
 
     assertThat(snapshots.read(NOW).terminals().get(ID).locationKind().name())
         .isEqualTo(kind.name());

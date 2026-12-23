@@ -24,6 +24,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilter
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlaceFilters;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.loading.BoxRate;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.loading.LoadingRules;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +37,16 @@ import org.jetbrains.annotations.Nullable;
 
 /** Builds queries for the engine's tests. */
 public final class RouteQueries {
+
+  /** Ten seconds per automatic job and nothing per box. */
+  public static final LoadingRules LOADING =
+      new LoadingRules(
+          new BoxRate(10, Map.of(1, 0.0)),
+          new BoxRate(10, Map.of(1, 0.0)),
+          new BoxRate(0, Map.of(1, 0.0)),
+          false,
+          20,
+          300);
 
   /** Five minutes per stop and one more per further ship, whatever the place. */
   public static final StopOverheads OVERHEADS = new StopOverheads(everywhere(5), everywhere(1));
@@ -51,7 +63,7 @@ public final class RouteQueries {
       @Nullable UUID end,
       Set<UUID> forced,
       Set<UUID> excluded) {
-    RouteShip ship = new RouteShip(UUID.randomUUID(), null, 100, 0, null, null, true);
+    RouteShip ship = new RouteShip(UUID.randomUUID(), null, 100, 0, null, null, true, List.of());
     return new RouteQuery(
         List.of(ship),
         3,

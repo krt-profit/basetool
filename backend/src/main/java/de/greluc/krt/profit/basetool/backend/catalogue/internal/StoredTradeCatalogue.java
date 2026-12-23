@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoLoadingFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
@@ -28,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.UexKeyRef;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -54,6 +56,7 @@ class StoredTradeCatalogue implements TradeCatalogueReader {
   private final StarSystemRepository starSystems;
   private final MaterialCategoryRepository categories;
   private final CatalogueCommodityFactsRepository commodityFacts;
+  private final CargoLoadingRuleRepository loadingRules;
 
   @NotNull
   @Unmodifiable
@@ -137,6 +140,28 @@ class StoredTradeCatalogue implements TradeCatalogueReader {
   }
 
   @NotNull
+  @Override
+  public CargoLoadingFacts cargoLoading() {
+    List<CargoLoadingRule> rules =
+        loadingRules.findByP4kDeletedAtIsNullAndP4kHiddenAtIsNullOrderByClassName();
+    return new CargoLoadingFacts(
+        stated(rules, CargoLoadingRule::getBaseLoadingSeconds),
+        stated(rules, CargoLoadingRule::getBaseUnloadingSeconds),
+        stated(rules, CargoLoadingRule::getBoxLoadingSeconds),
+        stated(rules, CargoLoadingRule::getBoxUnloadingSeconds),
+        stated(rules, CargoLoadingRule::getBaseFee),
+        stated(rules, CargoLoadingRule::getBoxFees));
+  }
+
+  /** Returns the first value one of the records states. */
+  @Nullable
+  private static <V> V stated(
+      @NotNull List<CargoLoadingRule> rules,
+      @NotNull Function<CargoLoadingRule, @Nullable V> value) {
+    return rules.stream().map(value).filter(Objects::nonNull).findFirst().orElse(null);
+  }
+
+  @NotNull
   private static TradeTerminalFacts facts(
       @NotNull TradeTerminalRow terminal,
       @Nullable UUID placeObjectId,
@@ -146,6 +171,7 @@ class StoredTradeCatalogue implements TradeCatalogueReader {
         terminal.getStarSystemId(),
         placeObjectId,
         place.kind(),
+        terminal.getMaxContainerSize(),
         Boolean.TRUE.equals(terminal.getAutoLoad()),
         Boolean.TRUE.equals(terminal.getLoadingDock()),
         Boolean.TRUE.equals(terminal.getFreightElevator()),

@@ -105,4 +105,12 @@ interface TradeTerminalRow {
    */
   @Nullable
   Boolean getRefuelling();
+
+  /**
+   * Returns the largest box the terminal handles.
+   *
+   * @return its size in SCU, or {@code null} when unknown
+   */
+  @Nullable
+  Integer getMaxContainerSize();
 }

@@ -19,9 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine;
 
+import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * One ship of a route.
@@ -33,6 +35,7 @@ import org.jetbrains.annotations.Nullable;
  * @param startingCapital the aUEC it starts with, or {@code null} for unlimited
  * @param quantumDriveId the drive the member chose, or {@code null} for the ship's own
  * @param driveKnown whether its drive is known, so its flights have a duration
+ * @param containerSizes the box sizes it takes in SCU, empty when nothing states them
  */
 public record RouteShip(
     @NotNull UUID shipTypeId,
@@ -41,7 +44,13 @@ public record RouteShip(
     int reservedScu,
     @Nullable Long startingCapital,
     @Nullable UUID quantumDriveId,
-    boolean driveKnown) {
+    boolean driveKnown,
+    @NotNull @Unmodifiable List<Integer> containerSizes) {
+
+  /** Copies the sizes. */
+  public RouteShip {
+    containerSizes = List.copyOf(containerSizes);
+  }
 
   /**
    * Returns the hold a route plans with (REQ-TRADE-018).

@@ -104,4 +104,12 @@ public interface TradeCatalogueReader {
   @NotNull
   @Unmodifiable
   List<TradeOfferFacts> offers();
+
+  /**
+   * Reads the game's values of automatic cargo loading.
+   *
+   * @return the values of the live records, each absent one {@code null}
+   */
+  @NotNull
+  CargoLoadingFacts cargoLoading();
 }

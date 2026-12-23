@@ -169,7 +169,8 @@ class RouteShipResolver {
             entry.reservedScu(),
             entry.startingCapital(),
             entry.quantumDriveId(),
-            drive != null);
+            drive != null,
+            type.getContainerSizes() == null ? List.of() : type.getContainerSizes());
     return new FlyingShip(ship, drive, LandingPadSize.parse(type.getPadType()));
   }
 

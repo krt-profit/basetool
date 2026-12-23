@@ -37,6 +37,7 @@ import org.jetbrains.annotations.Unmodifiable;
  *     with the same one lie at one place
  * @param locationKind the kind of its place
  * @param loadingModes the loading modes it offers
+ * @param maxContainerScu the largest box it handles in SCU, or {@code null} when unknown
  * @param refuelling whether a ship can refuel there; unknown counts as no
  * @param armistice whether its place is an armistice zone, or {@code null} when that is unknown
  * @param monitored whether its place is monitored, or {@code null} when that is unknown
@@ -47,6 +48,7 @@ public record RouteTerminal(
     @Nullable UUID placeId,
     @NotNull LocationKind locationKind,
     @NotNull @Unmodifiable Set<LoadingMode> loadingModes,
+    @Nullable Integer maxContainerScu,
     boolean refuelling,
     @Nullable Boolean armistice,
     @Nullable Boolean monitored) {

@@ -21,6 +21,8 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoBoxValue;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoLoadingFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialPrice;
@@ -74,6 +76,7 @@ class StoredTradeCatalogueIntegrationTest {
   @Autowired private StarSystemRepository starSystems;
   @Autowired private MaterialCategoryRepository categories;
   @Autowired private MaterialRepository materials;
+  @Autowired private CargoLoadingRuleRepository loadingRules;
   @Autowired private MaterialPriceRepository prices;
   @Autowired private EntityManager entityManager;
   @Autowired private JdbcTemplate jdbc;
@@ -106,6 +109,7 @@ class StoredTradeCatalogueIntegrationTest {
         terminal(row -> {
           row.setIsAutoLoad(true);
           row.setHasFreightElevator(true);
+          row.setMaxContainerSize(24);
         });
     link("space_station", station, stationObject);
     link("terminal", terminal, roomObject);
@@ -117,6 +121,7 @@ class StoredTradeCatalogueIntegrationTest {
                 system.getId(),
                 roomObject,
                 TradePlaceKind.SPACE_STATION,
+                24,
                 true,
                 false,
                 true,
@@ -270,6 +275,33 @@ class StoredTradeCatalogueIntegrationTest {
             new TradeCommodityFacts(
                 commodity, Set.of(root.getId(), leaf.getId()), true, false, false, true, false));
     assertThat(reader.resourceGroupIds()).contains(root.getId(), leaf.getId());
+  }
+
+  @Test
+  @DisplayName("the loading values come from every live record that states them")
+  void theLoadingValuesComeFromTheLiveRecords() {
+    loadingRule(rule -> {
+      rule.setBaseLoadingSeconds(120.0);
+      rule.setBoxLoadingSeconds(List.of(new CargoBoxValue(1, 2)));
+    });
+    loadingRule(rule -> rule.setBaseFee(150.0));
+    loadingRule(rule -> {
+      rule.setBaseUnloadingSeconds(7.0);
+      rule.setP4kDeletedAt(Instant.parse("2954-06-15T12:00:00Z"));
+    });
+
+    assertThat(reader.cargoLoading())
+        .isEqualTo(
+            new CargoLoadingFacts(
+                120.0, null, List.of(new CargoBoxValue(1, 2)), null, 150.0, null));
+  }
+
+  private void loadingRule(Consumer<CargoLoadingRule> values) {
+    CargoLoadingRule rule = new CargoLoadingRule();
+    rule.setP4kUuid(UUID.randomUUID());
+    rule.setClassName("Trade-Test-" + rule.getP4kUuid());
+    values.accept(rule);
+    loadingRules.saveAndFlush(rule);
   }
 
   @Test

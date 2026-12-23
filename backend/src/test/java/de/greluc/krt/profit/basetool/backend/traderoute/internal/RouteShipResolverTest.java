@@ -100,7 +100,7 @@ class RouteShipResolverTest {
 
     List<RouteShip> ships = ships(entry);
 
-    RouteShip each = new RouteShip(type.getId(), null, CAPACITY, 10, 5_000L, null, true);
+    RouteShip each = new RouteShip(type.getId(), null, CAPACITY, 10, 5_000L, null, true, List.of());
     assertThat(ships).containsExactly(each, each, each);
     assertThat(each.plannedScu()).isEqualTo(86);
   }
