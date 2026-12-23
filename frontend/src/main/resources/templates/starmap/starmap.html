@@ -18,11 +18,18 @@
         </div>
         <div class="map-page__grid">
             <section class="map-page__stage" id="starmap-stage" th:aria-label="#{starmap.page.map}">
-                <svg class="map-page__canvas" id="starmap-canvas" tabindex="0" role="img" th:aria-label="#{starmap.page.map}"></svg>
+                <svg class="map-page__canvas" id="starmap-canvas" tabindex="0" role="application" th:aria-label="#{starmap.page.map}"></svg>
                 <div class="map-bottom">
                     <div id="starmap-status" role="status"></div>
                     <div id="starmap-alerts" role="alert"></div>
                 </div>
+                <div class="map-controls" id="starmap-controls">
+                    <button type="button" class="btn btn-ghost btn-icon" id="starmap-up" data-map-control="up" th:aria-label="#{starmap.page.up}" th:title="#{starmap.page.up}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-up"/></svg></button>
+                    <button type="button" class="btn btn-ghost btn-icon" data-map-control="in" th:aria-label="#{starmap.page.zoomIn}" th:title="#{starmap.page.zoomIn}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-plus"/></svg></button>
+                    <button type="button" class="btn btn-ghost btn-icon" data-map-control="out" th:aria-label="#{starmap.page.zoomOut}" th:title="#{starmap.page.zoomOut}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-minus"/></svg></button>
+                    <button type="button" class="btn btn-ghost btn-icon" data-map-control="reset" th:aria-label="#{starmap.page.reset}" th:title="#{starmap.page.reset}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-reset"/></svg></button>
+                </div>
+                <p class="visually-hidden" id="starmap-voice" role="status"></p>
             </section>
             <aside class="map-page__panel map-page__panel--list" id="starmap-places" data-sheet="half" aria-labelledby="starmap-list-heading">
                 <h2 class="visually-hidden" id="starmap-list-heading" th:text="#{starmap.page.overview}">Übersicht</h2>

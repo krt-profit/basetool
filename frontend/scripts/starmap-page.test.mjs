@@ -215,12 +215,10 @@ const { updateRegion, krtHtml } = load('starmap-region.js', ['updateRegion', 'kr
     assert.equal(focused.length, 0, 'a focus elsewhere is left alone');
 }
 
-const { bindSheet, nearestHeight, steppedHeight, lowerFullSheet } = load('starmap-sheet.js', [
-    'bindSheet',
-    'nearestHeight',
-    'steppedHeight',
-    'lowerFullSheet',
-]);
+const { bindSheet, nearestHeight, steppedHeight, lowerFullSheet, raiseSheet } = load(
+    'starmap-sheet.js',
+    ['bindSheet', 'nearestHeight', 'steppedHeight', 'lowerFullSheet', 'raiseSheet'],
+);
 
 /** Builds a sheet 300 px high on a page of 600 px. */
 function sheet() {
@@ -290,5 +288,10 @@ function sheet() {
     assert.equal(h.panel.dataset.sheet, 'peek', 'a press without a drag steps');
     h.panel.dataset.sheet = 'full';
     lowerFullSheet(h.panel);
+    assert.equal(h.panel.dataset.sheet, 'half');
+    raiseSheet(h.panel);
+    assert.equal(h.panel.dataset.sheet, 'half');
+    h.panel.dataset.sheet = 'peek';
+    raiseSheet(h.panel);
     assert.equal(h.panel.dataset.sheet, 'half');
 }

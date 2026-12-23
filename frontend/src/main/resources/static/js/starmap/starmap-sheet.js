@@ -83,6 +83,15 @@ export function lowerFullSheet(panel) {
 }
 
 /**
+ * Raises a sheet that shows only its head to half, so its list can be seen.
+ *
+ * @param {HTMLElement} panel the sheet
+ */
+export function raiseSheet(panel) {
+    if (panel.dataset.sheet === 'peek') panel.dataset.sheet = 'half';
+}
+
+/**
  * Wires the grip of a sheet.
  *
  * @param {HTMLElement} page the starmap page, whose height the sheet is a share of

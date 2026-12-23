@@ -370,7 +370,7 @@ accepted this.
 
 **Acceptance**
 
-- [ ] The way from the overview to a moon's outpost and back works by keyboard alone.
+- [x] The way from the overview to a moon's outpost and back works by keyboard alone.
 
 #### REQ-MAP-028 — The 3D view loads on demand and is optional
 

@@ -26,10 +26,11 @@ import { objectNode, overviewFrame } from '/js/starmap/starmap-frame.js';
 import { layOutLevel } from '/js/starmap/starmap-layout.js';
 
 /** @import { MapFrame, MapSize, ScreenPoint } from '/js/starmap/starmap-frame.js' */
+/** @import { ViewPoint } from '/js/starmap/starmap-glide.js' */
 /** @import { MapVector, StarmapModel } from '/js/starmap/starmap-model.js' */
 
 /** How far the view zooms in. */
-export const MAX_ZOOM = 24;
+const MAX_ZOOM = 24;
 
 /** The zoom that shows a chosen object among its neighbours. */
 const CENTRED_ZOOM = 3;
@@ -83,6 +84,26 @@ export class TopView {
         /** The centre of the screen in unit space, y downwards, and the zoom. */
         this.centre = { x: 0, y: 0 };
         this.scale = 1;
+        this.maxZoom = MAX_ZOOM;
+    }
+
+    /**
+     * Tells where the view looks.
+     *
+     * @returns {ViewPoint} its centre and zoom
+     */
+    look() {
+        return { centre: this.centre, scale: this.scale };
+    }
+
+    /**
+     * Looks somewhere.
+     *
+     * @param {ViewPoint} point the centre and zoom
+     */
+    lookAt({ centre, scale }) {
+        this.centre = centre;
+        this.scale = scale;
     }
 
     /** Shows the whole level again. */

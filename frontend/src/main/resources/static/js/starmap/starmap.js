@@ -18,26 +18,39 @@
  */
 
 /**
- * The starmap page (REQ-MAP-013, REQ-MAP-025, REQ-MAP-032): loads the systems one after the other
- * and keeps map, breadcrumb, place list and notes in step with the level on screen.
+ * The starmap page (REQ-MAP-013, REQ-MAP-025, REQ-MAP-027, REQ-MAP-032): loads the systems one after
+ * the other, hands taps, keys and buttons to the navigator and keeps map, breadcrumb, place list and
+ * notes in step with the level on screen.
  */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
-import { krtHtml } from '/js/kernel/krt-html.js';
+import { renderCrumbs } from '/js/starmap/starmap-crumbs.js';
+import { nodeAt } from '/js/starmap/starmap-crowding.js';
+import { bindGestures } from '/js/starmap/starmap-gestures.js';
+import { Glide } from '/js/starmap/starmap-glide.js';
+import { keyAction } from '/js/starmap/starmap-keys.js';
 import { listHeading, renderPlaceList } from '/js/starmap/starmap-list.js';
 import { StarmapLoader } from '/js/starmap/starmap-loader.js';
-import { isEnterable, StarmapModel } from '/js/starmap/starmap-model.js';
+import { StarmapModel } from '/js/starmap/starmap-model.js';
+import { MapNavigator } from '/js/starmap/starmap-navigator.js';
 import { renderNotes, RETRY_ALL } from '/js/starmap/starmap-notes.js';
-import { updateRegion } from '/js/starmap/starmap-region.js';
-import { bindSheet, lowerFullSheet } from '/js/starmap/starmap-sheet.js';
+import { bindSheet, lowerFullSheet, raiseSheet } from '/js/starmap/starmap-sheet.js';
 import { MapStage } from '/js/starmap/starmap-stage.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 import { TopView } from '/js/starmap/starmap-view-top.js';
+import { describeNode } from '/js/starmap/starmap-voice.js';
 
+/** @import { KeyAction } from '/js/starmap/starmap-keys.js' */
 /** @import { ListState } from '/js/starmap/starmap-list.js' */
 
 /** The page's path, also the base of its reads. */
 const PAGE_URL = '/starmap';
+
+/** How long the list waits for a moving map to rest, in milliseconds. */
+const LIST_DELAY = 90;
+
+/** Matches a member who wants no movement. */
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
 /**
  * Finds an element the template always renders.
@@ -58,33 +71,25 @@ function initStarmap() {
     const canvas = /** @type {SVGSVGElement} */ (
         /** @type {unknown} */ (pageElement('starmap-canvas'))
     );
+    const controls = pageElement('starmap-controls');
+    const upButton = pageElement('starmap-up');
     const crumbs = pageElement('starmap-crumbs');
     const panel = pageElement('starmap-places');
     const heading = pageElement('starmap-list-heading');
     const grip = pageElement('starmap-list-grip');
     const list = pageElement('starmap-list');
+    const voice = pageElement('starmap-voice');
     const regions = {
         status: pageElement('starmap-status'),
         alerts: pageElement('starmap-alerts'),
     };
 
     const model = new StarmapModel();
-    /** @type {string | null} */
-    let focus = null;
-    /** @type {string | null} */
-    let selected = null;
+    const view = new TopView();
+    const navigator = new MapNavigator(model, view);
     /** @type {Set<string> | null} */
     let onScreen = null;
-    const view = new TopView();
-    const map = new MapStage(
-        canvas,
-        view,
-        () => ({ model, focus, selected, cursor: null }),
-        (shown) => {
-            onScreen = shown;
-            renderPlaceList(list, listState());
-        },
-    );
+    let listTimer = 0;
 
     const loader = new StarmapLoader({
         readOverview: () => krtFetch.getJson(`${PAGE_URL}/overview`),
@@ -93,91 +98,167 @@ function initStarmap() {
         onSystem: (system) => model.setSystem(system),
         onState: render,
     });
+    const map = new MapStage(
+        canvas,
+        view,
+        () => ({ model, ...navigator.place }),
+        (shown) => {
+            onScreen = shown;
+            window.clearTimeout(listTimer);
+            listTimer = window.setTimeout(() => renderPlaceList(list, listState()), LIST_DELAY);
+        },
+    );
+    const glide = new Glide(view, () => map.draw(), {
+        request: (step) => window.requestAnimationFrame(step),
+        cancel: (handle) => window.cancelAnimationFrame(handle),
+        still: () => window.matchMedia(REDUCED_MOTION).matches,
+    });
 
     /**
-     * Collects what the list shows.
+     * Collects what the list shows: the places of an opened group, else what the map shows and what it
+     * cannot draw.
      *
      * @returns {ListState} the state
      */
     function listState() {
-        const system = focus === null ? null : (model.objects.get(focus)?.systemId ?? focus);
-        const loading =
-            system === null ? loader.overview : (loader.systems.get(system) ?? 'waiting');
+        const { focus, selected, listed } = navigator.place;
+        const system = systemOf(focus);
         return {
             model,
             focus,
             selected,
-            loading,
-            visible: (object) => !object.drawn || onScreen === null || onScreen.has(object.id),
+            loading: system === null ? loader.overview : (loader.systems.get(system) ?? 'waiting'),
+            visible: ({ id, drawn }) =>
+                listed ? listed.includes(id) : !drawn || onScreen === null || onScreen.has(id),
         };
     }
 
-    /** Renders the breadcrumb. */
-    function renderCrumbs() {
-        const steps = [{ id: '', name: mapText('overview') }, ...model.pathTo(focus)];
-        const entries = steps.map(
-            (step, index) =>
-                krtHtml`<li><button type="button" class="map-crumbs__step" data-map-level="${
-                    step.id
-                }"${index === steps.length - 1 ? krtHtml` aria-current="true"` : ''}>${
-                    step.name
-                }</button></li>`,
-        );
-        updateRegion(crumbs, krtHtml`${entries}`);
+    /**
+     * Finds the star system of a level.
+     *
+     * @param {string | null} level a star system, planet or moon, or null for the overview
+     * @returns {string | null} the star system
+     */
+    function systemOf(level) {
+        return level === null ? null : (model.objects.get(level)?.systemId ?? level);
     }
 
     /** Renders everything that follows the level, the selection and the loading states. */
     function render() {
         const state = listState();
-        renderCrumbs();
+        renderCrumbs(crumbs, model, state.focus);
         heading.textContent = listHeading(state);
         grip.textContent = heading.textContent;
         canvas.setAttribute('aria-label', mapText('canvas', heading.textContent));
+        upButton.setAttribute('aria-disabled', String(state.focus === null));
         renderPlaceList(list, state);
         renderNotes(regions, loader, model);
         map.redraw();
     }
 
     /**
-     * Goes to a level.
+     * Lets the navigator do something and follows it: a new level is loaded, shown at once and named,
+     * within a level the view glides.
      *
-     * @param {string | null} level a star system, planet or moon, or null for the overview
-     * @param {string | null} [choice] the object chosen there
+     * @param {() => void} change what the navigator does
      */
-    function go(level, choice = null) {
-        if (level !== focus) {
-            view.reset();
-            onScreen = null;
-        }
-        focus = level;
-        selected = choice;
-        loader.want(level === null ? null : (model.objects.get(level)?.systemId ?? level));
-        if (listState().loading === 'failed') lowerFullSheet(panel);
-        render();
+    function act(change) {
+        const { focus } = navigator.place;
+        glide.run(() => {
+            change();
+            return navigator.place.focus === focus;
+        });
+        follow(focus);
     }
 
     /**
-     * Opens a system or body, or chooses a star or place.
+     * Follows a step of the navigator.
      *
-     * @param {string} id the system or object
+     * @param {string | null} before the level before the step
      */
-    function open(id) {
-        const object = model.objects.get(id);
-        if (!object) go(id);
-        else if (isEnterable(object)) go(id);
-        else {
-            go(model.homeOf(object), id);
-            view.bringIntoView(id, model, focus, map.size());
+    function follow(before) {
+        const { focus, listed } = navigator.place;
+        if (focus !== before) {
+            onScreen = null;
+            loader.want(systemOf(focus));
+            if (listState().loading === 'failed') lowerFullSheet(panel);
         }
+        if (listed) raiseSheet(panel);
+        render();
+        if (focus !== before) voice.textContent = heading.textContent;
     }
 
+    /**
+     * Does what a key on the map does.
+     *
+     * @param {KeyAction} action what it does
+     * @param {boolean} held whether the key is held
+     */
+    function press(action, held) {
+        const screen = { size: map.size(), nodes: map.nodes(), held };
+        if (action.does === 'zoom') {
+            act(() => navigator.step(action.direction, screen));
+            return;
+        }
+        if (action.does === 'move') {
+            act(() => navigator.moveCursor(action.direction, screen));
+            const node = map.nodes().find(({ id }) => id === navigator.place.cursor);
+            if (node) voice.textContent = describeNode(node);
+            return;
+        }
+        if (held) return;
+        if (action.does === 'escape') {
+            act(() => navigator.escape());
+            return;
+        }
+        const node = screen.nodes.find(({ id }) => id === navigator.place.cursor);
+        if (node) act(() => navigator.activate(node, screen.size));
+    }
+
+    canvas.addEventListener('keydown', (event) => {
+        const action = keyAction(event);
+        if (!action) return;
+        event.preventDefault();
+        press(action, event.repeat);
+    });
+    bindGestures(canvas, {
+        onTap: ([x, y]) => {
+            const node = nodeAt(map.nodes(), x, y);
+            act(() => navigator.activate(node, map.size()));
+        },
+        onPan: (dx, dy) => {
+            glide.finish();
+            view.pan(dx, dy, map.size());
+            map.redraw();
+        },
+        onZoom: (factor, about) => {
+            const { focus } = navigator.place;
+            glide.finish();
+            navigator.zoomBy(factor, about, {
+                size: map.size(),
+                nodes: map.nodes(),
+                now: performance.now(),
+            });
+            if (navigator.place.focus === focus) map.redraw();
+            else follow(focus);
+        },
+    });
+    controls.addEventListener('click', (event) => {
+        const button = /** @type {Element} */ (event.target).closest('[data-map-control]');
+        const control = button instanceof HTMLElement ? button.dataset.mapControl : undefined;
+        if (control === 'up') act(() => navigator.up());
+        else if (control === 'reset') act(() => view.reset());
+        else if (control === 'in' || control === 'out')
+            press({ does: 'zoom', direction: control }, false);
+    });
     crumbs.addEventListener('click', (event) => {
         const step = /** @type {Element} */ (event.target).closest('[data-map-level]');
-        if (step instanceof HTMLElement) go(step.dataset.mapLevel || null);
+        if (step instanceof HTMLElement) act(() => navigator.go(step.dataset.mapLevel || null));
     });
     list.addEventListener('click', (event) => {
         const row = /** @type {Element} */ (event.target).closest('[data-map-id]');
-        if (row instanceof HTMLElement && row.dataset.mapId) open(row.dataset.mapId);
+        const id = row instanceof HTMLElement ? row.dataset.mapId : undefined;
+        if (id) act(() => navigator.open(id, map.size()));
     });
     regions.alerts.addEventListener('click', (event) => {
         const action = /** @type {Element} */ (event.target).closest('[data-map-retry]');

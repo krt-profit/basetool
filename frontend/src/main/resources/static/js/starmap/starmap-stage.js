@@ -27,7 +27,7 @@ import { composeScene, shownIn } from '/js/starmap/starmap-scene.js';
 import { sceneMarkup } from '/js/starmap/starmap-svg.js';
 import { applyTones } from '/js/starmap/starmap-tones.js';
 
-/** @import { MapSize } from '/js/starmap/starmap-frame.js' */
+/** @import { MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
 /** @import { MapScene } from '/js/starmap/starmap-scene.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
 /** @import { TopView } from '/js/starmap/starmap-view-top.js' */
@@ -88,6 +88,16 @@ export class MapStage {
             this.queued = false;
             this.draw();
         });
+    }
+
+    /**
+     * Lists the nodes on screen, after a drawing that still waits.
+     *
+     * @returns {MapNode[]} the nodes
+     */
+    nodes() {
+        if (this.queued) this.draw();
+        return this.scene?.nodes ?? [];
     }
 
     /** Draws the current level. A map area without room keeps what it showed. */
