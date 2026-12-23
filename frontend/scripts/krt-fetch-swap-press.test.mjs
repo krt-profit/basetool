@@ -59,7 +59,9 @@ function idle() {
  */
 function harness(status = 200) {
     class FakeNode {}
+    class FakeSelect extends FakeNode {}
     const inside = new FakeNode();
+    const select = new FakeSelect();
     const outside = new FakeNode();
     const writes = [];
     const swapped = [];
@@ -73,7 +75,7 @@ function harness(status = 200) {
         set innerHTML(markup) {
             writes.push(String(markup));
         },
-        contains: (node) => node === inside,
+        contains: (node) => node === inside || node === select,
         querySelectorAll: () => [],
         addEventListener() {},
     };
@@ -87,6 +89,7 @@ function harness(status = 200) {
         Set,
         Error,
         Node: FakeNode,
+        HTMLSelectElement: FakeSelect,
         CustomEvent: class {
             constructor(type, options) {
                 this.type = type;
@@ -174,7 +177,9 @@ function harness(status = 200) {
         cancel: () => fire('pointercancel', { isPrimary: true }),
         click: () => fire('click'),
         blur: () => fire('blur'),
+        change: (target) => fire('change', { target }),
         inside,
+        select,
         outside,
     };
 }
@@ -257,6 +262,27 @@ await test('a pointercancel or a window blur ends the press', async () => {
         assert.deepEqual(h.writes, ['fragment 1'], end);
         assert.equal(await swap, true, end);
     }
+});
+
+await test('a choice in the pressed select ends a press without a pointerup', async () => {
+    const h = harness();
+    h.press(h.select);
+    h.change(h.select);
+    const swap = h.swap();
+    await idle();
+    await h.runTimers();
+    assert.deepEqual(h.writes, ['fragment 1']);
+    assert.equal(await swap, true);
+});
+
+await test('a change of another control keeps holding the press', async () => {
+    const h = harness();
+    h.press();
+    h.change(h.select);
+    h.swap();
+    await idle();
+    await h.runTimers();
+    assert.deepEqual(h.writes, []);
 });
 
 await test('a newer swap during the hold wins and the held one writes nothing', async () => {

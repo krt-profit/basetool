@@ -38,6 +38,7 @@ import io.micrometer.core.instrument.observation.DefaultMeterObservationHandler;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -953,6 +954,42 @@ class ScWikiClientTest {
         item.metadata().requestedIncludes());
     assertTrue(item.metadata().variants().isEmpty());
     assertTrue(server.takeRequest().getPath().contains("include="));
+  }
+
+  @Test
+  void aPageKeepsAPriceWithinTheNumberLimit() {
+    ScWikiClient.FetchResult<ScWikiItemDto> page = fetchItemPageWithPrice("123456.7891");
+
+    assertEquals(
+        new BigDecimal("123456.7891"),
+        page.data().getFirst().uexPrices().purchase().getFirst().priceBuy());
+    assertEquals(0.0, fetchErrorCount());
+  }
+
+  @Test
+  void aPageWithAPriceBeyondTheNumberLimitFailsTheDecode() {
+    ScWikiClient.FetchResult<ScWikiItemDto> page = fetchItemPageWithPrice("1E+326");
+
+    assertTrue(page.data().isEmpty());
+    assertEquals(1.0, fetchErrorCount());
+  }
+
+  private ScWikiClient.FetchResult<ScWikiItemDto> fetchItemPageWithPrice(String price) {
+    server.enqueue(
+        jsonOk(
+            pageBody(
+                1,
+                1,
+                "{\"uuid\":\"00000000-0000-0000-0000-000000000001\","
+                    + "\"uex_prices\":{\"purchase\":[{\"price_buy\":"
+                    + price
+                    + "}]}}")));
+    return client.fetchAllPagesResult(
+        "/api/items",
+        new ParameterizedTypeReference<ScWikiResponseDto<ScWikiItemDto>>() {},
+        "items",
+        "related_items",
+        null);
   }
 
   @Test

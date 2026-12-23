@@ -43,6 +43,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * first filter in full.
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class FilterPopoverBottomSheetE2eTest {
 
   /** Provisions (or, in staging mode, targets) the stack for the whole run. */

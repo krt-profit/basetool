@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-15.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-23.
 > **Owner area:** MISSION/UI · **Related ADRs:** [ADR-0044](../adr/0044-mission-ablauf-procedure-steps.md),
 > [ADR-0057](../adr/0057-mission-goals-classified-ordered-children.md)
 
@@ -839,7 +839,9 @@ client-version optimistic-lock check (it echoes a `data-version`), so the two pa
 
 The **value carries the same input limits as the typed frequencies** — up to three integer digits and
 two decimals (0 – 999.99), matching the `precision = 5, scale = 2` column and the frontend
-`^\d{1,3}([.,]\d{1,2})?$` pattern; the label is required and ≤100 chars. Custom channels are authored
+`^\d{1,3}([.,]\d{1,2})?$` pattern; the backend refuses any other value of either kind with `400`
+(`AddFrequencyRequest`, `AddCustomFrequencyRequest`, `UpdateCustomFrequencyRequest`;
+`MissionControllerSlimEndpointsTest`). The label is required and ≤100 chars. Custom channels are authored
 in the edit mode's (**Verwaltung**) "Organisation" card under a "Weitere Frequenzen" editor (a list with an
 "Frequenz hinzufügen" button plus per-row edit/delete, add/edit through a shared KRT modal — no native
 dialogs) and shown **read-only** in the Übersicht "Funk" panel alongside the typed and per-unit

@@ -53,6 +53,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * row marks entries without toggling the group (REQ-INV-002, REQ-INV-034, REQ-UI-009).
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class LagerTreeDisclosureE2eTest {
 
   /** Provisions the stack for the whole run. */

@@ -30,6 +30,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -49,6 +50,13 @@ import org.jetbrains.annotations.Nullable;
 @Setter
 @NoArgsConstructor
 public class ReputationStanding extends AbstractEntity<UUID> implements P4kKeyedRow {
+
+  /**
+   * Orders a ladder by the reputation at which its standings begin; one without a value comes last.
+   */
+  static final Comparator<ReputationStanding> LOWEST_FIRST =
+      Comparator.comparing(
+          ReputationStanding::getMinReputation, Comparator.nullsLast(Comparator.naturalOrder()));
 
   /** Surrogate primary key, assigned by Hibernate before insert. */
   @Getter(onMethod_ = @__(@Override))

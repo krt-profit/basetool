@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.frontend.settings.client.SettingsBackendCli
 import de.greluc.krt.profit.basetool.frontend.settings.client.SettingsBackendClient.SystemSetting;
 import de.greluc.krt.profit.basetool.frontend.settings.model.SystemSettingDto;
 import de.greluc.krt.profit.basetool.frontend.settings.model.SystemSettingUpdateDto;
+import de.greluc.krt.profit.basetool.technical.DecimalLimits;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.LinkedHashMap;
@@ -39,6 +40,7 @@ import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.context.MessageSource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -77,6 +79,9 @@ public class AdminSettingsPageController {
 
   /** Decimals of a transfer-fee percentage: the fraction's, less the two of the percent. */
   private static final int TRANSFER_FEE_PERCENT_SCALE = TRANSFER_FEE_RATE_SCALE - 2;
+
+  /** Message key for a transfer-fee percentage the store cannot hold. */
+  private static final String INVALID_TRANSFER_FEE_KEY = "error.settings.invalid.transferFee";
 
   /**
    * Display default for the transfer-fee rate (percent) used when the backend lookup fails. Kept in
@@ -179,26 +184,36 @@ public class AdminSettingsPageController {
    *
    * @param fraction the stored fraction, e.g. {@code 0.005}
    * @return the percentage without trailing zeros and with a non-negative scale, e.g. {@code 0.5}
-   * @throws NumberFormatException when the stored value is not a decimal number; the section then
-   *     shows its default
+   * @throws NumberFormatException when the stored value is no decimal number within the limits of
+   *     REQ-API-030; the section then shows its default
    */
   @NotNull
   private static BigDecimal toPercent(@NotNull String fraction) throws NumberFormatException {
-    BigDecimal percent = new BigDecimal(fraction).multiply(ONE_HUNDRED).stripTrailingZeros();
+    BigDecimal percent = DecimalLimits.parse(fraction).multiply(ONE_HUNDRED).stripTrailingZeros();
     return percent.scale() < 0 ? percent.setScale(0, RoundingMode.UNNECESSARY) : percent;
   }
 
   /**
-   * Reports whether a transfer-fee percentage can be stored exactly.
+   * Reads a submitted transfer-fee percentage that can be stored exactly.
    *
-   * @param percent the submitted percentage
-   * @return {@code true} from 0 to below 100 with at most {@value #TRANSFER_FEE_PERCENT_SCALE}
+   * @param text the submitted percentage
+   * @return the percentage, or {@code null} unless the text is a number within the limits of
+   *     REQ-API-030, from 0 to below 100, with at most {@value #TRANSFER_FEE_PERCENT_SCALE}
    *     decimals, trailing zeros aside
    */
-  private static boolean isStorableTransferFee(@NotNull BigDecimal percent) {
-    return percent.signum() >= 0
-        && percent.compareTo(ONE_HUNDRED) < 0
-        && percent.stripTrailingZeros().scale() <= TRANSFER_FEE_PERCENT_SCALE;
+  @Nullable
+  private static BigDecimal storableTransferFee(@NotNull String text) {
+    BigDecimal percent;
+    try {
+      percent = DecimalLimits.parse(text.trim());
+    } catch (NumberFormatException _) {
+      return null;
+    }
+    boolean storable =
+        percent.signum() >= 0
+            && percent.compareTo(ONE_HUNDRED) < 0
+            && percent.stripTrailingZeros().scale() <= TRANSFER_FEE_PERCENT_SCALE;
+    return storable ? percent : null;
   }
 
   /**
@@ -240,9 +255,9 @@ public class AdminSettingsPageController {
         return "redirect:/admin/settings";
       }
 
-      BigDecimal transferFeePercent = new BigDecimal(transferFeePercentStr.trim());
-      if (!isStorableTransferFee(transferFeePercent)) {
-        redirectAttributes.addFlashAttribute("errorToast", "error.settings.invalid.values");
+      BigDecimal transferFeePercent = storableTransferFee(transferFeePercentStr);
+      if (transferFeePercent == null) {
+        redirectAttributes.addFlashAttribute("errorToast", INVALID_TRANSFER_FEE_KEY);
         return "redirect:/admin/settings";
       }
       BigDecimal transferFeeRate =
@@ -298,9 +313,9 @@ public class AdminSettingsPageController {
         return validationProblem("error.settings.invalid.values", locale);
       }
 
-      BigDecimal transferFeePercent = new BigDecimal(request.transferFeePercent().trim());
-      if (!isStorableTransferFee(transferFeePercent)) {
-        return validationProblem("error.settings.invalid.values", locale);
+      BigDecimal transferFeePercent = storableTransferFee(request.transferFeePercent());
+      if (transferFeePercent == null) {
+        return validationProblem(INVALID_TRANSFER_FEE_KEY, locale);
       }
       BigDecimal transferFeeRate =
           transferFeePercent.divide(ONE_HUNDRED, TRANSFER_FEE_RATE_SCALE, RoundingMode.HALF_UP);

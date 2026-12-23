@@ -44,6 +44,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * the change cannot race the subscription. Ore sales is the mutated field.
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class RefineryOrderLiveSyncE2eTest {
 
   /** Provisions (or, in staging mode, targets) the shared stack for the whole run. */

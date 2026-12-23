@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.TransferFeePolicy.RateSnapshot;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.technical.DecimalLimits;
 import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.UUID;
@@ -113,7 +114,7 @@ record JobOrderMoneyMovementTerms(
       throw new BadRequestException("orders.money.movement.rateRequired");
     }
     try {
-      return new RateSnapshot(new BigDecimal(rate));
+      return new RateSnapshot(DecimalLimits.parse(rate));
     } catch (IllegalArgumentException invalidRate) {
       throw new BadRequestException("orders.money.movement.rateRequired");
     }

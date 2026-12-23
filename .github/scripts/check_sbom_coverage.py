@@ -30,7 +30,7 @@ SBOM_CONVENTION = (
     REPO / "build-logic" / "src" / "main" / "kotlin" / "basetool.sbom-conventions.gradle.kts"
 )
 SBOM_PLUGIN_IDS = ("basetool.sbom-conventions", "basetool.supply-chain-conventions")
-CI = REPO / ".github" / "workflows" / "ci.yml"
+CI = REPO / ".github" / "actions" / "gradle-checks" / "action.yml"
 PREPARE = REPO / ".github" / "workflows" / "release-prepare.yml"
 PUBLISH = REPO / ".github" / "workflows" / "release-publish.yml"
 IMAGES = REPO / ".github" / "workflows" / "release-images.yml"
@@ -207,12 +207,12 @@ def check_fresh_generation(shipped: list[str], prepare: str, ci: str) -> list[st
 
     Requires both CycloneDX tasks to be untracked and finalized by ``verifyCyclonedxBom``,
     the release regeneration to pass ``--no-build-cache`` and ``-PreleaseVersion``, and
-    ``ci.yml`` to run every
+    the ``gradle-checks`` action of ``ci.yml`` to run every
     shipped module's ``cyclonedxBom``.
 
     :param shipped: the Gradle modules that publish an SBOM, in declaration order.
     :param prepare: full text of ``release-prepare.yml``.
-    :param ci: full text of ``ci.yml``.
+    :param ci: full text of the ``gradle-checks`` action.
     :return: one human-readable problem per missing piece; empty when all are in place.
     """
     problems: list[str] = []
@@ -258,7 +258,7 @@ def check_fresh_generation(shipped: list[str], prepare: str, ci: str) -> list[st
     for module in shipped:
         if f":{module}:cyclonedxBom" not in ci:
             problems.append(
-                f"{module}: ci.yml never runs `:{module}:cyclonedxBom`, so its "
+                f"{module}: ci.yml's gradle-checks action never runs `:{module}:cyclonedxBom`, so its "
                 f"verifyCyclonedxBom check first runs at release time instead of on the PR"
             )
 

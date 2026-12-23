@@ -658,14 +658,14 @@ Every layout change and new component works on **four** classes:
   auto-fit card/dashboard grids) but cap long-form text at `max-width: 80ch` on `<p>`. From
   1440px `main` widens to `--content-max-data` (1600px).
 
-The PR's Chromium desktop lane runs the responsive layout guard across all six reference
-viewports (375x812, 810x1080, 1024x768, 1180x820, 1280x800 and 1600x900), independently of the
-full-flow viewport filter. This exercises all four device classes, both tablet orientations and
-touch ergonomics above the width breakpoint. The remaining browser lanes retain their selected
-flow viewport. `-Pe2e.layoutAllDevices=true` requests the complete layout sweep explicitly.
+The responsive layout guard measures all six reference viewports (375x812, 810x1080, 1024x768,
+1180x820, 1280x800 and 1600x900) on Chromium in every E2E run and on all three engines every night.
+This exercises all four device classes, both tablet orientations and touch ergonomics above the width
+breakpoint. On a pull request Firefox and WebKit measure 375x812 and 1600x900 (ADR-0498).
+`-Pe2e.layoutDevices=<WxH>,…` restricts a run to the listed viewports.
 Each viewport has its own E2E test deadline. The sweep still compares route coverage across
 the selected viewports and reports their measured detail views.
-The repository gate compares the typed viewport declaration with the full workflow matrix.
+The repository gate refuses a workflow leg that names a viewport the guard does not declare.
 
 **Page widths follow the page type** (owner decision 2026-10-19). Every page starts at the same
 left edge — `main`'s horizontal padding is `--page-gutter` (32px, 24px up to 1024px, 16px up to
@@ -1297,25 +1297,21 @@ they apply cumulatively**:
 
 |             Document             |                                         Requires                                         |
 |----------------------------------|------------------------------------------------------------------------------------------|
-| Fan Kit **Guidelines** §2/§2b    | the "Made By The Community" logo and the short **trademark notice** (`fankit.trademark`) |
-| Fankit **Agreement** clause 2(g) | a separate, longer **non-affiliation notice** (`fankit.disclaimer`)                      |
+| Fan Kit **Guidelines** §2/§2b    | the "Made By The Community" logo; its short **trademark notice** is deliberately not shown |
+| Fankit **Agreement** clause 2(g) | the **non-affiliation notice** (`fankit.disclaimer`), which also attributes the marks    |
 | Fankit and Fandom **FAQ**, "Fan Sites" | the **fan site notice** (`fankit.fansite`), openly visible, and a **link to the official site** |
 
 Clause 2(g) asks for its notice "in a reasonably prominent location, on your fan site or other fan
 work wherever materials, trademarks, or properties owned by CIG are located" — which is where the
-band already is. The band therefore shows **three** coupled elements, not two.
+band already is. The band therefore shows three coupled elements: the logo, the 2(g) notice beside
+it and the link to the official site.
 
-> Checked, 04.09.2026 — why the marks are named twice: the owner asked whether the §2b line is
-> redundant next to the 2(g) notice. It is not, by the letter of both documents. The 2(g) sentence
-> carries the *meaning* of the §2b line — it attributes the same marks, plus Squadron 42® — but not
-> its *string*: 2(g) adds Squadron 42® and an Oxford comma and has no space before any ®, where §2b
-> has one before its third. §2 requires the §2b notice whenever the logo is shown, and the logo is
-> not optional: §2a's text alternative ("This is an unofficial Star Citizen Fan Site") needs prior
-> approval by CIG's legal department. Neither document mentions the other's notice or offers itself
-> as a substitute, so the overlap is CIG's. Dropping the §2b line would satisfy the Agreement and
-> the Guidelines only in substance — a low-risk deviation, but a deviation, and this requirement is
-> amended first if it is ever taken. The discontinued Android app recorded the same finding in its
-> `REQ-APP-SET-007` (`docs/specs/settings.md` in the `basetool-android` repository).
+**The §2b trademark notice is not shown**
+([ADR-0497](../adr/0497-the-fan-kit-band-shows-one-trademark-attribution.md)). The 2(g) notice
+attributes the same marks to the same owner, plus Squadron 42®, so the §2b line beside it repeats
+it. Read by the letter, Guidelines §2 asks for the §2b string whenever the logo is shown, and neither
+document names the other's notice as a substitute; the owner accepts this deviation in form, not in
+substance. If CIG objects, the line returns.
 
 Section 2b accepts three placements on a website — the home page, an always-visible navigation
 area, or both. The Basetool uses the **home page**: the band renders at the end of `dashboard/index.html`'s
@@ -1328,18 +1324,17 @@ device classes of REQ-UI-009. Scrolling with the home page costs no viewport hei
 Binding details:
 
 - **All three elements ship as one fragment** (`shell/fragments/fankit.html`) and are included together.
-  Section 2 requires the trademark notice wherever the logo appears and clause 2(g) requires its
-  notice wherever CIG material sits, so none of the three may be rendered, moved or removed on its
-  own.
-- **Both notices are prescribed legal wording, not UI copy.** Each stays verbatim English in *every*
-  locale bundle (`fankit.trademark`, `fankit.disclaimer`) — translating one breaks compliance while
-  passing every key-parity check.
-- **The two notices differ in details that look like mistakes, and both are correct.** ^fankit-traps
-  The §2b line carries a space before its third ®, because CIG's §2b prose writes it that way;
-  clause 2(g) carries **no** space before any of its four. Clause 2(g) additionally writes
-  `Ltd..` with **two** full stops and an Oxford comma before "and Cloud Imperium®". Harmonising them
-  produces a band that satisfies neither document while looking tidier, so
-  `FanKitComplianceMvcTest` asserts the difference itself, not just each value.
+  Clause 2(g) requires its notice wherever CIG material sits, so none of the three may be rendered,
+  moved or removed on its own.
+- **The logo stands beside the notice and is as tall as it** (`.krt-fankit-logo`). On a band narrower
+  than 37 rem the notice wraps to more lines than a logo beside it can match; there the logo keeps
+  its four-line height and aligns with the top of the notice.
+- **The notice is prescribed legal wording, not UI copy.** It stays verbatim English in *every*
+  locale bundle (`fankit.disclaimer`) — translating it breaks compliance while passing every
+  key-parity check.
+- **The notice has details that look like mistakes, and they are correct.** ^fankit-traps
+  Clause 2(g) writes `Ltd..` with **two** full stops and an Oxford comma before
+  "and Cloud Imperium®". `FanKitComplianceMvcTest` compares the whole string.
 - **The checked kit version is recorded**, because Agreement clause 11 lets CIG change the documents
   at any time. Verified against `Fankit_2025_11_19` (`06_Fankit_Agreement_2025_11_19.pdf`,
   `08_Fankit_Guidelines.pdf`); the Agreement's 2(g) sentence is byte-identical across the
@@ -1359,7 +1354,7 @@ Binding details:
   the global footer or the drawer, so the fixed footer stays one row. It is never smaller than the
   other notices (`--fs-sm`). Checked against the FAQ revision of 2026-09-02, which writes "fan site"
   as two words and has no trademark sentence.
-- **The band links the official site** (`.krt-fankit-official`) as its fourth element.
+- **The band links the official site** (`.krt-fankit-official`) as its third element.
 - **No CIG artwork outside the Fan Kit ships.** Manufacturer logos, the Star Citizen logo or any
   other CIG artwork appear only as unmodified Fan Kit files and only where a page uses them;
   redrawn or unused copies are deleted. `FanKitComplianceMvcTest` fails on an SVG under
@@ -1383,12 +1378,11 @@ Binding details:
 **Acceptance**
 
 - [x] An anonymous `GET /` — the landing page, the one page REQ-SEC-052 leaves public — renders the
-  Made-By-The-Community artwork, the §2b trademark notice and the clause-2(g) notice.
-- [x] `fankit.trademark` and `fankit.disclaimer` are byte-identical in the DE, EN and default
-  bundles.
-- [x] The two notices keep their **differing** ® spacing, and 2(g) keeps `Ltd..`.
-- [ ] Both notices render at ≥ 10 pt with an AA-clearing contrast on their surface.
-- [ ] No page carries the logo without both notices.
+  Made-By-The-Community artwork and the clause-2(g) notice, and not the §2b trademark notice.
+- [x] `fankit.disclaimer` is byte-identical in the DE, EN and default bundles and keeps `Ltd..`.
+- [ ] The notice renders at ≥ 10 pt with an AA-clearing contrast on its surface.
+- [ ] No page carries the logo without the notice.
+- [ ] On a band of 37 rem or wider the logo is as tall as the notice beside it.
 - [x] An anonymous `GET /` renders the FAQ fan site notice and a link to robertsspaceindustries.com.
 - [x] `fankit.fansite` is byte-identical in the DE, EN and default bundles.
 - [x] No manufacturer logo or other non-Fan-Kit CIG artwork ships under `META-INF/resources/images/`.

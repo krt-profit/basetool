@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.technical.DecimalLimits;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -300,16 +301,21 @@ final class HangarExtensionCsvParser {
    * Reads the amount of a price such as {@code "15,000.00 USD"}, rounded to cents.
    *
    * @param raw the cell value
-   * @return the amount, or {@code null} when blank, unreadable or above the column's range
+   * @return the amount, or {@code null} when blank, unreadable, beyond the limits of REQ-API-030 or
+   *     above the column's range
    */
   static @Nullable BigDecimal parseCost(@Nullable String raw) {
     Matcher m = costMatcher(raw);
     if (m == null) {
       return null;
     }
-    BigDecimal amount =
-        new BigDecimal(m.group(1).replace(",", "")).setScale(2, RoundingMode.HALF_UP);
-    return amount.compareTo(MAX_COST) > 0 ? null : amount;
+    try {
+      BigDecimal amount =
+          DecimalLimits.parse(m.group(1).replace(",", "")).setScale(2, RoundingMode.HALF_UP);
+      return amount.compareTo(MAX_COST) > 0 ? null : amount;
+    } catch (NumberFormatException _) {
+      return null;
+    }
   }
 
   /**

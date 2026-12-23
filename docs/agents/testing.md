@@ -40,6 +40,22 @@ A regression test that passes with and without the fix proves nothing (REQ-OPS-0
   (`--include-context` also runs the context tests; `--scratch <dir>` places the two scratch
   worktrees in your task directory).
 
+## Which E2E tests run on every engine
+
+A pull request runs the whole E2E suite on Chromium and only the tests tagged
+`@Tag("browser-sensitive")` on Firefox and WebKit; the nightly run covers everything on all three
+(ADR-0498). Add the tag, as a literal beside `@Tag("e2e")` or on a single method, when the result
+depends on the engine:
+
+- measured geometry, scrolling, sticky or fixed elements, the layout per device class;
+- touch, pointer, drag, focus and keyboard;
+- cookies, navigation, reloads and the sign-in redirect;
+- native number, date and select fields, the clipboard, script loading and order.
+
+A flow that submits forms and reads the rendered result does not need it. When the nightly run finds
+an engine-specific defect in an untagged test, the fix adds the tag. The label `e2e` starts the suite,
+but not on a draft.
+
 ## Managed E2E runtime artifacts
 
 The standard Gradle E2E harness accepts test-only `E2E_REALM_PATH` for its generated synthetic

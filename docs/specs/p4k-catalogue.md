@@ -3313,7 +3313,7 @@ record's P4K GUID: `definitions.reputationStandings` into `reputation_standing` 
 the display name, the perk text, the minimum reputation, whether the standing is gated, the drift
 per period and the period in hours), `definitions.reputationScopes` into `reputation_scope` (the
 scope key, the display name, the starting reputation, the ceiling and the ladder of standings,
-lowest first, in `reputation_scope_standing`), `definitions.reputationContexts` into
+in the game files' order, in `reputation_scope_standing`), `definitions.reputationContexts` into
 `reputation_context` (the sort scope, the primary scope and the scopes the context shows, in
 `reputation_context_scope`) and `definitions.factionReputations` into `faction_reputation` (the
 record name, the display name, lawful, NPC, the context, the hostility and alliance thresholds as a

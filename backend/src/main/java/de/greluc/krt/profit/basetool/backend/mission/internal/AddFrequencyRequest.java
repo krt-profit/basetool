@@ -19,9 +19,23 @@
 
 package de.greluc.krt.profit.basetool.backend.mission.internal;
 
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-/** Inbound request payload for the Add Frequency operation. */
-public record AddFrequencyRequest(@NotNull UUID frequencyTypeId, @NotNull BigDecimal value) {}
+/**
+ * Inbound payload for setting a mission's channel of a shared frequency type (REQ-MISSION-014).
+ *
+ * @param frequencyTypeId the shared frequency type (required).
+ * @param value the frequency value (required, 0 – 999.99 with at most two decimals).
+ */
+public record AddFrequencyRequest(
+    @NotNull UUID frequencyTypeId,
+    @NotNull
+        @DecimalMin(value = "0", inclusive = true)
+        @DecimalMax(value = "999.99")
+        @Digits(integer = 3, fraction = 2)
+        BigDecimal value) {}

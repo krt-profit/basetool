@@ -284,7 +284,7 @@ blueprintPools}`, a pool `{poolBt, poolGuid}`.
 | `gameFactions` | the game factions that use this faction reputation, ordered by `guid` |
 
 A standing is `{guid, className, recordName, name, minReputation, gated, driftReputation,
-driftTimeHours}`, in the ladder's order. A perk is `{scopeGuid, standingGuid, perkType,
+driftTimeHours}`, lowest `minReputation` first. A perk is `{scopeGuid, standingGuid, perkType,
 perkName, name, rewardItemBt, rewardItemGuid}`, `rewardItemBt` a row of `items` or `null`. A
 game faction is `{guid, className, name, factionType, defaultReaction, ableToArrest,
 policesLawfulTrespass, policesCriminality, noLegalRights, allyGuids, enemyGuids,
