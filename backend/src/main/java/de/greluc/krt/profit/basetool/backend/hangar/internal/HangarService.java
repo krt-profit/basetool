@@ -525,6 +525,7 @@ public class HangarService {
   /**
    * Removes every ship a member owns („Hangar leeren"), with the unit-detach-then-delete sequence
    * of {@link #deleteShip}; the member's loaners leave with their granting ships (REQ-HANGAR-036).
+   * The ships are locked and go in ascending id order, as every writer of several ships takes them.
    *
    * @param userId owning user's id
    */
@@ -532,7 +533,9 @@ public class HangarService {
   public void deleteAllShipsForUser(@NotNull UUID userId) {
     memberLoaners.lock(userId);
     List<Ship> ships =
-        shipRepository.findByOwnerId(userId).stream().filter(ship -> !ship.isLoaner()).toList();
+        shipRepository.lockAllOwnedByOrderById(userId).stream()
+            .filter(ship -> !ship.isLoaner())
+            .toList();
     if (ships.isEmpty()) {
       log.debug("deleteAllShipsForUser: no ships found for user {}", userId);
     } else {

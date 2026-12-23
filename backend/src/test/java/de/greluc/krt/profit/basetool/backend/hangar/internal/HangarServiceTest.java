@@ -185,7 +185,7 @@ class HangarServiceTest {
     Ship ship2 = new Ship();
     ship2.setId(shipId2);
 
-    when(shipRepository.findByOwnerId(userId)).thenReturn(List.of(ship1, ship2));
+    when(shipRepository.lockAllOwnedByOrderById(userId)).thenReturn(List.of(ship1, ship2));
     when(shipLeavesMissionsObserver.shipLeaves(shipId1, ShipLeaveCause.DELETED)).thenReturn(1);
     when(shipLeavesMissionsObserver.shipLeaves(shipId2, ShipLeaveCause.DELETED)).thenReturn(0);
 
@@ -207,7 +207,7 @@ class HangarServiceTest {
   @Test
   void deleteAllShipsForUser_NoShips_DoesNothing() {
     UUID userId = UUID.randomUUID();
-    when(shipRepository.findByOwnerId(userId)).thenReturn(List.of());
+    when(shipRepository.lockAllOwnedByOrderById(userId)).thenReturn(List.of());
 
     hangarService.deleteAllShipsForUser(userId);
 
@@ -226,12 +226,12 @@ class HangarServiceTest {
     Ship ship = new Ship();
     ship.setId(shipId);
 
-    when(shipRepository.findByOwnerId(userId)).thenReturn(List.of(ship));
+    when(shipRepository.lockAllOwnedByOrderById(userId)).thenReturn(List.of(ship));
 
     hangarService.deleteAllShipsForUser(userId);
 
-    verify(shipRepository, times(1)).findByOwnerId(userId);
-    verify(shipRepository, never()).findByOwnerId(otherUserId);
+    verify(shipRepository, times(1)).lockAllOwnedByOrderById(userId);
+    verify(shipRepository, never()).lockAllOwnedByOrderById(otherUserId);
     verify(shipRepository, times(1)).deleteAll(List.of(ship));
   }
 
