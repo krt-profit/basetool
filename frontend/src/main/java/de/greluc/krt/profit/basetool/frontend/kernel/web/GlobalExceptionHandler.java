@@ -451,8 +451,9 @@ public class GlobalExceptionHandler {
   }
 
   /**
-   * Answers a write from a page an older version rendered with a {@code 400} whose {@code detail}
-   * asks the member to reload it.
+   * Answers a write from a page an older version rendered with a {@code 422} whose {@code detail}
+   * asks the member to reload it; the scripts of such a page show the detail of that status, while
+   * they may read a {@code 400} as a refused input.
    *
    * @param ex the refusal naming the missing request field
    * @param request the current request, for the diagnostic line
@@ -468,11 +469,11 @@ public class GlobalExceptionHandler {
         resolve("error.outdatedPage", locale, "This page is outdated. Please reload it.");
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("code", "OUTDATED_PAGE");
-    body.put("status", HttpStatus.BAD_REQUEST.value());
-    body.put("title", resolve("error.400.title", locale, "Bad Request"));
+    body.put("status", HttpStatus.UNPROCESSABLE_CONTENT.value());
+    body.put("title", resolve("error.422.title", locale, "Request not processed"));
     body.put("message", message);
     body.put("detail", message);
-    return ResponseEntity.badRequest().contentType(MediaType.APPLICATION_JSON).body(body);
+    return ResponseEntity.unprocessableContent().contentType(MediaType.APPLICATION_JSON).body(body);
   }
 
   /**
@@ -686,6 +687,7 @@ public class GlobalExceptionHandler {
       case FORBIDDEN -> "error.403.title";
       case NOT_FOUND -> "error.404.title";
       case CONTENT_TOO_LARGE -> "error.413.title";
+      case UNPROCESSABLE_CONTENT -> "error.422.title";
       case CONFLICT -> "error.409.title";
       case LOCKED -> "error.423.title";
       case SERVICE_UNAVAILABLE, GATEWAY_TIMEOUT -> "error.503.title";

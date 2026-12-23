@@ -61,8 +61,8 @@ import org.springframework.web.bind.annotation.RestController;
  * write, a stale version or link included, is relayed as {@code application/problem+json} with its
  * status.
  *
- * <p>A write that names a starmap object carries the GUID the admin saw; without it the page is
- * asked to reload ({@link OutdatedPageException}).
+ * <p>A write that names a starmap object carries the GUID the admin saw; without it the answer is a
+ * {@code 422} that asks to reload the page ({@link OutdatedPageException}).
  *
  * <p>Every successful write that can change a location evicts {@link CacheDomain#LOCATION}, whose
  * rows carry the P4K names and storage places; a dismissed proposal changes none.
@@ -231,15 +231,17 @@ public class AdminStarmapController {
    * meanwhile is relayed as the backend's {@code 409}.
    *
    * @param id the starmap object the proposal is on
-   * @param request the object's GUID the admin saw
+   * @param request the object's GUID the admin saw, or {@code null} from a page of an older
+   *     version, which sends no body
    * @return {@code 204}, or the backend's refusal
+   * @throws OutdatedPageException when the request names no GUID
    */
   @PostMapping("/storage-proposals/{id}/dismissal")
   @NotNull
   public ResponseEntity<Object> dismissStorageProposal(
       @PathVariable("id") @NotNull UUID id,
-      @RequestBody @Valid @NotNull StarmapProposalDismissalRequest request) {
-    requireSeenGuid(request.starmapObjectGuid());
+      @RequestBody(required = false) @Valid @Nullable StarmapProposalDismissalRequest request) {
+    requireSeenGuid(request == null ? null : request.starmapObjectGuid());
     return relay(
         log,
         "starmap storage proposal dismissal",

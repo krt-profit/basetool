@@ -23,7 +23,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * A script's write lacks a value that every current page sends, so the page was rendered by an
- * older version; {@link GlobalExceptionHandler} answers it with a {@code 400} that asks the member
+ * older version; {@link GlobalExceptionHandler} answers it with a {@code 422} that asks the member
  * to reload.
  */
 public class OutdatedPageException extends RuntimeException {

@@ -3683,8 +3683,8 @@ place therefore send, beside each object's id, the P4K GUID the admin saw: `star
 `expectedStoragePlaceGuid` for the object the moved place stands for. The backend locks the objects,
 so a running move finishes first, and then compares: an id without its GUID is `400`, an id that stands
 for another object by now is `409` and changes nothing. The page then says so and reloads its list.
-A page that sends no GUID was loaded from an older version of the app; the frontend answers `400`
-with the message to reload the page.
+A page that sends no GUID, or no body at all, was loaded from an older version of the app; the
+frontend answers `422` with the message to reload the page, which the scripts of that version show.
 
 **A link change locks before it reads.** It locks the picked object, the one the row links to so far
 and the one of the place left behind, in the order of their ids, and only then reads the row and its
