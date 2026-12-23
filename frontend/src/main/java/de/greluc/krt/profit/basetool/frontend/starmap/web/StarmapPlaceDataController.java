@@ -21,8 +21,11 @@ package de.greluc.krt.profit.basetool.frontend.starmap.web;
 
 import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResponses.withBackendStatus;
 
+import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.client.StarmapPageBackendClient;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapPlaceDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopItemDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopsDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapTradeDto;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -35,6 +38,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -70,6 +74,37 @@ public class StarmapPlaceDataController {
   @NotNull
   public ResponseEntity<StarmapTradeDto> trade(@PathVariable @NotNull UUID id) {
     return fresh(() -> starmapClient.trade(id));
+  }
+
+  /**
+   * Reads the shops of a place.
+   *
+   * @param id the starmap object
+   * @return its shops; {@code 404} for an object that is no place of the game
+   */
+  @GetMapping("/shops")
+  @NotNull
+  public ResponseEntity<StarmapShopsDto> shops(@PathVariable @NotNull UUID id) {
+    return fresh(() -> starmapClient.shops(id));
+  }
+
+  /**
+   * Reads one page of a shop's items.
+   *
+   * @param id the starmap object
+   * @param shopId the shop
+   * @param query a part of an item's name; empty for every item
+   * @param page the zero-based page
+   * @return the items; {@code 404} when the place has no such shop with an item list
+   */
+  @GetMapping("/shops/{shopId}/items")
+  @NotNull
+  public ResponseEntity<PageResponse<StarmapShopItemDto>> shopItems(
+      @PathVariable @NotNull UUID id,
+      @PathVariable @NotNull UUID shopId,
+      @RequestParam(defaultValue = "") @NotNull String query,
+      @RequestParam(defaultValue = "0") int page) {
+    return fresh(() -> starmapClient.shopItems(id, shopId, query, page));
   }
 
   /**

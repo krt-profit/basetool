@@ -52,6 +52,7 @@ import { BODY_KIND } from '/js/starmap/starmap-kinds.js';
  * @property {NamedPart[]} terminals its terminals
  * @property {NamedPart[]} shops its shops
  * @property {number} tradeCount how many of its terminals trade commodities
+ * @property {number} shopCount how many shops it has besides them
  */
 
 /**
@@ -155,6 +156,7 @@ function toMapObject(dto, answer) {
         terminals: namedParts(dto.terminals),
         shops: namedParts(dto.shops),
         tradeCount: dto.tradeCount ?? 0,
+        shopCount: dto.shopCount ?? 0,
     };
 }
 

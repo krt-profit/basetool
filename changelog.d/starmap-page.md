@@ -15,3 +15,5 @@
   Ausrüstung mit der Herkunft jeder Angabe, die Raffinerieausbeute und die Beschreibung des Spiels.
 - Der Reiter *Handel* eines Ortes nennt je Warenterminal Verladung, größte Kiste und die Preise mit
   Angebot, Nachfrage und Alter. Ein abgelaufener Preis bleibt gedämpft stehen.
+- Der Reiter *Läden* zeigt die Shops eines Ortes und ihre Artikel mit Preis und Alter, durchsuchbar und
+  seitenweise geladen. Neu: `starmap.shops.old-after-days` (30) legt fest, ab wann ein Preis als alt gilt.

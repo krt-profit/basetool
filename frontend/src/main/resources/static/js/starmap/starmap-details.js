@@ -42,6 +42,10 @@ import { applyTones } from '/js/starmap/starmap-tones.js';
  *     for a tab that always shows; `data` is what it read, or null before that
  * @property {(id: string) => Promise<any>} read reads what it shows
  * @property {(object: MapObject, data: any) => KrtHtml} render renders what it read
+ * @property {(body: HTMLElement) => void} [fill] writes the parts of its content that change while
+ *     the rest stays
+ * @property {(body: HTMLElement, again: () => void) => void} [bind] connects what its content does;
+ *     `again` renders the tab
  */
 
 /**
@@ -101,6 +105,7 @@ export class PlaceDetails {
             const target = /** @type {Element} */ (event.target);
             if (target.closest('[data-details-retry]')) this.load(this.tab);
         });
+        tabs.forEach((tab) => tab.bind?.(parts.body, () => this.render()));
     }
 
     /**
@@ -196,6 +201,7 @@ export class PlaceDetails {
             String(this.loadOf(current?.tab.id ?? '').state === 'loading'),
         );
         updateRegion(body, current ? this.content(current.tab, object) : krtHtml``);
+        if (current && this.loadOf(current.tab.id).data !== null) current.tab.fill?.(body);
     }
 
     /**

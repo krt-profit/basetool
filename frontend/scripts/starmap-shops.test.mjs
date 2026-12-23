@@ -1,0 +1,243 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** Tests of the tab *Läden* (REQ-MAP-018): the shops, and the items of an open one page by page. */
+
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { flattenModule } from './flatten-module.mjs';
+
+/** The reads that wait for their answer. */
+const reads = [];
+const timers = [];
+const context = vm.createContext({
+    URLSearchParams,
+    Intl,
+    HTMLElement: class {},
+    document: { activeElement: null, documentElement: { lang: 'de' } },
+    window: {
+        krtMapI18n: new Proxy({}, { get: (_target, key) => `${String(key)}{0}` }),
+        krtI18nText: (value) => value,
+        setTimeout: (run) => timers.push(run),
+        clearTimeout: () => timers.splice(0),
+    },
+    krtFetchStub: {
+        getJson: (url) => new Promise((resolve, reject) => reads.push({ url, resolve, reject })),
+    },
+});
+const { ShopsTab, HTMLElement } = vm.runInContext(
+    `(() => { ${flattenModule('starmap/starmap-shops-tab.js', {
+        '/js/kernel/krt-fetch.js': 'const krtFetch = krtFetchStub;',
+    })}\nreturn { ShopsTab, HTMLElement }; })()`,
+    context,
+);
+
+const rest = () => new Promise((resolve) => setImmediate(resolve));
+
+/** An element of the page that knows its data attributes and what a search in it finds. */
+class FakeElement extends HTMLElement {
+    constructor(dataset = {}) {
+        super();
+        this.dataset = dataset;
+        this.listeners = {};
+        this.attributes = {};
+        this.markup = '';
+        this.scrollTop = 300;
+    }
+
+    set innerHTML(value) {
+        this.markup = String(value);
+    }
+
+    addEventListener(type, listener) {
+        this.listeners[type] = listener;
+    }
+
+    setAttribute(name, value) {
+        this.attributes[name] = value;
+    }
+
+    contains() {
+        return false;
+    }
+
+    closest(selector) {
+        return this.matches(selector) ? this : null;
+    }
+
+    matches(selector) {
+        const name = selector
+            .slice('[data-'.length, -1)
+            .replace(/-(\w)/g, (_m, c) => c.toUpperCase());
+        return name in this.dataset;
+    }
+}
+
+const SHOPS = {
+    shops: [
+        {
+            id: 'arms',
+            name: 'Arms <desk>',
+            kind: 'PERSONAL_WEAPON',
+            terminalKind: 'ITEM',
+            itemCount: 1001,
+        },
+        { id: 'bar', name: 'Bar', kind: 'BAR', terminalKind: null, itemCount: 0 },
+        { id: 'pumps', name: 'Pumps', kind: null, terminalKind: 'FUEL', itemCount: null },
+    ],
+};
+
+/** Opens the shops of a place. */
+async function openTab() {
+    reads.length = 0;
+    timers.length = 0;
+    const tab = new ShopsTab();
+    const body = new FakeElement();
+    const region = new FakeElement();
+    let renders = 0;
+    body.querySelector = () => (tab.opened ? region : null);
+    const again = () => {
+        renders += 1;
+        body.innerHTML = tab.render({}, SHOPS);
+        tab.fill(body);
+    };
+    tab.bind(body, again);
+    const read = tab.read('lorville');
+    reads.shift().resolve(SHOPS);
+    await read;
+    again();
+    return {
+        tab,
+        body,
+        region,
+        renders: () => renders,
+        click: (dataset) => body.listeners.click({ target: new FakeElement(dataset) }),
+        type: (value) => {
+            const field = new FakeElement({ shopSearch: '' });
+            field.value = value;
+            body.listeners.input({ target: field });
+        },
+        answer: async (answer, index = 0) => {
+            const [read] = reads.splice(index, 1);
+            if (answer === null) read.reject(new Error('down'));
+            else read.resolve(answer);
+            await rest();
+            return read.url;
+        },
+    };
+}
+
+const items = (count, from = 0) =>
+    Array.from({ length: count }, (_none, i) => ({
+        name: `Item ${from + i}`,
+        buyPrice: 10,
+        reportedAt: new Date(Date.now() - 172_800_000).toISOString(),
+    }));
+
+{
+    const page = await openTab();
+    const rows = page.body.markup.split('<li>').slice(1);
+    assert.match(
+        rows[0],
+        /<button[^>]*data-shop-id="arms"[^]*Arms &lt;desk&gt;[^]*shopKind\.PERSONAL_WEAPON/,
+    );
+    assert.match(rows[0], /1\.001/);
+    assert.doesNotMatch(rows[1], /<button|place-list__value/, 'a shop without items is only named');
+    assert.match(rows[1], /shopKind\.BAR/);
+    assert.match(rows[2], /shopKind\.FUEL/);
+    assert.equal(page.tab.count({ shopCount: 3 }), 3);
+}
+
+{
+    const page = await openTab();
+    page.click({ shopId: 'arms' });
+    assert.match(page.body.markup, /data-shop-search/);
+    assert.equal(page.body.scrollTop, 0, 'a shop opens at its top');
+    assert.match(page.region.markup, /details\.loading/);
+    assert.equal(page.region.attributes['aria-busy'], 'true');
+    assert.equal(
+        await page.answer({ content: items(50), totalElements: 1001 }),
+        '/starmap/places/lorville/shops/arms/items?query=&page=0',
+    );
+    assert.match(page.region.markup, /Item 49<[^]*data-shop-more[^]*shop\.more951/);
+    assert.match(page.region.markup, /auec10<[^]*vor 2 Tagen/);
+
+    page.click({ shopMore: '' });
+    assert.match(page.region.markup, /Item 49</, 'what is there stays while more is read');
+    assert.equal(
+        await page.answer({ content: items(50, 50), totalElements: 1001 }),
+        '/starmap/places/lorville/shops/arms/items?query=&page=1',
+    );
+    assert.match(page.region.markup, /Item 0<[^]*Item 99<[^]*shop\.more901/);
+
+    page.click({ shopMore: '' });
+    await page.answer(null);
+    assert.match(page.region.markup, /Item 99<[^]*details\.failed[^]*data-shop-more/);
+    page.click({ shopMore: '' });
+    assert.match(await page.answer({ content: items(1, 100), totalElements: 101 }), /page=2$/);
+    assert.doesNotMatch(page.region.markup, /data-shop-more/, 'nothing is left');
+
+    page.click({ shopBack: '', shopId: 'arms' });
+    assert.match(page.body.markup, /data-shop-id="arms"/);
+    assert.doesNotMatch(page.body.markup, /data-shop-search/);
+}
+
+{
+    const page = await openTab();
+    page.click({ shopId: 'arms' });
+    await page.answer({ content: items(50), totalElements: 1001 });
+    const frame = page.body.markup;
+    page.type('a+b ');
+    page.type('rifle & co ');
+    assert.equal(timers.length, 1, 'a letter replaces the wait of the one before');
+    timers.shift()();
+    assert.equal(page.body.markup, frame, 'the search field is not written again');
+    page.type('gone');
+    timers.shift()();
+    assert.equal(reads.length, 2);
+    const late = page.answer({ content: items(3), totalElements: 3 }, 0);
+    assert.match(await late, /query=rifle\+%26\+co&page=0$/);
+    assert.match(page.region.markup, /Item 49</, 'an overtaken answer is dropped');
+    await page.answer({ content: [], totalElements: 0 });
+    assert.match(page.region.markup, /shop\.noHitsgone/);
+}
+
+{
+    const page = await openTab();
+    page.click({ shopId: 'arms' });
+    await page.answer({
+        content: [
+            { name: 'Old', buyPrice: 5, sellPrice: 2.5, old: true },
+            { name: 'Listed', buyPrice: null, sellPrice: null },
+        ],
+        totalElements: 2,
+    });
+    const rows = page.region.markup.split('<li>').slice(1);
+    assert.match(rows[0], /auec5<[^]*trade\.sellauec2,50<[^]*shop\.oldage\.unknown/);
+    assert.match(rows[1], /text-muted">shop\.unpriced/);
+    assert.doesNotMatch(rows[1], /place-list__sub/);
+
+    page.click({ shopBack: '', shopId: 'arms' });
+    page.click({ shopId: 'arms' });
+    const seen = page.renders();
+    page.tab.read('elsewhere');
+    await page.answer({ content: items(1), totalElements: 1 });
+    assert.equal(page.renders(), seen, 'the items of a place that is left change nothing');
+    assert.equal(page.tab.opened, null);
+}

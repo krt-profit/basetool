@@ -47,6 +47,7 @@ import org.jetbrains.annotations.Nullable;
  * @param terminals its terminals
  * @param shops its shops
  * @param tradeCount how many of its terminals trade commodities
+ * @param shopCount how many shops it has besides them
  */
 @DtoMirror
 public record StarmapObjectDto(
@@ -67,4 +68,5 @@ public record StarmapObjectDto(
     List<String> equipment,
     List<MapTerminalFacts> terminals,
     List<MapShopFacts> shops,
-    int tradeCount) {}
+    int tradeCount,
+    int shopCount) {}

@@ -399,6 +399,8 @@
       "starmap/starmap-search-list.js",
       "starmap/starmap-search.js",
       "starmap/starmap-sheet.js",
+      "starmap/starmap-shop-items.js",
+      "starmap/starmap-shops-tab.js",
       "starmap/starmap-stage.js",
       "starmap/starmap-starfield.js",
       "starmap/starmap-surface.js",

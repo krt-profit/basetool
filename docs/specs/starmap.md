@@ -219,10 +219,13 @@ accepted this.
 - Items only the linked P4K shop's list names stand below as „Preis unbekannt". A P4K shop without a
   UEX terminal appears without prices.
 - Vehicle dealers, rentals and fuel stations show by name only, since their prices are not synced.
+- Shops of the game that are linked to a UEX terminal share its row. One linked to a commodity
+  terminal belongs to *Handel* instead, and one at a terminal an admin hid shows without prices.
+- Priced items come first, then by name. The search covers the English and the German name.
 
 **Acceptance**
 
-- [ ] A shop with about 1,000 items opens page by page, and its search reaches all of them.
+- [x] A shop with about 1,000 items opens page by page, and its search reaches all of them.
 
 #### REQ-MAP-019 — A celestial body and a system count what lies on them
 

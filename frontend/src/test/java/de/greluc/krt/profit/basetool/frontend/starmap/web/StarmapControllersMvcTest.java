@@ -24,6 +24,7 @@ import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures
 import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures.PYRO;
 import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures.STANTON;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -37,18 +38,24 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
+import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MapEquipmentFact;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MapTradeTerminal;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapPlaceDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapResponse;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopItemDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopsDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapTradeDto;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
@@ -231,6 +238,50 @@ class StarmapControllersMvcTest {
         .andExpect(status().isOk())
         .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
         .andExpect(jsonPath("$.terminals[0].largestBox").value(32));
+  }
+
+  @Test
+  void theShopsOfAPlaceAreReadFresh() throws Exception {
+    when(backendApiClient.get(BACKEND_PLACE + "/shops", StarmapShopsDto.class, LORVILLE))
+        .thenReturn(
+            new StarmapShopsDto(
+                List.of(new StarmapShopDto(HURSTON, "Arms desk", "ARMOR", "ITEM", 1_000))));
+
+    mockMvc
+        .perform(get(PLACE + "/shops", LORVILLE).with(oidcLogin()))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+        .andExpect(jsonPath("$.shops[0].itemCount").value(1_000));
+  }
+
+  @Test
+  void theItemsOfAShopAreReadByPageAndSearch() throws Exception {
+    when(backendApiClient.get(
+            eq(BACKEND_PLACE + "/shops/{shopId}/items?query={query}&page={page}&size={size}"),
+            ArgumentMatchers.<ParameterizedTypeReference<PageResponse<StarmapShopItemDto>>>any(),
+            eq(LORVILLE),
+            eq(HURSTON),
+            eq("a+b"),
+            eq(2),
+            eq(50)))
+        .thenReturn(
+            new PageResponse<>(
+                List.of(new StarmapShopItemDto(HURSTON, "Rifle", null, 5.0, null, null, true)),
+                2,
+                50,
+                101,
+                3,
+                List.of()));
+
+    mockMvc
+        .perform(
+            get(PLACE + "/shops/{shopId}/items", LORVILLE, HURSTON)
+                .param("query", "a+b")
+                .param("page", "2")
+                .with(oidcLogin()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(101))
+        .andExpect(jsonPath("$.content[0].old").value(true));
   }
 
   @Test
