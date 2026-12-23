@@ -109307,7 +109307,7 @@
         "properties" : {
           "assumption" : {
             "type" : "string",
-            "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SHIELD_DAMAGE_TYPES" ]
+            "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_STEP_RATE", "SHIELD_DAMAGE_TYPES" ]
           },
           "fact" : {
             "type" : "string",
@@ -109681,7 +109681,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SHIELD_DAMAGE_TYPES" ]
+              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_STEP_RATE", "SHIELD_DAMAGE_TYPES" ]
             }
           },
           "missing" : {
@@ -109706,7 +109706,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SHIELD_DAMAGE_TYPES" ]
+              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_STEP_RATE", "SHIELD_DAMAGE_TYPES" ]
             }
           },
           "missing" : {
@@ -109732,7 +109732,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SHIELD_DAMAGE_TYPES" ]
+              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_STEP_RATE", "SHIELD_DAMAGE_TYPES" ]
             }
           },
           "missing" : {
@@ -109907,7 +109907,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SHIELD_DAMAGE_TYPES" ]
+              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_STEP_RATE", "SHIELD_DAMAGE_TYPES" ]
             }
           },
           "flightDistance" : {
@@ -118497,7 +118497,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SHIELD_DAMAGE_TYPES" ]
+              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_STEP_RATE", "SHIELD_DAMAGE_TYPES" ]
             }
           },
           "ingredients" : {
@@ -119543,7 +119543,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SHIELD_DAMAGE_TYPES" ]
+              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_STEP_RATE", "SHIELD_DAMAGE_TYPES" ]
             }
           },
           "base" : {
@@ -119594,7 +119594,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SHIELD_DAMAGE_TYPES" ]
+              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_STEP_RATE", "SHIELD_DAMAGE_TYPES" ]
             }
           },
           "fireRateState" : {

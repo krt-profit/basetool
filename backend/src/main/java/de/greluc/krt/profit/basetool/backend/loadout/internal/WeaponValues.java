@@ -25,9 +25,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty
 import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.NominalProjectile;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ValueAssumption;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponBurst;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponModeDetails;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -80,8 +82,7 @@ final class WeaponValues {
       @NotNull CountedPart weapon, @NotNull GameItemWeaponMode entry, int modes) {
     WeaponModeDetails details =
         entry.getDetails() == null ? WeaponModeDetails.NONE : entry.getDetails();
-    CraftedValue fireRate =
-        weapon.quality().valueOf(BlueprintStatProperty.WEAPON_FIRE_RATE, entry.getFireRate());
+    CraftedValue fireRate = fireRate(weapon, entry);
     NominalProjectile.Values projected =
         projection(
             entry.getModeKind(),
@@ -107,6 +108,25 @@ final class WeaponValues {
         details.heat(),
         details.penetration(),
         details.falloff());
+  }
+
+  /**
+   * Chooses the rate the damage per second is derived at.
+   *
+   * @param weapon the weapon
+   * @param entry the entry that counts
+   * @return the discharges per minute at the qualities, with the assumptions they rest on
+   */
+  private static @NotNull CraftedValue fireRate(
+      @NotNull CountedPart weapon, @NotNull GameItemWeaponMode entry) {
+    CraftedValue rate =
+        weapon.quality().valueOf(BlueprintStatProperty.WEAPON_FIRE_RATE, entry.getFireRate());
+    if (entry.getModeKind() != WeaponFireModeKind.SEQUENCE || rate.value() == null) {
+      return rate;
+    }
+    List<ValueAssumption> assumptions = new ArrayList<>(rate.assumptions());
+    assumptions.add(ValueAssumption.SEQUENCE_STEP_RATE);
+    return new CraftedValue(rate.value(), assumptions);
   }
 
   /**
@@ -145,7 +165,7 @@ final class WeaponValues {
    */
   private static @Nullable Map<String, Double> perProjectile(
       @Nullable DamageByType stored, @NotNull QualityEffect quality) {
-    Map<String, Double> stated = DamageValues.stated(stored);
+    Map<String, Double> stated = DamageValues.channels(stored);
     if (stated == null) {
       return null;
     }

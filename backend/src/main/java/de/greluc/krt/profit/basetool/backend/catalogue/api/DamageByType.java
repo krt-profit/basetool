@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -65,28 +64,29 @@ public record DamageByType(
   }
 
   /**
-   * Lists the stated damage types.
+   * Lists the damage types.
    *
-   * @return the damage by the name of its type, without a type that is not stated
+   * @return the damage by the name of its type, or {@code null} unless every type is stated, since
+   *     the damage is not known without one of them
    */
-  @NotNull
+  @Nullable
   @Unmodifiable
   public Map<String, Double> channels() {
-    Map<String, Double> stated = new HashMap<>();
-    state(stated, "physical", physical);
-    state(stated, "energy", energy);
-    state(stated, "distortion", distortion);
-    state(stated, "thermal", thermal);
-    state(stated, "biochemical", biochemical);
-    state(stated, "stun", stun);
-    return Map.copyOf(stated);
-  }
-
-  private static void state(
-      @NotNull Map<String, Double> stated, @NotNull String type, @Nullable Double amount) {
-    if (amount != null) {
-      stated.put(type, amount);
+    if (physical == null
+        || energy == null
+        || distortion == null
+        || thermal == null
+        || biochemical == null
+        || stun == null) {
+      return null;
     }
+    return Map.of(
+        "physical", physical,
+        "energy", energy,
+        "distortion", distortion,
+        "thermal", thermal,
+        "biochemical", biochemical,
+        "stun", stun);
   }
 
   /**

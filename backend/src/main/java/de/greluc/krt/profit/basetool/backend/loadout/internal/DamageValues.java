@@ -107,7 +107,7 @@ final class DamageValues {
       LoadoutSlotKind kind = part.kind();
       if (kind == LoadoutSlotKind.MISSILE || kind == LoadoutSlotKind.BOMB) {
         MissileValues missile = part.values().missile();
-        Map<String, Double> damage = missile == null ? null : stated(missile.damage());
+        Map<String, Double> damage = channels(missile == null ? null : missile.damage());
         sum.add(
             part.named(), damage == null ? null : NominalProjectile.Channels.of(damage), List.of());
       }
@@ -116,13 +116,12 @@ final class DamageValues {
   }
 
   /**
-   * Lists the damage per type the catalogue states.
+   * Lists a stored damage per type.
    *
    * @param damage the stored damage, or {@code null}
-   * @return the damage by type, or {@code null} when no type is stated, which is not a zero
+   * @return the damage by type, or {@code null} unless every type is stated
    */
-  static @Nullable Map<String, Double> stated(@Nullable DamageByType damage) {
-    Map<String, Double> channels = damage == null ? Map.of() : damage.channels();
-    return channels.isEmpty() ? null : channels;
+  static @Nullable Map<String, Double> channels(@Nullable DamageByType damage) {
+    return damage == null ? null : damage.channels();
   }
 }

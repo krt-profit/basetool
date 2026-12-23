@@ -22,16 +22,24 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 import static de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.CombatQualityVectors.number;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftedValue;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.QualityEffect;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.CombatQualityVectors;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityEvaluation;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityFormula;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.MetricState;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.NominalProjectile;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceFlowUnit;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponBurst;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -41,7 +49,7 @@ import org.junit.jupiter.api.TestFactory;
 import tools.jackson.databind.JsonNode;
 
 /**
- * The installed sums of a loadout match p4kx's conformance vectors: weapon groups and shields of
+ * The calculator's sums of a loadout match p4kx's conformance vectors: weapon groups and shields of
  * formula version 1, missiles, bursts, cargo and resource flows of version 2 (REQ-LCALC-002).
  */
 class LoadoutFormulaParityTest {
@@ -50,6 +58,13 @@ class LoadoutFormulaParityTest {
       CombatQualityVectors.read("catalog-combat-quality-v1.json");
   private static final CombatQualityVectors SECOND =
       CombatQualityVectors.read("catalog-combat-quality-v2.json");
+
+  /** The target of the vectors each property of a stored recipe stands for. */
+  private static final Map<BlueprintStatProperty, String> TARGETS =
+      Map.of(
+          BlueprintStatProperty.WEAPON_DAMAGE, "damagePerProjectile",
+          BlueprintStatProperty.WEAPON_FIRE_RATE, "rpm",
+          BlueprintStatProperty.SHIELD_MAX_HEALTH, "maxHealth");
 
   @Test
   void theAnswer_namesTheVersionOfTheVectors() {
@@ -75,11 +90,13 @@ class LoadoutFormulaParityTest {
   @Test
   void missiles_addUpOncePerMount() {
     for (JsonNode vector : SECOND.document().path("missiles")) {
-      InstalledSum<NominalProjectile.Channels> sum = channelSum();
+      List<CountedPart> parts = new ArrayList<>();
       for (JsonNode mount : vector.path("mounts")) {
-        sum.add(part("mount"), mount.isNull() ? null : channels(mount), List.of());
+        parts.add(
+            CountedPartFixtures.missile(
+                "pylon_" + parts.size(), mount.isNull() ? null : damage(mount, 1.0)));
       }
-      checkChannels(vector.path("expected"), sum.total());
+      checkChannels(vector.path("expected"), DamageValues.missiles(parts));
     }
   }
 
@@ -87,16 +104,25 @@ class LoadoutFormulaParityTest {
   void aBurst_dealsItsAlphaPerShot() {
     for (JsonNode vector : SECOND.document().path("bursts")) {
       JsonNode shots = vector.path("shotCount");
-      NominalProjectile.Metric<NominalProjectile.Channels> burst =
-          NominalProjectile.perBurst(
-              new NominalProjectile.Metric<>(MetricState.COMPLETE, channels(vector.path("alpha"))),
-              shots.isNull() ? null : shots.intValue());
+      GameItemWeaponMode mode =
+          PartValueFixtures.mode(
+              0,
+              0,
+              WeaponFireModeKind.BURST,
+              damage(vector.path("alpha"), 1.0),
+              60.0,
+              new WeaponBurst(shots.isNull() ? null : shots.intValue(), null));
+
+      NominalProjectile.Channels burst =
+          WeaponValues.of(CountedPartFixtures.gun("nose", mode, QualityEffect.NONE))
+              .damagePerBurst();
+
       JsonNode expected = vector.path("expected");
       if (expected.isNull()) {
-        assertThat(burst.value()).isNull();
+        assertThat(burst).isNull();
       } else {
-        FIRST.assertChannels(expected.path("channels"), burst.value().channels());
-        FIRST.assertClose(expected.path("total"), burst.value().total());
+        assertThat(burst).isNotNull();
+        checkChannels(expected, burst);
       }
     }
   }
@@ -105,14 +131,18 @@ class LoadoutFormulaParityTest {
   void cargo_addsUpTheGridsThatHoldAnything_andTheModuleMounted() {
     for (JsonNode vector : SECOND.document().path("cargo")) {
       for (JsonNode module : vector.path("modules")) {
-        InstalledSum<Double> sum = new InstalledSum<>(Double::sum);
+        List<CountedPart> parts = new ArrayList<>();
         for (JsonNode grid : vector.path("grids")) {
-          if (!grid.path("miningOnly").booleanValue()) {
-            sum.add(part("grid"), number(grid.path("scu")), List.of());
-          }
+          parts.add(
+              CountedPartFixtures.grid(
+                  "grid_" + parts.size(),
+                  number(grid.path("scu")),
+                  grid.path("miningOnly").booleanValue()));
         }
-        sum.add(part(vector.path("slot").stringValue()), number(module.path("scu")), List.of());
-        checkNumber(module.path("expected"), sum.total());
+        parts.add(
+            CountedPartFixtures.grid(
+                vector.path("slot").stringValue(), number(module.path("scu")), false));
+        checkNumber(module.path("expected"), CargoGrids.capacity(parts));
       }
     }
   }
@@ -120,11 +150,28 @@ class LoadoutFormulaParityTest {
   @Test
   void flows_addUpPerDirectionAndUnit() {
     for (JsonNode vector : SECOND.document().path("flows")) {
-      InstalledSum<Double> sum = new InstalledSum<>(Double::sum);
+      boolean power = "power".equals(vector.path("resource").stringValue());
+      boolean generated = "generated".equals(vector.path("direction").stringValue());
+      ResourceFlowUnit unit = unit(vector.path("unit").stringValue());
+      List<CountedPart> parts = new ArrayList<>();
       for (JsonNode input : vector.path("inputs")) {
-        sum.add(part("component"), number(input), List.of());
+        String slot = "component_" + parts.size();
+        Double amount = number(input);
+        parts.add(
+            generated
+                ? CountedPartFixtures.generator(slot, power, amount, unit)
+                : CountedPartFixtures.consumer(slot, power, amount, unit));
       }
-      checkNumber(vector.path("expected"), sum.total());
+
+      LoadoutResourcesDto resources = ResourceValues.of(parts, null);
+
+      LoadoutFlowsDto flows = power ? resources.power() : resources.cooling();
+      LoadoutSumDto<Map<ResourceFlowUnit, Double>> sum =
+          generated ? flows.generated() : flows.drawn();
+      assertThat(sum).isNotNull();
+      assertThat(sum.value()).containsOnlyKeys(unit);
+      checkState(vector.path("expected"), sum);
+      FIRST.assertClose(vector.path("expected").path("value"), sum.value().get(unit));
     }
   }
 
@@ -137,40 +184,34 @@ class LoadoutFormulaParityTest {
   private static void checkLoadout(@NotNull JsonNode testCase, @NotNull String name) {
     Map<String, JsonNode> parts = new HashMap<>();
     testCase.path("parts").forEach(part -> parts.put(part.path("id").stringValue(), part));
-    Map<String, InstalledSum<NominalProjectile.Channels>> alpha = new HashMap<>();
-    Map<String, InstalledSum<NominalProjectile.Channels>> dps = new HashMap<>();
-    InstalledSum<Double> shields = new InstalledSum<>(Double::sum);
+    Map<String, List<LoadoutWeaponDto>> groups = new HashMap<>();
+    List<CountedPart> shields = new ArrayList<>();
     for (JsonNode mounted : testCase.path("loadouts").path(name)) {
       JsonNode part = parts.get(mounted.path("partId").stringValue());
       JsonNode input = part.path("input");
-      QualityEvaluation.Evaluated quality = "factory".equals(name) ? null : evaluate(part, mounted);
-      SlotPartDto slot =
-          part(
-              String.join(
-                  "/",
-                  StreamSupport.stream(mounted.path("portPath").spliterator(), false)
-                      .map(JsonNode::stringValue)
-                      .toList()));
+      QualityEffect quality =
+          "factory".equals(name) ? QualityEffect.NONE : effect(evaluate(part, mounted));
+      String slot =
+          StreamSupport.stream(mounted.path("portPath").spliterator(), false)
+              .map(JsonNode::stringValue)
+              .collect(Collectors.joining("/"));
       if ("shieldGenerator".equals(input.path("kind").stringValue())) {
-        shields.add(slot, at(quality, "maxHealth", number(input.path("maxHealth"))), List.of());
-        continue;
+        shields.add(CountedPartFixtures.shield(slot, number(input.path("maxHealth")), quality));
+      } else {
+        groups
+            .computeIfAbsent(group(mounted.path("group")), _ -> new ArrayList<>())
+            .add(WeaponValues.of(CountedPartFixtures.gun(slot, mode(input), quality)));
       }
-      NominalProjectile.Values values = projectile(input, quality);
-      String group = group(mounted.path("group"));
-      alpha
-          .computeIfAbsent(group, _ -> channelSum())
-          .add(slot, values == null ? null : values.alpha().value(), List.of());
-      dps.computeIfAbsent(group, _ -> channelSum())
-          .add(slot, values == null ? null : values.nominalDps().value(), List.of());
     }
     JsonNode expected = testCase.path("expected").path("ship").path(name);
-    assertThat(alpha.keySet())
+    assertThat(groups.keySet())
         .containsExactlyInAnyOrderElementsOf(expected.path("groups").propertyNames());
-    alpha.forEach((group, sum) ->
-        checkChannels(expected.path("groups").path(group).path("alpha"), sum.total()));
-    dps.forEach((group, sum) ->
-        checkChannels(expected.path("groups").path(group).path("nominalDps"), sum.total()));
-    checkNumber(expected.path("maxHealth"), shields.total());
+    groups.forEach((group, weapons) -> {
+      JsonNode sums = expected.path("groups").path(group);
+      checkChannels(sums.path("alpha"), DamageValues.alpha(weapons));
+      checkChannels(sums.path("nominalDps"), DamageValues.nominalDps(weapons));
+    });
+    checkNumber(expected.path("maxHealth"), DefenceValues.of(shields, null).shieldCapacity());
   }
 
   /**
@@ -187,29 +228,56 @@ class LoadoutFormulaParityTest {
         QualityFormula.evaluate(FIRST.recipe(part), CombatQualityVectors.qualities(part, stated));
   }
 
-  private static NominalProjectile.@Nullable Values projectile(
-      @NotNull JsonNode input, QualityEvaluation.@Nullable Evaluated quality) {
-    if (!"selected".equals(input.path("ammoStatus").stringValue())) {
-      return null;
-    }
-    Map<String, Double> damage = new HashMap<>();
-    for (Map.Entry<String, JsonNode> channel : input.path("damagePerProjectile").properties()) {
-      damage.put(channel.getKey(), at(quality, "damagePerProjectile", number(channel.getValue())));
-    }
-    return NominalProjectile.of(
-        damage,
-        input.path("pelletCount").intValue(),
-        number(input.path("launcherDamageMultiplier")),
-        at(quality, "rpm", number(input.path("rpm"))),
-        null,
-        null);
+  private static @NotNull QualityEffect effect(QualityEvaluation.@NotNull Evaluated quality) {
+    return (property, base) ->
+        new CraftedValue(quality.valueOf(TARGETS.get(property), base).value(), List.of());
   }
 
-  private static @Nullable Double at(
-      QualityEvaluation.@Nullable Evaluated quality,
-      @NotNull String target,
-      @Nullable Double base) {
-    return quality == null ? base : quality.valueOf(target, base).value();
+  /**
+   * Builds the stored fire mode of a weapon of the vectors, whose damage carries the launcher's
+   * multiplier.
+   *
+   * @param input the weapon's inputs
+   * @return the mode, without a damage when the weapon has no ammunition selected
+   */
+  private static @NotNull GameItemWeaponMode mode(@NotNull JsonNode input) {
+    boolean selected = "selected".equals(input.path("ammoStatus").stringValue());
+    GameItemWeaponMode mode =
+        PartValueFixtures.mode(
+            0,
+            0,
+            WeaponFireModeKind.RAPID,
+            selected
+                ? damage(
+                    input.path("damagePerProjectile"),
+                    input.path("launcherDamageMultiplier").doubleValue())
+                : null,
+            number(input.path("rpm")),
+            null);
+    mode.setPellets(input.path("pelletCount").intValue());
+    return mode;
+  }
+
+  /**
+   * Builds a stored damage. A type the vector leaves out deals nothing.
+   *
+   * @param channels the damage by type
+   * @param multiplier what each type is multiplied by
+   * @return the damage
+   */
+  private static @NotNull DamageByType damage(@NotNull JsonNode channels, double multiplier) {
+    assertThat(channels.propertyNames()).isSubsetOf("physical", "energy");
+    return PartValueFixtures.damage(
+        channels.path("physical").doubleValue(0.0) * multiplier,
+        channels.path("energy").doubleValue(0.0) * multiplier);
+  }
+
+  private static @NotNull ResourceFlowUnit unit(@NotNull String unit) {
+    return switch (unit) {
+      case "powerSegmentResourceUnit" -> ResourceFlowUnit.POWER_SEGMENT;
+      case "standardResourceUnit" -> ResourceFlowUnit.SRU_PER_SECOND;
+      default -> throw new IllegalArgumentException(unit);
+    };
   }
 
   private static @NotNull String group(@NotNull JsonNode group) {
@@ -217,36 +285,36 @@ class LoadoutFormulaParityTest {
     return group.has("id") ? type + ":" + group.path("id").stringValue() : type;
   }
 
-  private static @NotNull InstalledSum<NominalProjectile.Channels> channelSum() {
-    return new InstalledSum<>(NominalProjectile.Channels::plus);
-  }
-
-  private static @NotNull SlotPartDto part(@NotNull String slot) {
-    return new SlotPartDto(slot, null);
-  }
-
-  private static NominalProjectile.@NotNull Channels channels(@NotNull JsonNode damage) {
-    Map<String, Double> channels = new HashMap<>();
-    damage
-        .properties()
-        .forEach(channel -> channels.put(channel.getKey(), channel.getValue().doubleValue()));
-    return NominalProjectile.Channels.of(channels);
-  }
-
   private static void checkChannels(
       @NotNull JsonNode expected, @Nullable LoadoutSumDto<NominalProjectile.Channels> actual) {
     assertThat(actual).isNotNull();
-    assertThat(actual.state().name().toLowerCase(Locale.ROOT))
-        .isEqualTo(expected.path("state").stringValue());
-    FIRST.assertChannels(expected.path("value").path("channels"), actual.value().channels());
-    FIRST.assertClose(expected.path("value").path("total"), actual.value().total());
+    checkState(expected, actual);
+    checkChannels(expected.path("value"), actual.value());
+  }
+
+  /**
+   * Compares damage; a type the vector leaves out has to deal nothing.
+   *
+   * @param expected the expected channels and total
+   * @param actual the actual damage
+   */
+  private static void checkChannels(
+      @NotNull JsonNode expected, NominalProjectile.@NotNull Channels actual) {
+    Map<String, Double> stated = new HashMap<>(actual.channels());
+    stated.keySet().retainAll(expected.path("channels").propertyNames());
+    FIRST.assertChannels(expected.path("channels"), stated);
+    FIRST.assertClose(expected.path("total"), actual.total());
   }
 
   private static void checkNumber(
       @NotNull JsonNode expected, @Nullable LoadoutSumDto<Double> actual) {
     assertThat(actual).isNotNull();
+    checkState(expected, actual);
+    FIRST.assertClose(expected.path("value"), actual.value());
+  }
+
+  private static void checkState(@NotNull JsonNode expected, @NotNull LoadoutSumDto<?> actual) {
     assertThat(actual.state().name().toLowerCase(Locale.ROOT))
         .isEqualTo(expected.path("state").stringValue());
-    FIRST.assertClose(expected.path("value"), actual.value());
   }
 }

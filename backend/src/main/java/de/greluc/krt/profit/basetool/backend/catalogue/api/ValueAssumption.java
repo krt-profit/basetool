@@ -28,6 +28,12 @@ public enum ValueAssumption {
   /** Crafting quality changes a ship weapon's fire rate as it does a personal weapon's. */
   SHIP_WEAPON_FIRE_RATE,
 
+  /**
+   * A gun whose fire mode is a sequence fires at the rate of its step; the catalogue does not state
+   * the delay between its steps.
+   */
+  SEQUENCE_STEP_RATE,
+
   /** A shield's six ranges follow the order of the damage types of {@link GameItemFact}. */
   SHIELD_DAMAGE_TYPES
 }

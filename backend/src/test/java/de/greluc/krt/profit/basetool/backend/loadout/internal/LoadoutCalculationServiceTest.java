@@ -116,10 +116,10 @@ class LoadoutCalculationServiceTest {
     LoadoutDamageDto damage = answer.values().damage();
     assertThat(damage.alpha().state()).isEqualTo(SumState.COMPLETE);
     assertThat(damage.alpha().value().channels())
-        .isEqualTo(Map.of("physical", 20.0, "energy", 4.0));
+        .containsAllEntriesOf(Map.of("physical", 20.0, "energy", 4.0, "thermal", 0.0));
     assertThat(damage.alpha().value().total()).isEqualTo(24.0);
     assertThat(damage.nominalDps().value().channels())
-        .isEqualTo(Map.of("physical", 200.0, "energy", 40.0));
+        .containsAllEntriesOf(Map.of("physical", 200.0, "energy", 40.0));
     assertThat(damage.nominalDps().assumptions()).isEmpty();
     assertThat(damage.weapons())
         .extracting(weapon -> weapon.part().slot())
@@ -268,6 +268,54 @@ class LoadoutCalculationServiceTest {
     assertThat(weapon(damage, WING).alpha()).isNull();
     assertThat(weapon(damage, WING).fireMode()).isEqualTo(kind);
     assertThat(damage.alpha().state()).isEqualTo(SumState.PARTIAL);
+  }
+
+  @Test
+  void aSequence_firesAtTheRateOfItsStep_whichIsAnAssumption_andItsAlphaIsEvidenced() {
+    LoadoutDamageDto damage = damageOfWingGun(WeaponFireModeKind.SEQUENCE);
+
+    LoadoutWeaponDto counted = weapon(damage, WING);
+    assertThat(counted.alpha().total()).isEqualTo(5.0);
+    assertThat(counted.nominalDps().total()).isEqualTo(10.0);
+    assertThat(counted.fireRateAssumptions()).containsExactly(ValueAssumption.SEQUENCE_STEP_RATE);
+    assertThat(damage.nominalDps().assumptions())
+        .containsExactly(ValueAssumption.SEQUENCE_STEP_RATE);
+    assertThat(damage.alpha().assumptions()).isEmpty();
+  }
+
+  @Test
+  void barrelsFiringTogether_dealTheirDamageAtTheStoredRate() {
+    LoadoutDamageDto damage = damageOfWingGun(WeaponFireModeKind.PARALLEL);
+
+    LoadoutWeaponDto counted = weapon(damage, WING);
+    assertThat(counted.alpha().total()).isEqualTo(5.0);
+    assertThat(counted.nominalDps().total()).isEqualTo(10.0);
+    assertThat(counted.fireRateAssumptions()).isEmpty();
+    assertThat(damage.nominalDps().assumptions()).isEmpty();
+  }
+
+  @Test
+  void aDamageTypeThatIsNotStated_leavesTheWeaponAndTheMissileWithoutAValue() {
+    DamageByType partly = new DamageByType(100.0, null, 0.0, 0.0, 0.0, 0.0);
+    UUID gun = parts.item("Partly stated", "WeaponGun", 2);
+    values.store(values.mode(gun, 0, 0, WeaponFireModeKind.RAPID, partly, 60.0, null));
+    UUID missile = parts.item("Missile", "Missile", 2);
+    values.missile(missile, partly);
+    parts.shipPort(null, "pylon", "Missile", 2, missile);
+
+    LoadoutDamageDto damage = calculate(entry(WING, gun)).values().damage();
+
+    assertThat(weapon(damage, WING).alpha()).isNull();
+    assertThat(damage.alpha().state()).isEqualTo(SumState.PARTIAL);
+    assertThat(damage.alpha().missing()).extracting(SlotPartDto::slot).containsExactly(WING);
+    assertThat(damage.nominalDps().state()).isEqualTo(SumState.PARTIAL);
+    assertThat(damage.missiles().state()).isEqualTo(SumState.UNAVAILABLE);
+  }
+
+  private LoadoutDamageDto damageOfWingGun(WeaponFireModeKind kind) {
+    UUID gun = parts.item("Gun", "WeaponGun", 2);
+    values.store(values.mode(gun, 0, 0, kind, damage(5.0, 0.0), 120.0, null));
+    return calculate(entry(WING, gun)).values().damage();
   }
 
   @Test
