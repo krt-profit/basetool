@@ -1161,8 +1161,9 @@ no override column and no review status for item disagreements.
 
 **The canonical `name`** follows the same order: the import writes it on every matched row whose
 catalogue carries a real name (`p4k_name` set); the Wiki item sync writes it on a row whose
-`p4k_name` is `null`; UEX writes it only on a row with no name, or one that neither the P4K
-(`p4k_name` set) nor a live Wiki record (`scwiki_name` set, `scwiki_deleted_at` null) names. Each
+`p4k_name` is `null` and only from a name that holds text, no markup and no marker of the game files
+(REQ-P4K-121); UEX writes it only on a row with no name, or one that neither the P4K
+(`p4k_name` set) nor a live Wiki record (a usable `scwiki_name`, `scwiki_deleted_at` null) names. Each
 source keeps its own copy in `p4k_name` / `scwiki_name` / `uex_name`. UEX lists some items twice
 under one UUID, with a wrong name on the second id, so a UEX name never replaces an archive or Wiki
 name. The Wiki/UEX duplicate merge applies the same rule to the survivor.
@@ -4184,7 +4185,9 @@ description only where there is none, so `V552` clears the markers earlier impor
 
 The SC Wiki takes its descriptions from the same game files, so its sync reads an item's and a
 vehicle's description by the same rule: a marker is no text, and a locale without a text keeps the
-stored one, a ship type's German description included.
+stored one, a ship type's German description included. An item name that is a marker names no item
+either: it renames none, UEX may name the item, the full item sync creates no item from it, and one
+a blueprint needs is stored under its GUID until a source names it.
 
 Measured on the LIVE export of p4kx 0.5.6 (30,809 texts): 980 are a marker, 957 of them missing
 German translations of item names and descriptions; the others are eight times `$%/3.0_N/A` (four
@@ -4202,11 +4205,12 @@ that says anything is among them.
   description.
 - [x] A marker the SC Wiki delivers writes no description and keeps the stored one, for an item and
   for a vehicle.
+- [x] A marker the SC Wiki delivers as an item's name names no item.
 
 **Enforced by:** `P4kTextTest`, `P4kStarmapImportTest`, `P4kNamesTest`,
 `V552ClearGameMarkerDescriptionsMigrationTest`, `ScWikiItemFieldWriterTest`,
-`ScWikiVehicleSyncServiceTest` · **Code:** `P4kText`, `P4kLocalisedText`, `ScWikiDescriptions`,
-V552
+`ScWikiVehicleSyncServiceTest`, `GameItemNamePrecedenceTest`, `ScWikiItemSyncServiceClosureTest` ·
+**Code:** `P4kText`, `P4kLocalisedText`, `ScWikiDescriptions`, `GameItemNamePrecedence`, V552
 
 ### REQ-P4K-046 — catalogue admin activity is audited
 
