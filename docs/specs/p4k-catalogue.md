@@ -4147,6 +4147,10 @@ An absent text never clears a stored one, and the P4K import fills an item's and
 description only where there is none, so `V552` clears the markers earlier imports stored in their
 `description_en` and `description_de`, with their attestation (REQ-P4K-085).
 
+The SC Wiki takes its descriptions from the same game files, so its sync reads an item's and a
+vehicle's description by the same rule: a marker is no text, and a locale without a text keeps the
+stored one, a ship type's German description included.
+
 Measured on the LIVE export of p4kx 0.5.6 (30,809 texts): 980 are a marker, 957 of them missing
 German translations of item names and descriptions; the others are eight times `$%/3.0_N/A` (four
 texts in both languages, the descriptions of six starmap objects), eight times `PLACEHOLDER` and once `PH` (item names),
@@ -4159,10 +4163,15 @@ that says anything is among them.
 - [x] A text that holds more than a marker is kept.
 - [x] A starmap object whose description is a marker has none, and an item whose German description
   is the missing translation has only its English one.
-- [x] V552 clears a stored marker with its attestation and leaves every other description.
+- [x] V552 clears a stored marker of every form with its attestation and leaves every other
+  description.
+- [x] A marker the SC Wiki delivers writes no description and keeps the stored one, for an item and
+  for a vehicle.
 
 **Enforced by:** `P4kTextTest`, `P4kStarmapImportTest`, `P4kNamesTest`,
-`V552ClearGameMarkerDescriptionsMigrationTest` · **Code:** `P4kText`, `P4kLocalisedText`, V552
+`V552ClearGameMarkerDescriptionsMigrationTest`, `ScWikiItemFieldWriterTest`,
+`ScWikiVehicleSyncServiceTest` · **Code:** `P4kText`, `P4kLocalisedText`, `ScWikiDescriptions`,
+V552
 
 ### REQ-P4K-046 — catalogue admin activity is audited
 

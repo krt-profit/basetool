@@ -166,6 +166,45 @@ class ScWikiVehicleSyncServiceTest {
   }
 
   @Test
+  void aMarkerOfTheGameFilesIsNoDescription_andKeepsAStoredGermanText() {
+    UUID uuid = UUID.randomUUID();
+    ShipType ship = new ShipType();
+    ship.setId(UUID.randomUUID());
+    ship.setName("Bengal");
+    ship.setExternalUuid(uuid);
+    ship.setSourceSystems(GameItemSourceSystem.BOTH);
+    ship.setDescriptionDe("Vom P4K gefüllt");
+    ScWikiVehicleDto dto =
+        new ScWikiVehicleDto(
+            uuid,
+            "bengal",
+            "Bengal",
+            null,
+            null,
+            null,
+            Map.of(
+                "en_EN",
+                "<-=MISSING=->",
+                "de_DE",
+                "! GERMAN_(GERMANY) TRANSLATION NOT FOUND FOR LOCID: vehicle_DescBengal !"),
+            null,
+            null,
+            null,
+            null,
+            null);
+    when(scWikiClient.fetchAllPagesResult(any(), any(), eq("vehicles"), any(), any(), any()))
+        .thenReturn(ScWikiClient.FetchResult.of(List.of(dto)));
+    when(shipTypeRepository.findByExternalUuid(uuid)).thenReturn(Optional.of(ship));
+    when(shipTypeRepository.save(any(ShipType.class))).thenAnswer(inv -> inv.getArgument(0));
+    when(shipTypeRepository.markScwikiDeletedExcept(any(), any())).thenReturn(0);
+
+    service.syncVehicles();
+
+    assertNull(ship.getDescriptionEn());
+    assertEquals("Vom P4K gefüllt", ship.getDescriptionDe());
+  }
+
+  @Test
   void aVehicleWhoseShipTypeWasMergedAwaySeedsNoRowAndKeepsTheCensusComplete() {
     UUID edition = UUID.fromString("daf936a1-689f-4edb-980a-96947e2727c4");
     ScWikiVehicleDto dto =
