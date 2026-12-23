@@ -71,7 +71,11 @@ class StoredTravelCatalogue implements TravelCatalogueReader {
             .toList();
     SystemGraph graph = systemGraph.current();
     return new TravelCatalogueFacts(
-        facts, places.terminals(), orbitDistances.findAllFacts(), graph, places.gateways(graph));
+        facts,
+        places.terminals(),
+        orbitDistances.findAllFacts(),
+        graph,
+        places.gateways(graph, new GatewayJumpPoints(rows, systems)));
   }
 
   @NotNull
@@ -89,6 +93,7 @@ class StoredTravelCatalogue implements TravelCatalogueReader {
         object.position(),
         obstructs(object) ? finite(object.getObstructionRadius()) : null,
         finite(object.getArrivalRadius()),
+        visible,
         visible
             && Boolean.TRUE.equals(object.getQuantumDestination())
             && !Boolean.TRUE.equals(object.getBlockTravel()),

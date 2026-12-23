@@ -405,6 +405,7 @@ class MeasurementServiceTest {
         new StarmapPosition(0, 0, 900 * MM),
         null,
         null,
+        true,
         false,
         null);
   }

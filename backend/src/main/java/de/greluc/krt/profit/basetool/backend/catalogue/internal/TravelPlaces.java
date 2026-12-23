@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GatewayFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpEdge;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpGateway;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraph;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelTerminalFacts;
 import java.util.ArrayList;
@@ -131,20 +133,57 @@ final class TravelPlaces {
   }
 
   /**
-   * Finds what stands at the ends of the jump tunnels.
+   * Finds what stands at the ends of the jump tunnels (REQ-TRADE-031). The link of a gateway's
+   * orbit names its jump point first; a link to any other object counts as a station there.
    *
    * @param graph the tunnels
+   * @param jumpPoints finds the jump points no link names
    * @return one entry per gateway orbit, ordered by orbit
    */
   @NotNull
   @Unmodifiable
-  List<GatewayFacts> gateways(@NotNull SystemGraph graph) {
-    Map<UUID, UUID> jumpPoints = new HashMap<>();
+  List<GatewayFacts> gateways(@NotNull SystemGraph graph, @NotNull GatewayJumpPoints jumpPoints) {
+    Map<JumpGateway, Set<String>> destinations = new HashMap<>();
+    for (JumpEdge edge : graph.edges()) {
+      destinations
+          .computeIfAbsent(edge.from(), _ -> new HashSet<>())
+          .add(edge.to().starSystemName());
+      destinations
+          .computeIfAbsent(edge.to(), _ -> new HashSet<>())
+          .add(edge.from().starSystemName());
+    }
+    Map<UUID, UUID> links = orbitLinks();
+    Map<UUID, List<UUID>> stations = stationsByOrbit();
+    return destinations.entrySet().stream()
+        .sorted(Comparator.comparing(entry -> entry.getKey().orbitId()))
+        .map(entry -> {
+          UUID orbit = entry.getKey().orbitId();
+          UUID link = links.get(orbit);
+          List<UUID> inOrbit = stations.getOrDefault(orbit, List.of());
+          if (link != null && jumpPoints.isJumpPoint(link)) {
+            return new GatewayFacts(orbit, link, inOrbit);
+          }
+          List<UUID> atGateway =
+              Stream.concat(Stream.ofNullable(link), inOrbit.stream()).distinct().toList();
+          return new GatewayFacts(
+              orbit, jumpPoints.find(entry.getKey(), entry.getValue(), atGateway), atGateway);
+        })
+        .toList();
+  }
+
+  @NotNull
+  private Map<UUID, UUID> orbitLinks() {
+    Map<UUID, UUID> links = new HashMap<>();
     for (StarmapPlaceRow orbit : places.of(StarmapPlaceKind.ORBIT)) {
       if (orbit.starmapObjectId() != null) {
-        jumpPoints.put(orbit.id(), orbit.starmapObjectId());
+        links.put(orbit.id(), orbit.starmapObjectId());
       }
     }
+    return links;
+  }
+
+  @NotNull
+  private Map<UUID, List<UUID>> stationsByOrbit() {
     Map<UUID, List<UUID>> stations = new HashMap<>();
     places.of(StarmapPlaceKind.SPACE_STATION).stream()
         .filter(station -> station.starmapObjectId() != null)
@@ -155,13 +194,7 @@ final class TravelPlaces {
             stations.computeIfAbsent(orbit, _ -> new ArrayList<>()).add(station.starmapObjectId());
           }
         });
-    return graph.edges().stream()
-        .flatMap(edge -> Stream.of(edge.from().orbitId(), edge.to().orbitId()))
-        .distinct()
-        .sorted()
-        .map(orbit ->
-            new GatewayFacts(orbit, jumpPoints.get(orbit), stations.getOrDefault(orbit, List.of())))
-        .toList();
+    return stations;
   }
 
   @NotNull

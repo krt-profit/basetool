@@ -29,8 +29,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * The starmap objects at one end of a jump tunnel (REQ-TRADE-031).
  *
  * @param orbitId the gateway's UEX orbit
- * @param jumpPointId the object the orbit is linked to, or {@code null}
- * @param stationIds the linked stations in the orbit, ordered by their UEX rows
+ * @param jumpPointId the jump point, or {@code null} when nothing tells it for certain
+ * @param stationIds the starmap objects of the stations in the orbit
  */
 public record GatewayFacts(
     @NotNull UUID orbitId,

@@ -605,10 +605,23 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 
 #### REQ-TRADE-031 — Gateways are positioned by the distance chain; large ships may find a tunnel closed
 
-- A gateway's position is, in order: the P4K position of the jump-point starmap object linked to
-  the gateway orbit; else the gateway station's position (a space station in that orbit linked to a
-  placed object); else UEX `/orbits_distances` with the gateway orbit as an end, marked estimated;
-  else the leg is unknown.
+- **The end of a path at a gateway** is, in order: the placed gateway station players see (a space
+  station in the gateway orbit linked to a starmap object); else the placed jump point, if players see
+  it; else no object but the known position of one they do not see. A path never carries the id of an
+  object hidden on the starmap (REQ-TRADE-189). Without any position UEX `/orbits_distances` steps in
+  with the gateway orbit as an end, marked estimated; else the leg is unknown.
+- **The jump point of a gateway** is, in order:
+  1. the jump point the gateway orbit is linked to (REQ-P4K-035);
+  2. the placed `JumpPoint` object of the star system whose English game name reads
+     *system – destination Jump Point*. The class name does not count: `JumpPoint_Nyx_Castra` leads to
+     Stanton;
+  3. the placed `JumpPoint` object at most 200 km from the gateway station.
+
+  Two that fit one step equally well are none, and the tunnel stays open for every ship.
+- Measured on the LIVE export of 2026-12-23, UEX links taken by name: of the six gateways of the three
+  tunnels no link names a jump point, step 2 finds five, step 3 the sixth (Stanton to Nyx, whose jump
+  point still reads *Stanton – Magnus*). Every gateway station lies 39 to 52 km from its jump point and
+  at least 632 km from any other.
 - When both are known, a jump point's `largestShipSizeCode` is compared with each ship's `pad_type`
   (TINY < XS < S < M < L < XL). A larger ship closes the tunnel, not the gateway stations, for the
   request; in a convoy the largest ship decides. No ship has the pad type `TINY`, so a `TINY` tunnel is
@@ -618,6 +631,8 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 
 - [x] Each step of the chain is taken in order; an XL ship at an L gate gets the closure marker, and
   so does every ship at a `TINY` gate.
+- [x] A tunnel closes by the size of a jump point no link names, and the path ends at the visible
+  station.
 
 **Enforced by:** `CrossSystemLegTest`, `StoredTravelCatalogueIntegrationTest`
 

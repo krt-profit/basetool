@@ -36,6 +36,7 @@ import org.jetbrains.annotations.Nullable;
  *     object obstructs no jump
  * @param arrivalRadius the distance in metres at which a jump to the object ends, or {@code null}
  *     when unstated
+ * @param visible whether players see the object on the starmap (REQ-P4K-038)
  * @param waypoint whether a jump may go over the object
  * @param largestShipSize the largest ship the jump tunnel at the object takes, or {@code null} when
  *     it is unknown or the object is no jump point
@@ -49,5 +50,6 @@ public record TravelObjectFacts(
     @Nullable StarmapPosition position,
     @Nullable Double obstructionRadius,
     @Nullable Double arrivalRadius,
+    boolean visible,
     boolean waypoint,
     @Nullable JumpTunnelSize largestShipSize) {}

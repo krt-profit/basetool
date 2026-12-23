@@ -35,6 +35,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -106,8 +107,9 @@ final class LegEnds {
   }
 
   /**
-   * Finds what is known of a gateway (REQ-TRADE-031): the position of its jump point, else of a
-   * station in its orbit, else only its orbit.
+   * Finds what is known of a gateway (REQ-TRADE-031): the first placed one of its stations and its
+   * jump point that players see, else the position of one they do not see, else only its orbit. It
+   * never names an object players do not see.
    *
    * @param gateway the gateway
    * @param connection the jump connection it belongs to
@@ -115,24 +117,25 @@ final class LegEnds {
    */
   @NotNull
   LegEnd ofGateway(@NotNull JumpGateway gateway, @NotNull JumpConnection connection) {
-    List<TravelObjectFacts> linked =
+    List<TravelObjectFacts> known =
         objectsAt(gateway.orbitId()).stream()
             .map(objects::get)
             .filter(Objects::nonNull)
             .filter(object -> gateway.starSystemId().equals(object.starSystemId()))
             .toList();
+    List<TravelObjectFacts> placed = known.stream().filter(LegEnds::isPlaced).toList();
     TravelObjectFacts shown =
-        linked.stream()
-            .filter(LegEnds::isPlaced)
-            .findFirst()
-            .orElse(linked.isEmpty() ? null : linked.getFirst());
+        firstVisible(placed)
+            .or(() -> placed.isEmpty() ? firstVisible(known) : Optional.empty())
+            .orElse(null);
+    TravelObjectFacts positioned = shown == null && !placed.isEmpty() ? placed.getFirst() : shown;
     return new LegEnd(
         shown == null
             ? new PathPoint.UnlinkedGateway(connection, gateway.orbitId())
             : new PathPoint.MapObject(shown.id()),
         gateway.starSystemId(),
         gateway.orbitId(),
-        shown == null ? null : shown.position(),
+        positioned == null ? null : positioned.position(),
         null,
         null);
   }
@@ -141,15 +144,21 @@ final class LegEnds {
    * Lists the starmap objects at a gateway.
    *
    * @param orbitId the gateway's orbit
-   * @return the jump point, then the stations
+   * @return the stations, then the jump point
    */
   @NotNull
   List<UUID> objectsAt(@NotNull UUID orbitId) {
     GatewayFacts gateway = gateways.get(orbitId);
     return gateway == null
         ? List.of()
-        : Stream.concat(Stream.ofNullable(gateway.jumpPointId()), gateway.stationIds().stream())
+        : Stream.concat(gateway.stationIds().stream(), Stream.ofNullable(gateway.jumpPointId()))
             .toList();
+  }
+
+  @NotNull
+  private static Optional<TravelObjectFacts> firstVisible(
+      @NotNull List<TravelObjectFacts> candidates) {
+    return candidates.stream().filter(TravelObjectFacts::visible).findFirst();
   }
 
   /**
