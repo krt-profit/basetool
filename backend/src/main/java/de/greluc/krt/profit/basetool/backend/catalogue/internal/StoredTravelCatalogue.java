@@ -25,7 +25,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelCatalogueFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectKind;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -46,7 +45,8 @@ class StoredTravelCatalogue implements TravelCatalogueReader {
   private static final Sort BY_ID = Sort.by("id");
 
   private final StarmapObjectRepository objects;
-  private final StarSystemRepository starSystems;
+  private final StarmapPlaceRows placeRows;
+  private final OrbitDistanceRepository orbitDistances;
   private final StarmapVisibility visibility;
   private final SystemGraphSource systemGraph;
 
@@ -54,45 +54,33 @@ class StoredTravelCatalogue implements TravelCatalogueReader {
   @Override
   public TravelCatalogueFacts read() {
     Set<String> liveSystems = visibility.liveSystems();
-    Map<String, UUID> systemIds = systemIdsByName();
+    TravelPlaces places = new TravelPlaces(LinkedPlaces.read(placeRows));
+    Map<UUID, UUID> orbits = places.orbitsByObject();
     List<TravelObjectFacts> facts =
         objects.findAll(BY_ID).stream()
             .map(object ->
                 facts(
                     object,
-                    systemIdOf(object, systemIds),
+                    places.starSystemId(object.getStarSystem()),
+                    orbits.get(object.getId()),
                     StarmapVisibility.isVisible(object, liveSystems)))
             .toList();
-    return new TravelCatalogueFacts(facts, systemGraph.current());
-  }
-
-  @NotNull
-  private Map<String, UUID> systemIdsByName() {
-    Map<String, UUID> ids = new HashMap<>();
-    for (StarSystem system : starSystems.findAll(BY_ID)) {
-      String name = StarmapNames.normalise(system.getName());
-      if (name != null) {
-        ids.putIfAbsent(name, system.getId());
-      }
-    }
-    return ids;
-  }
-
-  @Nullable
-  private static UUID systemIdOf(
-      @NotNull StarmapObject object, @NotNull Map<String, UUID> systemIds) {
-    String name = StarmapNames.normalise(object.getStarSystem());
-    return name == null ? null : systemIds.get(name);
+    return new TravelCatalogueFacts(
+        facts, places.terminals(), orbitDistances.findAllFacts(), systemGraph.current());
   }
 
   @NotNull
   private static TravelObjectFacts facts(
-      @NotNull StarmapObject object, @Nullable UUID starSystemId, boolean visible) {
+      @NotNull StarmapObject object,
+      @Nullable UUID starSystemId,
+      @Nullable UUID orbitId,
+      boolean visible) {
     return new TravelObjectFacts(
         object.getId(),
         object.getParentId(),
         kindOf(object.getType()),
         starSystemId,
+        orbitId,
         positionOf(object),
         obstructs(object) ? finite(object.getObstructionRadius()) : null,
         finite(object.getArrivalRadius()),

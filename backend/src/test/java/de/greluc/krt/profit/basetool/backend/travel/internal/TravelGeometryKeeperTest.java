@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.StarmapGeometry;
 import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.TravelFactsBuilder;
+import de.greluc.krt.profit.basetool.backend.travel.internal.time.TravelTimes;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -149,6 +150,6 @@ class TravelGeometryKeeperTest {
   }
 
   private static String versionOf(TravelCatalogueFacts facts) {
-    return StarmapGeometry.of(facts).version();
+    return StarmapGeometry.of(facts, new TravelTimes(10)).version();
   }
 }

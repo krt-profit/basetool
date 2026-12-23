@@ -30,6 +30,7 @@ import org.jetbrains.annotations.Nullable;
  * @param parentId the object above it, or {@code null}
  * @param kind what the object is
  * @param starSystemId the UEX star system whose frame holds the position, or {@code null}
+ * @param orbitId the UEX orbit the object lies in, or {@code null} when no UEX place tells it
  * @param position the position, or {@code null} when the game data places the object nowhere
  * @param obstructionRadius the radius in metres a jump must not cross, or {@code null} when the
  *     object obstructs no jump
@@ -42,6 +43,7 @@ public record TravelObjectFacts(
     @Nullable UUID parentId,
     @NotNull TravelObjectKind kind,
     @Nullable UUID starSystemId,
+    @Nullable UUID orbitId,
     @Nullable StarmapPosition position,
     @Nullable Double obstructionRadius,
     @Nullable Double arrivalRadius,

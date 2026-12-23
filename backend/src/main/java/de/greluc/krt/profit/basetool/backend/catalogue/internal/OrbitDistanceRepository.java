@@ -19,8 +19,26 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.OrbitDistanceFacts;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 /** Spring Data repository for {@link OrbitDistance} (REQ-TRADE-010). */
-public interface OrbitDistanceRepository extends JpaRepository<OrbitDistance, UUID> {}
+public interface OrbitDistanceRepository extends JpaRepository<OrbitDistance, UUID> {
+
+  /**
+   * Reads every distance with the ids of its orbits.
+   *
+   * @return the distances, ordered by the origin and then the destination orbit
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.catalogue.api.OrbitDistanceFacts(
+        d.originOrbit.id, d.destinationOrbit.id, d.distanceGm)
+      FROM OrbitDistance d
+      ORDER BY d.originOrbit.id, d.destinationOrbit.id
+      """)
+  List<OrbitDistanceFacts> findAllFacts();
+}

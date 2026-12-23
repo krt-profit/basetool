@@ -21,13 +21,20 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.OrbitDistanceFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelTerminalFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
+import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +44,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,6 +60,12 @@ class StoredTravelCatalogueIntegrationTest {
 
   @Autowired private StarmapObjectRepository objects;
   @Autowired private StarSystemRepository starSystems;
+  @Autowired private OrbitRepository orbits;
+  @Autowired private OrbitDistanceRepository distances;
+  @Autowired private SpaceStationRepository stations;
+  @Autowired private TerminalRepository terminals;
+  @Autowired private EntityManager entityManager;
+  @Autowired private JdbcTemplate jdbc;
   @Autowired private TravelCatalogueReader catalogue;
   @Autowired private StarmapAdminService admin;
   @Autowired private ApplicationEvents events;
@@ -83,6 +97,7 @@ class StoredTravelCatalogueIntegrationTest {
                 null,
                 TravelObjectKind.MOON,
                 system.getId(),
+                null,
                 new StarmapPosition(1, 2, 3),
                 275_000.0,
                 330_000.0,
@@ -159,6 +174,65 @@ class StoredTravelCatalogueIntegrationTest {
   }
 
   @Test
+  @DisplayName("a terminal names its own object, then those of its places, and never the star")
+  void aTerminalNamesItsObjectsNearestFirst() {
+    StarmapObject star = stored(object -> object.setType("Star"));
+    StarmapObject planet = stored(object -> object.setType("Planet"));
+    StarmapObject station = stored(_ -> {});
+    StarmapObject desk = stored(_ -> {});
+    Orbit orbit = orbit("Travel-Orbit");
+    link("star_system", system.getId(), star);
+    link("orbit", orbit.getId(), planet);
+    link("space_station", station("Travel-Station", orbit).getId(), station);
+    Terminal terminal = terminal("Travel-Station", orbit);
+    link("terminal", terminal.getId(), desk);
+
+    assertThat(read(terminal))
+        .isEqualTo(
+            new TravelTerminalFacts(
+                terminal.getId(),
+                List.of(desk.getId(), station.getId(), planet.getId()),
+                system.getId(),
+                orbit.getId()));
+    assertThat(read(station).orbitId()).isEqualTo(orbit.getId());
+    assertThat(read(planet).orbitId()).isEqualTo(orbit.getId());
+  }
+
+  @Test
+  @DisplayName("a terminal without a linked place names only its orbit")
+  void anUnlinkedTerminalNamesItsOrbit() {
+    Orbit orbit = orbit("Travel-Orbit");
+    Terminal terminal = terminal("Travel-Nowhere", orbit);
+
+    assertThat(read(terminal).objectIds()).isEmpty();
+    assertThat(read(terminal).orbitId()).isEqualTo(orbit.getId());
+  }
+
+  @Test
+  @DisplayName("an object whose places name two orbits has none")
+  void anAmbiguousOrbitIsLeftOut() {
+    StarmapObject shared = stored(_ -> {});
+    link("space_station", station("One", orbit("Travel-Orbit-1")).getId(), shared);
+    link("space_station", station("Two", orbit("Travel-Orbit-2")).getId(), shared);
+
+    assertThat(read(shared).orbitId()).isNull();
+  }
+
+  @Test
+  @DisplayName("the orbit distances come per direction in gigametres")
+  void theOrbitDistancesArePerDirection() {
+    Orbit near = orbit("Travel-Orbit-1");
+    Orbit far = orbit("Travel-Orbit-2");
+    distance(near, far, 12);
+    distance(far, near, 13);
+
+    assertThat(catalogue.read().orbitDistances())
+        .contains(
+            new OrbitDistanceFacts(near.getId(), far.getId(), 12),
+            new OrbitDistanceFacts(far.getId(), near.getId(), 13));
+  }
+
+  @Test
   @DisplayName("an admin's visibility override is announced, a repeated one is not")
   void aVisibilityOverrideIsAnnounced() {
     StarmapObject object = stored(_ -> {});
@@ -191,6 +265,52 @@ class StoredTravelCatalogueIntegrationTest {
         .filter(facts -> facts.id().equals(object.getId()))
         .findAny()
         .orElseThrow();
+  }
+
+  private TravelTerminalFacts read(Terminal terminal) {
+    return catalogue.read().terminals().stream()
+        .filter(facts -> facts.terminalId().equals(terminal.getId()))
+        .findAny()
+        .orElseThrow();
+  }
+
+  private Orbit orbit(String name) {
+    Orbit orbit = new Orbit();
+    orbit.setName(name);
+    orbit.setStarSystemName(SYSTEM);
+    return orbits.save(orbit);
+  }
+
+  private SpaceStation station(String name, Orbit orbit) {
+    SpaceStation station = new SpaceStation();
+    station.setName(name);
+    station.setStarSystemName(SYSTEM);
+    station.setOrbitName(orbit.getName());
+    return stations.save(station);
+  }
+
+  private Terminal terminal(String station, Orbit orbit) {
+    Terminal terminal = new Terminal();
+    terminal.setName("Travel-Terminal");
+    terminal.setStarSystemName(SYSTEM);
+    terminal.setOrbitName(orbit.getName());
+    terminal.setSpaceStationName(station);
+    return terminals.save(terminal);
+  }
+
+  private void distance(Orbit origin, Orbit destination, int gm) {
+    OrbitDistance distance = new OrbitDistance();
+    distance.setOriginStarSystem(system);
+    distance.setOriginOrbit(origin);
+    distance.setDestinationStarSystem(system);
+    distance.setDestinationOrbit(destination);
+    distance.setDistanceGm(gm);
+    distances.save(distance);
+  }
+
+  private void link(String table, UUID row, StarmapObject object) {
+    entityManager.flush();
+    jdbc.update("UPDATE " + table + " SET starmap_object_id = ? WHERE id = ?", object.getId(), row);
   }
 
   private StarmapObject stored(Consumer<StarmapObject> changes) {

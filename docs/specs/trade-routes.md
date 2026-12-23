@@ -162,11 +162,13 @@ shown as an estimate ("≈") with its breakdown.
   is the leg's distance, for its length and its time. The time is marked estimated, since jumps
   around a body are not modelled. A surface place is an object of the types outpost, landing zone or
   point of interest whose position lies at a body; the arc's radius is the mean distance of its two
-  ends from the body's centre.
+  ends from the body's centre. A place lies at the nearest planet or moon of its system whose
+  `arrivalRadius` (else `obstructionRadius`) holds its position, whichever body the starmap tree
+  names; a place inside a station lies at none.
 - **Fallback:** UEX `/orbits_distances`, synced by a daily job of one call per ordered pair of
   systems. It serves a leg whose end has no position: one jump over the orbit-to-orbit distance in
   whole Gm, no obstruction check, marked estimated. Two stops in one orbit (0 Gm) get no quantum
-  time, only their overheads. `/terminals_distances` is not used.
+  time, only their overheads, the one of the jump included. `/terminals_distances` is not used.
 - **The job** (`UexTravelDataScheduler.syncOrbitDistances`) asks for every ordered pair of the systems
   that are open in the live game, a system with itself included, and stores the answers in
   `orbit_distance` in one transaction. A pair that could not be read, and a run without a single
@@ -178,11 +180,12 @@ shown as an estimate ("≈") with its breakdown.
 
 **Acceptance**
 
-- [ ] A leg uses the position chain, else the orbit distance marked estimated, else stays unknown.
-- [ ] Two outposts on opposite sides of a moon are half its circumference apart, not its diameter,
+- [x] A leg uses the position chain, else the orbit distance marked estimated, else stays unknown.
+- [x] Two outposts on opposite sides of a moon are half its circumference apart, not its diameter,
   and the time is marked estimated.
 
-**Enforced by (the job):** `UexOrbitDistanceSyncServiceTest`, `UexTravelDataSchedulerTest`
+**Enforced by:** `LegWithinSystemTest`, `StoredTravelCatalogueIntegrationTest`; the job by
+`UexOrbitDistanceSyncServiceTest`, `UexTravelDataSchedulerTest`
 
 #### REQ-TRADE-011 — Quantum travel follows the two-stage model of the effective drive
 
@@ -191,14 +194,16 @@ shown as an estimate ("≈") with its breakdown.
   `driveSpeed`, cruise, and a mirrored deceleration; a jump too short to reach cruise turns at half
   distance (bisection). Accelerations are m/s² and speeds m/s by p4kx's convention.
 - The first jump of a leg adds `spoolUpTime` plus the alignment and calibration allowance
-  (`travel.time.alignment`); each further jump adds `max(cooldownTime, spoolUpTime)` plus the
+  (`travel.time.alignment`, 10 s); each further jump adds `max(cooldownTime, spoolUpTime)` plus the
   allowance.
 - The drive values come from the P4K import of the drive's item.
 
 **Acceptance**
 
-- [ ] The model reproduces reference times for a short, a medium and a long jump.
-- [ ] A leg of two jumps adds both overheads.
+- [x] The model reproduces reference times for a short, a medium and a long jump.
+- [x] A leg of two jumps adds both overheads.
+
+**Enforced by:** `QuantumTravelModelTest`, `TravelTimesTest`
 
 #### REQ-TRADE-012 — A jump line avoids obstruction spheres over quantum-travel waypoints
 

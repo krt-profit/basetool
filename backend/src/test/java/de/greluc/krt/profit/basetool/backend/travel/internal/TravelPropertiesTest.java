@@ -42,6 +42,21 @@ class TravelPropertiesTest {
   }
 
   @Test
+  @DisplayName("a jump has ten seconds for alignment and calibration")
+  void theAlignmentDefaultsToTenSeconds() {
+    assertThat(BoundProperties.defaults(TravelProperties.class).time().alignment())
+        .isEqualTo(Duration.ofSeconds(10));
+  }
+
+  @Test
+  @DisplayName("startup refuses a negative alignment allowance")
+  void startupRefusesANegativeAlignment() {
+    startup
+        .withPropertyValues("travel.time.alignment=-1s")
+        .run(context -> assertThat(context).hasFailed());
+  }
+
+  @Test
   @DisplayName("startup refuses an age that would read the data on every call")
   void startupRefusesAZeroAge() {
     startup

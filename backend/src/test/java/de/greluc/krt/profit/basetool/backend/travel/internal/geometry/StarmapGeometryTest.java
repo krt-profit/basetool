@@ -24,8 +24,10 @@ import static de.greluc.krt.profit.basetool.backend.travel.internal.geometry.Tra
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelCatalogueFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectKind;
+import de.greluc.krt.profit.basetool.backend.travel.internal.time.TravelTimes;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -38,7 +40,7 @@ class StarmapGeometryTest {
   @DisplayName("obstacles and waypoints are kept per star system")
   void obstaclesAndWaypointsAreKeptPerSystem() {
     StarmapGeometry geometry =
-        StarmapGeometry.of(
+        geometry(
             new TravelFactsBuilder().planet("hurston", 10, 3.0).station("everus", 14, 1).build());
 
     assertThat(geometry.systemOf(STANTON))
@@ -53,7 +55,7 @@ class StarmapGeometryTest {
   @DisplayName("a body without a radius and one with a zero radius obstruct nothing")
   void aBodyWithoutARadiusObstructsNothing() {
     StarmapGeometry geometry =
-        StarmapGeometry.of(
+        geometry(
             new TravelFactsBuilder().planet("unknown", 1, null).planet("zero", 2, 0.0).build());
 
     assertThat(geometry.systemOf(STANTON).obstacles()).isEmpty();
@@ -63,7 +65,7 @@ class StarmapGeometryTest {
   @DisplayName("an object without a position or a system is neither obstacle nor waypoint")
   void anUnplacedObjectIsNeitherObstacleNorWaypoint() {
     StarmapGeometry geometry =
-        StarmapGeometry.of(
+        geometry(
             new TravelFactsBuilder()
                 .object(planet("delamar", STANTON, null))
                 .object(planet("nowhere", null, new StarmapPosition(1, 2, 3)))
@@ -75,17 +77,29 @@ class StarmapGeometryTest {
   @Test
   @DisplayName("equal data has the same version and moved data another")
   void theVersionFollowsTheData() {
-    String version =
-        StarmapGeometry.of(new TravelFactsBuilder().planet("a", 1, 1.0).build()).version();
+    String version = geometry(new TravelFactsBuilder().planet("a", 1, 1.0).build()).version();
 
-    assertThat(StarmapGeometry.of(new TravelFactsBuilder().planet("a", 1, 1.0).build()).version())
+    assertThat(geometry(new TravelFactsBuilder().planet("a", 1, 1.0).build()).version())
         .isEqualTo(version);
-    assertThat(StarmapGeometry.of(new TravelFactsBuilder().planet("a", 2, 1.0).build()).version())
+    assertThat(geometry(new TravelFactsBuilder().planet("a", 2, 1.0).build()).version())
         .isNotEqualTo(version);
+  }
+
+  @Test
+  @DisplayName("other settings of the time model give another version")
+  void theVersionFollowsTheSettings() {
+    TravelCatalogueFacts facts = new TravelFactsBuilder().planet("a", 1, 1.0).build();
+
+    assertThat(StarmapGeometry.of(facts, new TravelTimes(10)).version())
+        .isNotEqualTo(StarmapGeometry.of(facts, new TravelTimes(11)).version());
+  }
+
+  private static StarmapGeometry geometry(TravelCatalogueFacts facts) {
+    return StarmapGeometry.of(facts, new TravelTimes(10));
   }
 
   private static TravelObjectFacts planet(String name, UUID system, StarmapPosition position) {
     return new TravelObjectFacts(
-        id(name), null, TravelObjectKind.PLANET, system, position, 5.0, 6.0, true);
+        id(name), null, TravelObjectKind.PLANET, system, null, position, 5.0, 6.0, true);
   }
 }

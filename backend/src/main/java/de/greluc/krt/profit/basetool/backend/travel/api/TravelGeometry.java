@@ -29,9 +29,9 @@ import org.jetbrains.annotations.NotNull;
 public interface TravelGeometry {
 
   /**
-   * Names the data this geometry was built from.
+   * Names the data and the settings this geometry computes with.
    *
-   * @return a digest that is equal exactly for equal data, on every replica
+   * @return a digest that is equal exactly for equal data and settings, on every replica
    */
   @NotNull
   String version();
@@ -43,4 +43,16 @@ public interface TravelGeometry {
    */
   @NotNull
   SystemGraph systemGraph();
+
+  /**
+   * Computes the way between two places (REQ-TRADE-010…013).
+   *
+   * @param from where it starts
+   * @param to where it leads
+   * @param conditions what it is flown with
+   * @return the leg; a place this geometry does not know leaves it unknown
+   */
+  @NotNull
+  TravelLeg leg(
+      @NotNull TravelPlace from, @NotNull TravelPlace to, @NotNull TravelConditions conditions);
 }

@@ -44,21 +44,10 @@ class TerminalPlaceObjects {
    */
   @NotNull
   Map<StarmapPlaceRow, UUID> byTerminal() {
-    StarmapParentLinks<UUID> links = new StarmapParentLinks<>();
-    for (StarmapPlaceKind kind : StarmapPlaceKind.values()) {
-      if (kind == StarmapPlaceKind.TERMINAL) {
-        continue;
-      }
-      for (StarmapPlaceRow row : placeRows.rows(kind)) {
-        if (row.starmapObjectId() != null) {
-          links.put(row, row.starmapObjectId());
-        }
-      }
-    }
-    Map<StarmapPlaceKind, Map<String, UUID>> linked = links.byKind();
+    LinkedPlaces places = LinkedPlaces.read(placeRows);
     Map<StarmapPlaceRow, UUID> objects = new LinkedHashMap<>();
-    for (StarmapPlaceRow terminal : placeRows.rows(StarmapPlaceKind.TERMINAL)) {
-      UUID object = objectOf(terminal, linked);
+    for (StarmapPlaceRow terminal : places.of(StarmapPlaceKind.TERMINAL)) {
+      UUID object = objectOf(terminal, places.links());
       if (object != null) {
         objects.put(terminal, object);
       }
