@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
@@ -107,7 +108,7 @@ class ShipRepositoryPersonalHangarTest {
 
     Page<Ship> page =
         shipRepository.findByOwnerIdFiltered(
-            owner.getId(), null, null, null, null, null, PageRequest.of(0, 50));
+            owner.getId(), null, null, null, null, null, null, PageRequest.of(0, 50));
 
     assertThat(page.getContent().stream().map(Ship::getName))
         .containsExactly("s-A", "s-A2", "s-C", "s-B", "s-D", "s-E", "s-F", "s-G", "s-H");
@@ -122,7 +123,14 @@ class ShipRepositoryPersonalHangarTest {
     assertThat(
             shipRepository
                 .findByOwnerIdFiltered(
-                    owner.getId(), "cutlass-773", null, null, null, null, PageRequest.of(0, 50))
+                    owner.getId(),
+                    "cutlass-773",
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    PageRequest.of(0, 50))
                 .getContent()
                 .stream()
                 .map(Ship::getName))
@@ -131,7 +139,7 @@ class ShipRepositoryPersonalHangarTest {
     assertThat(
             shipRepository
                 .findByOwnerIdFiltered(
-                    owner.getId(), "AEGIS-773", null, null, null, null, PageRequest.of(0, 50))
+                    owner.getId(), "AEGIS-773", null, null, null, null, null, PageRequest.of(0, 50))
                 .getContent()
                 .stream()
                 .map(Ship::getName))
@@ -139,7 +147,7 @@ class ShipRepositoryPersonalHangarTest {
 
     assertThat(
             shipRepository.findByOwnerIdFiltered(
-                owner.getId(), null, null, null, null, null, PageRequest.of(0, 50)))
+                owner.getId(), null, null, null, null, null, null, PageRequest.of(0, 50)))
         .hasSize(3);
   }
 
@@ -153,14 +161,14 @@ class ShipRepositoryPersonalHangarTest {
 
     Page<Ship> fitted =
         shipRepository.findByOwnerIdFiltered(
-            owner.getId(), null, true, null, null, null, PageRequest.of(0, 1));
+            owner.getId(), null, true, null, null, null, null, PageRequest.of(0, 1));
     assertThat(fitted.getTotalElements()).isEqualTo(2L);
     assertThat(fitted.getContent().stream().map(Ship::getName)).containsExactly("s-A");
 
     assertThat(
             shipRepository
                 .findByOwnerIdFiltered(
-                    owner.getId(), null, false, null, null, null, PageRequest.of(0, 50))
+                    owner.getId(), null, false, null, null, null, null, PageRequest.of(0, 50))
                 .getContent()
                 .stream()
                 .map(Ship::getName))
@@ -169,7 +177,14 @@ class ShipRepositoryPersonalHangarTest {
     assertThat(
             shipRepository
                 .findByOwnerIdFiltered(
-                    owner.getId(), "aegis-773", false, null, null, null, PageRequest.of(0, 50))
+                    owner.getId(),
+                    "aegis-773",
+                    false,
+                    null,
+                    null,
+                    null,
+                    null,
+                    PageRequest.of(0, 50))
                 .getContent()
                 .stream()
                 .map(Ship::getName))
@@ -198,14 +213,88 @@ class ShipRepositoryPersonalHangarTest {
     assertThat(
             shipRepository
                 .findByOwnerIdFiltered(
-                    owner.getId(), null, null, ShipOrigin.UNKNOWN, null, null, PageRequest.of(0, 1))
+                    owner.getId(),
+                    null,
+                    null,
+                    ShipOrigin.UNKNOWN,
+                    null,
+                    null,
+                    null,
+                    PageRequest.of(0, 1))
                 .getTotalElements())
         .isEqualTo(1L);
   }
 
+  /**
+   * The location filter narrows the page, its count and the readiness to one storage place, a
+   * loaner at its own, combines with the other filters and lists nothing for an unknown place
+   * (REQ-HANGAR-045).
+   */
+  @Test
+  void theLocationFilterNarrowsPageCountAndReadiness() {
+    saveShip("s-area-ready", avenger, "LTI", true, area18);
+    saveShip("s-area-open", gladius, "LTI", false, area18);
+    saveShip("s-orison", cutlass, "LTI", true, orison);
+    saveShip("s-nowhere", cutlass, "LTI", true, null);
+    saveShipFor(otherOwner, "s-foreign", avenger, "LTI", true, area18);
+
+    Page<Ship> firstAtArea18 =
+        shipRepository.findByOwnerIdFiltered(
+            owner.getId(), null, null, null, null, null, area18.getId(), PageRequest.of(0, 1));
+
+    assertThat(firstAtArea18.getTotalElements()).isEqualTo(2L);
+    assertThat(shipsAt(area18.getId(), null, null)).containsExactly("s-area-ready", "s-area-open");
+    assertThat(shipsAt(area18.getId(), "gladius", null)).containsExactly("s-area-open");
+    assertThat(shipsAt(area18.getId(), null, true)).containsExactly("s-area-ready");
+    assertThat(shipsAt(UUID.randomUUID(), null, null)).isEmpty();
+    ShipReadinessDto readiness = shipRepository.readinessOf(owner.getId(), area18.getId());
+    assertThat(readiness.total()).isEqualTo(2L);
+    assertThat(readiness.fitted()).isEqualTo(1L);
+  }
+
+  /**
+   * The location filter offers each place the owner's entries lie at once, by name, and leaves out
+   * a place only a hidden loaner lies at unless the hidden ones are read (REQ-HANGAR-045).
+   */
+  @Test
+  void findLocationsByOwnerId_listsThePlacesOfTheOwnersEntries() {
+    saveShip("s-A", avenger, "LTI", true, orison);
+    saveShip("s-B", gladius, "LTI", true, area18);
+    saveShip("s-C", cutlass, "LTI", true, area18);
+    saveShip("s-nowhere", cutlass, "LTI", true, null);
+    Location foreign = newLocation("Foreign-773");
+    saveShipFor(otherOwner, "s-foreign", avenger, "LTI", true, foreign);
+
+    LocationReferenceDto atArea18 = new LocationReferenceDto(area18.getId(), area18.getName());
+    LocationReferenceDto atOrison = new LocationReferenceDto(orison.getId(), orison.getName());
+    assertThat(shipRepository.findLocationsByOwnerId(owner.getId(), false))
+        .containsExactly(atArea18, atOrison);
+    assertThat(shipRepository.findLocationsByOwnerId(owner.getId(), null))
+        .containsExactly(atArea18, atOrison);
+    assertThat(shipRepository.findLocationsByOwnerId(owner.getId(), true)).isEmpty();
+  }
+
+  private List<String> shipsAt(UUID locationId, String search, Boolean fittedFilter) {
+    return shipRepository
+        .findByOwnerIdFiltered(
+            owner.getId(),
+            search,
+            fittedFilter,
+            null,
+            null,
+            null,
+            locationId,
+            PageRequest.of(0, 50))
+        .getContent()
+        .stream()
+        .map(Ship::getName)
+        .toList();
+  }
+
   private List<String> originNames(ShipOrigin origin) {
     return shipRepository
-        .findByOwnerIdFiltered(owner.getId(), null, null, origin, null, null, PageRequest.of(0, 50))
+        .findByOwnerIdFiltered(
+            owner.getId(), null, null, origin, null, null, null, PageRequest.of(0, 50))
         .getContent()
         .stream()
         .map(Ship::getName)
@@ -220,11 +309,11 @@ class ShipRepositoryPersonalHangarTest {
     saveShip("s-G", gladius, "LTI", true, area18);
     saveShipFor(otherOwner, "s-foreign", cutlass, "LTI", true, area18);
 
-    ShipReadinessDto mine = shipRepository.readinessOf(owner.getId());
+    ShipReadinessDto mine = shipRepository.readinessOf(owner.getId(), null);
 
     assertThat(mine.total()).isEqualTo(3L);
     assertThat(mine.fitted()).isEqualTo(2L);
-    ShipReadinessDto none = shipRepository.readinessOf(UUID.randomUUID());
+    ShipReadinessDto none = shipRepository.readinessOf(UUID.randomUUID(), null);
     assertThat(none.total()).isZero();
     assertThat(none.fitted()).isZero();
   }
@@ -241,7 +330,7 @@ class ShipRepositoryPersonalHangarTest {
     saveShip("s-K", kraken, "LTI", false, area18);
     saveShip("s-K-fitted", kraken, "LTI", true, area18);
 
-    ShipReadinessDto mine = shipRepository.readinessOf(owner.getId());
+    ShipReadinessDto mine = shipRepository.readinessOf(owner.getId(), null);
 
     assertThat(mine.total()).isEqualTo(2L);
     assertThat(mine.fitted()).isEqualTo(1L);
@@ -273,7 +362,7 @@ class ShipRepositoryPersonalHangarTest {
   private List<String> ownShipsFitted(Boolean fittedFilter) {
     return shipRepository
         .findByOwnerIdFiltered(
-            owner.getId(), null, fittedFilter, null, null, null, PageRequest.of(0, 50))
+            owner.getId(), null, fittedFilter, null, null, null, null, PageRequest.of(0, 50))
         .getContent()
         .stream()
         .map(Ship::getName)
@@ -297,14 +386,14 @@ class ShipRepositoryPersonalHangarTest {
 
     Page<Ship> first =
         shipRepository.findByOwnerIdFiltered(
-            owner.getId(), null, null, null, null, null, PageRequest.of(0, 2));
+            owner.getId(), null, null, null, null, null, null, PageRequest.of(0, 2));
     assertThat(first.getTotalElements()).isEqualTo(5L);
     assertThat(first.getTotalPages()).isEqualTo(3);
     assertThat(first.getContent().stream().map(Ship::getName)).containsExactly("s-A", "s-A2");
 
     Page<Ship> second =
         shipRepository.findByOwnerIdFiltered(
-            owner.getId(), null, null, null, null, null, PageRequest.of(1, 2));
+            owner.getId(), null, null, null, null, null, null, PageRequest.of(1, 2));
     assertThat(second.getContent().stream().map(Ship::getName)).containsExactly("s-C", "s-D");
   }
 
@@ -316,7 +405,7 @@ class ShipRepositoryPersonalHangarTest {
     assertThat(
             shipRepository
                 .findByOwnerIdFiltered(
-                    owner.getId(), null, null, null, null, null, PageRequest.of(0, 50))
+                    owner.getId(), null, null, null, null, null, null, PageRequest.of(0, 50))
                 .getContent()
                 .stream()
                 .map(Ship::getName))
@@ -324,7 +413,7 @@ class ShipRepositoryPersonalHangarTest {
     assertThat(
             shipRepository
                 .findByOwnerIdFiltered(
-                    otherOwner.getId(), null, null, null, null, null, PageRequest.of(0, 50))
+                    otherOwner.getId(), null, null, null, null, null, null, PageRequest.of(0, 50))
                 .getContent()
                 .stream()
                 .map(Ship::getName))
@@ -354,7 +443,7 @@ class ShipRepositoryPersonalHangarTest {
   private List<String> ownShips(String escapedFragment) {
     return shipRepository
         .findByOwnerIdFiltered(
-            owner.getId(), escapedFragment, null, null, null, null, PageRequest.of(0, 50))
+            owner.getId(), escapedFragment, null, null, null, null, null, PageRequest.of(0, 50))
         .getContent()
         .stream()
         .map(Ship::getName)

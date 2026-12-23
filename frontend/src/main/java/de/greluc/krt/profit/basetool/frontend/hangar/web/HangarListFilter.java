@@ -23,21 +23,24 @@ import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarEntryKind;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerVisibility;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipListQuery;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipOrigin;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.RelayParams;
+import java.util.UUID;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
- * The list filters of a hangar tab (REQ-HANGAR-002, REQ-HANGAR-017, REQ-HANGAR-042,
- * REQ-HANGAR-044): the search term, the fitted flag, the origin and the kind of entry, each absent
- * when it does not filter, and the switch that lists the hidden loaners too. They travel together
- * from the query into the backend reads, the model and the pagination links.
+ * The list filters of a hangar tab (REQ-HANGAR-002, REQ-HANGAR-017, REQ-HANGAR-042, REQ-HANGAR-044,
+ * REQ-HANGAR-045): the search term, the fitted flag, the origin, the kind of entry and the storage
+ * place, each absent when it does not filter, and the switch that lists the hidden loaners too.
+ * They travel together from the query into the backend reads, the model and the pagination links.
  *
  * @param search the trimmed ship-type/manufacturer term, or {@code null} for none
  * @param fitted the fitted flag to list, or {@code null} for both
  * @param origin the origin to list, or {@code null} for every origin
  * @param kind the kind of entry to list, or {@code null} for the own ships and the loaners
+ * @param locationId the storage place the entries lie at, or {@code null} for every place
  * @param showHidden whether the hidden loaners are listed beside the shown entries
  */
 record HangarListFilter(
@@ -45,10 +48,11 @@ record HangarListFilter(
     @Nullable Boolean fitted,
     @Nullable ShipOrigin origin,
     @Nullable HangarEntryKind kind,
+    @Nullable UUID locationId,
     boolean showHidden) {
 
   /** No filter: every entry of the tab but the hidden loaners. */
-  static final HangarListFilter NONE = new HangarListFilter(null, null, null, null, false);
+  static final HangarListFilter NONE = new HangarListFilter(null, null, null, null, null, false);
 
   /**
    * Reads the filters from the raw query values leniently, so a crafted value filters nothing
@@ -58,6 +62,7 @@ record HangarListFilter(
    * @param fitted the raw fitted value; anything but {@code true} or {@code false} means both
    * @param origin the raw origin value; an unknown value means every origin
    * @param kind the raw kind value; an unknown value means every entry
+   * @param locationId the raw storage place id; anything but a UUID means every place
    * @param hidden the raw switch value; {@code true} lists the hidden loaners too, anything else
    *     leaves them out
    * @return the filters
@@ -67,12 +72,14 @@ record HangarListFilter(
       @Nullable String fitted,
       @Nullable String origin,
       @Nullable String kind,
+      @Nullable String locationId,
       @Nullable String hidden) {
     return new HangarListFilter(
         searchOf(search),
         fittedOf(fitted),
         ShipOrigin.parse(origin),
         HangarEntryKind.parse(kind),
+        RelayParams.uuidOrNull(locationId),
         "true".equalsIgnoreCase(hidden));
   }
 
@@ -83,7 +90,7 @@ record HangarListFilter(
    * @return the filter
    */
   static @NotNull HangarListFilter searchOnly(@Nullable String search) {
-    return new HangarListFilter(searchOf(search), null, null, null, false);
+    return new HangarListFilter(searchOf(search), null, null, null, null, false);
   }
 
   /**
@@ -93,7 +100,12 @@ record HangarListFilter(
    * @return {@code true} while any filter is set or the switch lists the hidden loaners too
    */
   boolean active() {
-    return search != null || fitted != null || origin != null || kind != null || showHidden;
+    return search != null
+        || fitted != null
+        || origin != null
+        || kind != null
+        || locationId != null
+        || showHidden;
   }
 
   /**
@@ -110,11 +122,12 @@ record HangarListFilter(
   /**
    * Returns the backend read of the listed page under these filters.
    *
-   * @return the query with the search, the fitted state, the origin, the kind and the hide marks
+   * @return the query with the search, the fitted state, the origin, the kind, the place and the
+   *     hide marks
    */
   @NotNull
   ShipListQuery query() {
-    return new ShipListQuery(fitted, origin, kind, visibility(), search);
+    return new ShipListQuery(fitted, origin, kind, visibility(), locationId, search);
   }
 
   /**
@@ -171,6 +184,9 @@ record HangarListFilter(
     }
     if (kind != null) {
       uri.queryParam("kind", kind.name());
+    }
+    if (locationId != null) {
+      uri.queryParam("locationId", locationId);
     }
     if (showHidden) {
       uri.queryParam("hidden", true);

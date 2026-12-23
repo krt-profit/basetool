@@ -841,17 +841,37 @@ catalogue lists.
 
 ### REQ-HANGAR-045 — „Meine Schiffe" filters by location
 
-> **Status:** Specified, not implemented.
-
 `GET /api/v1/hangar/my-ships` takes an optional `locationId` that narrows the page, its count and the
 readiness counter to the ships at that storage place. It combines with every other filter as AND and
 has a control on the page. The choice is remembered (REQ-UI-017) and mirrored to the address, so the
 starmap links to it (REQ-MAP-034). An unknown id lists no ship. A loaner follows its own location.
 
+- **Counters.** `GET /api/v1/hangar/my-ships/readiness` takes the same `locationId`. On the page the
+  shown entries, the readiness and the kind counts follow the filter; the count of ships of unknown
+  origin and of the hidden loaners stay fleet-wide.
+- **Offer.** The control offers the storage places the listed ships and loaners lie at, from
+  `GET /api/v1/hangar/my-ships/locations` (`visibility` as on the list, own ships only, any
+  authenticated caller). Every swap of the list brings the current offer along; a chosen place no
+  ship lies at any more stays chosen as „Gewählter Ort".
+- **Remembered.** The browser key is `hangar_filter`. An address that names another filter but no
+  place is shown as it is; the remembered place does not narrow it.
+- The control, its offer and the remembering are shared with the personal inventory (REQ-INV-076)
+  and the refinery list (REQ-REFINERY-031).
+
 **Acceptance**
 
-- [ ] The filter spans the whole fleet, not the rendered page, and survives paging and a write.
-- [ ] A link with a `locationId` beats the remembered choice.
+- [x] The filter spans the whole fleet, not the rendered page, and survives paging and a write.
+  *`ShipRepositoryPersonalHangarTest`, `HangarLocationFilterMvcTest`,
+  `krt-location-filter.test.mjs`.*
+- [x] A link with a `locationId` beats the remembered choice. *`krt-list-filter.test.mjs`.*
+
+**Enforced by:** `ShipRepositoryPersonalHangarTest`, `HangarServiceTest`, `HangarControllerTest`,
+`HangarListFilterTest`, `HangarBackendClientTest`, `HangarLocationFilterMvcTest`,
+`LocationFilterViewTest`, `krt-list-filter.test.mjs`, `krt-location-filter.test.mjs` · **Code:**
+`ShipRepository#findByOwnerIdFiltered`, `ShipRepository#findLocationsByOwnerId`, `OwnShipFilter`,
+`HangarController#getMyShips`, `HangarController#getMyShipLocations`, `HangarListFilter`,
+`LocationFilterView`, `kernel/krt-list-filter.js`, `kernel/krt-location-filter.js`,
+`templates/kernel/fragments/components.html`
 
 **Issues:** [#4349](https://github.com/krt-profit/basetool/issues/4349)
 
@@ -870,7 +890,7 @@ starmap links to it (REQ-MAP-034). An unknown id lists no ship. A loaner follows
 
 ## Open questions
 
-- With an active `search`, `totalElements` (and therefore the home-location modal's ship count)
+- With an active `search` or place, `totalElements` (and therefore the home-location modal's ship count)
   reflects the filtered match count, while the home-location/delete-all actions still operate on the
   caller's whole fleet. Accepted as a minor display nuance — these global affordances are normally
   used without a filter, and the delete-all confirmation shows no count.

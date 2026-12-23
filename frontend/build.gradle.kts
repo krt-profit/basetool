@@ -1469,6 +1469,19 @@ val testListFilterJs =
     )
   }
 
+val testLocationFilterJs =
+  registerNodeScriptTest(
+    "testLocationFilterJs",
+    "Regression tests for the shared location filter: a swapped list brings its places along and the control keeps the choice.",
+    "scripts/krt-location-filter.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-location-filter.js"),
+    )
+  }
+
 val testReputationUnitJs =
   registerNodeScriptTest(
     "testReputationUnitJs",
@@ -1776,6 +1789,7 @@ tasks.named("check").configure {
     testCatalogueAdminJs,
     testShipTypePickerJs,
     testListFilterJs,
+    testLocationFilterJs,
     testReputationUnitJs,
     testLoanerMatrixJs,
     testLoanerPairsJs,

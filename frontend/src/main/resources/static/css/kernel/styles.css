@@ -7851,6 +7851,15 @@
         padding-left: 2.25rem;
         margin: 0;
     }
+    .toolbar__select {
+        flex: 0 1 280px;
+        min-width: 0;
+    }
+    .toolbar__select select {
+        width: 100%;
+        min-height: 40px;
+        margin: 0;
+    }
     .toolbar__spacer {
         flex: 1 1 auto;
     }
@@ -7870,6 +7879,10 @@
         .toolbar__search input {
             min-height: var(--touch-target);
             font-size: 1rem;
+        }
+        .toolbar__select {
+            flex: 1 1 100%;
+            order: 3;
         }
     }
 
@@ -8772,7 +8785,8 @@
     }
 
     @media (width <= 1024px), (pointer: coarse) {
-        .toolbar__search input {
+        .toolbar__search input,
+        .toolbar__select select {
             min-height: var(--touch-target);
         }
     }

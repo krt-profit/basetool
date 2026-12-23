@@ -129,7 +129,7 @@ public class MemberHangarPageController {
       Model model) {
     int effectiveSize = size != null && PAGE_SIZES.contains(size) ? size : DEFAULT_PAGE_SIZE;
     int effectivePage = page == null || page < 0 ? 0 : page;
-    HangarListFilter filter = HangarListFilter.of(search, null, null, kind, hidden);
+    HangarListFilter filter = HangarListFilter.of(search, null, null, kind, null, hidden);
     ShipListQuery listed = filter.query();
     final String baseUrl = filter.baseUrl("/admin/members/" + userId + "/hangar");
 

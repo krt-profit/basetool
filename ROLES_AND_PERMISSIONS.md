@@ -382,7 +382,7 @@ gets past the public surface of §1. The tables carried an `Anonymous` column un
 
 | Function (gate) | Member | Log. | MM | Officer | Admin |
 |:---|:---:|:---:|:--:|:---:|:---:|
-| Read own hangar and its readiness (`GET /hangar/my-ships`, `/my-ships/readiness`, `isAuthenticated()` + Owner) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read own hangar and its readiness (`GET /hangar/my-ships`, `/my-ships/locations`, `/my-ships/readiness`, `isAuthenticated()` + Owner) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Maintain own ships / import (CCU, HangarXPLOR, Fleetyards, StarJump, Hangar Extension JSON / CSV); see own pledge data (`isAuthenticated()` + Owner; pledge data otherwise ADMIN only, REQ-HANGAR-015) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Delete all own ships (`DELETE /hangar/ships`, `HANGAR_WRITE`) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Change an own ship's org unit to an own direct unit or none (`PUT /hangar/ships/{id}/org-unit`, Owner, REQ-HANGAR-009) | ✅ | ✅ | ✅ | ✅ | ✅ |

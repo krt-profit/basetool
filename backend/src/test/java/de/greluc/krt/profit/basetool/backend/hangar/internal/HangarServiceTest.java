@@ -35,10 +35,12 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
 import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationNotOfferedException;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.NotOfferedPlaces;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerVisibility;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
@@ -138,15 +140,17 @@ class HangarServiceTest {
     UUID userId = UUID.randomUUID();
     Pageable pageable = PageRequest.of(0, 50);
     Page<Ship> page = new PageImpl<>(List.of(new Ship()));
-    when(shipRepository.findByOwnerIdFiltered(userId, "Cutlass", true, null, null, false, pageable))
+    when(shipRepository.findByOwnerIdFiltered(
+            userId, "Cutlass", true, null, null, false, null, pageable))
         .thenReturn(page);
 
     Page<Ship> result =
-        hangarService.getMyShipsFiltered(userId, "  Cutlass  ", true, null, null, null, pageable);
+        hangarService.getMyShipsFiltered(
+            userId, new OwnShipFilter("  Cutlass  ", true, null, null, null, null), pageable);
 
     assertEquals(page, result);
     verify(shipRepository)
-        .findByOwnerIdFiltered(userId, "Cutlass", true, null, null, false, pageable);
+        .findByOwnerIdFiltered(userId, "Cutlass", true, null, null, false, null, pageable);
   }
 
   @Test
@@ -154,24 +158,51 @@ class HangarServiceTest {
     UUID userId = UUID.randomUUID();
     Pageable pageable = PageRequest.of(0, 50);
     Page<Ship> page = new PageImpl<>(List.of());
-    when(shipRepository.findByOwnerIdFiltered(userId, null, null, null, null, false, pageable))
+    when(shipRepository.findByOwnerIdFiltered(
+            userId, null, null, null, null, false, null, pageable))
         .thenReturn(page);
 
-    hangarService.getMyShipsFiltered(userId, "   ", null, null, null, null, pageable);
+    hangarService.getMyShipsFiltered(
+        userId, new OwnShipFilter("   ", null, null, null, null, null), pageable);
 
-    verify(shipRepository).findByOwnerIdFiltered(userId, null, null, null, null, false, pageable);
+    verify(shipRepository)
+        .findByOwnerIdFiltered(userId, null, null, null, null, false, null, pageable);
+  }
+
+  /** The location filter reaches the list, the readiness and the offered places unchanged. */
+  @Test
+  void theLocationFilterReachesTheRepository() {
+    UUID userId = UUID.randomUUID();
+    UUID locationId = UUID.randomUUID();
+    Pageable pageable = PageRequest.of(0, 50);
+    Page<Ship> page = new PageImpl<>(List.of(new Ship()));
+    List<LocationReferenceDto> places = List.of(new LocationReferenceDto(locationId, "Orison"));
+    when(shipRepository.findByOwnerIdFiltered(
+            userId, null, null, null, null, false, locationId, pageable))
+        .thenReturn(page);
+    when(shipRepository.readinessOf(userId, locationId)).thenReturn(new ShipReadinessDto(3, 1));
+    when(shipRepository.findLocationsByOwnerId(userId, false)).thenReturn(places);
+    when(shipRepository.findLocationsByOwnerId(userId, null)).thenReturn(List.of());
+
+    assertEquals(
+        page,
+        hangarService.getMyShipsFiltered(
+            userId, new OwnShipFilter(null, null, null, null, null, locationId), pageable));
+    assertEquals(3, hangarService.getMyReadiness(userId, locationId).total());
+    assertEquals(places, hangarService.getMyShipLocations(userId, null));
+    assertEquals(List.of(), hangarService.getMyShipLocations(userId, LoanerVisibility.ALL));
   }
 
   @Test
   void getMyReadiness_readsTheOwnersCountsFromOneAggregate() {
     UUID userId = UUID.randomUUID();
-    when(shipRepository.readinessOf(userId)).thenReturn(new ShipReadinessDto(13, 9));
+    when(shipRepository.readinessOf(userId, null)).thenReturn(new ShipReadinessDto(13, 9));
 
-    ShipReadinessDto result = hangarService.getMyReadiness(userId);
+    ShipReadinessDto result = hangarService.getMyReadiness(userId, null);
 
     assertEquals(13, result.total());
     assertEquals(9, result.fitted());
-    verify(shipRepository).readinessOf(userId);
+    verify(shipRepository).readinessOf(userId, null);
   }
 
   @Test

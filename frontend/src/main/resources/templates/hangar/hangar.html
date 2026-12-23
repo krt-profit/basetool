@@ -73,6 +73,7 @@
                     options=${ {{value: '', labelKey: 'filter.all'}, {value: 'true', labelKey: 'hangar.fit.ready'}, {value: 'false', labelKey: 'hangar.fit.notReady'}} })}"></th:block>
                 <th:block th:replace="~{kernel/fragments/components :: segmented(name='kind', labelKey='hangar.kind.label', selected=${kind},
                     options=${ {{value: '', labelKey: 'filter.all'}, {value: 'SHIP', labelKey: 'hangar.kind.ships', count: shipKindCount}, {value: 'LOANER', labelKey: 'hangar.kind.loaners', count: loanerKindCount}} })}"></th:block>
+                <th:block th:replace="~{kernel/fragments/components :: locationFilter('hangar-location-filter', ${locationFilter})}"></th:block>
                 <label class="krt-switch" for="hangar-origin-unknown" data-filter-chip-ignore>
                     <input type="checkbox" role="switch" id="hangar-origin-unknown" name="origin" value="UNKNOWN"
                            data-testid="hangar-origin-unknown-filter" th:checked="${origin == 'UNKNOWN'}">
@@ -100,6 +101,7 @@
                  th:data-unknown-origin="${unknownOriginCount}"
                  th:data-kind-ship="${shipKindCount}" th:data-kind-loaner="${loanerKindCount}"
                  th:data-hidden-loaners="${hiddenLoanerCount}"></div>
+            <th:block th:replace="~{kernel/fragments/components :: locationFilterOffer(${locationFilter})}"></th:block>
             <div class="table-responsive" th:if="${!#lists.isEmpty(myShips)}">
                 <table class="data-table data-table--stack data-table--wrap-actions hangar-table">
                     <thead>

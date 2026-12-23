@@ -40,9 +40,13 @@ import { bindLoanerDialog } from '/js/hangar/loaner-dialog.js';
 import { bindLoanerVisibility, syncHiddenLoanerCount } from '/js/hangar/loaner-visibility.js';
 import { syncKindCounts } from '/js/hangar/hangar-kind-filter.js';
 import { bindListFilter } from '/js/kernel/krt-list-filter.js';
+import { bindLocationFilter } from '/js/kernel/krt-location-filter.js';
 import { bindOriginField, bulkChangeOrigin } from '/js/hangar/ship-origin.js';
 import { bindConceptShipType } from '/js/hangar/ship-concept.js';
 import { initHangarImport } from '/js/hangar/hangar-import.js';
+
+/** The browser's store of the remembered list filters (REQ-UI-017). */
+const FILTER_PREF_KEY = 'hangar_filter';
 
 /** The draft key of the ship dialog while it adds a ship (REQ-FE-041). */
 const SHIP_DRAFT_KEY = 'hangar-ship';
@@ -875,11 +879,13 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     syncConceptShip();
 
+    bindLocationFilter(filterForm, hangarResults);
     bindListFilter({
         form: filterForm,
         results: hangarResults,
         searchId: 'hangar-ship-filter',
         listPath: '/hangar',
+        remember: { key: FILTER_PREF_KEY, names: ['locationId'] },
     });
 
     krtFetch.bindSwap({ container: '#hangar-results', history: true });

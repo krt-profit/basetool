@@ -39,6 +39,25 @@
          th:attr="placeholder=#{__${placeholderKey}__},aria-label=#{__${placeholderKey}__}" />
 </div>
 
+<div th:fragment="locationFilter(id, filter)" class="toolbar__select">
+  <label class="visually-hidden" th:for="${id}" th:text="#{filter.location}">Ort</label>
+  <select th:id="${id}" name="locationId" data-testid="location-filter" data-location-filter data-filter-chip-ignore>
+    <th:block th:replace="~{kernel/fragments/components :: locationFilterOptions(${filter})}"></th:block>
+  </select>
+</div>
+
+<th:block th:fragment="locationFilterOptions(filter)">
+  <option value="" th:text="#{filter.location.all}">Alle Orte</option>
+  <option th:if="${filter.selectedUnlisted()}" th:value="${filter.selected()}" selected
+          th:text="#{filter.location.other}">Gew&auml;hlter Ort</option>
+  <option th:each="place : ${filter.options()}" th:value="${place.id()}" th:text="${place.name()}"
+          th:selected="${place.id() == filter.selected()}">Orison</option>
+</th:block>
+
+<template th:fragment="locationFilterOffer(filter)" data-location-offer>
+  <th:block th:replace="~{kernel/fragments/components :: locationFilterOptions(${filter})}"></th:block>
+</template>
+
 <div th:fragment="segmented" class="krt-segmented" role="radiogroup"
      th:classappend="${variant}"
      th:attr="aria-label=${labelKey != null} ? #{__${labelKey}__} : null"

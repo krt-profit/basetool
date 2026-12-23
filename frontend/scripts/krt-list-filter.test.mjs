@@ -23,7 +23,8 @@
  * REQ-REP-007, REQ-FE-001): the search
  * filters a pause after the last keystroke, every other control at once, and the empty state's
  * action clears the form; each swaps the list in place with the address bar kept, never a
- * navigation.
+ * navigation. The remembered selects are stored and restored, and an address that names a control
+ * wins (REQ-UI-017).
  */
 
 import assert from 'node:assert/strict';
@@ -116,6 +117,10 @@ class FakeFormData {
     entries() {
         return this.pairs[Symbol.iterator]();
     }
+
+    keys() {
+        return this.pairs.map(([name]) => name)[Symbol.iterator]();
+    }
 }
 
 /** An element of the rendered list; the empty state's action answers its own selector. */
@@ -142,15 +147,21 @@ class FakeListElement {
  * Binds the filter over a fresh list toolbar: the search, the kind segment, the hidden-loaner
  * switch, a select with an „Alle" choice, one without, and the page size.
  *
+ * @param {object} [page] the state the page opens in
+ * @param {string} [page.address] the address's query
+ * @param {Record<string, string>} [page.stored] the browser's storage
+ * @param {boolean} [page.denied] whether the browser denies the storage
+ * @param {{ key: string, names: string[] }} [page.remember] the remembered selects
+ * @param {string} [page.faction] the faction the server rendered as chosen
  * @returns {object} the harness: the recorded swaps, the controls, the form, a click on the list
  *     and the clock
  */
-function load() {
+function load({ address = '', stored = {}, denied = false, remember, faction: chosen = '' } = {}) {
     const search = new FakeInput('search', 'search', '', 'member-hangar-ship-filter');
     const kinds = ['', 'SHIP', 'LOANER'].map((value) => new FakeInput('radio', 'kind', value));
     kinds[0].checked = true;
     const hidden = new FakeInput('checkbox', 'hidden', 'true');
-    const faction = new FakeSelect('faction', ['', 'f-1', 'f-2'], '');
+    const faction = new FakeSelect('faction', ['', 'f-1', 'f-2'], chosen);
     const sort = new FakeSelect('sort', ['name', 'count'], 'name');
     const size = new FakeInput('hidden', 'size', '50');
     const form = new FakeForm([search, ...kinds, hidden, faction, sort, size]);
@@ -168,6 +179,17 @@ function load() {
     const context = vm.createContext({
         __ui: ui,
         URLSearchParams,
+        window: { location: { search: address } },
+        localStorage: {
+            getItem(key) {
+                if (denied) throw new Error('denied');
+                return key in stored ? stored[key] : null;
+            },
+            setItem(key, value) {
+                if (denied) throw new Error('denied');
+                stored[key] = value;
+            },
+        },
         FormData: FakeFormData,
         setTimeout(fn, ms) {
             const id = nextId++;
@@ -187,6 +209,7 @@ function load() {
         results,
         searchId: 'member-hangar-ship-filter',
         listPath: LIST,
+        remember,
     });
     /**
      * Moves the clock on, running every timer that falls due.
@@ -228,7 +251,7 @@ function load() {
         search.value = term;
         form.fire('input', search);
     }
-    return { ui, form, search, kinds, hidden, faction, sort, advance, click, type };
+    return { ui, stored, form, search, kinds, hidden, faction, sort, advance, click, type };
 }
 
 /**
@@ -334,6 +357,78 @@ test('a click elsewhere in the list is left to its own handler', () => {
     const click = h.click(new FakeListElement('member-hangar-edit', null));
     assert.equal(click.defaultPrevented, false);
     assert.deepEqual(urls(h.ui), []);
+});
+
+/** The remembered faction of the list under test. */
+const REMEMBER = { key: 'member_filter', names: ['faction'] };
+
+test('a remembered select is stored at once and restored through one swap', () => {
+    const first = load({ remember: REMEMBER });
+    first.faction.value = 'f-2';
+    first.form.fire('change', first.faction);
+    assert.deepEqual(JSON.parse(first.stored.member_filter), { faction: 'f-2' });
+
+    const next = load({ remember: REMEMBER, stored: first.stored });
+    assert.equal(next.faction.value, 'f-2');
+    assert.deepEqual(urls(next.ui), [`${LIST}?faction=f-2&sort=name&size=50`]);
+});
+
+test('without a stored choice, or with one no longer offered, the list stays as rendered', () => {
+    assert.deepEqual(urls(load({ remember: REMEMBER }).ui), []);
+    const gone = load({
+        remember: REMEMBER,
+        stored: { member_filter: '{"faction":"f-9"}' },
+    });
+    assert.equal(gone.faction.value, '');
+    assert.deepEqual(urls(gone.ui), []);
+    assert.equal(gone.stored.member_filter, '{"faction":"f-9"}', 'the choice may be offered again');
+});
+
+test('an address that names the select wins over the stored choice and is stored', () => {
+    const h = load({
+        remember: REMEMBER,
+        address: '?faction=f-1',
+        faction: 'f-1',
+        stored: { member_filter: '{"faction":"f-2"}' },
+    });
+    assert.equal(h.faction.value, 'f-1');
+    assert.deepEqual(urls(h.ui), []);
+    assert.deepEqual(JSON.parse(h.stored.member_filter), { faction: 'f-1' });
+});
+
+test('an address that names another control is not narrowed by the stored choice', () => {
+    const h = load({
+        remember: REMEMBER,
+        address: '?search=Cutlass',
+        stored: { member_filter: '{"faction":"f-2"}' },
+    });
+    assert.deepEqual(urls(h.ui), []);
+    assert.deepEqual(JSON.parse(h.stored.member_filter), { faction: 'f-2' });
+});
+
+test("the empty state's action forgets the remembered choice", () => {
+    const h = load({
+        remember: REMEMBER,
+        address: '?faction=f-1',
+        faction: 'f-1',
+    });
+    h.click(new FakeListElement('empty-state-action', `${LIST}?size=50`));
+    assert.deepEqual(JSON.parse(h.stored.member_filter), { faction: '' });
+});
+
+test('a denied storage leaves the filter working', () => {
+    const h = load({ remember: REMEMBER, denied: true });
+    h.faction.value = 'f-2';
+    h.form.fire('change', h.faction);
+    assert.deepEqual(urls(h.ui), [`${LIST}?faction=f-2&sort=name&size=50`]);
+});
+
+test('a list that remembers nothing never touches the storage', () => {
+    const h = load({ stored: { member_filter: '{"faction":"f-2"}' } });
+    h.faction.value = 'f-1';
+    h.form.fire('change', h.faction);
+    assert.deepEqual(Object.keys(h.stored), ['member_filter']);
+    assert.deepEqual(urls(h.ui), [`${LIST}?faction=f-1&sort=name&size=50`]);
 });
 
 if (failures > 0) {

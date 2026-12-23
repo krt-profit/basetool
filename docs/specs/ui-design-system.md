@@ -1257,7 +1257,7 @@ view), Raffinerie (the segment „Läuft · Abholbereit · Abgeschlossen · Alle
 `refinery_orders_filter`; a stored status list of the former checkboxes maps onto a segment),
 Profitberechnung (ship + systems), Missionen/Operationen (the period segment „Kommend · Vergangen ·
 Alle"; a stored `showPast` migrates), Aufträge scope „Meine · Zu bearbeiten · Alle" (`orders_scope_filter`,
-REQ-ORDERS-040), Benachrichtigungen „Ungelesen · Alle" (`notifications_filter`, REQ-NOTIF-022),
+REQ-ORDERS-040), Hangar „Meine Schiffe" (the place, `hangar_filter`, REQ-HANGAR-045), Benachrichtigungen „Ungelesen · Alle" (`notifications_filter`, REQ-NOTIF-022),
 Persönliche Blueprints (refinery + craftable toggles), Bank-Freigaben (view + account /
 employee selection), Bank-Kontodetail chart range (both detail pages) and the Kontodetail tab (both
 detail pages: `bank_account_tab_<user>`, `org_unit_bank_account_tab_<user>`), the bank request
@@ -1270,8 +1270,8 @@ member selection of the personal-inventory/blueprints admin pages.
 equipment filter, the layers with *Nur Orte mit Bestand*, the star field, and for measuring the ship
 with its drive and *Gemiedenes beachten*. Its **commodity or item filter is a named exception** and
 starts empty, because a forgotten one looks like an empty map; a stock source chosen from a celestial
-body is not remembered either. The location filters of Hangar, Inventar and the refinery list
-(REQ-HANGAR-045, REQ-INV-076, REQ-REFINERY-031) are remembered like their pages' other filters.
+body is not remembered either. The location filters of Inventar and the refinery list (REQ-INV-076,
+REQ-REFINERY-031) are remembered like their pages' other filters.
 
 **Acceptance**
 
