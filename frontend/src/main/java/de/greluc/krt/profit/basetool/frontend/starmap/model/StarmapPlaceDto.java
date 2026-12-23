@@ -29,6 +29,10 @@ import org.jetbrains.annotations.Nullable;
  * (REQ-MAP-015).
  *
  * @param id the object
+ * @param name its name as the map objects carry it
+ * @param nameDe its German game name, or {@code null}
+ * @param inGame {@code false} for an object the last import no longer has, which states nothing
+ *     else
  * @param armistice whether an armistice holds there, or {@code null} when unknown
  * @param monitored whether the place is monitored, or {@code null} when unknown
  * @param faction the faction, or {@code null}
@@ -42,6 +46,9 @@ import org.jetbrains.annotations.Nullable;
 @DtoMirror
 public record StarmapPlaceDto(
     UUID id,
+    String name,
+    @Nullable String nameDe,
+    boolean inGame,
     @Nullable Boolean armistice,
     @Nullable Boolean monitored,
     @Nullable String faction,

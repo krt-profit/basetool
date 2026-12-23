@@ -25,7 +25,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MapEquipmentFact;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapSystemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTerminalKind;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.MapUexName;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraphSource;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -38,7 +37,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -135,7 +133,7 @@ public class StarmapService {
     Double radius = facts.bodyRadius();
     return new StarmapObjectDto(
         facts.id(),
-        nameOf(facts),
+        MapObjectNames.nameOf(facts),
         facts.nameDe(),
         facts.storagePlace(),
         facts.uexNames(),
@@ -156,25 +154,6 @@ public class StarmapService {
                 .filter(terminal -> terminal.kind() == MapTerminalKind.COMMODITY)
                 .count(),
         StarmapShop.at(facts).size());
-  }
-
-  /**
-   * Names an object: by the game, else by its storage place, else by UEX, else by its record.
-   *
-   * @param facts the object
-   * @return the name
-   */
-  @NotNull
-  private static String nameOf(@NotNull MapObjectFacts facts) {
-    return Stream.of(
-            Stream.ofNullable(facts.name()),
-            Stream.ofNullable(facts.storagePlace()),
-            facts.uexNames().stream().map(MapUexName::name),
-            Stream.ofNullable(facts.className()))
-        .flatMap(names -> names)
-        .filter(name -> !name.isBlank())
-        .findFirst()
-        .orElseGet(() -> facts.id().toString());
   }
 
   @NotNull

@@ -119797,11 +119797,20 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "inGame" : {
+            "type" : "boolean"
+          },
           "jurisdiction" : {
             "type" : "string"
           },
           "monitored" : {
             "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "nameDe" : {
+            "type" : "string"
           },
           "refineryYields" : {
             "type" : "array",

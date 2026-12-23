@@ -147,8 +147,9 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 | Inventar | read again when the tab opens, when *Mein Bestand* is switched on and when the window returns to the front | none |
 
 - The hint appears only when a checksum differs, so a sync that changes prices alone raises none.
-- A visibility override, a place link, a storage place or a surface type an admin changes announces
-  the room `catalogue` beside `catalogue-admin` and empties the frontend's catalogue.
+- A visibility override, a place link, a shop link, a storage place or a surface type an admin
+  changes announces the room `catalogue` beside `catalogue-admin` and empties the frontend's
+  catalogue.
 - Stock is read again only while its tab is open or a stock switch is on.
 - A changed value is highlighted briefly in its row. A list is sorted again only when it is opened or
   searched anew, so no row jumps away under the reader.

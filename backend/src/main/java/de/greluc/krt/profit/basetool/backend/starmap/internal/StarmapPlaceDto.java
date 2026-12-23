@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.starmap.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapEquipmentFact;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapPlaceDetails;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapRefineryYield;
 import java.util.List;
@@ -32,6 +33,10 @@ import org.jetbrains.annotations.Unmodifiable;
  * The head and the overview of a place beyond what the map already carries (REQ-MAP-015).
  *
  * @param id the object
+ * @param name its name as the map objects carry it
+ * @param nameDe its German game name, or {@code null}
+ * @param inGame {@code false} for an object the last import no longer has, which states nothing
+ *     else
  * @param armistice whether an armistice holds there, or {@code null} when UEX does not say
  * @param monitored whether the place is monitored, or {@code null} when UEX does not say
  * @param faction the faction by UEX, or {@code null}
@@ -44,6 +49,9 @@ import org.jetbrains.annotations.Unmodifiable;
  */
 public record StarmapPlaceDto(
     @NotNull UUID id,
+    @NotNull String name,
+    @Nullable String nameDe,
+    boolean inGame,
     @Nullable Boolean armistice,
     @Nullable Boolean monitored,
     @Nullable String faction,
@@ -71,6 +79,9 @@ public record StarmapPlaceDto(
   static StarmapPlaceDto of(@NotNull MapPlaceDetails details) {
     return new StarmapPlaceDto(
         details.facts().id(),
+        MapObjectNames.nameOf(details.facts()),
+        details.facts().nameDe(),
+        true,
         details.armistice(),
         details.monitored(),
         details.faction(),
@@ -85,12 +96,24 @@ public record StarmapPlaceDto(
   /**
    * Describes a place the last import no longer has, of which only the head and the stock show.
    *
-   * @param id the object
-   * @return an answer without any fact
+   * @param facts the object
+   * @return an answer with its name alone
    */
   @NotNull
-  static StarmapPlaceDto notInGame(@NotNull UUID id) {
+  static StarmapPlaceDto notInGame(@NotNull MapObjectFacts facts) {
     return new StarmapPlaceDto(
-        id, null, null, null, null, null, null, List.of(), List.of(), List.of());
+        facts.id(),
+        MapObjectNames.nameOf(facts),
+        facts.nameDe(),
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        List.of(),
+        List.of(),
+        List.of());
   }
 }

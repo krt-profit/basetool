@@ -207,6 +207,9 @@ class StarmapControllersMvcTest {
         .thenReturn(
             new StarmapPlaceDto(
                 LORVILLE,
+                "Lorville",
+                null,
+                true,
                 true,
                 null,
                 "UEE",
@@ -221,6 +224,8 @@ class StarmapControllersMvcTest {
         .perform(get(PLACE, LORVILLE).with(oidcLogin()))
         .andExpect(status().isOk())
         .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+        .andExpect(jsonPath("$.name").value("Lorville"))
+        .andExpect(jsonPath("$.inGame").value(true))
         .andExpect(jsonPath("$.armistice").value(true))
         .andExpect(jsonPath("$.equipment[0].equipment").value("CLINIC"))
         .andExpect(jsonPath("$.equipment[0].origin").value("UEX"));

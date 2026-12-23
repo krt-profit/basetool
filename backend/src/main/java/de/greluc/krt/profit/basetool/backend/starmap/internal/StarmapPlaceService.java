@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.starmap.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectVisibility;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapPlaceReader;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,18 +39,21 @@ public class StarmapPlaceService {
    * Reads a place's head and overview.
    *
    * @param id the starmap object
-   * @return the place, or empty for an object that appears nowhere on the starmap
+   * @return the place, one the last import no longer has with its name alone (REQ-MAP-009), or
+   *     empty for an object that appears nowhere on the starmap
    */
   @NotNull
   public Optional<StarmapPlaceDto> read(@NotNull UUID id) {
     return places
         .details(id)
-        .flatMap(details ->
-            Optional.ofNullable(MapObjectStanding.of(details.facts()))
-                .filter(_ -> details.facts().systemId() != null)
-                .map(standing ->
-                    standing.mark() == MapObjectMark.NOT_IN_GAME
-                        ? StarmapPlaceDto.notInGame(id)
-                        : StarmapPlaceDto.of(details)));
+        .flatMap(details -> {
+          MapObjectFacts facts = details.facts();
+          if (facts.visibility() == MapObjectVisibility.RETIRED) {
+            return Optional.of(StarmapPlaceDto.notInGame(facts));
+          }
+          return facts.systemId() == null || MapObjectStanding.of(facts) == null
+              ? Optional.empty()
+              : Optional.of(StarmapPlaceDto.of(details));
+        });
   }
 }

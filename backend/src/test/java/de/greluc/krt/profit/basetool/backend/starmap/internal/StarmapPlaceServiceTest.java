@@ -48,6 +48,8 @@ class StarmapPlaceServiceTest {
   void aShownPlaceCarriesEverything() {
     StarmapPlaceDto place = read(station().facts()).orElseThrow();
 
+    assertThat(place.name()).isEqualTo("Everus");
+    assertThat(place.inGame()).isTrue();
     assertThat(place.armistice()).isTrue();
     assertThat(place.monitored()).isFalse();
     assertThat(place.faction()).isEqualTo("UEE");
@@ -59,12 +61,28 @@ class StarmapPlaceServiceTest {
   }
 
   @Test
-  @DisplayName("a storage place no longer in the game shows none of it")
-  void aPlaceNoLongerInTheGameShowsNoFacts() {
-    MapObjectFacts retired =
-        station().withStoragePlace("Lager").withVisibility(MapObjectVisibility.RETIRED).facts();
+  @DisplayName("an object no longer in the game opens with its name and nothing else")
+  void anObjectNoLongerInTheGameShowsItsName() {
+    MapObjectFixture retired = station().withVisibility(MapObjectVisibility.RETIRED);
+    StarmapPlaceDto nameOnly =
+        new StarmapPlaceDto(
+            retired.facts().id(),
+            "Everus",
+            null,
+            false,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            List.of(),
+            List.of(),
+            List.of());
 
-    assertThat(read(retired)).contains(StarmapPlaceDto.notInGame(retired.id()));
+    assertThat(read(retired.facts())).contains(nameOnly);
+    assertThat(read(retired.withSystemId(null).facts())).contains(nameOnly);
+    assertThat(read(retired.withStoragePlace("Lager").facts())).contains(nameOnly);
   }
 
   @Test
