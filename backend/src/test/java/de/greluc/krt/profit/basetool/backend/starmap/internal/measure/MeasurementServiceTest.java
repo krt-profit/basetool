@@ -219,13 +219,15 @@ class MeasurementServiceTest {
   }
 
   @Test
-  @DisplayName("ten points are measured, an eleventh is refused")
-  void anEleventhPointIsRefused() {
+  @DisplayName("ten points are measured, more than the settings allow are refused")
+  void morePointsThanTheSettingsAllowAreRefused() {
     assertThat(measure(Collections.nCopies(10, "west").toArray(String[]::new)).sections())
         .hasSize(9);
-    assertRefused(
-        "error.starmap.measure.points.tooMany",
-        Collections.nCopies(11, "west").toArray(String[]::new));
+    MeasurementRequest four =
+        new MeasurementRequest(ids("west", "north", "east", "west"), null, null);
+    assertThatThrownBy(() -> service(3).measure(four))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessage("error.starmap.measure.points.tooMany");
   }
 
   @ParameterizedTest

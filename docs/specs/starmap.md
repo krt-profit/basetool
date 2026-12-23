@@ -530,18 +530,17 @@ accepted this.
   after a reload, the page compares the chain with the objects it has just read again. A point that is
   missing there keeps its letter and its last name, is marked "nicht mehr auf der Karte" with *Punkt
   entfernen*, and has no marker; the line breaks off there. The sections at it show no value and no
-  time, the total reads
-  "unbekannt", and the page sends no request with it. The other sections keep their values. Removing
-  the point joins its neighbours and measures again. A refusal while no point is missing is a failure
+  time, the total reads "unbekannt", and the page sends no request with it. The other sections keep
+  their values. Removing the point joins its neighbours and measures again. A refusal while no point is missing is a failure
   (REQ-MAP-006).
-- A measurement holds 2 to 10 points (`starmap.measure.max-points`). The way between two consecutive
+- A measurement holds 2 to 10 points; `starmap.measure.max-points` can only lower the ten. The way between two consecutive
   points is a **section**. Each section and the total show.
 - A measurement lives in the browser tab. It survives a reload and a change of page and ends with
   *Beenden* or with the tab. It is not in the address of the map and is stored nowhere else.
 
 **Acceptance**
 
-- [x] An eleventh point is refused by the backend (`MeasurementServiceTest`).
+- [x] An eleventh point is refused by the backend (`MeasurementControllerTest`).
 - [x] An object the map does not show gets the answer of an unknown one (`MeasurementServiceTest`,
   `MeasurementControllerTest`).
 - [ ] A point an admin hides while the chain is open is marked, keeps the other sections' values and

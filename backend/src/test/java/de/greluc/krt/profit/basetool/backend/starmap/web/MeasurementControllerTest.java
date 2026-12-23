@@ -32,13 +32,18 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarSystemReposi
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObject;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObjectRepository;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationEventPublisher;
@@ -120,15 +125,18 @@ class MeasurementControllerTest {
     assertThat(problem(refused)).isEqualTo(problem(unknown));
   }
 
-  @Test
-  @DisplayName("a single point is no measurement")
-  void aSinglePointIsRefused() throws Exception {
+  @ParameterizedTest
+  @ValueSource(ints = {0, 1, 11})
+  @DisplayName("fewer than two and more than ten points are no measurement")
+  void anotherNumberOfPointsIsRefused(int number) throws Exception {
+    UUID[] points = Stream.generate(UUID::randomUUID).limit(number).toArray(UUID[]::new);
+
     mockMvc
         .perform(
             post("/api/v1/starmap/measurements")
                 .with(jwt())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"points\":[\"" + UUID.randomUUID() + "\"]}"))
+                .content(points(points)))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
   }
@@ -182,8 +190,10 @@ class MeasurementControllerTest {
     return points(UUID.randomUUID(), UUID.randomUUID());
   }
 
-  private static String points(UUID first, UUID second) {
-    return "{\"points\":[\"" + first + "\",\"" + second + "\"]}";
+  private static String points(UUID... ids) {
+    return Arrays.stream(ids)
+        .map(id -> "\"" + id + "\"")
+        .collect(Collectors.joining(",", "{\"points\":[", "]}"));
   }
 
   private StarmapObject placedObject(double x, double y, boolean hidden) {
