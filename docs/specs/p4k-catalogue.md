@@ -16,7 +16,7 @@ the SC Wiki fills gaps and cross-checks, and disagreements are reported, never o
 silence (REQ-DATA-015's `external_sync_report`).
 
 The catalogue's shape is its contract, read and not restated here. The import reads one format
-(ADR-0446): the reduced Basetool catalogue p4kx 0.5.2 and later write with `p4kx catalog
+(ADR-0446): the reduced Basetool catalogue p4kx 0.5.6 and later write with `p4kx catalog
 basetool`, an envelope `{format: "p4kx-basetool-catalog", formatVersion: 1, catalog}` whose
 `catalog` is `schemaVersion` 3 and holds only the datasets the Basetool reads. Field names below
 name the import's model; REQ-P4K-082 says which datasets of the reduced catalogue fill it.
@@ -50,15 +50,15 @@ the page-walking syncs stays REQ-DATA-014; the P4K sweep has its own rule here (
 
 ## Upload and import runs
 
-### REQ-P4K-001 — the upload gate accepts only a complete LIVE reduced catalogue of p4kx 0.5.2 or later that names its Build
+### REQ-P4K-001 — the upload gate accepts only a complete LIVE reduced catalogue of p4kx 0.5.6 or later that names its Build
 
 The upload endpoint reads only the head of the file with a streaming parser and answers `400`
 problem+json, creating no job and storing no payload, when the head is no reduced Basetool
 catalogue (`format` `p4kx-basetool-catalog` and `formatVersion` `1` ahead of `catalog`, whose
 `schemaVersion` is `3`, then its `source` and `exportHealth`), when `source.channel` is not
-`LIVE`, or when `source.build` is `null`. The catalogue is read only when p4kx 0.5.2 or later
-wrote it: `source.toolVersion` is a semantic version not older than `0.5.2`, a pre-release of
-0.5.2 counting as older, and `exportHealth.scope` lists the dataset
+`LIVE`, or when `source.build` is `null`. The catalogue is read only when p4kx 0.5.6 or later
+wrote it: `source.toolVersion` is a semantic version not older than `0.5.6`, a pre-release of
+0.5.6 counting as older, and `exportHealth.scope` lists the dataset
 `placements.locationInventories`, which marks the reduced profile. A reduced catalogue of an
 older p4kx, or one that names no version, is refused as `schema_version`, and so is every other format, the version-2 catalogue of p4kx 0.4 included. A
 catalogue is also refused when p4kx did not read the whole archive: `exportHealth.status` is not
@@ -80,8 +80,8 @@ REQ-OBS-023).
   `catalog.schemaVersion` 2 or 4 is a `400` `schema_version`.
 - [x] A reduced catalogue whose `exportHealth.scope` does not list `placements.locationInventories`,
   or that has no scope, is a `400` `schema_version`.
-- [x] A reduced catalogue whose `source.toolVersion` is `0.5.1`, a pre-release of `0.5.2`, no
-  semantic version or absent is a `400` `schema_version`; one of `0.5.3`, `0.6.0` or `1.0.0` is
+- [x] A reduced catalogue whose `source.toolVersion` is `0.5.5`, a pre-release of `0.5.6`, no
+  semantic version or absent is a `400` `schema_version`; one of `0.5.7`, `0.6.0` or `1.0.0` is
   accepted.
 - [x] A reduced catalogue read without the archive key, with encrypted entries unread or with an
   export health other than `complete` is a `400` `incomplete_export`.
@@ -107,7 +107,7 @@ every image platform (`linux/amd64`, `linux/arm64`, glibc and musl), with a wind
 2^27 = 128 MiB, the window p4kx writes (`--long=27`); a larger window is unreadable and refused as
 `schema_version`. A file above either limit is refused by the gate with reason `too_large`. In practice a
 LIVE catalogue arrives as `.json.zst` (p4kx writes level 19 with long-distance matching): the
-reduced LIVE export of p4kx 0.5.2 is 555 MB as JSON and 6.0 MB as `.json.zst`.
+reduced LIVE export of p4kx 0.5.6 is 767 MB as JSON and 7.2 MB as `.json.zst`.
 
 The upload limit is the contract's `UPLOAD_LIMIT`, 64,000,000 bytes (`P4kUploadGate`), and the
 multipart `max-file-size` of the frontend and the backend is the same 64,000,000 bytes, so a larger
@@ -115,20 +115,20 @@ file is refused by the frontend as `413` and the admin page names the limit in i
 decompressed limit is `krt.p4k-import.decompressed-limit-bytes` (`P4kImportProperties`,
 1,000,000,000 bytes). A third limit bounds what the import holds in memory: the datasets the
 reader holds (everything but the streamed loadouts and the skipped datasets) may span at most
-`krt.p4k-import.held-limit-bytes` of catalogue JSON (`P4kImportProperties`, 256,000,000 bytes).
+`krt.p4k-import.held-limit-bytes` of catalogue JSON (`P4kImportProperties`, 512,000,000 bytes).
 The reader counts them after every row, so a preview or APPLY never holds more than that plus one
-row. The reduced LIVE export of p4kx 0.5.2 (change 13220821, 555 MB decompressed) spells every
-value out as a sourced cell: its held datasets span 160 to 192 MB of JSON, of which the reader
-keeps only the fields it maps, about 30 MB of heap; its loadouts stream and do not count. Of
-`projections.contracts` (42.6 MB) the reader reads and counts only each row's reputation gains
-and release flags, 3.0 MB (REQ-P4K-089). Its head fields `source`, `exportHealth`
+row. The reduced LIVE export of p4kx 0.5.6 (change 13468618, 767 MB decompressed) spells every
+value out as a sourced cell: its held datasets span about 311 MB of JSON, of which the reader
+keeps only the fields it maps, about 150 MB of heap; its loadouts stream and do not count. Of
+`projections.contracts` (45.6 MB) and `projections.missionTitles` (8.0 MB) the reader reads and
+counts only the fields its parts keep (REQ-P4K-089). Its head fields `source`, `exportHealth`
 and each `completeness` row are bound to the fields the gate and the completeness read; everything
 else in them is skipped unread, and only the rows of datasets a kind is built from are kept.
 A fourth limit bounds one loadout of the reduced catalogue: an APPLY builds each streamed loadout
 row whole, so every row of `catalog.loadouts` may span at most
 `krt.p4k-import.loadout-row-limit-bytes` of catalogue JSON (`P4kImportProperties`, 16,000,000
-bytes). On the reduced LIVE export of change 13220821 by p4kx 0.5.2 the largest loadout row is
-1,735,922 bytes, the median 161,158; the limit leaves about nine times the largest. A row counts
+bytes). On the reduced LIVE export of change 13468618 by p4kx 0.5.6 the largest loadout row is
+2,198,144 bytes, the median 6,600; the limit leaves about seven times the largest. A row counts
 from its first byte up to the token after it (`P4kStreamedRowLimit`), so a string row counts in
 full although it is skipped unread.
 The gate drains the decompressed stream once to enforce the decompressed limit and, in the same
@@ -183,7 +183,7 @@ An unknown value is an `UNKNOWN_VALUE` report row (field and value) and counts i
 `unknownValues`. The reduced
 fixtures `p4k/catalogue-reduced-live-trimmed.json` and `p4k/catalogue-reduced-import-trimmed.json`,
 the one the import tests share, validate against `p4k/basetool-catalog-reduced.schema.json`, the
-output of `p4kx catalog schema --profile basetool` of p4kx 0.5.2.
+output of `p4kx catalog schema --profile basetool` of p4kx 0.5.6.
 
 **Enforced by:** `P4kCatalogueContractTest`, `P4kImportServiceSeedingTest`, `P4kReducedCellsTest`,
 `P4kReducedLiveCatalogueTest`, `P4kReducedFixtureSchemaTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) · **Issues:** #2885,
@@ -3027,7 +3027,7 @@ nobody's).
 
 - [x] Every entity field filled from a game-text field of the reduced catalogue carries
   `@GameText`. *The schema vendored at
-  `backend/src/test/resources/p4k/basetool-catalog-reduced.schema.json` (p4kx `v0.5.2`,
+  `backend/src/test/resources/p4k/basetool-catalog-reduced.schema.json` (p4kx `v0.5.6`,
   provenance in the `README.md` beside it) marks the table `texts.gameTexts`; every record field
   of the reduced fixtures that holds an id of it is mapped to the fields it fills or listed as not
   imported, so a new one fails the test until it is classified.*

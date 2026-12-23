@@ -916,7 +916,7 @@ it and VerseKit show the same numbers.
 **Acceptance**
 
 - [x] Every part of every case of the p4kx vectors `catalog-combat-quality-v1.json` (vendored from
-  p4kx `v0.5.2`) yields its expected factory and crafted values. The loadout sums of a ship are
+  p4kx `v0.5.6`) yields its expected factory and crafted values. The loadout sums of a ship are
   not compared. *`QualityFormulaParityTest`.*
 - [x] Two factors of 1.10 on one value give 1.20; two summands of 0.5 give 0, of 1.5 give 4, and of
   −1.5 give −4. *`QualityFormulaTest`.*

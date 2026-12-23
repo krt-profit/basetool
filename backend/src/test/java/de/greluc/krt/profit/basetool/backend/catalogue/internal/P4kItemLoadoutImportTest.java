@@ -291,6 +291,8 @@ class P4kItemLoadoutImportTest {
     GameItem cooler = item(P4kTestCatalogues.COOLER, "Cooler");
     runs.apply(P4kTestCatalogues.bytes(withShieldLoadout()), false);
     ObjectNode coolerOnly = withItemLoadout(P4kTestCatalogues.tree(), P4kTestCatalogues.COOLER);
+    P4kTestCatalogues.withSelection(
+        coolerOnly, P4kReducedRecords.LOADOUTS, "shipAndVehicleRoots");
 
     runs.apply(P4kTestCatalogues.bytes(coolerOnly), false);
 

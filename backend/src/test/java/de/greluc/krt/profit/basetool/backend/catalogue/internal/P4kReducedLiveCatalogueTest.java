@@ -53,11 +53,11 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The trimmed reduced LIVE export of p4kx 0.5.2 reads into the import's model with the facts its
- * records carry: a complete LIVE head, the exosuit as a vehicle, resource types with their group,
- * the stat values recorded in {@code p4k/catalogue-reduced-live-stats.json}, its weapons' values
- * per fire mode and ammunition, the stat gaps where a source is missing and the subtypes of vehicle
- * ports (REQ-P4K-001, REQ-P4K-030, REQ-P4K-031, REQ-P4K-040).
+ * The trimmed reduced LIVE export in the profile of p4kx 0.5.6 reads into the import's model with
+ * the facts its records carry: a complete LIVE head, the exosuit as a vehicle, resource types with
+ * their group, the stat values recorded in {@code p4k/catalogue-reduced-live-stats.json}, its
+ * weapons' values per fire mode and ammunition, the stat gaps where a source is missing and the
+ * subtypes of vehicle ports (REQ-P4K-001, REQ-P4K-030, REQ-P4K-031, REQ-P4K-040).
  */
 class P4kReducedLiveCatalogueTest {
 
