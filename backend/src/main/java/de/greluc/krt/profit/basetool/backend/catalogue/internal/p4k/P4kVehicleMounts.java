@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -29,4 +30,24 @@ import org.jetbrains.annotations.Nullable;
  * @param editable the mounts on a port flagged editable; never negative
  * @param fixed the mounts on a port flagged uneditable; never negative
  */
-public record P4kVehicleMounts(@Nullable String vehicleGuid, int editable, int fixed) {}
+public record P4kVehicleMounts(
+    @Nullable String vehicleGuid, @NotNull Integer editable, @NotNull Integer fixed) {
+
+  /**
+   * Refuses a row without its counts.
+   *
+   * @param vehicleGuid the vehicle's GUID, or {@code null}
+   * @param editable the editable mounts
+   * @param fixed the uneditable mounts
+   * @throws IllegalArgumentException when a count is missing or negative
+   */
+  public P4kVehicleMounts {
+    if (isNoCount(editable) || isNoCount(fixed)) {
+      throw new IllegalArgumentException("Mounts are counted from zero.");
+    }
+  }
+
+  private static boolean isNoCount(@Nullable Integer count) {
+    return count == null || count < 0;
+  }
+}
