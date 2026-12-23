@@ -19,13 +19,11 @@
         <p class="form-hint" th:text="#{admin.starmap.proposals.hint}">Die Objekte mit einem Spielerlager oder einem UEX-Ort und ohne Lagerort.</p>
         <div class="card card--flush">
             <div class="table-responsive">
-                <table class="data-table data-table--stack">
+                <table class="data-table data-table--stack data-table--wrap-actions">
                     <thead>
                     <tr>
                         <th th:text="#{admin.starmap.col.name}">Name</th>
-                        <th th:text="#{admin.starmap.col.type}">Typ</th>
-                        <th th:text="#{admin.starmap.col.system}">System</th>
-                        <th th:text="#{admin.starmap.col.storage}">P4K: Lager</th>
+                        <th th:text="#{admin.starmap.col.gameData}">P4K-Daten</th>
                         <th class="cell-actions"><span class="visually-hidden" th:text="#{admin.starmap.col.actions}">Aktionen</span></th>
                     </tr>
                     </thead>
@@ -84,18 +82,13 @@
             </form>
             <div class="card card--flush">
                 <div class="table-responsive">
-                    <table class="data-table data-table--stack">
+                    <table class="data-table data-table--stack data-table--wrap-actions">
                         <thead>
                         <tr>
                             <th th:text="#{admin.starmap.col.name}">Name</th>
-                            <th th:text="#{admin.starmap.col.type}">Typ</th>
-                            <th th:text="#{admin.starmap.col.system}">System</th>
-                            <th th:text="#{admin.starmap.col.position}">Position</th>
-                            <th th:text="#{admin.starmap.col.hideInStarmap}">P4K: ausgeblendet</th>
-                            <th th:text="#{admin.starmap.col.storage}">P4K: Lager</th>
+                            <th th:text="#{admin.starmap.col.gameData}">P4K-Daten</th>
                             <th class="cell-status" th:text="#{admin.starmap.col.visibility}">Sichtbarkeit</th>
-                            <th th:text="#{admin.starmap.col.override}">Einstellung</th>
-                            <th class="cell-actions"><span class="visually-hidden" th:text="#{admin.starmap.col.actions}">Aktionen</span></th>
+                            <th class="cell-actions" th:text="#{admin.starmap.col.override}">Einstellung</th>
                         </tr>
                         </thead>
                         <tbody id="starmap-objects" aria-busy="true">
@@ -132,7 +125,7 @@
             </form>
             <div class="card card--flush">
                 <div class="table-responsive">
-                    <table class="data-table data-table--stack">
+                    <table class="data-table data-table--stack data-table--wrap-actions">
                         <thead>
                         <tr>
                             <th th:text="#{admin.starmap.col.uexName}">UEX-Name</th>
@@ -162,9 +155,12 @@
                     <span class="text-muted" th:text="#{admin.starmap.dialog.storage.object}">Objekt</span>:
                     <span id="starmap-storage-object" class="data-value"></span>
                 </p>
+                <p id="starmap-storage-object-key" class="form-hint mt-0 starmap-object-key data-value--mono"></p>
                 <div class="form-group">
                     <label for="starmap-storage-name" class="form-label" th:text="#{admin.starmap.dialog.storage.name}">Name</label>
-                    <input type="text" id="starmap-storage-name" name="name" required maxlength="255" autocomplete="off">
+                    <input type="text" id="starmap-storage-name" name="name" required maxlength="255" autocomplete="off"
+                           aria-describedby="starmap-storage-name-error">
+                    <span id="starmap-storage-name-error" class="field-error"></span>
                 </div>
                 <div class="form-group">
                     <label for="starmap-storage-description" class="form-label" th:text="#{admin.starmap.dialog.storage.description}">Beschreibung</label>
@@ -249,6 +245,8 @@
         'yes': /*[[#{admin.starmap.yes}]]*/ 'yes',
         'no': /*[[#{admin.starmap.no}]]*/ 'no',
         'unknown': /*[[#{admin.starmap.unknown}]]*/ 'unknown',
+        'position': /*[[#{admin.starmap.position}]]*/ 'Position',
+        'hiddenInGame': /*[[#{admin.starmap.hiddenInGame}]]*/ 'Hidden in the game',
         'visible': /*[[#{admin.starmap.visible}]]*/ 'visible',
         'hidden': /*[[#{admin.starmap.hidden}]]*/ 'hidden',
         'retired': /*[[#{admin.starmap.retired}]]*/ 'no longer in game',
@@ -257,8 +255,7 @@
         'override.HIDDEN': /*[[#{admin.starmap.override.HIDDEN}]]*/ 'Hidden',
         'overrideLabel': /*[[#{admin.starmap.col.override}]]*/ 'Setting',
         'storageCreate': /*[[#{admin.starmap.storage.create}]]*/ 'Create storage place',
-        'storageExists': /*[[#{admin.starmap.storage.exists}]]*/ 'Has storage place',
-        'storageRegistered': /*[[#{admin.starmap.storage.registered}]]*/ 'registered',
+        'storageRegistered': /*[[#{admin.starmap.storage.registered}]]*/ 'player storage',
         'storageSlots': /*[[#{admin.starmap.storage.slots}]]*/ 'Slots',
         'storageNotVisibleToPlayer': /*[[#{admin.starmap.storage.notVisibleToPlayer}]]*/ 'hidden from players',
         'storageImpound': /*[[#{admin.starmap.storage.impound}]]*/ 'impound',
@@ -281,7 +278,7 @@
         'actionClear': /*[[#{admin.starmap.action.clear}]]*/ 'Unlink',
         'actionRelease': /*[[#{admin.starmap.action.release}]]*/ 'Hand back to import',
         'pick': /*[[#{admin.starmap.dialog.link.pick}]]*/ 'Select',
-        'relinkText': /*[[#{admin.starmap.relink.text}]]*/ '"{2}" belongs to the storage place "{0}" on {1} and is linked to {3}.',
+        'relinkText': /*[[#{admin.starmap.relink.text}]]*/ '"{2}" belongs to the storage place "{0}" on {1} and is to be linked to {3}.',
         'leaveText': /*[[#{admin.starmap.leave.text}]]*/ 'The storage place "{0}" stays on {1}, without "{2}".',
         'joinTitle': /*[[#{admin.starmap.join.title}]]*/ 'Link to an object with a storage place?',
         'joinText': /*[[#{admin.starmap.join.text}]]*/ 'The storage place "{0}" on {1} can take "{2}".',
@@ -297,6 +294,7 @@
         'toastDismissed': /*[[#{admin.starmap.toast.dismissed}]]*/ 'Proposal dismissed.',
         'conflict': /*[[#{admin.starmap.toast.conflict}]]*/ 'The entry changed meanwhile.',
         'linkConflict': /*[[#{admin.starmap.toast.linkConflict}]]*/ 'The link was not changed.',
+        'nameTaken': /*[[#{admin.starmap.dialog.storage.nameTaken}]]*/ 'Another storage place has this name.',
         'storageRefused': /*[[#{admin.starmap.toast.storageRefused}]]*/ 'No storage place can be created on this object.',
         'error': /*[[#{admin.starmap.toast.error}]]*/ 'Saving failed.',
         'loadError': /*[[#{admin.starmap.toast.loadError}]]*/ 'The list could not be loaded.',

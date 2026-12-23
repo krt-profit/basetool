@@ -1761,15 +1761,6 @@
         display: none;
     }
 
-    .input-error {
-        border-color: var(--color-danger);
-    }
-
-    .input-error:focus {
-        border-color: var(--color-danger);
-        box-shadow: 0 0 5px color-mix(in srgb, var(--color-danger) 40%, transparent);
-    }
-
     .form-hint {
         color: var(--color-gray-2-text);
         font-size: var(--fs-xs);
@@ -2007,6 +1998,16 @@
         border-color: var(--color-primary);
         outline: none;
         box-shadow: var(--glow-primary);
+    }
+
+    /* The element type matches the specificity of the field rules above, which these override. */
+    :is(input, select, textarea).input-error {
+        border-color: var(--color-danger);
+    }
+
+    :is(input, select, textarea).input-error:focus {
+        border-color: var(--color-danger);
+        box-shadow: 0 0 5px color-mix(in srgb, var(--color-danger) 40%, transparent);
     }
 
     input::placeholder {
@@ -8342,6 +8343,10 @@
         font-size: var(--fs-xs);
         color: var(--color-gray-2-text);
     }
+    /* A technical key has no spaces to wrap at. */
+    .data-table .cell-sub.data-value--mono {
+        overflow-wrap: anywhere;
+    }
     .data-table .cell-relation {
         display: flex;
         align-items: flex-start;
@@ -8476,6 +8481,9 @@
             flex: 1 1 0;
             min-width: 0;
         }
+        .data-table--stack td:empty:not(:first-child) {
+            display: none;
+        }
         .data-table--stack td.cell-status {
             order: 1;
             flex: 0 0 auto;
@@ -8513,6 +8521,9 @@
             order: 4;
             width: auto;
             margin-left: auto;
+        }
+        .data-table--wrap-actions td.cell-actions {
+            white-space: normal;
         }
         .data-table--stack td.cell-actions:has(> .row-chevron:only-child) {
             position: absolute;

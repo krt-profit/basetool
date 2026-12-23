@@ -2244,10 +2244,11 @@ krt-profit/design-system#6), and every work page follows one of three patterns.
    control whose popup is open stacks above the following rows. The chevron is Grau 1 at rest; on
    row hover outside a control and on keyboard focus of the row link it turns house orange and the
    `.cell-title` is underlined in house orange. On a phone the row's actions follow the meta line at
-   its end, never beside the title, which wraps only between words. A table whose rows carry
-   different numbers of icon actions takes `.data-table--wrap-actions`: on the tablet class
-   (769–1024 px) the actions wrap at two 44 px targets per line, so one row with three does not
-   widen every row's action column past the box. **A list of named groups, each with a small set of
+   its end, never beside the title, which wraps only between words. On a phone an empty cell takes no room.
+   A table whose rows carry several or different numbers of actions takes
+   `.data-table--wrap-actions`: on the tablet class (769–1024 px) the actions wrap at two 44 px
+   targets per line, so one row with three does not widen every row's action column past the box,
+   and on a phone they wrap as well. A technical key (`.cell-sub.data-value--mono`) wraps anywhere. **A list of named groups, each with a small set of
    its own fields or values, is not a table** but `.card.card--flush > .group-bands`: one
    `.group-band` tile per group with the name and an optional progress chip in its head and its
    fields (`.band-block`) or value lines (`.band-line`) side by side in its body; a value on a

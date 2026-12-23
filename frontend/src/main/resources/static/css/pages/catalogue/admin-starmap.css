@@ -14,6 +14,9 @@
     .starmap-form .form-group label {
         display: block;
     }
+    .starmap-object-key {
+        overflow-wrap: anywhere;
+    }
     .starmap-candidates {
         display: grid;
         gap: var(--space-2);

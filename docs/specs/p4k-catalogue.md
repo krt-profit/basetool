@@ -3262,7 +3262,7 @@ or its last storage place was deleted (`storage_place_missing_since`, V561).
 A proposal creates nothing. An admin confirms it through the storage-place dialog of REQ-P4K-036,
 typing the curated name, which for a city or space station opens with the UEX name; the created
 place settles the proposal. An admin dismisses a proposal for
-good, after a confirmation that says so: the dismissal is a row of
+good, after a confirmation that says so and names the object with its class name: the dismissal is a row of
 `starmap_storage_proposal_dismissal` (V491), deleted only with its object, audited
 `CATALOGUE_STORAGE_PLACE_PROPOSAL_DISMISSED` with the object's GUID, and there is no restore. The
 list is computed from the stored registrations, so a later APPLY that drops or changes a
@@ -3599,6 +3599,8 @@ confirmation.
 - [x] An admin creates a storage place on a hidden object with an open proposal; the object stays
   hidden, and a second place on it is refused.
 - [x] An APPLY creates no `location` row.
+- [x] A taken name is refused as such at the name field, and the dialog stays open with the input; a
+  second place on one object is another conflict and closes it.
 
 `city.uex_reported` and `space_station.uex_reported` note whether the last complete feed contained the
 row; the UEX sync alone writes them, and only this rule reads them. `is_available_live` stays as UEX
@@ -3608,7 +3610,11 @@ last stated it.
 without one or on an object that is neither visible nor carries an open proposal) that carries none
 yet (`409`), audited `CATALOGUE_STORAGE_PLACE_CREATED`. The request names the object by id and P4K
 GUID (REQ-P4K-117). The object is set on create only; the shared
-id lets one object carry at most one place. A fresh installation has no storage places before its
+id lets one object carry at most one place. A place's name is unique, ignoring case; a taken one is
+the only `409` with the code `DUPLICATE_ENTITY`, for a new place and for a renamed one.
+
+Many objects share a name, so the dialog that creates a place shows the object's class name and star
+system beside its name. A taken name is told at the name field, and the dialog keeps the input. A fresh installation has no storage places before its
 first P4K import; demo and E2E data create their own starmap objects.
 
 **Enforced by:** `LocationStarmapNodeTest`, `LocationServiceTest`, `P4kStarmapImportTest`,
@@ -3839,7 +3845,8 @@ case is never visible. The override is `starmap_object.visibility_override` (`VI
 `null` for the rule), set at `PUT /api/v1/catalog/admin/starmap/objects/{id}/visibility` with the
 object's version and audited `CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN` (`visibility=VISIBLE|HIDDEN|RULE`).
 The admin page `/admin/starmap` lists the objects with their visibility and the UEX rows with their
-links; a peer admin's link, visibility or storage-place change and an APPLY reload both lists in
+links. It names each P4K fact of an object, and every action and setting of a row is reachable on
+every device class without scrolling the list sideways. A peer admin's link, visibility or storage-place change and an APPLY reload both lists in
 place through the `catalogue-admin` room's `starmap` section (REQ-FE-010). Every list read of the admin
 starmap, shops and P4K import pages names its render target (`catalogue-link-admin.js`,
 `readJson`): a later read of the target aborts the earlier one through the `krtFetch` supersede

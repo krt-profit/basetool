@@ -164,7 +164,32 @@ class LocationStarmapNodeTest {
     locationService.createLocation(onNode(OUTPOST, "Krt Mine Depot"));
 
     assertThatThrownBy(() -> locationService.createLocation(onNode(OUTPOST, "Krt Mine Depot 2")))
-        .isInstanceOf(DuplicateEntityException.class);
+        .isInstanceOf(BusinessConflictException.class);
+  }
+
+  @Test
+  void aTakenName_isTheOnlyDuplicate_andSaysSoInTheReadersLanguage() {
+    Location taken = locationService.createLocation(onNode(OUTPOST, "Krt Mine Depot"));
+    Location other = locationService.createLocation(onNode(CITY, "Krt City Depot"));
+
+    assertThatThrownBy(() -> locationService.createLocation(onNode(PLANET, "krt mine depot")))
+        .isInstanceOf(DuplicateEntityException.class)
+        .hasMessage("error.location.name.duplicate");
+    LocationDto renamed =
+        new LocationDto(
+            other.getId(),
+            taken.getName(),
+            null,
+            false,
+            false,
+            other.getVersion(),
+            null,
+            null,
+            null,
+            null);
+    assertThatThrownBy(() -> locationService.updateLocation(other.getId(), renamed))
+        .isInstanceOf(DuplicateEntityException.class)
+        .hasMessage("error.location.name.duplicate");
   }
 
   @Test

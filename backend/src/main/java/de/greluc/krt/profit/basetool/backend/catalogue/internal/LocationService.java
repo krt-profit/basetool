@@ -67,6 +67,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class LocationService {
 
+  private static final String NAME_TAKEN = "error.location.name.duplicate";
+
   private final LocationRepository locationRepository;
   private final LocationMapper locationMapper;
   private final List<LocationUsage> locationUsages;
@@ -191,14 +193,14 @@ public class LocationService {
    *
    * @param request the place and the object as the admin saw it
    * @return the persisted location
-   * @throws BusinessConflictException when the object's id stands for another object of the game
+   * @throws BusinessConflictException when the object's id stands for another object of the game,
+   *     or it already carries a storage place
    */
   @Transactional
   @CacheEvict(cacheNames = CacheConfig.LOCATIONS_CACHE, allEntries = true)
   public Location createLocation(@NotNull StoragePlaceCreateRequest request) {
     if (locationRepository.existsByNameIgnoreCase(request.name())) {
-      throw new DuplicateEntityException(
-          "A Location with the name '" + request.name() + "' already exists.");
+      throw new DuplicateEntityException(NAME_TAKEN);
     }
     UUID objectId =
         requirePlaceableNode(
@@ -225,8 +227,8 @@ public class LocationService {
    * @return the object's id
    * @throws BadRequestException when the object is neither visible nor proposed
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when it does not exist
-   * @throws BusinessConflictException when its id stands for another object of the game
-   * @throws DuplicateEntityException when it already carries a storage place
+   * @throws BusinessConflictException when its id stands for another object of the game, or it
+   *     already carries a storage place
    */
   @NotNull
   private UUID requirePlaceableNode(@NotNull SeenStarmapObject seen) {
@@ -238,7 +240,7 @@ public class LocationService {
               + " place.");
     }
     if (locationRepository.existsById(seen.id())) {
-      throw new DuplicateEntityException("The starmap object already carries a storage place.");
+      throw new BusinessConflictException("The starmap object already carries a storage place.");
     }
     return seen.id();
   }
@@ -256,8 +258,7 @@ public class LocationService {
   @CacheEvict(cacheNames = CacheConfig.LOCATIONS_CACHE, allEntries = true)
   public Location updateLocation(@NotNull UUID id, @NotNull LocationDto locationDto) {
     if (locationRepository.existsByNameIgnoreCaseAndIdNot(locationDto.name(), id)) {
-      throw new DuplicateEntityException(
-          "A Location with the name '" + locationDto.name() + "' already exists.");
+      throw new DuplicateEntityException(NAME_TAKEN);
     }
     Location location = requireLocation(id);
 
