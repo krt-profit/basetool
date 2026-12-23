@@ -93,7 +93,10 @@ tasks.named<com.github.spotbugs.snom.SpotBugsTask>("spotbugsMain") {
 
 basetool { nullAwayPackages.add("de.greluc.krt.profit.basetool.backend") }
 
+val moduleDocumentationTag = "module-documentation"
+
 tasks.named<Test>("test") {
+  useJUnitPlatform { excludeTags(moduleDocumentationTag) }
   maxParallelForks = 2
 
   inputs
@@ -225,6 +228,18 @@ tasks.register<JavaExec>("measureRouteSearch") {
   )
   args(providers.gradleProperty("routeMarket").getOrElse(""))
   maxHeapSize = "1g"
+}
+
+tasks.register<Test>("moduleDocumentation") {
+  group = "documentation"
+  description =
+    "Writes the Spring Modulith module canvases and diagrams to build/spring-modulith-docs."
+  val test = sourceSets["test"]
+  testClassesDirs = test.output.classesDirs
+  classpath = test.runtimeClasspath
+  useJUnitPlatform { includeTags(moduleDocumentationTag) }
+  extensions.configure<JacocoTaskExtension> { isEnabled = false }
+  outputs.dir(layout.buildDirectory.dir("spring-modulith-docs"))
 }
 
 tasks.register<JavaExec>("characterizeCacheBudgets") {

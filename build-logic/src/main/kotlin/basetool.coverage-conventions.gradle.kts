@@ -16,7 +16,7 @@ plugins {
 
 jacoco { toolVersion = project.catalog().requiredVersion("jacoco") }
 
-tasks.withType<Test>().configureEach { finalizedBy(tasks.named("jacocoTestReport")) }
+tasks.named("test").configure { finalizedBy(tasks.named("jacocoTestReport")) }
 
 val generatedClassExcludes =
   listOf("**/*MapperImpl.class", "**/*MapperImpl\$*.class", "**/*Application.class")

@@ -87,6 +87,7 @@ import org.junit.jupiter.params.provider.MethodSource;
  */
 @Order(Integer.MAX_VALUE)
 @Tag("e2e")
+@Tag("browser-sensitive")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @Execution(ExecutionMode.SAME_THREAD)
 class TouchClassLayoutE2eTest {
@@ -230,9 +231,12 @@ class TouchClassLayoutE2eTest {
    */
   private static final int MAX_REASON_CHARS = 600;
 
-  /** Selects one viewport unless the complete device-class sweep is requested. */
-  private static final String DEVICE_FILTER =
-      Boolean.getBoolean("e2e.layoutAllDevices") ? "" : System.getProperty("e2e.device", "").trim();
+  /** The device classes {@code e2e.layoutDevices} names, comma-separated; empty means all. */
+  private static final Set<String> SELECTED_DEVICES =
+      Stream.of(System.getProperty("e2e.layoutDevices", "").split(",", -1))
+          .map(String::trim)
+          .filter(device -> !device.isEmpty())
+          .collect(Collectors.toUnmodifiableSet());
 
   /**
    * The device classes of REQ-UI-009, ordered narrow to wide: the phone (375×812), the tablet in
@@ -288,7 +292,8 @@ class TouchClassLayoutE2eTest {
    */
   private static Stream<Viewport> selectedViewports() {
     return DEVICE_CLASSES.stream()
-        .filter(viewport -> DEVICE_FILTER.isEmpty() || DEVICE_FILTER.equals(viewport.toString()));
+        .filter(viewport ->
+            SELECTED_DEVICES.isEmpty() || SELECTED_DEVICES.contains(viewport.toString()));
   }
 
   /** Seeds a starmap object for the managed stack and captures a reusable authenticated session. */
@@ -441,10 +446,10 @@ class TouchClassLayoutE2eTest {
 
     if (measuredByDevice.isEmpty()) {
       findings.add(
-          DEVICE_FILTER.isEmpty()
+          SELECTED_DEVICES.isEmpty()
               ? "no device class ran at all"
-              : "no device class ran at all — e2e.device="
-                  + DEVICE_FILTER
+              : "no device class ran at all — e2e.layoutDevices="
+                  + SELECTED_DEVICES
                   + " matched none of "
                   + DEVICE_CLASSES.size()
                   + " classes, so this runner measured nothing");

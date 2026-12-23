@@ -1,6 +1,6 @@
 # ADR-0317 — The E2E image build reads a registry layer cache that only `main` writes
 
-- **Status:** Accepted
+- **Status:** Accepted — amended by [ADR-0498](0498-pull-requests-run-the-whole-e2e-suite-on-chromium-and-the-browser-sensitive-part-on-the-others.md) (2026-12-23: a push to `main` that changes a build file writes the cache too)
 - **Date:** 2026-10-23
 - **Deciders:** Repository owner (@greluc)
 - **Related:** spec REQ-OPS-027 ([`deployment-delivery.md`](../specs/deployment-delivery.md)) · amends [ADR-0200](0200-e2e-images-are-built-once-per-run-and-shared-as-an-artifact.md) and [ADR-0169](0169-the-e2e-concurrency-group-is-keyed-on-the-gates-own-verdict.md) · [ADR-0137](0137-one-image-build-per-commit-and-no-buildkit-layer-cache.md) · ADR-0312 (runner budget)

@@ -356,6 +356,15 @@ tasks.named<Test>("test") {
     .file(layout.settingsDirectory.file("docker-compose.e2e.yml"))
     .withPropertyName("e2eCatalogueSchedulerIsolation")
     .withPathSensitivity(PathSensitivity.RELATIVE)
+  inputs
+    .files(
+      fileTree(layout.settingsDirectory.dir(".github")) {
+        include("actions/**", "scripts/**", "workflows/**")
+      },
+      fileTree(layout.settingsDirectory) { include("docker-compose*.yml") },
+    )
+    .withPropertyName("e2eImageBuildDefinitions")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
 
   inputs
     .files(fileTree("src/e2e/java") { include("**/*.java") })
@@ -489,8 +498,7 @@ val playwrightSuiteConfig: Test.() -> Unit = {
   listOf(
       "e2e.baseUrl",
       "e2e.browser",
-      "e2e.device",
-      "e2e.layoutAllDevices",
+      "e2e.layoutDevices",
       "e2e.username",
       "e2e.password",
       "e2e.hostResolverRules",
@@ -502,9 +510,11 @@ val playwrightSuiteConfig: Test.() -> Unit = {
 tasks.register<Test>("e2eTest") {
   description =
     "Runs the destructive Playwright e2e flows against an isolated stack (JUnit tag: e2e);" +
-      " -Pe2e.shard=<index>/<total> runs one shard of them."
+      " -Pe2e.shard=<index>/<total> runs one shard of them, -Pe2e.tag=<tag> only those that" +
+      " also carry the tag."
   playwrightSuiteConfig()
-  useJUnitPlatform { includeTags("e2e") }
+  val extraTag = (findProperty("e2e.tag") as String?)?.takeIf { it.isNotBlank() }
+  useJUnitPlatform { includeTags(listOfNotNull("e2e", extraTag).joinToString(" & ")) }
   (findProperty("e2e.shard") as String?)?.let { systemProperty("basetool.test.shard", it) }
 }
 

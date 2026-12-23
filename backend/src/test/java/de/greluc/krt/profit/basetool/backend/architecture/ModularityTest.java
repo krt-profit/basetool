@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.modulith.ApplicationModule;
 import org.springframework.modulith.core.ApplicationModules;
@@ -253,6 +254,7 @@ class ModularityTest {
   }
 
   @Test
+  @Tag("module-documentation")
   void documenterWritesTheModuleDocumentationIntoTheBuildDirectory() {
     new Documenter(
             BACKEND, Documenter.Options.defaults().withOutputFolder(DOCUMENTATION.toString()))

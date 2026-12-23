@@ -1,6 +1,6 @@
 # ADR-0325 — Dependencies are checked against the GitHub Advisory Database, not the NVD
 
-- **Status:** Accepted
+- **Status:** Accepted — amended by [ADR-0499](0499-the-build-runs-in-two-jobs-and-only-ci-on-main-writes-the-gradle-caches.md) (2026-12-23: the scan runs daily and on a push that changes a dependency file, in one job; the issue is *Scheduled vulnerability scan failed*)
 - **Date:** 2026-11-02
 - **Deciders:** @greluc
 - **Supersedes:** [ADR-0324](0324-the-dependency-scan-reads-a-cached-nvd-feed-refreshed-on-its-own-schedule.md)

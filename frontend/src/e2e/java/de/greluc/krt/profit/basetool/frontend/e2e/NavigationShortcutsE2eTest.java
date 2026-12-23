@@ -43,6 +43,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * the profile menu and the quick access.
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class NavigationShortcutsE2eTest {
 
   /** Provisions (or, in staging mode, targets) the stack for the whole run. */

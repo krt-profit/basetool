@@ -52,6 +52,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
 import org.jetbrains.annotations.Nullable;
@@ -74,6 +75,13 @@ public final class BackendSeeder {
   private static final String BACKEND_BASE_URL = "https://localhost:11261";
   private static final String CLIENT_ID = "basetool-frontend";
   private static final String IRIDIUM_SQUADRON_ID = "00000000-0000-0000-0000-000000000001";
+
+  /**
+   * The endpoints that write org units and their members, on which a member's rights depend. The
+   * caller's own choices below {@code /org-units/me} change no rights.
+   */
+  private static final Pattern ORG_UNIT_WRITES =
+      Pattern.compile("/api/v1/(?:squadrons|special-commands|org-units(?!/me/)).*");
 
   /** The output units of the goods row a seeded refinery order carries unless a test names them. */
   private static final int SEEDED_REFINERY_OUTPUT_UNITS = 100;
@@ -183,6 +191,7 @@ public final class BackendSeeder {
           }
         }
       }
+      E2eSupport.forgetSignIns();
     } catch (IllegalStateException e) {
       throw e;
     } catch (Exception e) {
@@ -264,7 +273,7 @@ public final class BackendSeeder {
               .header("Content-Type", "application/json")
               .POST(HttpRequest.BodyPublishers.ofString(body))
               .build();
-      HttpResponse<String> response = http.send(request, BodyHandlers.ofString());
+      HttpResponse<String> response = send(request);
       if (response.statusCode() < 200 || response.statusCode() >= 300) {
         throw new IllegalStateException(
             "Material create failed: HTTP " + response.statusCode() + " " + response.body());
@@ -296,7 +305,7 @@ public final class BackendSeeder {
               .header("Content-Type", "application/json")
               .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
               .build();
-      HttpResponse<String> response = http.send(request, BodyHandlers.ofString());
+      HttpResponse<String> response = send(request);
       if (response.statusCode() < 200 || response.statusCode() >= 300) {
         throw new IllegalStateException(
             "POST " + path + " failed: HTTP " + response.statusCode() + " " + response.body());
@@ -388,7 +397,7 @@ public final class BackendSeeder {
               .header("Authorization", "Bearer " + token)
               .GET()
               .build();
-      HttpResponse<String> response = http.send(request, BodyHandlers.ofString());
+      HttpResponse<String> response = send(request);
       if (response.statusCode() != 200) {
         throw new IllegalStateException("Locations lookup failed: HTTP " + response.statusCode());
       }
@@ -425,7 +434,7 @@ public final class BackendSeeder {
               .header("Authorization", "Bearer " + token)
               .GET()
               .build();
-      HttpResponse<String> response = http.send(request, BodyHandlers.ofString());
+      HttpResponse<String> response = send(request);
       if (response.statusCode() != 200) {
         throw new IllegalStateException("Ship-types lookup failed: HTTP " + response.statusCode());
       }
@@ -521,7 +530,7 @@ public final class BackendSeeder {
               .header("Authorization", "Bearer " + token)
               .GET()
               .build();
-      HttpResponse<String> response = http.send(request, BodyHandlers.ofString());
+      HttpResponse<String> response = send(request);
       if (response.statusCode() != 200) {
         throw new IllegalStateException("Materials lookup failed: HTTP " + response.statusCode());
       }
@@ -891,7 +900,7 @@ public final class BackendSeeder {
               .header("Authorization", "Bearer " + token)
               .DELETE()
               .build();
-      int status = http.send(request, BodyHandlers.ofString()).statusCode();
+      int status = send(request).statusCode();
       if (status < 200 || status >= 300) {
         throw new IllegalStateException("Refinery cancel failed: HTTP " + status);
       }
@@ -921,7 +930,7 @@ public final class BackendSeeder {
               .header("Authorization", "Bearer " + token)
               .GET()
               .build();
-      return http.send(request, BodyHandlers.ofString()).statusCode();
+      return send(request).statusCode();
     } catch (Exception e) {
       throw new IllegalStateException("BackendSeeder.attemptGetStatus(" + path + ") failed", e);
     }
@@ -948,7 +957,7 @@ public final class BackendSeeder {
               .header("Content-Type", "application/json")
               .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
               .build();
-      HttpResponse<String> response = http.send(request, BodyHandlers.ofString());
+      HttpResponse<String> response = send(request);
       if (response.statusCode() < 200 || response.statusCode() >= 300) {
         throw new IllegalStateException(
             "POST " + path + " failed: HTTP " + response.statusCode() + " " + response.body());
@@ -2047,7 +2056,7 @@ public final class BackendSeeder {
               .header("Content-Type", "application/json")
               .POST(HttpRequest.BodyPublishers.ofString(body))
               .build();
-      return http.send(request, BodyHandlers.ofString()).statusCode();
+      return send(request).statusCode();
     } catch (Exception e) {
       throw new IllegalStateException("BackendSeeder.attemptCreateJobOrderStatus failed", e);
     }
@@ -2071,7 +2080,7 @@ public final class BackendSeeder {
               .header("Authorization", "Bearer " + token)
               .GET()
               .build();
-      HttpResponse<String> response = http.send(request, BodyHandlers.ofString());
+      HttpResponse<String> response = send(request);
       if (response.statusCode() < 200 || response.statusCode() >= 300) {
         throw new IllegalStateException(
             "GET " + path + " failed: HTTP " + response.statusCode() + " " + response.body());
@@ -2138,7 +2147,7 @@ public final class BackendSeeder {
               .header("Content-Type", "application/json")
               .POST(HttpRequest.BodyPublishers.ofString(extractJson))
               .build();
-      HttpResponse<String> response = http.send(request, BodyHandlers.ofString());
+      HttpResponse<String> response = send(request);
       if (response.statusCode() < 200 || response.statusCode() >= 300) {
         throw new IllegalStateException(
             "import-extract failed: HTTP " + response.statusCode() + " " + response.body());
@@ -2605,7 +2614,7 @@ public final class BackendSeeder {
               .header("Authorization", "Bearer " + token)
               .POST(HttpRequest.BodyPublishers.noBody())
               .build();
-      int status = http.send(request, BodyHandlers.ofString()).statusCode();
+      int status = send(request).statusCode();
       if (status != 409 && (status < 200 || status >= 300)) {
         throw new IllegalStateException("SK member add failed: HTTP " + status);
       }
@@ -2640,7 +2649,7 @@ public final class BackendSeeder {
               .header("Authorization", "Bearer " + token)
               .DELETE()
               .build();
-      int status = http.send(request, BodyHandlers.ofString()).statusCode();
+      int status = send(request).statusCode();
       if (status < 200 || status >= 300) {
         throw new IllegalStateException("SK member remove failed: HTTP " + status);
       }
@@ -2735,7 +2744,7 @@ public final class BackendSeeder {
               .header("Content-Type", "application/json")
               .POST(HttpRequest.BodyPublishers.ofString(body))
               .build();
-      return http.send(request, BodyHandlers.ofString()).statusCode();
+      return send(request).statusCode();
     } catch (Exception e) {
       throw new IllegalStateException("BackendSeeder.attemptCreateInventoryStatus failed", e);
     }
@@ -2764,7 +2773,7 @@ public final class BackendSeeder {
               .header("Content-Type", "application/json")
               .POST(HttpRequest.BodyPublishers.ofString(body))
               .build();
-      return http.send(request, BodyHandlers.ofString()).statusCode();
+      return send(request).statusCode();
     } catch (Exception e) {
       throw new IllegalStateException("BackendSeeder.attemptBookOutStatus failed", e);
     }
@@ -2793,7 +2802,7 @@ public final class BackendSeeder {
               .header("X-Active-Org-Unit-Id", activeOrgUnitId)
               .GET()
               .build();
-      HttpResponse<String> response = http.send(request, BodyHandlers.ofString());
+      HttpResponse<String> response = send(request);
       if (response.statusCode() < 200 || response.statusCode() >= 300) {
         throw new IllegalStateException(
             "GET "
@@ -2997,6 +3006,25 @@ public final class BackendSeeder {
   }
 
   /**
+   * Sends a request and drops the remembered browser sign-ins after a write to an org unit: the
+   * backend keeps a member's rights per Keycloak session (REQ-SEC-056), so only a new one shows the
+   * change at once.
+   *
+   * @param request the request to send
+   * @return the response with its body as text
+   * @throws IOException on transport failure
+   * @throws InterruptedException if the calling thread is interrupted
+   */
+  private HttpResponse<String> send(HttpRequest request) throws IOException, InterruptedException {
+    HttpResponse<String> response = http.send(request, BodyHandlers.ofString());
+    if (!"GET".equals(request.method())
+        && ORG_UNIT_WRITES.matcher(request.uri().getPath()).matches()) {
+      E2eSupport.forgetSignIns();
+    }
+    return response;
+  }
+
+  /**
    * Issues an authenticated {@code PATCH} and returns the HTTP status, so callers can react to a
    * 409.
    *
@@ -3013,7 +3041,7 @@ public final class BackendSeeder {
             .header("Content-Type", "application/json")
             .method("PATCH", HttpRequest.BodyPublishers.ofString(jsonBody))
             .build();
-    java.net.http.HttpResponse<String> response = http.send(request, BodyHandlers.ofString());
+    HttpResponse<String> response = send(request);
     lastResponseBody = response.body();
     return response.statusCode();
   }
@@ -3052,7 +3080,7 @@ public final class BackendSeeder {
             .header("Content-Type", "application/json")
             .PUT(HttpRequest.BodyPublishers.ofString(jsonBody))
             .build();
-    return http.send(request, BodyHandlers.ofString()).statusCode();
+    return send(request).statusCode();
   }
 
   /**
@@ -3073,7 +3101,7 @@ public final class BackendSeeder {
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
             .build();
-    return http.send(request, BodyHandlers.ofString()).statusCode();
+    return send(request).statusCode();
   }
 
   /**
@@ -3102,7 +3130,7 @@ public final class BackendSeeder {
             .header("Content-Type", "application/x-www-form-urlencoded")
             .POST(HttpRequest.BodyPublishers.ofString(form))
             .build();
-    HttpResponse<String> response = http.send(request, BodyHandlers.ofString());
+    HttpResponse<String> response = send(request);
     if (response.statusCode() != 200) {
       throw new IllegalStateException(
           "Keycloak password grant failed: HTTP " + response.statusCode() + " " + response.body());
@@ -3132,7 +3160,7 @@ public final class BackendSeeder {
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.noBody())
             .build();
-    int status = http.send(request, BodyHandlers.ofString()).statusCode();
+    int status = send(request).statusCode();
     if (status < 200 || status >= 300) {
       termsAcceptedUsers.remove(username);
       System.out.printf("[E2E][seeder] terms acceptance returned HTTP %d%n", status);
@@ -3153,7 +3181,7 @@ public final class BackendSeeder {
             .header("Authorization", "Bearer " + token)
             .GET()
             .build();
-    HttpResponse<String> response = http.send(request, BodyHandlers.ofString());
+    HttpResponse<String> response = send(request);
     if (response.statusCode() != 200) {
       throw new IllegalStateException(
           "GET " + path + " failed: HTTP " + response.statusCode() + " " + response.body());
@@ -3181,7 +3209,7 @@ public final class BackendSeeder {
             .header("Content-Type", "application/json")
             .method("PATCH", HttpRequest.BodyPublishers.ofString(body))
             .build();
-    return http.send(request, BodyHandlers.ofString()).statusCode();
+    return send(request).statusCode();
   }
 
   /**

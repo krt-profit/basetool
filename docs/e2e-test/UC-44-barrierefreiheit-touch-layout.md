@@ -29,7 +29,7 @@ Jede Seite der Pfadkataloge wird geladen und vermessen bzw. gescannt.
 
 ### Layout je Geräteklasse (`TouchClassLayoutE2eTest`)
 
-3. Für jede Geräteklasse einen eigenen Browser-Kontext öffnen: 375×812 (Smartphone), 810×1080 und 1024×768 (Tablet hoch und quer), 1280×800 (Desktop), 1600×900 (Ultra-wide). In CI misst jeder Runner genau eine Klasse (`-Pe2e.device`, Matrix in `e2e.yml`).
+3. Für jede Geräteklasse einen eigenen Browser-Kontext öffnen: 375×812 (Smartphone), 810×1080 und 1024×768 (Tablet hoch und quer), 1180×820 (großes Tablet quer), 1280×800 (Desktop), 1600×900 (Ultra-wide). Auf einem Pull Request messen Firefox und WebKit nur 375×812 und 1600×900 (`-Pe2e.layoutDevices` in `e2e.yml`), Chromium und der Nachtlauf alle.
 4. Jede Seite aus `FrontendPageRoutes#PAGES` laden und vermessen, dazu jedes Modal der Seite öffnen; alle Befunde sammeln und erst am Ende scheitern.
 
 ### Filter als Bottom-Sheet (`FilterPopoverBottomSheetE2eTest`)
@@ -43,7 +43,7 @@ Jede Seite der Pfadkataloge wird geladen und vermessen bzw. gescannt.
 ### Dialog-Vertrag (`DialogA11yE2eTest`, REQ-UI-013, ADR-0177)
 
 7. Den Dialog „Schiff hinzufügen" im Hangar über seinen echten Knopf öffnen, mit Escape schließen und erneut öffnen.
-8. Jede Seitenroute und jede geseedete Detailseite besuchen und jeden gerenderten Dialog öffnen und schließen; dabei jede Trusted-Types-Verletzung der Report-only-Policy mitschneiden (ADR-0239).
+8. Jede Seitenroute und jede geseedete Detailseite besuchen und jeden gerenderten Dialog öffnen und schließen, die Dialoge der Seitenhülle (Schnellsuche, Tastenkürzel, Einheitenwechsel, ungespeicherte Änderungen) nur einmal je Lauf; dabei jede Trusted-Types-Verletzung der Report-only-Policy mitschneiden (ADR-0239).
 
 ### Trefferfläche der Zeilenlinks (`RowLinkHitAreaE2eTest`, REQ-UI-027)
 

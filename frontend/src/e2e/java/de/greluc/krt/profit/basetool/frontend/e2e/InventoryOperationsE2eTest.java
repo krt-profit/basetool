@@ -54,6 +54,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * dropdowns are handled by selecting whatever they offer.
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class InventoryOperationsE2eTest {
 
   /** Provisions (or, in staging mode, targets) the stack for the whole run. */

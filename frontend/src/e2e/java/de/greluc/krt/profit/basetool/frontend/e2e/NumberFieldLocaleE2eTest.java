@@ -40,6 +40,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * Nothing is submitted.
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class NumberFieldLocaleE2eTest {
 
   /** Provisions (or, in staging mode, targets) the shared stack for the whole run. */

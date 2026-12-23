@@ -40,6 +40,7 @@ import org.junit.jupiter.params.provider.CsvSource;
  * clear of the pinned head and the sticky save bar (REQ-MISSION-038).
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class MissionPinnedAreasScrollE2eTest {
 
   /** Provisions the shared stack for the whole run. */

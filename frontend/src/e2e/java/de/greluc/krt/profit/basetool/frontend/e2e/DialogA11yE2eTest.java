@@ -29,6 +29,8 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.PlaywrightException;
+import com.microsoft.playwright.Request;
+import com.microsoft.playwright.TimeoutError;
 import de.greluc.krt.profit.basetool.testsupport.web.FrontendPageRoutes;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -44,6 +46,8 @@ import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -88,6 +92,16 @@ class DialogA11yE2eTest {
    * wrapper's, which {@code SingleModalShapeTest} asserts statically.
    */
   private static final Map<String, String> UNREACHED = Map.of();
+
+  /**
+   * The dialogs the page shell renders on every page. They are checked on the first page only;
+   * every other dialog is checked on each page that renders it.
+   */
+  private static final Set<String> SHELL_DIALOGS =
+      Set.of("nav-palette", "nav-shortcuts", "org-unit-changed-modal", "unsaved-changes-modal");
+
+  /** How long a dialog may take to close, or a close handler to leave the page. */
+  private static final double CLOSE_TIMEOUT_MILLIS = 5_000;
 
   /** The binding the violation collector reports through. */
   private static final String TRUSTED_TYPES_BINDING = "__krtTrustedTypesViolation";
@@ -212,6 +226,7 @@ class DialogA11yE2eTest {
    * button, and opens it again.
    */
   @Test
+  @Tag("browser-sensitive")
   void aDialogIsModalClosesOnEscapeReturnsFocusAndReopens() {
     String baseUrl = STACK.baseUrl();
     Path storageState = E2eSupport.authenticatedStorageState(browser, baseUrl, USERNAME, PASSWORD);
@@ -315,6 +330,9 @@ class DialogA11yE2eTest {
             paths.add(detail);
           }
           for (String id : dialogIds(page)) {
+            if (SHELL_DIALOGS.contains(id) && exercised.contains(id)) {
+              continue;
+            }
             checkDialog(page, baseUrl, path, id, findings);
             exercised.add(id);
           }
@@ -426,8 +444,7 @@ class DialogA11yE2eTest {
     if (!problems.isEmpty()) {
       findings.add(where + problems);
     }
-    page.keyboard().press("Escape");
-    if (!closedOrLeft(page, id)) {
+    if (!closedOrLeft(page, id, () -> page.keyboard().press("Escape"))) {
       findings.add(where + "Escape did not close it");
       forceClose(page, id);
     }
@@ -437,9 +454,9 @@ class DialogA11yE2eTest {
             + " window.krtModal.open(document.getElementById(id)); }",
         id);
     try {
-      page.locator("#" + id + " > .krt-modal > .krt-modal-head > .krt-modal-close")
-          .click(new Locator.ClickOptions().setTimeout(5_000));
-      if (!closedOrLeft(page, id)) {
+      Locator close = page.locator("#" + id + " > .krt-modal > .krt-modal-head > .krt-modal-close");
+      if (!closedOrLeft(
+          page, id, () -> close.click(new Locator.ClickOptions().setTimeout(5_000)))) {
         findings.add(where + "its ✕ did not close it");
         forceClose(page, id);
       }
@@ -451,18 +468,75 @@ class DialogA11yE2eTest {
   }
 
   /**
-   * Whether the dialog closed — or the page navigated away, which some close handlers do on purpose
-   * (a server-driven dialog that drops its query parameter) and which also ends it.
+   * Runs a close action and reports whether the dialog closed — or the page navigated away, which
+   * some close handlers do on purpose (a server-driven dialog that drops its query parameter) and
+   * which also ends it. A navigation the handler started has completed on return.
+   *
+   * @param page the page showing the dialog
+   * @param id the dialog's id
+   * @param close the action that closes it
+   * @return whether the dialog is gone within {@link #CLOSE_TIMEOUT_MILLIS}
    */
-  private static boolean closedOrLeft(Page page, String id) {
-    page.waitForTimeout(150);
-    Object state =
-        page.evaluate(
-            "(id) => { if (!window.__krtDialogProbe) return true;"
-                + " const d = document.getElementById(id);"
-                + " return !d || (!d.open && getComputedStyle(d).display === 'none'); }",
-            id);
-    return Boolean.TRUE.equals(state);
+  private static boolean closedOrLeft(Page page, String id, Runnable close) {
+    AtomicBoolean leaving = new AtomicBoolean();
+    Consumer<Request> onRequest =
+        request -> {
+          if (request.isNavigationRequest() && request.frame().equals(page.mainFrame())) {
+            leaving.set(true);
+          }
+        };
+    page.onRequest(onRequest);
+    try {
+      close.run();
+      if (!closes(page, id)) {
+        return false;
+      }
+      settleUnlessLeaving(page, leaving);
+      if (leaving.get()) {
+        page.waitForFunction(
+            "() => !window.__krtDialogProbe && document.readyState === 'complete'");
+      }
+      return true;
+    } finally {
+      page.offRequest(onRequest);
+    }
+  }
+
+  /**
+   * Waits until the dialog is closed or its document is gone.
+   *
+   * @param page the page showing the dialog
+   * @param id the dialog's id
+   * @return whether that happened within {@link #CLOSE_TIMEOUT_MILLIS}
+   */
+  private static boolean closes(Page page, String id) {
+    try {
+      page.waitForFunction(
+          "(id) => { if (!window.__krtDialogProbe) return true;"
+              + " const d = document.getElementById(id);"
+              + " return !d || (!d.open && getComputedStyle(d).display === 'none'); }",
+          id,
+          new Page.WaitForFunctionOptions().setTimeout(CLOSE_TIMEOUT_MILLIS));
+      return true;
+    } catch (TimeoutError _) {
+      return false;
+    }
+  }
+
+  /**
+   * Gives the close handlers time to act, unless one of them navigates and so ends the round trip.
+   *
+   * @param page the page whose dialog closed
+   * @param leaving set once the main frame requested a navigation
+   */
+  private static void settleUnlessLeaving(Page page, AtomicBoolean leaving) {
+    try {
+      E2eSupport.settle(page);
+    } catch (PlaywrightException interrupted) {
+      if (!leaving.get()) {
+        throw interrupted;
+      }
+    }
   }
 
   /** Closes a dialog that failed to close itself, so the next check starts from a clean page. */
