@@ -618,6 +618,9 @@ public class ExchangeShipWriteService
         yield detached;
       }
       case Remove remove -> {
+        Map<String, Object> before =
+            ExchangeShipJournal.deletedState(
+                remove.before(), shipCommands.captureLoadouts(caller.member(), remove.shipId()));
         int detached = shipCommands.deleteShip(caller.member(), remove.shipId());
         journalService.record(
             caller,
@@ -625,7 +628,7 @@ public class ExchangeShipWriteService
             ExchangeJournalAction.SHIP_REMOVE,
             remove.shipId().toString(),
             true,
-            remove.before().toJournal(),
+            before,
             null);
         yield detached;
       }

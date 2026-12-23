@@ -61,6 +61,22 @@ public record SlotEntryRequest(
   static final int MAX_QUALITIES = RecipeQualityRequest.MAX_ENTRIES;
 
   /**
+   * Returns the request that asks for an entry as it is.
+   *
+   * @param entry the entry
+   * @return the request whose {@link #entry()} equals it
+   */
+  static @NotNull SlotEntryRequest of(@NotNull SlotEntry entry) {
+    SlotEntryDto stored = SlotEntryDto.of(entry);
+    return new SlotEntryRequest(
+        stored.slot(),
+        stored.itemId(),
+        stored.acquisition(),
+        stored.blueprintGuid(),
+        stored.qualities());
+  }
+
+  /**
    * Returns the entry asked for.
    *
    * @return the entry

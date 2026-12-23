@@ -34,6 +34,8 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipKind;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoadoutCount;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoadoutObserver;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipReadinessDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
@@ -89,6 +91,7 @@ public class HangarService {
   private final LocationRepository locationRepository;
   private final HangarShipRemoval shipRemoval;
   private final ShipLeavesMissionsObserver shipLeavesMissionsObserver;
+  private final ShipLoadoutObserver shipLoadoutObserver;
   private final OrgUnitStampingService orgUnitStampingService;
   private final AuditRecorder auditRecorder;
   private final HangarUnitLiveSync unitLiveSync;
@@ -399,7 +402,8 @@ public class HangarService {
       changed.add("fitted");
     }
     UUID oldShipTypeId = ship.getShipType() == null ? null : ship.getShipType().getId();
-    if (!Objects.equals(oldShipTypeId, dto.shipTypeId())) {
+    final boolean retyped = !Objects.equals(oldShipTypeId, dto.shipTypeId());
+    if (retyped) {
       changed.add("shipType");
     }
     UUID oldLocationId = ship.getLocation() == null ? null : ship.getLocation().getId();
@@ -423,14 +427,19 @@ public class HangarService {
       ship.setLocation(null);
     }
 
-    Ship saved = leavesMissions ? shipRepository.saveAndFlush(ship) : shipRepository.save(ship);
+    Ship saved = retyped ? shipRepository.saveAndFlush(ship) : shipRepository.save(ship);
+    ShipLoadoutCount loadouts =
+        retyped ? shipLoadoutObserver.typeChanged(shipId) : ShipLoadoutCount.NONE;
     if (!changed.isEmpty()) {
       auditRecorder.record(
           HangarAuditEventType.HANGAR_SHIP_UPDATED,
           saved.getId(),
           saved.getShipType().getName(),
           userId,
-          LoanerAuditMarks.ofShip(saved, AuditDetails.of("changed", String.join(",", changed))));
+          LoadoutAuditMarks.of(
+              loadouts,
+              LoanerAuditMarks.ofShip(
+                  saved, AuditDetails.of("changed", String.join(",", changed)))));
       unitLiveSync.shipsChanged(Arrays.asList(saved.getOwningOrgUnit()));
     }
     int detached =
@@ -512,14 +521,15 @@ public class HangarService {
   private int removeShip(@NotNull UUID userId, @NotNull Ship ship) {
     UUID shipId = ship.getId();
     relocationGuard.requireWritable(List.of(shipId));
-    int detached = shipRemoval.remove(List.of(ship), ShipLeaveCause.DELETED);
+    RemovedShips removed = shipRemoval.remove(List.of(ship), ShipLeaveCause.DELETED);
     auditRecorder.record(
         HangarAuditEventType.HANGAR_SHIP_DELETED,
         shipId,
         ship.getShipType().getName(),
         userId,
-        AuditDetails.of("detachedUnits", detached));
-    return detached;
+        LoadoutAuditMarks.of(
+            removed.loadouts(), AuditDetails.of("detachedUnits", removed.detachedUnits())));
+    return removed.detachedUnits();
   }
 
   /**
@@ -540,13 +550,16 @@ public class HangarService {
       log.debug("deleteAllShipsForUser: no ships found for user {}", userId);
     } else {
       log.info("deleteAllShipsForUser: unlinking {} ships for user {}", ships.size(), userId);
-      int detached = shipRemoval.remove(ships, ShipLeaveCause.DELETED);
+      RemovedShips removed = shipRemoval.remove(ships, ShipLeaveCause.DELETED);
       auditRecorder.record(
           HangarAuditEventType.HANGAR_EMPTIED,
           null,
           null,
           userId,
-          AuditDetails.of("ships", ships.size()).with("detachedUnits", detached));
+          LoadoutAuditMarks.of(
+              removed.loadouts(),
+              AuditDetails.of("ships", ships.size())
+                  .with("detachedUnits", removed.detachedUnits())));
       log.info("deleteAllShipsForUser: deleted {} ships for user {}", ships.size(), userId);
     }
     memberLoaners.settle(userId, LoanerTrigger.SHIP_WRITE);

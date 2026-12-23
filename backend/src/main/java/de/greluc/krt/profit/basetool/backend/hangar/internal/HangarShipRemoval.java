@@ -23,6 +23,8 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.AccountMerge;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoadoutCount;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoadoutObserver;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -36,14 +38,15 @@ import org.springframework.stereotype.Component;
  * The ordinary deletion path of ships: each ship first leaves its missions through {@link
  * ShipLeavesMissionsObserver} with its cause, {@link ShipLeaveCause#DELETED} for a deleted ship and
  * {@link ShipLeaveCause#LOANER_ENDED} for a loaner the member no longer holds, so a mission unit is
- * released with its notice, then the ships go and the unit hangar overviews refresh after the
- * commit. The caller records its own audit event.
+ * released with its notice, then the ships go with their loadouts and the unit hangar overviews
+ * refresh after the commit. The caller records its own audit event.
  */
 @Component
 @RequiredArgsConstructor
 class HangarShipRemoval {
 
   private final ShipLeavesMissionsObserver shipLeavesMissionsObserver;
+  private final ShipLoadoutObserver shipLoadoutObserver;
   private final EntityManager entityManager;
   private final ShipRepository shipRepository;
   private final HangarUnitLiveSync unitLiveSync;
@@ -53,9 +56,10 @@ class HangarShipRemoval {
    *
    * @param ships the managed ships to delete
    * @param cause why they leave their mission units, a cause that leaves every unit
-   * @return how many mission units the ships were detached from
+   * @return what the ships took along
    */
-  int remove(@NotNull List<Ship> ships, @NotNull ShipLeaveCause cause) {
+  @NotNull
+  RemovedShips remove(@NotNull List<Ship> ships, @NotNull ShipLeaveCause cause) {
     return remove(ships, shipId -> shipLeavesMissionsObserver.shipLeaves(shipId, cause));
   }
 
@@ -67,9 +71,10 @@ class HangarShipRemoval {
    * @param ships the managed ships to delete
    * @param cause why they leave their mission units, a cause that leaves every unit
    * @param merge the account merge they leave in
-   * @return how many mission units the ships were detached from
+   * @return what the ships took along
    */
-  int remove(
+  @NotNull
+  RemovedShips remove(
       @NotNull List<Ship> ships, @NotNull ShipLeaveCause cause, @NotNull AccountMerge merge) {
     return remove(ships, shipId -> shipLeavesMissionsObserver.shipLeaves(shipId, cause, merge));
   }
@@ -79,9 +84,12 @@ class HangarShipRemoval {
    *
    * @param ships the managed ships to delete
    * @param leave releases one ship's mission units and returns how many it released
-   * @return how many mission units the ships were detached from
+   * @return what the ships took along
    */
-  private int remove(@NotNull List<Ship> ships, @NotNull ToIntFunction<UUID> leave) {
+  @NotNull
+  private RemovedShips remove(@NotNull List<Ship> ships, @NotNull ToIntFunction<UUID> leave) {
+    final ShipLoadoutCount loadouts =
+        shipLoadoutObserver.shipsLeave(ships.stream().map(Ship::getId).toList());
     int detached = 0;
     for (Ship ship : ships) {
       detached += leave.applyAsInt(ship.getId());
@@ -89,6 +97,6 @@ class HangarShipRemoval {
     entityManager.flush();
     shipRepository.deleteAll(ships);
     unitLiveSync.shipsChanged(ships.stream().map(Ship::getOwningOrgUnit).toList());
-    return detached;
+    return new RemovedShips(detached, loadouts);
   }
 }

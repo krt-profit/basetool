@@ -141,6 +141,7 @@ public final class ApiDomains {
           Map.entry("KommandoGroupController", "orgunit"),
           Map.entry("LeitungController", "leadership"),
           Map.entry("LoadoutController", "loadout"),
+          Map.entry("LoadoutMarksController", "loadout"),
           Map.entry("LoadoutNoteController", "loadout"),
           Map.entry("LoadoutSlotController", "loadout"),
           Map.entry("LocationController", "catalogue"),

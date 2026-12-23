@@ -351,6 +351,7 @@ DELETE /api/v1/job-types/{id} | JobTypeController#deleteJobType | pre=hasRole('A
 PUT /api/v1/job-types/{id} | JobTypeController#updateJobType | pre=hasRole('ADMIN') | url=anyRequest -> authenticated
 POST /api/v1/job-types/{id}/activate | JobTypeController#activateJobType | pre=hasRole('ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/leadership | LeitungController#view | pre=isAuthenticated() | url=anyRequest -> authenticated
+GET /api/v1/loadouts/marks | LoadoutMarksController#readLoadoutMarks | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/loadouts/ships/{shipId} | LoadoutController#listShipLoadouts | pre=isAuthenticated() | url=anyRequest -> authenticated
 POST /api/v1/loadouts/ships/{shipId} | LoadoutController#createLoadout | pre=isAuthenticated() | url=anyRequest -> authenticated
 PUT /api/v1/loadouts/ships/{shipId}/active | LoadoutController#changeActiveLoadout | pre=isAuthenticated() | url=anyRequest -> authenticated

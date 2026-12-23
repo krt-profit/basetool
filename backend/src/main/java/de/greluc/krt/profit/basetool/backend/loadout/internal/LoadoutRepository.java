@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -36,6 +37,46 @@ import org.springframework.stereotype.Repository;
 /** Spring Data repository for the loadouts of hangar ships (REQ-LOADOUT-001). */
 @Repository
 public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
+
+  /** One mark per ship aliased {@code s} that has a loadout. */
+  String MARKS =
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.loadout.internal.ShipLoadoutMark(
+        s.id, COUNT(l), a.loadoutId, MAX(CASE WHEN l.id = a.loadoutId THEN l.name END))
+      FROM Ship s JOIN Loadout l ON l.shipId = s.id LEFT JOIN ActiveLoadout a ON a.id = s.id
+      WHERE s.id IN :shipIds
+      """;
+
+  /** Groups {@link #MARKS} by ship. */
+  String BY_SHIP = " GROUP BY s.id, a.loadoutId ORDER BY s.id";
+
+  /**
+   * Reads the marks of some ships.
+   *
+   * @param shipIds the ships
+   * @return the marks of those that have a loadout
+   */
+  @Query(MARKS + BY_SHIP)
+  List<ShipLoadoutMark> findMarksOf(@Param("shipIds") Collection<UUID> shipIds);
+
+  /**
+   * Reads the marks of some ships of a member.
+   *
+   * @param ownerId the member's {@code app_user.id}
+   * @param shipIds the ships
+   * @return the marks of those the member holds that have a loadout
+   */
+  @Query(MARKS + " AND s.owner.id = :ownerId" + BY_SHIP)
+  List<ShipLoadoutMark> findMarksHeldBy(
+      @Param("ownerId") UUID ownerId, @Param("shipIds") Collection<UUID> shipIds);
+
+  /**
+   * Counts the loadouts of some ships.
+   *
+   * @param shipIds the ships
+   * @return the number of loadouts
+   */
+  long countByShipIdIn(Collection<UUID> shipIds);
 
   /**
    * Lists a ship's loadouts.

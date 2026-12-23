@@ -96,7 +96,7 @@ public class HangarPatchWipeService implements ShipPatchWipe {
       }
       owners.add(owner);
     }
-    int detached = shipRemoval.remove(ships, ShipLeaveCause.DELETED);
+    RemovedShips removed = shipRemoval.remove(ships, ShipLeaveCause.DELETED);
     if (!owners.isEmpty()) {
       loanerHoldings.reconcile(owners, LoanerTrigger.PATCH_CHANGE);
     }
@@ -105,10 +105,12 @@ public class HangarPatchWipeService implements ShipPatchWipe {
         patchChangeId,
         patchLabel,
         null,
-        AuditDetails.of("ships", ships.size())
-            .with("owners", owners.size())
-            .with("detachedUnits", detached)
-            .with("patchChange", patchChangeId));
+        LoadoutAuditMarks.of(
+            removed.loadouts(),
+            AuditDetails.of("ships", ships.size())
+                .with("owners", owners.size())
+                .with("detachedUnits", removed.detachedUnits())
+                .with("patchChange", patchChangeId)));
     owners.forEach(ownLiveSync::shipsChanged);
     return new ShipWipeCount(ships.size(), owners.size());
   }

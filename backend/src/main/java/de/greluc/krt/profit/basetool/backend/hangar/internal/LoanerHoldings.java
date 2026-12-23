@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrants;
 import de.greluc.krt.profit.basetool.backend.hangar.api.AccountMerge;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoadoutCount;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerPlan.EndedLoaner;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerPlan.NewLoaner;
@@ -47,7 +48,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
-import java.util.function.ToIntFunction;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -204,7 +205,7 @@ class LoanerHoldings {
    * @param ships the locked loaner rows
    * @return how many mission units they were detached from
    */
-  private int end(@NotNull List<Ship> ships) {
+  private @NotNull RemovedShips end(@NotNull List<Ship> ships) {
     return shipRemoval.remove(ships, ShipLeaveCause.LOANER_ENDED);
   }
 
@@ -223,7 +224,7 @@ class LoanerHoldings {
   private LoanerReconcile apply(
       @NotNull LoanerPlan plan,
       @NotNull LoanerTrigger trigger,
-      @NotNull ToIntFunction<List<Ship>> removal) {
+      @NotNull Function<List<Ship>, RemovedShips> removal) {
     Set<UUID> regranted = new TreeSet<>();
     for (RegrantedLoaner loaner : plan.regranted()) {
       rows.rewriteGrantingTypes(loaner.shipId(), UuidArrayLiteral.of(loaner.grantingTypes()));
@@ -234,8 +235,8 @@ class LoanerHoldings {
       return LoanerReconcile.NONE;
     }
     Map<UUID, Set<UUID>> removedByMember = new HashMap<>();
-    Map<UUID, Integer> detachedByMember = new HashMap<>();
-    remove(plan.removed(), removal, removedByMember, detachedByMember);
+    Map<UUID, RemovedShips> releasedByMember = new HashMap<>();
+    remove(plan.removed(), removal, removedByMember, releasedByMember);
     Map<UUID, Set<UUID>> addedByMember = add(plan.added());
     Map<UUID, MemberChange> changes = new TreeMap<>();
     for (UUID member : plan.members()) {
@@ -244,10 +245,10 @@ class LoanerHoldings {
       if (added.isEmpty() && removed.isEmpty()) {
         continue;
       }
-      MemberChange change =
-          new MemberChange(added, removed, detachedByMember.getOrDefault(member, 0));
+      RemovedShips released = releasedByMember.getOrDefault(member, RemovedShips.NONE);
+      MemberChange change = new MemberChange(added, removed, released.detachedUnits());
       changes.put(member, change);
-      record(member, change, trigger);
+      record(member, change, released.loadouts(), trigger);
     }
     regranted.stream()
         .filter(member -> !changes.containsKey(member))
@@ -270,13 +271,13 @@ class LoanerHoldings {
    * @param removal deletes one member's locked rows and returns how many units they were detached
    *     from
    * @param removedByMember collects the removed loaner types by member
-   * @param detachedByMember collects the released units by member
+   * @param releasedByMember collects by member what the loaners took along
    */
   private void remove(
       @NotNull List<EndedLoaner> ended,
-      @NotNull ToIntFunction<List<Ship>> removal,
+      @NotNull Function<List<Ship>, RemovedShips> removal,
       @NotNull Map<UUID, Set<UUID>> removedByMember,
-      @NotNull Map<UUID, Integer> detachedByMember) {
+      @NotNull Map<UUID, RemovedShips> releasedByMember) {
     if (ended.isEmpty()) {
       return;
     }
@@ -289,7 +290,7 @@ class LoanerHoldings {
       if (ships.isEmpty()) {
         return;
       }
-      detachedByMember.put(member, removal.applyAsInt(ships));
+      releasedByMember.put(member, removal.apply(ships));
       removedByMember.put(
           member,
           ships.stream().map(ship -> ship.getShipType().getId()).collect(Collectors.toSet()));
@@ -362,16 +363,21 @@ class LoanerHoldings {
    * @param trigger what made the member reconcile
    */
   private void record(
-      @NotNull UUID member, @NotNull MemberChange change, @NotNull LoanerTrigger trigger) {
+      @NotNull UUID member,
+      @NotNull MemberChange change,
+      @NotNull ShipLoadoutCount loadouts,
+      @NotNull LoanerTrigger trigger) {
     auditRecorder.record(
         HangarAuditEventType.HANGAR_LOANERS_RECONCILED,
         null,
         null,
         member,
-        AuditDetails.of("trigger", trigger.name())
-            .with("added", ids(change.added()))
-            .with("removed", ids(change.removed()))
-            .with("detachedUnits", change.detachedUnits()));
+        LoadoutAuditMarks.of(
+            loadouts,
+            AuditDetails.of("trigger", trigger.name())
+                .with("added", ids(change.added()))
+                .with("removed", ids(change.removed()))
+                .with("detachedUnits", change.detachedUnits())));
     ownLiveSync.shipsChanged(member);
   }
 

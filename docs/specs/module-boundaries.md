@@ -113,7 +113,8 @@ rather than allowed. For example, a catalogue trigger that changes the status of
 changes in its transaction, and the hangar implements it (`HangarTypeStatusLiveSync`,
 `HangarConceptMarks`), so the edge points from `hangar` (rank 7) to `catalogue` (rank 2), as does
 the exchange's `ExchangeShipTypeStatusFeed` (rank 12); the mission units follow through the
-hangar's own `ShipLeavesMissionsObserver`, which the mission module (rank 9) implements. The
+hangar's own `ShipLeavesMissionsObserver`, which the mission module (rank 9) implements, and
+`ShipLoadoutObserver`, which the loadout module (rank 8) implements. The
 hangar reads the loaner matrix the same way down the ranks: through the narrow
 `catalogue.api.LoanerGrants` (the pairs the given ship types grant under the applied revision)
 and `catalogue.api.PossibleLoanerTypes` (every resolved pair, CCU Game's reading), which
@@ -127,9 +128,10 @@ REQ-HANGAR-037).
 
 The module `loadout` (rank 8, ADR-0490) depends on `hangar`, `blueprint` and `catalogue` and on lower
 ranks. It asks `catalogue.api.LoadoutShipTypes` which ship types carry loadouts and reads and locks a
-member's ship through `hangar.api.ShipRepository`; the hangar names none of its types. The observer
-SPI through which the hangar reports ship changes is specified, not built (REQ-LOADOUT-025,
-REQ-LOADOUT-026).
+member's ship through `hangar.api.ShipRepository`; the hangar names none of its types and reports ship
+changes through `hangar.api.ShipLoadoutObserver`, which `ShipLoadoutEffects` implements
+(REQ-LOADOUT-026). `loadout.api`, through which missions, trade routes and the exchange read loadouts,
+is specified, not built (REQ-LOADOUT-025).
 
 The module `sharing` (rank 4, ADR-0494) owns the share codes, their lookup and its budget; the sharing
 ban is specified, not built. It depends on `identity` and lower ranks and knows a target by kind and id

@@ -272,7 +272,7 @@ and a granted erasure request clears matching names (REQ-SEC-062).
   synced data (resource, key, channel, client, installation) with its tombstones, the member's
   loaners and hide marks included (resource `LOANER`); the write journal
   (client, installation, resource, key, action and the entry before and after — which can carry a
-  blueprint note or a ship name); the entries an admin bulk undo left alone; audit rows in the
+  blueprint note or a ship name, and for a deleted ship its loadouts without their notes); the entries an admin bulk undo left alone; audit rows in the
   Blueprints, Lager, Hangar and „Verbundene Anwendungen" areas naming the client; the notifications
   `EXCHANGE_INSTALLATION_CONNECTED` and `EXCHANGE_BULK_UNDO_APPLIED`; transient entries (idempotency
   results 1 h, a staged mass change 30 min, the Redis revocation and deny-list mirror 90 days); in

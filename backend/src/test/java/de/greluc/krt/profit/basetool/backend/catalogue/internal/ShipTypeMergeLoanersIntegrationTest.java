@@ -143,6 +143,44 @@ class ShipTypeMergeLoanersIntegrationTest {
   }
 
   @Test
+  void aMergedType_leavesTheLoadoutsOfItsShips_andADroppedDuplicateTakesItsOwnAlong() {
+    User ada = seed.user("ada");
+    seed.ship(ada, kraken);
+    seed.ship(ada, hullD);
+    applyMatrix();
+    UUID dropped = loanerId(ada, polaris);
+    UUID ship = seed.ship(seed.user("bob"), polaris).getId();
+    activeLoadout(dropped);
+    UUID kept = activeLoadout(ship);
+
+    mergePolaris();
+    entityManager.flush();
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT loadout_id FROM ship_active_loadout WHERE ship_id = ?", UUID.class, ship))
+        .isEqualTo(kept);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM ship_loadout WHERE ship_id = ?", Integer.class, dropped))
+        .isZero();
+    assertThat(reconciled(ada)).last().asString().endsWith(" loadouts=1 activeMarks=1");
+  }
+
+  private UUID activeLoadout(UUID ship) {
+    UUID loadout = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO ship_loadout (id, ship_id, place, name) VALUES (?, ?, 1, 'Escort')",
+        loadout,
+        ship);
+    jdbc.update(
+        "INSERT INTO ship_active_loadout (ship_id, loadout_id, marked_at) VALUES (?, ?, now())",
+        ship,
+        loadout);
+    return loadout;
+  }
+
+  @Test
   void theMergeTakesTheLoanerGrantsLockExclusivelyBeforeItMovesAShip() {
     seed.ship(seed.user("frank"), polaris);
     assertThat(advisoryLockModes()).as("nothing took it before the merge").isEmpty();

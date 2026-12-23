@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -42,6 +43,26 @@ public interface ActiveLoadoutRepository extends JpaRepository<ActiveLoadout, UU
    * @return the number of ships
    */
   long countByLoadoutIdNotNull();
+
+  /**
+   * Counts the ships among the given ones with an active loadout.
+   *
+   * @param shipIds the ships
+   * @return the number of ships
+   */
+  long countByIdInAndLoadoutIdNotNull(Collection<UUID> shipIds);
+
+  /**
+   * Locks the set marks of some ships, in ascending id order.
+   *
+   * @param shipIds the ships
+   * @return the marks, locked for this transaction
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query(
+      "SELECT a FROM ActiveLoadout a WHERE a.id IN :shipIds AND a.loadoutId IS NOT NULL"
+          + " ORDER BY a.id")
+  List<ActiveLoadout> lockMarkedOf(@Param("shipIds") Collection<UUID> shipIds);
 
   /**
    * Lists the ships whose mark was set before a patch's live time.

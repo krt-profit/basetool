@@ -42,6 +42,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoadoutCount;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoadoutObserver;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipReadinessDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
@@ -79,6 +81,7 @@ class HangarServiceTest {
   @Mock private ShipTypeRepository shipTypeRepository;
   @Mock private LocationRepository locationRepository;
   @Mock private ShipLeavesMissionsObserver shipLeavesMissionsObserver;
+  @Mock private ShipLoadoutObserver shipLoadoutObserver;
   @Mock private EntityManager entityManager;
   @Mock private de.greluc.krt.profit.basetool.backend.identity.api.UserRepository userRepository;
   @Mock private OrgUnitStampingService orgUnitStampingService;
@@ -93,6 +96,8 @@ class HangarServiceTest {
 
   @BeforeEach
   void setUp() {
+    lenient().when(shipLoadoutObserver.shipsLeave(any())).thenReturn(ShipLoadoutCount.NONE);
+    lenient().when(shipLoadoutObserver.typeChanged(any())).thenReturn(ShipLoadoutCount.NONE);
     hangarService =
         new HangarService(
             shipRepository,
@@ -100,8 +105,13 @@ class HangarServiceTest {
             shipTypeRepository,
             locationRepository,
             new HangarShipRemoval(
-                shipLeavesMissionsObserver, entityManager, shipRepository, unitLiveSync),
+                shipLeavesMissionsObserver,
+                shipLoadoutObserver,
+                entityManager,
+                shipRepository,
+                unitLiveSync),
             shipLeavesMissionsObserver,
+            shipLoadoutObserver,
             orgUnitStampingService,
             auditService,
             unitLiveSync,
@@ -252,6 +262,7 @@ class HangarServiceTest {
     ShipType type = new ShipType();
     type.setP4kUuid(UUID.randomUUID());
     type.setId(typeId);
+    ship.setShipType(type);
 
     when(shipRepository.findById(shipId)).thenReturn(Optional.of(ship));
     when(shipTypeRepository.findById(typeId)).thenReturn(Optional.of(type));

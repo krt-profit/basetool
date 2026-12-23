@@ -57,9 +57,6 @@ public class LoadoutService {
 
   static final String LOADOUT_NOT_FOUND = "Loadout not found";
 
-  private static final String ORIGIN = "origin";
-  private static final String ENTRIES = "entries";
-
   private final LoadoutRepository loadouts;
   private final LoadoutShips ships;
   private final ActiveLoadoutService activeLoadouts;
@@ -184,7 +181,7 @@ public class LoadoutService {
         loadoutId,
         ship.getShipType().getName(),
         userId,
-        AuditDetails.of(ENTRIES, entries));
+        AuditDetails.of(LoadoutOrigin.ENTRIES, entries));
   }
 
   /**
@@ -224,8 +221,7 @@ public class LoadoutService {
         saved.getId(),
         ship.getShipType().getName(),
         ship.getOwner().getId(),
-        AuditDetails.of(ORIGIN, source == null ? Origin.CREATED : Origin.COPIED)
-            .with(ENTRIES, entries));
+        (source == null ? LoadoutOrigin.CREATED : LoadoutOrigin.COPIED).details(entries));
     return LoadoutDto.of(saved);
   }
 
@@ -269,15 +265,5 @@ public class LoadoutService {
    */
   private @NotNull Loadout loadout(@NotNull UUID loadoutId) {
     return Entities.require(loadouts.findById(loadoutId), LOADOUT_NOT_FOUND);
-  }
-
-  /** Where a new loadout comes from, as its audit row names it. */
-  private enum Origin {
-
-    /** The member created it empty. */
-    CREATED,
-
-    /** The member copied another loadout of the ship. */
-    COPIED
   }
 }

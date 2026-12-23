@@ -287,7 +287,7 @@ nothing else, and it counts nowhere.
 - [x] A loadout for a concept ship and for a type without a tree is refused.
 - [ ] A dormant loadout refuses every write but its deletion, and no calculation uses it.
 
-**Tests:** `LoadoutServiceTest`
+**Tests:** `LoadoutServiceTest`, `ShipLoadoutEffectsTest`
 
 #### REQ-LOADOUT-015 — Independent parts lock independently
 
@@ -389,12 +389,20 @@ qualities, its note and everything below it to another slot of the same loadout.
 - The confirmation before a member deletes a ship or empties the hangar names the number of loadouts
   that go with it.
 - The undo of a ship deletion by a connected application restores the ship's loadouts and its active
-  mark, but not the notes.
+  mark, but not the notes. The exchange's journal keeps them with the ship's state for its 90 days,
+  without the notes; the mark keeps its time, so a later patch change treats it like any other
+  (REQ-LOADOUT-023). An item the catalogue no longer holds is left out.
 
 **Acceptance**
 
-- [ ] Each row of the table holds, for loadouts, entries and notes.
+- [x] Each row of the table holds, for loadouts, entries and notes.
 - [ ] The confirmation shows the number, and none when there is none.
+
+The number of a ship's loadouts and the number of all loadouts of a member come with the marks of
+REQ-LOADOUT-026; the second box closes with the confirmation that shows them.
+
+**Tests:** `ShipLoadoutEffectsTest`, `ShipTypeMergeLoanersIntegrationTest`, `ExchangeUndoControllerTest`,
+`HangarServiceTest`
 
 #### REQ-LOADOUT-020 — Catalogue merges move entries
 
@@ -492,12 +500,17 @@ type becomes or stops being a concept ship, or a ship is deleted, restored, merg
 `loadout` implements it and applies REQ-LOADOUT-019. „Meine Schiffe" reads the loadout marks of its
 ships in a second request to the module, one request per page.
 
+The SPI is `ShipLoadoutObserver`. A type that stops being a concept ship changes nothing stored: a
+loadout is dormant by its ship's type at the time it is read. Neither does a merge of ship types. The
+second request is `GET /api/v1/loadouts/marks`.
+
 **Acceptance**
 
-- [ ] A ship write whose loadout effect fails is rolled back as a whole.
+- [x] A ship write whose loadout effect fails is rolled back as a whole.
 - [x] No class of `hangar` names a type of `loadout`.
 
-**Tests:** `ModuleBaselineTest`, `ModularityTest`
+**Tests:** `ShipLoadoutRollbackTest`, `LoadoutMarksControllerTest`, `ModuleBaselineTest`,
+`ModularityTest`
 
 #### REQ-LOADOUT-044 — One batched read gives drive and cargo of up to ten ships
 
@@ -866,7 +879,7 @@ A new `AuditDomain` `LOADOUT` („Loadouts"), `ADMIN` only like every area, with
 
 | Event type | When | Details beyond the subject |
 | --- | --- | --- |
-| `LOADOUT_CREATED` | a loadout is created, copied or taken over from a share | which of the three; number of entries |
+| `LOADOUT_CREATED` | a loadout is created, copied, taken over from a share or restored by an undo | which of the four; number of entries |
 | `LOADOUT_DELETED` | the owner or an admin deletes it | number of entries |
 | `LOADOUT_LABEL_CHANGED` | name or Erkul link changed | which of the two, never the value |
 | `LOADOUT_EQUIPMENT_CHANGED` | a save changed slots, paint or weapon assignment, or an entry was moved, one row each | slots set, emptied and reset; whether paint or assignment changed; the version written |
@@ -888,14 +901,14 @@ A new `AuditDomain` `LOADOUT` („Loadouts"), `ADMIN` only like every area, with
 - **In other areas:** the owner's choice for a mission is `MISSION_UNIT_LOADOUT_CHOSEN` in `MISSION`. A
   route share ended by a ban is `SHARED_ROUTE_REVOKED` in `TRADE_ROUTE` with the ban as cause. Where a
   ship or loaner changes, is deleted or ends, the hangar's event gains the numbers of loadouts, active
-  marks and shares concerned.
+  marks and shares concerned (`loadouts`, `activeMarks`), when it concerns a loadout.
 - The area is exempt from `AuditDomainSilenceAnomaly`.
 
 **Acceptance**
 
 - [ ] Each write of the table records exactly one event of its type, in the transaction of the write.
 - [ ] A test with a name, a link, a code, a part and a note in the request finds none of them in a row.
-- [ ] Deleting a ship with loadouts records the hangar's event with the numbers and no event per loadout.
+- [x] Deleting a ship with loadouts records the hangar's event with the numbers and no event per loadout.
 
 #### REQ-LOADOUT-046 — Notes, reports and reads leave no audit row
 
