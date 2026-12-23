@@ -361,6 +361,7 @@
       "shell/sc-links.js"
     ],
     "starmap": [
+      "starmap/starmap-area.js",
       "starmap/starmap-choices.js",
       "starmap/starmap-crowding.js",
       "starmap/starmap-crumbs.js",

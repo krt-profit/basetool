@@ -503,6 +503,15 @@ resolvers and the redirects of the former URLs; the `dashboard` domain holds the
 the board reader and one fragment endpoint per widget, declared with `kernel.web`'s
 `@FragmentController` (REQ-UI-026, REQ-UI-032, REQ-UI-034).
 
+The `starmap` domain serves the page and hands out the backend's map system by system; the map itself
+is drawn in the browser by `/js/starmap/` ([ADR-0482](../adr/0482-the-starmap-draws-three-views-from-one-scene.md),
+[ADR-0483](../adr/0483-the-starmap-draws-stock-route-and-measurement-as-layers-that-supply-data-only.md)). Dependencies
+point one way: `starmap.js` (page) → `starmap-area.js` (input and views) → `starmap-navigator.js`
+(level, selection, cursor) and `starmap-stage.js` → `starmap-scene.js`, which composes what a view
+(`starmap-view-top.js`, `starmap-view-schema.js`) placed and what the layers (`starmap-layers.js`)
+supplied → `starmap-svg.js`. Layout, scene, navigator, views and layers know no DOM and are tested
+directly in Node.
+
 The kernel still reaches into three domains in ten places, frozen by `KernelDomainReachTest` in a
 list that may only shrink (§11.9): the layout advices and loader read `orgunit.model`
 (`SquadronDto`, `OrgUnitMembershipOptionDto`), the access gates read `identity.model` (`UserDto`,
