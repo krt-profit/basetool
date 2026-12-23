@@ -32,6 +32,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * What the catalogue states about who fires a turret or mount (REQ-P4K-119), written by the P4K
@@ -56,9 +57,10 @@ public class GameItemPilotControl implements GameItemValueRow<PilotControlValues
   @Embedded
   private PilotControlValues values;
 
-  /** The strictest origin of the values (REQ-P4K-085). */
+  /** The strictest origin of the values, or {@code null} while unattested (REQ-P4K-085). */
   @Getter(onMethod_ = @__(@Override))
+  @Nullable
   @Enumerated(EnumType.STRING)
-  @Column(name = "p4k_value_origin", nullable = false, length = 16)
+  @Column(name = "p4k_value_origin", length = 16)
   private P4kValueOrigin p4kValueOrigin;
 }

@@ -24,7 +24,7 @@ import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.Nullable;
 
 /** Reads the display texts of the game's localisation (REQ-P4K-045, REQ-P4K-121). */
-final class P4kText {
+public final class P4kText {
 
   private static final String ESCAPED_LINE_BREAK = "\\n";
 
@@ -47,7 +47,7 @@ final class P4kText {
    *     a marker of the game files
    */
   @Contract(value = "null -> null", pure = true)
-  static @Nullable String display(@Nullable String value) {
+  public static @Nullable String display(@Nullable String value) {
     return value == null || GAME_MARKER.matcher(value.strip()).matches()
         ? null
         : decodeLineBreaks(value);

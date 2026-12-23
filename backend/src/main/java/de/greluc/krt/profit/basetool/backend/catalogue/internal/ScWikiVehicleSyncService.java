@@ -629,12 +629,13 @@ public class ScWikiVehicleSyncService {
       }
       ship.setMaxMedicalTier(Integer.parseInt(tier.substring(1)));
     }
-    if (dto.description() != null) {
-      String english = dto.description().get("en_EN");
-      if (!StringUtils.hasText(ship.getDescriptionEn()) && StringUtils.hasText(english)) {
-        ship.setDescriptionEn(english);
-      }
-      ship.setDescriptionDe(dto.description().get("de_DE"));
+    String english = ScWikiDescriptions.english(dto.description());
+    if (!StringUtils.hasText(ship.getDescriptionEn()) && english != null) {
+      ship.setDescriptionEn(english);
+    }
+    String german = ScWikiDescriptions.german(dto.description());
+    if (german != null) {
+      ship.setDescriptionDe(german);
     }
     ship.setScwikiSyncedAt(now);
     ship.setScwikiDeletedAt(null);
