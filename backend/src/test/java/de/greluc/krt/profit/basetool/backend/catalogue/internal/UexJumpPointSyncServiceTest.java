@@ -150,6 +150,45 @@ class UexJumpPointSyncServiceTest {
   }
 
   @Test
+  @DisplayName("an edge from an orbit to itself is skipped and counted, the others are stored")
+  void skipsAndCountsAnEdgeWithinOneOrbit() {
+    when(uexClient.getJumpPoints())
+        .thenReturn(
+            UexClient.FetchResult.of(
+                List.of(
+                    new UexJumpPointDto(3, STANTON, PYRO, PYRO_GATEWAY, PYRO_GATEWAY), OUTBOUND)));
+    when(edgeRepository.findAll()).thenReturn(List.of());
+
+    assertThat(service.syncJumpPoints()).isEqualTo(1);
+
+    verify(edgeRepository).saveAll(saved.capture());
+    assertThat(saved.getValue())
+        .extracting(edge -> edge.getDestinationOrbit().getId())
+        .containsExactly(stantonGateway.getId());
+    assertThat(run.getSkipped()).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("of two edges between the same orbits the first is stored, the other is counted")
+  void keepsTheFirstOfTwoEdgesBetweenTheSameOrbits() {
+    when(uexClient.getJumpPoints())
+        .thenReturn(
+            UexClient.FetchResult.of(
+                List.of(
+                    OUTBOUND,
+                    new UexJumpPointDto(3, PYRO, STANTON, PYRO_GATEWAY, STANTON_GATEWAY))));
+    when(edgeRepository.findAll()).thenReturn(List.of());
+
+    assertThat(service.syncJumpPoints()).isEqualTo(1);
+
+    verify(edgeRepository).saveAll(saved.capture());
+    assertThat(saved.getValue())
+        .extracting(edge -> edge.getOriginStarSystem().getId())
+        .containsExactly(stanton.getId());
+    assertThat(run.getSkipped()).isEqualTo(1);
+  }
+
+  @Test
   @DisplayName("a stored edge stays, one UEX no longer lists is removed")
   void replacesTheStoredGraph() {
     JumpPointEdge kept = edge(stanton, pyroGateway, pyro, stantonGateway);
