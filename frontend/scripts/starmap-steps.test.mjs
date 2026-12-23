@@ -1,0 +1,286 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * Tests of the starmap page as a whole (REQ-MAP-013, REQ-MAP-025, REQ-MAP-027): what a key, a wheel
+ * or a click changes in map, list and breadcrumb, and what a screen reader hears of it.
+ */
+
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { FakeElement, fakePage } from './fake-page.mjs';
+import { flattenModule } from './flatten-module.mjs';
+
+const source = flattenModule('starmap/starmap.js', {
+    '/js/kernel/krt-fetch.js': 'const krtFetch = window.krtFetch;',
+});
+
+/** The map area of the page, in pixels. */
+const AREA = { width: 1000, height: 800 };
+
+/** An element that finds the parts it is given and remembers what was scrolled into view. */
+class PagePart extends FakeElement {
+    constructor(id = '', parts = {}) {
+        super(id);
+        this.parts = parts;
+        this.markup = '';
+        this.scrollTop = 0;
+        this.scrolled = [];
+        this.style = { setProperty() {}, removeProperty() {} };
+        this.clientWidth = AREA.width;
+        this.clientHeight = AREA.height;
+    }
+
+    set innerHTML(value) {
+        this.markup = String(value);
+    }
+
+    set textContent(value) {
+        this.markup = value;
+    }
+
+    get textContent() {
+        return this.markup ?? '';
+    }
+
+    querySelector(selector) {
+        if (selector === '[aria-current]' && /aria-current/.test(this.markup)) {
+            return { scrollIntoView: () => this.scrolled.push(this.scrollTop), focus() {} };
+        }
+        return this.parts[selector] ?? null;
+    }
+
+    toggleAttribute() {}
+
+    setPointerCapture() {}
+
+    getBoundingClientRect() {
+        return { left: 0, top: 0 };
+    }
+}
+
+/** One object of an answer at a position in kilometres. */
+function object(id, kind, [x, y, z], extra = {}) {
+    return {
+        id,
+        name: id,
+        kind,
+        position: { x: x * 1000, y: y * 1000, z: z * 1000 },
+        drawn: true,
+        shownAtFirst: true,
+        ...extra,
+    };
+}
+
+const TWINS = ['twin-a', 'twin-b', 'twin-c'];
+
+const SYSTEM = {
+    id: 'stanton',
+    checksum: 'a',
+    tones: {},
+    objects: [
+        object('sun', 'CELESTIAL_BODY', [0, 0, 0], { body: 'STAR' }),
+        object('hurston', 'CELESTIAL_BODY', [10_000_000, 0, 0], { body: 'PLANET', radius: 1e6 }),
+        object('lorville', 'STATION', [10_000_500, 0, 900], { bodyId: 'hurston' }),
+        ...TWINS.map((id) => object(id, 'OUTPOST', [0, -20_000_000, 0])),
+    ],
+};
+
+/** Waits until every promise that is due has run. */
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+/** Opens the page over one system and hands out its parts and what a member does with them. */
+async function open({ readSystem = () => Promise.resolve(SYSTEM) } = {}) {
+    const { document, globals } = fakePage({ path: '/starmap' });
+    const menu = Object.fromEntries(
+        [
+            '[aria-controls]',
+            '.map-menu__panel',
+            '[data-map-view-name]',
+            '[data-map-views]',
+            '[data-map-layers-title]',
+            '[data-map-layers]',
+            '[data-map-stars]',
+        ].map((selector) => [selector, new PagePart(selector)]),
+    );
+    const drawing = new PagePart('drawing');
+    const elements = {
+        'starmap-menu': new PagePart('starmap-menu', menu),
+        'starmap-canvas': new PagePart('starmap-canvas', {
+            '.map-starfield': new PagePart('stars'),
+            '[data-map-scene]': drawing,
+        }),
+    };
+    const element = (id) => (elements[id] ??= new PagePart(id));
+    document.getElementById = element;
+    const waiting = { frames: [], timers: [] };
+    Object.assign(globals.window, {
+        krtMapI18n: new Proxy({}, { get: (_target, key) => `${String(key)}{0}` }),
+        krtI18nText: (value) => value,
+        krtFetch: {
+            getJson: (url) =>
+                url.endsWith('/overview')
+                    ? Promise.resolve({
+                          systems: [
+                              {
+                                  id: 'stanton',
+                                  name: 'Stanton',
+                                  counts: [{ kind: 'STATION', count: 4, shownAtFirst: 4 }],
+                              },
+                          ],
+                          connections: [],
+                      })
+                    : readSystem(url),
+        },
+        requestAnimationFrame: (step) => waiting.frames.push(step),
+        cancelAnimationFrame: () => {},
+        matchMedia: (query) => ({ matches: query.includes('reduced-motion') }),
+        setTimeout: (run) => waiting.timers.push(run),
+        clearTimeout: () => waiting.timers.splice(0),
+        localStorage: { getItem: () => null, setItem: () => {} },
+    });
+    const clock = { now: 0 };
+    const context = vm.createContext({
+        ...globals,
+        performance: { now: () => clock.now },
+        HTMLElement: FakeElement,
+        ResizeObserver: class {
+            observe() {}
+        },
+    });
+    vm.runInContext(`(() => { ${source} })()`, context);
+    /** Lets loading, frames and timers finish. */
+    const rest = async () => {
+        for (let round = 0; round < 6; round++) {
+            await settle();
+            for (const step of waiting.frames.splice(0)) step(clock.now);
+            for (const run of waiting.timers.splice(0)) run();
+        }
+    };
+    await rest();
+    const canvas = element('starmap-canvas');
+    /** Clicks an element that carries data attributes. */
+    const click = async (id, dataset) => {
+        const target = new PagePart();
+        target.dataset = dataset;
+        target.closest = () => target;
+        element(id).fire('click', { target });
+        await rest();
+    };
+    return {
+        element,
+        drawing,
+        rest,
+        click,
+        voice: () => element('starmap-voice').textContent,
+        list: () => element('starmap-list').markup,
+        crumbs: () => element('starmap-crumbs').markup,
+        press: async (key) => {
+            canvas.fire('keydown', { key, repeat: false });
+            await rest();
+        },
+        wheel: async (deltaY, [clientX, clientY]) => {
+            clock.now += 1000;
+            canvas.fire('wheel', { deltaY, deltaMode: 0, clientX, clientY });
+            await rest();
+        },
+    };
+}
+
+{
+    const page = await open();
+    assert.match(page.crumbs(), /aria-current="true">overview/);
+    assert.match(page.list(), /data-map-id="stanton"/);
+    assert.match(page.drawing.markup, /stanton/i, 'the map draws the overview');
+    assert.equal(page.element('starmap-up').getAttribute('aria-disabled'), 'true');
+
+    page.element('starmap-list').scrollTop = 240;
+    await page.press('ArrowRight');
+    assert.equal(page.voice(), 'Stanton, body.SYSTEM{0}, places4');
+    await page.press('Enter');
+    assert.equal(page.voice(), 'Stanton · places4', 'a new level is named');
+    assert.match(page.crumbs(), /aria-current="true">Stanton/);
+    assert.equal(page.element('starmap-up').getAttribute('aria-disabled'), 'false');
+    assert.equal(
+        page.element('starmap-canvas').getAttribute('aria-label'),
+        'canvasStanton · places4',
+    );
+    assert.equal(page.element('starmap-list').scrollTop, 0, 'a new level is listed from its top');
+
+    page.element('starmap-list').scrollTop = 90;
+    await page.click('starmap-list', { mapId: 'twin-b' });
+    assert.equal(page.voice(), 'selectedtwin-b');
+    assert.equal(
+        page.element('starmap-list').scrollTop,
+        90,
+        'a choice on the level keeps the list',
+    );
+    await page.press('Escape');
+    assert.equal(page.voice(), 'cleared{0}');
+    assert.match(page.crumbs(), /aria-current="true">Stanton/, 'the level stays');
+
+    await page.click('starmap-list', { mapId: 'lorville' });
+    assert.equal(page.voice(), 'hurston · place{0}. selectedlorville');
+    assert.deepEqual(
+        page.element('starmap-list').scrolled,
+        [0],
+        'the chosen place is brought into view from the top of the list',
+    );
+    await page.click('starmap-crumbs', { mapLevel: '' });
+    assert.match(page.crumbs(), /aria-current="true">overview/);
+    assert.equal(page.voice(), 'overview{0}');
+}
+
+{
+    const page = await open();
+    await page.click('starmap-list', { mapId: 'stanton' });
+    const listed = () => (page.list().match(/data-map-id="[^"]+"/g) || []).length;
+    const whole = listed();
+    for (let step = 0; step < 6 && !/, group|^places3/.test(page.voice()); step++) {
+        await page.press('ArrowDown');
+    }
+    assert.equal(page.voice(), 'places3', 'the keyboard stands on the group');
+    await page.press('Enter');
+    assert.equal(page.voice(), 'nearer{0}', 'a group zoomed into says so');
+    for (let step = 0; step < 8 && page.voice() === 'nearer{0}'; step++) await page.press('Enter');
+    assert.equal(page.voice(), 'listed3');
+    assert.equal(listed(), 3, 'the list shows the places of the group alone');
+
+    const { width, height } = AREA;
+    await page.wheel(40, [width / 2, height / 2]);
+    assert.equal(page.voice(), 'cleared{0}');
+    await page.press('0');
+    await page.click('starmap-controls', { mapControl: 'reset' });
+    assert.equal(listed(), whole, 'a zoom closes the list of the group on the page as well');
+    await page.press('Escape');
+    assert.match(page.crumbs(), /aria-current="true">overview/);
+}
+
+{
+    let answer = () => Promise.reject(new Error('down'));
+    const page = await open({ readSystem: () => answer() });
+    await page.click('starmap-list', { mapId: 'stanton' });
+    assert.match(page.list(), /failedStanton/);
+    assert.match(page.element('starmap-alerts').markup, /data-map-retry="stanton"/);
+    answer = () => Promise.resolve(SYSTEM);
+    await page.click('starmap-alerts', { mapRetry: 'stanton' });
+    assert.match(page.list(), /data-map-id="hurston"/);
+    assert.equal(page.element('starmap-alerts').markup, '');
+    assert.match(page.drawing.markup, /map-body--planet/, 'the map draws what came late');
+}

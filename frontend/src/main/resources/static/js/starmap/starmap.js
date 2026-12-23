@@ -33,8 +33,10 @@ import { bindMenu, renderMenu } from '/js/starmap/starmap-menu.js';
 import { StarmapModel } from '/js/starmap/starmap-model.js';
 import { renderNotes, RETRY_ALL } from '/js/starmap/starmap-notes.js';
 import { bindSheet, lowerFullSheet, raiseSheet } from '/js/starmap/starmap-sheet.js';
+import { describeStep } from '/js/starmap/starmap-voice.js';
 
 /** @import { ListState } from '/js/starmap/starmap-list.js' */
+/** @import { MapPlace } from '/js/starmap/starmap-navigator.js' */
 
 /** The page's path, also the base of its reads. */
 const PAGE_URL = '/starmap';
@@ -147,20 +149,27 @@ function initStarmap() {
     }
 
     /**
-     * Follows a step on the map: a new level is loaded first and named.
+     * Follows a step on the map: a new level is loaded first, listed from its top and named.
      *
-     * @param {string | null} before the level before the step
+     * @param {MapPlace} before where the member was
      */
     function follow(before) {
         const { focus, listed } = map.place;
-        if (focus !== before) {
+        const entered = focus !== before.focus;
+        if (entered) {
             onScreen = null;
             loader.want(systemOf(focus));
             if (listState().loading === 'failed') lowerFullSheet(panel);
         }
         if (listed) raiseSheet(panel);
         render();
-        if (focus !== before) map.say(heading.textContent);
+        if (entered) {
+            list.scrollTop = 0;
+            list.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+        }
+        const step = describeStep(before, map.place, (id) => model.objects.get(id)?.name ?? '');
+        const said = [entered ? heading.textContent : '', step].filter(Boolean).join('. ');
+        if (said) map.say(said);
     }
 
     /** Shows and remembers what the member chose in the menu. */

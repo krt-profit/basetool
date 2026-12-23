@@ -54,8 +54,7 @@ import { describeNode } from '/js/starmap/starmap-voice.js';
  * Hears what happens on the map.
  *
  * @typedef {object} MapHandlers
- * @property {(before: string | null) => void} onStep hears a step of the member and the level before
- *     it
+ * @property {(before: MapPlace) => void} onStep hears a step of the member and where they were before
  * @property {(shown: Set<string>) => void} onShown hears which objects are on screen when they change
  */
 
@@ -167,12 +166,12 @@ export class MapArea {
      * @param {() => void} change what the navigator does
      */
     act(change) {
-        const { focus } = this.place;
+        const before = this.place;
         this.glide.run(() => {
             change();
-            return this.place.focus === focus;
+            return this.place.focus === before.focus;
         });
-        this.onStep(focus);
+        this.onStep(before);
     }
 
     /**
@@ -197,26 +196,29 @@ export class MapArea {
             this.act(() => navigator.escape());
         } else {
             const node = standing();
-            if (node) this.act(() => navigator.activate(node, screen.size));
+            if (!node) return;
+            this.act(() => navigator.activate(node, screen.size));
+            if (node.type === 'group' && !this.place.listed) this.say(mapText('nearer'));
         }
     }
 
     /**
-     * Zooms by wheel or pinch.
+     * Zooms by wheel or pinch. A zoom that leaves the level or closes the list of a group is a step.
      *
      * @param {number} factor how much nearer, below 1 for farther
      * @param {ScreenPoint} about the point that stays where it is
      */
     zoomBy(factor, about) {
-        const { focus } = this.place;
+        const before = this.place;
         this.glide.finish();
         this.navigator.zoomBy(factor, about, {
             size: this.stage.size(),
             nodes: this.stage.nodes(),
             now: performance.now(),
         });
-        if (this.place.focus === focus) this.stage.redraw();
-        else this.onStep(focus);
+        const { focus, listed } = this.place;
+        if (focus === before.focus && listed === before.listed) this.stage.redraw();
+        else this.onStep(before);
     }
 
     /** Binds keys, gestures and buttons. */

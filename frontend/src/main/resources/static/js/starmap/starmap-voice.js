@@ -17,11 +17,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** Says in words where the keyboard stands on the map (REQ-MAP-027). */
+/** Says in words where the keyboard stands on the map and what a step chose (REQ-MAP-027). */
 
 import { mapText } from '/js/starmap/starmap-text.js';
 
 /** @import { MapNode } from '/js/starmap/starmap-frame.js' */
+/** @import { MapPlace } from '/js/starmap/starmap-navigator.js' */
 
 /**
  * Counts places in words.
@@ -48,4 +49,25 @@ export function describeNode(node) {
     return [node.name, what, ...(node.count === null ? [] : [placesInWords(node.count)])].join(
         ', ',
     );
+}
+
+/**
+ * Says what a step did to the selection: an object was chosen, the places of a group stand in the
+ * list, or nothing is chosen any more.
+ *
+ * @param {MapPlace} before where the member was
+ * @param {MapPlace} after where they are
+ * @param {(id: string) => string} nameOf names an object
+ * @returns {string} the text, empty when the step changed neither
+ */
+export function describeStep(before, after, nameOf) {
+    if (after.selected !== null && after.selected !== before.selected) {
+        return mapText('selected', nameOf(after.selected));
+    }
+    if (after.listed !== null && after.listed !== before.listed) {
+        return mapText('listed', after.listed.length);
+    }
+    const held = before.selected !== null || before.listed !== null;
+    const holds = after.selected !== null || after.listed !== null;
+    return held && !holds && after.focus === before.focus ? mapText('cleared') : '';
 }

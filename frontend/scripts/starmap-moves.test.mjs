@@ -53,9 +53,10 @@ const {
     bindGestures,
     keyAction,
     describeNode,
+    describeStep,
 } = vm.runInThisContext(`(() => { ${source}
 return { StarmapModel, TopView, SchemaView, MapNavigator, composeScene, LayerRegistry, Glide, bindGestures, keyAction,
-    describeNode }; })()`);
+    describeNode, describeStep }; })()`);
 
 const KM = 1000;
 const SIZE = { width: 1000, height: 800, touch: false };
@@ -74,7 +75,7 @@ function object(id, kind, [x, y, z], extra = {}) {
 }
 
 /** Builds a navigator over three systems, one with a planet, its moon and an outpost there. */
-function navigator(extra = [], view = new TopView()) {
+function navigator(extra = [], view = new TopView(), size = SIZE) {
     const model = new StarmapModel();
     model.setOverview({
         systems: ['nyx', 'pyro', 'stanton'].map((id) => ({ id, name: id, counts: [] })),
@@ -104,8 +105,8 @@ function navigator(extra = [], view = new TopView()) {
     const nodes = () => {
         const { focus, selected, cursor } = under.place;
         return composeScene(
-            under.view.frame(model, focus, SIZE),
-            SIZE,
+            under.view.frame(model, focus, size),
+            size,
             { selected, cursor },
             { layers: new LayerRegistry().collect(model), model },
         ).nodes;
@@ -113,14 +114,14 @@ function navigator(extra = [], view = new TopView()) {
     /** Does what the page does for a key. */
     const press = (key, held = false) => {
         const action = keyAction({ key });
-        const screen = { size: SIZE, nodes: nodes(), held };
+        const screen = { size, nodes: nodes(), held };
         if (action.does === 'move') under.moveCursor(action.direction, screen);
         else if (action.does === 'zoom') under.step(action.direction, screen);
         else if (action.does === 'escape') under.escape();
         else
             under.activate(
                 screen.nodes.find(({ id }) => id === under.place.cursor),
-                SIZE,
+                size,
             );
     };
     return { under, nodes, press };
@@ -199,6 +200,23 @@ for (const View of [TopView, SchemaView]) {
     assert.equal(under.view.scale, 1, 'the new level is shown whole');
 }
 
+for (const size of [
+    SIZE,
+    { width: 1600, height: 500, touch: false },
+    { width: 360, height: 640, touch: true },
+]) {
+    for (const View of [TopView, SchemaView]) {
+        for (const id of ['nyx', 'pyro', 'stanton']) {
+            const { under, nodes } = navigator([], new View(), size);
+            const { x, y } = nodes().find((node) => node.id === id);
+            for (let now = 0; under.place.focus === null && now < 5000; now += 50) {
+                under.zoomBy(1.2, [x, y], { size, nodes: nodes(), now });
+            }
+            assert.equal(under.place.focus, id, `the wheel enters ${id} on ${size.width} px`);
+        }
+    }
+}
+
 {
     const { under, press } = navigator();
     under.go('stanton');
@@ -215,7 +233,7 @@ for (const View of [TopView, SchemaView]) {
 {
     const { under, press } = navigator();
     under.go('stanton');
-    under.view.zoom(20, [500, 400], SIZE);
+    under.view.zoom(20, [500, 400], SIZE, 'stanton');
     const before = under.view.look();
     press('ArrowLeft');
     press('ArrowLeft');
@@ -365,4 +383,16 @@ function glide(still) {
         'Arial, body.MOON{0}, place{0}',
     );
     assert.equal(describeNode({ ...place, type: 'group', members: ['a', 'b'] }), 'places2');
+
+    const nowhere = { focus: 'arial', selected: null, cursor: null, listed: null };
+    const chosen = { ...nowhere, selected: 'everus' };
+    const open = { ...nowhere, listed: ['a', 'b'] };
+    const say = (before, after) => describeStep(before, after, (id) => id.toUpperCase());
+    assert.equal(say(nowhere, chosen), 'selectedEVERUS');
+    assert.equal(say(open, chosen), 'selectedEVERUS');
+    assert.equal(say(nowhere, open), 'listed2');
+    assert.equal(say(chosen, nowhere), 'cleared{0}');
+    assert.equal(say(open, nowhere), 'cleared{0}');
+    assert.equal(say(chosen, chosen), '', 'a step that keeps the choice says nothing');
+    assert.equal(say(chosen, { ...nowhere, focus: 'hurston' }), '', 'a new level is named instead');
 }
