@@ -34,9 +34,14 @@ import org.jetbrains.annotations.Nullable;
  * @param values the part's stored values, {@link LoadoutItemValues#NONE} for a factory part the
  *     catalogue does not know
  * @param quality what the qualities of the entry make of them
+ * @param blueprintUnknown whether it is a crafted part whose qualities do not count, since the
+ *     blueprint that made it is not known
  */
 record CountedPart(
-    @NotNull ResolvedSlot slot, @NotNull LoadoutItemValues values, @NotNull QualityEffect quality) {
+    @NotNull ResolvedSlot slot,
+    @NotNull LoadoutItemValues values,
+    @NotNull QualityEffect quality,
+    boolean blueprintUnknown) {
 
   /**
    * Names the part with its slot.

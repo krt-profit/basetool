@@ -200,6 +200,36 @@ class LoadoutCalculationServiceTest {
   }
 
   @Test
+  void anEntryWhoseSlotIsGone_countsNowhere_andIsNamedWithoutAPart() {
+    LoadoutCalculationDto answer = calculate(entry("lost_mount", parts.otherGun));
+
+    assertThat(answer.values().damage().alpha().value().total()).isEqualTo(24.0);
+    assertThat(answer.standIns()).containsExactly(new SlotPartDto("lost_mount", null));
+  }
+
+  @Test
+  void aCraftedPartSeveralBlueprintsMake_countsAtItsFactoryValues_andIsNamed() {
+    recipe(parts.otherShield, BlueprintStatProperty.SHIELD_MAX_HEALTH);
+    Blueprint second = recipe(parts.otherShield, BlueprintStatProperty.SHIELD_MAX_HEALTH);
+    SlotEntryRequest unnamed = crafted(SHIELD, parts.otherShield, FULL_QUALITY);
+
+    LoadoutCalculationDto answer = calculate(unnamed);
+
+    assertThat(answer.values().defence().shieldCapacity().value()).isEqualTo(5000.0);
+    assertThat(answer.withoutBlueprint()).extracting(SlotPartDto::slot).containsExactly(SHIELD);
+    LoadoutCalculationDto named =
+        calculate(
+            new SlotEntryRequest(
+                SHIELD,
+                parts.otherShield,
+                Acquisition.CRAFTED,
+                second.getP4kUuid(),
+                unnamed.qualities()));
+    assertThat(named.withoutBlueprint()).isEmpty();
+    assertThat(named.values().defence().shieldCapacity().value()).isCloseTo(6000.0, within(1e-2));
+  }
+
+  @Test
   void aDormantLoadout_isNotCalculated() {
     LoadoutFixtures.of(context).dropPorts(parts.type);
 

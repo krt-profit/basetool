@@ -38,12 +38,14 @@ the page is in REQ-LOADOUT-028 and REQ-LOADOUT-035.
 | no rule | nothing is written down | not at all |
 
 - A sum with an estimated contribution is estimated.
-- Two assumptions make a value estimated until p4kx confirms them or a measurement stands beside the
-  contract: the effect of crafting quality on the **fire rate of ship weapons**, and the
-  **damage-type names of the six shield ranges** (REQ-P4K-111).
+- Three assumptions make a value estimated until p4kx confirms them or a measurement stands beside the
+  contract: the effect of crafting quality on the **fire rate of ship weapons**, the **damage-type
+  names of the six shield ranges** (REQ-P4K-111), and that a gun whose fire mode is a **sequence**
+  fires at the rate of its step. The catalogue does not state the delay between the steps, so the
+  assumption holds for a sequence of a single step as well.
 - Any other estimate appears only once measurements on at least three ships stand in p4kx's contract
   as cases with their Build.
-- `ValueAssumption` (`catalogue.api`) names the two assumptions. A value that rests on none is
+- `ValueAssumption` (`catalogue.api`) names the three assumptions. A value that rests on none is
   evidenced; a sum rests on the assumptions of everything it adds. A crafted part's values bring
   theirs from `blueprint.api.CraftedItemValues`, a shield range from `GameItemFact`.
 
@@ -51,6 +53,8 @@ the page is in REQ-LOADOUT-028 and REQ-LOADOUT-035.
 
 - [x] A crafted ship weapon whose fire rate a quality changes shows its DPS as estimated, with the
   assumption, and so does each sum that holds it; its alpha stays evidenced.
+- [x] A gun that fires a sequence shows its DPS as estimated, with the assumption, and so does each
+  sum that holds it; its alpha stays evidenced.
 - [x] A value without a rule is absent from the answer, not empty or zero.
 
 The answer carries the assumptions of a value; an empty list means evidenced. The recipe view shows the
@@ -75,8 +79,8 @@ exception; it belongs to the trade routes and the starmap.
 - [ ] The parity test compares every loadout sum and every rule of the preset in p4kx's vectors.
 - [x] The answer names Build and formula version.
 
-The parity test compares every sum; the rules of the preset join it with the weapon groups
-(REQ-LCALC-006).
+The parity test runs the calculator's own classes on the vectors and compares every sum; the rules of
+the preset join it with the weapon groups (REQ-LCALC-006).
 
 **Tests:** `LoadoutFormulaParityTest`, `QualityFormulaParityTest`, `LoadoutCalculationServiceTest`
 
@@ -132,7 +136,11 @@ The sums per weapon group come with REQ-LCALC-006.
 - **Fire mode.** Each weapon counts with one mode. If a ship weapon has several, the first counts and
   the calculator names it.
 - Conditional alternatives of a weapon are not added up. A fire mode with several entries, such as one
-  per ammunition, has no value of its own, and neither has a charged one.
+  per ammunition, has no value of its own, and neither has a charged one. The steps of a sequence that
+  differ in nothing but their rate share one damage per discharge: such a gun keeps its alpha and has
+  no DPS.
+- **A damage type that is not stated** leaves the damage unknown; the types that are stated are not
+  shown as if they were all.
 - A factory part the catalogue does not know is named with its slot alone. Whether it draws power or
   coolant is unknown, so the drawn sums name it too.
 - A cargo grid whose restriction is not stated has no value.
@@ -143,20 +151,27 @@ The sums per weapon group come with REQ-LCALC-006.
   that weapon named.
 - [x] Two power plants with different units give two sums.
 - [x] A ship with a mining-only grid does not count it.
+- [x] A weapon and a missile with a damage type that is not stated have no value and are named.
+- [x] A gun whose steps differ only in their rate keeps its alpha and is named in the DPS sum.
 
 **Tests:** `LoadoutCalculationServiceTest`, `LoadoutFormulaParityTest`
 
 #### REQ-LCALC-005 — The calculator works on the resolved loadout
 
 It takes each slot's part from the one resolution of REQ-LOADOUT-024. Where a factory part stands in
-for a stale entry (REQ-LOADOUT-016), it counts and the calculator names the place. A quality whose
-recipe position is gone does not count (REQ-LOADOUT-017). A dormant loadout is not calculated
+for a stale entry (REQ-LOADOUT-016), it counts and the calculator names the place. An entry whose slot is gone counts
+nowhere and is named without a part. A quality whose recipe position is gone does not count
+(REQ-LOADOUT-017). A crafted part counts at its factory values and is named when it is not known which
+blueprint made it: several make the item and the entry names none, or the named one is gone. A dormant loadout is not calculated
 (REQ-LOADOUT-014).
 
 **Acceptance**
 
 - [x] A stale shield counts as the factory shield, at no quality, and is named.
 - [x] A dormant loadout gives no values.
+- [x] An entry whose slot is gone is named without a part.
+- [x] A crafted part that several blueprints make, none of them named, counts at its factory values and
+  is named.
 
 **Tests:** `LoadoutCalculationServiceTest`
 

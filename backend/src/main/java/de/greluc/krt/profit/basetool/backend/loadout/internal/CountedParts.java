@@ -104,12 +104,14 @@ class CountedParts {
       @NotNull Map<CraftedPartQualities, QualityEffect> effects) {
     LoadoutItem item = slot.item();
     CraftedPartQualities crafted = crafted(slot);
+    QualityEffect effect = crafted == null ? null : effects.get(crafted);
     return new CountedPart(
         slot,
         item == null
             ? LoadoutItemValues.NONE
             : values.getOrDefault(item.id(), LoadoutItemValues.NONE),
-        crafted == null ? QualityEffect.NONE : effects.getOrDefault(crafted, QualityEffect.NONE));
+        effect == null ? QualityEffect.NONE : effect,
+        crafted != null && effect == null);
   }
 
   /**

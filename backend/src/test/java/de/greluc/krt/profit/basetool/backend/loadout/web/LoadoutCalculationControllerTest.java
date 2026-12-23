@@ -48,7 +48,7 @@ class LoadoutCalculationControllerTest {
   void aCalculation_isForTheCallersShip() {
     LoadoutCalculationRequest request = new LoadoutCalculationRequest(List.of());
     LoadoutCalculationDto answer =
-        new LoadoutCalculationDto(SHIP, SHIP, null, 2, true, List.of(), null);
+        new LoadoutCalculationDto(SHIP, SHIP, null, 2, true, List.of(), List.of(), null);
     when(calculations.calculate(CALLER, SHIP, request)).thenReturn(answer);
 
     assertThat(controller.calculateLoadout(SHIP, request, CALLER)).isSameAs(answer);

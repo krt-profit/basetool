@@ -72,7 +72,7 @@ public class LoadoutCalculationService {
       ShipType type = ship.getShipType();
       if (!ships.carriesLoadouts(ship)) {
         return new LoadoutCalculationDto(
-            shipId, type.getId(), build(), FORMULA_VERSION, true, List.of(), null);
+            shipId, type.getId(), build(), FORMULA_VERSION, true, List.of(), List.of(), null);
       }
       LoadoutEquipment equipment =
           LoadoutEquipment.of(
@@ -88,6 +88,7 @@ public class LoadoutCalculationService {
           FORMULA_VERSION,
           false,
           standIns(resolved),
+          parts.stream().filter(CountedPart::blueprintUnknown).map(CountedPart::named).toList(),
           new LoadoutValuesDto(
               DamageValues.of(parts),
               DefenceValues.of(parts, type.getHealth()),
@@ -101,10 +102,11 @@ public class LoadoutCalculationService {
   }
 
   /**
-   * Lists the slots on which a factory part counts in place of an entry.
+   * Lists the slots whose entry does not hold.
    *
    * @param resolved the resolved loadout
-   * @return the slots with the factory part, in game order
+   * @return the slots with the factory part that counts there, in game order, then the slots the
+   *     ship no longer has
    */
   private static @NotNull List<SlotPartDto> standIns(@NotNull ResolvedLoadout resolved) {
     List<SlotPartDto> named = new ArrayList<>();
@@ -113,6 +115,7 @@ public class LoadoutCalculationService {
         named.add(new SlotPartDto(slot.path(), LoadoutPartDto.ofNullable(slot.item())));
       }
     });
+    resolved.withoutSlot().forEach(entry -> named.add(new SlotPartDto(entry.slot(), null)));
     return named;
   }
 }

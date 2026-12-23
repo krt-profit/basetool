@@ -215,6 +215,7 @@ final class CountedPartFixtures {
             null,
             List.of()),
         values,
-        quality);
+        quality,
+        false);
   }
 }

@@ -109120,6 +109120,12 @@
           },
           "values" : {
             "$ref" : "#/components/schemas/LoadoutValuesDto"
+          },
+          "withoutBlueprint" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SlotPartDto"
+            }
           }
         }
       },
