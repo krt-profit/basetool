@@ -798,8 +798,9 @@ computed.
 - [ ] A SELL credits each mission proportionally to the SCU deducted from its earmark
   (`sellAmount × scu/sold`), leaves the rest (unassigned + non-participated) personal, and books no
   entry when nothing is deducted from a mission earmark.
-- [x] A `sellAmount` with more than 15 integer digits or 4 decimals, a very large exponent included,
-  is refused by the request validation (`InventoryItemBookOutDtoValidationTest`).
+- [x] A `sellAmount` with more than 15 integer digits or 4 decimals is refused by the request
+  validation (`InventoryItemBookOutDtoValidationTest`); one beyond the number limit of
+  REQ-API-030 is refused before that, as an unreadable body.
 - [ ] Each allocation add / change / remove records the matching `INVENTORY_ALLOCATION_*` audit event.
 - [ ] A book-in naming exactly one order / mission with a blank amount earmarks the entry's full
   amount to it (per dimension); with two or more targets a blank row is refused with `422`

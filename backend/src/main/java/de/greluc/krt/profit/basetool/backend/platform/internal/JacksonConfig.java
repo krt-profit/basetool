@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.platform.internal;
 
+import de.greluc.krt.profit.basetool.backend.platform.api.DecimalLimitModule;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
@@ -30,15 +31,16 @@ import tools.jackson.databind.module.SimpleModule;
  * Customizes Spring Boot's primary Jackson 3 {@code JsonMapper} for the REST layer.
  *
  * <p>Registers {@link NormalizedStringDeserializer}, so JSON strings are normalized like form posts
- * in {@link GlobalBindingAdvice}, and sets {@code FAIL_ON_NULL_FOR_PRIMITIVES = false}, so an
- * absent primitive in a request body takes its type default instead of failing with 400.
+ * in {@link GlobalBindingAdvice}, registers {@link DecimalLimitModule}, so a decimal number has a
+ * bounded scale, and sets {@code FAIL_ON_NULL_FOR_PRIMITIVES = false}, so an absent primitive in a
+ * request body takes its type default instead of failing with 400.
  */
 @Configuration
 public class JacksonConfig {
 
   /**
-   * Registers the normalized-string module and disables {@code FAIL_ON_NULL_FOR_PRIMITIVES} on the
-   * builder of the primary {@code JsonMapper}.
+   * Registers the normalized-string and the decimal-limit module and disables {@code
+   * FAIL_ON_NULL_FOR_PRIMITIVES} on the builder of the primary {@code JsonMapper}.
    *
    * @return the customizer applied to the primary mapper's builder
    */
@@ -47,6 +49,7 @@ public class JacksonConfig {
     return builder ->
         builder
             .addModule(normalizedStringModule())
+            .addModule(new DecimalLimitModule())
             .configure(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES, false);
   }
 

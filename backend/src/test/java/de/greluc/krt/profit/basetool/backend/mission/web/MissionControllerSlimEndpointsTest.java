@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.mission.web;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -46,12 +47,15 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
@@ -203,7 +207,7 @@ class MissionControllerSlimEndpointsTest {
     Mission mission = new Mission();
     MissionFrequency freq = new MissionFrequency();
     freq.setId(frequencyId);
-    freq.setValue(new BigDecimal("27.555"));
+    freq.setValue(new BigDecimal("27.55"));
     Set<MissionFrequency> freqs = new LinkedHashSet<>();
     freqs.add(freq);
     mission.setFrequencies(freqs);
@@ -215,11 +219,46 @@ class MissionControllerSlimEndpointsTest {
         .perform(
             post("/api/v1/missions/{id}/frequencies", missionId)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"frequencyTypeId\":\"" + frequencyTypeId + "\",\"value\":27.555}")
+                .content("{\"frequencyTypeId\":\"" + frequencyTypeId + "\",\"value\":27.55}")
                 .with(jwt().authorities(officer())))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$").isArray())
         .andExpect(jsonPath("$[0].id").value(frequencyId.toString()));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"0", "0.01", "999.99"})
+  void addFrequencySlim_valueWithinTheRange_isStored(String value) throws Exception {
+    UUID missionId = UUID.randomUUID();
+    when(missionAccessPolicy.canManageMission(any(UUID.class), any())).thenReturn(true);
+    when(missionService.addOrUpdateMissionFrequency(any(), any(), any())).thenReturn(new Mission());
+
+    mockMvc
+        .perform(typedFrequency(missionId, value).with(jwt().authorities(officer())))
+        .andExpect(status().isOk());
+
+    org.mockito.Mockito.verify(missionService)
+        .addOrUpdateMissionFrequency(any(), any(), eq(new BigDecimal(value)));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"-0.01", "1000", "27.555", "null"})
+  void addFrequencySlim_valueOutOfRange_isBadRequest(String value) throws Exception {
+    UUID missionId = UUID.randomUUID();
+    when(missionAccessPolicy.canManageMission(any(UUID.class), any())).thenReturn(true);
+
+    mockMvc
+        .perform(typedFrequency(missionId, value).with(jwt().authorities(officer())))
+        .andExpect(status().isBadRequest());
+
+    org.mockito.Mockito.verify(missionService, org.mockito.Mockito.never())
+        .addOrUpdateMissionFrequency(any(), any(), any());
+  }
+
+  private static MockHttpServletRequestBuilder typedFrequency(UUID missionId, String value) {
+    return post("/api/v1/missions/{id}/frequencies", missionId)
+        .contentType(MediaType.APPLICATION_JSON)
+        .content("{\"frequencyTypeId\":\"" + UUID.randomUUID() + "\",\"value\":" + value + "}");
   }
 
   private Mission missionWithCustomFrequency(UUID frequencyId, String name) {

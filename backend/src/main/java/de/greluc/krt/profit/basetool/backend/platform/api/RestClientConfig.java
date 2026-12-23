@@ -34,7 +34,9 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Scope;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.web.client.RestClient;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Provides the backend's outbound HTTP clients: a {@link RestClient.Builder} on the JDK {@link
@@ -106,7 +108,8 @@ public class RestClientConfig {
    * link-local or other special-purpose range.
    *
    * <p>Redirects are never followed. The internal clients, such as the Keycloak admin client, keep
-   * {@link #restClientBuilder}.
+   * {@link #restClientBuilder}. The JSON converter is the default one plus {@link
+   * DecimalLimitModule}, so a decimal beyond the limit fails the read (REQ-API-030).
    *
    * @param observationRegistry the Micrometer observation registry
    * @return a new builder bounded by {@link #CONNECT_TIMEOUT} and {@link #READ_TIMEOUT}
@@ -117,6 +120,12 @@ public class RestClientConfig {
       @NotNull ObservationRegistry observationRegistry) {
     return RestClient.builder()
         .requestFactory(externalRequestFactory)
+        .configureMessageConverters(converters ->
+            converters
+                .registerDefaults()
+                .withJsonConverter(
+                    new JacksonJsonHttpMessageConverter(
+                        JsonMapper.builder().addModule(new DecimalLimitModule()))))
         .observationRegistry(observationRegistry)
         .observationConvention(new ScrubbedClientRequestObservationConvention());
   }
