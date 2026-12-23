@@ -20,10 +20,13 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStorageRegistration;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -34,7 +37,9 @@ import tools.jackson.databind.JsonNode;
  * the object whose storage another one uses. The slots of one object are folded into one
  * registration; of several redirects of one object, the first counts. A registration takes the
  * strictest origin of every slot folded into it, a redirect the strictest of its own cells
- * (REQ-P4K-085).
+ * (REQ-P4K-085). A slot or redirect with a cell the catalogue cannot read leaves its object's
+ * registration or redirect unreadable; one that does not even name its object leaves that of every
+ * object no other row names unknown.
  */
 final class P4kReducedStorage {
 
@@ -43,6 +48,9 @@ final class P4kReducedStorage {
 
   private final Map<String, Folded> registrations = new HashMap<>();
   private final Map<String, P4kSourced<String>> redirects = new HashMap<>();
+  private final Set<String> unreadableRegistrations = new HashSet<>();
+  private P4kGap withoutRegistration = P4kGap.UNSTATED;
+  private P4kGap withoutRedirect = P4kGap.UNSTATED;
 
   /**
    * Takes one inventory row.
@@ -50,10 +58,21 @@ final class P4kReducedStorage {
    * @param row the row
    */
   void accept(@NotNull JsonNode row) {
+    if (isListUnreadable(row.get("locations"))) {
+      withoutRegistration = P4kGap.UNKNOWN;
+    }
+    if (isListUnreadable(row.get("locationRedirects"))) {
+      withoutRedirect = P4kGap.UNKNOWN;
+    }
     for (JsonNode cell : P4kReducedCells.elements(row.get("locations"))) {
       JsonNode slot = P4kReducedCells.value(cell);
       String guid = P4kReducedCells.link(slot.get("location"));
-      if (guid != null) {
+      boolean unreadable = isUnreadable(cell);
+      if (unreadable && guid == null) {
+        withoutRegistration = P4kGap.UNKNOWN;
+      } else if (unreadable) {
+        unreadableRegistrations.add(guid);
+      } else if (guid != null) {
         registrations.merge(
             guid,
             new Folded(
@@ -69,25 +88,41 @@ final class P4kReducedStorage {
       JsonNode redirect = P4kReducedCells.value(cell);
       String location = P4kReducedCells.link(redirect.get("location"));
       String inventory = P4kReducedCells.link(redirect.get("inventoryLocation"));
-      if (location != null && inventory != null) {
+      boolean unreadable = isUnreadable(cell);
+      if (unreadable && location == null) {
+        withoutRedirect = P4kGap.UNKNOWN;
+      } else if (unreadable) {
+        redirects.putIfAbsent(location, P4kSourced.missing(P4kGap.UNREADABLE));
+      } else if (location != null && inventory != null) {
         redirects.putIfAbsent(
             location, new P4kSourced<>(inventory, P4kReducedCells.strictest(cell)));
       }
     }
   }
 
+  private static boolean isUnreadable(@NotNull JsonNode cell) {
+    return !P4kReducedCells.unreadable(cell, "location").isEmpty();
+  }
+
   /**
    * Returns the registration of one object.
    *
    * @param guid the object's GUID, or {@code null}
-   * @return its registration with its origin, the absent value when no slot names it
+   * @return its registration with its origin; the absent value when no slot names it
    */
   @NotNull
   P4kSourced<P4kStorageRegistration> registration(@Nullable String guid) {
+    if (guid != null && unreadableRegistrations.contains(guid)) {
+      return P4kSourced.missing(P4kGap.UNREADABLE);
+    }
     Folded folded = guid == null ? null : registrations.get(guid);
     return folded == null
-        ? P4kSourced.absent()
+        ? P4kSourced.missing(withoutRegistration)
         : new P4kSourced<>(folded.registration(), folded.origin());
+  }
+
+  private static boolean isListUnreadable(@Nullable JsonNode list) {
+    return !P4kReducedCells.value(list).isArray() && P4kReducedCells.gap(list) == P4kGap.UNREADABLE;
   }
 
   /**
@@ -99,7 +134,8 @@ final class P4kReducedStorage {
    */
   @NotNull
   P4kSourced<String> inventoryOf(@Nullable String guid) {
-    return guid == null ? P4kSourced.absent() : redirects.getOrDefault(guid, P4kSourced.absent());
+    P4kSourced<String> none = P4kSourced.missing(withoutRedirect);
+    return guid == null ? none : redirects.getOrDefault(guid, none);
   }
 
   /**

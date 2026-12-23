@@ -27,6 +27,8 @@ import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCe
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
@@ -38,6 +40,8 @@ class P4kReducedJumpPointsTest {
 
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
   private static final String GATE = "00000000-0000-4000-8000-000000004185";
+  private static final String OWNER = "00000000-0000-4000-8000-000000004186";
+  private static final String OTHER = "00000000-0000-4000-8000-000000004187";
 
   private final P4kReducedJumpPoints jumpPoints = new P4kReducedJumpPoints();
 
@@ -49,8 +53,8 @@ class P4kReducedJumpPointsTest {
 
     assertThat(jumpPoints.largestShipSize(GATE))
         .isEqualTo(new P4kSourced<>("XL", P4kValueOrigin.UNENCRYPTED));
-    assertThat(jumpPoints.largestShipSize("other")).isEqualTo(P4kSourced.absent());
-    assertThat(jumpPoints.largestShipSize(null)).isEqualTo(P4kSourced.absent());
+    assertThat(jumpPoints.largestShipSize("other")).isEqualTo(P4kSourced.missing(P4kGap.UNKNOWN));
+    assertThat(jumpPoints.largestShipSize(null)).isEqualTo(P4kSourced.missing(P4kGap.UNKNOWN));
   }
 
   @Test
@@ -63,13 +67,46 @@ class P4kReducedJumpPointsTest {
   }
 
   @Test
-  void aGateWithoutAReadableConfiguration_statesNoSize() {
-    acceptConfiguration(7, 0, ABSENT);
+  void aGateWithAConfigurationWithoutASize_isNotReadCompletely() {
+    acceptConfiguration(7, 0, text("XL"));
+    acceptConfiguration(7, 1, ABSENT);
+    acceptGate(cell("true"), 0, 1);
+
+    assertThat(jumpPoints.largestShipSize(GATE)).isEqualTo(P4kSourced.missing(P4kGap.UNREADABLE));
+  }
+
+  @Test
+  void aGateWithAConfigurationTheCatalogueDoesNotList_isNotReadCompletely() {
+    acceptConfiguration(7, 0, text("XL"));
     acceptGate(cell("true"), 0, 3);
+
+    assertThat(jumpPoints.largestShipSize(GATE)).isEqualTo(P4kSourced.missing(P4kGap.UNREADABLE));
+  }
+
+  @Test
+  void aGateWithAnUnreadablePart_isNotReadCompletely() {
+    acceptConfiguration(7, 0, text("XL"));
+    acceptGate(P4kCells.withState("unreadable").toString(), 0);
+
+    assertThat(jumpPoints.largestShipSize(GATE)).isEqualTo(P4kSourced.missing(P4kGap.UNREADABLE));
+  }
+
+  @Test
+  void anAbsentGate_tellsNothing() {
     jumpPoints.accept(
         "placements.jumpEndpoints", read(object("starmapRecordGuid", text(GATE), "gate", ABSENT)));
 
-    assertThat(jumpPoints.largestShipSize(GATE)).isEqualTo(P4kSourced.absent());
+    assertThat(jumpPoints.largestShipSize(GATE)).isEqualTo(P4kSourced.missing(P4kGap.UNKNOWN));
+  }
+
+  @Test
+  void aConfigurationOfAnotherOwnerAtTheSameIndex_isNotTheGates() {
+    acceptConfiguration(OTHER, 7, 0, text("S"));
+    acceptConfiguration(7, 0, text("XL"));
+    acceptGate(cell("true"), 0);
+
+    assertThat(jumpPoints.largestShipSize(GATE))
+        .isEqualTo(new P4kSourced<>("XL", P4kValueOrigin.UNENCRYPTED));
   }
 
   @Test
@@ -78,16 +115,23 @@ class P4kReducedJumpPointsTest {
     acceptConfiguration(7, 1, text("S"));
     acceptGate(cell("true"), 0, 1);
 
-    assertThat(jumpPoints.largestShipSize(GATE)).isEqualTo(P4kSourced.absent());
+    assertThat(jumpPoints.largestShipSize(GATE)).isEqualTo(P4kSourced.missing(P4kGap.UNREADABLE));
   }
 
-  private void acceptConfiguration(int owner, int ordinal, @NotNull String size) {
+  private void acceptConfiguration(int index, int ordinal, @NotNull String size) {
+    acceptConfiguration(OWNER, index, ordinal, size);
+  }
+
+  private void acceptConfiguration(
+      @NotNull String owner, int index, int ordinal, @NotNull String size) {
     jumpPoints.accept(
         "configurations.jumpPointConfigurations",
         read(
             object(
+                "ownerGuid",
+                text(owner),
                 "ownerRecordIndex",
-                cell(String.valueOf(owner)),
+                cell(String.valueOf(index)),
                 "componentOrdinal",
                 cell(String.valueOf(ordinal)),
                 "largestShipSizeCode",
@@ -115,7 +159,11 @@ class P4kReducedJumpPointsTest {
                         "marker",
                         marker,
                         "entities",
-                        "[{\"operatingConfigurations\":" + cell("[" + references + "]") + "}]")))));
+                        "[{\"operatingEntity\":"
+                            + cell(object("ownerGuid", text(OWNER)))
+                            + ",\"operatingConfigurations\":"
+                            + cell("[" + references + "]")
+                            + "}]")))));
   }
 
   @NotNull

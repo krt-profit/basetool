@@ -54,9 +54,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 @RequiredArgsConstructor(access = AccessLevel.PROTECTED)
 abstract class P4kItemRowReconciler<R, V> {
 
-  /** The value an unreadable value is reported with. */
-  static final String UNREADABLE = "unreadable";
-
   /** The rows, keyed by their item's id. */
   private final JpaRepository<R, UUID> repository;
 
@@ -115,8 +112,7 @@ abstract class P4kItemRowReconciler<R, V> {
       if (reading instanceof P4kItemReading.Unknown<V>(Set<String> fields)) {
         fields.stream()
             .sorted()
-            .forEach(
-                field -> context.getReport().unknownValue(P4kKind.ITEM, item, field, UNREADABLE));
+            .forEach(field -> context.getReport().unreadable(P4kKind.ITEM, item, field));
       }
     }
     return readings;

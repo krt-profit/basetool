@@ -168,6 +168,12 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   `present` reads as `null`, a link whose `status` is not `present` as no link, a text id as the
   text `texts.publicNames` or `texts.gameTexts` holds for it, and a dataset the import does not
   map is skipped unread.
+- **A cell nobody can read is no missing value.** `absent` and `null` say that the source states
+  none; `unreadable`, `unsupported` and `invalid` say that it states one the catalogue cannot give.
+  For the starmap objects and the loading times (REQ-P4K-034, REQ-P4K-120), the stats, facts and
+  fire modes of an item (REQ-P4K-030, REQ-P4K-111), its default mounts (REQ-P4K-084), the values
+  of its loadout parts (REQ-P4K-119) and a ship's power pools, such a cell keeps the stored value
+  and is one `UNKNOWN_VALUE` row with the new value `unreadable`, in a preview too.
 - **The old formats are gone:** the flat format of the KRT P4K Reader and the version-2 catalogue
   of p4kx 0.4 have no reader; such a file fails the gate as `schema_version`.
 
@@ -178,6 +184,8 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
 - [x] No reader of an old format remains (`P4kCatalogDto`, `P4kCatalogueReader`,
   `P4kCatalogueReaders`).
 - [x] A sourced cell whose `state` is not `present` reads as `null` even when it holds a value.
+- [x] For each cell state the schema lists, a fact of a starmap object is written, cleared or kept,
+  and only `unreadable`, `unsupported` and `invalid` are reported.
 
 An unknown value is an `UNKNOWN_VALUE` report row (field and value) and counts in the run's
 `unknownValues`. The reduced
@@ -3081,8 +3089,11 @@ UEX row linked to it stays usable.
   row.
 - [x] An APPLY stores an object's quantum travel radii, the routing rules of its type and its travel
   block with their origins; an absent radius stays unstated, an explicit zero stays zero.
-- [x] A jump gate stores the largest ship its configuration admits; a catalogue that states none
-  keeps the stored size, and an unknown code is reported.
+- [x] A jump gate stores the largest ship its configuration admits, `TINY` included; a catalogue that
+  states none keeps the stored size, and an unknown code is reported.
+- [x] A fact the catalogue leaves out clears its column; one it cannot read keeps the stored value,
+  loses its attestation and is reported.
+- [x] A gate with an unreadable part states no size, and a configuration of another owner is not joined.
 
 For routing (REQ-TRADE-012) an object stores `obstruction_radius`, `arrival_radius` and
 `adoption_radius` in metres (`quantumTravelData`), `block_travel` (`blockTravel`) and from its type
@@ -3093,23 +3104,34 @@ For routing (REQ-TRADE-012) an object stores `obstruction_radius`, `arrival_radi
 For the starmap (REQ-MAP-003, REQ-MAP-016) an object stores:
 
 - `amenities`, the names of the `definitions.starmapAmenities` it links to in the catalogue's order,
-  repeats included. An object without any holds an empty list; when a link leads to no name, the list
-  counts as unstated and the stored one stays without its attestation;
+  repeats included. An object without any holds an empty list; when a link leads to no name, the
+  stored list stays without its attestation;
 - `affiliation` and `jurisdiction`, the linked record (the last segment of its path, e.g.
   `headhunters`), which is no name to show. The catalogue names no affiliation, so the starmap takes
   the faction's name from UEX (REQ-MAP-016);
 - `body_radius`, the surface radius of a celestial body in metres (`planetRadius` of its placement);
 - `description` and `description_de`, game texts like the name.
 
-A jump gate stores `largest_ship_size` (`XS` to `XL`, REQ-TRADE-031): the `largestShipSizeCode` of
-the `configurations.jumpPointConfigurations` its gate entities operate, joined through
-`placements.jumpEndpoints`. An object without a joined configuration, or with several that disagree,
-states no size; the stored size then stays without its attestation, because the catalogue can fail
-to read a placement. A code outside `XS` to `XL` is an unknown value (REQ-P4K-003).
+A jump gate stores `largest_ship_size` (`TINY`, `XS`, `S`, `M`, `L` or `XL`, REQ-TRADE-031): the
+`largestShipSizeCode` of the `configurations.jumpPointConfigurations` its gate entities operate, joined
+through `placements.jumpEndpoints` by the owner's GUID, its record index and the component's ordinal.
+p4kx documents `TINY` as one step below `XS`; no ship class of the Basetool has it. An object without
+a joined configuration states no size. A gate with a part the catalogue cannot read, with a
+configuration it does not list, or with several that disagree is not completely read and is reported.
+In each of these cases the stored size stays without its attestation. Any other code is an unknown
+value (REQ-P4K-003) and keeps the stored size too.
 
 Every record with a GUID is matched by that GUID or added (`ADDED`); the P4K writes every column
-but the admin's visibility override, a `null` included, and a changed column is a `CHANGED` report
-row. The parent is set once the whole kind is read; a `parentGuid` the catalogue does not list
+but the admin's visibility override, and a changed column is a `CHANGED` report row. One rule holds
+for all these facts, the position, the parent and the storage registration (REQ-P4K-083) included:
+
+- a fact the source leaves out (`absent`, `null`) clears the column;
+- a fact the catalogue cannot read (REQ-P4K-003), a position with an unreadable coordinate included,
+  keeps the stored value without its attestation and is one `UNKNOWN_VALUE` row;
+- a fact the catalogue does not tell about, such as the type of an object that names one the export
+  does not list, keeps the stored value without its attestation.
+
+The parent is set once the whole kind is read; a `parentGuid` the catalogue does not list
 leaves the parent `null`. A GUID the catalogue repeats is read once. `name`, `name_de` and the
 descriptions are game texts (`@GameText`): a report row names the object by its class name only. A catalogue without
 starmap objects leaves the tree and the links as they are. The result's `starmapObjects` counts the
@@ -3118,7 +3140,8 @@ objects (`matched`, `enriched`, `created`) and the UEX rows left unlinked (`unma
 **Enforced by:** `P4kStarmapImportTest`, `P4kReducedStarmapTest`, `P4kReducedJumpPointsTest`,
  `GameTextClassificationTest` ·
 **Code:** `P4kStarmapReconciler`, `P4kStarmapFacts`, `P4kMirroredFacts`, `P4kReducedStarmap`,
-`P4kReducedJumpPoints`, `P4kReducedStarmapAmenities`, `StarmapObject` (V352, V546, V550, V551) · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) · **Issues:** #2896, #3044, #4182, #4185, #4387
+`P4kReducedJumpPoints`, `P4kReducedStarmapAmenities`, `P4kSourced`, `P4kGap`, `JumpTunnelSize`,
+`StarmapObject` (V352, V546, V550, V551, V553) · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) · **Issues:** #2896, #3044, #4182, #4185, #4387
 
 ### REQ-P4K-083 — a starmap object carries the player storage the game registers for it
 
@@ -5131,7 +5154,8 @@ GUID, in `cargo_loading_rule` (`V548`), for the loading time and the auto-load f
 - **Per box size.** Such a column holds one entry per size the record states, by ascending size,
   from 0.125 to 32 SCU. A stated zero is a value; a size without a value has no entry.
 - **One record, its own columns.** The columns of the other record stay `NULL`. Each mirrors the
-  record, an unstated value as `NULL`, and carries its origin in `p4k_value_origins` (REQ-P4K-085).
+  record, an unstated value as `NULL`, and carries its origin in `p4k_value_origins` (REQ-P4K-085);
+  one the catalogue cannot read stays as it is stored and is reported (REQ-P4K-003).
 - **Runs.** A record is matched by its GUID, reported, stamped and swept like the other kinds
   (REQ-P4K-011), opens no review case and can be corrected (REQ-P4K-108).
 

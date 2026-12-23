@@ -53,6 +53,9 @@ public final class P4kImportReport {
   /** The {@code field_name} of the row of a port type on neither list of REQ-LOADOUT-029. */
   static final String PORT_TYPE_FIELD = "types";
 
+  /** The {@code new_value} of the row of a value the catalogue cannot read. */
+  private static final String UNREADABLE = "unreadable";
+
   /** The {@code field_name} of a {@link P4kChangeType#LOADOUT_ISSUES} row. */
   private static final String LOADOUT_FIELD = "loadout";
 
@@ -386,6 +389,17 @@ public final class P4kImportReport {
     change.setFieldName(field);
     change.setNewValue(shorten(value));
     add(change);
+  }
+
+  /**
+   * Records a value the catalogue states but cannot read (REQ-P4K-003).
+   *
+   * @param kind the kind
+   * @param record the record
+   * @param field the column or catalogue field
+   */
+  public void unreadable(@NotNull P4kKind kind, @NotNull P4kRecord record, @NotNull String field) {
+    unknownValue(kind, record, field, UNREADABLE);
   }
 
   /**

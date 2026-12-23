@@ -215,7 +215,8 @@ final class P4kReducedParts {
             powerPools),
         resources.commodities(texts),
         blueprints.blueprints(texts),
-        starmap.build(texts, storage, jumpPoints, starmapAmenities),
+        starmap.build(
+            texts, storage, jumpPoints, starmapAmenities, head.isComplete(P4kKind.STARMAP_OBJECT)),
         listings.shops(),
         listings.storeSlugs(),
         shipStorePledges,

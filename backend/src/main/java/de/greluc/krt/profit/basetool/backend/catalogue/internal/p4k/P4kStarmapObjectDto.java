@@ -106,22 +106,14 @@ public record P4kStarmapObjectDto(
   }
 
   /**
-   * Returns one coordinate of a complete, finite position.
+   * Returns one coordinate of the position.
    *
    * @param axis {@code 0}, {@code 1} or {@code 2} for x, y and z
-   * @return the coordinate, or {@code null} when the position is absent or incomplete
+   * @return the coordinate, or the position's gap; a position of another number of axes cannot be
+   *     read
    */
-  @Nullable
-  public Double coordinate(int axis) {
-    List<Double> coordinates = position.value();
-    if (coordinates == null || coordinates.size() != AXES || coordinates.contains(null)) {
-      return null;
-    }
-    for (Double value : coordinates) {
-      if (!Double.isFinite(value)) {
-        return null;
-      }
-    }
-    return coordinates.get(axis);
+  @NotNull
+  public P4kSourced<Double> coordinate(int axis) {
+    return position.map(coordinates -> coordinates.size() == AXES ? coordinates.get(axis) : null);
   }
 }

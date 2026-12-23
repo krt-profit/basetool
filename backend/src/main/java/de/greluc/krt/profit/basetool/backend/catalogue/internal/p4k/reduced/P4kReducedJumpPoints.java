@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -45,26 +46,33 @@ final class P4kReducedJumpPoints {
   /** The datasets this part reads. */
   static final Set<String> PATHS = Set.of(CONFIGURATIONS, ENDPOINTS);
 
+  /** The field naming the GUID of a component's owner. */
+  private static final String OWNER_GUID = "ownerGuid";
+
   private final Map<Component, P4kSourced<String>> sizes = new HashMap<>();
   private final Map<String, List<Gate>> gates = new HashMap<>();
 
   /**
    * One physical component.
    *
+   * @param ownerGuid the GUID of the owning record
    * @param ownerRecordIndex the index of the owning record
    * @param ordinal the component's place among the owner's components
    */
-  private record Component(@Nullable Integer ownerRecordIndex, @Nullable Integer ordinal) {
+  private record Component(
+      @Nullable String ownerGuid, @Nullable Integer ownerRecordIndex, @Nullable Integer ordinal) {
 
     /**
      * Reads the component a row names.
      *
+     * @param ownerGuid the GUID of its owner
      * @param row the row
      * @return the component
      */
     @NotNull
-    private static Component of(@NotNull JsonNode row) {
+    private static Component of(@Nullable String ownerGuid, @NotNull JsonNode row) {
       return new Component(
+          ownerGuid,
           P4kReducedCells.integer(row.get("ownerRecordIndex")),
           P4kReducedCells.integer(row.get("componentOrdinal")));
     }
@@ -74,9 +82,11 @@ final class P4kReducedJumpPoints {
    * One placed gate of a starmap object.
    *
    * @param configurations the configurations its entities operate
+   * @param readable whether the catalogue can read every part of the gate
    * @param origin the strictest origin of the join
    */
-  private record Gate(@NotNull List<Component> configurations, @NotNull P4kValueOrigin origin) {}
+  private record Gate(
+      @NotNull List<Component> configurations, boolean readable, @NotNull P4kValueOrigin origin) {}
 
   /**
    * Takes one row.
@@ -87,7 +97,8 @@ final class P4kReducedJumpPoints {
   void accept(@NotNull String path, @NotNull JsonNode row) {
     if (CONFIGURATIONS.equals(path)) {
       sizes.putIfAbsent(
-          Component.of(row), P4kReducedCells.sourcedText(row.get("largestShipSizeCode")));
+          Component.of(P4kReducedCells.text(row.get(OWNER_GUID)), row),
+          P4kReducedCells.sourcedText(row.get("largestShipSizeCode")));
       return;
     }
     String object = P4kReducedCells.text(row.get("starmapRecordGuid"));
@@ -97,8 +108,11 @@ final class P4kReducedJumpPoints {
     JsonNode gate = row.get("gate");
     List<Component> configurations = new ArrayList<>();
     for (JsonNode entity : P4kReducedCells.list(P4kReducedCells.child(gate, "entities"))) {
+      String owner =
+          P4kReducedCells.text(
+              P4kReducedCells.child(P4kReducedCells.child(entity, "operatingEntity"), OWNER_GUID));
       P4kReducedCells.list(P4kReducedCells.child(entity, "operatingConfigurations")).stream()
-          .map(Component::of)
+          .map(configuration -> Component.of(owner, configuration))
           .forEach(configurations::add);
     }
     gates
@@ -106,6 +120,7 @@ final class P4kReducedJumpPoints {
         .add(
             new Gate(
                 configurations,
+                P4kReducedCells.unreadable(gate, "gate").isEmpty(),
                 P4kReducedCells.strictest(gate)
                     .and(P4kReducedCells.origin(row.get("starmapRecordGuid")))));
   }
@@ -114,26 +129,28 @@ final class P4kReducedJumpPoints {
    * Returns the size code of the largest ship a starmap object's gate admits.
    *
    * @param objectGuid the object's GUID, or {@code null}
-   * @return the code with the strictest origin of the join; the absent value for an object without
-   *     a joined configuration and for one whose configurations disagree
+   * @return the code with the strictest origin of the join; {@link P4kGap#UNKNOWN} for an object
+   *     without a gate that operates a configuration, and {@link P4kGap#UNREADABLE} when a part of
+   *     a gate cannot be read, one of its configurations is not listed or states no size, or two
+   *     disagree
    */
   @NotNull
   P4kSourced<String> largestShipSize(@Nullable String objectGuid) {
     String code = null;
     P4kValueOrigin origin = P4kValueOrigin.UNENCRYPTED;
     for (Gate gate : gates.getOrDefault(objectGuid, List.of())) {
+      if (!gate.readable()) {
+        return P4kSourced.missing(P4kGap.UNREADABLE);
+      }
       for (Component configuration : gate.configurations()) {
         P4kSourced<String> size = sizes.getOrDefault(configuration, P4kSourced.absent());
-        if (size.value() == null) {
-          continue;
-        }
-        if (code != null && !code.equals(size.value())) {
-          return P4kSourced.absent();
+        if (size.value() == null || (code != null && !code.equals(size.value()))) {
+          return P4kSourced.missing(P4kGap.UNREADABLE);
         }
         code = size.value();
         origin = origin.and(gate.origin()).and(size.origin());
       }
     }
-    return P4kSourced.of(code, origin);
+    return code == null ? P4kSourced.missing(P4kGap.UNKNOWN) : new P4kSourced<>(code, origin);
   }
 }

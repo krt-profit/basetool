@@ -64,8 +64,7 @@ class P4kPlaceValueOriginReaderTest {
         .isEqualTo(new P4kSourced<>(P4kStorageRows.PYRO_STAR.toString(), UNENCRYPTED));
     assertThat(restStop.hideInStarmap()).isEqualTo(new P4kSourced<>(false, UNENCRYPTED));
     assertThat(restStop.system()).isEqualTo(new P4kSourced<>("pyro", UNENCRYPTED));
-    assertThat(restStop.position().origin()).isEqualTo(UNENCRYPTED);
-    assertThat(restStop.coordinate(0)).isEqualTo(-4296207043.645);
+    assertThat(restStop.coordinate(0)).isEqualTo(new P4kSourced<>(-4296207043.645, UNENCRYPTED));
     assertThat(restStop.storage()).isEqualTo(P4kSourced.absent());
   }
 

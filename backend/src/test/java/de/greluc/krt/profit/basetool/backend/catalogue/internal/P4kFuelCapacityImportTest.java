@@ -138,8 +138,7 @@ class P4kFuelCapacityImportTest {
         .filteredOn(change -> P4kFuelCapacityReconciler.FIELD.equals(change.getFieldName()))
         .extracting(
             P4kImportChange::getKind, P4kImportChange::getChangeType, P4kImportChange::getNewValue)
-        .containsExactly(
-            tuple(P4kKind.ITEM, P4kChangeType.UNKNOWN_VALUE, P4kFuelCapacityReconciler.UNREADABLE));
+        .containsExactly(tuple(P4kKind.ITEM, P4kChangeType.UNKNOWN_VALUE, "unreadable"));
     assertThat(capacity(TANK).orElseThrow().getCapacityScu()).isEqualTo(14.3);
     assertThat(shipTypeRepository.findByP4kUuid(SHIP).orElseThrow().getFuelHydrogen())
         .isEqualTo(14.3);

@@ -144,7 +144,7 @@ class P4kMiningLaserImportTest {
                 P4kKind.ITEM,
                 P4kChangeType.UNKNOWN_VALUE,
                 "miningLasers.miningLaserModifiers.resistanceModifier",
-                P4kMiningLaserReconciler.UNREADABLE));
+                "unreadable"));
     GameItemMiningLaser kept = stored(LASER).orElseThrow();
     assertThat(kept.getResistance()).isEqualTo(-30.0);
     assertThat(kept.getInertFilter()).isEqualTo(40.0);

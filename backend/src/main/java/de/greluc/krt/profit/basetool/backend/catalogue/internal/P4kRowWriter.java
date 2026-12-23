@@ -20,9 +20,11 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import lombok.AccessLevel;
@@ -344,6 +346,31 @@ final class P4kRowWriter {
       @NotNull Function<V, String> label) {
     if (!P4kFields.sameValue(current, incoming)) {
       write(column, current, incoming, setter, label);
+    }
+  }
+
+  /**
+   * Mirrors a sourced value into a column of the P4K's own: a value the source leaves out clears
+   * the column, one the catalogue cannot read or does not tell about keeps the stored value, and an
+   * unreadable one is reported.
+   *
+   * @param column the column written
+   * @param current the row's value
+   * @param incoming the catalogue's value
+   * @param setter writes the value
+   * @param label renders a value as an identifier or short summary for the report
+   * @param <V> the value type
+   */
+  <V> void mirrorSourced(
+      @NotNull String column,
+      @Nullable V current,
+      @NotNull P4kSourced<V> incoming,
+      @NotNull Consumer<V> setter,
+      @NotNull Function<V, String> label) {
+    if (!incoming.keepsStored()) {
+      mirror(column, current, incoming.value(), setter, label);
+    } else if (incoming.gap() == P4kGap.UNREADABLE) {
+      context.getReport().unreadable(kind, record, column);
     }
   }
 
