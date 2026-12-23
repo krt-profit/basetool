@@ -438,13 +438,13 @@ class PurchasingPageControllerTest {
   @Test
   void partnersEncodesTheQueryInThePaginationBase() {
     switchOn();
-    when(purchasingClient.partners("a b", null, null, 0, 10)).thenReturn(page(List.of()));
+    when(purchasingClient.partners("a+b c", null, null, 0, 10)).thenReturn(page(List.of()));
     Model model = new ExtendedModelMap();
 
-    controller.partners("a b", null, null, null, null, "results", model);
+    controller.partners("a+b c", null, null, null, null, "results", model);
 
     assertThat(model.getAttribute("paginationBaseUrl"))
-        .isEqualTo("/purchasing/partners?query=a%20b");
+        .isEqualTo("/purchasing/partners?query=a%2Bb%20c");
   }
 
   @Test
