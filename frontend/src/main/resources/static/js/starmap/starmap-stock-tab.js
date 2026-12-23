@@ -1,0 +1,238 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** The tab *Bestand* of the place details: own stock and the unit's, by source (REQ-MAP-020). */
+
+import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { krtHtml } from '/js/kernel/krt-html.js';
+import { localisedName } from '/js/kernel/krt-localised-name.js';
+import { PagedRows, renderMore } from '/js/starmap/starmap-paged-rows.js';
+import { mapText } from '/js/starmap/starmap-text.js';
+import { amountText, dueText } from '/js/starmap/starmap-values.js';
+
+/** @import { DetailsTab } from '/js/starmap/starmap-details.js' */
+/** @import { MapObject } from '/js/starmap/starmap-model.js' */
+/** @import { RowPage } from '/js/starmap/starmap-paged-rows.js' */
+
+/** @typedef {ApiDto<'MapStockRow'>} StockRow */
+/** @typedef {ApiDto<'StarmapStockSectionDto'>} StockSection */
+
+/** How many decimals an amount of cargo shows. */
+const CARGO_DECIMALS = 3;
+
+/**
+ * The page each section comes from, filtered to a place by its id.
+ *
+ * @type {Record<string, (place: string) => string>}
+ */
+const SECTION_PAGES = {
+    OWN_LAGER: (place) => `/inventory?storage=my&locationIds=${place}`,
+    OWN_INVENTORY: (place) => `/personal-inventory?locationId=${place}`,
+    OWN_SHIPS: (place) => `/hangar?locationId=${place}`,
+    OWN_REFINERY_ORDERS: (place) => `/refinery-orders?locationId=${place}&onlyMine=true`,
+    UNIT_LAGER: (place) => `/inventory?storage=all&locationIds=${place}`,
+    UNIT_REFINERY_ORDERS: (place) => `/refinery-orders?locationId=${place}`,
+};
+
+/**
+ * Writes an amount with its unit.
+ *
+ * @param {number} amount the amount
+ * @param {string | null | undefined} unit what it counts
+ * @returns {string} the text
+ */
+function quantityText(amount, unit) {
+    return mapText(`stock.unit.${unit || 'PIECE'}`, amountText(amount, CARGO_DECIMALS));
+}
+
+/**
+ * Renders a row.
+ *
+ * @param {StockRow} row the row
+ * @param {boolean} allUnits whether it names its org unit
+ * @returns {KrtHtml} the row
+ */
+function stockRow(
+    { name, nameDe, detail, amount, unit, ownAmount, orgUnit, state, dueAt },
+    allUnits,
+) {
+    const facts = [
+        detail,
+        allUnits ? orgUnit : null,
+        ownAmount == null ? null : mapText('stock.own', quantityText(ownAmount, unit)),
+    ].filter(Boolean);
+    const value =
+        amount != null
+            ? quantityText(amount, unit)
+            : state === 'RUNNING' && dueAt
+              ? mapText('stock.running', dueText(dueAt))
+              : state === 'READY'
+                ? mapText('stock.ready')
+                : null;
+    return krtHtml`<li><div class="master-row place-list__fact"><span class="place-list__main">${
+        localisedName(name, nameDe) || mapText('stock.order')
+    }${
+        facts.length === 0 ? '' : krtHtml`<span class="place-list__sub">${facts.join(' · ')}</span>`
+    }</span>${
+        value === null ? '' : krtHtml`<span class="place-list__value">${value}</span>`
+    }</div></li>`;
+}
+
+/**
+ * Shows a section as a page of its rows.
+ *
+ * @param {StockSection} section the section
+ * @returns {RowPage<StockRow>} the page
+ */
+function pageOf({ rows = [], totalRows = 0 }) {
+    return { content: rows, totalElements: totalRows };
+}
+
+/**
+ * The tab with what is read of its long sections.
+ *
+ * @implements {DetailsTab}
+ */
+export class StockTab {
+    constructor() {
+        this.id = 'stock';
+        this.atOnce = true;
+        this.fresh = true;
+        this.outOfGame = true;
+        /** @type {Map<string, PagedRows<StockRow>>} */
+        this.lists = new Map();
+        this.place = '';
+        this.asked = 0;
+        this.again = () => {};
+    }
+
+    /**
+     * Counts the entries; a place has the tab only once some are known.
+     *
+     * @param {MapObject} _object the place
+     * @param {ApiDto<'StarmapStockDto'> | null} data its stock, or null before it is read
+     * @returns {number} the count
+     */
+    count(_object, data) {
+        return data?.entries ?? 0;
+    }
+
+    /**
+     * Reads the stock at a place, as many pages of each section as were shown before. The rows of an
+     * answer a later question overtook are dropped.
+     *
+     * @param {string} place the place
+     * @returns {Promise<ApiDto<'StarmapStockDto'>>} the stock
+     */
+    async read(place) {
+        const question = ++this.asked;
+        const url = `/starmap/places/${encodeURIComponent(place)}/stock`;
+        const shown = place === this.place ? this.lists : new Map();
+        /** @type {ApiDto<'StarmapStockDto'>} */
+        const stock = await krtFetch.getJson(url);
+        /** @type {Map<string, PagedRows<StockRow>>} */
+        const lists = new Map();
+        for (const section of stock.sections ?? []) {
+            const id = section.section ?? '';
+            /** @type {PagedRows<StockRow>} */
+            const list = new PagedRows(
+                async (_query, page) => pageOf(await krtFetch.getJson(`${url}/${id}?page=${page}`)),
+                () => {
+                    if (this.lists.get(id) === list) this.again();
+                },
+                pageOf(section),
+            );
+            lists.set(id, list);
+        }
+        await Promise.all(
+            [...lists].map(async ([id, list]) => {
+                const pages = shown.get(id)?.pages ?? 1;
+                while (list.pages < pages && list.rest > 0 && list.state === 'ready') {
+                    await list.more();
+                }
+            }),
+        );
+        if (question === this.asked) {
+            this.place = place;
+            this.lists = lists;
+        }
+        return stock;
+    }
+
+    /**
+     * Renders the blocks with their sections.
+     *
+     * @param {MapObject} object the place
+     * @param {ApiDto<'StarmapStockDto'>} data its stock
+     * @returns {KrtHtml} the content
+     */
+    render({ id }, { sections = [] }) {
+        const blocks = Map.groupBy(sections, ({ block }) => block);
+        return krtHtml`${[...blocks.values()].map((block) => this.block(id, block))}`;
+    }
+
+    /**
+     * Renders a block.
+     *
+     * @param {string} place the place
+     * @param {StockSection[]} sections its sections
+     * @returns {KrtHtml} the block
+     */
+    block(place, sections) {
+        const [{ block, allUnits, rows = [] }] = sections;
+        const unit = rows[0]?.orgUnit;
+        const title =
+            block === 'OWN'
+                ? mapText('stock.mine')
+                : allUnits || !unit
+                  ? mapText('stock.allUnits')
+                  : mapText('stock.oneUnit', unit);
+        return krtHtml`<h3 class="place-list__title">${title}</h3>${sections.map((section) => this.section(place, section))}`;
+    }
+
+    /**
+     * Renders a section with the rows that are read of it, its title leading to its page.
+     *
+     * @param {string} place the place
+     * @param {StockSection} section the section
+     * @returns {KrtHtml} the section
+     */
+    section(place, { section: id, entries = 0, allUnits = false }) {
+        const list = this.lists.get(id ?? '');
+        if (!id || !list) return krtHtml``;
+        const [name, page] = [mapText(`stock.${id}`), SECTION_PAGES[id]];
+        return krtHtml`<h4 class="place-facts stock-title">${page ? krtHtml`<a href="${page(encodeURIComponent(place))}">${name}</a>` : name} <span class="tab-count">${amountText(
+            entries,
+        )}</span></h4><ul class="place-list">${list.rows.map((row) => stockRow(row, allUnits))}</ul>${renderMore(list, id)}`;
+    }
+
+    /**
+     * Connects the buttons for more rows.
+     *
+     * @param {HTMLElement} body the details' body
+     * @param {() => void} again renders the tab
+     */
+    bind(body, again) {
+        this.again = again;
+        body.addEventListener('click', (event) => {
+            const button = /** @type {Element} */ (event.target).closest('[data-more]');
+            if (button instanceof HTMLElement) this.lists.get(button.dataset.more ?? '')?.more();
+        });
+    }
+}

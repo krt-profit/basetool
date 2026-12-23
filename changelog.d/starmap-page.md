@@ -17,3 +17,6 @@
   Angebot, Nachfrage und Alter. Ein abgelaufener Preis bleibt gedämpft stehen.
 - Der Reiter *Läden* zeigt die Shops eines Ortes und ihre Artikel mit Preis und Alter, durchsuchbar und
   seitenweise geladen. Neu: `starmap.shops.old-after-days` (30) legt fest, ab wann ein Preis als alt gilt.
+- Der Reiter *Bestand* zeigt, was an einem Ort liegt: das eigene Lager, Inventar, die eigenen Schiffe
+  und Raffinerieaufträge sowie Lager und Aufträge der Einheit. Man sieht dort nur, was auch die
+  jeweilige Seite zeigt; ein Link führt gefiltert dorthin.

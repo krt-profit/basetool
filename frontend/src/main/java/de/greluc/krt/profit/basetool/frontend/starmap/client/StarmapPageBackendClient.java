@@ -26,6 +26,8 @@ import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapPlaceDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopItemDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopsDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockSectionDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapTradeDto;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -44,6 +46,8 @@ public class StarmapPageBackendClient {
   private static final String SHOPS = PLACE + "/shops";
   private static final String SHOP_ITEMS =
       SHOPS + "/{shopId}/items?query={query}&page={page}&size={size}";
+  private static final String STOCK = PLACE + "/stock";
+  private static final String STOCK_SECTION = STOCK + "/{section}?page={page}";
 
   /** How many items of a shop one page holds. */
   private static final int ITEMS_PER_PAGE = 50;
@@ -95,6 +99,30 @@ public class StarmapPageBackendClient {
   @Nullable
   public StarmapShopsDto shops(@NotNull UUID id) {
     return backendApiClient.get(SHOPS, StarmapShopsDto.class, id);
+  }
+
+  /**
+   * Reads what the caller finds at a place in stock.
+   *
+   * @param id the starmap object
+   * @return the stock, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public StarmapStockDto stock(@NotNull UUID id) {
+    return backendApiClient.get(STOCK, StarmapStockDto.class, id);
+  }
+
+  /**
+   * Reads one page of a stock section.
+   *
+   * @param id the starmap object
+   * @param section the section
+   * @param page the zero-based page
+   * @return the section with that page's rows, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public StarmapStockSectionDto stockSection(@NotNull UUID id, @NotNull String section, int page) {
+    return backendApiClient.get(STOCK_SECTION, StarmapStockSectionDto.class, id, section, page);
   }
 
   /**

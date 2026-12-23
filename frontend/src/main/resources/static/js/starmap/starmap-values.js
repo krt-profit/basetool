@@ -60,6 +60,29 @@ export function priceText(value) {
 }
 
 /**
+ * Tells in the longest whole unit how far a time lies ahead or behind.
+ *
+ * @param {number} seconds the distance, negative for the past
+ * @returns {string} the text
+ */
+function distanceText(seconds) {
+    const [unit, length] = AGE_UNITS.find(([, size]) => Math.abs(seconds) >= size) ?? AGE_UNITS[2];
+    const format = new Intl.RelativeTimeFormat(language() || undefined, { style: 'short' });
+    return format.format(Math.trunc(seconds / length), unit);
+}
+
+/**
+ * Tells how long it is until something is done.
+ *
+ * @param {string} time the time
+ * @param {number} [now] the time to tell it from
+ * @returns {string} the text
+ */
+export function dueText(time, now = Date.now()) {
+    return distanceText(Math.max(0, (Date.parse(time) - now) / 1_000));
+}
+
+/**
  * Tells how long ago something was reported, in the longest whole unit.
  *
  * @param {string | null | undefined} time the time, or nothing when it is unknown
@@ -69,8 +92,5 @@ export function priceText(value) {
 export function ageText(time, now = Date.now()) {
     const reported = time ? Date.parse(time) : NaN;
     if (Number.isNaN(reported)) return mapText('age.unknown');
-    const seconds = Math.max(0, (now - reported) / 1_000);
-    const [unit, length] = AGE_UNITS.find(([, size]) => seconds >= size) ?? AGE_UNITS[2];
-    const format = new Intl.RelativeTimeFormat(language() || undefined, { style: 'short' });
-    return format.format(-Math.floor(seconds / length), unit);
+    return distanceText(-Math.max(0, (now - reported) / 1_000));
 }

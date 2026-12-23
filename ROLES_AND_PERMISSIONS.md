@@ -1294,8 +1294,10 @@ are documented exceptions (REQ-TRADE-170…175).
 ### 3.16 Sternenkarte (starmap, REQ-MAP-\*)
 
 > **In progress** ([`starmap.md`](docs/specs/starmap.md), REQ-MAP-007, REQ-MAP-020, REQ-MAP-035). Built so
-> far: opening `/starmap` and reading the map objects (`/starmap/overview`, `/starmap/systems/{id}`,
-> `GET /api/v1/starmap`, `isAuthenticated()`), and `/admin/starmap`. The other rows are the target.
+> far: opening `/starmap`, reading the map objects, details, trade, shops and stock
+> (`/starmap/overview`, `/starmap/systems/{id}`, `/starmap/places/{id}/**`, `GET /api/v1/starmap/**`,
+> `isAuthenticated()`, the stock scoped by each source's page), searching, and `/admin/starmap`.
+> Measuring and the filters are the target.
 
 | Action | Any signed-in member | Unit member | Admin |
 |:---|:---|:---|:---|

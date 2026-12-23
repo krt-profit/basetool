@@ -37,6 +37,7 @@ import { applyTones } from '/js/starmap/starmap-tones.js';
  * @typedef {object} DetailsTab
  * @property {string} id its name, also of its text
  * @property {boolean} atOnce whether it loads with the details instead of when it is opened
+ * @property {boolean} [fresh] whether it is read again each time it opens or the window returns
  * @property {boolean} outOfGame whether a place that is no longer in the game has it
  * @property {(object: MapObject, data: any) => number | null} count how many entries it has, or null
  *     for a tab that always shows; `data` is what it read, or null before that
@@ -135,7 +136,20 @@ export class PlaceDetails {
         this.tab = id;
         this.parts.body.scrollTop = 0;
         if (this.loadOf(id).state === 'waiting') this.load(id);
-        else this.render();
+        else if (!this.refresh()) this.render();
+    }
+
+    /**
+     * Reads the open tab again when its content has no other way to stay current.
+     *
+     * @returns {boolean} whether it is read
+     */
+    refresh() {
+        const tab = this.tabs.find(({ id }) => id === this.tab);
+        const { state } = this.loadOf(this.tab);
+        const due = tab?.fresh === true && (state === 'ready' || state === 'failed');
+        if (due) this.load(this.tab);
+        return due;
     }
 
     /**
@@ -169,7 +183,7 @@ export class PlaceDetails {
     }
 
     /**
-     * Lists the tabs the place has.
+     * Lists the tabs the place has. One that failed to load stays, so it can be read again.
      *
      * @param {MapObject} object the place
      * @returns {{ tab: DetailsTab, count: number | null }[]} the tabs with their counts
@@ -177,7 +191,11 @@ export class PlaceDetails {
     tabsOf(object) {
         return this.tabs
             .filter(({ outOfGame }) => outOfGame || object.mark !== 'NOT_IN_GAME')
-            .map((tab) => ({ tab, count: tab.count(object, this.loadOf(tab.id).data) }))
+            .map((tab) => {
+                const { state, data } = this.loadOf(tab.id);
+                const count = tab.count(object, data);
+                return { tab, count: count === 0 && state === 'failed' ? null : count };
+            })
             .filter(({ count }) => count !== 0);
     }
 

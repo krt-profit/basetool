@@ -1618,6 +1618,18 @@ val testStarmapShopsJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
+val testStarmapStockJs =
+  registerNodeScriptTest(
+    "testStarmapStockJs",
+    "Tests of the starmap's stock: own stock and the unit's by source, and long sections page by page.",
+    "scripts/starmap-stock.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testStarmapSurfaceJs =
   registerNodeScriptTest(
     "testStarmapSurfaceJs",
@@ -2022,6 +2034,7 @@ tasks.named("check").configure {
     testStarmapSceneJs,
     testStarmapSearchJs,
     testStarmapShopsJs,
+    testStarmapStockJs,
     testStarmapSurfaceJs,
     testStarmapStepsJs,
     testLoanerMatrixJs,

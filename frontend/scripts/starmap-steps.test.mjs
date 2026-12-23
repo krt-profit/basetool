@@ -132,10 +132,16 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 async function open({
     readSystem = () => Promise.resolve(SYSTEM),
     readPlace = () => Promise.resolve({}),
+    readStock = () => Promise.resolve({ entries: 0, sections: [] }),
     loadGlobe = null,
     stored = null,
 } = {}) {
     const { document, globals } = fakePage({ path: '/starmap' });
+    const returning = [];
+    document.hidden = false;
+    globals.window.addEventListener = (type, listen) => type === 'focus' && returning.push(listen);
+    document.addEventListener = (type, listen) =>
+        type === 'visibilitychange' && returning.push(listen);
     const menu = Object.fromEntries(
         [
             '[aria-controls]',
@@ -185,7 +191,9 @@ async function open({
                           connections: [],
                       })
                     : url.includes('/places/')
-                      ? readPlace(url.split('/').slice(3).join('/'))
+                      ? (url.includes('/stock') ? readStock : readPlace)(
+                            url.split('/').slice(3).join('/'),
+                        )
                       : readSystem(url);
             },
         },
@@ -226,7 +234,12 @@ async function open({
         element(id).fire('click', { target });
         await rest();
     };
+    /** Tells the page that its window is in front again, as a browser does it. */
+    const windowReturns = () => {
+        for (const listen of returning) listen();
+    };
     return {
+        windowReturns,
         element,
         drawing,
         asked,
@@ -551,6 +564,66 @@ async function open({
     assert.equal(page.element('starmap-details-tabs').hidden, true, 'only the head is left');
     assert.match(page.element('starmap-details-head').markup, /mark\.NOT_IN_GAME/);
     assert.equal(page.element('starmap-details-body').markup, '');
+}
+
+{
+    const lost = object('ruin', 'OUTPOST', [0, 5_000_000, 0], {
+        drawn: false,
+        mark: 'NOT_IN_GAME',
+    });
+    const gold = (amount) => ({
+        entries: 1,
+        sections: [
+            {
+                section: 'OWN_LAGER',
+                block: 'OWN',
+                entries: 1,
+                totalRows: 1,
+                rows: [{ name: 'Gold', amount, unit: 'SCU' }],
+            },
+        ],
+    });
+    const answers = [];
+    const page = await open({
+        readSystem: () => Promise.resolve({ ...SYSTEM, objects: [...SYSTEM.objects, lost] }),
+        readStock: () => new Promise((resolve, reject) => answers.push({ resolve, reject })),
+    });
+    const [tabs, body] = [
+        page.element('starmap-details-tabs'),
+        page.element('starmap-details-body'),
+    ];
+    await page.click('starmap-list', { mapId: 'twin-a' });
+    assert.doesNotMatch(tabs.markup, /stock/, 'nothing hints at stock before it is known');
+    answers.shift().resolve(gold(5));
+    await page.rest();
+    assert.match(tabs.markup, /data-details-tab="stock"[^]*tab-count">1</);
+
+    await page.click('starmap-details-tabs', { detailsTab: 'stock' });
+    assert.match(body.markup, /Gold<[^]*unit\.SCU5/, 'what is known stays while it is read again');
+    answers.shift().resolve(gold(6));
+    await page.rest();
+    assert.match(body.markup, /unit\.SCU6/);
+
+    page.windowReturns();
+    assert.equal(answers.length, 1, 'one read, whatever tells of the return');
+    answers.shift().reject(new Error('down'));
+    await page.rest();
+    assert.match(body.markup, /details\.failed[^]*data-details-retry/);
+    assert.match(tabs.markup, /data-details-tab="stock"/, 'a failed tab stays');
+    await page.click('starmap-details-body', { detailsRetry: '' });
+    answers.shift().resolve({ entries: 0, sections: [] });
+    await page.rest();
+    assert.doesNotMatch(tabs.markup, /stock/, 'an empty tab is left out');
+
+    await page.click('starmap-details-tabs', { detailsTab: 'overview' });
+    page.windowReturns();
+    assert.equal(answers.length, 0, 'another tab reads nothing');
+
+    await page.click('starmap-list', { mapId: 'ruin' });
+    answers.shift().resolve(gold(7));
+    await page.rest();
+    assert.match(body.markup, /unit\.SCU7/, 'a place that left the game shows its stock');
+    assert.equal((tabs.markup.match(/data-details-tab/g) || []).length, 1);
 }
 
 {

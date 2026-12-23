@@ -177,7 +177,7 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 
 **Acceptance**
 
-- [ ] An outpost without trade and stock shows one tab; a landing zone with all of them shows four
+- [x] An outpost without trade and stock shows one tab; a landing zone with all of them shows four
   with counts.
 
 #### REQ-MAP-016 — For each fact one source leads
@@ -251,12 +251,16 @@ accepted this.
 | *Einheit* | Einheitslager, refinery orders of the unit | the active unit; without one the caller's whole reach (REQ-ORG-032), headed „Alle meine Org-Einheiten", each row with its unit's shorthand |
 
 - One read-only section per source with its count: Lager one row per material or item with its sum,
-  ships by name and type, refinery orders by material, status and time left. A long section loads more
-  on demand and links to its page filtered to the place.
+  ships by type and manufacturer, refinery orders by their output materials, status and time left. In
+  *Einheit* a material or item has one row per org unit. Each section's title links to its page
+  filtered to the place, and a long section loads more on demand.
 - Refinery orders are the open, running and ready ones. A hidden loaner counts nowhere
   (REQ-HANGAR-044).
 - *Einheit* names no owners. An own shared entry stands in both blocks („Gold 150, davon 100 von
-  dir"). The tab's count is the number of entries, each counted once.
+  dir"). A section's count is the number of entries its rows stand for; the tab's count adds them up,
+  an entry that stands in both blocks counted once.
+- The tab is read again each time it opens and when the window returns to the front, and keeps the
+  pages of a section that were loaded. A tab that failed to load stays and offers to be read again.
 
 **Nothing leaks.** These rules bind every read of stock on the map:
 
@@ -270,10 +274,11 @@ accepted this.
 
 **Acceptance**
 
-- [ ] For each source, the map shows a caller exactly the entries its page shows them at the place,
+- [x] For each source, the map shows a caller exactly the entries its page shows them at the place,
   for a member, a Logistician, an officer and an admin.
 - [ ] Another member's ship at a place changes no row, count, sign or filter result for an officer.
-- [ ] A place where only entries outside the caller's reach lie looks the same as an empty one.
+  The tab is built; signs and filters are not.
+- [x] A place where only entries outside the caller's reach lie looks the same as an empty one.
 
 #### REQ-MAP-021 — Two layers mark the places with stock
 

@@ -38,6 +38,7 @@ import { SidePanels } from '/js/starmap/starmap-panels.js';
 import { findPlaces } from '/js/starmap/starmap-search.js';
 import { lowerFullSheet, raiseSheet } from '/js/starmap/starmap-sheet.js';
 import { ShopsTab } from '/js/starmap/starmap-shops-tab.js';
+import { StockTab } from '/js/starmap/starmap-stock-tab.js';
 import { tradeTab } from '/js/starmap/starmap-trade-tab.js';
 import { describeStep } from '/js/starmap/starmap-voice.js';
 
@@ -133,9 +134,13 @@ function initStarmap() {
             body: pageElement('starmap-details-body'),
         },
         model,
-        [overviewTab, tradeTab, new ShopsTab()],
+        [overviewTab, tradeTab, new ShopsTab(), new StockTab()],
         () => map.deselect(),
     );
+    window.addEventListener('focus', () => details.refresh());
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) details.refresh();
+    });
     const panels = new SidePanels({
         page: pageElement('starmap'),
         stage: pageElement('starmap-stage'),

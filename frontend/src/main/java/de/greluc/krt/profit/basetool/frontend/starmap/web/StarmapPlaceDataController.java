@@ -26,6 +26,8 @@ import de.greluc.krt.profit.basetool.frontend.starmap.client.StarmapPageBackendC
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapPlaceDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopItemDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopsDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockSectionDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapTradeDto;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -86,6 +88,35 @@ public class StarmapPlaceDataController {
   @NotNull
   public ResponseEntity<StarmapShopsDto> shops(@PathVariable @NotNull UUID id) {
     return fresh(() -> starmapClient.shops(id));
+  }
+
+  /**
+   * Reads what the caller finds at a place in stock.
+   *
+   * @param id the starmap object
+   * @return the stock; {@code 404} for an object the starmap neither shows nor lists
+   */
+  @GetMapping("/stock")
+  @NotNull
+  public ResponseEntity<StarmapStockDto> stock(@PathVariable @NotNull UUID id) {
+    return fresh(() -> starmapClient.stock(id));
+  }
+
+  /**
+   * Reads one page of a stock section.
+   *
+   * @param id the starmap object
+   * @param section the section
+   * @param page the zero-based page
+   * @return the section with that page's rows; {@code 404} when it has no entry for the caller
+   */
+  @GetMapping("/stock/{section}")
+  @NotNull
+  public ResponseEntity<StarmapStockSectionDto> stockSection(
+      @PathVariable @NotNull UUID id,
+      @PathVariable @NotNull String section,
+      @RequestParam(defaultValue = "0") int page) {
+    return fresh(() -> starmapClient.stockSection(id, section, page));
   }
 
   /**

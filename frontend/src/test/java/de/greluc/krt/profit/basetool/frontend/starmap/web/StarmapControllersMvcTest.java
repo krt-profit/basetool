@@ -40,12 +40,15 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceExcep
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MapEquipmentFact;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MapStockRow;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MapTradeTerminal;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapPlaceDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopItemDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopsDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockSectionDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapTradeDto;
 import java.util.List;
 import java.util.UUID;
@@ -282,6 +285,33 @@ class StarmapControllersMvcTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.totalElements").value(101))
         .andExpect(jsonPath("$.content[0].old").value(true));
+  }
+
+  @Test
+  void theStockOfAPlaceIsReadFreshAndPageByPage() throws Exception {
+    MapStockRow gold = new MapStockRow("Gold", null, null, 150.0, "SCU", 100.0, "IRI", null, null);
+    StarmapStockSectionDto section =
+        new StarmapStockSectionDto("UNIT_LAGER", "UNIT", true, 3, 21, List.of(gold));
+    when(backendApiClient.get(BACKEND_PLACE + "/stock", StarmapStockDto.class, LORVILLE))
+        .thenReturn(new StarmapStockDto(3, List.of(section)));
+    when(backendApiClient.get(
+            BACKEND_PLACE + "/stock/{section}?page={page}",
+            StarmapStockSectionDto.class,
+            LORVILLE,
+            "UNIT_LAGER",
+            1))
+        .thenReturn(section);
+
+    mockMvc
+        .perform(get(PLACE + "/stock", LORVILLE).with(oidcLogin()))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+        .andExpect(jsonPath("$.sections[0].rows[0].ownAmount").value(100.0));
+    mockMvc
+        .perform(get(PLACE + "/stock/UNIT_LAGER", LORVILLE).param("page", "1").with(oidcLogin()))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+        .andExpect(jsonPath("$.totalRows").value(21));
   }
 
   @Test

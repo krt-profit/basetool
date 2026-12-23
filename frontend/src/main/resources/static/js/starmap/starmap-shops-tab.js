@@ -22,19 +22,22 @@
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
+import { PagedRows, renderMore } from '/js/starmap/starmap-paged-rows.js';
 import { updateRegion } from '/js/starmap/starmap-region.js';
-import { ShopItems } from '/js/starmap/starmap-shop-items.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 import { ageText, amountText, priceText } from '/js/starmap/starmap-values.js';
 
 /** @import { DetailsTab } from '/js/starmap/starmap-details.js' */
 /** @import { MapObject } from '/js/starmap/starmap-model.js' */
-/** @import { ShopItem } from '/js/starmap/starmap-shop-items.js' */
 
 /** @typedef {ApiDto<'StarmapShopDto'>} Shop */
+/** @typedef {ApiDto<'StarmapShopItemDto'>} ShopItem */
 
 /** How long the search waits for the next letter, in milliseconds. */
 const SEARCH_DELAY = 250;
+
+/** What the button for more items names. */
+const MORE_ITEMS = 'items';
 
 /**
  * Names what a shop is.
@@ -93,22 +96,15 @@ function itemRow({ name, nameDe, buyPrice, sellPrice, reportedAt, old }) {
 /**
  * Renders what is read of a shop's items.
  *
- * @param {ShopItems} shown the items
+ * @param {PagedRows<ShopItem>} items the items
  * @returns {KrtHtml} the items and how to read more
  */
-function itemList({ items, rest, state, query }) {
-    const more =
-        state === 'loading'
-            ? krtHtml`<p class="empty-state"><span class="krt-spinner" aria-hidden="true"></span> ${mapText('details.loading')}</p>`
-            : state === 'failed'
-              ? krtHtml`<div class="empty-state"><p>${mapText('details.failed')}</p><button type="button" class="btn btn-ghost" data-shop-more>${mapText('retry')}</button></div>`
-              : rest > 0
-                ? krtHtml`<div class="place-facts"><button type="button" class="btn btn-ghost" data-shop-more>${mapText('shop.more', amountText(rest))}</button></div>`
-                : '';
-    if (state === 'ready' && items.length === 0) {
+function itemList(items) {
+    const { rows, state, query } = items;
+    if (state === 'ready' && rows.length === 0) {
         return krtHtml`<p class="empty-state">${mapText('shop.noHits', query)}</p>`;
     }
-    return krtHtml`<ul class="place-list">${items.map(itemRow)}</ul>${more}`;
+    return krtHtml`<ul class="place-list">${rows.map(itemRow)}</ul>${renderMore(items, MORE_ITEMS)}`;
 }
 
 /**
@@ -124,7 +120,7 @@ export class ShopsTab {
         this.place = '';
         /** @type {string | null} */
         this.opened = null;
-        /** @type {ShopItems | null} */
+        /** @type {PagedRows<ShopItem> | null} */
         this.items = null;
         this.timer = 0;
     }
@@ -190,7 +186,7 @@ export class ShopsTab {
         body.addEventListener('click', (event) => {
             const target = /** @type {Element} */ (event.target);
             const row = target.closest('[data-shop-id]');
-            if (target.closest('[data-shop-more]')) this.items?.more();
+            if (target.closest(`[data-more="${MORE_ITEMS}"]`)) this.items?.more();
             else if (target.closest('[data-shop-back]')) {
                 this.close();
                 again();
@@ -219,7 +215,7 @@ export class ShopsTab {
     open(id, again) {
         this.opened = id;
         const url = `${this.url()}/${encodeURIComponent(id)}/items`;
-        const items = new ShopItems(
+        const items = new PagedRows(
             (query, page) =>
                 krtFetch.getJson(`${url}?${new URLSearchParams({ query, page: String(page) })}`),
             () => {

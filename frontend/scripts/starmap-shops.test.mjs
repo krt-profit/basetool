@@ -82,6 +82,8 @@ class FakeElement extends HTMLElement {
     }
 
     matches(selector) {
+        const [, wanted] = /="(.*)"/.exec(selector) ?? [];
+        if (wanted) return this.dataset.more === wanted;
         const name = selector
             .slice('[data-'.length, -1)
             .replace(/-(\w)/g, (_m, c) => c.toUpperCase());
@@ -175,23 +177,23 @@ const items = (count, from = 0) =>
         await page.answer({ content: items(50), totalElements: 1001 }),
         '/starmap/places/lorville/shops/arms/items?query=&page=0',
     );
-    assert.match(page.region.markup, /Item 49<[^]*data-shop-more[^]*shop\.more951/);
+    assert.match(page.region.markup, /Item 49<[^]*data-more[^]*more951/);
     assert.match(page.region.markup, /auec10<[^]*vor 2 Tagen/);
 
-    page.click({ shopMore: '' });
+    page.click({ more: 'items' });
     assert.match(page.region.markup, /Item 49</, 'what is there stays while more is read');
     assert.equal(
         await page.answer({ content: items(50, 50), totalElements: 1001 }),
         '/starmap/places/lorville/shops/arms/items?query=&page=1',
     );
-    assert.match(page.region.markup, /Item 0<[^]*Item 99<[^]*shop\.more901/);
+    assert.match(page.region.markup, /Item 0<[^]*Item 99<[^]*more901/);
 
-    page.click({ shopMore: '' });
+    page.click({ more: 'items' });
     await page.answer(null);
-    assert.match(page.region.markup, /Item 99<[^]*details\.failed[^]*data-shop-more/);
-    page.click({ shopMore: '' });
+    assert.match(page.region.markup, /Item 99<[^]*details\.failed[^]*data-more/);
+    page.click({ more: 'items' });
     assert.match(await page.answer({ content: items(1, 100), totalElements: 101 }), /page=2$/);
-    assert.doesNotMatch(page.region.markup, /data-shop-more/, 'nothing is left');
+    assert.doesNotMatch(page.region.markup, /data-more/, 'nothing is left');
 
     page.click({ shopBack: '', shopId: 'arms' });
     assert.match(page.body.markup, /data-shop-id="arms"/);

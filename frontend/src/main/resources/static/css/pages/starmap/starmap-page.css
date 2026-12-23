@@ -5,6 +5,12 @@
         max-width: none;
         padding: 0;
     }
+    .map-page__panel > .tab-nav {
+        padding-inline: var(--space-1);
+    }
+    .map-page__panel > .tab-nav .tab {
+        padding-inline: var(--space-2);
+    }
     .place-facts {
         margin: 0;
         padding: var(--space-1) var(--space-3) var(--space-3);
@@ -13,6 +19,15 @@
     .place-list__fact:hover {
         background: transparent;
         cursor: default;
+    }
+    .place-facts.stock-title {
+        padding-block: var(--space-1) 0;
+        color: var(--color-gray-1);
+        font-size: var(--fs-sm);
+    }
+    .stock-title a {
+        display: inline-block;
+        padding-block: var(--space-2);
     }
     .shop-head {
         display: grid;
