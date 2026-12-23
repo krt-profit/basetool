@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.inventory.internal;
 
 import de.greluc.krt.profit.basetool.backend.inventory.api.AllocationReductionDto;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -40,7 +41,8 @@ import org.jetbrains.annotations.Nullable;
  * <p>{@link #jobOrderReductions} and {@link #missionReductions} name how much of {@link #amount}
  * comes out of each earmark slice per dimension; the remainder, or everything when a list is {@code
  * null} or empty, comes from that dimension's unassigned rest (REQ-INV-027). On a sell, the mission
- * reductions also split the proceeds among the missions.
+ * reductions also split the proceeds among the missions; {@link #sellAmount} therefore carries no
+ * more digits than a mission finance entry stores.
  */
 public record InventoryItemBookOutDto(
     @NotNull @Min(0) Double amount,
@@ -48,7 +50,7 @@ public record InventoryItemBookOutDto(
     @Nullable UUID targetLocationId,
     CheckoutType type,
     @Nullable @Size(max = 120) String terminal,
-    @Nullable @Min(0) BigDecimal sellAmount,
+    @Nullable @Min(0) @Digits(integer = 15, fraction = 4) BigDecimal sellAmount,
     @NotNull Long version,
     @Nullable UUID targetOwningOrgUnitId,
     @Nullable Boolean mergeStock,
