@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.starmap.web;
 
-import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import de.greluc.krt.profit.basetool.backend.platform.api.PaginationUtil;
@@ -152,10 +152,10 @@ public class StarmapPlaceController {
    *
    * @param answer the answer, empty for an object without a place on the starmap
    * @return the answer
-   * @throws NotFoundException when it is empty
+   * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when it is empty
    */
   @NotNull
   private static <T> T found(@NotNull Optional<T> answer) {
-    return answer.orElseThrow(() -> new NotFoundException("Place not found on the starmap"));
+    return Entities.require(answer, "Place not found on the starmap");
   }
 }
