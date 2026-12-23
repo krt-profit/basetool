@@ -51,7 +51,9 @@ Routes are computed by the Basetool's own engine on the locally synced UEX commo
 
 **Acceptance**
 
-- [ ] No code path of the `traderoute` module reaches the UEX client; an ArchUnit rule holds it.
+- [x] No code path of the `traderoute` module reaches the UEX client; an ArchUnit rule holds it.
+
+**Enforced by:** `TradeRouteArchitectureTest`
 
 #### REQ-TRADE-002 — Commodity prices sync hourly
 
@@ -539,9 +541,11 @@ the jobs in [ADR-0473](../adr/0473-route-computations-are-redis-held-jobs-with-a
 
 #### REQ-TRADE-032 — The engine is a framework-free core of the `traderoute` module
 
-The backend has a Modulith module `traderoute` (`api`, `internal`, `web`). The engine core is a
-package inside it without Spring, JPA or Redis, fed through a snapshot port; an ArchUnit rule holds
-it. The engine is stateless: every input arrives with the call.
+The backend has a Modulith module `traderoute` (`api`, `internal`, `web`; rank 10 of the domain
+map). The engine core is the package `internal.engine` inside it without Spring, JPA or Redis, fed
+through the snapshot port `RouteSnapshotSource`; an ArchUnit rule holds it to the JDK, the request
+vocabulary of `traderoute.api` and itself. The engine is stateless: every input arrives with the
+call.
 
 Distances, obstructions, waypoints, the system graph, the effective drive and the drive times
 (REQ-TRADE-010…013, REQ-TRADE-019, REQ-TRADE-028, REQ-TRADE-029, REQ-TRADE-031) are computed by the
@@ -550,9 +554,11 @@ Stops, loading and cargo stay in `traderoute`.
 
 **Acceptance**
 
-- [ ] The ArchUnit rule fails on a Spring, JPA or Redis import in the core package.
+- [x] The ArchUnit rule fails on a Spring, JPA or Redis import in the core package.
 - [ ] A leg between two terminals and a measurement between their places give the same path, distance
   and time for the same drive and avoidances.
+
+**Enforced by:** `TradeRouteArchitectureTest`, `ModularityTest`, `DomainMapTest`
 
 #### REQ-TRADE-033 — A search plans up to the search limit; a route holds up to the route limit
 
@@ -570,8 +576,10 @@ Stops, loading and cargo stay in `traderoute`.
 
 **Acceptance**
 
-- [ ] Startup refuses a search limit above the route limit.
+- [x] Startup refuses a search limit above the route limit.
 - [ ] The same request gives the same route on every run.
+
+**Enforced by (the limits):** `TradeRoutePropertiesTest`
 
 #### REQ-TRADE-034 — The cargo plan is exact for a fixed stop order
 

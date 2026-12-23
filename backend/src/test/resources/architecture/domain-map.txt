@@ -22,6 +22,7 @@ module mission 9
 module refinery 10
 module joborder 10
 module materialexchange 10
+module traderoute 10
 module operation 11
 module bank 11
 module supply 11
@@ -185,4 +186,5 @@ package supply supply the supply module's package tree (supply and purchasing pl
 package purchasing purchasing the purchasing module's package tree (supply and purchasing plan 5.1 rank 12)
 package patchchange patchchange the patch-change module's package tree (ADR-0380)
 package reputation reputation the reputation module's package tree (ADR-0455)
+package traderoute traderoute the trade-route module's package tree (REQ-TRADE-032)
 

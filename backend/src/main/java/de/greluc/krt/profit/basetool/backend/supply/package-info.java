@@ -40,7 +40,8 @@
       "platform::api",
       "refinery::api",
       "reputation::api",
-      "scope::api"
+      "scope::api",
+      "traderoute::api"
     })
 package de.greluc.krt.profit.basetool.backend.supply;
 

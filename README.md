@@ -451,6 +451,17 @@ These canonical Spring properties bound it and time the travel-data jobs:
 | `krt.uex.retry-delay-millis` | `2000` | Pause before the first repetition; doubles before each further one (`1`–`10000` ms). |
 | `krt.uex.travel-data-initial-delay` | `600000` | Wait after the boot before the first run of the daily travel-data jobs (the jump points and the orbit distances), so the UEX sweep has stored the orbits they bind to (ms). |
 
+### Trade-route stop limits
+
+The trade-route module reads its stop limits at startup and refuses to start when the search limit
+exceeds the route limit ([REQ-TRADE-033](docs/specs/trade-routes.md#req-trade-033--a-search-plans-up-to-the-search-limit-a-route-holds-up-to-the-route-limit)).
+These canonical Spring properties set them:
+
+| Property | Default | Contract |
+| --- | --- | --- |
+| `traderoute.limits.search` | `10` | Most stops a search plans; at least 2 and at most the route limit. |
+| `traderoute.limits.route` | `10` | Most stops any route holds, through editing, stored or flown; at least 2. |
+
 ### Loaner matrix read
 
 The backend reads the RSI Knowledge Base article "Loaner Ship Matrix" through the anonymous Zendesk
