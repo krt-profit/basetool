@@ -41,8 +41,7 @@ final class TravelPlaces {
 
   private final LinkedPlaces places;
 
-  /** The star systems by normalised name. */
-  private final Map<String, UUID> systemIds;
+  private final StarSystemNames starSystems = new StarSystemNames();
 
   /** The orbits by star system and name. */
   private final Map<String, UUID> orbitIds;
@@ -54,22 +53,22 @@ final class TravelPlaces {
    */
   TravelPlaces(@NotNull LinkedPlaces places) {
     this.places = places;
-    this.systemIds = systemIds(places);
+    places.of(StarmapPlaceKind.STAR_SYSTEM).stream()
+        .sorted(Comparator.comparing(StarmapPlaceRow::id))
+        .forEach(row -> starSystems.add(row.name(), row.id()));
     StarmapParentLinks<UUID> orbits = new StarmapParentLinks<>();
     places.of(StarmapPlaceKind.ORBIT).forEach(row -> orbits.put(row, row.id()));
     this.orbitIds = orbits.byKind().getOrDefault(StarmapPlaceKind.ORBIT, Map.of());
   }
 
   /**
-   * Finds a star system by name.
+   * Returns the star systems.
    *
-   * @param name the UEX name or the game's folder name, or {@code null}
-   * @return the UEX star system, or {@code null}
+   * @return them by name
    */
-  @Nullable
-  UUID starSystemId(@Nullable String name) {
-    String normalised = StarmapNames.normalise(name);
-    return normalised == null ? null : systemIds.get(normalised);
+  @NotNull
+  StarSystemNames starSystems() {
+    return starSystems;
   }
 
   /**
@@ -118,7 +117,7 @@ final class TravelPlaces {
             new TravelTerminalFacts(
                 row.id(),
                 objectsOf(row, belowTheStar),
-                starSystemId(row.starSystem()),
+                starSystems.idOf(row.starSystem()),
                 orbitId(row)))
         .toList();
   }
@@ -178,19 +177,5 @@ final class TravelPlaces {
     return row.orbit() == null
         ? null
         : orbitIds.get(StarmapNames.key(row.starSystem(), row.orbit()));
-  }
-
-  @NotNull
-  private static Map<String, UUID> systemIds(@NotNull LinkedPlaces places) {
-    Map<String, UUID> ids = new HashMap<>();
-    places.of(StarmapPlaceKind.STAR_SYSTEM).stream()
-        .sorted(Comparator.comparing(StarmapPlaceRow::id))
-        .forEach(row -> {
-          String name = StarmapNames.normalise(row.name());
-          if (name != null) {
-            ids.putIfAbsent(name, row.id());
-          }
-        });
-    return ids;
   }
 }

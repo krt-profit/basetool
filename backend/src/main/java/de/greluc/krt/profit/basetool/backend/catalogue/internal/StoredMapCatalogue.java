@@ -29,7 +29,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MapStationLink;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapSystemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTerminalFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapUexName;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MapPlaceRepository.LinkedPlaceRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopKind;
 import java.util.ArrayList;
@@ -41,9 +40,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -79,7 +78,8 @@ class StoredMapCatalogue implements MapCatalogueReader {
                 Collectors.toMap(
                     MapPlaceRepository.StorageRow::getId, MapPlaceRepository.StorageRow::getName));
     Set<String> liveSystems = visibility.liveSystems();
-    MapObjectSystems systemOf = new MapObjectSystems(systems, rows, linked);
+    MapObjectSystems systemOf =
+        new MapObjectSystems(namesOf(systems), rows, linkedSystemNames(linked));
     return new MapCatalogueFacts(
         systems.stream()
             .map(system ->
@@ -101,7 +101,7 @@ class StoredMapCatalogue implements MapCatalogueReader {
                   row.getName(),
                   row.getNameDe(),
                   storage.get(id),
-                  positionOf(row),
+                  row.position(),
                   visibilityOf(row, liveSystems),
                   stationOf(links),
                   links.stream()
@@ -113,6 +113,26 @@ class StoredMapCatalogue implements MapCatalogueReader {
                   shops.getOrDefault(id, List.of()));
             })
             .toList());
+  }
+
+  @NotNull
+  private static StarSystemNames namesOf(@NotNull List<StarSystem> systems) {
+    StarSystemNames names = new StarSystemNames();
+    systems.forEach(system -> names.add(system.getName(), system.getId()));
+    return names;
+  }
+
+  @NotNull
+  private static Map<UUID, List<String>> linkedSystemNames(
+      @NotNull Map<UUID, List<LinkedPlaceRow>> linked) {
+    Map<UUID, List<String>> names = new HashMap<>();
+    linked.forEach((object, places) ->
+        names.put(
+            object,
+            places.stream()
+                .flatMap(place -> Stream.ofNullable(place.getStarSystemName()))
+                .toList()));
+    return names;
   }
 
   @NotNull
@@ -206,13 +226,5 @@ class StoredMapCatalogue implements MapCatalogueReader {
     if (present) {
       equipment.add(part);
     }
-  }
-
-  @Nullable
-  private static StarmapPosition positionOf(@NotNull StarmapObject object) {
-    Double x = object.getPositionX();
-    Double y = object.getPositionY();
-    Double z = object.getPositionZ();
-    return x == null || y == null || z == null ? null : new StarmapPosition(x, y, z);
   }
 }

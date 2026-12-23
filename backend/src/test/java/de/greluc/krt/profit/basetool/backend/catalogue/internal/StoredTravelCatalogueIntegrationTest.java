@@ -179,6 +179,21 @@ class StoredTravelCatalogueIntegrationTest {
   }
 
   @Test
+  @DisplayName("without a folder an object lies in the system of its UEX place or of its parent")
+  void theSystemIsFoundLikeOnTheMap() {
+    StarmapObject station = stored(object -> object.setStarSystem(null));
+    StarmapObject shop =
+        stored(object -> {
+          object.setStarSystem(null);
+          object.setParentId(station.getId());
+        });
+    link("space_station", station("Travel-Station", orbit("Travel-Orbit")).getId(), station);
+
+    assertThat(read(station).starSystemId()).isEqualTo(system.getId());
+    assertThat(read(shop).starSystemId()).isEqualTo(system.getId());
+  }
+
+  @Test
   @DisplayName("an ignored or retired object obstructs nothing")
   void anIgnoredOrRetiredObjectObstructsNothing() {
     StarmapObject ignored = stored(object -> object.setIgnoredAsObstacle(true));

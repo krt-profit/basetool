@@ -19,8 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -69,5 +71,29 @@ record LinkedPlaces(
   @NotNull
   Collection<StarmapPlaceRow> of(@NotNull StarmapPlaceKind kind) {
     return rows.getOrDefault(kind, List.of());
+  }
+
+  /**
+   * Finds the star systems UEX names for the places linked to each starmap object, terminals left
+   * out.
+   *
+   * @return the names by object, in the order of the tables
+   */
+  @NotNull
+  Map<UUID, List<String>> starSystemNamesByObject() {
+    Map<UUID, List<String>> names = new HashMap<>();
+    for (StarmapPlaceKind kind : StarmapPlaceKind.values()) {
+      if (kind == StarmapPlaceKind.TERMINAL) {
+        continue;
+      }
+      for (StarmapPlaceRow row : of(kind)) {
+        if (row.starmapObjectId() != null && row.starSystem() != null) {
+          names
+              .computeIfAbsent(row.starmapObjectId(), _ -> new ArrayList<>())
+              .add(row.starSystem());
+        }
+      }
+    }
+    return names;
   }
 }
