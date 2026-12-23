@@ -51,6 +51,7 @@ import { BODY_KIND } from '/js/starmap/starmap-kinds.js';
  * @property {string[]} aliases its German name, the name of its storage place, and how UEX names it
  * @property {NamedPart[]} terminals its terminals
  * @property {NamedPart[]} shops its shops
+ * @property {number} tradeCount how many of its terminals trade commodities
  */
 
 /**
@@ -153,6 +154,7 @@ function toMapObject(dto, answer) {
         aliases: aliasesOf(dto),
         terminals: namedParts(dto.terminals),
         shops: namedParts(dto.shops),
+        tradeCount: dto.tradeCount ?? 0,
     };
 }
 

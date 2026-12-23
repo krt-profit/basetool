@@ -204,7 +204,8 @@ accepted this.
 - Per commodity terminal: its loading modes and largest box, and per commodity the buy price, the sell
   price, the reported stock or demand, and the age. A commodity links to its material page.
 - Ages follow REQ-TRADE-004. An expired price still shows, muted, and never counts as a best price.
-- A terminal an admin hid does not appear.
+- A terminal an admin hid does not appear. One without any reported price stays and says so.
+- The tab's count is the number of commodity terminals.
 
 **Acceptance**
 

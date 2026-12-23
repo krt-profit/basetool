@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.frontend.starmap.model;
 
+import de.greluc.krt.profit.basetool.frontend.kernel.model.BackendEnumAsString;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
@@ -29,8 +30,8 @@ import org.jetbrains.annotations.Nullable;
  * @param id the terminal
  * @param name its name
  * @param code its short code, or {@code null}
- * @param type its UEX type, e.g. {@code commodity}, or {@code null}
+ * @param kind what it is for, e.g. {@code COMMODITY}
  */
 @DtoMirror
 public record MapTerminalFacts(
-    UUID id, String name, @Nullable String code, @Nullable String type) {}
+    UUID id, String name, @Nullable String code, @BackendEnumAsString String kind) {}

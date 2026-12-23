@@ -185,7 +185,7 @@ async function open({
                           connections: [],
                       })
                     : url.includes('/places/')
-                      ? readPlace(url.split('/').at(-1))
+                      ? readPlace(url.split('/').slice(3).join('/'))
                       : readSystem(url);
             },
         },
@@ -551,4 +551,79 @@ async function open({
     assert.equal(page.element('starmap-details-tabs').hidden, true, 'only the head is left');
     assert.match(page.element('starmap-details-head').markup, /mark\.NOT_IN_GAME/);
     assert.equal(page.element('starmap-details-body').markup, '');
+}
+
+{
+    const day = 86_400_000;
+    const ago = (days) => new Date(Date.now() - days * day - 1_000).toISOString();
+    const market = object('market', 'STATION', [0, 7_000_000, 0], { tradeCount: 2 });
+    const page = await open({
+        readSystem: () => Promise.resolve({ ...SYSTEM, objects: [...SYSTEM.objects, market] }),
+        readPlace: (what) =>
+            Promise.resolve(
+                what === 'market/trade'
+                    ? {
+                          terminals: [
+                              {
+                                  name: 'Admin',
+                                  autoLoad: true,
+                                  freightElevator: true,
+                                  largestBox: 32,
+                                  offers: [
+                                      {
+                                          materialId: 'tin',
+                                          name: 'Tin',
+                                          nameDe: 'Zinn',
+                                          buyPrice: 1234.5,
+                                          stock: 40,
+                                          reportedAt: ago(2),
+                                          age: 'FRESH',
+                                      },
+                                      {
+                                          materialId: 'gold',
+                                          name: 'Gold',
+                                          sellPrice: 90,
+                                          demand: 7,
+                                          reportedAt: ago(20),
+                                          age: 'EXPIRED',
+                                      },
+                                      {
+                                          materialId: 'iron',
+                                          name: 'Iron',
+                                          sellPrice: 5,
+                                          age: 'STALE',
+                                      },
+                                  ],
+                              },
+                              { name: 'TDD', offers: [] },
+                          ],
+                      }
+                    : {},
+            ),
+    });
+    const body = page.element('starmap-details-body');
+    await page.click('starmap-list', { mapId: 'market' });
+    assert.match(
+        page.element('starmap-details-tabs').markup,
+        /data-details-tab="trade"[^]*tab-count">2</,
+        'the count stands before the prices are read',
+    );
+    assert.ok(!page.asked.some((url) => url.endsWith('/trade')), 'a closed tab reads nothing');
+    await page.click('starmap-details-tabs', { detailsTab: 'trade' });
+    assert.match(
+        body.markup,
+        /trade\.autoLoad[^]*equipment\.FREIGHT_ELEVATOR[^]*trade\.largestBox32/,
+    );
+    assert.doesNotMatch(body.markup, /LOADING_DOCK/);
+    const rows = body.markup.split('<li>').slice(1);
+    assert.deepEqual(
+        rows.map((row) => /href="\/materials\/(\w+)"/.exec(row)[1]),
+        ['gold', 'iron', 'tin'],
+        'by name',
+    );
+    assert.match(rows[0], /value text-muted">[^]*trade\.sell[^]*90[^]*age\.EXPIREDvor 20 Tagen/);
+    assert.match(rows[0], /trade\.demand7/);
+    assert.match(rows[1], /value">[^]*age\.STALEage\.unknown/);
+    assert.match(rows[2], /Tin<[^]*trade\.stock40[^]*trade\.buy[^]*1\.234,50[^]*>vor 2 Tagen/);
+    assert.match(body.markup, /TDD<\/h3>[^]*trade\.none/);
 }

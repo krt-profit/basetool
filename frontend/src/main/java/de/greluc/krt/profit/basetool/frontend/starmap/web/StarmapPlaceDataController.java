@@ -23,6 +23,7 @@ import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResp
 
 import de.greluc.krt.profit.basetool.frontend.starmap.client.StarmapPageBackendClient;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapPlaceDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapTradeDto;
 import java.util.UUID;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
@@ -57,6 +58,18 @@ public class StarmapPlaceDataController {
   @NotNull
   public ResponseEntity<StarmapPlaceDto> place(@PathVariable @NotNull UUID id) {
     return fresh(() -> starmapClient.place(id));
+  }
+
+  /**
+   * Reads what a place trades.
+   *
+   * @param id the starmap object
+   * @return its commodity terminals; {@code 404} for an object that is no place of the game
+   */
+  @GetMapping("/trade")
+  @NotNull
+  public ResponseEntity<StarmapTradeDto> trade(@PathVariable @NotNull UUID id) {
+    return fresh(() -> starmapClient.trade(id));
   }
 
   /**

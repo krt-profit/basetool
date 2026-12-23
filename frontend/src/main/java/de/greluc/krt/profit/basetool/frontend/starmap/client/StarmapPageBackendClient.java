@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapPlaceDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapResponse;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapTradeDto;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -35,6 +36,7 @@ import org.springframework.stereotype.Service;
 public class StarmapPageBackendClient {
 
   private static final String PLACE = "/api/v1/starmap/places/{id}";
+  private static final String TRADE = PLACE + "/trade";
 
   /** Sends every call through the one filter chain and error mapping. */
   private final BackendApiClient backendApiClient;
@@ -58,5 +60,16 @@ public class StarmapPageBackendClient {
   @Nullable
   public StarmapPlaceDto place(@NotNull UUID id) {
     return backendApiClient.get(PLACE, StarmapPlaceDto.class, id);
+  }
+
+  /**
+   * Reads what a place trades.
+   *
+   * @param id the starmap object
+   * @return its commodity terminals, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public StarmapTradeDto trade(@NotNull UUID id) {
+    return backendApiClient.get(TRADE, StarmapTradeDto.class, id);
   }
 }

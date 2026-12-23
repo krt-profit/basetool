@@ -38,8 +38,10 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MapEquipmentFact;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MapTradeTerminal;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapPlaceDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapResponse;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapTradeDto;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -215,6 +217,20 @@ class StarmapControllersMvcTest {
     mockMvc
         .perform(get(PLACE, LORVILLE).accept(MediaType.TEXT_HTML))
         .andExpect(status().is3xxRedirection());
+  }
+
+  @Test
+  void thePricesOfAPlaceAreReadFresh() throws Exception {
+    when(backendApiClient.get(BACKEND_PLACE + "/trade", StarmapTradeDto.class, LORVILLE))
+        .thenReturn(
+            new StarmapTradeDto(
+                List.of(new MapTradeTerminal(HURSTON, "TDD", true, false, false, 32, List.of()))));
+
+    mockMvc
+        .perform(get(PLACE + "/trade", LORVILLE).with(oidcLogin()))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+        .andExpect(jsonPath("$.terminals[0].largestBox").value(32));
   }
 
   @Test

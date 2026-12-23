@@ -405,6 +405,8 @@
       "starmap/starmap-svg.js",
       "starmap/starmap-text.js",
       "starmap/starmap-tones.js",
+      "starmap/starmap-trade-tab.js",
+      "starmap/starmap-values.js",
       "starmap/starmap-view-globe.js",
       "starmap/starmap-view-schema.js",
       "starmap/starmap-view-top.js",

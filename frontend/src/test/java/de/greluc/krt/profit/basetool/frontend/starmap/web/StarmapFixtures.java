@@ -94,6 +94,7 @@ class StarmapFixtures {
         true,
         List.of(),
         List.of(),
-        List.of());
+        List.of(),
+        0);
   }
 }

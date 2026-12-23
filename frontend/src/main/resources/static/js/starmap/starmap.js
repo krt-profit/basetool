@@ -37,6 +37,7 @@ import { overviewTab } from '/js/starmap/starmap-overview-tab.js';
 import { SidePanels } from '/js/starmap/starmap-panels.js';
 import { findPlaces } from '/js/starmap/starmap-search.js';
 import { lowerFullSheet, raiseSheet } from '/js/starmap/starmap-sheet.js';
+import { tradeTab } from '/js/starmap/starmap-trade-tab.js';
 import { describeStep } from '/js/starmap/starmap-voice.js';
 
 /** @import { ListState } from '/js/starmap/starmap-list.js' */
@@ -131,7 +132,7 @@ function initStarmap() {
             body: pageElement('starmap-details-body'),
         },
         model,
-        [overviewTab],
+        [overviewTab, tradeTab],
         () => map.deselect(),
     );
     const panels = new SidePanels({
