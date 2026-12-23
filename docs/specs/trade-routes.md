@@ -398,18 +398,21 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 
 - **Systems** (multi-select, empty: all) limit where stops lie, not which systems a leg crosses.
 - **Location kinds:** space station, city, outpost, other; all by default. The kind is derived from
-  the terminal's place: a terminal linked under a space station (jump-point stations included), a
-  city or an outpost takes that kind; any other terminal (directly under a planet, moon, orbit or
-  point of interest) is "other". The nearest linked station, city or outpost up the starmap tree
-  counts. Where the link leads to none, the terminal's or the place's starmap link is missing, and
-  UEX's `space_station_name`, `city_name` and `outpost_name` decide in that order.
+  the terminal's place, which is its own starmap link, else that of its nearest linked UEX parent
+  (REQ-P4K-043). A place at or under a space station (jump-point stations included), a city or an
+  outpost takes the kind of the nearest one up the starmap tree; any other place (a planet, moon,
+  orbit or point of interest) is "other", even when UEX names an outpost for the terminal. Only
+  where the starmap link is missing altogether, on the terminal and on every UEX parent, do UEX's
+  `space_station_name`, `city_name` and `outpost_name` decide in that order.
 - **Allowed loading modes:** auto-load, loading dock, freight elevator; all by default. A stop needs
   one allowed mode its terminal offers; a terminal without a known mode is no stop.
-- **Refuelling:** "only stops with refuelling", off by default; reads `terminal.is_refuel`, else the
-  place's `has_refuel`; unknown counts as no.
+- **Refuelling:** "only stops with refuelling", off by default. A stop has refuelling when
+  `terminal.is_refuel` or the place's `has_refuel` says yes; unknown on both counts as no. The
+  symbol follows the same rule.
 - **Armistice:** "only armistice stops", off by default. **Monitoring:** any / monitored only /
   unmonitored only, any by default. Both read the place's UEX `is_armistice` and `is_monitored`. A
-  place whose value is unknown is neither an armistice stop, nor monitored, nor unmonitored.
+  place whose value is unknown, as that of a planet or moon always is, is neither an armistice stop,
+  nor monitored, nor unmonitored.
 - Every stop shows its refuelling, armistice and monitoring symbols whatever the filters.
 
 **Acceptance**

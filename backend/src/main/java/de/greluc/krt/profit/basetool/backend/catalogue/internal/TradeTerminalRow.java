@@ -43,14 +43,6 @@ interface TradeTerminalRow {
   UUID getStarSystemId();
 
   /**
-   * The starmap object it links to.
-   *
-   * @return the object's id, or {@code null} without a link
-   */
-  @Nullable
-  UUID getStarmapObjectId();
-
-  /**
    * The name of its star system.
    *
    * @return the name, or {@code null}

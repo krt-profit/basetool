@@ -49,6 +49,7 @@ class StoredTradeCatalogue implements TradeCatalogueReader {
   private static final Integer SET = 1;
 
   private final TradeCatalogueRepository trade;
+  private final TerminalPlaceObjects terminalPlaces;
   private final StarSystemRepository starSystems;
   private final MaterialCategoryRepository categories;
   private final CatalogueCommodityFactsRepository commodityFacts;
@@ -71,8 +72,11 @@ class StoredTradeCatalogue implements TradeCatalogueReader {
             trade.findPlaces(),
             trade.findStarmapParents().stream()
                 .collect(Collectors.toMap(StarmapParentRow::getId, StarmapParentRow::getParentId)));
+    Map<UUID, UUID> objects =
+        terminalPlaces.byTerminal().entrySet().stream()
+            .collect(Collectors.toMap(entry -> entry.getKey().id(), Map.Entry::getValue));
     return trade.findTerminals().stream()
-        .map(terminal -> facts(terminal, places.placeOf(terminal)))
+        .map(terminal -> facts(terminal, places.placeOf(terminal, objects.get(terminal.getId()))))
         .toList();
   }
 
@@ -114,7 +118,6 @@ class StoredTradeCatalogue implements TradeCatalogueReader {
   @NotNull
   private static TradeTerminalFacts facts(
       @NotNull TradeTerminalRow terminal, TradePlaces.@NotNull Place place) {
-    Boolean ownRefuelling = terminal.getRefuelling();
     return new TradeTerminalFacts(
         terminal.getId(),
         terminal.getStarSystemId(),
@@ -122,7 +125,7 @@ class StoredTradeCatalogue implements TradeCatalogueReader {
         Boolean.TRUE.equals(terminal.getAutoLoad()),
         Boolean.TRUE.equals(terminal.getLoadingDock()),
         Boolean.TRUE.equals(terminal.getFreightElevator()),
-        ownRefuelling == null ? place.refuelling() : ownRefuelling,
+        Boolean.TRUE.equals(terminal.getRefuelling()) || place.refuelling(),
         place.armistice(),
         place.monitored());
   }

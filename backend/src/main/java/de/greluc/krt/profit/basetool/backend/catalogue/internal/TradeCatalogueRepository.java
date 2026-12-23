@@ -32,8 +32,7 @@ import org.springframework.data.repository.Repository;
 interface TradeCatalogueRepository extends Repository<Terminal, UUID> {
 
   /**
-   * Reads the commodity terminals of the live game that UEX shows and no admin hid. The starmap
-   * link is not mapped on the entity, so the query is native.
+   * Reads the commodity terminals of the live game that UEX shows and no admin hid.
    *
    * @return the terminals
    */
@@ -42,7 +41,6 @@ interface TradeCatalogueRepository extends Repository<Terminal, UUID> {
           """
           SELECT t.id AS "id",
                  s.id AS "starSystemId",
-                 t.starmap_object_id AS "starmapObjectId",
                  t.star_system_name AS "starSystemName",
                  t.space_station_name AS "spaceStationName",
                  t.city_name AS "cityName",

@@ -42,6 +42,8 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -57,10 +59,12 @@ class StoredTradeCatalogueIntegrationTest {
 
   private static final String SYSTEM = "Trade-Test-System";
   private static final String STATION = "Trade-Test-Station";
+  private static final String MOON = "Trade-Test-Moon";
 
   @Autowired private TradeCatalogueReader reader;
   @Autowired private TerminalRepository terminals;
   @Autowired private SpaceStationRepository stations;
+  @Autowired private MoonRepository moons;
   @Autowired private StarSystemRepository starSystems;
   @Autowired private MaterialCategoryRepository categories;
   @Autowired private MaterialRepository materials;
@@ -107,16 +111,65 @@ class StoredTradeCatalogueIntegrationTest {
   }
 
   @Test
-  @DisplayName("a terminal's own refuelling flag beats its place's")
-  void theTerminalsOwnRefuellingFlagWins() {
+  @DisplayName("a terminal without a link of its own is at the linked station UEX names")
+  void aTerminalIsAtItsLinkedParent() {
+    link("space_station", station().getId(), starmapObject(null));
+    UUID terminal = terminal(row -> row.setSpaceStationName(STATION));
+
+    assertThat(facts(terminal))
+        .get()
+        .extracting(TradeTerminalFacts::placeKind, TradeTerminalFacts::armistice)
+        .containsExactly(TradePlaceKind.SPACE_STATION, true);
+  }
+
+  @Test
+  @DisplayName("a terminal whose station has no link hangs on the linked moon and is elsewhere")
+  void aTerminalOfAnUnlinkedStationIsElsewhere() {
     station();
+    Moon moon = new Moon();
+    moon.setName(MOON);
+    moon.setStarSystemName(SYSTEM);
+    link("moon", moons.save(moon).getId(), starmapObject(null));
     UUID terminal =
         terminal(row -> {
           row.setSpaceStationName(STATION);
-          row.setIsRefuel(false);
+          row.setMoonName(MOON);
         });
 
-    assertThat(facts(terminal)).get().extracting(TradeTerminalFacts::refuelling).isEqualTo(false);
+    assertThat(facts(terminal))
+        .get()
+        .extracting(TradeTerminalFacts::placeKind, TradeTerminalFacts::armistice)
+        .containsExactly(TradePlaceKind.OTHER, null);
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      textBlock =
+          """
+          true,  true,  true
+          true,  false, true
+          true,       , true
+          false, true,  true
+               , true,  true
+          false, false, false
+          false,      , false
+               , false, false
+               ,      , false
+          """)
+  @DisplayName("a stop has refuelling when the terminal or its place says so")
+  void theTerminalOrItsPlaceOffersRefuelling(
+      @Nullable Boolean own, @Nullable Boolean place, boolean expected) {
+    station().setHasRefuel(place);
+    UUID terminal =
+        terminal(row -> {
+          row.setSpaceStationName(STATION);
+          row.setIsRefuel(own);
+        });
+
+    assertThat(facts(terminal))
+        .get()
+        .extracting(TradeTerminalFacts::refuelling)
+        .isEqualTo(expected);
   }
 
   @Test

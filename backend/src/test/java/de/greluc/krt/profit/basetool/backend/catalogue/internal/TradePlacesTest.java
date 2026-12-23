@@ -49,7 +49,7 @@ class TradePlacesTest {
   void aLinkedPlaceGivesItsKind(TradePlaceKind kind) {
     TradePlaces places = places(Map.of(), linked(StarmapPlaceKind.valueOf(kind.name()), SITE));
 
-    TradePlaces.Place place = places.placeOf(terminal(SITE, Map.of()));
+    TradePlaces.Place place = places.placeOf(terminal(Map.of()), SITE);
 
     assertThat(place.kind()).isEqualTo(kind);
     assertThat(place.armistice()).isTrue();
@@ -66,14 +66,14 @@ class TradePlacesTest {
             linked(StarmapPlaceKind.POI, ROOM),
             linked(StarmapPlaceKind.SPACE_STATION, SITE));
 
-    assertThat(places.placeOf(terminal(ROOM, Map.of())).kind())
+    assertThat(places.placeOf(terminal(Map.of()), ROOM).kind())
         .isEqualTo(TradePlaceKind.SPACE_STATION);
   }
 
   @Test
   @DisplayName("a terminal directly under a planet is at another place without attributes")
   void aPlanetIsAnotherPlace() {
-    TradePlaces.Place place = places(Map.of()).placeOf(terminal(PLANET, Map.of()));
+    TradePlaces.Place place = places(Map.of()).placeOf(terminal(Map.of()), PLANET);
 
     assertThat(place.kind()).isEqualTo(TradePlaceKind.OTHER);
     assertThat(place.armistice()).isNull();
@@ -86,7 +86,7 @@ class TradePlacesTest {
   void aPointOfInterestIsAnotherPlaceWithItsAttributes() {
     TradePlaces.Place place =
         places(Map.of(SITE, PLANET), linked(StarmapPlaceKind.POI, SITE))
-            .placeOf(terminal(SITE, Map.of()));
+            .placeOf(terminal(Map.of()), SITE);
 
     assertThat(place.kind()).isEqualTo(TradePlaceKind.OTHER);
     assertThat(place.armistice()).isTrue();
@@ -101,7 +101,7 @@ class TradePlacesTest {
               ,      ,  Camp,  OUTPOST
               ,      ,      ,  OTHER
           """)
-  @DisplayName("without a linked place the UEX station, city and outpost names decide in order")
+  @DisplayName("without any link the UEX station, city and outpost names decide in order")
   void theUexNamesDecideInOrder(
       @Nullable String station,
       @Nullable String city,
@@ -112,18 +112,33 @@ class TradePlacesTest {
     names.put("cityName", city);
     names.put("outpostName", outpost);
 
-    assertThat(places(Map.of()).placeOf(terminal(null, names)).kind()).isEqualTo(expected);
+    assertThat(places(Map.of()).placeOf(terminal(names), null).kind()).isEqualTo(expected);
   }
 
   @Test
-  @DisplayName("a terminal linked to a planet but named in an unlinked outpost is at the outpost")
-  void aNameBeatsALinkToABody() {
+  @DisplayName("a terminal linked to a body only is at another place, though UEX names an outpost")
+  void aLinkToABodyBeatsAName() {
     TradePlaces places = places(Map.of(), named(StarmapPlaceKind.OUTPOST, "Camp"));
 
-    TradePlaces.Place place = places.placeOf(terminal(PLANET, Map.of("outpostName", "camp")));
+    TradePlaces.Place place = places.placeOf(terminal(Map.of("outpostName", "Camp")), PLANET);
+
+    assertThat(place.kind()).isEqualTo(TradePlaceKind.OTHER);
+    assertThat(place.armistice()).isNull();
+    assertThat(place.monitored()).isNull();
+    assertThat(place.refuelling()).isFalse();
+  }
+
+  @Test
+  @DisplayName("a named place gives its own attributes when nothing is linked")
+  void aNamedPlaceGivesItsAttributes() {
+    TradePlaces places = places(Map.of(), named(StarmapPlaceKind.OUTPOST, "Camp"));
+
+    TradePlaces.Place place = places.placeOf(terminal(Map.of("outpostName", "camp")), null);
 
     assertThat(place.kind()).isEqualTo(TradePlaceKind.OUTPOST);
     assertThat(place.armistice()).isTrue();
+    assertThat(place.monitored()).isFalse();
+    assertThat(place.refuelling()).isTrue();
   }
 
   @Test
@@ -135,7 +150,7 @@ class TradePlacesTest {
             named(StarmapPlaceKind.OUTPOST, "Camp"),
             named(StarmapPlaceKind.OUTPOST, "Camp"));
 
-    TradePlaces.Place place = places.placeOf(terminal(null, Map.of("outpostName", "Camp")));
+    TradePlaces.Place place = places.placeOf(terminal(Map.of("outpostName", "Camp")), null);
 
     assertThat(place.kind()).isEqualTo(TradePlaceKind.OUTPOST);
     assertThat(place.armistice()).isNull();
@@ -146,16 +161,15 @@ class TradePlacesTest {
   void aLoopInTheTreeEnds() {
     TradePlaces places = places(Map.of(SITE, ROOM, ROOM, SITE));
 
-    assertThat(places.placeOf(terminal(SITE, Map.of())).kind()).isEqualTo(TradePlaceKind.OTHER);
+    assertThat(places.placeOf(terminal(Map.of()), SITE).kind()).isEqualTo(TradePlaceKind.OTHER);
   }
 
   private static TradePlaces places(Map<UUID, UUID> parents, TradePlaceRow... rows) {
     return new TradePlaces(List.of(rows), parents);
   }
 
-  private TradeTerminalRow terminal(@Nullable UUID object, Map<String, Object> names) {
+  private TradeTerminalRow terminal(Map<String, Object> names) {
     Map<String, Object> values = new HashMap<>(names);
-    values.put("starmapObjectId", object);
     values.put("starSystemName", SYSTEM);
     return projections.createProjection(TradeTerminalRow.class, values);
   }

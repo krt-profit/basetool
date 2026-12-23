@@ -32,8 +32,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Finds the place of a commodity terminal (REQ-TRADE-023): the starmap link leads up the tree to
- * the first station, city or outpost, and without one the UEX names of the terminal decide.
+ * Finds the place of a commodity terminal (REQ-TRADE-023): its starmap object leads up the tree to
+ * the first station, city or outpost. Only a terminal without an object is placed by the UEX names.
  */
 final class TradePlaces {
 
@@ -44,6 +44,8 @@ final class TradePlaces {
           StarmapPlaceKind.CITY,
           StarmapPlaceKind.OUTPOST,
           StarmapPlaceKind.POI);
+
+  private static final Place ELSEWHERE = new Place(TradePlaceKind.OTHER, null);
 
   private final Map<UUID, TradePlaceRow> byObject = new HashMap<>();
   private final StarmapParentLinks<TradePlaceRow> byName = new StarmapParentLinks<>();
@@ -66,24 +68,36 @@ final class TradePlaces {
    * Finds the place of a terminal.
    *
    * @param terminal the terminal
+   * @param object the starmap object of its place ({@link TerminalPlaceObjects}), or {@code null}
+   *     when neither it nor one of its UEX parents is linked
    * @return its place; {@link TradePlaceKind#OTHER} when it lies in no station, city or outpost
    */
   @NotNull
-  Place placeOf(@NotNull TradeTerminalRow terminal) {
+  Place placeOf(@NotNull TradeTerminalRow terminal, @Nullable UUID object) {
+    return object == null ? namedPlace(terminal) : linkedPlace(object);
+  }
+
+  @NotNull
+  private Place linkedPlace(@NotNull UUID object) {
     List<TradePlaceRow> linked =
-        AncestorChain.of(terminal.getStarmapObjectId(), parents::get).stream()
+        AncestorChain.of(object, parents::get).stream()
             .map(byObject::get)
             .filter(Objects::nonNull)
             .toList();
     return linked.stream()
         .filter(place -> place.getKind() != StarmapPlaceKind.POI)
         .findFirst()
+        .or(() -> linked.stream().findFirst())
         .map(place -> new Place(kind(place.getKind()), place))
-        .or(() -> named(terminal, StarmapPlaceKind.SPACE_STATION, terminal.getSpaceStationName()))
+        .orElse(ELSEWHERE);
+  }
+
+  @NotNull
+  private Place namedPlace(@NotNull TradeTerminalRow terminal) {
+    return named(terminal, StarmapPlaceKind.SPACE_STATION, terminal.getSpaceStationName())
         .or(() -> named(terminal, StarmapPlaceKind.CITY, terminal.getCityName()))
         .or(() -> named(terminal, StarmapPlaceKind.OUTPOST, terminal.getOutpostName()))
-        .orElseGet(
-            () -> new Place(TradePlaceKind.OTHER, linked.isEmpty() ? null : linked.getFirst()));
+        .orElse(ELSEWHERE);
   }
 
   @NotNull
