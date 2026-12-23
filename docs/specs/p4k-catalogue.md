@@ -3493,6 +3493,7 @@ or stays (REQ-P4K-117). A `SET` names the object by id and P4K GUID (REQ-P4K-117
   `Deakins Research Outpost`; `Delamar`, a UEX planet, links to the game's only `Delamar`, a moon.
 - [x] Of a placed and an unplaced record of one name, the placed one links.
 - [x] An orbit takes the link of the planet with its UEX id; a terminal is never name-matched.
+- [x] A search for `Area 18` finds the object `Area18`, and the other way round.
 
 The tables are linked parents first: `star_system`, `planet`, `orbit`, `moon`, `city`,
 `space_station`, `outpost`, `poi`, `terminal`. A name is normalised to lower case without
@@ -3546,7 +3547,8 @@ The link columns are not mapped on the UEX entities, so a UEX sync never writes 
 `PUT /api/v1/catalog/admin/starmap/places/{kind}/{id}/link`; the request echoes the link and the
 manual flag the admin saw and is a `409` when either changed meanwhile, so it never collides with an
 edit of the row's UEX data. The row names its storage place, and the page offers no `CLEAR` for
-such a row. `SET` and `CLEAR` mark the link manual (`starmap_link_manual`), which
+such a row. The search for the object to link compares class names and names without case and blanks,
+so `Area 18` finds `Area18`. `SET` and `CLEAR` mark the link manual (`starmap_link_manual`), which
 every APPLY leaves alone.
 
 **Enforced by:** `P4kStarmapLinkTest`, `StarmapCandidatesTest`, `StarmapNameKeysTest`,

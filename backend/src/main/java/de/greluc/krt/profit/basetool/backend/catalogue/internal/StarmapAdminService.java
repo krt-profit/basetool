@@ -92,7 +92,8 @@ public class StarmapAdminService {
    *
    * @param starSystem the star system folder to show, or {@code null} for all
    * @param type the type to show, or {@code null} for all
-   * @param query a fragment of the class name or either name, or {@code null}
+   * @param query a fragment of the class name or either name, compared without blanks, or {@code
+   *     null}
    * @param pageable the page and its sort
    * @return the page of objects
    */
@@ -106,7 +107,9 @@ public class StarmapAdminService {
         objectRepository.search(
             lower(starSystem),
             lower(type),
-            query == null ? null : LikePatterns.contains(query.toLowerCase(Locale.ROOT)),
+            query == null
+                ? null
+                : LikePatterns.contains(query.toLowerCase(Locale.ROOT).replace(" ", "")),
             pageable);
     Set<String> liveSystems = visibility.liveSystems();
     Map<UUID, String> places = storagePlaces(page.getContent());

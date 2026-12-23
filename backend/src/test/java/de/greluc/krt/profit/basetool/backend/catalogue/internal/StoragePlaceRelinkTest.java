@@ -611,6 +611,20 @@ class StoragePlaceRelinkTest {
   }
 
   @Test
+  void theObjectSearch_ignoresBlanks_onBothSides() {
+    UUID joined = object("KrtArea18", "LandingZone", planet.getId()).getId();
+
+    assertThat(found("Krt Area 18")).containsExactly(joined);
+    assertThat(found("krtlorville")).containsExactlyInAnyOrder(placeId, targetId);
+  }
+
+  private List<UUID> found(String query) {
+    return adminService.objects(null, null, query, PageRequest.of(0, 50)).getContent().stream()
+        .map(StarmapObjectAdminDto::id)
+        .toList();
+  }
+
+  @Test
   void aWrongLink_isTakenBack_andLeavesThePlaceAsItWas() {
     SpaceStation gate = station("Krt Gate", targetId);
     setStation(gate, targetId);
