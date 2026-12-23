@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.HandoffKind;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.CurrentUser;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.ListAddress;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.LocationFilterView;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.RelayParams;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
@@ -87,7 +88,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.util.UriComponentsBuilder;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -388,22 +388,17 @@ public class RefineryOrderPageController {
       boolean onlyMine,
       @Nullable String query,
       @Nullable UUID place) {
-    UriComponentsBuilder builder = UriComponentsBuilder.fromPath("/refinery-orders");
+    ListAddress address = ListAddress.of("/refinery-orders");
     if (exactStatuses != null) {
-      exactStatuses.forEach(s -> builder.queryParam("status", s));
+      exactStatuses.forEach(status -> address.with("status", status));
     } else {
-      builder.queryParam("view", segment);
+      address.with("view", segment);
     }
-    if (onlyMine) {
-      builder.queryParam("onlyMine", "true");
-    }
-    if (query != null) {
-      builder.queryParam("q", query);
-    }
-    if (place != null) {
-      builder.queryParam("locationId", place);
-    }
-    return builder.encode().build().toUriString();
+    return address
+        .with("onlyMine", onlyMine ? true : null)
+        .with("q", query)
+        .with("locationId", place)
+        .toString();
   }
 
   /**

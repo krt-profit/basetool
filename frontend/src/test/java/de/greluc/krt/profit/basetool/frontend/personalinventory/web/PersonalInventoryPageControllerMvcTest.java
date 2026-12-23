@@ -196,6 +196,21 @@ class PersonalInventoryPageControllerMvcTest {
             html("q", "Med Pen", "locationId", orison.toString(), "fragment", "results")));
   }
 
+  /** A term with characters that a query reserves survives the page and size links. */
+  @Test
+  @WithMockUser
+  void view_keepsAReservedCharacterOfTheSearchInTheLinks() throws Exception {
+    when(backendApiClient.get(
+            startsWith("/api/v1/personal-inventory?"), anyTypeRef(), any(Object[].class)))
+        .thenReturn(new PageResponse<PersonalInventoryItemDto>(List.of(), 0, 50, 51, 2, List.of()));
+
+    String page = html("q", "A+B & 50% #1");
+
+    assertTrue(
+        page.contains("/personal-inventory?q=A%2BB%20%26%2050%25%20%231&amp;page=1&amp;size=50"),
+        page);
+  }
+
   /** A crafted place filters nothing instead of failing the page. */
   @Test
   @WithMockUser

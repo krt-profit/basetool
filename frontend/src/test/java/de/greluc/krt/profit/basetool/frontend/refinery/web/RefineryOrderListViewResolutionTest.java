@@ -95,5 +95,7 @@ class RefineryOrderListViewResolutionTest {
             RefineryOrderPageController.buildPaginationBaseUrl(
                 "ALL", List.of("CANCELED"), false, null, null))
         .isEqualTo("/refinery-orders?status=CANCELED");
+    assertThat(RefineryOrderPageController.buildPaginationBaseUrl("ALL", null, false, "A+B", null))
+        .isEqualTo("/refinery-orders?view=ALL&q=A%2BB");
   }
 }
