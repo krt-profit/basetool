@@ -628,8 +628,8 @@ developer reference tells clients both. A row carries, besides REQ-CATX-003:
 `visibleInBasetool` is the Basetool's starmap rule (REQ-P4K-038): `false` for a retired object and
 for one an administrator's override hides, `true` for one it shows, else whether the archive's
 `hideInStarmap` is `false` and the object has a position in a live star system. The raw admin
-columns `hide_in_starmap` and `visibility_override` are not delivered (#3074), nor are the German
-name and the bookkeeping. The public variant leaves out an object an administrator's override hides,
+columns `hide_in_starmap`, `visibility_override` and `surface_type` are not delivered (#3074), nor are
+the German name and the bookkeeping. The public variant leaves out an object an administrator's override hides,
 an object the P4K review hid, an object retired other than by the P4K deletion, and an object with
 no public value.
 

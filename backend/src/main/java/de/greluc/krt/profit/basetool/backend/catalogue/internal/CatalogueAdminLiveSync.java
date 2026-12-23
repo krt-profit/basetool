@@ -100,8 +100,8 @@ public class CatalogueAdminLiveSync {
   }
 
   /**
-   * Announces that an object's visibility or a storage place changed, to the admin page and to the
-   * open starmaps.
+   * Announces that an object's visibility or surface type or a storage place changed, to the admin
+   * page and to the open starmaps.
    */
   public void starmapChanged() {
     announce(List.of(STARMAP));

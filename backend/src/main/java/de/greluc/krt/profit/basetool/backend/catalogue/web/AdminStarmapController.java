@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.web;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SurfaceType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SeenStarmapObject;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapAdminService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapLinkAction;
@@ -67,6 +68,7 @@ import org.springframework.web.bind.annotation.RestController;
  * <ul>
  *   <li>{@code GET /objects} — the starmap objects with their visibility, filtered and paged.
  *   <li>{@code PUT /objects/{id}/visibility} — set or clear an object's visibility override.
+ *   <li>{@code PUT /objects/{id}/surface-type} — set or clear how a planet or moon is drawn.
  *   <li>{@code GET /places/{kind}} — one UEX location table's rows with their links.
  *   <li>{@code PUT /places/{kind}/{id}/link} — set, clear or release a row's link by hand.
  *   <li>{@code GET /storage-proposals} — the open storage-place proposals (REQ-P4K-086).
@@ -101,6 +103,15 @@ public class AdminStarmapController {
    */
   public record StarmapVisibilityRequest(
       @Nullable StarmapVisibilityOverride override, @NotNull Long version) {}
+
+  /**
+   * An admin's surface type of a planet or moon.
+   *
+   * @param surfaceType the surface type, or {@code null} for none
+   * @param version the object version the admin saw
+   */
+  public record StarmapSurfaceTypeRequest(
+      @Nullable SurfaceType surfaceType, @NotNull Long version) {}
 
   /**
    * An admin's change of a UEX location row's link, compare-and-set on the link the admin saw.
@@ -221,6 +232,27 @@ public class AdminStarmapController {
   public StarmapObjectAdminDto overrideVisibility(
       @PathVariable("id") UUID id, @RequestBody @Valid StarmapVisibilityRequest request) {
     return service.overrideVisibility(id, request.override(), request.version());
+  }
+
+  /**
+   * Sets or clears how the starmap draws a planet or moon (REQ-P4K-118).
+   *
+   * @param id the planet or moon
+   * @param request the surface type and the version the admin saw
+   * @return the object after the change
+   */
+  @PutMapping("/objects/{id}/surface-type")
+  @Operation(summary = "Set or clear the surface type the starmap draws a planet or moon with.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "The object."),
+    @ApiResponse(responseCode = "400", description = "The object is no planet or moon."),
+    @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT."),
+    @ApiResponse(responseCode = "404", description = "No object with the given id."),
+    @ApiResponse(responseCode = "409", description = "The object changed since it was read.")
+  })
+  public StarmapObjectAdminDto changeSurfaceType(
+      @PathVariable("id") UUID id, @RequestBody @Valid StarmapSurfaceTypeRequest request) {
+    return service.changeSurfaceType(id, request.surfaceType(), request.version());
   }
 
   /**

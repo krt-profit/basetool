@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapPlaceLinkDt
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapProposalDismissalRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapStoragePlaceRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapStorageProposalDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapSurfaceTypeRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapUexPlaceDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapVisibilityRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StoragePlaceCreateRequest;
@@ -127,6 +128,29 @@ public class AdminStarmapController {
         () -> {
           StarmapObjectAdminDto updated = starmapClient.overrideVisibility(id, request);
           cacheEviction.evict(CacheDomain.LOCATION, CacheDomain.STARMAP);
+          return ResponseEntity.ok(updated);
+        });
+  }
+
+  /**
+   * Sets or clears how the starmap draws a planet or moon (REQ-P4K-118); a stale version is relayed
+   * as the backend's {@code 409}.
+   *
+   * @param id the planet or moon
+   * @param request the surface type and the version the admin saw
+   * @return the object after the change, or the backend's refusal
+   */
+  @PostMapping("/objects/{id}/surface-type")
+  @NotNull
+  public ResponseEntity<Object> changeSurfaceType(
+      @PathVariable("id") @NotNull UUID id,
+      @RequestBody @Valid @NotNull StarmapSurfaceTypeRequest request) {
+    return relay(
+        log,
+        "starmap surface type",
+        () -> {
+          StarmapObjectAdminDto updated = starmapClient.changeSurfaceType(id, request);
+          cacheEviction.evict(CacheDomain.STARMAP);
           return ResponseEntity.ok(updated);
         });
   }

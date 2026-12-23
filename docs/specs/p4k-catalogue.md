@@ -3719,15 +3719,23 @@ the space station that link to B; one that stays with A is without a storage pla
 `starmap_object.surface_type` holds how the starmap draws a planet or moon shown large
 (REQ-MAP-029): rock, ice, desert, gas, city, temperate or volcanic. A body without one is drawn as
 rock; an object that is no planet or moon has none. An admin sets it on `/admin/starmap` with the
-object's version. The import never writes it, so it survives every APPLY. A change is an audit event
-(REQ-P4K-046) and announces the rooms `catalogue-admin` and `catalogue`. A migration sets the first
-values of the planets and moons from a list the owner approves.
+object's version, or clears it. The import never writes it, so it survives every APPLY; only an object
+the game turns into something else than a planet or moon loses it. A change is an audit event
+(REQ-P4K-046) and announces the rooms `catalogue-admin` and `catalogue`. A migration (`V571`) sets the
+first values of the 29 planets and moons the owner approved, keyed by their P4K GUIDs.
+
+The change goes to `PUT /api/v1/catalog/admin/starmap/objects/{id}/surface-type`; any other object
+answers `400`. When a storage place moves to another object (REQ-P4K-116, REQ-P4K-117), the type goes
+with the object of the game.
 
 **Acceptance**
 
-- [ ] A set type survives the next APPLY; a stale version answers `409`.
-- [ ] A type on a station is refused by the database.
-- [ ] Every planet and moon of the approved list has its type after the migration.
+- [x] A set type survives the next APPLY; a stale version answers `409`.
+- [x] A type on a station is refused by the database.
+- [x] Every planet and moon of the approved list has its type after the migration.
+
+**Enforced by:** `StarmapSurfaceTypeTest`, `V571StarmapSurfaceTypeMigrationTest`,
+`AdminStarmapControllerMvcTest`, `frontend/scripts/catalogue-admin.test.mjs`
 
 **Issues:** #4357
 
@@ -4276,7 +4284,7 @@ The starmap's events are recorded: `CATALOGUE_STARMAP_LINK_SET`, `…_LINK_CLEAR
 `…_LINK_RELEASED` (subject the UEX row, details `kind`, `starmapObjectId`,
 `previousStarmapObjectId`, and for a set link the storage place left behind as `leftStoragePlaceId`
 and the row's own as `storagePlaceId`, each when there is one),
-`CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN`,
+`CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN`, `CATALOGUE_STARMAP_SURFACE_TYPE_CHANGED`,
 `CATALOGUE_STORAGE_PLACE_CREATED` and `CATALOGUE_STORAGE_PLACE_PROPOSAL_DISMISSED` (subject the
 starmap object, details `guid`), and `CATALOGUE_STORAGE_PLACE_GUID_MOVED` and
 `CATALOGUE_STORAGE_PLACE_RELINKED` (subject the place, details `guid`, `previousGuid`); the shop's are `CATALOGUE_SHOP_LINK_SET`, `…_LINK_CLEARED` and

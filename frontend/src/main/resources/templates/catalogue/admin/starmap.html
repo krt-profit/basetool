@@ -95,6 +95,7 @@
                             <th th:text="#{admin.starmap.col.storage}">P4K: Lager</th>
                             <th class="cell-status" th:text="#{admin.starmap.col.visibility}">Sichtbarkeit</th>
                             <th th:text="#{admin.starmap.col.override}">Einstellung</th>
+                            <th th:text="#{admin.starmap.col.surface}">Oberfläche</th>
                             <th class="cell-actions"><span class="visually-hidden" th:text="#{admin.starmap.col.actions}">Aktionen</span></th>
                         </tr>
                         </thead>
@@ -256,6 +257,15 @@
         'override.VISIBLE': /*[[#{admin.starmap.override.VISIBLE}]]*/ 'Visible',
         'override.HIDDEN': /*[[#{admin.starmap.override.HIDDEN}]]*/ 'Hidden',
         'overrideLabel': /*[[#{admin.starmap.col.override}]]*/ 'Setting',
+        'surface.none': /*[[#{admin.starmap.surface.none}]]*/ 'Not set',
+        'surface.ROCK': /*[[#{admin.starmap.surface.ROCK}]]*/ 'Rock',
+        'surface.ICE': /*[[#{admin.starmap.surface.ICE}]]*/ 'Ice',
+        'surface.DESERT': /*[[#{admin.starmap.surface.DESERT}]]*/ 'Desert',
+        'surface.GAS': /*[[#{admin.starmap.surface.GAS}]]*/ 'Gas',
+        'surface.CITY': /*[[#{admin.starmap.surface.CITY}]]*/ 'City',
+        'surface.TEMPERATE': /*[[#{admin.starmap.surface.TEMPERATE}]]*/ 'Temperate',
+        'surface.VOLCANIC': /*[[#{admin.starmap.surface.VOLCANIC}]]*/ 'Volcanic',
+        'surfaceLabel': /*[[#{admin.starmap.col.surface}]]*/ 'Surface',
         'storageCreate': /*[[#{admin.starmap.storage.create}]]*/ 'Create storage place',
         'storageExists': /*[[#{admin.starmap.storage.exists}]]*/ 'Has storage place',
         'storageRegistered': /*[[#{admin.starmap.storage.registered}]]*/ 'registered',
@@ -287,6 +297,7 @@
         'joinText': /*[[#{admin.starmap.join.text}]]*/ 'The storage place "{0}" on {1} can take "{2}".',
         'joinConfirm': /*[[#{admin.starmap.join.confirm}]]*/ 'Link',
         'toastVisibility': /*[[#{admin.starmap.toast.visibility}]]*/ 'Visibility saved.',
+        'toastSurface': /*[[#{admin.starmap.toast.surface}]]*/ 'Surface saved.',
         'toastStorage': /*[[#{admin.starmap.toast.storage}]]*/ 'Storage place created.',
         'toastLinked': /*[[#{admin.starmap.toast.linked}]]*/ 'Link set.',
         'toastCleared': /*[[#{admin.starmap.toast.cleared}]]*/ 'Link removed.',

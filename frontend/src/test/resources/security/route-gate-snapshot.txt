@@ -205,6 +205,7 @@
 /admin/starmap GET -> AdminStarmapPageController#view gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
 /admin/starmap/objects GET -> AdminStarmapController#objects gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
 /admin/starmap/objects/{id}/storage-place POST -> AdminStarmapController#createStoragePlace gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/starmap/objects/{id}/surface-type POST -> AdminStarmapController#changeSurfaceType gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
 /admin/starmap/objects/{id}/visibility POST -> AdminStarmapController#overrideVisibility gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
 /admin/starmap/places/{kind} GET -> AdminStarmapController#places gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
 /admin/starmap/places/{kind}/{id}/link POST -> AdminStarmapController#changeLink gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no

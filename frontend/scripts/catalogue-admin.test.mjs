@@ -263,6 +263,7 @@ await test('the storage-place dialog starts with an empty name, never the game-t
  * @returns {string} the text
  */
 function rendered(markup) {
+    if (Array.isArray(markup)) return markup.map(rendered).join('');
     if (markup && typeof markup === 'object' && 'strings' in markup) {
         const { strings, values } = /** @type {{ strings: string[], values: unknown[] }} */ (
             markup
@@ -324,6 +325,61 @@ await test('the storage cell shows the registration, its noteworthy flags and th
         '',
         'an unregistered object leaves the cell empty',
     );
+});
+
+/** A moon as the object list shows it. */
+const MOON = {
+    id: 'o-1',
+    version: 3,
+    className: 'Stanton2b',
+    type: 'Moon',
+    visible: true,
+    visibilityOverride: null,
+    surfaceType: 'DESERT',
+    hasSurface: true,
+};
+
+await test('only a planet or moon offers a surface type, with the current one marked', () => {
+    const page = load('catalogue/starmap.js', {}, undefined, STARMAP_STUBS);
+    const objectRow = page.fn('objectRow');
+
+    const moon = rendered(objectRow(MOON));
+    assert.match(moon, /data-setting="visibility" data-current="" aria-label="overrideLabel"/);
+    assert.match(moon, /data-setting="surface" data-current="DESERT" aria-label="surfaceLabel"/);
+    assert.match(moon, /<option value="VOLCANIC">surface.VOLCANIC</);
+
+    const station = rendered(objectRow({ ...MOON, surfaceType: null, hasSurface: false }));
+    assert.match(station, /data-setting="visibility"/);
+    assert.doesNotMatch(station, /data-setting="surface"/);
+});
+
+await test('a changed setting is sent with the version shown and falls back when refused', async () => {
+    const page = load('catalogue/starmap.js', {}, undefined, STARMAP_STUBS);
+    page.fn('shownObjects').set(MOON.id, MOON);
+    const row = new FakeElement('row');
+    row.dataset.objectId = MOON.id;
+    const change = async (setting, current, value) => {
+        const select = new FakeSelect('select');
+        Object.assign(select.dataset, { setting, current });
+        select.value = value;
+        select.closest = () => row;
+        page.fn('onSettingChange')(select);
+        await settled();
+        return select;
+    };
+
+    const refused = await change('surface', 'DESERT', 'ICE');
+    await change('visibility', '', 'HIDDEN');
+    await change('surface', 'DESERT', '');
+    assert.deepEqual(
+        page.net.writes.map(({ url, payload }) => [url, { ...payload }]),
+        [
+            ['/admin/starmap/objects/o-1/surface-type', { surfaceType: 'ICE', version: 3 }],
+            ['/admin/starmap/objects/o-1/visibility', { override: 'HIDDEN', version: 3 }],
+            ['/admin/starmap/objects/o-1/surface-type', { surfaceType: null, version: 3 }],
+        ],
+    );
+    assert.equal(refused.value, 'DESERT', 'a refused change shows the stored type again');
 });
 
 await test('a link row with a storage place names it and offers no clear', () => {
