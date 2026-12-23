@@ -512,18 +512,20 @@ Invariants that must hold:
   so a stale list never survives the mutation: `AdminMaterialsPageController`'s create and field-edit AJAX
   writers evict `MATERIAL` **unconditionally on every `updateType`** — a former `updateType` guard skipped
   `CATEGORY` / `REFINED` / `QUANTITY_TYPE` edits and stranded those lists until the TTL;
-  `AdminLocationsPageController`'s visibility / home-location toggles (classic **and** AJAX) evict
-  `LOCATION`; `AdminUexPageController`'s terminal-visibility toggle (classic **and** AJAX) evicts
-  `TERMINAL`. The async P4K import (`AdminP4kImportPageController.applyJob`) evicts the four domains its
-  apply rewrites — `evict(MATERIAL, MANUFACTURER, SHIP_TYPE, ITEM_CATALOG)` — at **apply-enqueue** time:
+  `AdminLocationsPageController`'s visibility / home-location toggles (classic **and** AJAX) and
+  `AdminStarmapController`'s writes evict `LOCATION` and `STARMAP`; `AdminUexPageController`'s
+  terminal-visibility toggle (classic **and** AJAX) evicts `TERMINAL` and `STARMAP`, a shop's terminal
+  link (`AdminShopsController`) `STARMAP`. The async P4K import
+  (`AdminP4kImportPageController.applyJob`) evicts the five domains its apply rewrites —
+  `evict(MATERIAL, MANUFACTURER, SHIP_TYPE, ITEM_CATALOG, STARMAP)` — at **apply-enqueue** time:
   the apply runs as an async backend job, so the eviction is deliberately eager; the brief window in which
   a concurrent read could re-cache pre-apply data is bounded by the domain TTL and the action is rare and
   admin-only. The ship-type and manufacturer visibility toggles of `/ship-data` (classic **and** AJAX)
   evict through the backend instead: `ShipTypeService` and `ManufacturerService` announce the global
   `catalogue` room after the commit (`CatalogueLiveSync`), and the Redis consumer of every frontend
   instance evicts `SHIP_TYPE` and `MANUFACTURER` with the other source catalogues below.
-- **The starmap's objects are a catalogue of their own** (REQ-MAP-013; specified, not built). One
-  entry holds all systems and is handed out per system. A P4K APPLY, a UEX sync that changes places,
+- **The starmap's objects are a catalogue of their own** (`STARMAP`, `starmapCatalogue`, REQ-MAP-013).
+  One entry holds all systems and is handed out per system. A P4K APPLY, a UEX sync that changes places,
   terminals or jump connections, and an admin's change to a map object, link, storage place, shop or
   terminal evict it. It holds no price and no stock.
 - **Per-principal calls are never URI-cached.** `/api/v1/users/me`, `/api/v1/me/capabilities`,
@@ -551,14 +553,15 @@ and AJAX, including a partial save where a later PUT throws — clears the catal
 (`AdminMaterialsPageControllerTest`): a material create and a field-edit AJAX write — including a
 `QUANTITY_TYPE` edit that the former `updateType` guard skipped — evict `MATERIAL`, while a rejected
 create does not. (`AdminLocationsPageControllerTest`): the visibility / home-location toggles evict
-`LOCATION`. (`AdminUexPageControllerTest`): the terminal-visibility toggle (classic and AJAX) evicts
-`TERMINAL`. (`AdminP4kImportPageControllerTest`): an apply evicts
-`MATERIAL, MANUFACTURER, SHIP_TYPE, ITEM_CATALOG`. (`CatalogueVisibilityLiveSyncTest`): a committed
+`LOCATION` and `STARMAP`. (`AdminUexPageControllerTest`): the terminal-visibility toggle (classic and
+AJAX) evicts `TERMINAL` and `STARMAP`. (`AdminShopsControllerMvcTest`): a changed shop link evicts
+`STARMAP`, a refused one does not. (`AdminP4kImportPageControllerTest`): an apply evicts
+`MATERIAL, MANUFACTURER, SHIP_TYPE, ITEM_CATALOG, STARMAP`. (`CatalogueVisibilityLiveSyncTest`): a committed
 ship-type or manufacturer visibility change announces the `catalogue` room, a rolled-back one does
 not. (`RedisLiveSyncFanoutTest`): that frame evicts `SHIP_TYPE` and `MANUFACTURER`.
 
 A committed source catalogue change invalidates `MATERIAL`, `LOCATION`, `SHIP_TYPE`,
-`REFINING_METHOD`, `TERMINAL`, `MANUFACTURER` and `ITEM_CATALOG` in the frontend Redis consumer
+`REFINING_METHOD`, `TERMINAL`, `MANUFACTURER`, `ITEM_CATALOG` and `STARMAP` in the frontend Redis consumer
 before browser rooms receive the notification. Org-structure and unrelated settings caches stay
 intact. The same ordering applies after a changed P4K APPLY and after a ship-type or manufacturer
 visibility change; preview and no-op runs emit no data change. `FrontendCacheSplitTest` and Redis

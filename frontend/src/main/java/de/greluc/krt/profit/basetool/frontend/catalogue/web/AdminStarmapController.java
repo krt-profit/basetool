@@ -120,7 +120,7 @@ public class AdminStarmapController {
         "starmap visibility override",
         () -> {
           StarmapObjectAdminDto updated = starmapClient.overrideVisibility(id, request);
-          cacheEviction.evict(CacheDomain.LOCATION);
+          cacheEviction.evict(CacheDomain.LOCATION, CacheDomain.STARMAP);
           return ResponseEntity.ok(updated);
         });
   }
@@ -155,7 +155,7 @@ public class AdminStarmapController {
         "starmap storage place create",
         () -> {
           LocationDto created = starmapClient.createStoragePlace(location);
-          cacheEviction.evict(CacheDomain.LOCATION);
+          cacheEviction.evict(CacheDomain.LOCATION, CacheDomain.STARMAP);
           return ResponseEntity.ok(created);
         });
   }
@@ -201,7 +201,7 @@ public class AdminStarmapController {
         "starmap link change",
         () -> {
           StarmapPlaceLinkDto updated = starmapClient.changeLink(kind, id, request);
-          cacheEviction.evict(CacheDomain.LOCATION);
+          cacheEviction.evict(CacheDomain.LOCATION, CacheDomain.STARMAP);
           return ResponseEntity.ok(updated);
         });
   }

@@ -1,0 +1,169 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.frontend.starmap.web;
+
+import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures.HURSTON;
+import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures.PYRO;
+import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures.STANTON;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapResponse;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+/**
+ * MVC test of the starmap page and its reads (REQ-MAP-013, REQ-MAP-032, REQ-MAP-035): every
+ * signed-in member opens it, a system loads on its own, and a known checksum is answered without a
+ * body.
+ */
+@SpringBootTest
+class StarmapControllersMvcTest {
+
+  private static final String SYSTEM = "/starmap/systems/{id}";
+
+  @Autowired private WebApplicationContext context;
+
+  @MockitoBean private BackendApiClient backendApiClient;
+
+  @MockitoBean private ClientRegistrationRepository clientRegistrationRepository;
+
+  private MockMvc mockMvc;
+
+  @BeforeEach
+  void setup() {
+    mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+    when(backendApiClient.getCached(CachedCatalog.STARMAP, StarmapResponse.class))
+        .thenReturn(StarmapFixtures.STARMAP);
+  }
+
+  @Test
+  void aSignedOutRequestIsSentToTheLogin() throws Exception {
+    mockMvc
+        .perform(get("/starmap").accept(MediaType.TEXT_HTML))
+        .andExpect(status().is3xxRedirection());
+    mockMvc
+        .perform(get(SYSTEM, STANTON).accept(MediaType.TEXT_HTML))
+        .andExpect(status().is3xxRedirection());
+  }
+
+  @Test
+  void everySignedInMemberOpensThePage() throws Exception {
+    String page =
+        mockMvc
+            .perform(get("/starmap").with(oidcLogin()))
+            .andExpect(status().isOk())
+            .andExpect(view().name("starmap/starmap"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(page)
+        .contains("map-page__panel--list", "map-page__stage", "map-page__grip")
+        .contains("id=\"krt-map-landing\"")
+        .contains("/css/kernel/starmap");
+  }
+
+  @Test
+  void theOverviewNamesTheSystemsWithoutTheirObjects() throws Exception {
+    mockMvc
+        .perform(get("/starmap/overview").with(oidcLogin()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.systems.length()").value(2))
+        .andExpect(jsonPath("$.systems[1].name").value("Stanton"))
+        .andExpect(jsonPath("$.systems[1].checksum").value("decade"))
+        .andExpect(jsonPath("$.systems[1].counts[0].count").value(4))
+        .andExpect(jsonPath("$.systems[1].objects").doesNotExist())
+        .andExpect(jsonPath("$.connections[0].firstSystemId").value(PYRO.toString()));
+  }
+
+  @Test
+  void aSystemCarriesItsObjectsItsTonesAndItsChecksum() throws Exception {
+    mockMvc
+        .perform(get(SYSTEM, STANTON).with(oidcLogin()))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.ETAG, "W/\"decade\""))
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-cache, private"))
+        .andExpect(jsonPath("$.objects.length()").value(5))
+        .andExpect(jsonPath("$.tones['" + HURSTON + "']").value("hurston"));
+  }
+
+  @Test
+  void aKnownChecksumIsAnsweredWithoutABody() throws Exception {
+    mockMvc
+        .perform(
+            get(SYSTEM, STANTON)
+                .with(oidcLogin())
+                .header(HttpHeaders.IF_NONE_MATCH, "W/\"decade\""))
+        .andExpect(status().isNotModified())
+        .andExpect(content().string(""));
+    mockMvc
+        .perform(
+            get(SYSTEM, STANTON).with(oidcLogin()).header(HttpHeaders.IF_NONE_MATCH, "W/\"old\""))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void anUnknownSystemIsNotFound() throws Exception {
+    mockMvc
+        .perform(get(SYSTEM, UUID.randomUUID()).with(oidcLogin()))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void aBackendFailureKeepsItsStatus() throws Exception {
+    when(backendApiClient.getCached(CachedCatalog.STARMAP, StarmapResponse.class))
+        .thenThrow(new BackendServiceException("down", null, 503));
+
+    mockMvc
+        .perform(get("/starmap/overview").with(oidcLogin()).accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isServiceUnavailable());
+  }
+
+  @Test
+  void aMissingStarmapIsAFailureNotAnEmptyMap() throws Exception {
+    when(backendApiClient.getCached(CachedCatalog.STARMAP, StarmapResponse.class)).thenReturn(null);
+
+    mockMvc
+        .perform(get("/starmap/overview").with(oidcLogin()).accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isBadGateway());
+  }
+}

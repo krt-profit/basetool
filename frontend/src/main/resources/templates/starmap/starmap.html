@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{kernel/fragments/layout :: page(pagePickers=false, pageDates=false, pageFocus=false, pageStarmap=true, pageTitle=~{::title}, pageLinks=~{::extraLinks}, pageContent=~{::pageContent}, pageTail=~{::pageTail})}">
+<head>
+    <title th:text="#{starmap.page.title} + ' - ' + ${appTitle}">Sternenkarte - Profit Basetool</title>
+    <th:block th:fragment="extraLinks">
+        <link rel="stylesheet" th:href="@{/css/pages/starmap/starmap-page.css}">
+    </th:block>
+</head>
+<body>
+<th:block th:fragment="pageContent">
+<main class="starmap-main" data-testid="starmap-page">
+    <div class="map-page" id="starmap">
+        <div class="map-page__bar">
+            <h1 class="map-page__title" th:text="#{starmap.page.title}">Sternenkarte</h1>
+            <nav class="map-crumbs" th:aria-label="#{starmap.page.crumbs}">
+                <ol id="starmap-crumbs"></ol>
+            </nav>
+        </div>
+        <div class="map-page__grid">
+            <section class="map-page__stage" id="starmap-stage" th:aria-label="#{starmap.page.map}">
+                <div class="map-bottom">
+                    <div id="starmap-status" role="status"></div>
+                    <div id="starmap-alerts" role="alert"></div>
+                </div>
+            </section>
+            <aside class="map-page__panel map-page__panel--list" id="starmap-places" data-sheet="half" aria-labelledby="starmap-list-heading">
+                <h2 class="visually-hidden" id="starmap-list-heading" th:text="#{starmap.page.overview}">Übersicht</h2>
+                <button type="button" class="map-page__grip"><span id="starmap-list-grip"></span><span class="visually-hidden" th:text="#{starmap.page.grip}">Höhe der Liste ändern</span></button>
+                <div class="map-page__body map-page__body--flush" id="starmap-list" aria-busy="true"></div>
+            </aside>
+        </div>
+    </div>
+</main>
+</th:block>
+<th:block th:fragment="pageTail">
+<script th:inline="javascript" th:attr="nonce=${cspNonce}">
+    window.krtMapI18n = {
+        'overview': /*[[#{starmap.page.overview}]]*/ 'Übersicht',
+        'systems': /*[[#{starmap.page.systems}]]*/ 'Systeme',
+        'free': /*[[#{starmap.page.free}]]*/ 'Frei im System',
+        'empty': /*[[#{starmap.page.empty}]]*/ 'Hier liegen keine Orte.',
+        'place': /*[[#{starmap.page.place}]]*/ '1 Ort',
+        'places': /*[[#{starmap.page.places}]]*/ '{0} Orte',
+        'loading': /*[[#{starmap.page.loading}]]*/ '{0} wird noch geladen',
+        'loadingAll': /*[[#{starmap.page.loadingAll}]]*/ 'Die Sternenkarte wird geladen',
+        'failed': /*[[#{starmap.page.failed}]]*/ '{0} konnte nicht geladen werden.',
+        'failedAll': /*[[#{starmap.page.failedAll}]]*/ 'Die Sternenkarte konnte nicht geladen werden.',
+        'retry': /*[[#{starmap.page.retry}]]*/ 'Erneut versuchen',
+        'kind.LANDING_ZONE': /*[[#{starmap.page.kind.LANDING_ZONE}]]*/ 'Landezone',
+        'kind.GATEWAY': /*[[#{starmap.page.kind.GATEWAY}]]*/ 'Gateway',
+        'kind.STATION': /*[[#{starmap.page.kind.STATION}]]*/ 'Station',
+        'kind.OUTPOST': /*[[#{starmap.page.kind.OUTPOST}]]*/ 'Außenposten',
+        'kind.LAGRANGE_POINT': /*[[#{starmap.page.kind.LAGRANGE_POINT}]]*/ 'Lagrange-Punkt',
+        'kind.ASTEROID_BASE': /*[[#{starmap.page.kind.ASTEROID_BASE}]]*/ 'Asteroidenbasis',
+        'kind.INSTALLATION': /*[[#{starmap.page.kind.INSTALLATION}]]*/ 'Anlage',
+        'kind.SPECIAL_SITE': /*[[#{starmap.page.kind.SPECIAL_SITE}]]*/ 'Besonderer Ort',
+        'body.SYSTEM': /*[[#{starmap.page.body.SYSTEM}]]*/ 'Sternensystem',
+        'body.STAR': /*[[#{starmap.page.body.STAR}]]*/ 'Stern',
+        'body.PLANET': /*[[#{starmap.page.body.PLANET}]]*/ 'Planet',
+        'body.MOON': /*[[#{starmap.page.body.MOON}]]*/ 'Mond',
+        'mark.HIDDEN_IN_GAME': /*[[#{starmap.page.mark.HIDDEN_IN_GAME}]]*/ 'Im Spiel nicht angezeigt',
+        'mark.POSITION_UNKNOWN': /*[[#{starmap.page.mark.POSITION_UNKNOWN}]]*/ 'Position unbekannt',
+        'mark.HIDDEN_BY_ADMIN': /*[[#{starmap.page.mark.HIDDEN_BY_ADMIN}]]*/ 'Auf der Karte ausgeblendet',
+        'mark.NOT_IN_GAME': /*[[#{starmap.page.mark.NOT_IN_GAME}]]*/ 'Nicht mehr im Spiel'
+    };
+</script>
+<script type="module" th:src="@{/js/starmap/starmap.js}" th:attr="nonce=${cspNonce}"></script>
+</th:block>
+</body>
+</html>

@@ -53,7 +53,8 @@ public class CatalogueCacheEviction {
         CacheDomain.REFINING_METHOD,
         CacheDomain.TERMINAL,
         CacheDomain.MANUFACTURER,
-        CacheDomain.ITEM_CATALOG);
+        CacheDomain.ITEM_CATALOG,
+        CacheDomain.STARMAP);
   }
 
   /** Evicts every catalogue domain, for a write whose affected domains are not known. */

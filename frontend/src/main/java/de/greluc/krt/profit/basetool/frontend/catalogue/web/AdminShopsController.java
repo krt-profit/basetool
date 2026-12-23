@@ -26,6 +26,8 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.client.ShopBackendClient
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShopAdminDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShopTerminalLinkRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShopTerminalOptionDto;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.CacheDomain;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.CatalogueCacheEviction;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.Roles;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.StringNormalization;
@@ -64,6 +66,9 @@ public class AdminShopsController {
 
   /** Relays the shop reads and writes. */
   private final ShopBackendClient shopClient;
+
+  /** Drops the starmap, whose places list their shops with the linked terminal. */
+  private final CatalogueCacheEviction cacheEviction;
 
   /**
    * Lists one page of the shops; a blank filter means "all".
@@ -120,6 +125,10 @@ public class AdminShopsController {
     return relay(
         log,
         "shop terminal link change",
-        () -> ResponseEntity.ok(shopClient.changeLink(id, request)));
+        () -> {
+          ShopAdminDto changed = shopClient.changeLink(id, request);
+          cacheEviction.evict(CacheDomain.STARMAP);
+          return ResponseEntity.ok(changed);
+        });
   }
 }

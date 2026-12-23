@@ -533,6 +533,11 @@ shell/sc-links.html head-fixed 1858095f6dbc9153
 shell/sc-links.html head-own <title>Star-Citizen-Links - Profit Basetool</title><link rel="stylesheet" href="/css/pages/shell/sc-links.css">
 shell/sc-links.html body <body data-nav-mode="drawer">
 shell/sc-links.html parts chrome:31fb3d4af67ebb64 x-content x-tail
+starmap/starmap.html html <html lang="de">
+starmap/starmap.html head-fixed 290f112660e02b32
+starmap/starmap.html head-own <title>Sternenkarte - Profit Basetool</title><link rel="stylesheet" href="/css/pages/starmap/starmap-page.css">
+starmap/starmap.html body <body data-nav-mode="drawer">
+starmap/starmap.html parts chrome:91aed10c69e39c6d x-content x-tail
 supply/admin/supply-settings.html html <html lang="de">
 supply/admin/supply-settings.html head-fixed a44d12f225e44ae1
 supply/admin/supply-settings.html head-own <title>Bedarf &amp; Spenden - Profit Basetool</title><link rel="stylesheet" href="/css/pages/supply/supply.css">

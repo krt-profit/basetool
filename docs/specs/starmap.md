@@ -129,8 +129,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 
 **Acceptance**
 
-- [ ] A system that fails to load leaves the others usable and can be tried again.
-- [ ] A second visit without a change transfers no system.
+- [x] A system that fails to load leaves the others usable and can be tried again.
+- [x] A second visit without a change transfers no system.
 
 #### REQ-MAP-014 — Changed objects wait behind a hint; stock and prices update in place
 

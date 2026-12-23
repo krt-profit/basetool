@@ -1547,6 +1547,30 @@ val testReputationUnitJs =
     )
   }
 
+val testStarmapDataJs =
+  registerNodeScriptTest(
+    "testStarmapDataJs",
+    "Tests of the starmap's data: the systems' loading order and retry, the levels, and the places by celestial body.",
+    "scripts/starmap-data.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testStarmapPageJs =
+  registerNodeScriptTest(
+    "testStarmapPageJs",
+    "Tests of the starmap page: the place list, the notes on what loads or failed, and the heights of the sheet.",
+    "scripts/starmap-page.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testLoanerMatrixJs =
   registerNodeScriptTest(
     "testLoanerMatrixJs",
@@ -1881,6 +1905,8 @@ tasks.named("check").configure {
     testPersonalInventoryWritesJs,
     testRefineryOrdersFilterJs,
     testReputationUnitJs,
+    testStarmapDataJs,
+    testStarmapPageJs,
     testLoanerMatrixJs,
     testLoanerPairsJs,
     testLoanerTextsJs,

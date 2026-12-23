@@ -233,7 +233,7 @@ public class AdminUexPageController {
       TerminalDto current = catalogueClient.terminal(id);
       TerminalDto body = current.withHidden(hidden);
       catalogueClient.updateTerminal(id, body);
-      cacheEviction.evict(CacheDomain.TERMINAL);
+      cacheEviction.evict(CacheDomain.TERMINAL, CacheDomain.STARMAP);
       redirectAttributes.addFlashAttribute("successToast", "notification.success.save");
     } catch (Exception e) {
       SectionFallback.rethrowHandOff(e);
@@ -309,7 +309,7 @@ public class AdminUexPageController {
           TerminalDto current = catalogueClient.terminal(id);
           TerminalDto body = current.withHidden(!current.hidden());
           catalogueClient.updateTerminal(id, body);
-          cacheEviction.evict(CacheDomain.TERMINAL);
+          cacheEviction.evict(CacheDomain.TERMINAL, CacheDomain.STARMAP);
           return ResponseEntity.ok().build();
         });
   }

@@ -42,6 +42,7 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapUexPlaceDto
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapVisibilityRequest;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.CacheDomain;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import java.util.List;
 import java.util.Locale;
@@ -234,6 +235,7 @@ class AdminStarmapControllerMvcTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"override\":\"HIDDEN\",\"version\":2}"))
         .andExpect(status().isConflict());
+    verify(backendApiClient).evict(CacheDomain.LOCATION, CacheDomain.STARMAP);
   }
 
   @Test
@@ -269,6 +271,7 @@ class AdminStarmapControllerMvcTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"Zweitlager\",\"hidden\":false,\"homeLocation\":false}"))
         .andExpect(status().isConflict());
+    verify(backendApiClient).evict(CacheDomain.LOCATION, CacheDomain.STARMAP);
   }
 
   @Test
@@ -362,6 +365,7 @@ class AdminStarmapControllerMvcTest {
                         + OBJECT
                         + "\",\"expectedManual\":true}"))
         .andExpect(status().isConflict());
+    verify(backendApiClient).evict(CacheDomain.LOCATION, CacheDomain.STARMAP);
   }
 
   @Test

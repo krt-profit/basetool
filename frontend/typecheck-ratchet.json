@@ -360,6 +360,18 @@
     "shell": [
       "shell/sc-links.js"
     ],
+    "starmap": [
+      "starmap/starmap-kinds.js",
+      "starmap/starmap-list.js",
+      "starmap/starmap-loader.js",
+      "starmap/starmap-model.js",
+      "starmap/starmap-notes.js",
+      "starmap/starmap-place-groups.js",
+      "starmap/starmap-region.js",
+      "starmap/starmap-sheet.js",
+      "starmap/starmap-text.js",
+      "starmap/starmap.js"
+    ],
     "supply": [
       "supply/supply-admin.js",
       "supply/supply-common.js",

@@ -1,0 +1,8 @@
+@layer base, components, page, utilities;
+
+@layer page {
+    .starmap-main {
+        max-width: none;
+        padding: 0;
+    }
+}

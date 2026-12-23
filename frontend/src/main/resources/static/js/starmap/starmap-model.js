@@ -1,0 +1,253 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * The star systems and map objects the starmap page has loaded, and how they lie in each other: a
+ * place or moon belongs to its nearest body, everything else to its system (REQ-MAP-011). It knows
+ * nothing of the page.
+ */
+
+import { BODY_KIND } from '/js/starmap/starmap-kinds.js';
+
+/** @typedef {[number, number, number]} MapVector */
+
+/** @typedef {'overview' | 'system' | 'planet' | 'moon'} MapLevel */
+
+/**
+ * An object of the starmap.
+ *
+ * @typedef {object} MapObject
+ * @property {string} id the object
+ * @property {string} name its English name
+ * @property {string} kind its kind
+ * @property {string | null} body `STAR`, `PLANET` or `MOON`, or null for a place
+ * @property {string} systemId the star system it lies in
+ * @property {string | null} bodyId the planet or moon it belongs to, or null when it stands free
+ * @property {MapVector | null} position its position in metres, the star at the origin
+ * @property {boolean} drawn whether the map draws it; otherwise only the list names it
+ * @property {string | null} mark what the map says about it
+ * @property {boolean} shownAtFirst whether it shows before the member switches its kind
+ * @property {string | null} tone the planet tone of a planet or moon
+ */
+
+/**
+ * A star system, known from the overview on.
+ *
+ * @typedef {object} MapSystem
+ * @property {string} id the star system
+ * @property {string} name its name
+ * @property {number} places how many places it holds
+ */
+
+/**
+ * What the page reads first.
+ *
+ * @typedef {object} MapOverview
+ * @property {{ id: string, name: string, checksum: string, counts: ApiDto<'StarmapKindCountDto'>[] }[]} systems
+ *     the star systems
+ * @property {ApiDto<'StarmapConnectionDto'>[]} connections the jump connections
+ */
+
+/**
+ * One star system as the page reads it.
+ *
+ * @typedef {object} MapSystemAnswer
+ * @property {string} id the star system
+ * @property {string} checksum the checksum of its objects
+ * @property {ApiDto<'StarmapObjectDto'>[]} objects its objects
+ * @property {Record<string, string>} tones the planet tone of its planets and moons
+ */
+
+/**
+ * Turns an object of an answer into a map object.
+ *
+ * @param {ApiDto<'StarmapObjectDto'>} dto the object
+ * @param {MapSystemAnswer} answer the answer that carries it
+ * @returns {MapObject} the map object
+ */
+function toMapObject(dto, answer) {
+    const id = dto.id || '';
+    const at = dto.position;
+    return {
+        id,
+        name: dto.name || '',
+        kind: dto.kind || '',
+        body: dto.body || null,
+        systemId: answer.id,
+        bodyId: dto.bodyId || null,
+        position: at ? [at.x || 0, at.y || 0, at.z || 0] : null,
+        drawn: dto.drawn === true,
+        mark: dto.mark || null,
+        shownAtFirst: dto.shownAtFirst === true,
+        tone: answer.tones[id] || null,
+    };
+}
+
+/**
+ * Whether an object is a place, that is no star, planet or moon.
+ *
+ * @param {MapObject} object the object
+ * @returns {boolean} true for a place
+ */
+export function isPlace(object) {
+    return object.kind !== BODY_KIND;
+}
+
+/**
+ * Whether an object is a planet or moon, which the map enters as a level of its own.
+ *
+ * @param {MapObject} object the object
+ * @returns {boolean} true for a planet or moon
+ */
+export function isEnterable(object) {
+    return object.body === 'PLANET' || object.body === 'MOON';
+}
+
+/** The loaded star systems and map objects. */
+export class StarmapModel {
+    constructor() {
+        /** @type {Map<string, MapSystem>} */
+        this.systems = new Map();
+        /** @type {ApiDto<'StarmapConnectionDto'>[]} */
+        this.connections = [];
+        /** @type {Map<string, MapObject>} */
+        this.objects = new Map();
+        /** @type {Map<string, MapObject[]>} */
+        this.children = new Map();
+    }
+
+    /**
+     * Takes the overview over.
+     *
+     * @param {MapOverview} overview the systems and jump connections
+     */
+    setOverview(overview) {
+        this.systems = new Map(
+            overview.systems.map((system) => [
+                system.id,
+                {
+                    id: system.id,
+                    name: system.name,
+                    places: system.counts
+                        .filter((entry) => entry.kind !== BODY_KIND)
+                        .reduce((sum, entry) => sum + (entry.count || 0), 0),
+                },
+            ]),
+        );
+        this.connections = overview.connections;
+    }
+
+    /**
+     * Takes the objects of one star system over in place of those it had.
+     *
+     * @param {MapSystemAnswer} answer the system
+     */
+    setSystem(answer) {
+        for (const object of [...this.objects.values()]) {
+            if (object.systemId === answer.id) this.objects.delete(object.id);
+        }
+        for (const dto of answer.objects) {
+            const object = toMapObject(dto, answer);
+            this.objects.set(object.id, object);
+        }
+        this.children = new Map();
+        for (const object of this.objects.values()) {
+            const parent = this.parentOf(object.id) || object.systemId;
+            const siblings = this.children.get(parent);
+            if (siblings) siblings.push(object);
+            else this.children.set(parent, [object]);
+        }
+    }
+
+    /**
+     * Names the level a focus stands for.
+     *
+     * @param {string | null} focus a star system, planet or moon, or null for the overview
+     * @returns {MapLevel} the level
+     */
+    levelOf(focus) {
+        if (focus === null) return 'overview';
+        const object = this.objects.get(focus);
+        if (!object) return 'system';
+        return object.body === 'MOON' ? 'moon' : 'planet';
+    }
+
+    /**
+     * Finds the level one step up.
+     *
+     * @param {string | null} id a star system or an object
+     * @returns {string | null} the body it belongs to, else its system, or null for the overview
+     */
+    parentOf(id) {
+        const object = id === null ? undefined : this.objects.get(id);
+        if (!object) return null;
+        const body = object.bodyId === null ? undefined : this.objects.get(object.bodyId);
+        return body ? body.id : object.systemId;
+    }
+
+    /**
+     * Finds the level that shows an object: a planet or moon is a level itself.
+     *
+     * @param {MapObject} object the object
+     * @returns {string} the focus of that level
+     */
+    homeOf(object) {
+        return isEnterable(object) ? object.id : this.parentOf(object.id) || object.systemId;
+    }
+
+    /**
+     * Lists the levels from the system down to a focus.
+     *
+     * @param {string | null} focus a star system, planet or moon, or null for the overview
+     * @returns {{ id: string, name: string }[]} the levels, empty for the overview
+     */
+    pathTo(focus) {
+        /** @type {{ id: string, name: string }[]} */
+        const path = [];
+        for (let id = focus; id !== null; id = this.parentOf(id)) {
+            const step = this.objects.get(id) || this.systems.get(id);
+            if (!step) break;
+            path.unshift({ id, name: step.name });
+        }
+        return path;
+    }
+
+    /**
+     * Lists what belongs directly to a star system or body and shows in the starting state.
+     *
+     * @param {string} id the star system or body
+     * @returns {MapObject[]} the objects
+     */
+    membersOf(id) {
+        return (this.children.get(id) || []).filter((object) => object.shownAtFirst);
+    }
+
+    /**
+     * Counts the places on a body, those of its moons included.
+     *
+     * @param {string} id the body
+     * @returns {number} how many places show there
+     */
+    placesOn(id) {
+        return this.membersOf(id).reduce(
+            (sum, object) => sum + (isPlace(object) ? 1 : this.placesOn(object.id)),
+            0,
+        );
+    }
+}

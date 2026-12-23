@@ -81,6 +81,7 @@ public final class FrontendPageRoutes {
           "/hangar",
           "/hangar/squadron",
           "/ship-data",
+          "/starmap",
           "/blueprint-overview",
           "/personal-inventory",
           "/personal-inventory/blueprints",
@@ -224,6 +225,7 @@ public final class FrontendPageRoutes {
           "/personal-inventory/blueprints/craftability",
           "/personal-inventory/blueprints/search",
           "/personal-inventory/location-search",
+          "/starmap/overview",
           "/users/search",
           "/users/search-bank",
           "/notifications/stream");
