@@ -58,6 +58,7 @@ import org.jetbrains.annotations.Nullable;
  *     or {@code null} when the catalogue states none
  * @param ports the ports the item's definition declares (REQ-P4K-112), or {@code null} when the
  *     catalogue lists no port container of the item
+ * @param loadoutValues the values a ship loadout adds up (REQ-P4K-119)
  */
 public record P4kItemDto(
     @Nullable String guid,
@@ -80,5 +81,6 @@ public record P4kItemDto(
     @Nullable P4kItemTags tags,
     @Nullable P4kMiningLaser miningLaser,
     @Nullable P4kItemFacts facts,
-    @Nullable P4kItemPorts ports)
+    @Nullable P4kItemPorts ports,
+    @NotNull P4kItemLoadoutValues loadoutValues)
     implements P4kRecord {}
