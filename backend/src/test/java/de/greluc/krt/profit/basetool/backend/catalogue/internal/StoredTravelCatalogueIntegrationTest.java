@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GatewayFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpTunnelSize;
@@ -29,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelCatalogueFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectKind;
@@ -241,6 +243,28 @@ class StoredTravelCatalogueIntegrationTest {
         .isInstanceOfSatisfying(
             TravelLeg.Unreachable.class,
             leg -> assertThat(leg.reasons()).containsExactly(ClosureReason.SHIP_SIZE));
+  }
+
+  @Test
+  @DisplayName("a stored tunnel that puts a gateway into another system stops no measurement")
+  void aWrongStoredSystemStopsNoMeasurement() {
+    StarSystem elsewhere = new StarSystem();
+    elsewhere.setName("Traveltest Elsewhere");
+    starSystems.save(elsewhere);
+    JumpPointEdge back = new JumpPointEdge();
+    back.setOriginStarSystem(elsewhere);
+    back.setOriginOrbit(beyondGate);
+    back.setDestinationStarSystem(system);
+    back.setDestinationOrbit(gate);
+    edges.saveAndFlush(back);
+
+    TravelCatalogueFacts facts = catalogue.read();
+
+    assertThat(facts.gateways())
+        .extracting(GatewayFacts::orbitId)
+        .containsExactlyInAnyOrder(gate.getId(), beyondGate.getId());
+    assertThatCode(() -> StarmapGeometry.of(facts, new TravelTimes(10, 300)))
+        .doesNotThrowAnyException();
   }
 
   @ParameterizedTest

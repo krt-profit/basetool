@@ -80,7 +80,7 @@ class StoredMapCatalogue implements MapCatalogueReader, MapPresenceReader {
                     MapPlaceRepository.StorageRow::getId, MapPlaceRepository.StorageRow::getName));
     Set<String> liveSystems = visibility.liveSystems();
     MapObjectSystems systemOf =
-        new MapObjectSystems(namesOf(systems), rows, linkedSystemNames(linked));
+        new MapObjectSystems(StarSystemNames.of(systems), rows, linkedSystemNames(linked));
     return new MapCatalogueFacts(
         systems.stream()
             .map(system ->
@@ -131,7 +131,9 @@ class StoredMapCatalogue implements MapCatalogueReader, MapPresenceReader {
     Set<String> liveSystems = visibility.liveSystems();
     MapObjectSystems systemOf =
         new MapObjectSystems(
-            namesOf(starSystems.findAll(BY_ID)), withAncestors, linkedSystemNames(linked));
+            StarSystemNames.of(starSystems.findAll(BY_ID)),
+            withAncestors,
+            linkedSystemNames(linked));
     return withAncestors.stream()
         .filter(object -> ids.contains(object.getId()))
         .map(object ->
@@ -148,13 +150,6 @@ class StoredMapCatalogue implements MapCatalogueReader, MapPresenceReader {
   @NotNull
   private static Map<UUID, List<LinkedPlaceRow>> byObject(@NotNull List<LinkedPlaceRow> rows) {
     return rows.stream().collect(Collectors.groupingBy(LinkedPlaceRow::getObjectId));
-  }
-
-  @NotNull
-  private static StarSystemNames namesOf(@NotNull List<StarSystem> systems) {
-    StarSystemNames names = new StarSystemNames();
-    systems.forEach(system -> names.add(system.getName(), system.getId()));
-    return names;
   }
 
   @NotNull
