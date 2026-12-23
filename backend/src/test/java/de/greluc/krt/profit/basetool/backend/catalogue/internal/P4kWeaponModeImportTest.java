@@ -41,14 +41,17 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponBurst;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponCharge;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponModeDetails;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -153,6 +156,7 @@ class P4kWeaponModeImportTest {
 
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
+  @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private GameItemRepository gameItemRepository;
   @Autowired private GameItemWeaponModeRepository modeRepository;
   @Autowired private EntityManager entityManager;
@@ -333,6 +337,105 @@ class P4kWeaponModeImportTest {
     assertThat(modes(smg))
         .extracting(GameItemWeaponMode::getId)
         .containsExactlyElementsOf(stored.stream().map(GameItemWeaponMode::getId).toList());
+  }
+
+  @Test
+  void aChargeTimeTheCatalogueCannotRead_keepsTheStoredModes_andIsReported_inAPreviewToo() {
+    GameItem smg = item();
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    List<WeaponModeDetails> stored = details(smg);
+    ObjectNode root = P4kTestCatalogues.tree();
+    chargeOf(root).set("chargeTime", P4kCells.withState("unreadable"));
+    byte[] catalogue = nextBuild(root);
+
+    assertModeReported(runs.preview(catalogue).items().unknownValues(), "chargeTime");
+    UUID runId = runs.apply(catalogue, false).runId();
+
+    assertThat(details(smg)).isEqualTo(stored);
+    assertThat(reportedModeFields(runId)).containsExactly("chargeTime");
+  }
+
+  @Test
+  void aHeatTheCatalogueCannotRead_keepsTheStoredModes_andIsReported() {
+    GameItem smg = item();
+    ObjectNode first = P4kTestCatalogues.tree();
+    rapidAction(first).set("heatPerShot", MAPPER.readTree(P4kCells.number(12)));
+    runs.apply(P4kTestCatalogues.bytes(first), false);
+    List<WeaponModeDetails> stored = details(smg);
+    assertThat(stored.getFirst().heat()).isNotNull();
+    ObjectNode second = P4kTestCatalogues.tree();
+    rapidAction(second).set("heatPerShot", P4kCells.withState("invalid"));
+
+    UUID runId = runs.apply(nextBuild(second), false).runId();
+
+    assertThat(details(smg)).isEqualTo(stored);
+    assertThat(reportedModeFields(runId)).containsExactly("heatPerShot");
+  }
+
+  /**
+   * Checks that a preview counts one value it could not read more than the fixture has.
+   *
+   * @param unknown the unknown values of the preview's items
+   * @param field the field that cannot be read, for the message
+   */
+  private void assertModeReported(int unknown, @NotNull String field) {
+    assertThat(unknown)
+        .as("the unknown values with an unreadable %s", field)
+        .isEqualTo(runs.preview(P4kTestCatalogues.fixtureBytes()).items().unknownValues() + 1);
+  }
+
+  /**
+   * Lists the fields of fire modes a run could not read.
+   *
+   * @param runId the run
+   * @return the last segment of each reported path, in report order
+   */
+  @NotNull
+  private List<String> reportedModeFields(@NotNull UUID runId) {
+    return P4kImportRuns.report(changeRepository, runId).stream()
+        .filter(change -> change.getChangeType() == P4kChangeType.UNKNOWN_VALUE)
+        .filter(change -> SMG.equals(change.getGuid()))
+        .filter(change -> change.getFieldName().startsWith("weapon"))
+        .map(change -> change.getFieldName().substring(change.getFieldName().lastIndexOf('.') + 1))
+        .toList();
+  }
+
+  @NotNull
+  private List<WeaponModeDetails> details(@NotNull GameItem item) {
+    return modes(item).stream().map(GameItemWeaponMode::getDetails).toList();
+  }
+
+  /**
+   * Finds the values of the SMG's charge.
+   *
+   * @param root the catalogue tree
+   * @return the mutable values
+   */
+  @NotNull
+  private static ObjectNode chargeOf(@NotNull ObjectNode root) {
+    for (JsonNode row : P4kReducedRecords.rows(root, COMBAT_BASES)) {
+      JsonNode model = P4kReducedRecords.value(row.get("model"));
+      if (SMG.toString().equals(P4kReducedRecords.text(row, OWNER))
+          && "charge".equals(P4kReducedRecords.text(model, "type"))) {
+        return (ObjectNode) P4kReducedRecords.value(model.get("values"));
+      }
+    }
+    throw new IllegalStateException("The SMG has no charge");
+  }
+
+  /**
+   * Finds the payload of the SMG's rapid action.
+   *
+   * @param root the catalogue tree
+   * @return the mutable payload
+   */
+  @NotNull
+  private static ObjectNode rapidAction(@NotNull ObjectNode root) {
+    JsonNode nodes =
+        P4kReducedRecords.value(
+            P4kReducedRecords.row(root, WEAPON_ACTIONS, OWNER, SMG.toString()).get("actionNodes"));
+    JsonNode kind = P4kReducedRecords.value(P4kReducedRecords.value(nodes.get(0)).get("kind"));
+    return (ObjectNode) P4kReducedRecords.value(kind.get("value"));
   }
 
   @Test

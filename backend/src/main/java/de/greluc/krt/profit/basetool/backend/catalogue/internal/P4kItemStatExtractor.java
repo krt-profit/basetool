@@ -51,6 +51,14 @@ final class P4kItemStatExtractor {
   /** The {@code hitType} of a mining laser's mining beam, whose power is the laser's damage. */
   private static final String MINING_BEAM = "ElectricArc";
 
+  /** The datasets a weapon's fire modes are built from. */
+  private static final Set<P4kStatSource> FIRE_MODE_SOURCES =
+      Set.of(
+          P4kStatSource.WEAPON_ACTIONS,
+          P4kStatSource.AMMO_SELECTIONS,
+          P4kStatSource.COMBAT_BASES,
+          P4kStatSource.AMMUNITION);
+
   /** Non-instantiable holder of static helpers. */
   private P4kItemStatExtractor() {}
 
@@ -67,7 +75,7 @@ final class P4kItemStatExtractor {
       return values;
     }
     for (BlueprintStatProperty property : BlueprintStatProperty.values()) {
-      Double value = valueOf(property, stats);
+      Double value = stats.isUnreadable(sources(property)) ? null : valueOf(property, stats);
       if (BlueprintStatValues.isStored(value)) {
         values.put(property, value);
       }
@@ -96,7 +104,7 @@ final class P4kItemStatExtractor {
 
   /**
    * Lists the properties the stats leave unstated: each property a gap of the stats covers that has
-   * no value.
+   * no value, and each one read from a dataset with a cell the catalogue cannot read.
    *
    * @param stats the item's {@code stats}, may be {@code null}
    * @return the unstated properties, empty when the stats name no gap
@@ -112,6 +120,11 @@ final class P4kItemStatExtractor {
         covered(gap).stream()
             .filter(property -> !BlueprintStatValues.isStored(valueOf(property, stats)))
             .forEach(unstated::add);
+      }
+    }
+    for (BlueprintStatProperty property : BlueprintStatProperty.values()) {
+      if (stats.isUnreadable(sources(property))) {
+        unstated.add(property);
       }
     }
     return unstated;
@@ -131,13 +144,16 @@ final class P4kItemStatExtractor {
 
   /**
    * Whether the stats leave a weapon's fire modes unstated: the catalogue lacks the weapon's
-   * ammunition, so the values of its modes are unknown.
+   * ammunition or cannot read a cell the modes are built from, so the values of its modes are
+   * unknown.
    *
    * @param stats the item's {@code stats}, may be {@code null}
-   * @return {@code true} when the stats name the {@link P4kStatGap#WEAPON_AMMO} gap
+   * @return {@code true} when the stats name the {@link P4kStatGap#WEAPON_AMMO} gap or one of the
+   *     {@link #FIRE_MODE_SOURCES} is unreadable
    */
   static boolean fireModesUnstated(@Nullable P4kItemStats stats) {
-    return stats != null && stats.lacks(P4kStatGap.WEAPON_AMMO);
+    return stats != null
+        && (stats.lacks(P4kStatGap.WEAPON_AMMO) || stats.isUnreadable(FIRE_MODE_SOURCES));
   }
 
   /**
@@ -208,41 +224,58 @@ final class P4kItemStatExtractor {
   }
 
   /**
-   * Names the origin of one property's base value from the datasets {@link #valueOf} reads it from.
+   * Reads the origin of one property's base value.
    *
-   * @param property the blueprint stat, one the stats have a value for
-   * @param stats the item's stats
-   * @return the strictest origin of those datasets
+   * @param property the blueprint stat
+   * @param stats the item's stats, which carry the value
+   * @return the strictest origin of the datasets the value is read from
    */
   @NotNull
   private static P4kValueOrigin originOf(
       @NotNull BlueprintStatProperty property, @NotNull P4kItemStats stats) {
+    if (property != BlueprintStatProperty.WEAPON_DAMAGE) {
+      return stats.originOf(sources(property));
+    }
+    return BlueprintStatValues.isStored(projectileDamage(stats))
+        ? stats.originOf(P4kStatSource.AMMO_SELECTIONS, P4kStatSource.AMMUNITION)
+        : stats.originOf(P4kStatSource.WEAPON_ACTIONS);
+  }
+
+  /**
+   * Names the datasets that can feed a property.
+   *
+   * @param property the blueprint stat
+   * @return the datasets
+   */
+  @NotNull
+  private static Set<P4kStatSource> sources(@NotNull BlueprintStatProperty property) {
     return switch (property) {
-      case HEALTH_MAX_HEALTH -> stats.originOf(P4kStatSource.DURABILITY);
+      case HEALTH_MAX_HEALTH -> EnumSet.of(P4kStatSource.DURABILITY);
       case WEAPON_DAMAGE ->
-          BlueprintStatValues.isStored(projectileDamage(stats))
-              ? stats.originOf(P4kStatSource.AMMO_SELECTIONS, P4kStatSource.AMMUNITION)
-              : stats.originOf(P4kStatSource.WEAPON_ACTIONS);
+          EnumSet.of(
+              P4kStatSource.WEAPON_ACTIONS,
+              P4kStatSource.AMMO_SELECTIONS,
+              P4kStatSource.AMMUNITION);
       case WEAPON_FIRE_RATE,
           TRACTOR_FORCE,
           TRACTOR_MAX_DISTANCE,
           TRACTOR_FULL_STRENGTH_DISTANCE,
           TRACTOR_MAX_VOLUME ->
-          stats.originOf(P4kStatSource.WEAPON_ACTIONS);
-      case SHIELD_MAX_HEALTH -> stats.originOf(P4kStatSource.SHIELD);
-      case POWER_GENERATION, COOLANT_GENERATION -> stats.originOf(P4kStatSource.RESOURCE_FLOWS);
-      case QUANTUM_SPEED, QUANTUM_FUEL_REQUIREMENT -> stats.originOf(P4kStatSource.QUANTUM_DRIVE);
+          EnumSet.of(P4kStatSource.WEAPON_ACTIONS);
+      case SHIELD_MAX_HEALTH -> EnumSet.of(P4kStatSource.SHIELD);
+      case POWER_GENERATION, COOLANT_GENERATION -> EnumSet.of(P4kStatSource.RESOURCE_FLOWS);
+      case QUANTUM_SPEED, QUANTUM_FUEL_REQUIREMENT -> EnumSet.of(P4kStatSource.QUANTUM_DRIVE);
       case RADAR_MIN_AIM_ASSIST_DISTANCE, RADAR_MAX_AIM_ASSIST_DISTANCE ->
-          stats.originOf(P4kStatSource.RADAR);
+          EnumSet.of(P4kStatSource.RADAR);
       case HULL_SCRAPING_RADIUS, HULL_SCRAPING_SPEED, HULL_SCRAPING_EFFICIENCY ->
-          stats.originOf(P4kStatSource.MODIFIER);
+          EnumSet.of(P4kStatSource.MODIFIER);
       case ARMOR_DAMAGE_MITIGATION ->
-          stats.originOf(P4kStatSource.SUIT_ARMOR, P4kStatSource.DAMAGE_RESISTANCE);
+          EnumSet.of(P4kStatSource.SUIT_ARMOR, P4kStatSource.DAMAGE_RESISTANCE);
       case ARMOR_TEMPERATURE_MIN,
           ARMOR_TEMPERATURE_MAX,
           ARMOR_RADIATION_CAPACITY,
           ARMOR_RADIATION_DISSIPATION ->
-          stats.originOf(P4kStatSource.CLOTHING);
+          EnumSet.of(P4kStatSource.CLOTHING);
     };
   }
 

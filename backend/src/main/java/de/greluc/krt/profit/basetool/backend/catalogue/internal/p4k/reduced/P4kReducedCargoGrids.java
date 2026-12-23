@@ -64,10 +64,30 @@ final class P4kReducedCargoGrids {
   /** The configuration kind of a mount that addresses {@link #FACILITIES}. */
   private static final String FACILITY = "facility";
 
+  /** The field of a grid holding the smallest item size it permits. */
+  private static final String MINIMUM = "minPermittedItemSize";
+
+  /** The field of a grid holding the largest item size it permits. */
+  private static final String MAXIMUM = "maxPermittedItemSize";
+
+  /** The field of a grid holding its interior. */
+  private static final String INTERIOR = "interiorDimensions";
+
+  /** The field of a grid saying whether it holds only mined material. */
+  private static final String MINING_ONLY = "miningOnly";
+
   /** A facility other than a cargo grid, which takes no container. */
   private static final Facility OTHER =
       new Facility(
-          false, null, null, false, null, null, P4kSourced.absent(), P4kValueOrigin.UNENCRYPTED);
+          false,
+          null,
+          null,
+          false,
+          null,
+          null,
+          P4kSourced.absent(),
+          Set.of(),
+          P4kValueOrigin.UNENCRYPTED);
 
   /** The facilities by their physical owner and component; the first row of a key counts. */
   private final Map<Key, Facility> facilities = new HashMap<>();
@@ -99,6 +119,7 @@ final class P4kReducedCargoGrids {
    * @param maximum the largest item size a grid permits, or {@code null} when unreadable
    * @param interior the grid's interior, or {@code null} when unreadable
    * @param miningOnly whether the grid holds only mined material, absent when unknown
+   * @param unreadable the paths of the grid's cells the catalogue cannot read
    * @param origin the strictest origin of the cells the grid's judgement rests on
    */
   private record Facility(
@@ -109,6 +130,7 @@ final class P4kReducedCargoGrids {
       @Nullable P4kCargoBox maximum,
       @Nullable P4kCargoBox interior,
       @NotNull P4kSourced<Boolean> miningOnly,
+      @NotNull Set<String> unreadable,
       @NotNull P4kValueOrigin origin) {
 
     /**
@@ -261,7 +283,7 @@ final class P4kReducedCargoGrids {
             ? null
             : new CargoGridValues(capacity.value(), miningOnly.value(), containers.value()),
         origin,
-        capacity.unreadable());
+        facility.unreadable());
   }
 
   /**
@@ -362,10 +384,10 @@ final class P4kReducedCargoGrids {
     if (!CARGO_GRID.equals(P4kReducedCells.text(row.get("kind")))) {
       return OTHER;
     }
-    JsonNode minimum = row.get("minPermittedItemSize");
-    JsonNode maximum = row.get("maxPermittedItemSize");
-    JsonNode interior = row.get("interiorDimensions");
-    JsonNode miningOnly = row.get("miningOnly");
+    JsonNode minimum = row.get(MINIMUM);
+    JsonNode maximum = row.get(MAXIMUM);
+    JsonNode interior = row.get(INTERIOR);
+    JsonNode miningOnly = row.get(MINING_ONLY);
     P4kValueOrigin origin =
         P4kReducedCells.strictest(maximum)
             .and(P4kReducedCells.strictest(interior))
@@ -376,14 +398,20 @@ final class P4kReducedCargoGrids {
     if (minimumStated) {
       origin = origin.and(P4kReducedCells.strictest(minimum));
     }
+    P4kComponentValue<Double> capacity = capacity(row);
+    Set<String> unreadable = new HashSet<>(capacity.unreadable());
+    for (String field : List.of(MINIMUM, MAXIMUM, INTERIOR, MINING_ONLY)) {
+      unreadable.addAll(P4kReducedCells.unreadable(row.get(field), field));
+    }
     return new Facility(
         true,
-        capacity(row),
+        capacity,
         lowerLimit,
         minimumStated && lowerLimit == null,
         P4kCargoBox.read(maximum),
         P4kCargoBox.read(interior),
         P4kReducedCells.sourcedBool(miningOnly),
+        Set.copyOf(unreadable),
         origin);
   }
 }

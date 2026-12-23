@@ -3818,7 +3818,8 @@ Amendment 3), and the catalogue exchange's `items` domain delivers them (REQ-CAT
 An APPLY writes only while the counts cover every vehicle loadout: the reduced catalogue's
 `loadouts` complete with the selection `shipAndVehicleRoots` (completeness key `defaultMounts`). It
 then replaces the rows of every listed item whose mounts changed, an item whose cell holds no value
-losing its rows, and a complete item kind also removes the rows of items it no longer lists. A
+losing its rows and one whose cell cannot be read keeping them (REQ-P4K-003), and a complete item
+kind also removes the rows of items it no longer lists. A
 partial survey and a preview keep the stored rows.
 An item merge moves the rows onto the survivor; a vehicle the survivor already has mounts on keeps
 the survivor's row. A count field p4kx 0.5.1 does not define that counts a mount is an
@@ -3833,6 +3834,7 @@ The rows hold no game text (REQ-P4K-033).
 - [x] A complete item kind removes the rows of an item it no longer lists.
 - [x] A partial vehicle survey keeps the stored rows; a preview writes none.
 - [x] An unknown count field is one `UNKNOWN_VALUE` row of the item.
+- [x] A cell the catalogue cannot read is one `UNKNOWN_VALUE` row and keeps the item's rows.
 - [x] An item merge moves the rows onto the survivor.
 
 **Enforced by:** `P4kDefaultMountImportTest`, `P4kReducedDefaultMountsTest`,
@@ -5276,11 +5278,17 @@ shows on its own. The import stores each kind in a table of its own, written by 
   a rapid mode's spin-up, spin-down and whether it fires meanwhile; from the ammunition's record the
   penetration (`penetrationParams`, `maxPenetrationThickness`) and the damage falloff per damage type
   (`damageDropParams`), as the ammunition states it and before any multiplier. Heat and times are in
-  the game's own units. Of several rows of one entry the first counts. The details carry the entry's origin, follow its writes and
-  never decide which entries a weapon lists.
+  the game's own units. The details carry the entry's origin, follow its writes and never decide
+  which entries a weapon lists. A detail the rows of one entry disagree on is unknown, never the
+  first of them: the `Looping` sequence of `TOAG_LaserRepeater_S3` fires one action without heat and
+  one with 1200, and nothing in the record says which counts.
 - **Unreadable.** Every run, a preview too, reports each value it cannot read as an
   `UNKNOWN_VALUE` row of the item (field `<key>.<path>`, such as `cargoGrids.capacity.scu`,
-  REQ-P4K-003) and keeps the item's stored row.
+  REQ-P4K-003) and keeps the item's stored row. This holds for every cell of a cargo grid the import
+  uses, the mining mark and the limits included. The stat sources report `<dataset>.<path>`, such as
+  `weaponActions.actionNodes.kind.value.heatPerShot`; one unreadable cell in a row keeps everything
+  that source feeds: the stats (REQ-P4K-030), the facts of its group (REQ-P4K-111) and, for the
+  actions, the ammunition and its choice and the charge, all fire modes of the weapon.
 - **Writes.** An APPLY writes a table only while the catalogue lists its dataset completely, which an
   absent, unavailable or empty dataset does not (REQ-P4K-011). It stores changed values, removes the
   row of a listed item that states none, and a complete item kind also removes the rows of items it
@@ -5325,8 +5333,11 @@ other assignment fits, for example:
   charge for a charged one; a changed detail updates the entry.
 - [x] A mode's heat and spin-up are those of its action, its penetration and falloff those of its
   ammunition; a projectile without a falloff has none, and rows differing in these values alone stay
-  one entry.
+  one entry in which the differing value is unknown.
+- [x] A charge time, a heat or a grid's mining mark the catalogue cannot read keeps the stored entries
+  or row and is reported, in a preview too.
 - [x] A turret's mark is stored with `true` and `false`; one without a mark has no row.
+- [x] A second APPLY of unchanged values writes none of the six tables.
 - [x] A second APPLY updates a changed value and removes the row of an item without the component; a
   partial dataset and a preview change nothing.
 - [x] An absent or empty dataset removes no row, and the preview and the report say so.

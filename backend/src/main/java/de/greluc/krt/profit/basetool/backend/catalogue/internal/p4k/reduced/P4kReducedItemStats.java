@@ -19,12 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatSource;
-import java.util.EnumMap;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced.P4kReducedStatEvidence.Evidence;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -152,17 +151,7 @@ final class P4kReducedItemStats {
   private final P4kReducedWeaponModes weaponModes = new P4kReducedWeaponModes();
   private final P4kReducedItemFacts itemFacts = new P4kReducedItemFacts();
 
-  /**
-   * The strictest origin of the rows an item owns in each stat source, by the item's GUID
-   * (REQ-P4K-085).
-   */
-  private final Map<String, Map<P4kStatSource, P4kValueOrigin>> ownerOrigins = new HashMap<>();
-
-  /** The strictest origin of the ammunition rows, by record index. */
-  private final Map<Long, P4kValueOrigin> ammoOrigins = new HashMap<>();
-
-  /** The strictest origin of the damage resistance macro rows, by GUID. */
-  private final Map<String, P4kValueOrigin> resistanceOrigins = new HashMap<>();
+  private final P4kReducedStatEvidence evidence = new P4kReducedStatEvidence();
 
   /** The dataset paths of the stat sources. */
   static final class Paths {
@@ -287,7 +276,7 @@ final class P4kReducedItemStats {
       if (index != null) {
         ammoDefinitions.computeIfAbsent(index, _ -> ammo(row));
         weaponModes.acceptAmmunition(index, row);
-        ammoOrigins.merge(index, P4kReducedCells.strictest(row), P4kValueOrigin::and);
+        evidence.acceptAmmunition(index, path, row);
       }
       return;
     }
@@ -296,7 +285,7 @@ final class P4kReducedItemStats {
       if (guid != null) {
         resistances.computeIfAbsent(guid, _ -> resistance(row));
         itemFacts.acceptMacro(guid, row);
-        resistanceOrigins.merge(guid, P4kReducedCells.strictest(row), P4kValueOrigin::and);
+        evidence.acceptMacro(guid, path, row);
       }
       return;
     }
@@ -305,9 +294,7 @@ final class P4kReducedItemStats {
       return;
     }
     P4kStatSource source = source(path);
-    ownerOrigins
-        .computeIfAbsent(owner, _ -> new EnumMap<>(P4kStatSource.class))
-        .merge(source, P4kReducedCells.strictest(row), P4kValueOrigin::and);
+    evidence.acceptOwned(owner, source, path, row);
     switch (source) {
       case AMMO_SELECTIONS -> {
         acceptAmmoSelection(owner, row);
@@ -389,8 +376,7 @@ final class P4kReducedItemStats {
   @Nullable
   P4kItemStats build(@NotNull String guid, @Nullable String itemType) {
     Set<P4kStatGap> gaps = EnumSet.noneOf(P4kStatGap.class);
-    Map<P4kStatSource, P4kValueOrigin> origins = new EnumMap<>(P4kStatSource.class);
-    origins.putAll(ownerOrigins.getOrDefault(guid, Map.of()));
+    Map<P4kStatSource, Evidence> sources = evidence.owned(guid);
     int blocks = 0;
     P4kItemStats.Weapon weapon = null;
     P4kItemStats.TractorBeam tractorBeam = null;
@@ -399,16 +385,11 @@ final class P4kReducedItemStats {
       AmmoSelection selection = ammoSelections.get(guid);
       Long ammoIndex = selection == null ? null : selection.ammoRecordIndex();
       P4kItemStats.Ammo ammo = ammoIndex == null ? null : ammoDefinitions.get(ammoIndex);
-      if (ammo != null) {
-        origins.put(
-            P4kStatSource.AMMUNITION,
-            ammoOrigins.getOrDefault(ammoIndex, P4kValueOrigin.ENCRYPTED));
+      if (ammoIndex != null && ammo != null) {
+        sources.put(P4kStatSource.AMMUNITION, evidence.ammunition(ammoIndex));
       }
       for (Long index : weaponModes.ammunition(guid)) {
-        origins.merge(
-            P4kStatSource.AMMUNITION,
-            ammoOrigins.getOrDefault(index, P4kValueOrigin.ENCRYPTED),
-            P4kValueOrigin::and);
+        sources.merge(P4kStatSource.AMMUNITION, evidence.ammunition(index), Evidence::and);
       }
       weapon =
           new P4kItemStats.Weapon(
@@ -449,9 +430,7 @@ final class P4kReducedItemStats {
     Armor armorRow = armors.get(guid);
     String macroGuid = armorRow == null ? null : armorRow.macroGuid();
     if (macroGuid != null && resistances.containsKey(macroGuid)) {
-      origins.put(
-          P4kStatSource.DAMAGE_RESISTANCE,
-          resistanceOrigins.getOrDefault(macroGuid, P4kValueOrigin.ENCRYPTED));
+      sources.put(P4kStatSource.DAMAGE_RESISTANCE, evidence.macro(macroGuid));
     }
     P4kItemStats stats =
         new P4kItemStats(
@@ -469,7 +448,8 @@ final class P4kReducedItemStats {
                 ? null
                 : new P4kItemStats.WeaponModifier(modifier.salvage()),
             gaps.isEmpty() ? null : Set.copyOf(gaps),
-            Map.copyOf(origins));
+            P4kReducedStatEvidence.origins(sources),
+            P4kReducedStatEvidence.unreadable(sources));
     return isEmpty(stats) ? null : stats;
   }
 
@@ -484,11 +464,11 @@ final class P4kReducedItemStats {
   P4kItemFacts facts(@NotNull String guid) {
     Armor armorRow = armors.get(guid);
     String macroGuid = armorRow == null ? null : armorRow.macroGuid();
-    P4kValueOrigin macroOrigin =
-        macroGuid == null
-            ? P4kValueOrigin.ENCRYPTED
-            : resistanceOrigins.getOrDefault(macroGuid, P4kValueOrigin.ENCRYPTED);
-    return itemFacts.build(guid, macroGuid, ownerOrigins.getOrDefault(guid, Map.of()), macroOrigin);
+    return itemFacts.build(
+        guid,
+        macroGuid,
+        evidence.owned(guid),
+        macroGuid == null ? Evidence.NONE : evidence.macro(macroGuid));
   }
 
   /**
@@ -797,7 +777,8 @@ final class P4kReducedItemStats {
    * Whether stats carry nothing at all.
    *
    * @param stats the stats
-   * @return {@code true} when every block is {@code null} and no gap is named
+   * @return {@code true} when every block is {@code null}, no gap is named and every row can be
+   *     read
    */
   private static boolean isEmpty(@NotNull P4kItemStats stats) {
     return stats.health() == null
@@ -811,6 +792,7 @@ final class P4kReducedItemStats {
         && stats.radar() == null
         && stats.tractorBeam() == null
         && stats.weaponModifier() == null
-        && stats.gaps() == null;
+        && stats.gaps() == null
+        && stats.unreadable().isEmpty();
   }
 }

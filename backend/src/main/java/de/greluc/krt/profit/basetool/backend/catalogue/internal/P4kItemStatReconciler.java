@@ -53,10 +53,11 @@ import org.springframework.stereotype.Component;
  * Writes the blueprint stat base values of every catalogue item the run matched or created from the
  * item's {@code stats} (REQ-P4K-030, ADR-0342), each with the origin of the datasets it is read
  * from (REQ-P4K-085), a weapon's base values per fire mode and ammunition (ADR-0449) and the item's
- * facts (REQ-P4K-111); runs after the items are reconciled and only on an APPLY. A GUID the
- * catalogue repeats is written from its first record. A stored P4K value the item no longer carries
- * is removed only when the catalogue's items are complete and the item's stats or facts do not
- * leave it unstated; a weapon whose ammunition the catalogue lacks keeps its stored fire modes.
+ * facts (REQ-P4K-111); runs after the items are reconciled and writes only on an APPLY. Every run
+ * reports the cells of an item's rows the catalogue cannot read (REQ-P4K-003). A GUID the catalogue
+ * repeats is written from its first record. A stored P4K value the item no longer carries is
+ * removed only when the catalogue's items are complete and the item's stats or facts do not leave
+ * it unstated; a weapon whose ammunition the catalogue lacks keeps its stored fire modes.
  */
 @Component
 @RequiredArgsConstructor
@@ -84,12 +85,14 @@ public class P4kItemStatReconciler {
   private final GameItemFactWriter factWriter;
 
   /**
-   * Writes the values of every item the run matched or created.
+   * Reports what the catalogue cannot read, then writes the values of every item the run matched or
+   * created.
    *
    * @param catalogue the catalogue
    * @param context the run, whose items are reconciled
    */
   public void reconcile(@NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
+    catalogue.items().forEach(item -> reportUnreadable(item, context));
     if (!context.isApply()) {
       return;
     }
@@ -123,6 +126,22 @@ public class P4kItemStatReconciler {
       if (item.facts() != null || !currentFacts.isEmpty()) {
         factWriter.write(row, item.facts(), currentFacts, completeFacts);
       }
+    }
+  }
+
+  /**
+   * Reports each cell of an item's stat sources the catalogue cannot read.
+   *
+   * @param item the item
+   * @param context the run
+   */
+  private static void reportUnreadable(
+      @NotNull P4kItemDto item, @NotNull P4kImportContext context) {
+    if (item.stats() != null) {
+      item.stats().unreadable().values().stream()
+          .flatMap(Set::stream)
+          .sorted()
+          .forEach(path -> context.getReport().unreadable(P4kKind.ITEM, item, path));
     }
   }
 

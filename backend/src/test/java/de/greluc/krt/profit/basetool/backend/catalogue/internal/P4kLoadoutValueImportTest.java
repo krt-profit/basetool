@@ -49,6 +49,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -131,29 +133,38 @@ class P4kLoadoutValueImportTest {
   @Test
   void anApply_storesTheLimitsOfAFlightController() {
     ObjectNode root = P4kTestCatalogues.reducedTree();
-    String rates =
-        P4kCells.object(
-            "x", P4kCells.number(38), "y", P4kCells.number(110), "z", P4kCells.number(32));
-    P4kReducedRecords.rows(root, "configurations.ifcs")
-        .add(
-            P4kCells.component(
-                CANNON.toString(),
-                4,
-                "scmSpeed",
-                P4kCells.number(212),
-                "maxSpeed",
-                P4kCells.number(1200),
-                "boostSpeedForward",
-                P4kCells.number(450),
-                "boostSpeedBackward",
-                P4kCells.number(240),
-                "maxAngularVelocity",
-                P4kCells.cell(rates)));
+    P4kReducedRecords.rows(root, "configurations.ifcs").add(controller(CANNON));
 
     apply(root);
 
     assertThat(controllers.findById(itemId(CANNON)).orElseThrow().getValues())
         .isEqualTo(new FlightValues(212.0, 1200.0, 450.0, 240.0, 38.0, 110.0, 32.0));
+  }
+
+  /**
+   * Writes the flight controller of an item.
+   *
+   * @param owner the item
+   * @return the row
+   */
+  @NotNull
+  private static ObjectNode controller(@NotNull UUID owner) {
+    String rates =
+        P4kCells.object(
+            "x", P4kCells.number(38), "y", P4kCells.number(110), "z", P4kCells.number(32));
+    return P4kCells.component(
+        owner.toString(),
+        4,
+        "scmSpeed",
+        P4kCells.number(212),
+        "maxSpeed",
+        P4kCells.number(1200),
+        "boostSpeedForward",
+        P4kCells.number(450),
+        "boostSpeedBackward",
+        P4kCells.number(240),
+        "maxAngularVelocity",
+        P4kCells.cell(rates));
   }
 
   @Test
@@ -221,6 +232,67 @@ class P4kLoadoutValueImportTest {
           assertThat(change.getGuid()).isEqualTo(CANNON);
         });
     assertThat(cargoGrid(CANNON).getValues().capacityScu()).isEqualTo(46.0);
+  }
+
+  @Test
+  void anUnreadableMiningMark_isReported_andKeepsTheStoredGrid() {
+    ObjectNode first = P4kTestCatalogues.reducedTree();
+    grid(first, CANNON, P4kCells.number(46), P4kCells.cell("true"));
+    apply(first);
+    ObjectNode second = P4kTestCatalogues.reducedTree();
+    grid(second, CANNON, P4kCells.number(50), P4kCells.UNREADABLE);
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(second), true).runId();
+
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .filteredOn(change -> "cargoGrids.miningOnly".equals(change.getFieldName()))
+        .singleElement()
+        .satisfies(change -> assertThat(change.getGuid()).isEqualTo(CANNON));
+    assertThat(cargoGrid(CANNON).getValues().miningOnly()).isTrue();
+    assertThat(cargoGrid(CANNON).getValues().capacityScu()).isEqualTo(46.0);
+  }
+
+  @Test
+  void aSecondApplyWithoutAChange_leavesTheRowsOfEveryTableAlone() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    grid(root, CANNON, P4kCells.number(46), P4kCells.cell("false"));
+    P4kReducedRecords.rows(root, "configurations.explosives").add(missile(CANNON));
+    P4kReducedRecords.rows(root, "configurations.resourceComponents").add(generator(SALVAGE_HEAD));
+    P4kReducedRecords.rows(root, "configurations.ifcs").add(controller(CANNON));
+    P4kReducedRecords.rows(root, TURRETS).add(turret(CANNON, P4kCells.cell("false")));
+    apply(root);
+    Map<String, List<String>> before = rowVersions();
+    assertThat(before.values()).noneMatch(List::isEmpty);
+
+    apply(root);
+
+    assertThat(rowVersions()).isEqualTo(before);
+  }
+
+  /**
+   * Reads the physical place of every row of the value tables, which any write to a row changes.
+   *
+   * @return the places by table, in item order
+   */
+  @NotNull
+  private Map<String, List<String>> rowVersions() {
+    Map<String, List<String>> places = new TreeMap<>();
+    for (String table :
+        List.of(
+            "game_item_cargo_grid",
+            "game_item_missile",
+            "game_item_resource_output",
+            "game_item_signature",
+            "game_item_flight_controller",
+            "game_item_pilot_control")) {
+      List<?> rows =
+          entityManager
+              .createNativeQuery(
+                  "SELECT CAST(ctid AS text) FROM " + table + " ORDER BY game_item_id")
+              .getResultList();
+      places.put(table, rows.stream().map(String::valueOf).toList());
+    }
+    return places;
   }
 
   @Test
