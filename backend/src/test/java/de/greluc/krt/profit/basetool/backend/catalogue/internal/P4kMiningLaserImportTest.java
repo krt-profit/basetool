@@ -40,7 +40,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -83,7 +82,7 @@ class P4kMiningLaserImportTest {
 
   @Test
   void anApply_storesEachLasersValues_withTheirOrigin() {
-    ObjectNode root = withLasers();
+    ObjectNode root = P4kTestCatalogues.reducedTree();
     laser(root, LASER, modifier("-30"), modifier("40"));
 
     runs.apply(P4kTestCatalogues.bytes(root), true);
@@ -98,11 +97,11 @@ class P4kMiningLaserImportTest {
 
   @Test
   void aSecondApply_updatesChangedValues_andDropsTheRowOfAnItemWithoutALaser() {
-    ObjectNode first = withLasers();
+    ObjectNode first = P4kTestCatalogues.reducedTree();
     laser(first, LASER, modifier("-30"), modifier("40"));
     laser(first, SALVAGE_HEAD, modifier("-10"), ABSENT);
     runs.apply(P4kTestCatalogues.bytes(first), true);
-    ObjectNode second = withLasers();
+    ObjectNode second = P4kTestCatalogues.reducedTree();
     laser(second, LASER, modifier("-25"), modifier("40"));
 
     runs.apply(P4kTestCatalogues.bytes(second), true);
@@ -113,10 +112,10 @@ class P4kMiningLaserImportTest {
 
   @Test
   void anUnreadableValue_isReported_andKeepsTheStoredRow() {
-    ObjectNode first = withLasers();
+    ObjectNode first = P4kTestCatalogues.reducedTree();
     laser(first, LASER, modifier("-30"), modifier("40"));
     runs.apply(P4kTestCatalogues.bytes(first), true);
-    ObjectNode second = withLasers();
+    ObjectNode second = P4kTestCatalogues.reducedTree();
     laser(
         second,
         LASER,
@@ -157,7 +156,7 @@ class P4kMiningLaserImportTest {
     row.setGameItemId(unlisted.getId());
     row.setResistance(-10.0);
     laserRepository.save(row);
-    ObjectNode root = withLasers();
+    ObjectNode root = P4kTestCatalogues.reducedTree();
     laser(root, LASER, modifier("-30"), ABSENT);
 
     runs.apply(P4kTestCatalogues.bytes(root), true);
@@ -167,10 +166,10 @@ class P4kMiningLaserImportTest {
 
   @Test
   void aCatalogueThatDoesNotListEveryLaser_keepsTheStoredRows() {
-    ObjectNode first = withLasers();
+    ObjectNode first = P4kTestCatalogues.reducedTree();
     laser(first, LASER, modifier("-30"), ABSENT);
     runs.apply(P4kTestCatalogues.bytes(first), true);
-    ObjectNode partial = withLasers();
+    ObjectNode partial = P4kTestCatalogues.reducedTree();
     laser(partial, LASER, modifier("-20"), ABSENT);
     P4kReducedRecords.partial(partial, LASERS);
 
@@ -181,18 +180,20 @@ class P4kMiningLaserImportTest {
 
   @Test
   void aCatalogueWithoutTheLasers_writesNothing() {
-    ObjectNode first = withLasers();
+    ObjectNode first = P4kTestCatalogues.reducedTree();
     laser(first, LASER, modifier("-30"), ABSENT);
     runs.apply(P4kTestCatalogues.bytes(first), true);
 
-    runs.apply(P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE), true);
+    ObjectNode without = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.withoutDataset(without, LASERS);
+    runs.apply(P4kTestCatalogues.bytes(without), true);
 
     assertThat(stored(LASER).orElseThrow().getResistance()).isEqualTo(-30.0);
   }
 
   @Test
   void aPreview_writesNoLaser() {
-    ObjectNode root = withLasers();
+    ObjectNode root = P4kTestCatalogues.reducedTree();
     laser(root, LASER, modifier("-30"), ABSENT);
 
     runs.preview(P4kTestCatalogues.bytes(root));
@@ -259,24 +260,6 @@ class P4kMiningLaserImportTest {
     GameItem item = new GameItem();
     item.setName(name);
     return gameItemRepository.save(item);
-  }
-
-  /**
-   * Builds the reduced fixture with an empty, fully selected mining laser dataset.
-   *
-   * @return the envelope
-   */
-  @NotNull
-  private static ObjectNode withLasers() {
-    ObjectNode root = P4kTestCatalogues.reducedTree();
-    ObjectNode catalog = P4kReducedRecords.catalog(root);
-    ((ObjectNode) catalog.get("configurations")).putArray("miningLasers");
-    ((ArrayNode) catalog.get("completeness"))
-        .addObject()
-        .put("path", LASERS)
-        .put("rows", 0)
-        .put("selection", "miningLaserItems");
-    return root;
   }
 
   /**

@@ -132,6 +132,38 @@ public record P4kCatalogue(
   public static final String CARGO_CONTAINERS = "cargoContainers";
 
   /**
+   * The completeness key of the items' cargo grids ({@link P4kItemLoadoutValues#cargoGrid()}):
+   * complete when the catalogue lists every facility and every item definition, whose cargo items
+   * give the container sizes (REQ-P4K-119).
+   */
+  public static final String CARGO_GRIDS = "cargoGrids";
+
+  /**
+   * The completeness key of the missiles' explosions ({@link P4kItemLoadoutValues#missile()}):
+   * complete when the catalogue lists the explosive of every missile (REQ-P4K-119).
+   */
+  public static final String MISSILES = "missiles";
+
+  /**
+   * The completeness key of the power and coolant the items generate ({@link
+   * P4kItemLoadoutValues#resourceOutput()}): complete when the catalogue lists every resource
+   * component (REQ-P4K-119).
+   */
+  public static final String RESOURCE_OUTPUT = "resourceOutput";
+
+  /**
+   * The completeness key of the items' signatures ({@link P4kItemLoadoutValues#signature()}):
+   * complete when the catalogue lists every resource component (REQ-P4K-119).
+   */
+  public static final String SIGNATURES = "signatures";
+
+  /**
+   * The completeness key of the speed and rotation limits ({@link P4kItemLoadoutValues#flight()}):
+   * complete when the catalogue lists every flight control component (REQ-P4K-119).
+   */
+  public static final String FLIGHT_CONTROLLERS = "flightControllers";
+
+  /**
    * The completeness key of the starmap objects' storage registrations (REQ-P4K-083), which only
    * the reduced catalogue states.
    */

@@ -41,7 +41,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -249,8 +248,7 @@ class P4kFuelCapacityImportTest {
   }
 
   /**
-   * Builds the reduced fixture with {@link #TANK} a hydrogen fuel tank on the ship's tank port and
-   * an empty, fully selected container dataset.
+   * Builds the reduced fixture with {@link #TANK} a hydrogen fuel tank on the ship's tank port.
    *
    * @return the envelope
    */
@@ -262,13 +260,6 @@ class P4kFuelCapacityImportTest {
         P4kReducedRecords.port(P4kReducedRecords.loadout(root, SHIP), TANK_PORT),
         "itemGuid",
         TANK.toString());
-    ObjectNode catalog = P4kReducedRecords.catalog(root);
-    ((ObjectNode) catalog.get("configurations")).putArray("resourceContainers");
-    ((ArrayNode) catalog.get("completeness"))
-        .addObject()
-        .put("path", CONTAINERS)
-        .put("rows", 0)
-        .put("selection", "fuelTankOwners");
     return root;
   }
 

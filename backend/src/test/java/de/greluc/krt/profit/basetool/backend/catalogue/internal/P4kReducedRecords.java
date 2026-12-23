@@ -429,6 +429,18 @@ final class P4kReducedRecords {
   }
 
   /**
+   * Empties a dataset and drops its completeness row, as an export that does not state it.
+   *
+   * @param root the envelope
+   * @param path the dataset path
+   */
+  static void withoutDataset(@NotNull ObjectNode root, @NotNull String path) {
+    rows(root, path).removeAll();
+    ((ArrayNode) catalog(root).get("completeness"))
+        .removeIf(row -> path.equals(row.get("path").stringValue()));
+  }
+
+  /**
    * Finds the {@code items} row of an item: its GUID, class name, record path, item class and
    * playability.
    *

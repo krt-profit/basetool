@@ -62,6 +62,9 @@ public class P4kShipReconciler {
   /** The catalogue field holding a ship's vehicle kind. */
   private static final String VEHICLE_KIND = "vehicleKind";
 
+  /** The prefix an unreadable value of a ship's power pools is reported under. */
+  private static final String POWER_POOLS = "powerPools.";
+
   /** The reasons of the ship cases a run settles itself. */
   private static final List<P4kReviewReason> SETTLED_REASONS =
       List.of(
@@ -175,6 +178,7 @@ public class P4kShipReconciler {
           && P4kClosedSet.parse(P4kVehicleKind.class, rawVehicleKind) == null) {
         context.getReport().unknownValue(P4kKind.SHIP, ship, VEHICLE_KIND, rawVehicleKind);
       }
+      reportPowerPools(ship, context);
       P4kSeeding seeding = P4kSeeding.forShip(playability);
       matcher.reconcile(
           ship,
@@ -195,6 +199,25 @@ public class P4kShipReconciler {
       settleCases(catalogue, context);
     }
     return repairs;
+  }
+
+  /**
+   * Reports each value of a ship's power pools the import cannot read.
+   *
+   * @param ship the record
+   * @param context the run
+   */
+  private static void reportPowerPools(
+      @NotNull P4kShipDto ship, @NotNull P4kImportContext context) {
+    if (ship.powerPools() != null) {
+      ship.powerPools().unreadable().stream()
+          .sorted()
+          .forEach(path ->
+              context
+                  .getReport()
+                  .unknownValue(
+                      P4kKind.SHIP, ship, POWER_POOLS + path, P4kItemRowReconciler.UNREADABLE));
+    }
   }
 
   /**

@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapTravel;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -55,6 +56,7 @@ final class P4kReducedStarmap {
 
   private final List<StarmapObject> objects = new ArrayList<>();
   private final Map<String, P4kSourced<String>> typeNames = new HashMap<>();
+  private final Map<String, TypeRules> typeRules = new HashMap<>();
   private final Map<String, Placement> placements = new HashMap<>();
 
   /**
@@ -68,6 +70,8 @@ final class P4kReducedStarmap {
    * @param typeGuid the linked type
    * @param parentGuid the linked parent object
    * @param hideInStarmap whether the starmap hides the object
+   * @param travelData the cell of the quantum travel radii, or {@code null}
+   * @param blockTravel whether the object is closed to quantum travel
    */
   private record StarmapObject(
       @Nullable String guid,
@@ -77,7 +81,22 @@ final class P4kReducedStarmap {
       @NotNull P4kSourced<String> nameId,
       @NotNull P4kSourced<String> typeGuid,
       @NotNull P4kSourced<String> parentGuid,
-      @NotNull P4kSourced<Boolean> hideInStarmap) {}
+      @NotNull P4kSourced<Boolean> hideInStarmap,
+      @Nullable JsonNode travelData,
+      @NotNull P4kSourced<Boolean> blockTravel) {}
+
+  /**
+   * The quantum travel rules of a starmap object type.
+   *
+   * @param destination whether its objects are quantum-travel destinations
+   * @param ignoredAsObstacle whether routing ignores its objects as obstacles
+   */
+  private record TypeRules(
+      @NotNull P4kSourced<Boolean> destination, @NotNull P4kSourced<Boolean> ignoredAsObstacle) {
+
+    /** The rules of a type the catalogue does not list. */
+    private static final TypeRules NONE = new TypeRules(P4kSourced.absent(), P4kSourced.absent());
+  }
 
   /**
    * The placement of one object.
@@ -109,12 +128,21 @@ final class P4kReducedStarmap {
                   P4kReducedCells.sourcedText(row.get("name")),
                   P4kReducedCells.sourcedLink(row.get("type")),
                   P4kReducedCells.sourcedLink(row.get("parent")),
-                  P4kReducedCells.sourcedBool(row.get("hideInStarmap"))));
+                  P4kReducedCells.sourcedBool(row.get("hideInStarmap")),
+                  row.get("quantumTravelData"),
+                  P4kReducedCells.sourcedBool(row.get("blockTravel"))));
       case TYPES -> {
         String guid = P4kReducedCells.text(row.get("guid"));
         P4kSourced<String> name = P4kReducedCells.sourcedText(row.get("name"));
         if (guid != null && name.value() != null) {
           typeNames.putIfAbsent(guid, name);
+        }
+        if (guid != null) {
+          typeRules.putIfAbsent(
+              guid,
+              new TypeRules(
+                  P4kReducedCells.sourcedBool(row.get("validQuantumTravelDestination")),
+                  P4kReducedCells.sourcedBool(row.get("ignoreAsRoutingObstacle"))));
         }
       }
       case PLACEMENTS -> {
@@ -161,10 +189,48 @@ final class P4kReducedStarmap {
               placement.system(),
               placement.position(),
               placement.entityName(),
+              travel(object),
               storage.registration(object.guid()),
               storage.inventoryOf(object.guid())));
     }
     return out;
+  }
+
+  /**
+   * Assembles the quantum travel facts of an object.
+   *
+   * @param object the object
+   * @return its radii, the rules of its type and its own block
+   */
+  @NotNull
+  private P4kStarmapTravel travel(@NotNull StarmapObject object) {
+    JsonNode radii = object.travelData();
+    P4kSourced<String> link = object.typeGuid();
+    TypeRules rules =
+        link.value() == null
+            ? TypeRules.NONE
+            : typeRules.getOrDefault(link.value(), TypeRules.NONE);
+    return new P4kStarmapTravel(
+        P4kReducedCells.sourcedNumberIn(radii, "obstructionRadius"),
+        P4kReducedCells.sourcedNumberIn(radii, "arrivalRadius"),
+        P4kReducedCells.sourcedNumberIn(radii, "adoptionRadius"),
+        linked(rules.destination(), link),
+        linked(rules.ignoredAsObstacle(), link),
+        object.blockTravel());
+  }
+
+  /**
+   * Gives a value of a linked record the stricter origin of the value and the link.
+   *
+   * @param value the value
+   * @param link the link
+   * @param <V> the value type
+   * @return the value, the absent value when it is not stated
+   */
+  @NotNull
+  private static <V> P4kSourced<V> linked(
+      @NotNull P4kSourced<V> value, @NotNull P4kSourced<String> link) {
+    return P4kSourced.of(value.value(), value.origin().and(link.origin()));
   }
 
   /**
@@ -177,9 +243,7 @@ final class P4kReducedStarmap {
   @NotNull
   private P4kSourced<String> type(@NotNull P4kSourced<String> link) {
     P4kSourced<String> name = link.value() == null ? null : typeNames.get(link.value());
-    return name == null
-        ? P4kSourced.absent()
-        : new P4kSourced<>(name.value(), name.origin().and(link.origin()));
+    return name == null ? P4kSourced.absent() : linked(name, link);
   }
 
   /**

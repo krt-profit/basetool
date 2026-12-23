@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortEditability;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortVisibility;
 import de.greluc.krt.profit.basetool.backend.kernel.CanonicalDigest;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -94,6 +96,10 @@ final class LoadoutTreeDigest {
    * @param maxSize the largest item size it takes, or {@code null}
    * @param types the item types it takes
    * @param flags the port flags
+   * @param mountEditability what the flags say about swapping its item, or {@code null}
+   * @param mountSwapOnly whether it takes an item only in exchange, or {@code null}
+   * @param visibility whether the game shows it, or {@code null}
+   * @param visibilityOrigin the origin of the visibility, or {@code null}
    * @param portTags the tags it offers
    * @param requiredTags the tags an item must carry
    * @param displayNameKey the localisation key of its name, or {@code null}
@@ -110,6 +116,10 @@ final class LoadoutTreeDigest {
       @Nullable Integer maxSize,
       @NotNull List<String> types,
       @NotNull List<String> flags,
+      @Nullable P4kPortEditability mountEditability,
+      @Nullable Boolean mountSwapOnly,
+      @Nullable P4kPortVisibility visibility,
+      @Nullable P4kValueOrigin visibilityOrigin,
       @NotNull List<String> portTags,
       @NotNull List<String> requiredTags,
       @Nullable String displayNameKey,
@@ -134,6 +144,10 @@ final class LoadoutTreeDigest {
           port.getMaxSize(),
           port.getTypes(),
           port.getFlags(),
+          port.getMountEditability(),
+          port.getMountSwapOnly(),
+          port.getVisibility(),
+          port.getVisibilityValueOrigin(),
           port.getPortTags(),
           port.getRequiredTags(),
           port.getDisplayNameKey(),

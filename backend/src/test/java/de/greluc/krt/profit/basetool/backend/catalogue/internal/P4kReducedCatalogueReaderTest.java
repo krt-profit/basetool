@@ -26,6 +26,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.sun.management.ThreadMXBean;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintPoolDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintPoolSlot;
@@ -367,8 +368,7 @@ class P4kReducedCatalogueReaderTest {
             .orElseThrow();
 
     assertThat(Objects.requireNonNull(weapon).ammo())
-        .isEqualTo(
-            new P4kItemStats.Ammo(new P4kItemStats.Damage(10.0, null, null, null, null, null)));
+        .isEqualTo(new P4kItemStats.Ammo(new DamageByType(10.0, null, null, null, null, null)));
   }
 
   @Test

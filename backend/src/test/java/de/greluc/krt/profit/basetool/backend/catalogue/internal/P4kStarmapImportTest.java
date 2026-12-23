@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The starmap objects are imported by GUID into a tree, P4K-only objects included, and the import
@@ -93,6 +95,35 @@ class P4kStarmapImportTest {
     assertThat(locationRepository.count()).isEqualTo(locations);
     assertThat(result.starmapObjects()).isNotNull();
     assertThat(result.starmapObjects().created()).isEqualTo(1);
+  }
+
+  @Test
+  void anApply_storesTheQuantumTravelFacts_andALaterOneClearsWhatTheCatalogueNoLongerStates() {
+    ObjectNode planet = P4kStarmapFixtures.object(PLANET, "Planet", "Krt Hurston", null);
+    planet.put("blockTravel", false);
+    planet.putObject("quantumTravelData").put("obstructionRadius", 1009.5).put("arrivalRadius", 0);
+    runs.apply(P4kTestCatalogues.bytes(P4kStarmapFixtures.catalogue(planet)), false);
+
+    StarmapObject stored = stored(PLANET);
+    assertThat(stored.getObstructionRadius()).isEqualTo(1009.5);
+    assertThat(stored.getArrivalRadius()).isZero();
+    assertThat(stored.getAdoptionRadius()).isNull();
+    assertThat(stored.getBlockTravel()).isFalse();
+    assertThat(stored.getP4kValueOrigins().originOf("arrival_radius", 0.0))
+        .isEqualTo(P4kValueOrigin.ENCRYPTED);
+
+    planet.remove("quantumTravelData");
+    UUID runId =
+        runs.apply(P4kTestCatalogues.bytes(P4kStarmapFixtures.catalogue(planet)), false).runId();
+
+    assertThat(stored(PLANET).getObstructionRadius()).isNull();
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .filteredOn(change -> "obstruction_radius".equals(change.getFieldName()))
+        .singleElement()
+        .satisfies(change -> {
+          assertThat(change.getOldValue()).isEqualTo("1009.5");
+          assertThat(change.getNewValue()).isNull();
+        });
   }
 
   @Test

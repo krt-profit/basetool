@@ -55,6 +55,7 @@ class ItemReconciliationServiceTest {
   @Mock private GameItemRepository items;
   @Mock private GameItemRedirectRepository redirects;
   @Mock private CatalogueItemReassignmentRepository recipes;
+  @Mock private P4kLoadoutValueReconciler loadoutValues;
   @Mock private GameItemPriceRepository prices;
   @Mock private GameItemStatRepository stats;
   @Mock private GameItemWeaponModeRepository weaponModes;
@@ -255,6 +256,7 @@ class ItemReconciliationServiceTest {
     assertThat(redirect.getValue().getUexItemId()).isEqualTo(92);
     verify(recipes).defaultMounts(twin.getId(), target.getId());
     verify(recipes).perkRewards(twin.getId(), target.getId());
+    verify(loadoutValues).reassign(twin.getId(), target.getId());
     verify(items).delete(twin);
     verify(reports)
         .logUexEvent(
@@ -505,6 +507,7 @@ class ItemReconciliationServiceTest {
         items,
         redirects,
         recipes,
+        loadoutValues,
         prices,
         stats,
         weaponModes,

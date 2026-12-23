@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapTravel;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -64,6 +65,13 @@ class ShopPlacesTest {
         P4kSourced.absent(),
         P4kSourced.absent(),
         entityName,
+        new P4kStarmapTravel(
+            P4kSourced.absent(),
+            P4kSourced.absent(),
+            P4kSourced.absent(),
+            P4kSourced.absent(),
+            P4kSourced.absent(),
+            P4kSourced.absent()),
         P4kSourced.absent(),
         P4kSourced.absent());
   }

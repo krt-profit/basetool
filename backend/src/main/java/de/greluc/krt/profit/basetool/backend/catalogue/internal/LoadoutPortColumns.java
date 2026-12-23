@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortEditability;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortVisibility;
 import de.greluc.krt.profit.basetool.backend.kernel.GameText;
 import jakarta.persistence.Column;
 import jakarta.persistence.EnumType;
@@ -83,6 +85,35 @@ public abstract class LoadoutPortColumns {
   private List<String> flags;
 
   /**
+   * What the flags say about swapping the port's item by hand, {@code null} when the catalogue
+   * states no flags or a value the import does not know.
+   */
+  @Nullable
+  @Enumerated(EnumType.STRING)
+  @Column(name = "mount_editability", length = 16)
+  private P4kPortEditability mountEditability;
+
+  /** Whether the port takes another item only in exchange, {@code null} when not stated. */
+  @Nullable
+  @Column(name = "mount_swap_only")
+  private Boolean mountSwapOnly;
+
+  /**
+   * Whether the game shows the port, {@code null} when the catalogue does not state it or gives a
+   * value the import does not know.
+   */
+  @Nullable
+  @Enumerated(EnumType.STRING)
+  @Column(length = 16)
+  private P4kPortVisibility visibility;
+
+  /** The origin of {@link #getVisibility()} (REQ-P4K-085), {@code null} without a visibility. */
+  @Nullable
+  @Enumerated(EnumType.STRING)
+  @Column(name = "visibility_value_origin", length = 16)
+  private P4kValueOrigin visibilityValueOrigin;
+
+  /**
    * The tags the port offers as the catalogue spells them, which an item's required tags must be
    * among (REQ-P4K-102).
    */
@@ -129,8 +160,8 @@ public abstract class LoadoutPortColumns {
   private UUID gameItemId;
 
   /**
-   * The strictest origin of the port's stored values (REQ-P4K-085); {@code null} for a port the
-   * import has not attested.
+   * The strictest origin of the port's stored values but its visibility (REQ-P4K-085); {@code null}
+   * for a port the import has not attested.
    */
   @Nullable
   @Enumerated(EnumType.STRING)

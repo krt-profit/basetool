@@ -47,6 +47,25 @@ public interface P4kImportChangeRepository extends JpaRepository<P4kImportChange
       UUID runId, P4kKind kind, P4kChangeType changeType, String fieldName);
 
   /**
+   * Counts the distinct values one field of a run's report rows of one change type names, over all
+   * kinds (REQ-OBS-030).
+   *
+   * @param runId the run
+   * @param changeType the change type
+   * @param fieldName the field name
+   * @return the number of distinct {@code new_value}s
+   */
+  @Query(
+      """
+      SELECT COUNT(DISTINCT c.newValue) FROM P4kImportChange c
+      WHERE c.runId = :runId AND c.changeType = :changeType AND c.fieldName = :fieldName
+      """)
+  long countDistinctNewValues(
+      @Param("runId") UUID runId,
+      @Param("changeType") P4kChangeType changeType,
+      @Param("fieldName") String fieldName);
+
+  /**
    * Lists the report rows of one change type among some runs and GUIDs, for the review list's
    * record names.
    *

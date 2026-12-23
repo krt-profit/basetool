@@ -58,6 +58,8 @@ final class P4kReducedParts {
   private final P4kReducedFuelTanks fuelTanks = new P4kReducedFuelTanks();
   private final P4kReducedMiningLasers miningLasers = new P4kReducedMiningLasers();
   private final P4kReducedItemPorts itemPorts = new P4kReducedItemPorts();
+  private final P4kReducedLoadoutValues loadoutValues = new P4kReducedLoadoutValues();
+  private final P4kReducedPowerPools powerPools = new P4kReducedPowerPools();
   private final P4kReducedCargoGrids cargoGrids = new P4kReducedCargoGrids();
   private final P4kReducedShips ships = new P4kReducedShips();
   private final P4kReducedResources resources = new P4kReducedResources();
@@ -126,6 +128,13 @@ final class P4kReducedParts {
       texts.accept(row);
     } else if (P4kReducedItems.PATHS.contains(path)) {
       items.accept(path, row);
+    } else if (P4kReducedItemStats.Paths.RESOURCE_COMPONENTS.equals(path)) {
+      stats.accept(path, row);
+      loadoutValues.accept(path, row);
+    } else if (P4kReducedLoadoutValues.PATHS.contains(path)) {
+      loadoutValues.accept(path, row);
+    } else if (P4kReducedPowerPools.NETWORKS.equals(path)) {
+      powerPools.accept(row);
     } else if (P4kReducedItemStats.PATHS.contains(path)
         || P4kReducedItemStats.Paths.VEHICLE_ARMOR.equals(path)) {
       stats.accept(path, row);
@@ -184,8 +193,17 @@ final class P4kReducedParts {
         head.withCompleteness(
             P4kKind.SHIP_PLEDGE, shipStorePledges.isComplete(head.exportComplete())),
         listings.manufacturers(texts),
-        items.build(texts, stats, fuelTanks, miningLasers, itemPorts),
-        ships.build(texts, guid -> cargoGrids.containerSizes(guid, containerShapes, cargoComplete)),
+        items.build(
+            texts,
+            stats,
+            fuelTanks,
+            miningLasers,
+            itemPorts,
+            guid -> loadoutValues.of(guid, cargoGrids.grid(guid, containerShapes))),
+        ships.build(
+            texts,
+            guid -> cargoGrids.containerSizes(guid, containerShapes, cargoComplete),
+            powerPools),
         resources.commodities(texts),
         blueprints.blueprints(texts),
         starmap.build(texts, storage),
@@ -230,6 +248,8 @@ final class P4kReducedParts {
     held.add(P4kReducedItemStats.Paths.VEHICLE_ARMOR);
     held.add(P4kReducedFuelTanks.CONTAINERS);
     held.add(P4kReducedMiningLasers.LASERS);
+    held.addAll(P4kReducedLoadoutValues.PATHS);
+    held.add(P4kReducedPowerPools.NETWORKS);
     held.add(P4kReducedItemPorts.PORTS);
     held.addAll(P4kReducedCargoGrids.PATHS);
     held.addAll(P4kReducedShips.PATHS);

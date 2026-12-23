@@ -295,6 +295,12 @@ public final class CatalogueMetricNames {
   public static final String P4K_IMPORT_LAST_RUN_UNKNOWN_GRADES =
       "basetool.p4k.import.last.run.unknown.grades";
 
+  /**
+   * Gauge {@code basetool_catalogue_port_types_unknown}: the port types of the last run's loadouts
+   * on neither list of REQ-LOADOUT-029 (REQ-OBS-030).
+   */
+  public static final String CATALOGUE_PORT_TYPES_UNKNOWN = "basetool.catalogue.port.types.unknown";
+
   /** Gauge {@code basetool_p4k_import_last_run_unknown_classes} (REQ-OBS-022). */
   public static final String P4K_IMPORT_LAST_RUN_UNKNOWN_CLASSES =
       "basetool.p4k.import.last.run.unknown.classes";
