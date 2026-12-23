@@ -79,7 +79,7 @@ Die Suite liegt im Source-Set `e2e` des Moduls `frontend` (`frontend/src/e2e/jav
 | [UC-53 — Ankauf: Partner, Deal, Bankanfrage & Forumsbericht](UC-53-ankauf.md) | `browser-sensitive`, `e2e` | `PurchasingDealFlowE2eTest`, `PurchasingReportForumCopyE2eTest` |
 | [UC-54 — Spieldaten-Katalog: P4K-Importbericht & Quellanreicherung](UC-54-spieldaten-katalog-p4k-anreicherung.md) | `e2e` | `P4kImportReportE2eTest`, `CatalogueEnrichmentE2eTest`, `P4kCorrectionsE2eTest` |
 | [UC-55 — Restore an unsaved form in the same tab](UC-55-form-drafts.md) | `browser-sensitive`, `e2e` | `BankDialogDraftE2eTest`, `BankManageDialogDraftE2eTest`, `HangarDialogDraftE2eTest`, `JobOrderCreateDraftE2eTest`, `JobOrderHandoverDraftE2eTest`, `MemberEditDraftE2eTest`, `MissionDialogDraftE2eTest`, `MissionEditDraftE2eTest`, `OperationDialogDraftE2eTest`, `PersonalInventoryDialogDraftE2eTest`, `ProfileDraftE2eTest`, `PurchasingDialogDraftE2eTest`, `RefineryOrderEditDraftE2eTest`, `SupplyDialogDraftE2eTest` |
-| [UC-56 — Sternenkarte](UC-56-sternenkarte.md) | `e2e` | `StarmapE2eTest` |
+| [UC-56 — Sternenkarte](UC-56-sternenkarte.md) | `browser-sensitive`, `e2e` | `StarmapE2eTest` |
 
 ### Ad-hoc-Prüfharnische (kein Use Case)
 

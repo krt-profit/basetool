@@ -42,6 +42,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * selects a place and comes back out by keyboard (REQ-MAP-013, REQ-MAP-025).
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class StarmapE2eTest {
 
   /** Provisions (or, in staging mode, targets) the stack for the whole run. */

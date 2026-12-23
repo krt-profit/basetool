@@ -4,7 +4,7 @@
 | --- | --- |
 | **Indexgruppe** | Weitere Bereiche |
 | **Testklasse** | [`StarmapE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/StarmapE2eTest.java) |
-| **Tag** | `e2e` · [REQ-MAP-013](../specs/starmap.md#req-map-013--the-objects-load-system-by-system-from-one-cached-catalogue), [REQ-MAP-028](../specs/starmap.md#req-map-028--the-3d-view-loads-on-demand-and-is-optional) |
+| **Tag** | `browser-sensitive`, `e2e` · [REQ-MAP-013](../specs/starmap.md#req-map-013--the-objects-load-system-by-system-from-one-cached-catalogue), [REQ-MAP-028](../specs/starmap.md#req-map-028--the-3d-view-loads-on-demand-and-is-optional) |
 
 ## Actor and preconditions
 
