@@ -22,12 +22,18 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoGridValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemCargoGrid;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemCargoGridRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemMissileRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemResourceOutputRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MissileValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceFlowUnit;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
@@ -61,6 +67,8 @@ class P4kLoadoutValueImportTest {
   @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private GameItemRepository gameItemRepository;
   @Autowired private GameItemCargoGridRepository cargoGrids;
+  @Autowired private GameItemMissileRepository missiles;
+  @Autowired private GameItemResourceOutputRepository outputs;
   @Autowired private P4kLoadoutValueReconciler reconciler;
   @Autowired private EntityManager entityManager;
 
@@ -81,6 +89,32 @@ class P4kLoadoutValueImportTest {
     GameItemCargoGrid stored = cargoGrid(CANNON);
     assertThat(stored.getValues()).isEqualTo(new CargoGridValues(46.0, false, null));
     assertThat(stored.getP4kValueOrigin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+  }
+
+  @Test
+  void anApply_storesAMissilesExplosion_andWhatAComponentGenerates() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(root, "configurations.explosives").add(missile(CANNON));
+    P4kReducedRecords.rows(root, "configurations.resourceComponents").add(generator(SALVAGE_HEAD));
+
+    apply(root);
+
+    assertThat(missiles.findById(itemId(CANNON)).orElseThrow().getValues())
+        .isEqualTo(
+            new MissileValues(new DamageByType(100.0, 0.0, null, null, null, null), 2.0, 3.5));
+    assertThat(outputs.findById(itemId(SALVAGE_HEAD)).orElseThrow().getValues())
+        .isEqualTo(new ResourceOutputValues(20.0, ResourceFlowUnit.POWER_SEGMENT, null, null));
+  }
+
+  @Test
+  void theFixturesPowerPlantAndCooler_generateWhatTheirBlueprintStatsState() {
+    apply(P4kTestCatalogues.reducedTree());
+
+    assertThat(outputs.findAll())
+        .isNotEmpty()
+        .allSatisfy(row ->
+            assertThat(row.getValues().powerUnit() == null)
+                .isNotEqualTo(row.getValues().coolantUnit() == null));
   }
 
   @Test
@@ -163,6 +197,75 @@ class P4kLoadoutValueImportTest {
     runs.apply(P4kTestCatalogues.bytes(root), true);
     entityManager.flush();
     entityManager.clear();
+  }
+
+  /**
+   * Writes the explosive of a missile with physical and energy damage alone.
+   *
+   * @param owner the missile
+   * @return the row
+   */
+  @NotNull
+  private static ObjectNode missile(@NotNull UUID owner) {
+    String damage =
+        P4kCells.object(
+            "physical",
+            P4kCells.number(100),
+            "energy",
+            P4kCells.number(0),
+            "distortion",
+            P4kCells.ABSENT,
+            "thermal",
+            P4kCells.ABSENT,
+            "biochemical",
+            P4kCells.ABSENT,
+            "stun",
+            P4kCells.ABSENT);
+    String explosion =
+        P4kCells.object(
+            "damage",
+            P4kCells.cell(P4kCells.object("type", "\"info\"", "value", damage)),
+            "minRadius",
+            P4kCells.number(2),
+            "maxRadius",
+            P4kCells.number(3.5));
+    return P4kCells.component(
+        owner.toString(),
+        1,
+        "configuration",
+        P4kCells.cell(
+            P4kCells.object(
+                "type",
+                "\"missile\"",
+                "value",
+                P4kCells.object("explosionParams", P4kCells.cell(explosion)))));
+  }
+
+  /**
+   * Writes the resource component of an item that generates 20 power segments.
+   *
+   * @param owner the item
+   * @return the row
+   */
+  @NotNull
+  private static ObjectNode generator(@NotNull UUID owner) {
+    String amount =
+        P4kCells.object("kind", "\"powerSegmentResourceUnit\"", "units", P4kCells.cell("20"));
+    String delta =
+        P4kCells.object(
+            "kind",
+            "\"generation\"",
+            "generation",
+            P4kCells.cell(
+                P4kCells.object(
+                    "resource",
+                    P4kCells.text("Power"),
+                    "resourceAmountPerSecond",
+                    P4kCells.cell(amount))));
+    String state =
+        P4kCells.object(
+            "name", P4kCells.text("Online"), "deltas", P4kCells.cell("[" + delta + "]"));
+    return P4kCells.component(owner.toString(), 0, "states", P4kCells.cell("[" + state + "]"));
   }
 
   /**

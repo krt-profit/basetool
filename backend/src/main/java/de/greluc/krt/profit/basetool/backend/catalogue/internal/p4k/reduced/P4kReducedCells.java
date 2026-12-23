@@ -593,7 +593,7 @@ final class P4kReducedCells {
    * @return {@code true} for an object with a text {@code state} and a {@code
    *     containsEncryptedSource} field
    */
-  private static boolean isCell(@NotNull JsonNode node) {
+  static boolean isCell(@NotNull JsonNode node) {
     return node.isObject() && node.path(STATE).isString() && node.has(ENCRYPTED);
   }
 }

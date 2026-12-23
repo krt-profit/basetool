@@ -1,0 +1,191 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoGridValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MissileValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemLoadoutValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemValue;
+import java.util.HashSet;
+import java.util.Set;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
+import tools.jackson.databind.JsonNode;
+
+/** Reads the values of an item a ship loadout adds up (REQ-P4K-119) from its components. */
+final class P4kReducedLoadoutValues {
+
+  /** The explosive components of missiles and torpedoes. */
+  static final String EXPLOSIVES = "configurations.explosives";
+
+  /** The selection p4kx gives the explosives: every one of an exported missile. */
+  static final String EXPLOSIVES_SELECTION = "missileItems";
+
+  /** The datasets only this part reads. */
+  @Unmodifiable static final Set<String> PATHS = Set.of(EXPLOSIVES);
+
+  /** The explosive configuration of a missile or torpedo. */
+  private static final String MISSILE = "missile";
+
+  /** The damage payload that states one amount per damage type. */
+  private static final String DAMAGE_INFO = "info";
+
+  /** The field of an explosive holding its tagged configuration. */
+  private static final String CONFIGURATION = "configuration";
+
+  /** The field of a tagged union holding its type. */
+  private static final String TYPE = "type";
+
+  /** The field of a tagged union holding its payload. */
+  private static final String VALUE = "value";
+
+  /** The field of a missile holding its explosion. */
+  private static final String EXPLOSION = "explosionParams";
+
+  /** The field of an explosion holding its damage. */
+  private static final String DAMAGE = "damage";
+
+  private final P4kReducedComponents<P4kItemValue<MissileValues>> missiles =
+      new P4kReducedComponents<>();
+  private final P4kReducedComponents<P4kItemValue<ResourceOutputValues>> outputs =
+      new P4kReducedComponents<>();
+
+  /**
+   * Takes one component row.
+   *
+   * @param path one of {@link #PATHS} or the resource components
+   * @param row the row
+   * @throws IllegalArgumentException when this part does not read the dataset
+   */
+  void accept(@NotNull String path, @NotNull JsonNode row) {
+    switch (path) {
+      case EXPLOSIVES -> missiles.accept(row, missile(row));
+      case P4kReducedItemStats.Paths.RESOURCE_COMPONENTS -> outputs.accept(row, output(row));
+      default -> throw new IllegalArgumentException("Not a loadout value dataset: " + path);
+    }
+  }
+
+  /**
+   * Returns the values of one item.
+   *
+   * @param guid the item's GUID
+   * @param cargoGrid what the item holds as a cargo grid, or {@code null}
+   * @return the values
+   */
+  @NotNull
+  P4kItemLoadoutValues of(@NotNull String guid, @Nullable P4kItemValue<CargoGridValues> cargoGrid) {
+    return new P4kItemLoadoutValues(cargoGrid, missiles.of(guid), outputs.of(guid));
+  }
+
+  /**
+   * Reads the explosion of a missile; an explosive of another kind states none.
+   *
+   * @param row the {@code configurations.explosives} row
+   * @return the damage and radii; a damage payload that states no amount per type is unreadable
+   */
+  @NotNull
+  private static P4kItemValue<MissileValues> missile(@NotNull JsonNode row) {
+    P4kReducedFields fields = new P4kReducedFields(row);
+    if (!MISSILE.equals(fields.text(CONFIGURATION, TYPE))) {
+      return fields.reading(null);
+    }
+    String payload = fields.text(CONFIGURATION, VALUE, EXPLOSION, DAMAGE, TYPE);
+    DamageByType damage = null;
+    if (DAMAGE_INFO.equals(payload)) {
+      damage = fields.damage(CONFIGURATION, VALUE, EXPLOSION, DAMAGE, VALUE);
+    } else if (payload != null) {
+      fields.refuse(CONFIGURATION, VALUE, EXPLOSION, DAMAGE);
+    }
+    Double minRadius = fields.number(CONFIGURATION, VALUE, EXPLOSION, "minRadius");
+    Double maxRadius = fields.number(CONFIGURATION, VALUE, EXPLOSION, "maxRadius");
+    return fields.reading(
+        P4kReducedFields.anyStated(damage, minRadius, maxRadius)
+            ? new MissileValues(damage, minRadius, maxRadius)
+            : null);
+  }
+
+  /**
+   * Reads what a resource component generates.
+   *
+   * @param row the {@code configurations.resourceComponents} row
+   * @return the first power and the first coolant flow with their units
+   */
+  @NotNull
+  private static P4kItemValue<ResourceOutputValues> output(@NotNull JsonNode row) {
+    Set<String> unreadable = new HashSet<>();
+    Flow power = flow(row, "Power", unreadable);
+    Flow coolant = flow(row, "Coolant", unreadable);
+    return new P4kItemValue<>(
+        power == null && coolant == null
+            ? null
+            : new ResourceOutputValues(
+                power == null ? null : power.amount(),
+                power == null ? null : power.unit().getUnit(),
+                coolant == null ? null : coolant.amount(),
+                coolant == null ? null : coolant.unit().getUnit()),
+        origin(power).and(origin(coolant)),
+        unreadable);
+  }
+
+  @NotNull
+  private static P4kValueOrigin origin(@Nullable Flow flow) {
+    return flow == null ? P4kValueOrigin.UNENCRYPTED : flow.origin();
+  }
+
+  /**
+   * Reads the first generation flow of one resource.
+   *
+   * @param row the resource component row
+   * @param resource the resource
+   * @param unreadable receives {@code generation.<resource>} for a flow in an unknown unit or
+   *     without a finite amount
+   * @return the flow, or {@code null} when there is none or it cannot be read
+   */
+  @Nullable
+  private static Flow flow(
+      @NotNull JsonNode row, @NotNull String resource, @NotNull Set<String> unreadable) {
+    JsonNode cell = P4kReducedFlowFacts.generated(row, resource);
+    if (cell == null || P4kReducedCells.isUnstated(cell)) {
+      return null;
+    }
+    P4kReducedFlowUnit unit = P4kReducedFlowUnit.of(cell);
+    Double amount =
+        unit == null ? null : P4kReducedCells.number(P4kReducedCells.child(cell, unit.getAmount()));
+    if (unit == null || amount == null) {
+      unreadable.add("generation." + resource);
+      return null;
+    }
+    return new Flow(amount, unit, P4kReducedCells.strictest(cell));
+  }
+
+  /**
+   * One generation flow.
+   *
+   * @param amount the amount per second
+   * @param unit the amount's unit
+   * @param origin the strictest origin of the amount's cells
+   */
+  private record Flow(
+      double amount, @NotNull P4kReducedFlowUnit unit, @NotNull P4kValueOrigin origin) {}
+}

@@ -724,6 +724,8 @@ class ItemReconciliationIntegrationTest {
             "game_item_fuel_capacity.game_item_id",
             "game_item_mining_laser.game_item_id",
             "game_item_cargo_grid.game_item_id",
+            "game_item_missile.game_item_id",
+            "game_item_resource_output.game_item_id",
             "game_item_tags.game_item_id",
             "game_item_port.game_item_id",
             "game_item_loadout_digest.game_item_id",

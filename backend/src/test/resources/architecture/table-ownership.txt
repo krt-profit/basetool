@@ -77,9 +77,11 @@ game_item_fuel_capacity catalogue
 game_item_loadout_digest catalogue
 game_item_loadout_port catalogue
 game_item_mining_laser catalogue
+game_item_missile catalogue
 game_item_port catalogue
 game_item_price catalogue
 game_item_redirect catalogue
+game_item_resource_output catalogue
 game_item_stat catalogue
 game_item_tags catalogue
 game_item_weapon_mode catalogue

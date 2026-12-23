@@ -139,6 +139,19 @@ public record P4kCatalogue(
   public static final String CARGO_GRIDS = "cargoGrids";
 
   /**
+   * The completeness key of the missiles' explosions ({@link P4kItemLoadoutValues#missile()}):
+   * complete when the catalogue lists the explosive of every missile (REQ-P4K-119).
+   */
+  public static final String MISSILES = "missiles";
+
+  /**
+   * The completeness key of the power and coolant the items generate ({@link
+   * P4kItemLoadoutValues#resourceOutput()}): complete when the catalogue lists every resource
+   * component (REQ-P4K-119).
+   */
+  public static final String RESOURCE_OUTPUT = "resourceOutput";
+
+  /**
    * The completeness key of the starmap objects' storage registrations (REQ-P4K-083), which only
    * the reduced catalogue states.
    */

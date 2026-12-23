@@ -30,13 +30,17 @@ import static de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireMode
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponBurst;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponCharge;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponModeDetails;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.UUID;
@@ -179,6 +183,22 @@ class P4kWeaponModeImportTest {
         .containsExactly(
             tuple(0, 0, RAPID, PRIMARY, 1, 13.0, 800.0, UNENCRYPTED),
             tuple(1, 1, CHARGED, PRIMARY, 1, SMG_FULL_CHARGE_DAMAGE, null, UNENCRYPTED));
+  }
+
+  @Test
+  void anApply_storesTheDamagePerTypeTheBurstAndTheChargeOfAMode() {
+    GameItem smg = item();
+
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+
+    assertThat(modes(smg))
+        .extracting(GameItemWeaponMode::getDetails)
+        .containsExactly(
+            new WeaponModeDetails(new DamageByType(0.0, 13.0, 0.0, 0.0, 0.0, 0.0), null, null),
+            new WeaponModeDetails(
+                new DamageByType(0.0, SMG_FULL_CHARGE_DAMAGE, 0.0, 0.0, 0.0, 0.0),
+                new WeaponBurst(3, 0.3),
+                new WeaponCharge(3.0, 0.8, true, false, 1.2)));
   }
 
   @Test

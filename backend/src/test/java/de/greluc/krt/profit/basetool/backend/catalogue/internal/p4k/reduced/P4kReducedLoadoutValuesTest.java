@@ -1,0 +1,238 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
+
+import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells.ABSENT;
+import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells.cell;
+import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells.component;
+import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells.encrypted;
+import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells.number;
+import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells.object;
+import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells.text;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MissileValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceFlowUnit;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemLoadoutValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemValue;
+import java.util.Set;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+
+/** The component rows of a reduced catalogue give the values a ship loadout adds up. */
+class P4kReducedLoadoutValuesTest {
+
+  private static final String ITEM = "00000000-0000-4000-8000-000000004448";
+
+  private static final String RESOURCES = P4kReducedItemStats.Paths.RESOURCE_COMPONENTS;
+
+  private final P4kReducedLoadoutValues values = new P4kReducedLoadoutValues();
+
+  @Test
+  void aMissile_statesItsDamagePerTypeAndItsRadii() {
+    values.accept(
+        P4kReducedLoadoutValues.EXPLOSIVES,
+        missile(damage("info", number(735)), number(2), number(3)));
+
+    assertThat(read().missile())
+        .isEqualTo(
+            stated(new MissileValues(new DamageByType(735.0, 0.0, 0.0, 0.0, 0.0, 0.0), 2.0, 3.0)));
+    assertThat(read().resourceOutput()).isNull();
+  }
+
+  @Test
+  void anEncryptedRadius_makesTheMissileEncrypted_andAnAbsentOneStatesNone() {
+    values.accept(
+        P4kReducedLoadoutValues.EXPLOSIVES,
+        missile(damage("info", number(1)), encrypted("2"), ABSENT));
+
+    P4kItemValue<MissileValues> missile = read().missile();
+
+    assertThat(missile.origin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+    assertThat(missile.value().minRadius()).isEqualTo(2.0);
+    assertThat(missile.value().maxRadius()).isNull();
+    assertThat(missile.unreadable()).isEmpty();
+  }
+
+  @Test
+  void aDamageOfAnotherPayload_andAnUnreadableType_areReported() {
+    values.accept(
+        P4kReducedLoadoutValues.EXPLOSIVES,
+        missile(damage("params", number(1)), number(2), number(3)));
+    assertThat(read().missile().unreadable())
+        .containsExactly("configuration.value.explosionParams.damage");
+
+    P4kReducedLoadoutValues other = new P4kReducedLoadoutValues();
+    other.accept(
+        P4kReducedLoadoutValues.EXPLOSIVES,
+        missile(damage("info", text("many")), number(2), number(3)));
+    assertThat(other.of(ITEM, null).missile().unreadable())
+        .containsExactly("configuration.value.explosionParams.damage.value.physical");
+  }
+
+  @Test
+  void anExplosiveOfAnotherKind_isNoMissile() {
+    values.accept(
+        P4kReducedLoadoutValues.EXPLOSIVES,
+        component(ITEM, 1, "configuration", cell(object("type", "\"grenade\""))));
+
+    assertThat(read().missile()).isEqualTo(stated(null));
+  }
+
+  @Test
+  void aGeneratingComponent_statesTheAmountInTheUnitOfItsFirstFlow() {
+    values.accept(
+        RESOURCES,
+        resources(
+            generation("Power", "powerSegmentResourceUnit", "units", cell("24")),
+            generation("Power", "standardResourceUnit", "standardResourceUnits", number(9)),
+            generation("Coolant", "standardResourceUnit", "standardResourceUnits", number(0))));
+
+    assertThat(read().resourceOutput())
+        .isEqualTo(
+            stated(
+                new ResourceOutputValues(
+                    24.0, ResourceFlowUnit.POWER_SEGMENT, 0.0, ResourceFlowUnit.SRU_PER_SECOND)));
+  }
+
+  @Test
+  void aGenerationInAnUnknownUnit_isReported_andAComponentThatGeneratesNothingStatesNone() {
+    values.accept(RESOURCES, resources(generation("Power", "wattUnit", "watts", number(5))));
+    assertThat(read().resourceOutput().value()).isNull();
+    assertThat(read().resourceOutput().unreadable()).containsExactly("generation.Power");
+
+    P4kReducedLoadoutValues idle = new P4kReducedLoadoutValues();
+    idle.accept(RESOURCES, resources());
+    assertThat(idle.of(ITEM, null).resourceOutput()).isEqualTo(stated(null));
+  }
+
+  @Test
+  void theComponentWithTheLowestOrdinal_standsForItsItem() {
+    for (int ordinal : new int[] {4, 2, 7}) {
+      values.accept(
+          P4kReducedLoadoutValues.EXPLOSIVES,
+          component(
+              ITEM,
+              ordinal,
+              "configuration",
+              configuration(damage("info", number(ordinal)), number(1), number(1))));
+    }
+
+    assertThat(read().missile().value().damage().physical()).isEqualTo(2.0);
+  }
+
+  @Test
+  void anotherDataset_isRefused() {
+    assertThatThrownBy(() -> values.accept("items", component(ITEM, 1)))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  /**
+   * Reads the item's values.
+   *
+   * @return the values
+   */
+  @NotNull
+  private P4kItemLoadoutValues read() {
+    return values.of(ITEM, null);
+  }
+
+  private static <V> P4kItemValue<V> stated(V value) {
+    return new P4kItemValue<>(value, P4kValueOrigin.UNENCRYPTED, Set.of());
+  }
+
+  @NotNull
+  private static JsonNode missile(
+      @NotNull String damage, @NotNull String minRadius, @NotNull String maxRadius) {
+    return component(ITEM, 1, "configuration", configuration(damage, minRadius, maxRadius));
+  }
+
+  @NotNull
+  private static String configuration(
+      @NotNull String damage, @NotNull String minRadius, @NotNull String maxRadius) {
+    return cell(
+        object(
+            "type",
+            "\"missile\"",
+            "value",
+            object(
+                "explosionParams",
+                cell(object("damage", damage, "minRadius", minRadius, "maxRadius", maxRadius)))));
+  }
+
+  @NotNull
+  private static String damage(@NotNull String type, @NotNull String physical) {
+    String zero = number(0);
+    return cell(
+        object(
+            "type",
+            '"' + type + '"',
+            "value",
+            object(
+                "physical",
+                physical,
+                "energy",
+                zero,
+                "distortion",
+                zero,
+                "thermal",
+                zero,
+                "biochemical",
+                zero,
+                "stun",
+                zero)));
+  }
+
+  @NotNull
+  private static JsonNode resources(@NotNull String... deltas) {
+    return component(
+        ITEM,
+        1,
+        "states",
+        cell(
+            "["
+                + object(
+                    "name", text("Online"), "deltas", cell("[" + String.join(",", deltas) + "]"))
+                + "]"));
+  }
+
+  @NotNull
+  private static String generation(
+      @NotNull String resource,
+      @NotNull String kind,
+      @NotNull String field,
+      @NotNull String amount) {
+    return object(
+        "kind",
+        "\"generation\"",
+        "generation",
+        cell(
+            object(
+                "resource",
+                text(resource),
+                "resourceAmountPerSecond",
+                cell(object("kind", '"' + kind + '"', field, amount)))));
+  }
+}

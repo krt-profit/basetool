@@ -23,7 +23,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractCatalogue;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemLoadoutValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledges;
 import java.util.HashMap;
@@ -59,6 +58,7 @@ final class P4kReducedParts {
   private final P4kReducedFuelTanks fuelTanks = new P4kReducedFuelTanks();
   private final P4kReducedMiningLasers miningLasers = new P4kReducedMiningLasers();
   private final P4kReducedItemPorts itemPorts = new P4kReducedItemPorts();
+  private final P4kReducedLoadoutValues loadoutValues = new P4kReducedLoadoutValues();
   private final P4kReducedCargoGrids cargoGrids = new P4kReducedCargoGrids();
   private final P4kReducedShips ships = new P4kReducedShips();
   private final P4kReducedResources resources = new P4kReducedResources();
@@ -127,6 +127,11 @@ final class P4kReducedParts {
       texts.accept(row);
     } else if (P4kReducedItems.PATHS.contains(path)) {
       items.accept(path, row);
+    } else if (P4kReducedItemStats.Paths.RESOURCE_COMPONENTS.equals(path)) {
+      stats.accept(path, row);
+      loadoutValues.accept(path, row);
+    } else if (P4kReducedLoadoutValues.PATHS.contains(path)) {
+      loadoutValues.accept(path, row);
     } else if (P4kReducedItemStats.PATHS.contains(path)
         || P4kReducedItemStats.Paths.VEHICLE_ARMOR.equals(path)) {
       stats.accept(path, row);
@@ -191,7 +196,7 @@ final class P4kReducedParts {
             fuelTanks,
             miningLasers,
             itemPorts,
-            guid -> new P4kItemLoadoutValues(cargoGrids.grid(guid, containerShapes))),
+            guid -> loadoutValues.of(guid, cargoGrids.grid(guid, containerShapes))),
         ships.build(texts, guid -> cargoGrids.containerSizes(guid, containerShapes, cargoComplete)),
         resources.commodities(texts),
         blueprints.blueprints(texts),
@@ -237,6 +242,7 @@ final class P4kReducedParts {
     held.add(P4kReducedItemStats.Paths.VEHICLE_ARMOR);
     held.add(P4kReducedFuelTanks.CONTAINERS);
     held.add(P4kReducedMiningLasers.LASERS);
+    held.addAll(P4kReducedLoadoutValues.PATHS);
     held.add(P4kReducedItemPorts.PORTS);
     held.addAll(P4kReducedCargoGrids.PATHS);
     held.addAll(P4kReducedShips.PATHS);

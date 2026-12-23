@@ -5083,6 +5083,9 @@ shows on its own. The import stores each kind in a table of its own, written by 
 | Value | Table | Dataset | Completeness key |
 | --- | --- | --- | --- |
 | Cargo grid | `game_item_cargo_grid` (`V542`) | `configurations.facilities` | `cargoGrids` |
+| Missile and torpedo | `game_item_missile` (`V543`) | `configurations.explosives` | `missiles` |
+| Generated power and coolant | `game_item_resource_output` (`V543`) | `configurations.resourceComponents` | `resourceOutput` |
+| Fire mode | `game_item_weapon_mode.details` (`V543`, JSON) | the stat sources of REQ-P4K-030 | the items' |
 
 - **One row per item** that states a value, with the strictest origin of the cells read
   (REQ-P4K-085). An item with several components of a kind takes the one with the lowest
@@ -5091,6 +5094,19 @@ shows on its own. The import stores each kind in a table of its own, written by 
   holds only mined material (`miningOnly`). Its container sizes are judged by the rule of
   REQ-P4K-104 for this one grid: empty for a mining-only grid, `NULL` where the catalogue states no
   mining flag, no limits or no container shape.
+- **Missile and torpedo.** The damage of one explosion in damage points, one column per damage type,
+  and its radii in metres, from the `missile` configuration's `explosionParams`. The selection
+  `missileItems` lists every one. A damage payload other than `info` is unreadable.
+- **Generated power and coolant.** The first generation flow of each, the one the blueprint stat
+  reads (REQ-P4K-030), with the unit it is stated in: power segments, or standard, hundredth or
+  millionth resource units per second. Amounts of different units are never converted. An unknown
+  unit is unreadable. What a component draws is an item fact (REQ-P4K-111).
+- **Fire mode.** Beside its base values (REQ-P4K-030) a fire-mode entry states the damage of one
+  projectile per damage type, with the launcher's multiplier; of a burst the discharges and the
+  cooldown in seconds; of a charged mode the charge time and cooldown in seconds, whether a partial
+  charge counts, whether it fires at full charge only and the damage multiplier. A charged entry's
+  damage is the one at full charge. The details carry the entry's origin, follow its writes and
+  never decide which entries a weapon lists.
 - **Unreadable.** Every run, a preview too, reports each value it cannot read as an
   `UNKNOWN_VALUE` row of the item (field `<key>.<path>`, such as `cargoGrids.capacity.scu`,
   REQ-P4K-003) and keeps the item's stored row.
@@ -5106,13 +5122,21 @@ shows on its own. The import stores each kind in a table of its own, written by 
   mining-only grid takes no container, and one the catalogue does not state enough of has unknown
   sizes.
 - [x] A capacity the catalogue cannot read is reported, never zero, and keeps the stored row.
+- [x] A missile's damage per type and its radii are read; another damage payload and an unreadable
+  type are reported.
+- [x] What a component generates keeps its unit; a zero is a value, an unknown unit is reported.
+- [x] A burst's and a charge's timing and the damage per type are stored with the fire mode, at full
+  charge for a charged one; a changed detail updates the entry.
 - [x] A second APPLY updates a changed value and removes the row of an item without the component; a
   partial dataset and a preview change nothing.
 - [x] An item merge moves a row onto a survivor without one and keeps a survivor's own.
 
-**Enforced by:** `P4kLoadoutValueImportTest`, `P4kReducedCargoGridsTest` · **Code:**
-`P4kItemLoadoutValues`, `P4kReducedComponents`, `P4kItemValueReconciler`,
-`P4kLoadoutValueReconciler`, `GameItemCargoGrid`, V542 · **Issues:** #4447
+**Enforced by:** `P4kLoadoutValueImportTest`, `P4kReducedCargoGridsTest`,
+`P4kReducedLoadoutValuesTest`, `P4kReducedWeaponModesTest`, `P4kWeaponModeImportTest`,
+`GameItemWeaponModeWriterTest` · **Code:** `P4kItemLoadoutValues`, `P4kReducedLoadoutValues`,
+`P4kReducedFields`, `P4kReducedComponents`, `P4kItemValueReconciler`, `P4kLoadoutValueReconciler`,
+`GameItemCargoGrid`, `GameItemMissile`, `GameItemResourceOutput`, `WeaponModeDetails`, V542, V543 ·
+**Issues:** #4447, #4448
 
 ## Out of scope
 

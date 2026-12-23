@@ -21,6 +21,10 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemCargoGrid;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemCargoGridRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemMissile;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemMissileRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemResourceOutput;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemResourceOutputRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemLoadoutValues;
 import jakarta.persistence.EntityManager;
@@ -43,10 +47,15 @@ class P4kLoadoutValueReconciler {
    * Wires the reconcilers to their tables.
    *
    * @param cargoGrids the cargo grids
+   * @param missiles the missiles' explosions
+   * @param outputs the power and coolant the items generate
    * @param entityManager the run's entity manager
    */
   P4kLoadoutValueReconciler(
-      @NotNull GameItemCargoGridRepository cargoGrids, @NotNull EntityManager entityManager) {
+      @NotNull GameItemCargoGridRepository cargoGrids,
+      @NotNull GameItemMissileRepository missiles,
+      @NotNull GameItemResourceOutputRepository outputs,
+      @NotNull EntityManager entityManager) {
     tables =
         List.of(
             new P4kItemValueReconciler<>(
@@ -54,7 +63,19 @@ class P4kLoadoutValueReconciler {
                 entityManager,
                 P4kCatalogue.CARGO_GRIDS,
                 P4kItemLoadoutValues::cargoGrid,
-                GameItemCargoGrid::new));
+                GameItemCargoGrid::new),
+            new P4kItemValueReconciler<>(
+                missiles,
+                entityManager,
+                P4kCatalogue.MISSILES,
+                P4kItemLoadoutValues::missile,
+                GameItemMissile::new),
+            new P4kItemValueReconciler<>(
+                outputs,
+                entityManager,
+                P4kCatalogue.RESOURCE_OUTPUT,
+                P4kItemLoadoutValues::resourceOutput,
+                GameItemResourceOutput::new));
   }
 
   /**

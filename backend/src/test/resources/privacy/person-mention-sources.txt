@@ -375,9 +375,11 @@ exempt-table|game_item_fuel_capacity
 exempt-table|game_item_loadout_digest
 exempt-table|game_item_loadout_port
 exempt-table|game_item_mining_laser
+exempt-table|game_item_missile
 exempt-table|game_item_port
 exempt-table|game_item_price
 exempt-table|game_item_redirect
+exempt-table|game_item_resource_output
 exempt-table|game_item_stat
 exempt-table|game_item_tags
 exempt-table|game_item_weapon_mode
