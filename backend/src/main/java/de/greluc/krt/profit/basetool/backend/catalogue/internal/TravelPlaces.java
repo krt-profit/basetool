@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GatewayFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpEdge;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpGateway;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraph;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelTerminalFacts;
 import java.util.ArrayList;
@@ -28,8 +30,10 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
@@ -80,32 +84,68 @@ final class TravelPlaces {
   }
 
   /**
-   * Finds the orbit of every starmap object a UEX place links to.
+   * Finds the orbit of every starmap object a UEX row links to.
    *
-   * @return the orbits by object; an object whose places name different orbits is left out
+   * @return the orbits by object; an object whose rows name different orbits is left out
    */
   @NotNull
   Map<UUID, UUID> orbitsByObject() {
     Map<UUID, UUID> orbits = new HashMap<>();
-    Set<UUID> clashing = new HashSet<>();
+    statementsByObject(row -> Optional.ofNullable(orbitId(row)))
+        .forEach((object, named) -> {
+          if (Set.copyOf(named).size() == 1) {
+            orbits.put(object, named.getFirst());
+          }
+        });
+    return orbits;
+  }
+
+  /**
+   * Finds what UEX names around every starmap object a row links to.
+   *
+   * @return the objects of the moon, planet and orbit all its rows agree on, nearest first
+   */
+  @NotNull
+  Map<UUID, List<UUID>> surroundingsByObject() {
+    Map<StarmapPlaceKind, Map<String, UUID>> links = linksOf(SURROUNDINGS);
+    Map<UUID, List<UUID>> surroundings = new HashMap<>();
+    statementsByObject(
+            row -> Optional.of(row.linkedParents(links)).filter(around -> !around.isEmpty()))
+        .forEach((object, named) ->
+            surroundings.put(
+                object,
+                named.getFirst().stream()
+                    .filter(around -> named.stream().allMatch(one -> one.contains(around)))
+                    .toList()));
+    return surroundings;
+  }
+
+  /**
+   * Reads what the rows linked to each starmap object say. Terminals count only for an object of
+   * which no place says anything.
+   *
+   * @param statement what a row says, empty for nothing
+   * @return the statements by object, at least one each
+   */
+  @NotNull
+  private <T> Map<UUID, List<T>> statementsByObject(
+      @NotNull Function<StarmapPlaceRow, Optional<T>> statement) {
+    Map<UUID, List<T>> ofPlaces = new HashMap<>();
+    Map<UUID, List<T>> ofTerminals = new HashMap<>();
     for (StarmapPlaceKind kind : StarmapPlaceKind.values()) {
-      if (kind == StarmapPlaceKind.TERMINAL) {
-        continue;
-      }
+      Map<UUID, List<T>> statements = kind == StarmapPlaceKind.TERMINAL ? ofTerminals : ofPlaces;
       for (StarmapPlaceRow row : places.of(kind)) {
         UUID object = row.starmapObjectId();
-        UUID orbit = orbitId(row);
-        if (object == null || orbit == null) {
-          continue;
-        }
-        UUID known = orbits.putIfAbsent(object, orbit);
-        if (known != null && !known.equals(orbit)) {
-          clashing.add(object);
+        if (object != null) {
+          statement
+              .apply(row)
+              .ifPresent(
+                  said -> statements.computeIfAbsent(object, _ -> new ArrayList<>()).add(said));
         }
       }
     }
-    orbits.keySet().removeAll(clashing);
-    return orbits;
+    ofTerminals.forEach(ofPlaces::putIfAbsent);
+    return ofPlaces;
   }
 
   /**
@@ -131,20 +171,57 @@ final class TravelPlaces {
   }
 
   /**
-   * Finds what stands at the ends of the jump tunnels.
+   * Finds what stands at the ends of the jump tunnels (REQ-TRADE-031). The link of a gateway's
+   * orbit names its jump point first; a link to any other object counts as a station there.
    *
    * @param graph the tunnels
+   * @param jumpPoints finds the jump points no link names
    * @return one entry per gateway orbit, ordered by orbit
    */
   @NotNull
   @Unmodifiable
-  List<GatewayFacts> gateways(@NotNull SystemGraph graph) {
-    Map<UUID, UUID> jumpPoints = new HashMap<>();
+  List<GatewayFacts> gateways(@NotNull SystemGraph graph, @NotNull GatewayJumpPoints jumpPoints) {
+    Map<JumpGateway, Set<String>> destinations = new HashMap<>();
+    for (JumpEdge edge : graph.edges()) {
+      destinations
+          .computeIfAbsent(edge.from(), _ -> new HashSet<>())
+          .add(edge.to().starSystemName());
+      destinations
+          .computeIfAbsent(edge.to(), _ -> new HashSet<>())
+          .add(edge.from().starSystemName());
+    }
+    Map<UUID, UUID> links = orbitLinks();
+    Map<UUID, List<UUID>> stations = stationsByOrbit();
+    return destinations.entrySet().stream()
+        .sorted(Comparator.comparing(entry -> entry.getKey().orbitId()))
+        .map(entry -> {
+          UUID orbit = entry.getKey().orbitId();
+          UUID link = links.get(orbit);
+          List<UUID> inOrbit = stations.getOrDefault(orbit, List.of());
+          if (link != null && jumpPoints.isJumpPoint(link)) {
+            return new GatewayFacts(orbit, link, inOrbit);
+          }
+          List<UUID> atGateway =
+              Stream.concat(Stream.ofNullable(link), inOrbit.stream()).distinct().toList();
+          return new GatewayFacts(
+              orbit, jumpPoints.find(entry.getKey(), entry.getValue(), atGateway), atGateway);
+        })
+        .toList();
+  }
+
+  @NotNull
+  private Map<UUID, UUID> orbitLinks() {
+    Map<UUID, UUID> links = new HashMap<>();
     for (StarmapPlaceRow orbit : places.of(StarmapPlaceKind.ORBIT)) {
       if (orbit.starmapObjectId() != null) {
-        jumpPoints.put(orbit.id(), orbit.starmapObjectId());
+        links.put(orbit.id(), orbit.starmapObjectId());
       }
     }
+    return links;
+  }
+
+  @NotNull
+  private Map<UUID, List<UUID>> stationsByOrbit() {
     Map<UUID, List<UUID>> stations = new HashMap<>();
     places.of(StarmapPlaceKind.SPACE_STATION).stream()
         .filter(station -> station.starmapObjectId() != null)
@@ -155,13 +232,7 @@ final class TravelPlaces {
             stations.computeIfAbsent(orbit, _ -> new ArrayList<>()).add(station.starmapObjectId());
           }
         });
-    return graph.edges().stream()
-        .flatMap(edge -> Stream.of(edge.from().orbitId(), edge.to().orbitId()))
-        .distinct()
-        .sorted()
-        .map(orbit ->
-            new GatewayFacts(orbit, jumpPoints.get(orbit), stations.getOrDefault(orbit, List.of())))
-        .toList();
+    return stations;
   }
 
   @NotNull

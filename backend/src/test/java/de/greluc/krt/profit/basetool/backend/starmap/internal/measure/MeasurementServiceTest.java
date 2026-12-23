@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -34,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectKind;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.starmap.internal.ShownObjects;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapProperties;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.measure.MeasuredStepDto.Kind;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.measure.MeasurementRequest.MeasuringShip;
@@ -59,6 +61,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -69,6 +72,10 @@ import org.junit.jupiter.params.provider.EnumSource;
 class MeasurementServiceTest {
 
   private static final double MM = 1_000_000;
+
+  /** The objects of the geometry the map does not show. */
+  private static final Set<UUID> HIDDEN = Set.of(id("hidden station"), id("hidden sun"));
+
   private static final MeasuringShip SHIP = new MeasuringShip(id("ship"), null);
 
   /**
@@ -82,9 +89,14 @@ class MeasurementServiceTest {
               .station("west", -10 * MM, 0)
               .station("east", 10 * MM, 0)
               .station("north", 0, 5 * MM)
+              .station("hidden station", 0, 900 * MM)
+              .object(kind("hidden sun", TravelObjectKind.STAR))
               .unplaced("lost", null)
               .unplaced("orbiting", "far orbit")
               .unplaced("circling", "near orbit")
+              .unplaced("outpost", null, "moon")
+              .terminal("west desk", null, "west")
+              .terminal("outpost desk", null, List.of("outpost"), List.of("moon"))
               .orbitDistance("near orbit", "far orbit", 3)
               .object(kind("sun", TravelObjectKind.STAR))
               .object(kind("moon", TravelObjectKind.MOON))
@@ -98,6 +110,7 @@ class MeasurementServiceTest {
               .jumpPoint("s-n", 50 * MM, null)
               .in("pyro")
               .station("ruin", 0, 0)
+              .terminal("ruin desk", null, "ruin")
               .gateway(gate("pyro", "stanton"), "p-s")
               .gateway(gate("pyro", "nyx"), "p-n")
               .jumpPoint("p-s", 30 * MM, JumpTunnelSize.M)
@@ -110,6 +123,7 @@ class MeasurementServiceTest {
               .build(),
           new TravelTimes(10, 300));
 
+  private final ShownObjects shownObjects = mock(ShownObjects.class);
   private final TravelGeometrySource geometries = mock(TravelGeometrySource.class);
   private final MeasuringShips ships = mock(MeasuringShips.class);
   private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
@@ -205,13 +219,15 @@ class MeasurementServiceTest {
   }
 
   @Test
-  @DisplayName("ten points are measured, an eleventh is refused")
-  void anEleventhPointIsRefused() {
+  @DisplayName("ten points are measured, more than the settings allow are refused")
+  void morePointsThanTheSettingsAllowAreRefused() {
     assertThat(measure(Collections.nCopies(10, "west").toArray(String[]::new)).sections())
         .hasSize(9);
-    assertRefused(
-        "error.starmap.measure.points.tooMany",
-        Collections.nCopies(11, "west").toArray(String[]::new));
+    MeasurementRequest four =
+        new MeasurementRequest(ids("west", "north", "east", "west"), null, null);
+    assertThatThrownBy(() -> service(3).measure(four))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessage("error.starmap.measure.points.tooMany");
   }
 
   @ParameterizedTest
@@ -220,27 +236,30 @@ class MeasurementServiceTest {
     "planet, celestialBody",
     "moon, celestialBody",
     "system, starSystem",
-    "nowhere, unknown"
+    "nowhere, unknown",
+    "hidden station, unknown",
+    "hidden sun, unknown"
   })
-  @DisplayName("a celestial body, a star system and an unknown object are no measuring points")
+  @DisplayName("a body, a star system, an unknown and a hidden object are no measuring points")
   void onlyPlacesAreMeasuringPoints(String point, String reason) {
     assertRefused("error.starmap.measure.points." + reason, "west", point);
     assertThat(measured()).isZero();
   }
 
-  @Test
-  @DisplayName("the time is that of a trade-route leg between the same places")
-  void theTimeIsThatOfATradeRouteLeg() {
+  @ParameterizedTest
+  @CsvSource({"west, ruin", "outpost, ruin", "outpost, west"})
+  @DisplayName("a section equals the trade-route leg between terminals at the same places")
+  void aSectionIsTheTradeRouteLegOfItsPlaces(String from, String to) {
     fliesWith(known(Set.of()), LandingPadSize.S);
 
-    MeasurementResponse answer =
-        service.measure(new MeasurementRequest(ids("west", "ruin"), SHIP, null));
+    MeasurementResponse answer = service.measure(new MeasurementRequest(ids(from, to), SHIP, null));
 
     TravelLeg leg =
         geometry.leg(
-            new TravelPlace.MapObject(id("west")),
-            new TravelPlace.MapObject(id("ruin")),
+            new TravelPlace.Terminal(id(from + " desk")),
+            new TravelPlace.Terminal(id(to + " desk")),
             TravelConditions.with(List.of(TestDrives.BEACON)));
+    assertThat(answer.sections()).containsExactly(MeasuredSectionDto.of(leg));
     assertThat(leg)
         .isInstanceOfSatisfying(
             TravelLeg.Known.class,
@@ -250,7 +269,38 @@ class MeasurementServiceTest {
             });
     assertThat(answer.drive())
         .isEqualTo(new MeasuredDriveDto(id("beacon"), DriveSource.FACTORY, Set.of()));
-    assertThat(count("complete")).isOne();
+  }
+
+  @Test
+  @DisplayName("a section equals the trade-route leg with the same avoidances too")
+  void anAvoidingSectionIsTheTradeRouteLeg() {
+    fliesWith(known(Set.of()), null);
+    AvoidedConnection avoided =
+        new AvoidedConnection(id(gate("pyro", "stanton")), id(gate("stanton", "pyro")));
+    RouteAvoidances avoidances = new RouteAvoidances(Set.of(avoided), Set.of());
+
+    MeasurementResponse answer =
+        service.measure(new MeasurementRequest(ids("west", "ruin"), SHIP, avoidances));
+
+    assertThat(answer.sections())
+        .containsExactly(
+            MeasuredSectionDto.of(
+                geometry.leg(
+                    new TravelPlace.Terminal(id("west desk")),
+                    new TravelPlace.Terminal(id("ruin desk")),
+                    TravelConditions.with(List.of(TestDrives.BEACON))
+                        .withAvoided(avoidances.in(geometry.systemGraph())))));
+    assertThat(answer.sections().getFirst().detour()).isNotNull();
+  }
+
+  @Test
+  @DisplayName("the body around an unplaced point stands in for it, estimated")
+  void theBodyAroundAPointStandsIn() {
+    MeasurementResponse answer = measure("outpost", "west");
+
+    assertThat(answer.distanceEstimated()).isTrue();
+    assertThat(answer.sections().getFirst().estimates())
+        .containsExactly(TravelEstimate.SURROUNDING_POSITION);
   }
 
   @Test
@@ -349,7 +399,13 @@ class MeasurementServiceTest {
 
   private MeasurementService service(int maxPoints) {
     when(geometries.current()).thenReturn(geometry);
+    when(shownObjects.among(anySet()))
+        .thenAnswer(call ->
+            call.<Set<UUID>>getArgument(0).stream()
+                .filter(point -> !HIDDEN.contains(point))
+                .collect(Collectors.toSet()));
     return new MeasurementService(
+        shownObjects,
         geometries,
         ships,
         new StarmapProperties(
@@ -402,9 +458,11 @@ class MeasurementServiceTest {
         kind,
         TravelFactsBuilder.STANTON,
         null,
+        List.of(),
         new StarmapPosition(0, 0, 900 * MM),
         null,
         null,
+        true,
         false,
         null);
   }

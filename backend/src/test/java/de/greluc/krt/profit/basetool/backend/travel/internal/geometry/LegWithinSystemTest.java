@@ -86,7 +86,7 @@ class LegWithinSystemTest {
   void theMoonStandsInForAnUnplacedOutpost() {
     TravelFactsBuilder map =
         new TravelFactsBuilder()
-            .unplaced("outpost", null)
+            .unplaced("outpost", null, "moon", "planet")
             .moon("moon", new StarmapPosition(10, 0, 0), null, null)
             .planet("planet", 99, null)
             .station("b", 0, 0)
@@ -95,7 +95,9 @@ class LegWithinSystemTest {
 
     TravelLeg.Known linked = known(map, terminal("linked"), object("b"));
     TravelLeg.Known unlinked = known(map, object("b"), terminal("unlinked"));
+    TravelLeg.Known chosen = known(map, object("outpost"), object("b"));
 
+    assertThat(chosen).isEqualTo(linked);
     assertThat(linked.path()).containsExactly(point("outpost"), point("b"));
     assertThat(unlinked.path())
         .containsExactly(point("b"), new PathPoint.UnlinkedTerminal(id("unlinked")));
@@ -139,12 +141,24 @@ class LegWithinSystemTest {
         new TravelFactsBuilder()
             .station("a", 0, 0)
             .station("b", 7 * GM, 0)
+            .moon("moon", MOON, null, null)
+            .unplaced("c", "oc", "moon")
+            .unplaced("d", "od", "moon")
             .terminal("ta", "oa", "a")
             .terminal("tb", "ob", "b")
-            .orbitDistance("oa", "ob", 99);
+            .terminal("tc", "oc", List.of("c"), List.of("moon"))
+            .terminal("td", "od", List.of("d"), List.of("moon"))
+            .orbitDistance("oa", "ob", 99)
+            .orbitDistance("oc", "od", 2);
 
-    assertThat(leg(map, terminal("ta"), terminal("tb"), WITH_TS_2))
-        .isEqualTo(leg(map, object("a"), object("b"), WITH_TS_2));
+    for (List<String> ends : List.of(List.of("a", "b"), List.of("a", "c"), List.of("c", "d"))) {
+      TravelPlace from = object(ends.getFirst());
+      TravelPlace to = object(ends.getLast());
+      assertThat(
+              leg(map, terminal("t" + ends.getFirst()), terminal("t" + ends.getLast()), WITH_TS_2))
+          .isInstanceOf(TravelLeg.Known.class)
+          .isEqualTo(leg(map, from, to, WITH_TS_2));
+    }
   }
 
   @Test

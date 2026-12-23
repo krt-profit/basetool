@@ -41,7 +41,7 @@ public sealed interface PathPoint {
   record UnlinkedTerminal(@NotNull UUID terminalId) implements PathPoint {}
 
   /**
-   * A gap at a gateway no starmap object stands for.
+   * A gap at a gateway without an object players see on the starmap.
    *
    * @param connection the jump connection it belongs to
    * @param orbitId the gateway's orbit, which tells the end of the connection

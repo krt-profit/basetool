@@ -27,14 +27,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarSystem;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarSystemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObject;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObjectRepository;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
+import java.util.Arrays;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationEventPublisher;
@@ -44,10 +53,13 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Every signed-in member measures within their budget, nobody else (REQ-MAP-007). */
 @SpringBootTest
 class MeasurementControllerTest {
+
+  private static final String SYSTEM = "measuringtest";
 
   /** Measurements a member may send at once. */
   private static final int BUDGET = 60;
@@ -59,6 +71,8 @@ class MeasurementControllerTest {
 
   @Autowired private WebApplicationContext context;
   @Autowired private StarmapObjectRepository objects;
+  @Autowired private StarSystemRepository starSystems;
+  @Autowired private JsonMapper json;
   @Autowired private ApplicationEventPublisher events;
 
   private MockMvc mockMvc;
@@ -66,13 +80,17 @@ class MeasurementControllerTest {
   @BeforeEach
   void setUp() {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+    StarSystem system = new StarSystem();
+    system.setName(SYSTEM);
+    system.setIsAvailableLive(true);
+    committed.starSystem(starSystems.saveAndFlush(system).getId());
   }
 
   @Test
   @DisplayName("a signed-in member without any role measures")
   void aMemberMeasures() throws Exception {
-    String first = placedObject();
-    String second = placedObject();
+    StarmapObject first = placedObject(0, 0, false);
+    StarmapObject second = placedObject(3e9, 4e9, false);
     events.publishEvent(new TravelDataChangedEvent());
 
     mockMvc
@@ -80,30 +98,45 @@ class MeasurementControllerTest {
             post("/api/v1/starmap/measurements")
                 .with(jwt())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(points(first, second)))
+                .content(points(first.getId(), second.getId())))
         .andExpect(status().isOk())
+        .andExpect(jsonPath("$.metres").value(5e9))
+        .andExpect(jsonPath("$.distanceEstimated").value(false))
         .andExpect(jsonPath("$.sections.length()").value(1))
-        .andExpect(jsonPath("$.sections[0].status").isString());
+        .andExpect(jsonPath("$.sections[0].status").value("KNOWN"))
+        .andExpect(jsonPath("$.sections[0].metres").value(5e9));
   }
 
   @Test
-  @DisplayName("an object the catalogue does not hold is refused with the reason")
-  void anUnknownPointIsRefused() throws Exception {
-    MockHttpServletResponse answer = send("member", twoUnknownPoints());
+  @DisplayName("an object the map does not show is refused like one there is not")
+  void aHiddenPointIsRefusedLikeAnUnknownOne() throws Exception {
+    UUID shown = placedObject(0, 0, false).getId();
+    UUID hidden = placedObject(3e9, 4e9, true).getId();
+    events.publishEvent(new TravelDataChangedEvent());
 
-    assertThat(answer.getStatus()).isEqualTo(400);
-    assertThat(answer.getContentAsString()).contains("BAD_REQUEST").doesNotContain("error.starmap");
+    MockHttpServletResponse unknown = send("member", points(shown, UUID.randomUUID()));
+    MockHttpServletResponse refused = send("member", points(shown, hidden));
+
+    assertThat(unknown.getStatus()).isEqualTo(400);
+    assertThat(unknown.getContentAsString())
+        .contains("BAD_REQUEST")
+        .doesNotContain("error.starmap");
+    assertThat(refused.getStatus()).isEqualTo(400);
+    assertThat(problem(refused)).isEqualTo(problem(unknown));
   }
 
-  @Test
-  @DisplayName("a single point is no measurement")
-  void aSinglePointIsRefused() throws Exception {
+  @ParameterizedTest
+  @ValueSource(ints = {0, 1, 11})
+  @DisplayName("fewer than two and more than ten points are no measurement")
+  void anotherNumberOfPointsIsRefused(int number) throws Exception {
+    UUID[] points = Stream.generate(UUID::randomUUID).limit(number).toArray(UUID[]::new);
+
     mockMvc
         .perform(
             post("/api/v1/starmap/measurements")
                 .with(jwt())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"points\":[\"" + UUID.randomUUID() + "\"]}"))
+                .content(points(points)))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
   }
@@ -130,6 +163,7 @@ class MeasurementControllerTest {
     }
 
     assertThat(answered).isBetween(BUDGET, FLOOD - 1);
+    assertThat(answer.getHeader("X-Rate-Limit-Limit")).isEqualTo(String.valueOf(BUDGET));
     assertThat(answer.getHeader(HttpHeaders.RETRY_AFTER)).isNotNull();
     assertThat(send("other", twoUnknownPoints()).getStatus()).isEqualTo(400);
   }
@@ -145,24 +179,35 @@ class MeasurementControllerTest {
         .getResponse();
   }
 
+  /** Reads a refusal without what names the single request. */
+  private Map<?, ?> problem(MockHttpServletResponse answer) throws Exception {
+    Map<?, ?> problem = json.readValue(answer.getContentAsString(), Map.class);
+    problem.keySet().removeAll(Set.of("timestamp", "correlationId"));
+    return problem;
+  }
+
   private static String twoUnknownPoints() {
-    return points(UUID.randomUUID().toString(), UUID.randomUUID().toString());
+    return points(UUID.randomUUID(), UUID.randomUUID());
   }
 
-  private static String points(String first, String second) {
-    return "{\"points\":[\"" + first + "\",\"" + second + "\"]}";
+  private static String points(UUID... ids) {
+    return Arrays.stream(ids)
+        .map(id -> "\"" + id + "\"")
+        .collect(Collectors.joining(",", "{\"points\":[", "]}"));
   }
 
-  private String placedObject() {
+  private StarmapObject placedObject(double x, double y, boolean hidden) {
     StarmapObject object = new StarmapObject();
     object.setP4kUuid(UUID.randomUUID());
     object.setClassName("MeasuringPoint");
     object.setType("Manmade");
-    object.setPositionX(1.0);
-    object.setPositionY(2.0);
-    object.setPositionZ(3.0);
+    object.setStarSystem(SYSTEM);
+    object.setHideInStarmap(hidden);
+    object.setPositionX(x);
+    object.setPositionY(y);
+    object.setPositionZ(0.0);
     StarmapObject stored = objects.saveAndFlush(object);
     committed.place(stored.getId());
-    return stored.getId().toString();
+    return stored;
   }
 }

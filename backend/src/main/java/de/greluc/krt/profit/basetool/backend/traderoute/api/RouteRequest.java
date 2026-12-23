@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import de.greluc.krt.profit.basetool.backend.kernel.DtoConstraints;
+import de.greluc.krt.profit.basetool.backend.kernel.RequestSets;
 import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -29,8 +31,6 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -71,9 +71,8 @@ public record RouteRequest(
     @Nullable @Min(1) Integer timeLimitMinutes,
     @Nullable @Min(1) @Max(RouteRequestLimits.MAX_AUEC) Long minimumProfit,
     @Valid RoutePlaceFilters places,
-    @With @Unmodifiable @Size(max = RouteRequestLimits.MAX_LISTED)
-        Set<@NotNull UUID> forcedTerminalIds,
-    @With @Unmodifiable @Size(max = RouteRequestLimits.MAX_LISTED)
+    @With @Unmodifiable @Size(max = DtoConstraints.MAX_LISTED) Set<@NotNull UUID> forcedTerminalIds,
+    @With @Unmodifiable @Size(max = DtoConstraints.MAX_LISTED)
         Set<@NotNull UUID> excludedTerminalIds,
     @With @Valid RouteCommodityFilters commodities,
     @Valid RouteOfferFilters offers,
@@ -83,8 +82,8 @@ public record RouteRequest(
   /** Copies the lists and fills in what the request leaves out. */
   public RouteRequest {
     places = places == null ? RoutePlaceFilters.DEFAULT : places;
-    forcedTerminalIds = copyOr(forcedTerminalIds, Set.of());
-    excludedTerminalIds = copyOr(excludedTerminalIds, Set.of());
+    forcedTerminalIds = RequestSets.copyOr(forcedTerminalIds, Set.of());
+    excludedTerminalIds = RequestSets.copyOr(excludedTerminalIds, Set.of());
     commodities = commodities == null ? RouteCommodityFilters.DEFAULT : commodities;
     offers = offers == null ? RouteOfferFilters.DEFAULT : offers;
     avoided = avoided == null ? RouteAvoidances.DEFAULT : avoided;
@@ -133,19 +132,5 @@ public record RouteRequest(
       case PROFIT_PER_HOUR -> minimumProfit == null && timeLimitMinutes == null;
       case FASTEST -> minimumProfit != null && timeLimitMinutes == null;
     };
-  }
-
-  /**
-   * Copies a list a request may leave out. A {@code null} element survives, so the validation can
-   * refuse it.
-   *
-   * @param given the list, or {@code null} when the request leaves it out
-   * @param fallback what a request without the list means
-   * @param <T> the element type
-   * @return an unmodifiable copy
-   */
-  @Unmodifiable
-  static <T> Set<T> copyOr(@Nullable Set<T> given, Set<T> fallback) {
-    return Collections.unmodifiableSet(new LinkedHashSet<>(given == null ? fallback : given));
   }
 }

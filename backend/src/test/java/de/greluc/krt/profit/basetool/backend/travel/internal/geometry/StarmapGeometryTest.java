@@ -101,6 +101,17 @@ class StarmapGeometryTest {
 
   private static TravelObjectFacts planet(String name, UUID system, StarmapPosition position) {
     return new TravelObjectFacts(
-        id(name), null, TravelObjectKind.PLANET, system, null, position, 5.0, 6.0, true, null);
+        id(name),
+        null,
+        TravelObjectKind.PLANET,
+        system,
+        null,
+        List.of(),
+        position,
+        5.0,
+        6.0,
+        true,
+        true,
+        null);
   }
 }

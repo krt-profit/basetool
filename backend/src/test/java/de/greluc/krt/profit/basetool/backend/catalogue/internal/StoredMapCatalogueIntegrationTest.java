@@ -26,7 +26,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapEquipment;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectPresence;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectVisibility;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapPresenceReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapShopFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapStationLink;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapSystemFacts;
@@ -38,8 +40,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopKind;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -56,6 +62,7 @@ class StoredMapCatalogueIntegrationTest {
   private static final String FOLDER = "maptest";
 
   @Autowired private MapCatalogueReader catalogue;
+  @Autowired private MapPresenceReader presence;
   @Autowired private EntityManager entities;
 
   private StarSystem system;
@@ -230,6 +237,49 @@ class StoredMapCatalogueIntegrationTest {
     assertThat(read(linked).systemId()).isEqualTo(system.getId());
     assertThat(read(child).systemId()).isEqualTo(system.getId());
     assertThat(read(lost).systemId()).isNull();
+  }
+
+  @Test
+  @DisplayName("the presence of single objects is that of the whole starmap")
+  void thePresenceOfSingleObjectsIsThatOfTheWholeStarmap() {
+    StarmapObject linked = stored(object -> object.setStarSystem(null));
+    station(linked, _ -> {});
+    StarmapObject storage = stored(object -> object.setHideInStarmap(true));
+    Location location = new Location();
+    location.setId(storage.getId());
+    location.setName("Lager Maptest");
+    entities.persist(location);
+    StarmapObject below =
+        stored(object -> {
+          object.setStarSystem(null);
+          object.setPositionX(null);
+          object.setPositionY(null);
+          object.setPositionZ(null);
+          object.setParentId(linked.getId());
+        });
+    StarmapObject byAdmin =
+        stored(object -> object.setVisibilityOverride(StarmapVisibilityOverride.HIDDEN));
+    StarmapObject retired = stored(object -> object.setP4kDeletedAt(Instant.now()));
+    StarmapObject lost = stored(object -> object.setStarSystem(null));
+    List<StarmapObject> asked = List.of(linked, storage, below, byAdmin, retired, lost);
+    List<MapObjectPresence> expected =
+        asked.stream().map(object -> read(object).presence()).toList();
+
+    Set<UUID> ids =
+        Stream.concat(asked.stream().map(StarmapObject::getId), Stream.of(UUID.randomUUID()))
+            .collect(Collectors.toSet());
+
+    assertThat(presence.presenceOf(ids)).containsExactlyInAnyOrderElementsOf(expected);
+    assertThat(expected.getFirst())
+        .isEqualTo(
+            new MapObjectPresence(
+                linked.getId(),
+                system.getId(),
+                MapObjectVisibility.HIDDEN_BY_RULE,
+                true,
+                true,
+                false));
+    assertThat(presence.presenceOf(Set.of(UUID.randomUUID()))).isEmpty();
   }
 
   private MapObjectFacts read(StarmapObject object) {

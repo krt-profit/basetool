@@ -101,8 +101,8 @@ public class ReputationScope extends AbstractEntity<UUID> implements P4kKeyedRow
   private Long reputationCeiling;
 
   /**
-   * The ladder as {@link ReputationStanding} ids, lowest standing first; a standing the catalogue
-   * does not list is left out.
+   * The ladder as {@link ReputationStanding} ids in the game files' order, which is highest first
+   * for some scopes; a standing the catalogue does not list is left out.
    */
   @ElementCollection
   @CollectionTable(name = "reputation_scope_standing", joinColumns = @JoinColumn(name = "scope_id"))

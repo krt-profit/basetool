@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import de.greluc.krt.profit.basetool.backend.kernel.DtoConstraints;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
@@ -45,9 +46,9 @@ import org.jetbrains.annotations.Unmodifiable;
 public record RouteEdit(
     @Nullable @Valid RouteBase base,
     @Nullable @Valid RouteRequest request,
-    @Nullable @Unmodifiable @Size(max = RouteRequestLimits.MAX_LISTED)
+    @Nullable @Unmodifiable @Size(max = DtoConstraints.MAX_LISTED)
         List<@NotNull @Valid RouteEditStop> stops,
-    @Nullable @Unmodifiable @Size(max = RouteRequestLimits.MAX_LISTED)
+    @Nullable @Unmodifiable @Size(max = DtoConstraints.MAX_LISTED)
         List<@NotNull @Valid RouteMark> marks) {
 
   /** Copies the lists; a {@code null} element survives, so the validation can refuse it. */

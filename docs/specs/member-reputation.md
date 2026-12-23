@@ -26,6 +26,9 @@ its scopes and every scope's ladder of standings, lowest first:
 - A scope is listed when it is named, not stamped deleted or hidden, has a ladder, and every
   standing of that ladder is named and neither stamped deleted nor hidden. A scope with one unnamed
   standing is left out whole.
+- A ladder is sorted by the standings' minimum reputation, because the game files list some ladders
+  highest first (Wikelo Emporium). Standings with the same minimum keep the game's order; one
+  without a minimum comes last.
 - A faction is listed when it is named, not stamped deleted or hidden, and keeps at least one scope.
 
 Names come in English and, where the game has one, German. The standings carry the game's `gated`
@@ -36,6 +39,7 @@ flag.
 - [x] A faction lists its context's scopes, then its earned ones, without a duplicate; a ladder with
   an unnamed standing, a stamped faction and an unnamed faction are left out
   (`MemberReputationServiceTest`).
+- [x] A ladder the game lists highest first is listed lowest first (`MemberReputationServiceTest`).
 
 ### REQ-REP-002 — A member records one standing per faction and scope
 

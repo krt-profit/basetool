@@ -23,7 +23,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MapCatalogueFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapEquipment;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectPresence;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectVisibility;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapPresenceReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapShopFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapStationLink;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapSystemFacts;
@@ -43,6 +45,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,7 +54,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-class StoredMapCatalogue implements MapCatalogueReader {
+class StoredMapCatalogue implements MapCatalogueReader, MapPresenceReader {
 
   private static final Sort BY_ID = Sort.by("id");
 
@@ -66,9 +69,7 @@ class StoredMapCatalogue implements MapCatalogueReader {
   public MapCatalogueFacts read() {
     List<StarSystem> systems = starSystems.findAll(BY_ID);
     List<StarmapObject> rows = objects.findAll(BY_ID);
-    Map<UUID, List<LinkedPlaceRow>> linked =
-        places.findLinkedPlaces().stream()
-            .collect(Collectors.groupingBy(LinkedPlaceRow::getObjectId));
+    Map<UUID, List<LinkedPlaceRow>> linked = byObject(places.findLinkedPlaces());
     Map<UUID, UUID> placeByTerminal = placeByTerminal();
     Map<UUID, List<MapTerminalFacts>> terminals = terminalsByPlace(placeByTerminal);
     Map<UUID, List<MapShopFacts>> shops = shopsByPlace(placeByTerminal);
@@ -113,6 +114,40 @@ class StoredMapCatalogue implements MapCatalogueReader {
                   shops.getOrDefault(id, List.of()));
             })
             .toList());
+  }
+
+  @NotNull
+  @Unmodifiable
+  @Override
+  public List<MapObjectPresence> presenceOf(@NotNull Set<UUID> ids) {
+    List<StarmapObject> withAncestors = objects.findWithAncestors(ids);
+    if (withAncestors.isEmpty()) {
+      return List.of();
+    }
+    Map<UUID, List<LinkedPlaceRow>> linked =
+        byObject(
+            places.findPlacesLinkedTo(withAncestors.stream().map(StarmapObject::getId).toList()));
+    Set<UUID> storage = places.findStoragePlacesAmong(ids);
+    Set<String> liveSystems = visibility.liveSystems();
+    MapObjectSystems systemOf =
+        new MapObjectSystems(
+            namesOf(starSystems.findAll(BY_ID)), withAncestors, linkedSystemNames(linked));
+    return withAncestors.stream()
+        .filter(object -> ids.contains(object.getId()))
+        .map(object ->
+            new MapObjectPresence(
+                object.getId(),
+                systemOf.systemOf(object),
+                visibilityOf(object, liveSystems),
+                object.position() != null,
+                linked.containsKey(object.getId()),
+                storage.contains(object.getId())))
+        .toList();
+  }
+
+  @NotNull
+  private static Map<UUID, List<LinkedPlaceRow>> byObject(@NotNull List<LinkedPlaceRow> rows) {
+    return rows.stream().collect(Collectors.groupingBy(LinkedPlaceRow::getObjectId));
   }
 
   @NotNull

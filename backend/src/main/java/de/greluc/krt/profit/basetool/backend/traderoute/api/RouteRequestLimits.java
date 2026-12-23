@@ -28,9 +28,6 @@ public final class RouteRequestLimits {
   /** The fewest stops a request may ask for (REQ-TRADE-020). */
   public static final int MIN_STOPS = 2;
 
-  /** The most ids one filter list takes. */
-  public static final int MAX_LISTED = 500;
-
   /** The most runs a route can be planned for (REQ-TRADE-036). */
   public static final int MAX_RUNS = 100;
 

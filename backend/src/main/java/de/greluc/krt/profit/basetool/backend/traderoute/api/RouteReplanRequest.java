@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import de.greluc.krt.profit.basetool.backend.kernel.DtoConstraints;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
@@ -41,7 +42,7 @@ import org.jetbrains.annotations.Unmodifiable;
 public record RouteReplanRequest(
     @NotNull @Valid RouteEdit edit,
     RouteCargoMode mode,
-    @Unmodifiable @Size(max = RouteRequestLimits.MAX_LISTED)
+    @Unmodifiable @Size(max = DtoConstraints.MAX_LISTED)
         List<@NotNull @Valid RouteTakenTrade> taken) {
 
   /** Copies the list and fills in what the request leaves out. */
