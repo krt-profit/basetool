@@ -29,8 +29,11 @@ import de.greluc.krt.profit.basetool.backend.kernel.ProblemResponseFactory;
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,12 +42,14 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 import org.springframework.context.support.StaticMessageSource;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.web.util.pattern.PathPatternParser;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -54,11 +59,16 @@ import tools.jackson.databind.ObjectMapper;
  */
 class SubjectRateLimitingFilterTest {
 
+  private static final String MEASUREMENTS = "/api/v1/starmap/measurements";
+
   /**
    * The {@code app.rate-limit.*} keys the test configures, relative to that prefix; {@link
    * #newFilter()} binds them, so every other key keeps its production default.
    */
   private final Map<String, Object> config = new HashMap<>();
+
+  /** The budgets of single operations {@link #newFilter()} is given. */
+  private final List<SubjectBudget> ownBudgets = new ArrayList<>();
 
   private MeterRegistry meterRegistry;
   private SubjectRateLimitingFilter filter;
@@ -87,6 +97,7 @@ class SubjectRateLimitingFilterTest {
         new AppProblemProperties("https://profit-base.online/problems/");
     return new SubjectRateLimitingFilter(
         BoundProperties.bind(RateLimitProperties.class, config),
+        ownBudgets,
         new StaticMessageSource(),
         new ProblemResponseFactory(problemProperties),
         new ObjectMapper(),
@@ -403,5 +414,76 @@ class SubjectRateLimitingFilterTest {
             .tag(MetricNames.TAG_BUCKET, MetricNames.BUCKET_SUBJECT_EXPORT)
             .counter()
             .count());
+  }
+
+  @Test
+  @DisplayName("the 61st call of an operation with a budget of 60 is refused with Retry-After")
+  void anOperationSpendsFromItsOwnBudget() throws Exception {
+    withMeasuringBudgetOf60();
+    authenticateAs("member-a");
+
+    for (int call = 0; call < 60; call++) {
+      assertEquals(200, send("POST", MEASUREMENTS).getStatus());
+    }
+    MockHttpServletResponse rejected = send("POST", MEASUREMENTS);
+
+    assertEquals(429, rejected.getStatus());
+    assertNotNull(rejected.getHeader(HttpHeaders.RETRY_AFTER));
+    assertEquals("60", rejected.getHeader("X-Rate-Limit-Limit"));
+    assertEquals(1.0d, rejectionsOf("subject_measure"));
+    authenticateAs("member-b");
+    assertEquals(200, send("POST", MEASUREMENTS).getStatus());
+  }
+
+  @Test
+  @DisplayName("an operation with a budget of its own never spends from the write budget")
+  void anOwnBudgetLeavesTheWriteBudgetAlone() throws Exception {
+    withMeasuringBudgetOf60();
+    authenticateAs("member-a");
+
+    for (int call = 0; call < 61; call++) {
+      send("POST", MEASUREMENTS);
+    }
+
+    assertEquals(200, send("POST", "/api/v1/missions").getStatus());
+    assertEquals(429, send("POST", "/api/v1/missions").getStatus());
+    assertEquals(1.0d, rejectionsOf(MetricNames.BUCKET_SUBJECT));
+  }
+
+  @Test
+  @DisplayName("an own budget covers the encoded path, and only its method and path")
+  void anOwnBudgetCoversItsOperationAlone() throws Exception {
+    withMeasuringBudgetOf60();
+    authenticateAs("member-a");
+
+    assertEquals(200, send("POST", "/api/v1/starmap/%6Deasurements").getStatus());
+    assertEquals(200, send("GET", MEASUREMENTS).getStatus());
+    assertEquals(200, send("PUT", MEASUREMENTS).getStatus());
+
+    assertEquals(1.0d, attemptsOf("subject_measure"));
+    assertEquals(1.0d, attemptsOf(MetricNames.BUCKET_SUBJECT));
+  }
+
+  private void withMeasuringBudgetOf60() {
+    ownBudgets.add(
+        new SubjectBudget(
+            "subject_measure",
+            HttpMethod.POST,
+            PathPatternParser.defaultInstance.parse(MEASUREMENTS),
+            60,
+            Duration.ofDays(1)));
+    filter = newFilter();
+  }
+
+  private double rejectionsOf(String bucket) {
+    return countOf(MetricNames.RATELIMIT_REJECTIONS, bucket);
+  }
+
+  private double attemptsOf(String bucket) {
+    return countOf(MetricNames.RATELIMIT_REQUESTS, bucket);
+  }
+
+  private double countOf(String meter, String bucket) {
+    return meterRegistry.get(meter).tag(MetricNames.TAG_BUCKET, bucket).counter().count();
   }
 }
