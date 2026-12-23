@@ -72,6 +72,12 @@ public class AdminSettingsPageController {
   /** Decimal scale used when converting between DB fraction and form percentage. */
   private static final BigDecimal ONE_HUNDRED = new BigDecimal("100");
 
+  /** Decimals of the stored transfer-fee fraction. */
+  private static final int TRANSFER_FEE_RATE_SCALE = 6;
+
+  /** Decimals of a transfer-fee percentage: the fraction's, less the two of the percent. */
+  private static final int TRANSFER_FEE_PERCENT_SCALE = TRANSFER_FEE_RATE_SCALE - 2;
+
   /**
    * Display default for the transfer-fee rate (percent) used when the backend lookup fails. Kept in
    * sync with {@code OperationService.DEFAULT_TRANSFER_FEE_RATE} (0.005 = 0.5%) so the form never
@@ -183,10 +189,24 @@ public class AdminSettingsPageController {
   }
 
   /**
+   * Reports whether a transfer-fee percentage can be stored exactly.
+   *
+   * @param percent the submitted percentage
+   * @return {@code true} from 0 to below 100 with at most {@value #TRANSFER_FEE_PERCENT_SCALE}
+   *     decimals, trailing zeros aside
+   */
+  private static boolean isStorableTransferFee(@NotNull BigDecimal percent) {
+    return percent.signum() >= 0
+        && percent.compareTo(ONE_HUNDRED) < 0
+        && percent.stripTrailingZeros().scale() <= TRANSFER_FEE_PERCENT_SCALE;
+  }
+
+  /**
    * Persists the four settings from one form submit, each through its own versioned PUT.
    *
    * <p>Cross-field rules ({@code yellow < red}, both non-negative, transfer fee in {@code [0, 100)}
-   * percent) are checked before any PUT; a violation or failure surfaces as a toast.
+   * percent with at most four decimals) are checked before any PUT; a violation or failure surfaces
+   * as a toast.
    *
    * @param ageYellowDaysStr yellow-aging threshold in days
    * @param ageYellowVersion optimistic-lock version for the yellow setting
@@ -221,11 +241,12 @@ public class AdminSettingsPageController {
       }
 
       BigDecimal transferFeePercent = new BigDecimal(transferFeePercentStr.trim());
-      if (transferFeePercent.signum() < 0 || transferFeePercent.compareTo(ONE_HUNDRED) >= 0) {
+      if (!isStorableTransferFee(transferFeePercent)) {
         redirectAttributes.addFlashAttribute("errorToast", "error.settings.invalid.values");
         return "redirect:/admin/settings";
       }
-      BigDecimal transferFeeRate = transferFeePercent.divide(ONE_HUNDRED, 6, RoundingMode.HALF_UP);
+      BigDecimal transferFeeRate =
+          transferFeePercent.divide(ONE_HUNDRED, TRANSFER_FEE_RATE_SCALE, RoundingMode.HALF_UP);
 
       try {
         settingsClient.write(
@@ -278,10 +299,11 @@ public class AdminSettingsPageController {
       }
 
       BigDecimal transferFeePercent = new BigDecimal(request.transferFeePercent().trim());
-      if (transferFeePercent.signum() < 0 || transferFeePercent.compareTo(ONE_HUNDRED) >= 0) {
+      if (!isStorableTransferFee(transferFeePercent)) {
         return validationProblem("error.settings.invalid.values", locale);
       }
-      BigDecimal transferFeeRate = transferFeePercent.divide(ONE_HUNDRED, 6, RoundingMode.HALF_UP);
+      BigDecimal transferFeeRate =
+          transferFeePercent.divide(ONE_HUNDRED, TRANSFER_FEE_RATE_SCALE, RoundingMode.HALF_UP);
 
       try {
         final SystemSettingDto yellow =

@@ -28,6 +28,7 @@ import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCe
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapProfile;
@@ -91,18 +92,18 @@ class P4kReducedStarmapTest {
 
     P4kStarmapTravel travel = build().travel();
     assertThat(travel.obstructionRadius()).isEqualTo(P4kSourced.absent());
-    assertThat(travel.arrivalRadius()).isEqualTo(P4kSourced.absent());
+    assertThat(travel.arrivalRadius()).isEqualTo(P4kSourced.missing(P4kGap.UNREADABLE));
     assertThat(travel.adoptionRadius()).isEqualTo(stated(5.0));
-    assertThat(travel.destination()).isEqualTo(P4kSourced.absent());
+    assertThat(travel.destination()).isEqualTo(P4kSourced.missing(P4kGap.UNKNOWN));
     assertThat(objects().getLast().travel())
         .isEqualTo(
             new P4kStarmapTravel(
                 P4kSourced.absent(),
                 P4kSourced.absent(),
                 P4kSourced.absent(),
-                P4kSourced.absent(),
-                P4kSourced.absent(),
-                P4kSourced.absent()));
+                P4kSourced.missing(P4kGap.UNKNOWN),
+                P4kSourced.missing(P4kGap.UNKNOWN),
+                P4kSourced.missing(P4kGap.UNKNOWN)));
   }
 
   @Test
@@ -133,7 +134,7 @@ class P4kReducedStarmapTest {
   }
 
   @Test
-  void anAmenityWithoutAName_leavesTheWholeListUnstated() {
+  void anAmenityWithoutAName_leavesTheWholeListUnknown_andAnAbsentListIsNone() {
     acceptAmenity("a", text("Clinic"));
     acceptAmenity("b", ABSENT);
     acceptObject("amenities", cell("[" + link("a", "x/y") + "," + link("b", "x/y") + "]"));
@@ -141,8 +142,11 @@ class P4kReducedStarmapTest {
     acceptObject("amenities", ABSENT);
 
     assertThat(objects())
-        .allSatisfy(
-            object -> assertThat(object.profile().amenities()).isEqualTo(P4kSourced.absent()));
+        .extracting(object -> object.profile().amenities())
+        .containsExactly(
+            P4kSourced.missing(P4kGap.UNKNOWN),
+            P4kSourced.missing(P4kGap.UNKNOWN),
+            P4kSourced.absent());
   }
 
   @Test
@@ -217,7 +221,11 @@ class P4kReducedStarmapTest {
   @NotNull
   private List<P4kStarmapObjectDto> objects() {
     return starmap.build(
-        new P4kReducedTexts(), new P4kReducedStorage(), new P4kReducedJumpPoints(), amenities);
+        new P4kReducedTexts(),
+        new P4kReducedStorage(),
+        new P4kReducedJumpPoints(),
+        amenities,
+        true);
   }
 
   @NotNull

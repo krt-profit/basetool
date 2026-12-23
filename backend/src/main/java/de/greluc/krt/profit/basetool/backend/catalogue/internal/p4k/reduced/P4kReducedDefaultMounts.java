@@ -72,12 +72,14 @@ final class P4kReducedDefaultMounts {
    * Reads the cell.
    *
    * @param cell the {@value P4kDefaultMounts#FIELD} cell, or {@code null}
-   * @return the mounts, or {@code null} when the cell holds no value object
+   * @return the mounts, unreadable when the cell or one below it is, or {@code null} when the
+   *     catalogue states none
    */
   @Nullable
   static P4kDefaultMounts read(@Nullable JsonNode cell) {
     JsonNode value = P4kReducedCells.value(cell);
-    if (!value.isObject()) {
+    boolean unreadable = !P4kReducedCells.unreadable(cell, P4kDefaultMounts.FIELD).isEmpty();
+    if (!value.isObject() && !unreadable) {
       return null;
     }
     List<P4kVehicleMounts> vehicles = new ArrayList<>();
@@ -94,7 +96,8 @@ final class P4kReducedDefaultMounts {
         unknownStates.add(field.getKey());
       }
     }
-    return new P4kDefaultMounts(vehicles, unknownStates, P4kReducedCells.strictest(cell));
+    return new P4kDefaultMounts(
+        vehicles, unknownStates, unreadable, P4kReducedCells.strictest(cell));
   }
 
   /**

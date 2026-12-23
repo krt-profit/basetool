@@ -805,6 +805,19 @@ function kindText(kind) {
 }
 
 /**
+ * Localised name of what a sweep covers: a kind, or a kind's table of item values.
+ *
+ * @param {P4kSweep} sweep the sweep result
+ * @returns {string} the name
+ */
+function sweepName(sweep) {
+    const kind = kindText(sweep.kind);
+    return sweep.dataset
+        ? `${kind}: ${krtI18nText(i18n()[`table.${sweep.dataset}`], `krtP4kImportI18n.table.${sweep.dataset}`)}`
+        : kind;
+}
+
+/**
  * Localised label of a sweep outcome.
  *
  * @param {string | null | undefined} outcome the outcome
@@ -817,7 +830,8 @@ function sweepText(outcome) {
 }
 
 /**
- * Renders what the sweep did, or would do, per kind (REQ-P4K-011, REQ-P4K-012).
+ * Renders what the sweep did, or would do, per kind and per table of item values (REQ-P4K-011,
+ * REQ-P4K-012, REQ-P4K-119).
  *
  * @param {P4kSweep[]} sweeps the sweep results
  */
@@ -828,7 +842,7 @@ function renderSweeps(sweeps) {
         body,
         sweeps.map(
             (s) =>
-                krtHtml`<tr><th scope="row">${kindText(s.kind)}</th><td>${sweepText(
+                krtHtml`<tr><th scope="row">${sweepName(s)}</th><td>${sweepText(
                     s.outcome,
                 )}</td><td>${s.known}</td><td>${s.toStamp}</td><td>${s.vanished}</td><td>${
                     s.reappeared
@@ -838,7 +852,8 @@ function renderSweeps(sweeps) {
 }
 
 /**
- * Lists the kinds whose sweep the mass guard would hold back, with the rows it would stamp.
+ * Lists the kinds and tables whose sweep the mass guard would hold back, with the rows it would
+ * stamp or remove.
  *
  * @param {P4kResult | undefined} result the preview result
  */
@@ -859,7 +874,7 @@ function renderMassGuard(result) {
         list,
         held.map(
             (s) =>
-                krtHtml`<li>${kindText(s.kind)}: <span class="data-value">${s.toStamp}</span> / ${s.known}</li>`,
+                krtHtml`<li>${sweepName(s)}: <span class="data-value">${s.toStamp}</span> / ${s.known}</li>`,
         ),
     );
 }

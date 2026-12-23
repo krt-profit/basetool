@@ -20,22 +20,32 @@
 package de.greluc.krt.profit.basetool.keycloak.spi.exchange;
 
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.UriBuilder;
+import java.util.Locale;
+import java.util.Properties;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.keycloak.forms.login.LoginFormsPages;
 import org.keycloak.forms.login.freemarker.FreeMarkerLoginFormsProvider;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.OAuth2DeviceUserCodeProvider;
 import org.keycloak.protocol.oidc.grants.device.DeviceGrantType;
+import org.keycloak.theme.Theme;
+import org.keycloak.theme.beans.LocaleBean;
 
 /**
  * Keycloak's FreeMarker login forms that also hand a device login's verified user code to the
  * consent page, so {@code login-oauth-grant.ftl} can show it next to the phishing warning
- * (REQ-XCH-005, ADR-0228).
+ * (REQ-XCH-005), and that keep the language links of an expired Discord login working (REQ-SEC-071,
+ * ADR-0228).
  */
 public class DeviceConsentLoginFormsProvider extends FreeMarkerLoginFormsProvider {
 
   /** The template attribute that carries the user code; absent outside a device login. */
   public static final String USER_CODE_ATTRIBUTE = "krtDeviceUserCode";
+
+  /** Keycloak's template attribute that carries the page's language and its language links. */
+  private static final String LOCALE_ATTRIBUTE = "locale";
 
   /**
    * Creates the forms for one Keycloak session.
@@ -73,6 +83,41 @@ public class DeviceConsentLoginFormsProvider extends FreeMarkerLoginFormsProvide
     }
     OAuth2DeviceUserCodeProvider codes = session.getProvider(OAuth2DeviceUserCodeProvider.class);
     setAttribute(USER_CODE_ATTRIBUTE, codes == null ? code : codes.display(code));
+  }
+
+  /**
+   * Adds the attributes every page shares, and on an expired page below the broker path points the
+   * language links at the login's last step.
+   *
+   * <p>Keycloak repeats the request path in these links without its {@code session_code} or {@code
+   * state}, which the broker endpoints answer with {@code 400} (REQ-SEC-071).
+   *
+   * @param theme the login theme
+   * @param locale the page's language
+   * @param messagesBundle the theme's messages in that language
+   * @param baseUriBuilder the base of the page's links
+   * @param page the rendered page, or {@code null} for a custom form
+   */
+  @Override
+  protected void createCommonAttributes(
+      Theme theme,
+      @NotNull Locale locale,
+      @NotNull Properties messagesBundle,
+      @NotNull UriBuilder baseUriBuilder,
+      @Nullable LoginFormsPages page) {
+    super.createCommonAttributes(theme, locale, messagesBundle, baseUriBuilder, page);
+    if (page == LoginFormsPages.LOGIN_PAGE_EXPIRED
+        && actionUri != null
+        && attributes.containsKey(LOCALE_ATTRIBUTE)
+        && isBrokerRequest()) {
+      attributes.put(
+          LOCALE_ATTRIBUTE,
+          new LocaleBean(realm, locale, UriBuilder.fromUri(actionUri), messagesBundle));
+    }
+  }
+
+  private boolean isBrokerRequest() {
+    return uriInfo.getPath().contains("realms/" + realm.getName() + "/broker/");
   }
 
   /**

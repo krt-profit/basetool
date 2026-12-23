@@ -78,10 +78,11 @@ public class P4kSweeper {
   }
 
   /**
-   * Whether stamping a number of rows passes the mass guard of a kind.
+   * Whether stamping or removing a number of rows passes the mass guard.
    *
-   * @param live the kind's live P4K-known rows, those no sweep stamped yet
-   * @param toStamp the rows the sweep would stamp
+   * @param live the live P4K-known rows of a kind, those no sweep stamped yet, or the rows of a
+   *     table
+   * @param toStamp the rows the run would stamp or remove
    * @return {@code true} when that is more than {@value #MASS_GUARD_PERCENT} % of the live rows
    */
   static boolean exceedsMassGuard(int live, int toStamp) {
@@ -116,11 +117,11 @@ public class P4kSweeper {
       @NotNull P4kCatalogue catalogue, @NotNull P4kKind kind, boolean overrideMassGuard) {
     List<? extends P4kRecord> records = catalogue.records(kind);
     List<P4kKnownRow> live = liveRows(P4kSweepTarget.of(kind));
-    if (!catalogue.head().isComplete(kind)) {
-      return new P4kSweepPlan(P4kSweepOutcome.SKIPPED_PARTIAL, live.size(), List.of(), false);
-    }
     if (records.isEmpty()) {
       return new P4kSweepPlan(P4kSweepOutcome.SKIPPED_EMPTY, live.size(), List.of(), false);
+    }
+    if (!catalogue.head().isComplete(kind)) {
+      return new P4kSweepPlan(P4kSweepOutcome.SKIPPED_PARTIAL, live.size(), List.of(), false);
     }
     Set<UUID> listed = new HashSet<>();
     for (P4kRecord record : records) {

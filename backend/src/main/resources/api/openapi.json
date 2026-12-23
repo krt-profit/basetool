@@ -118419,6 +118419,9 @@
       "Sweep" : {
         "type" : "object",
         "properties" : {
+          "dataset" : {
+            "type" : "string"
+          },
           "kind" : {
             "type" : "string",
             "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE", "CARGO_LOADING_RULE" ]

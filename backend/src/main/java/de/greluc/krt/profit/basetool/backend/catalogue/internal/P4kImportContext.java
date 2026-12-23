@@ -69,7 +69,7 @@ public final class P4kImportContext {
   /** Whether unmatched playable items and ships are created (REQ-P4K-009). */
   @Getter private final boolean createItemsAndShips;
 
-  /** Whether the admin lets the sweep mark a kind past the mass guard (REQ-P4K-012). */
+  /** Whether the admin lets the run remove more than the mass guard allows (REQ-P4K-012). */
   @Getter private final boolean overrideMassGuard;
 
   /** The admin categories the APPLY deleted once no material referenced them (REQ-P4K-025). */
@@ -154,8 +154,8 @@ public final class P4kImportContext {
   public record NameClaim(@Nullable UUID rowId) {}
 
   /**
-   * Creates the context of a preview: it writes nothing, has no run and counts what "create new
-   * items and ships" would create (REQ-P4K-009).
+   * Creates the context of a preview: it writes nothing, has no run, counts what "create new items
+   * and ships" would create (REQ-P4K-009) and overrides no mass guard.
    *
    * @param catalogue the catalogue, scanned for repeated class names and names
    * @param now the time the preview runs at
@@ -167,7 +167,8 @@ public final class P4kImportContext {
       @NotNull P4kCatalogue catalogue,
       @NotNull Instant now,
       @NotNull Set<P4kReviewKey> adminClosed) {
-    return new P4kImportContext(catalogue, false, now, null, true, false, adminClosed);
+    return new P4kImportContext(
+        catalogue, false, now, null, new P4kApplyChoices(true, false, false), adminClosed);
   }
 
   /**
@@ -176,8 +177,7 @@ public final class P4kImportContext {
    * @param catalogue the catalogue, scanned for repeated class names and names
    * @param now the apply time stamped on matched rows
    * @param runId the run being recorded
-   * @param createItemsAndShips whether unmatched playable items and ships are created
-   * @param overrideMassGuard whether the sweep marks a kind past the mass guard
+   * @param choices the boxes the admin ticked
    * @param adminClosed the stored review cases an admin closed, which the run does not report again
    * @return the context
    */
@@ -186,11 +186,9 @@ public final class P4kImportContext {
       @NotNull P4kCatalogue catalogue,
       @NotNull Instant now,
       @NotNull UUID runId,
-      boolean createItemsAndShips,
-      boolean overrideMassGuard,
+      @NotNull P4kApplyChoices choices,
       @NotNull Set<P4kReviewKey> adminClosed) {
-    return new P4kImportContext(
-        catalogue, true, now, runId, createItemsAndShips, overrideMassGuard, adminClosed);
+    return new P4kImportContext(catalogue, true, now, runId, choices, adminClosed);
   }
 
   /**
@@ -200,8 +198,7 @@ public final class P4kImportContext {
    * @param apply whether the run writes
    * @param now the apply time
    * @param runId the run of an APPLY, {@code null} for a preview
-   * @param createItemsAndShips whether unmatched playable items and ships are created
-   * @param overrideMassGuard whether the sweep marks a kind past the mass guard
+   * @param choices the boxes the run follows
    * @param adminClosed the stored review cases an admin closed
    */
   private P4kImportContext(
@@ -209,14 +206,13 @@ public final class P4kImportContext {
       boolean apply,
       @NotNull Instant now,
       @Nullable UUID runId,
-      boolean createItemsAndShips,
-      boolean overrideMassGuard,
+      @NotNull P4kApplyChoices choices,
       @NotNull Set<P4kReviewKey> adminClosed) {
     this.apply = apply;
     this.now = now;
     this.runId = runId;
-    this.createItemsAndShips = createItemsAndShips;
-    this.overrideMassGuard = overrideMassGuard;
+    this.createItemsAndShips = choices.createItemsAndShips();
+    this.overrideMassGuard = choices.overrideMassGuard();
     this.report = new P4kImportReport(adminClosed);
     indexRepeated(P4kKind.ITEM, catalogue.items());
     indexRepeated(P4kKind.SHIP, catalogue.ships());

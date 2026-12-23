@@ -58,7 +58,7 @@ record P4kSweepFixtures(@NotNull GameItemRepository items, @NotNull ShipTypeRepo
 
   /**
    * Replaces the fixture's items with copies of one of them, one per GUID, each under a class name
-   * and a name of its own.
+   * and a name of its own. The stat rows of the replaced items stay, so no stat dataset is empty.
    *
    * @param root the catalogue tree
    * @param template the GUID of the fixture item to copy
@@ -72,7 +72,7 @@ record P4kSweepFixtures(@NotNull GameItemRepository items, @NotNull ShipTypeRepo
     }
     for (UUID guid : P4kReducedRecords.keys(root, P4kReducedRecords.ITEMS, "guid")) {
       if (!listed.contains(guid)) {
-        P4kReducedRecords.removeItem(root, guid);
+        P4kReducedRecords.unlistItem(root, guid);
       }
     }
   }

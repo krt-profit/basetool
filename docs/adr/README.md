@@ -122,7 +122,7 @@ either end.
 | [0053](0053-standardize-user-selection-on-searchable-combobox.md) | Standardize user-selection fields on the shared searchable combobox | Accepted · follow-up [ADR-0100](0100-catalog-pickers-search-server-side.md) |
 | [0054](0054-bank-transaction-counterparty.md) | Bank: deposit/withdrawal counterparty (Einzahler / Empfänger + org unit) | Accepted |
 | [0055](0055-keycloak-spi-jar-as-promotable-oci-artifact.md) | Deliver the Keycloak provider JAR as a separate promotable OCI artifact | Accepted · partly superseded by [ADR-0213](0213-a-release-that-moves-the-provider-jar-costs-one-outage.md) |
-| [0056](0056-offsite-encrypted-backup-to-nextcloud.md) | Off-site encrypted backups to Nextcloud via restic over rclone WebDAV | Accepted |
+| [0056](0056-offsite-encrypted-backup-to-nextcloud.md) | Off-site encrypted backups to Nextcloud via restic over rclone WebDAV | Accepted — target and retention superseded by [ADR-0496](0496-backups-go-to-an-append-only-store-one-repository-per-month.md) |
 | [0057](0057-mission-goals-classified-ordered-children.md) | Mission goals (Ziele) as classified, ordered children replacing the single objective | Accepted |
 | [0058](0058-mission-custom-frequencies-dual-mode.md) | Custom mission-specific frequencies as a dual-mode MissionFrequency row | Accepted |
 | [0059](0059-thymeleaf-sec-authorize-role-constants-via-spel-type-operator.md) | Thymeleaf `sec:authorize` role literals via the SpEL `T()` type operator | Accepted |
@@ -557,3 +557,4 @@ either end.
 | [0493](0493-the-calculator-shows-evidenced-values-and-p4kx-owns-every-formula.md) | The calculator shows evidenced values and p4kx owns every formula | Accepted |
 | [0494](0494-shared-loadouts-are-live-and-one-module-owns-every-share-code.md) | Shared loadouts are live and one module owns every share code | Accepted |
 | [0495](0495-loadouts-are-a-resource-of-their-own-on-the-exchange.md) | Loadouts are a resource of their own on the exchange | Accepted |
+| [0496](0496-backups-go-to-an-append-only-store-one-repository-per-month.md) | Backups go to an append-only store, one repository per month | Accepted |

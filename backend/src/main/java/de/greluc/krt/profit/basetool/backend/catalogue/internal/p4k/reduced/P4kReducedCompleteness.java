@@ -34,7 +34,8 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * Maps the selections of the reduced catalogue's {@code completeness} rows onto the completeness
  * per kind of the model: a kind is complete when the export is complete and every dataset it is
- * built from is listed with the full selection.
+ * built from holds rows and is listed with the full selection. The selection alone does not tell:
+ * p4kx states {@code all} for a dataset whose component type the game no longer has as well.
  */
 final class P4kReducedCompleteness {
 
@@ -182,25 +183,40 @@ final class P4kReducedCompleteness {
    * Maps the selections of the completeness rows onto the kinds.
    *
    * @param selections the selection of each dataset, from its first completeness row
+   * @param filled the datasets the export could read and lists at least one row of
    * @param exportComplete whether the export read every entry it asked for
    * @return the completeness per catalogue field of the model
    */
   @NotNull
   @Unmodifiable
   static Map<String, P4kKindCompleteness> of(
-      @NotNull Map<String, String> selections, boolean exportComplete) {
+      @NotNull Map<String, String> selections,
+      @NotNull Set<String> filled,
+      boolean exportComplete) {
     Map<String, P4kKindCompleteness> out = new HashMap<>();
     SOURCES.forEach((field, paths) -> {
       boolean allRows = ALL_ROWS.contains(field);
-      boolean complete =
+      boolean full =
           exportComplete
               && paths.stream().allMatch(path -> isFull(path, selections.get(path), allRows));
-      out.put(
-          field,
-          new P4kKindCompleteness(
-              complete ? P4kKindCompleteness.COMPLETE : P4kKindCompleteness.PARTIAL, null));
+      out.put(field, new P4kKindCompleteness(status(filled.containsAll(paths), full), null));
     });
     return Map.copyOf(out);
+  }
+
+  /**
+   * Names the completeness of a kind.
+   *
+   * @param filled whether every dataset of the kind holds rows
+   * @param full whether the export lists every row of them
+   * @return the status
+   */
+  @NotNull
+  private static String status(boolean filled, boolean full) {
+    if (!filled) {
+      return P4kKindCompleteness.EMPTY;
+    }
+    return full ? P4kKindCompleteness.COMPLETE : P4kKindCompleteness.PARTIAL;
   }
 
   /**

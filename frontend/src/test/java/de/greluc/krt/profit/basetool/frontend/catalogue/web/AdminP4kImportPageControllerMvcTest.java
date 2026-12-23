@@ -141,7 +141,8 @@ class AdminP4kImportPageControllerMvcTest {
             "id=\"krt-p4k-review-detail\"",
             "id=\"krt-p4k-mark-anyway\"",
             "/js/catalogue/p4k-report.js",
-            "Markierung trotzdem anwenden",
+            "Trotzdem markieren und entfernen",
+            "'table.cargoGrids': \"Frachtgitter\"",
             "id=\"krt-p4k-reapply\"",
             "'buildCheck.ALREADY_APPLIED': \"Bereits angewendet\"",
             "colBuild:         \"Build\"");

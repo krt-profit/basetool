@@ -37,6 +37,9 @@ import org.springframework.stereotype.Component;
 @Component
 class P4kItemTagReconciler extends P4kItemRowReconciler<GameItemTags, P4kItemTags> {
 
+  /** The name of the table in the report; the catalogue states no completeness of its own. */
+  static final String DATASET = "itemTags";
+
   /**
    * Wires the reconciler to its table.
    *
@@ -45,7 +48,7 @@ class P4kItemTagReconciler extends P4kItemRowReconciler<GameItemTags, P4kItemTag
    */
   P4kItemTagReconciler(
       @NotNull GameItemTagsRepository tagsRepository, @NotNull EntityManager entityManager) {
-    super(tagsRepository, entityManager, "item tags");
+    super(tagsRepository, entityManager, DATASET);
   }
 
   /**

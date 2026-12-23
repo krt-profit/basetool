@@ -24,11 +24,14 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponModeDetails;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * The stats of a catalogue item, the fields the contract's table "From a gameplay property to a
@@ -52,6 +55,8 @@ import org.jetbrains.annotations.Nullable;
  *     item's rows in it, of the linked row for {@link P4kStatSource#AMMUNITION} and {@link
  *     P4kStatSource#DAMAGE_RESISTANCE} (REQ-P4K-085); {@code null} or a missing source reads {@link
  *     P4kValueOrigin#ENCRYPTED}
+ * @param unreadable the dataset and path of each cell of the item's rows the catalogue cannot read,
+ *     by stat source; the import keeps every stored value a source with one feeds (REQ-P4K-003)
  */
 public record P4kItemStats(
     @Nullable Double health,
@@ -66,7 +71,18 @@ public record P4kItemStats(
     @Nullable TractorBeam tractorBeam,
     @Nullable WeaponModifier weaponModifier,
     @Nullable Set<P4kStatGap> gaps,
-    @Nullable Map<P4kStatSource, P4kValueOrigin> origins) {
+    @Nullable Map<P4kStatSource, P4kValueOrigin> origins,
+    @NotNull @Unmodifiable Map<P4kStatSource, Set<String>> unreadable) {
+
+  /**
+   * Whether the catalogue cannot read a cell of one of some datasets.
+   *
+   * @param sources the datasets
+   * @return {@code true} when one of them holds such a cell
+   */
+  public boolean isUnreadable(@NotNull Set<P4kStatSource> sources) {
+    return !Collections.disjoint(unreadable.keySet(), sources);
+  }
 
   /**
    * Whether the catalogue lacks the values of one of the item's stat sources.
@@ -88,11 +104,21 @@ public record P4kItemStats(
    */
   @NotNull
   public P4kValueOrigin originOf(@NotNull P4kStatSource source, @NotNull P4kStatSource... more) {
-    P4kValueOrigin origin = recorded(source);
-    for (P4kStatSource next : more) {
-      origin = origin.and(recorded(next));
-    }
-    return origin;
+    return originOf(EnumSet.of(source, more));
+  }
+
+  /**
+   * Returns the origin of a value read from the given datasets: the strictest of theirs.
+   *
+   * @param sources the datasets the value is read from
+   * @return {@link P4kValueOrigin#ENCRYPTED} when one of them has no recorded origin, else the
+   *     strictest of their origins
+   */
+  @NotNull
+  public P4kValueOrigin originOf(@NotNull Set<P4kStatSource> sources) {
+    return sources.stream()
+        .map(this::recorded)
+        .reduce(P4kValueOrigin.UNENCRYPTED, P4kValueOrigin::and);
   }
 
   /**

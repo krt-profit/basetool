@@ -71,14 +71,18 @@ class P4kNamesTest {
   }
 
   @Test
-  void aCreatedItem_carriesItsGermanName_andAMissingTranslationIsNoName() {
+  void aCreatedItem_carriesItsGermanName_andAMissingTranslationIsNoText() {
     runs.apply(P4kTestCatalogues.fixtureBytes(), true);
 
     GameItem arms = gameItemRepository.findByP4kUuid(ARMS).orElseThrow();
     assertThat(arms.getNameDe()).isEqualTo("ADP-MK-IV-Arme (Waldland)");
     assertThat(GameItemReferenceDto.of(arms).nameDe()).isEqualTo("ADP-MK-IV-Arme (Waldland)");
     assertThat(gameItemRepository.findByP4kUuid(CUSTODIAN))
-        .hasValueSatisfying(item -> assertThat(item.getNameDe()).isNull());
+        .hasValueSatisfying(item -> {
+          assertThat(item.getNameDe()).isNull();
+          assertThat(item.getDescriptionEn()).isNotBlank();
+          assertThat(item.getDescriptionDe()).isNull();
+        });
   }
 
   @Test

@@ -29,7 +29,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.City;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpTunnelSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
@@ -169,7 +169,7 @@ class StoragePlaceRelinkTest {
     StarmapObject facts = objectRepository.findById(targetId).orElseThrow();
     facts.setAmenities(List.of("Refinery"));
     facts.setDescription("Krt description");
-    facts.setLargestShipSize(LandingPadSize.L);
+    facts.setLargestShipSize(JumpTunnelSize.L);
     facts.setBodyRadius(1000.0);
     objectRepository.saveAndFlush(facts);
     jdbc.update(
@@ -181,7 +181,7 @@ class StoragePlaceRelinkTest {
         .satisfies(moved -> {
           assertThat(moved.getAmenities()).containsExactly("Refinery");
           assertThat(moved.getDescription()).isEqualTo("Krt description");
-          assertThat(moved.getLargestShipSize()).isEqualTo(LandingPadSize.L);
+          assertThat(moved.getLargestShipSize()).isEqualTo(JumpTunnelSize.L);
           assertThat(moved.getBodyRadius()).isEqualTo(1000.0);
         });
     assertThat(objectRepository.findById(targetId).orElseThrow())

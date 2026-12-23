@@ -34,6 +34,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -97,6 +98,12 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
 
   /** The field of a dataset object holding its rows. */
   private static final String ROWS = "rows";
+
+  /** The field of a dataset object saying whether the export could read it. */
+  private static final String AVAILABILITY = "availability";
+
+  /** The availability of a dataset the export could read. */
+  private static final String AVAILABLE = "available";
 
   /** The separator between a family and its child dataset. */
   private static final String PATH_SEPARATOR = ".";
@@ -333,9 +340,9 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
         continue;
       }
       if (token == JsonToken.START_ARRAY) {
-        rows(parser, field, visitor, budget);
+        head.lists(field, rows(parser, field, visitor, budget));
       } else if (token == JsonToken.START_OBJECT) {
-        walkFamily(parser, field, visitor, budget);
+        walkFamily(parser, field, head, visitor, budget);
       } else {
         parser.skipChildren();
       }
@@ -348,12 +355,14 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
    *
    * @param parser the parser on the family's {@code START_OBJECT}
    * @param family the family's field name, e.g. {@code definitions}
+   * @param head receives which datasets hold rows
    * @param visitor reads the datasets it wants
    * @param budget the budget of the held datasets, or {@code null}
    */
   private void walkFamily(
       @NotNull JsonParser parser,
       @NotNull String family,
+      @NotNull Head head,
       @NotNull Visitor visitor,
       @Nullable P4kHeldBudget budget) {
     while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
@@ -361,24 +370,47 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
       String path = ROWS.equals(child) ? family : family + PATH_SEPARATOR + child;
       JsonToken token = parser.nextToken();
       if (token == JsonToken.START_ARRAY) {
-        rows(parser, path, visitor, budget);
+        head.lists(path, rows(parser, path, visitor, budget));
       } else if (token == JsonToken.START_OBJECT
           && P4kReducedParts.isValue(path)
           && visitor.reads(path)) {
         value(parser, path, visitor, budget);
       } else if (token == JsonToken.START_OBJECT) {
-        while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
-          boolean rows = ROWS.equals(parser.currentName());
-          if (parser.nextToken() == JsonToken.START_ARRAY && rows) {
-            rows(parser, path, visitor, budget);
-          } else {
-            parser.skipChildren();
-          }
-        }
+        head.lists(path, dataset(parser, path, visitor, budget));
       } else {
         parser.skipChildren();
       }
     }
+  }
+
+  /**
+   * Walks a dataset object: its rows and whether the export could read it.
+   *
+   * @param parser the parser on the dataset's {@code START_OBJECT}
+   * @param path the dataset path
+   * @param visitor reads the datasets it wants
+   * @param budget the budget of the held datasets, or {@code null}
+   * @return whether the dataset is available and holds a row
+   */
+  private static boolean dataset(
+      @NotNull JsonParser parser,
+      @NotNull String path,
+      @NotNull Visitor visitor,
+      @Nullable P4kHeldBudget budget) {
+    boolean available = true;
+    boolean filled = false;
+    while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
+      String field = parser.currentName();
+      JsonToken token = parser.nextToken();
+      if (ROWS.equals(field) && token == JsonToken.START_ARRAY) {
+        filled = rows(parser, path, visitor, budget);
+      } else if (AVAILABILITY.equals(field)) {
+        available = AVAILABLE.equals(P4kReducedCells.text(scalar(parser)));
+      } else {
+        parser.skipChildren();
+      }
+    }
+    return available && filled;
   }
 
   /**
@@ -389,21 +421,23 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
    * @param path the dataset path
    * @param visitor reads the datasets it wants
    * @param budget the budget of the held datasets, or {@code null}
+   * @return whether the dataset holds a row
    */
-  private static void rows(
+  private static boolean rows(
       @NotNull JsonParser parser,
       @NotNull String path,
       @NotNull Visitor visitor,
       @Nullable P4kHeldBudget budget) {
     if (!visitor.reads(path)) {
-      visitor.skip(path, parser);
-      return;
+      return visitor.skip(path, parser);
     }
     P4kHeldBudget counted = budget != null && P4kReducedParts.isHeld(path) ? budget : null;
     if (counted != null) {
       counted.open(parser);
     }
+    boolean filled = false;
     while (parser.nextToken() != JsonToken.END_ARRAY) {
+      filled = true;
       visitor.row(path, parser);
       if (counted != null) {
         counted.charge(parser);
@@ -413,6 +447,7 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
       counted.close(parser);
     }
     visitor.finished(path);
+    return filled;
   }
 
   /**
@@ -466,9 +501,15 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
      * @param path the dataset path
      * @param parser the parser on the dataset's {@code START_ARRAY}; it must end on the {@code
      *     END_ARRAY}
+     * @return whether the dataset holds a row
      */
-    default void skip(@NotNull String path, @NotNull JsonParser parser) {
-      parser.skipChildren();
+    default boolean skip(@NotNull String path, @NotNull JsonParser parser) {
+      boolean filled = false;
+      while (parser.nextToken() != JsonToken.END_ARRAY) {
+        filled = true;
+        parser.skipChildren();
+      }
+      return filled;
     }
 
     /**
@@ -536,12 +577,10 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
     }
 
     @Override
-    public void skip(@NotNull String path, @NotNull JsonParser parser) {
-      if (P4kCatalogue.LOADOUTS.equals(path)) {
-        loadoutRows.skipRows(parser);
-      } else {
-        parser.skipChildren();
-      }
+    public boolean skip(@NotNull String path, @NotNull JsonParser parser) {
+      return P4kCatalogue.LOADOUTS.equals(path)
+          ? loadoutRows.skipRows(parser)
+          : Visitor.super.skip(path, parser);
     }
   }
 
@@ -728,6 +767,21 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
      */
     @Nullable private Map<String, String> selections;
 
+    /** The datasets a kind is built from that the walk met with a row. */
+    private final Set<String> filled = new HashSet<>();
+
+    /**
+     * Notes whether a dataset holds rows the export could read.
+     *
+     * @param path the dataset path
+     * @param rows whether it does
+     */
+    private void lists(@NotNull String path, boolean rows) {
+      if (rows && P4kReducedCompleteness.isSource(path)) {
+        filled.add(path);
+      }
+    }
+
     /**
      * Reads an envelope field the parser stands on the value of.
      *
@@ -828,7 +882,7 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
           read == null
               ? null
               : new P4kSource(read.channel(), read.build(), read.toolVersion(), read.exportedAt()),
-          listed == null ? Map.of() : P4kReducedCompleteness.of(listed, exportComplete),
+          listed == null ? Map.of() : P4kReducedCompleteness.of(listed, filled, exportComplete),
           exportComplete);
     }
   }

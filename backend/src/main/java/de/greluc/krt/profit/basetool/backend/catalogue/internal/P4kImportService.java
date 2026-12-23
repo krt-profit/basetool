@@ -186,8 +186,7 @@ public class P4kImportService {
             catalogue,
             now,
             run.getId(),
-            request.choices().createItemsAndShips(),
-            request.choices().overrideMassGuard(),
+            request.choices(),
             reviewCaseRepository.findAdminClosedKeys());
     corrections.reportInto(context.getReport());
     P4kReconcilers.Outcome reconciled = reconcile(payload, catalogue, context);
@@ -200,7 +199,7 @@ public class P4kImportService {
     if (admission.reapplied()) {
       auditReapplied(run);
     }
-    overridden.forEach(kind -> auditOverride(run, context.getReport().sweepResult(kind)));
+    auditOverrides(run, overridden, context.getReport());
     syncReportService.logP4kRunSummary(run.getId(), summary(result, context.getReport()));
     int pendingMarks = conceptMarks.notePending(guids, run.getId(), now);
     auditRecorder.record(
@@ -239,7 +238,7 @@ public class P4kImportService {
       @NotNull P4kImportContext context,
       @NotNull P4kReconcilers.Outcome reconciled) {
     final List<P4kKind> overridden = new ArrayList<>(sweeper.sweep(catalogue, context));
-    if (pledgeReconciler.reconcile(catalogue, context, context.isOverrideMassGuard())) {
+    if (pledgeReconciler.reconcile(catalogue, context)) {
       overridden.add(P4kKind.SHIP_PLEDGE);
     }
     reconcilers.reviewMaterials(reconciled, context);
@@ -467,7 +466,10 @@ public class P4kImportService {
         report.counts(P4kKind.CARGO_LOADING_RULE, completeness(head, P4kKind.CARGO_LOADING_RULE)),
         ingredientsResolved,
         context.getRunId(),
-        Arrays.stream(P4kKind.values()).map(report::sweepResult).toList(),
+        Stream.concat(
+                Arrays.stream(P4kKind.values()).map(report::sweepResult),
+                report.tableSweeps().stream())
+            .toList(),
         P4kSweeper.MASS_GUARD_PERCENT);
   }
 
@@ -487,19 +489,41 @@ public class P4kImportService {
   }
 
   /**
-   * Records the audit event of a kind swept on the admin's mass-guard override (REQ-P4K-012).
+   * Records an audit event for every kind and table swept on the admin's mass-guard override.
    *
    * @param run the run
-   * @param sweep the kind's sweep result
+   * @param kinds the kinds swept only because of the override
+   * @param report the run's report, which holds the sweeps of the tables
+   */
+  private void auditOverrides(
+      @NotNull P4kImportRun run, @NotNull List<P4kKind> kinds, @NotNull P4kImportReport report) {
+    kinds.forEach(kind -> auditOverride(run, report.sweepResult(kind)));
+    report.tableSweeps().stream()
+        .filter(sweep ->
+            sweep.outcome() == P4kSweepOutcome.SWEPT
+                && P4kSweeper.exceedsMassGuard(sweep.known(), sweep.toStamp()))
+        .forEach(sweep -> auditOverride(run, sweep));
+  }
+
+  /**
+   * Records the audit event of a kind or table swept on the admin's mass-guard override
+   * (REQ-P4K-012).
+   *
+   * @param run the run
+   * @param sweep the sweep result
    */
   private void auditOverride(@NotNull P4kImportRun run, @NotNull P4kImportResultDto.Sweep sweep) {
     double share = sweep.known() == 0 ? 0 : 100.0 * sweep.toStamp() / sweep.known();
+    AuditDetails details = AuditDetails.of("kind", sweep.kind().name());
+    if (sweep.dataset() != null) {
+      details = details.with("dataset", sweep.dataset());
+    }
     auditRecorder.record(
         CatalogueAuditEventType.CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN,
         run.getId(),
         sweep.kind().name(),
         null,
-        AuditDetails.of("kind", sweep.kind().name())
+        details
             .with("count", sweep.toStamp())
             .with("sharePercent", String.format(Locale.ROOT, "%.1f", share)));
   }
