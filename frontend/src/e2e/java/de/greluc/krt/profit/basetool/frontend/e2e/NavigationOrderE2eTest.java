@@ -50,6 +50,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * controls keep the touch floor.
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class NavigationOrderE2eTest {
 
   /** Provisions (or, in staging mode, targets) the stack for the whole run. */

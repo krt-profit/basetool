@@ -42,6 +42,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * <p>Waits for {@code window.krtLiveSync.subscribedTopics()} to be non-empty before mutating.
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class OperationLiveSyncE2eTest {
 
   /** Provisions (or, in staging mode, targets) the stack for the whole run. */

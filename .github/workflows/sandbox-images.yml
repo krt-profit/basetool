@@ -31,16 +31,18 @@ on:
       - scripts/build-sandbox-realm.py
       - scripts/keycloak/**
       - .github/actions/setup-buildx/**
+      - .github/scripts/sandbox_image_plan.py
       - .github/workflows/sandbox-images.yml
   pull_request:
     paths:
       - build-logic/src/main/kotlin/de/greluc/krt/profit/basetool/conventions/GenerateWireRecords.kt
       - frontend/build.gradle.kts
       - docker/keycloak-server/**
-      - docker/sandbox/**
+      - docker/sandbox/SANDBOX
+      - docker/sandbox/app.Dockerfile
+      - docker/sandbox/keycloak/**
       - docker-compose.sandbox-build.yml
-      - scripts/build-sandbox-realm.py
-      - scripts/keycloak/**
+      - .github/scripts/sandbox_image_plan.py
       - .github/workflows/sandbox-images.yml
   workflow_dispatch:
 
@@ -103,9 +105,45 @@ jobs:
               ;;
           esac
 
+  plan:
+    name: Select the images to build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts/sandbox_image_plan.py
+          sparse-checkout-cone-mode: false
+
+      - name: Plan every image, or on a pull request those its files change
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ -n "$PR_NUMBER" ]; then
+            changed="${RUNNER_TEMP}/changed-files.txt"
+            gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files" \
+              --jq '.[] | .filename, (.previous_filename // empty)' > "$changed"
+            args=(--changed "$changed")
+          fi
+          matrix="$(python3 .github/scripts/sandbox_image_plan.py "${args[@]}")"
+          echo "$matrix"
+          echo "matrix=${matrix}" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build and check basetool-sandbox-${{ matrix.image }} (${{ matrix.arch }})
-    needs: ref-guard
+    needs: [ref-guard, plan]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     permissions:
@@ -114,13 +152,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [backend, frontend, ingest, keycloak]
-        arch: [amd64, arm64]
-        include:
-          - arch: amd64
-            runner: ubuntu-latest
-          - arch: arm64
-            runner: ubuntu-26.04-arm
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       IMAGE: ${{ matrix.image }}
       ARCH: ${{ matrix.arch }}

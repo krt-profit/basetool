@@ -46,6 +46,7 @@ import org.junit.jupiter.params.provider.CsvSource;
  * lights on row hover and keyboard focus (REQ-UI-027 rule 6).
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class RowLinkHitAreaE2eTest {
 
   private static final String ORIGIN = "https://row-link.test";

@@ -2,9 +2,9 @@
 """Select the superseded Gradle caches on ``main`` that the cache janitor deletes (PSB-11).
 
 The input is the JSON array ``gh cache list --ref refs/heads/main --key gradle- --json
-id,key,sizeInBytes,createdAt,lastAccessedAt`` prints. A ``gradle-home-`` entry belongs to the
-family its key names without the trailing commit SHA, and only the newest entry of each family is
-kept. Every other ``gradle-`` entry is an extracted bundle a home entry points to; it is kept when
+id,key,sizeInBytes,createdAt,lastAccessedAt`` prints. Only CI on ``main`` writes a ``gradle-home-``
+entry and every job restores the newest one of its runner platform, so only that one is kept per
+platform (REQ-OPS-074). Every other ``gradle-`` entry is an extracted bundle a home entry points to; it is kept when
 it was created or last restored together with a kept home entry, or when it was touched within the
 grace period that protects a run still in flight. Everything else is printed as a tab-separated
 ``id size key`` line for deletion.
@@ -14,13 +14,11 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 HOME_PREFIX = "gradle-home-"
-SHA_SUFFIX = re.compile(r"-[0-9a-f]{40}$")
 LINK_WINDOW = timedelta(seconds=120)
 GRACE = timedelta(hours=2)
 
@@ -30,9 +28,9 @@ def _ts(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
-def family(key: str) -> str:
-    """Return the family of a ``gradle-home-`` key: the key without its trailing commit SHA."""
-    return SHA_SUFFIX.sub("", key)
+def platform(key: str) -> str:
+    """Return a ``gradle-home-`` key's cache protocol and runner platform, its first two fields."""
+    return "|".join(key.split("|")[:2])
 
 
 def plan(caches: list[dict], now: datetime) -> tuple[list[dict], list[dict]]:
@@ -45,9 +43,9 @@ def plan(caches: list[dict], now: datetime) -> tuple[list[dict], list[dict]]:
     homes = [c for c in caches if c["key"].startswith(HOME_PREFIX)]
     newest: dict[str, dict] = {}
     for home in homes:
-        current = newest.get(family(home["key"]))
+        current = newest.get(platform(home["key"]))
         if current is None or _ts(home["createdAt"]) > _ts(current["createdAt"]):
-            newest[family(home["key"])] = home
+            newest[platform(home["key"])] = home
     kept_homes = list(newest.values())
     anchors = [_ts(h["createdAt"]) for h in kept_homes] + [
         _ts(h["lastAccessedAt"]) for h in kept_homes
@@ -96,16 +94,25 @@ def selftest() -> int:
         _entry(
             6, "gradle-dependencies-v2-inflight", "2026-10-03T13:30:00Z", "2026-10-03T13:30:00Z"
         ),
+        _entry(
+            7,
+            "gradle-home-v2|Linux-X64|e2e[4567]-" + sha_a,
+            "2026-10-03T09:00:00Z",
+            "2026-10-03T11:30:00Z",
+        ),
+        _entry(
+            8,
+            "gradle-home-v2|Linux-ARM64|build[0123]-" + sha_a,
+            "2026-10-03T08:00:00Z",
+            "2026-10-03T08:00:00Z",
+        ),
     ]
     keep, delete = plan(caches, _ts("2026-10-03T14:00:00Z"))
     got = sorted(c["id"] for c in delete)
-    if got != [1, 3]:
-        print(f"selftest FAILED: expected to delete [1, 3], got {got}", file=sys.stderr)
+    if got != [1, 3, 7]:
+        print(f"selftest FAILED: expected to delete [1, 3, 7], got {got}", file=sys.stderr)
         return 1
-    if family(home + sha_a) != home[:-1]:
-        print("selftest FAILED: family() does not strip the commit SHA", file=sys.stderr)
-        return 1
-    if sorted(c["id"] for c in keep) != [2, 4, 5, 6]:
+    if sorted(c["id"] for c in keep) != [2, 4, 5, 6, 8]:
         print("selftest FAILED: keep set is not the complement of the delete set", file=sys.stderr)
         return 1
     print("selftest OK")
