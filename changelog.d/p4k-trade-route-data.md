@@ -4,3 +4,5 @@
   ob es Ziel, Hindernis oder für Quantenreisen gesperrt ist.
 - **P4K-Import.** Der Import speichert die Ladezeiten und die Gebühren der automatischen Verladung je
   Kistengröße.
+- **P4K-Import.** Der Import speichert je Schiffstyp die Frachtkapazität ohne reine Erzladeflächen und
+  ob sie vollständig angegeben ist.

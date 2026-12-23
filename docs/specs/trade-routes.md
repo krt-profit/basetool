@@ -304,7 +304,7 @@ a row cost their loading only, no second overhead.
 
 **Acceptance**
 
-- [ ] A complete freight total wins; an incomplete one falls back with the mining exclusion.
+- [x] A complete freight total wins; an incomplete one falls back with the mining exclusion.
 - [ ] The reserve lowers the planned capacity and cannot exceed it.
 - [ ] A loadout that changes no cargo grid leaves the type's value, its fallback included.
 

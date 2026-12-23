@@ -89,6 +89,22 @@ public class ShipType extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Column(precision = 10, scale = 3)
   private BigDecimal scu;
 
+  /**
+   * The freight capacity in SCU from the P4K catalogue, without grids for mined ore only
+   * (REQ-P4K-031); current only while {@link #freightComplete} is {@code true}.
+   */
+  @Column(name = "freight_scu", precision = 10, scale = 3)
+  @Nullable
+  private BigDecimal freightScu;
+
+  /**
+   * Whether the P4K catalogue states the freight capacity complete, or {@code null} when it has not
+   * stated it.
+   */
+  @Column(name = "freight_complete")
+  @Nullable
+  private Boolean freightComplete;
+
   private boolean hidden = false;
 
   /** In-game RSI asset UUID. Shared with SC Wiki; the cross-source join key. */
@@ -642,6 +658,21 @@ public class ShipType extends AbstractEntity<UUID> implements P4kKeyedRow {
    */
   public boolean isP4kSeeded() {
     return sourceSystems == GameItemSourceSystem.P4K && !rsiPledgeCreated;
+  }
+
+  /**
+   * Returns the cargo capacity a trade route plans with (REQ-TRADE-018): the complete freight
+   * capacity, else the stored cargo total, which is an ore capacity on a type UEX marks as mining
+   * and not as cargo.
+   *
+   * @return the capacity in SCU, or {@code null} when it is unknown or an ore capacity
+   */
+  @Nullable
+  public BigDecimal tradeCapacityScu() {
+    if (Boolean.TRUE.equals(freightComplete) && freightScu != null) {
+      return freightScu;
+    }
+    return Boolean.TRUE.equals(isMining) && !Boolean.TRUE.equals(isCargo) ? null : scu;
   }
 
   /**

@@ -77,6 +77,8 @@ import org.jetbrains.annotations.Nullable;
  *   <dt>{@code cargoComplete}
  *   <dd>whether the catalogue states the cargo total complete ({@code cargo.scuComplete}), or
  *       {@code null} when it does not say
+ *   <dt>{@code freight}
+ *   <dd>the ship's freight capacity (REQ-P4K-031)
  *   <dt>{@code cargoContainerScu}
  *   <dd>the container sizes in SCU the ship's cargo grids take, ascending; empty for a ship without
  *       a grid that holds containers, absent when the catalogue cannot tell (REQ-P4K-104)
@@ -110,6 +112,7 @@ public record P4kShipDto(
     @NotNull P4kSourced<List<String>> requiredItemTags,
     @NotNull P4kSourced<Double> cargoScu,
     @Nullable Boolean cargoComplete,
+    @NotNull P4kShipFreight freight,
     @NotNull P4kSourced<List<Double>> cargoContainerScu,
     @Nullable P4kComponentValue<ShipPowerPools> powerPools,
     @Nullable P4kShipInsurance insurance,
