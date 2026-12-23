@@ -86,9 +86,11 @@ member swapped in, it follows that part's own default loadout (REQ-P4K-101), els
 
 **Acceptance**
 
-- [ ] A loadout without entries reads as the default loadout.
-- [ ] An entry with the factory part is stored and stays when a new Build changes the factory part.
-- [ ] An explicitly empty slot reads as empty, not as the default.
+- [x] A loadout without entries reads as the default loadout.
+- [x] An entry with the factory part is stored and stays when a new Build changes the factory part.
+- [x] An explicitly empty slot reads as empty, not as the default.
+
+**Tests:** `LoadoutViewServiceTest`
 
 #### REQ-LOADOUT-004 — A slot is named by its path
 
@@ -104,7 +106,9 @@ them.
 **Acceptance**
 
 - [x] Paths that differ only in case name the same slot.
-- [ ] An entry on a path that two ports share is refused, and both show their factory part.
+- [x] An entry on a path that two ports share is refused, and both show their factory part.
+
+**Tests:** `LoadoutEquipmentServiceTest`, `LoadoutViewServiceTest`
 
 #### REQ-LOADOUT-005 — Saving is judged by the fit rule, for new and changed entries only
 
@@ -120,11 +124,11 @@ them.
 
 **Acceptance**
 
-- [ ] An entry the rule refuses is not saved; an unverified one is saved and marked.
+- [x] An entry the rule refuses is not saved; an unverified one is saved and marked.
 - [x] A loadout with a stale entry takes a change to another slot.
 - [x] A part below a swapped part is judged by the swapped part's ports.
 
-**Tests:** `LoadoutEquipmentServiceTest`, `LoadoutRequestValidationTest`
+**Tests:** `LoadoutEquipmentServiceTest`, `LoadoutViewServiceTest`, `LoadoutRequestValidationTest`
 
 #### REQ-LOADOUT-006 — Swapping a part carries over what still fits below it
 
@@ -302,10 +306,12 @@ the current Build, not stored.
 
 **Acceptance**
 
-- [ ] After a Build that removes a slot, its entry is listed without a slot and counts nowhere; after
+- [x] After a Build that removes a slot, its entry is listed without a slot and counts nowhere; after
   a Build that brings the slot back, it counts.
-- [ ] An item that stopped fitting is flagged, and reads give the factory part with the place named.
-- [ ] A new Build writes no loadout.
+- [x] An item that stopped fitting is flagged, and reads give the factory part with the place named.
+- [x] A new Build writes no loadout.
+
+**Tests:** `LoadoutViewServiceTest`
 
 #### REQ-LOADOUT-017 — Qualities of a moved recipe wait until the next save
 
@@ -421,12 +427,17 @@ stale. `patchchange` reaches it through `loadout.api.LoadoutPatchReset`.
 Every surface reads a loadout **resolved**: each slot with the part that counts, where it comes from
 (entry, default loadout, or a factory part standing in for a stale entry) and its verdict. The
 resolution exists once, in the `loadout` module, and works on the stored port trees without a query
-per slot.
+per slot. The owner reads it from `GET /api/v1/loadouts/{id}/resolved`: the slots of REQ-LOADOUT-029 in
+game order, each with the path of the next listed slot above it. A slot whose factory part the
+catalogue does not know says so instead of reading as empty. A dormant loadout
+reads without slots, with every entry listed as one without a slot.
 
 **Acceptance**
 
 - [ ] The editor's read, the calculator and the trade-route read agree on the part of every slot.
-- [ ] The number of queries does not grow with the number of slots.
+- [x] The number of queries does not grow with the number of slots.
+
+**Tests:** `LoadoutViewServiceTest`
 
 ### The module
 
@@ -565,7 +576,7 @@ A slot is listed when one of its port types is equipment:
 
 **Acceptance**
 
-- [ ] A display port and a battery port are not listed and take no entry.
+- [x] A display port and a battery port are not listed and take no entry.
 - [x] An import with a type on neither list reports it by name.
 
 #### REQ-LOADOUT-030 — A slot's name is derived, in German and English

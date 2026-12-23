@@ -96,6 +96,7 @@ class LoadoutAccessMvcTest {
             "label",
             id -> json(put(LOADOUTS + "/label", id), "{\"name\":\"Other\",\"labelVersion\":0}")),
         request("read equipment", id -> get(LOADOUTS + "/equipment", id)),
+        request("resolved", id -> get(LOADOUTS + "/resolved", id)),
         request(
             "save equipment",
             id ->

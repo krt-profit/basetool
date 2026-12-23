@@ -1,0 +1,134 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.loadout.internal;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPort;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/** Lists a resolved loadout's slots as members read them. */
+@RequiredArgsConstructor
+final class LoadoutViewMapper {
+
+  /** The snapshot the loadout was resolved against. */
+  private final LoadoutCatalogue catalogue;
+
+  /**
+   * Lists the slots a member sees. A port that is no equipment is left out; a slot below it hangs
+   * below the next listed slot.
+   *
+   * @param resolved the resolved loadout
+   * @return the slots in game order, each before the ones below it
+   */
+  @NotNull
+  List<ResolvedSlotDto> slots(@NotNull ResolvedLoadout resolved) {
+    List<ResolvedSlotDto> listed = new ArrayList<>();
+    collect(resolved.slots(), null, listed);
+    return listed;
+  }
+
+  /**
+   * Maps entries that have no slot.
+   *
+   * @param entries the entries
+   * @return the DTOs in the same order
+   */
+  @NotNull
+  List<UnplacedEntryDto> unplaced(@NotNull List<SlotEntry> entries) {
+    return entries.stream()
+        .map(entry ->
+            new UnplacedEntryDto(entry.slot(), LoadoutPartDto.ofNullable(item(entry.itemId()))))
+        .toList();
+  }
+
+  /**
+   * Maps the paint.
+   *
+   * @param paint the paint, or {@code null}
+   * @return the DTO, or {@code null} for the factory paint
+   */
+  static @Nullable LoadoutPaintDto paint(@Nullable ResolvedPaint paint) {
+    return paint == null
+        ? null
+        : new LoadoutPaintDto(LoadoutPartDto.of(paint.item()), paint.stale());
+  }
+
+  /**
+   * Collects the listed slots among siblings and below them.
+   *
+   * @param siblings the siblings
+   * @param parentPath the path of the next listed slot above, or {@code null}
+   * @param listed takes the slots
+   */
+  private void collect(
+      @NotNull List<ResolvedSlot> siblings,
+      @Nullable String parentPath,
+      @NotNull List<ResolvedSlotDto> listed) {
+    for (ResolvedSlot slot : siblings) {
+      if (slot.kind() != null && slot.listed()) {
+        LoadoutPort port = slot.port();
+        listed.add(
+            new ResolvedSlotDto(
+                slot.path(),
+                parentPath,
+                slot.kind(),
+                port.displayName(),
+                port.displayNameDe(),
+                port.minSize(),
+                port.maxSize(),
+                port.fixed(),
+                port.pathShared(),
+                slot.origin(),
+                LoadoutPartDto.ofNullable(slot.item()),
+                slot.unknownPart(),
+                entry(slot.entry())));
+        collect(slot.slots(), slot.path(), listed);
+      } else {
+        collect(slot.slots(), parentPath, listed);
+      }
+    }
+  }
+
+  /**
+   * Maps the member's entry on a slot.
+   *
+   * @param judged the entry, or {@code null}
+   * @return the DTO, or {@code null} without an entry
+   */
+  private @Nullable ResolvedEntryDto entry(@Nullable JudgedEntry judged) {
+    return judged == null ? null : ResolvedEntryDto.of(judged, item(judged.entry().itemId()));
+  }
+
+  /**
+   * Reads an item from the snapshot.
+   *
+   * @param itemId the item, or {@code null}
+   * @return its facts, or {@code null} without an item
+   */
+  private @Nullable LoadoutItem item(@Nullable UUID itemId) {
+    return itemId == null ? null : catalogue.item(itemId);
+  }
+}

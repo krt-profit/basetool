@@ -30,6 +30,8 @@ import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutEquipmentRe
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutEquipmentService;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutLabelRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutService;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutViewDto;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutViewService;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.ShipLoadoutsDto;
 import de.greluc.krt.profit.basetool.backend.platform.api.CurrentUserId;
 import io.swagger.v3.oas.annotations.Operation;
@@ -67,6 +69,7 @@ public class LoadoutController {
   private final LoadoutService service;
   private final ActiveLoadoutService activeLoadouts;
   private final LoadoutEquipmentService equipment;
+  private final LoadoutViewService views;
 
   /**
    * Lists the loadouts of one of the caller's ships.
@@ -214,6 +217,29 @@ public class LoadoutController {
   public LoadoutEquipmentDto readLoadoutEquipment(
       @PathVariable UUID loadoutId, @CurrentUserId UUID userId) {
     return equipment.view(userId, loadoutId);
+  }
+
+  /**
+   * Reads one of the caller's loadouts against the current Build.
+   *
+   * @param loadoutId the loadout
+   * @param userId the caller, from the token
+   * @return every slot with the part that counts and where it comes from
+   */
+  @GetMapping("/{loadoutId}/resolved")
+  @Operation(
+      summary = "Read one of the caller's loadouts slot by slot against the current Build.",
+      description =
+          "Each slot with the part that counts, where it comes from and, for an entry that no"
+              + " longer holds, the factory part standing in. Entries whose slot is gone are"
+              + " listed apart. Nothing is written.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "The resolved loadout."),
+    @ApiResponse(responseCode = "404", description = "The caller has no such loadout.")
+  })
+  public LoadoutViewDto readResolvedLoadout(
+      @PathVariable UUID loadoutId, @CurrentUserId UUID userId) {
+    return views.view(userId, loadoutId);
   }
 
   /**

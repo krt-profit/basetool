@@ -37,7 +37,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
  *
  * <p>The nose turret holds {@link #turret} with {@link #gun} below it; {@link #otherTurret} brings
  * the ports {@code left} and {@code right} instead of {@code gun}. {@code Wing} and {@code wing}
- * share a path, {@code cooler} is fixed, {@code tail} is hidden, {@code seat} is no equipment.
+ * share a path, {@code cooler} is fixed, {@code tail} is hidden, {@code seat}, {@code display} and
+ * {@code battery} are no equipment.
  */
 final class EquipmentFixtures {
 
@@ -92,6 +93,8 @@ final class EquipmentFixtures {
     shipPort(null, "wing", "WeaponGun", 2, null);
     shipPort(null, "Wing", "WeaponGun", 2, gun);
     shipPort(null, "seat", "Seat", 1, null);
+    shipPort(null, "display", "Display", 1, null);
+    shipPort(null, "battery", "Battery", 1, null);
     shipPort(null, "paint", "Paints", 1, null);
     itemPort(turret, "gun", 2);
     itemPort(otherTurret, "left", 2);

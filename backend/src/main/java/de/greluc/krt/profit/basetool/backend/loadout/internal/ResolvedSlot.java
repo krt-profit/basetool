@@ -70,4 +70,13 @@ record ResolvedSlot(
   ResolvedSlot {
     slots = List.copyOf(slots);
   }
+
+  /**
+   * Tells whether the port holds a factory part the catalogue does not know.
+   *
+   * @return {@code true} when a part is mounted that has no catalogue item
+   */
+  boolean unknownPart() {
+    return origin != PartOrigin.ENTRY && port.itemGuid() != null && item == null;
+  }
 }

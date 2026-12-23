@@ -209,7 +209,18 @@ class LoadoutEquipmentServiceTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"wing", "WING", "tail", "seat", "paint", "nowhere", "nose/nowhere"})
+  @ValueSource(
+      strings = {
+        "wing",
+        "WING",
+        "tail",
+        "seat",
+        "display",
+        "battery",
+        "paint",
+        "nowhere",
+        "nose/nowhere"
+      })
   void aPathThatIsNoSlotAMemberCanSet_isRefused(String slot) {
     refused(
         LoadoutProblemCode.LOADOUT_SLOT_NOT_SETTABLE,

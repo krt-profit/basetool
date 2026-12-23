@@ -34,6 +34,8 @@ import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutEquipmentRe
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutEquipmentService;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutLabelRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutService;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutViewDto;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutViewService;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.ShipLoadoutsDto;
 import java.time.Instant;
 import java.util.List;
@@ -59,12 +61,13 @@ class LoadoutControllerTest {
   @Mock private LoadoutService service;
   @Mock private ActiveLoadoutService activeLoadouts;
   @Mock private LoadoutEquipmentService equipment;
+  @Mock private LoadoutViewService views;
 
   private LoadoutController controller;
 
   @BeforeEach
   void setUp() {
-    controller = new LoadoutController(service, activeLoadouts, equipment);
+    controller = new LoadoutController(service, activeLoadouts, equipment, views);
   }
 
   @Test
@@ -95,6 +98,15 @@ class LoadoutControllerTest {
 
     assertThat(controller.readLoadoutEquipment(LOADOUT, CALLER)).isSameAs(stored);
     assertThat(controller.changeLoadoutEquipment(LOADOUT, request, CALLER)).isSameAs(stored);
+  }
+
+  @Test
+  void theResolvedLoadout_isReadForTheCaller() {
+    LoadoutViewDto view =
+        new LoadoutViewDto(LOADOUT, SHIP, SHIP, 0L, null, false, null, List.of(), List.of());
+    when(views.view(CALLER, LOADOUT)).thenReturn(view);
+
+    assertThat(controller.readResolvedLoadout(LOADOUT, CALLER)).isSameAs(view);
   }
 
   @Test

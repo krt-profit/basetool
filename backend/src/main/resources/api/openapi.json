@@ -35141,6 +35141,131 @@
         "x-domain" : "loadout"
       }
     },
+    "/api/v1/loadouts/{loadoutId}/resolved" : {
+      "get" : {
+        "description" : "Each slot with the part that counts, where it comes from and, for an entry that no longer holds, the factory part standing in. Entries whose slot is gone are listed apart. Nothing is written.",
+        "operationId" : "readResolvedLoadout",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "loadoutId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LoadoutViewDto"
+                }
+              }
+            },
+            "description" : "The resolved loadout.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Read one of the caller's loadouts slot by slot against the current Build.",
+        "tags" : [ "loadout" ],
+        "x-domain" : "loadout"
+      }
+    },
     "/api/v1/locations" : {
       "get" : {
         "operationId" : "getAllLocations",
@@ -107091,6 +107216,84 @@
         },
         "required" : [ "labelVersion", "name" ]
       },
+      "LoadoutPaintDto" : {
+        "type" : "object",
+        "properties" : {
+          "part" : {
+            "$ref" : "#/components/schemas/LoadoutPartDto"
+          },
+          "stale" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "LoadoutPartDto" : {
+        "type" : "object",
+        "properties" : {
+          "itemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "nameDe" : {
+            "type" : "string"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "subType" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        }
+      },
+      "LoadoutViewDto" : {
+        "type" : "object",
+        "properties" : {
+          "buildVersion" : {
+            "type" : "string"
+          },
+          "dormant" : {
+            "type" : "boolean"
+          },
+          "equipmentVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "loadoutId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "paint" : {
+            "$ref" : "#/components/schemas/LoadoutPaintDto"
+          },
+          "shipId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "shipTypeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "slots" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ResolvedSlotDto"
+            }
+          },
+          "withoutSlot" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UnplacedEntryDto"
+            }
+          }
+        }
+      },
       "LoanerAffectedOverrideDto" : {
         "type" : "object",
         "properties" : {
@@ -117672,6 +117875,79 @@
           }
         }
       },
+      "ResolvedEntryDto" : {
+        "type" : "object",
+        "properties" : {
+          "part" : {
+            "$ref" : "#/components/schemas/LoadoutPartDto"
+          },
+          "reasons" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "FIXED_PORT", "HIDDEN_PORT", "PATH_SHARED", "TYPE_MISMATCH", "TYPE_UNKNOWN", "SIZE_OUT_OF_RANGE", "SIZE_UNKNOWN", "MISSING_REQUIRED_TAG", "LACKS_VEHICLE_TAG", "ITEM_TAGS_UNKNOWN", "VEHICLE_TAGS_UNKNOWN", "PORT_LACKS_TAG", "PORT_TAGS_INCOMPLETE" ]
+            }
+          },
+          "retired" : {
+            "type" : "boolean"
+          },
+          "stale" : {
+            "type" : "boolean"
+          },
+          "verdict" : {
+            "type" : "string",
+            "enum" : [ "FITS", "UNVERIFIED", "DOES_NOT_FIT" ]
+          }
+        }
+      },
+      "ResolvedSlotDto" : {
+        "type" : "object",
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          },
+          "displayNameDe" : {
+            "type" : "string"
+          },
+          "entry" : {
+            "$ref" : "#/components/schemas/ResolvedEntryDto"
+          },
+          "fixed" : {
+            "type" : "boolean"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "WEAPON_GUN", "TURRET", "TURRET_BASE", "UTILITY_TURRET", "TRACTOR_BEAM", "WEAPON_MINING", "MINING_MODIFIER", "SALVAGE_HEAD", "SALVAGE_MODIFIER", "EMP", "QUANTUM_INTERDICTION_GENERATOR", "MISSILE_LAUNCHER", "GROUND_VEHICLE_MISSILE_LAUNCHER", "BOMB_LAUNCHER", "MISSILE", "BOMB", "SHIELD", "POWER_PLANT", "COOLER", "QUANTUM_DRIVE", "JUMP_DRIVE", "FLIGHT_CONTROLLER", "RADAR", "LIFE_SUPPORT_GENERATOR", "MODULE" ]
+          },
+          "maxSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "minSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "origin" : {
+            "type" : "string",
+            "enum" : [ "ENTRY", "DEFAULT", "STAND_IN" ]
+          },
+          "parentPath" : {
+            "type" : "string"
+          },
+          "part" : {
+            "$ref" : "#/components/schemas/LoadoutPartDto"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "pathShared" : {
+            "type" : "boolean"
+          },
+          "unknownPart" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ResumePurchasingRequest" : {
         "type" : "object",
         "properties" : {
@@ -120095,6 +120371,17 @@
           "reason" : {
             "type" : "string",
             "enum" : [ "TRUST_CONCERN", "BUDGET", "INCIDENT", "OTHER" ]
+          }
+        }
+      },
+      "UnplacedEntryDto" : {
+        "type" : "object",
+        "properties" : {
+          "part" : {
+            "$ref" : "#/components/schemas/LoadoutPartDto"
+          },
+          "slot" : {
+            "type" : "string"
           }
         }
       },

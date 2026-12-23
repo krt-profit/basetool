@@ -66,7 +66,7 @@ final class LoadoutResolver {
    * @param shipTypeId the ship's type
    * @param equipment what the member set
    * @param catalogue a snapshot that holds the ship type and every item the equipment names
-   * @return every port with the part that counts, and the entries without a slot
+   * @return every port with the part that counts, the entries without a slot and the paint
    */
   static @NotNull ResolvedLoadout resolve(
       @NotNull UUID shipTypeId,
@@ -74,7 +74,30 @@ final class LoadoutResolver {
       @NotNull LoadoutCatalogue catalogue) {
     LoadoutResolver resolver = new LoadoutResolver(shipTypeId, catalogue, equipment.entries());
     List<ResolvedSlot> slots = resolver.level(catalogue.shipPorts(shipTypeId), null, true);
-    return new ResolvedLoadout(slots, List.copyOf(resolver.open.values()));
+    return new ResolvedLoadout(
+        slots, List.copyOf(resolver.open.values()), resolver.paint(equipment.paintItemId()));
+  }
+
+  /**
+   * Resolves the paint.
+   *
+   * @param paintItemId the paint the loadout names, or {@code null}
+   * @return the paint, or {@code null} for the factory one
+   */
+  private @Nullable ResolvedPaint paint(@Nullable UUID paintItemId) {
+    return paintItemId == null
+        ? null
+        : new ResolvedPaint(named(paintItemId), catalogue.paints(shipTypeId).contains(paintItemId));
+  }
+
+  /**
+   * Returns the facts of an item the loadout names.
+   *
+   * @param itemId the item
+   * @return its facts
+   */
+  private @NotNull LoadoutItem named(@NotNull UUID itemId) {
+    return Objects.requireNonNull(catalogue.item(itemId), "the snapshot holds every named item");
   }
 
   /**
@@ -157,8 +180,7 @@ final class LoadoutResolver {
           false,
           port.fixed() ? LoadoutFit.of(Set.of(LoadoutFitReason.FIXED_PORT)) : LoadoutFit.FITS);
     }
-    LoadoutItem item =
-        Objects.requireNonNull(catalogue.item(itemId), "the snapshot holds every named item");
+    LoadoutItem item = named(itemId);
     return new JudgedEntry(
         entry,
         !item.selectable() && !itemId.equals(port.itemId()),

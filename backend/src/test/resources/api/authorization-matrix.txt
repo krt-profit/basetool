@@ -359,6 +359,7 @@ POST /api/v1/loadouts/{loadoutId}/copies | LoadoutController#copyLoadout | pre=i
 GET /api/v1/loadouts/{loadoutId}/equipment | LoadoutController#readLoadoutEquipment | pre=isAuthenticated() | url=anyRequest -> authenticated
 PUT /api/v1/loadouts/{loadoutId}/equipment | LoadoutController#changeLoadoutEquipment | pre=isAuthenticated() | url=anyRequest -> authenticated
 PUT /api/v1/loadouts/{loadoutId}/label | LoadoutController#changeLoadoutLabel | pre=isAuthenticated() | url=anyRequest -> authenticated
+GET /api/v1/loadouts/{loadoutId}/resolved | LoadoutController#readResolvedLoadout | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/locations | LocationController#getAllLocations | pre=isAuthenticated() | url=anyRequest -> authenticated
 POST /api/v1/locations | LocationController#createLocation | pre=hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/locations/home-locations | LocationController#getHomeLocations | pre=isAuthenticated() | url=anyRequest -> authenticated

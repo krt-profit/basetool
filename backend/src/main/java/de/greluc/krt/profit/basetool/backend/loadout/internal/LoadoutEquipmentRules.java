@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogueReader;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.RetiredGameItemException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
@@ -64,16 +63,14 @@ class LoadoutEquipmentRules {
       @NotNull LoadoutEquipment wanted,
       @NotNull LoadoutEquipmentChange change) {
     LoadoutCatalogue catalogue = catalogueReader.read(Set.of(shipTypeId), wanted.itemIds());
-    for (UUID itemId : wanted.itemIds()) {
-      item(catalogue, itemId);
+    if (wanted.itemIds().stream().anyMatch(itemId -> catalogue.item(itemId) == null)) {
+      throw new NotFoundException("Game item not found");
     }
-    if (change.paintChanged() && change.paintItemId() != null) {
-      requirePaint(catalogue, shipTypeId, change.paintItemId());
+    ResolvedLoadout resolved = LoadoutResolver.resolve(shipTypeId, wanted, catalogue);
+    if (change.paintChanged() && resolved.paint() != null) {
+      requirePaint(resolved.paint());
     }
-    List<PlacedEntry> placed =
-        placed(
-            change.written(),
-            LoadoutResolver.resolve(shipTypeId, wanted, catalogue).placedEntries());
+    List<PlacedEntry> placed = placed(change.written(), resolved.placedEntries());
     requireFits(placed);
     return change.writing(placed.stream().map(PlacedEntry::spelled).toList());
   }
@@ -133,36 +130,16 @@ class LoadoutEquipmentRules {
   /**
    * Refuses a paint that is no selectable paint of the ship type.
    *
-   * @param catalogue the snapshot
-   * @param shipTypeId the ship's type
-   * @param paintItemId the paint
+   * @param paint the paint
    * @throws RetiredGameItemException when the paint is retired
    * @throws LoadoutRefusedException when it belongs to no or another ship type
    */
-  private static void requirePaint(
-      @NotNull LoadoutCatalogue catalogue, @NotNull UUID shipTypeId, @NotNull UUID paintItemId) {
-    if (!catalogue.paints(shipTypeId).contains(paintItemId)) {
+  private static void requirePaint(@NotNull ResolvedPaint paint) {
+    if (!paint.ofShipType()) {
       throw new LoadoutRefusedException(LoadoutProblemCode.LOADOUT_PAINT_NOT_OF_SHIP_TYPE);
     }
-    if (!item(catalogue, paintItemId).selectable()) {
-      throw new RetiredGameItemException(paintItemId);
+    if (paint.stale()) {
+      throw new RetiredGameItemException(paint.item().id());
     }
-  }
-
-  /**
-   * Returns an item a save names.
-   *
-   * @param catalogue the snapshot
-   * @param itemId the item
-   * @return its facts
-   * @throws NotFoundException when the catalogue does not hold it
-   */
-  private static @NotNull LoadoutItem item(
-      @NotNull LoadoutCatalogue catalogue, @NotNull UUID itemId) {
-    LoadoutItem item = catalogue.item(itemId);
-    if (item == null) {
-      throw new NotFoundException("Game item not found");
-    }
-    return item;
   }
 }

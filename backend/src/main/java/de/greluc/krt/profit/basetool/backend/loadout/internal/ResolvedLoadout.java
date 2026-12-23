@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
@@ -30,16 +31,19 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param slots the ship's top-level ports in game order
  * @param withoutSlot the entries whose slot the ship no longer has, by path
+ * @param paint the paint the loadout names, or {@code null} for the factory one
  */
 record ResolvedLoadout(
     @NotNull @Unmodifiable List<ResolvedSlot> slots,
-    @NotNull @Unmodifiable List<SlotEntry> withoutSlot) {
+    @NotNull @Unmodifiable List<SlotEntry> withoutSlot,
+    @Nullable ResolvedPaint paint) {
 
   /**
    * Copies the lists.
    *
    * @param slots the ship's top-level ports
    * @param withoutSlot the entries without a slot
+   * @param paint the paint
    */
   ResolvedLoadout {
     slots = List.copyOf(slots);
