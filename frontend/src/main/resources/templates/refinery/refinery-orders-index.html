@@ -25,6 +25,7 @@
                             {value: 'COMPLETED', labelKey: 'refineryorder.view.completed', count: refineryCounts?.completed()},
                             {value: 'ALL', labelKey: 'filter.all', count: refineryCounts?.all()}} })}"></th:block>
             <th:block th:replace="~{kernel/fragments/components :: toolbarSearch('refinery-search', 'q', ${searchQuery}, 'refineryorder.search.placeholder')}"></th:block>
+            <th:block th:replace="~{kernel/fragments/components :: locationFilter('refinery-location-filter', ${locationFilter})}"></th:block>
             <label class="krt-switch" for="refinery-only-mine">
                 <input type="checkbox" role="switch" id="refinery-only-mine" name="onlyMine" value="true" th:checked="${onlyMine}">
                 <span th:text="#{refineryorder.index.filter.onlyMine}">Meine Auftr&auml;ge</span>
@@ -38,6 +39,7 @@
         <th:block th:fragment="refineryOrdersResults">
         <span hidden data-refinery-counts
               th:attr="data-running=${refineryCounts?.running()},data-ready=${refineryCounts?.ready()},data-completed=${refineryCounts?.completed()},data-all=${refineryCounts?.all()}"></span>
+        <th:block th:replace="~{kernel/fragments/components :: locationFilterOffer(${locationFilter})}"></th:block>
 
         <div class="table-responsive" th:if="${!#lists.isEmpty(orderRows)}">
             <table class="data-table data-table--stack refinery-table"

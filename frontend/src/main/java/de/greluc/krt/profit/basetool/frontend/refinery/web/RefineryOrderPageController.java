@@ -31,12 +31,16 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.ParallelPageLoader;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.LogisticianGate;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.HandoffKind;
+import de.greluc.krt.profit.basetool.frontend.kernel.model.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.CurrentUser;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.LocationFilterView;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.RelayParams;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionListDto;
 import de.greluc.krt.profit.basetool.frontend.orgunit.model.OrgUnitMembershipOptionDto;
 import de.greluc.krt.profit.basetool.frontend.refinery.client.RefineryBackendClient;
+import de.greluc.krt.profit.basetool.frontend.refinery.client.RefineryBackendClient.OrderQuery;
 import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryGoodDto;
 import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryGoodForm;
 import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryImportDraftDto;
@@ -154,11 +158,13 @@ public class RefineryOrderPageController {
    * {@code COMPLETED} and {@code ALL} list by start descending. The search is passed to the backend
    * as {@code q}. A {@code status} list without a {@code view} is honoured as an exact filter; the
    * default subsets map onto their segment. One scoped aggregate read supplies every segment total
-   * independently of the search.
+   * at the chosen place, independently of the search.
    *
    * @param view the segment: {@code RUNNING}, {@code READY}, {@code COMPLETED} or {@code ALL}
    * @param status optional exact status filter, used only when {@code view} is absent
    * @param q optional search over material, refinery, method and owner names
+   * @param locationId optional storage place the orders are at (REQ-REFINERY-031); anything but a
+   *     UUID means every place
    * @param onlyMine whether to restrict to the caller's own orders
    * @param page zero-based page index, clamped to 0
    * @param size requested page size; only {@link #PAGE_SIZES} are honoured, else the default
@@ -176,6 +182,7 @@ public class RefineryOrderPageController {
       @RequestParam(required = false) String view,
       @RequestParam(required = false) List<String> status,
       @RequestParam(required = false) String q,
+      @RequestParam(required = false) String locationId,
       @RequestParam(required = false) Boolean onlyMine,
       @RequestParam(required = false) Integer page,
       @RequestParam(required = false) Integer size,
@@ -185,13 +192,14 @@ public class RefineryOrderPageController {
     final List<String> exactStatuses = view == null ? exactStatusFilter(status) : null;
     final String segment = resolveView(view, status);
     final String query = q == null || q.isBlank() ? null : q.strip();
+    final UUID place = RelayParams.uuidOrNull(locationId);
     final boolean mine = Boolean.TRUE.equals(onlyMine);
     final int effectivePage = page == null || page < 0 ? 0 : page;
     final int effectiveSize = size != null && PAGE_SIZES.contains(size) ? size : DEFAULT_PAGE_SIZE;
-    final ListQuery listQuery =
+    final OrderQuery listQuery =
         exactStatuses != null
-            ? new ListQuery(exactStatuses, false, query, SORT_BY_START)
-            : segmentQuery(segment, query);
+            ? new OrderQuery(exactStatuses, false, query, place, SORT_BY_START)
+            : segmentQuery(segment, query, place);
 
     CompletableFuture<PageResponse<RefineryOrderListDto>> listFuture =
         parallelPageLoader.loadAsync(
@@ -199,9 +207,18 @@ public class RefineryOrderPageController {
     CompletableFuture<RefineryOrderCountsDto> countsFuture =
         parallelPageLoader.loadAsync(() ->
             SectionFallback.load(
-                log, "refinery-order-counts", () -> refineryClient.orderCounts(mine), null));
+                log, "refinery-order-counts", () -> refineryClient.orderCounts(mine, place), null));
+    CompletableFuture<List<LocationReferenceDto>> placesFuture =
+        parallelPageLoader.loadAsync(() ->
+            SectionFallback.load(
+                log,
+                "refinery-order-locations",
+                () -> refineryClient.orderLocations(mine),
+                List.of()));
     SectionFallback.run(
-        log, "refinery-order-list", () -> CompletableFuture.allOf(listFuture, countsFuture).join());
+        log,
+        "refinery-order-list",
+        () -> CompletableFuture.allOf(listFuture, countsFuture, placesFuture).join());
     RefineryOrderCountsDto counts = countsFuture.join();
     model.addAttribute(
         "refineryCounts",
@@ -222,9 +239,11 @@ public class RefineryOrderPageController {
     model.addAttribute("ordersPage", shown);
     model.addAttribute("pageSizes", PAGE_SIZES);
     model.addAttribute(
-        "paginationBaseUrl", buildPaginationBaseUrl(segment, exactStatuses, mine, query));
+        "paginationBaseUrl", buildPaginationBaseUrl(segment, exactStatuses, mine, query, place));
     model.addAttribute("view", segment);
     model.addAttribute("searchQuery", query);
+    model.addAttribute(
+        LocationFilterView.MODEL_ATTRIBUTE, new LocationFilterView(place, placesFuture.join()));
     model.addAttribute("onlyMine", mine);
     if (fragment != null && "results".equalsIgnoreCase(fragment)) {
       return "refinery/refinery-orders-index :: refineryOrdersResults";
@@ -303,35 +322,26 @@ public class RefineryOrderPageController {
   }
 
   /**
-   * The backend list filter of one request (REQ-REFINERY-019).
-   *
-   * @param statuses the statuses to include
-   * @param ready whether only orders whose end has passed or is unknown are listed
-   * @param query the search text passed as {@code q}, or {@code null}
-   * @param sort the backend {@code sort} value
-   */
-  record ListQuery(
-      @NotNull List<String> statuses,
-      boolean ready,
-      @Nullable String query,
-      @NotNull String sort) {}
-
-  /**
    * The backend filter of a segment: {@code RUNNING} and {@code READY} take the open statuses by
    * end ascending, {@code READY} with the ready filter; {@code COMPLETED} and {@code ALL} take
    * their statuses by start descending.
    *
    * @param segment the resolved segment
    * @param query the search text, or {@code null}
+   * @param place the storage place, or {@code null} for every place
    * @return the filter
    */
   @NotNull
-  static ListQuery segmentQuery(@NotNull String segment, @Nullable String query) {
+  static OrderQuery segmentQuery(
+      @NotNull String segment, @Nullable String query, @Nullable UUID place) {
     return switch (segment) {
-      case VIEW_READY -> new ListQuery(RefineryProgress.ACTIVE_STATUSES, true, query, SORT_BY_END);
-      case VIEW_COMPLETED -> new ListQuery(List.of("COMPLETED"), false, query, SORT_BY_START);
-      case VIEW_ALL -> new ListQuery(RefineryProgress.ALL_STATUSES, false, query, SORT_BY_START);
-      default -> new ListQuery(RefineryProgress.ACTIVE_STATUSES, false, query, SORT_BY_END);
+      case VIEW_READY ->
+          new OrderQuery(RefineryProgress.ACTIVE_STATUSES, true, query, place, SORT_BY_END);
+      case VIEW_COMPLETED ->
+          new OrderQuery(List.of("COMPLETED"), false, query, place, SORT_BY_START);
+      case VIEW_ALL ->
+          new OrderQuery(RefineryProgress.ALL_STATUSES, false, query, place, SORT_BY_START);
+      default -> new OrderQuery(RefineryProgress.ACTIVE_STATUSES, false, query, place, SORT_BY_END);
     };
   }
 
@@ -346,19 +356,11 @@ public class RefineryOrderPageController {
    */
   @Nullable
   private PageResponse<RefineryOrderListDto> fetchOrderPage(
-      boolean mine, @NotNull ListQuery listQuery, int page, int size) {
+      boolean mine, @NotNull OrderQuery listQuery, int page, int size) {
     return SectionFallback.load(
         log,
         "refinery-order-page",
-        () ->
-            refineryClient.orderPage(
-                mine,
-                listQuery.statuses(),
-                listQuery.ready(),
-                listQuery.query(),
-                listQuery.sort(),
-                page,
-                size),
+        () -> refineryClient.orderPage(mine, listQuery, page, size),
         null);
   }
 
@@ -370,12 +372,13 @@ public class RefineryOrderPageController {
 
   /**
    * Builds the pagination base URL that keeps the segment (or exact status filter), the own-orders
-   * toggle and the search.
+   * toggle, the search and the place.
    *
    * @param segment the resolved segment
    * @param exactStatuses the exact status filter, or {@code null} when the segment applies
    * @param onlyMine the resolved own-orders toggle
    * @param query the search text, or {@code null}
+   * @param place the storage place, or {@code null} for every place
    * @return the encoded {@code /refinery-orders?...} URL
    */
   @NotNull
@@ -383,7 +386,8 @@ public class RefineryOrderPageController {
       @NotNull String segment,
       @Nullable List<String> exactStatuses,
       boolean onlyMine,
-      @Nullable String query) {
+      @Nullable String query,
+      @Nullable UUID place) {
     UriComponentsBuilder builder = UriComponentsBuilder.fromPath("/refinery-orders");
     if (exactStatuses != null) {
       exactStatuses.forEach(s -> builder.queryParam("status", s));
@@ -395,6 +399,9 @@ public class RefineryOrderPageController {
     }
     if (query != null) {
       builder.queryParam("q", query);
+    }
+    if (place != null) {
+      builder.queryParam("locationId", place);
     }
     return builder.encode().build().toUriString();
   }

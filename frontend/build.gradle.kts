@@ -1482,6 +1482,21 @@ val testLocationFilterJs =
     )
   }
 
+val testRefineryOrdersFilterJs =
+  registerNodeScriptTest(
+    "testRefineryOrdersFilterJs",
+    "Regression tests for the remembered filter of the refinery list: segment, own orders and place (REQ-REFINERY-031).",
+    "scripts/refinery-orders-filter.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/refinery/refinery-orders-index.js",
+      ),
+    )
+  }
+
 val testReputationUnitJs =
   registerNodeScriptTest(
     "testReputationUnitJs",
@@ -1790,6 +1805,7 @@ tasks.named("check").configure {
     testShipTypePickerJs,
     testListFilterJs,
     testLocationFilterJs,
+    testRefineryOrdersFilterJs,
     testReputationUnitJs,
     testLoanerMatrixJs,
     testLoanerPairsJs,

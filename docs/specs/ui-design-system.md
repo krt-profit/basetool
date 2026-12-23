@@ -1253,7 +1253,7 @@ bank request-queue/dashboard/org-layout modules and the grouping toggles): Mater
 scope, and per view min quality, min amount, sort and „Ohne gestohlene"; key
 `materialboerse_filters`), Mein Lager + Einheitslager (all multi-selects, min quality,
 „Gestohlen", the „Alle · Persönlich · Gemeinsam" segment stored as the two personal flags, per
-view), Raffinerie (the segment „Läuft · Abholbereit · Abgeschlossen · Alle" + only-mine, key
+view), Raffinerie (the segment „Läuft · Abholbereit · Abgeschlossen · Alle" + only-mine + the place, key
 `refinery_orders_filter`; a stored status list of the former checkboxes maps onto a segment),
 Profitberechnung (ship + systems), Missionen/Operationen (the period segment „Kommend · Vergangen ·
 Alle"; a stored `showPast` migrates), Aufträge scope „Meine · Zu bearbeiten · Alle" (`orders_scope_filter`,
@@ -1270,8 +1270,7 @@ member selection of the personal-inventory/blueprints admin pages.
 equipment filter, the layers with *Nur Orte mit Bestand*, the star field, and for measuring the ship
 with its drive and *Gemiedenes beachten*. Its **commodity or item filter is a named exception** and
 starts empty, because a forgotten one looks like an empty map; a stock source chosen from a celestial
-body is not remembered either. The location filter of the refinery list (REQ-REFINERY-031) is
-remembered like the page's other filters.
+body is not remembered either.
 
 **Acceptance**
 

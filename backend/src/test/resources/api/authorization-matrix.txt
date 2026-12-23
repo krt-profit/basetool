@@ -714,6 +714,7 @@ POST /api/v1/refinery-orders | RefineryOrderController#createMyRefineryOrder | p
 GET /api/v1/refinery-orders/all | RefineryOrderController#getAllRefineryOrders | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/refinery-orders/counts | RefineryOrderController#counts | pre=isAuthenticated() | url=anyRequest -> authenticated
 POST /api/v1/refinery-orders/import-extract | RefineryImportController#importExtract | pre=isAuthenticated() | url=anyRequest -> authenticated
+GET /api/v1/refinery-orders/locations | RefineryOrderController#listLocations | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/refinery-orders/my-orders | RefineryOrderController#getMyRefineryOrders | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/refinery-orders/settings | RefinerySettingsController#settings | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/refinery-orders/users/{userId} | RefineryOrderController#getUserRefineryOrders | pre=hasRole('LOGISTICIAN') and @refineryAccessPolicy.canViewUserRefineryOrders(#userId) | url=anyRequest -> authenticated

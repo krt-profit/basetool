@@ -51,8 +51,8 @@ goods. Its LIKE wildcards are matched literally.
 
 **Counters.** One authenticated `GET /api/v1/refinery-orders/counts?onlyMine=...` returns
 `running`, `ready`, `completed` and `all` from one aggregate database query. The owner and
-org-unit scope are identical to the selected list endpoint. Counters ignore the search and
-exact-status filter; running includes `OPEN` and `IN_PROGRESS`, ready is that same set with an
+org-unit scope are identical to the selected list endpoint. Counters follow the place
+(REQ-REFINERY-031) and ignore the search and exact-status filter; running includes `OPEN` and `IN_PROGRESS`, ready is that same set with an
 unknown or elapsed end, completed counts `COMPLETED`, and all includes every status. A failed
 aggregate leaves the counters unavailable instead of inventing zero totals.
 
@@ -70,7 +70,7 @@ and the repeatable `status`:
   an unknown end sort last ascending.
 
 Page and size links MUST preserve the active filter — the `view` (or the legacy exact `status`
-params), the `onlyMine` toggle and the search `q` — and the pagination controls live **inside** the
+params), the `onlyMine` toggle, the search `q` and the place `locationId` — and the pagination controls live **inside** the
 `refineryOrdersResults` AJAX-swap fragment so an in-place filter change re-renders them.
 
 **Acceptance**
@@ -540,18 +540,34 @@ after every in-place re-render (REQ-FE-001):
 
 ### REQ-REFINERY-031 — The refinery list filters by location
 
-> **Status:** Specified, not implemented.
-
 `/api/v1/refinery-orders/all`, `/my-orders` and `/counts` take an optional `locationId` that keeps the
 orders at that storage place, as AND with segment, search and owner. Unlike the search it narrows the
 counters too. It has a control on the page, stays in page and size links, is remembered (REQ-UI-017)
 and mirrored to the address, so the starmap links to it (REQ-MAP-034). It never widens the endpoint's
 scope.
 
+- **Offer.** The control offers the storage places of the orders the list can show, whatever their
+  segment, from `GET /api/v1/refinery-orders/locations?onlyMine=…` (any authenticated caller, the
+  owner and org-unit scope of `/counts`). Every swap of the list brings the current offer along; a
+  chosen place no order is at any more stays chosen as „Gewählter Ort".
+- **Remembered.** The place is part of `refinery_orders_filter`. An address that names a segment, a
+  status, the own-orders switch or a place is shown as it is.
+- The control and its offer are shared with the hangar (REQ-HANGAR-045) and the personal inventory
+  (REQ-INV-076).
+
 **Acceptance**
 
-- [ ] List and counters agree for a filtered place, in every segment.
-- [ ] A link with a `locationId` beats the remembered choice.
+- [x] List and counters agree for a filtered place, in every segment.
+  *`RefineryOrderRepositoryListFilterTest`, `RefineryLocationFilterMvcTest`.*
+- [x] A link with a `locationId` beats the remembered choice. *`refinery-orders-filter.test.mjs`.*
+
+**Enforced by:** `RefineryOrderRepositoryListFilterTest`, `RefineryOrderQueryServiceTest`,
+`RefineryOrderControllerTest`, `RefineryBackendClientTest`, `RefineryLocationFilterMvcTest`,
+`RefineryOrderListViewResolutionTest`, `refinery-orders-filter.test.mjs` · **Code:**
+`RefineryOrderFilter`, `RefineryOrderRepository#countSegments`,
+`RefineryOrderRepository#findListLocations`, `RefineryOrderController#listLocations`,
+`RefineryOrderPageController#viewOrders`, `LocationFilterView`,
+`refinery/refinery-orders-index.js`, `kernel/krt-location-filter.js`
 
 **Issues:** [#4349](https://github.com/krt-profit/basetool/issues/4349)
 

@@ -55,6 +55,7 @@ import de.greluc.krt.profit.basetool.backend.platform.api.OrgUnitContextualAutho
 import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryOrderListDto;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryAccessPolicy;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrder;
+import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderFilter;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderQueryService;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderRepository;
 import de.greluc.krt.profit.basetool.backend.refinery.web.RefineryOrderController;
@@ -362,7 +363,8 @@ class GrantCascadeAggregateAccessIntegrationTest {
 
   private List<UUID> refineryListIds() {
     return refineryOrderQueryService
-        .getAllRefineryOrders(null, false, null, PageRequest.of(0, 1000))
+        .getAllRefineryOrders(
+            new RefineryOrderFilter(null, false, null, null), PageRequest.of(0, 1000))
         .stream()
         .map(RefineryOrder::getId)
         .toList();

@@ -626,7 +626,7 @@ Inventory, blueprint, mission and Bank permissions.
 
 | Function (gate) | Member | Log. | MM | Officer | Admin |
 |:---|:---:|:---:|:--:|:---:|:---:|
-| Read/create own refinery orders, incl. screenshot import (`POST /import-extract`) (`isAuthenticated()` [+ `canSeeRefineryOrder`]) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read/create own refinery orders, incl. the list's counters and places (`GET /counts`, `/locations`) and screenshot import (`POST /import-extract`) (`isAuthenticated()` [+ `canSeeRefineryOrder`]) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Edit/delete/store refinery order (`isAuthenticated()` + `canEditRefineryOrder`: Owner **or** Logistician) | ✅¹ | ✅ | ✅¹ | ✅ | ✅ |
 | Store refinery output onto **another member** (per-item `userId`, Logistician only) | ❌² | ✅ | ❌² | ✅ | ✅ |
 | Create/manage refinery orders **for others** (`/users/{id}`, `hasRole('LOGISTICIAN')` + `canViewUserRefineryOrders` / `canManageUserRefineryOrders` / `canEditRefineryOrder`, REQ-ROLE-002) | ❌ | ✅³ | ❌ | ✅³ | ✅ |

@@ -20,6 +20,7 @@
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { krtFilterChips } from '/js/kernel/krt-filter-chips.js';
+import { bindLocationFilter } from '/js/kernel/krt-location-filter.js';
 
 function initRefineryOrdersIndex() {
     const FILTER_PREF_KEY = 'refinery_orders_filter';
@@ -201,6 +202,7 @@ function initRefineryOrdersIndex() {
     });
 
     if (!form) return;
+    bindLocationFilter(form, results);
 
     /**
      * The view radios of the segment.
@@ -248,6 +250,17 @@ function initRefineryOrdersIndex() {
     }
 
     /**
+     * The location filter's control.
+     *
+     * @returns {HTMLSelectElement | null} the select, if rendered
+     */
+    function locationSelect() {
+        return /** @type {HTMLSelectElement | null} */ (
+            form ? form.querySelector('select[name="locationId"]') : null
+        );
+    }
+
+    /**
      * Reads the stored filter.
      *
      * @returns {any} the parsed preference, or null when absent or unreadable
@@ -261,13 +274,18 @@ function initRefineryOrdersIndex() {
         }
     }
 
-    /** Stores the segment and the own-orders switch (REQ-UI-017). */
+    /** Stores the segment, the own-orders switch and the place (REQ-UI-017). */
     function persist() {
         const mine = onlyMineBox();
+        const place = locationSelect();
         try {
             localStorage.setItem(
                 FILTER_PREF_KEY,
-                JSON.stringify({ view: currentView(), onlyMine: !!(mine && mine.checked) }),
+                JSON.stringify({
+                    view: currentView(),
+                    onlyMine: !!(mine && mine.checked),
+                    locationId: place ? place.value : '',
+                }),
             );
         } catch (_e) {}
     }
@@ -298,7 +316,7 @@ function initRefineryOrdersIndex() {
 
     /** Applies the stored filter unless the URL names one, and reloads when it differs. */
     function restore() {
-        if (/[?&](view|status|onlyMine)=/.test(window.location.search)) {
+        if (/[?&](view|status|onlyMine|locationId)=/.test(window.location.search)) {
             persist();
             return;
         }
@@ -319,7 +337,17 @@ function initRefineryOrdersIndex() {
             mine.checked = saved.onlyMine;
             differs = true;
         }
-        if (view && (differs || typeof saved.view !== 'string')) persist();
+        const place = locationSelect();
+        if (
+            place &&
+            saved &&
+            saved.locationId &&
+            Array.from(place.options).some((option) => option.value === saved.locationId)
+        ) {
+            place.value = saved.locationId;
+            differs = true;
+        }
+        if (view && typeof saved.view !== 'string') persist();
         if (differs) {
             krtFilterChips.refresh(form || undefined);
             load(true);

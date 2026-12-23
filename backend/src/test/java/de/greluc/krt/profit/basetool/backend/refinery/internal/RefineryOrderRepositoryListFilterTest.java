@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
@@ -35,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.LikePatterns;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
+import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryOrderCountsDto;
 import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryOrderStatus;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
@@ -120,6 +122,7 @@ class RefineryOrderRepositoryListFilterTest {
               OPEN_STATUSES,
               RefineryOrderStatus.COMPLETED,
               NOW,
+              null,
               false,
               staffel.getId(),
               Set.of(staffel.getId()));
@@ -131,6 +134,90 @@ class RefineryOrderRepositoryListFilterTest {
     assertThat(scoped(OPEN_STATUSES, false, null, FIRST_PAGE).getTotalElements()).isEqualTo(2);
     assertThat(scoped(OPEN_STATUSES, true, null, FIRST_PAGE).getTotalElements()).isEqualTo(1);
     assertThat(running.getId()).isNotNull();
+  }
+
+  /**
+   * The list and the counters agree on the orders at one place in every segment, for the own orders
+   * and for the unit's; the other filters and the scope still apply (REQ-REFINERY-031).
+   */
+  @Test
+  void aPlaceNarrowsTheListAndItsCountersInEverySegment() {
+    Location hub = createLocation("Hub-" + token);
+    createOrder(plainOwner, hub, null, staffel);
+    createOrder(plainOwner, hub, null, staffel).setStartedAt(NOW.minusSeconds(7200));
+    createOrder(plainOwner, hub, null, staffel).setStatus(RefineryOrderStatus.COMPLETED);
+    createOrder(plainOwner, hub, null, staffel).setStatus(RefineryOrderStatus.CANCELED);
+    createOrder(plainOwner, plainLocation, null, staffel);
+    createOrder(createUser("foreign-" + token, null), hub, null, createSquadron());
+    flushAndClear();
+
+    Set<RefineryOrderStatus> completed = Set.of(RefineryOrderStatus.COMPLETED);
+    for (boolean mine : List.of(true, false)) {
+      RefineryOrderCountsDto counts = countsAt(mine, hub.getId());
+      assertThat(counts.running()).isEqualTo(totalAt(mine, OPEN_STATUSES, false, hub)).isEqualTo(2);
+      assertThat(counts.ready()).isEqualTo(totalAt(mine, OPEN_STATUSES, true, hub)).isEqualTo(1);
+      assertThat(counts.completed()).isEqualTo(totalAt(mine, completed, false, hub)).isEqualTo(1);
+      assertThat(counts.all()).isEqualTo(totalAt(mine, EVERY_STATUS, false, hub)).isEqualTo(4);
+    }
+    assertThat(countsAt(false, UUID.randomUUID()).all()).isZero();
+  }
+
+  /** The offer names each place of the listed orders once, and none outside the scope. */
+  @Test
+  void theOfferNamesThePlacesOfTheListedOrders() {
+    Location hub = createLocation("A-Hub-" + token);
+    Location shared = createLocation("B-Hub-" + token);
+    Location elsewhere = createLocation("C-Hub-" + token);
+    User mate = createUser("mate-" + token, null);
+    createOrder(plainOwner, shared, null, staffel);
+    createOrder(plainOwner, hub, null, staffel).setStatus(RefineryOrderStatus.CANCELED);
+    createOrder(plainOwner, hub, null, staffel);
+    createOrder(mate, plainLocation, null, staffel);
+    createOrder(mate, elsewhere, null, createSquadron());
+    flushAndClear();
+
+    assertThat(offer(true)).containsExactly(hub.getId(), shared.getId());
+    assertThat(offer(false)).containsExactly(hub.getId(), shared.getId(), plainLocation.getId());
+  }
+
+  private List<UUID> offer(boolean mine) {
+    return refineryOrderRepository
+        .findListLocations(mine, plainOwner.getId(), false, staffel.getId(), Set.of())
+        .stream()
+        .map(LocationReferenceDto::id)
+        .toList();
+  }
+
+  private RefineryOrderCountsDto countsAt(boolean mine, UUID locationId) {
+    return refineryOrderRepository.countSegments(
+        mine,
+        plainOwner.getId(),
+        OPEN_STATUSES,
+        RefineryOrderStatus.COMPLETED,
+        NOW,
+        locationId,
+        false,
+        staffel.getId(),
+        Set.of());
+  }
+
+  private long totalAt(
+      boolean mine, Set<RefineryOrderStatus> statuses, boolean readyOnly, Location place) {
+    Page<RefineryOrder> page =
+        mine
+            ? refineryOrderRepository.findOwnedFiltered(
+                plainOwner.getId(), statuses, readyOnly, NOW, null, place.getId(), FIRST_PAGE)
+            : refineryOrderRepository.findFilteredScoped(
+                statuses,
+                readyOnly,
+                NOW,
+                null,
+                place.getId(),
+                false,
+                staffel.getId(),
+                Set.of(),
+                FIRST_PAGE);
+    return page.getTotalElements();
   }
 
   @BeforeEach
@@ -283,6 +370,7 @@ class RefineryOrderRepositoryListFilterTest {
                 false,
                 NOW,
                 pattern(token),
+                null,
                 false,
                 null,
                 Set.of(staffel.getId()),
@@ -290,7 +378,7 @@ class RefineryOrderRepositoryListFilterTest {
     List<UUID> adminView =
         idsOf(
             refineryOrderRepository.findFilteredScoped(
-                EVERY_STATUS, false, NOW, pattern(token), true, null, Set.of(), FIRST_PAGE));
+                EVERY_STATUS, false, NOW, pattern(token), null, true, null, Set.of(), FIRST_PAGE));
 
     assertThat(memberView).containsExactly(inScope.getId());
     assertThat(adminView).contains(inScope.getId(), foreignOrder.getId());
@@ -308,7 +396,7 @@ class RefineryOrderRepositoryListFilterTest {
     assertThat(
             idsOf(
                 refineryOrderRepository.findOwnedFiltered(
-                    owner.getId(), EVERY_STATUS, false, NOW, pattern(token), FIRST_PAGE)))
+                    owner.getId(), EVERY_STATUS, false, NOW, pattern(token), null, FIRST_PAGE)))
         .containsExactly(mine.getId());
   }
 
@@ -328,7 +416,7 @@ class RefineryOrderRepositoryListFilterTest {
       @Nullable String pattern,
       @NotNull Pageable pageable) {
     return refineryOrderRepository.findFilteredScoped(
-        statuses, readyOnly, NOW, pattern, false, staffel.getId(), Set.of(), pageable);
+        statuses, readyOnly, NOW, pattern, null, false, staffel.getId(), Set.of(), pageable);
   }
 
   /**
