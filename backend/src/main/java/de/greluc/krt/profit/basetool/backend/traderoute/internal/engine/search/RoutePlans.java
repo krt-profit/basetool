@@ -1,0 +1,143 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
+
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.CargoLot;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.CargoPlan;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.OptionalInt;
+import java.util.TreeSet;
+import java.util.function.ToIntFunction;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+import org.jetbrains.annotations.NotNull;
+
+/**
+ * Describes the routes of a search in full.
+ *
+ * @param market the terminals
+ * @param clock the times
+ */
+record RoutePlans(@NotNull RouteMarket market, @NotNull RouteClock clock) {
+
+  @NotNull
+  RoutePlan describe(@NotNull EvaluatedRoute route) {
+    int landings = clock.landings(route.order());
+    List<PlannedStop> stops =
+        IntStream.range(0, landings).mapToObj(landing -> stop(route, landing)).toList();
+    return new RoutePlan(
+        stops,
+        IntStream.range(1, landings)
+            .mapToObj(landing -> clock.legSeconds(route.order(), landing))
+            .toList(),
+        route.plans().stream().map(RoutePlans::result).toList(),
+        runsCovered(stops),
+        oldestPrice(route));
+  }
+
+  @NotNull
+  private static ShipResult result(@NotNull CargoPlan plan) {
+    return new ShipResult(
+        plan.peakOutlay(), plan.lots().stream().mapToLong(CargoLot::revenue).sum(), plan.profit());
+  }
+
+  @NotNull
+  private PlannedStop stop(@NotNull EvaluatedRoute route, int landing) {
+    StopCandidate candidate = market.stops().get(clock.stopAt(route.order(), landing));
+    List<TradeLine> trades = new ArrayList<>();
+    for (int commodity : traded(route, landing, CargoLot::sellStop)) {
+      trades.add(line(route, landing, commodity, CargoLot::sellStop, candidate.saleOf(commodity)));
+    }
+    for (int commodity : traded(route, landing, CargoLot::buyStop)) {
+      trades.add(
+          line(route, landing, commodity, CargoLot::buyStop, candidate.purchaseOf(commodity)));
+    }
+    return new PlannedStop(
+        candidate.terminal().id(),
+        candidate.marked(),
+        trades,
+        clock.handling(route.order(), landing, route.plans()),
+        clock.overheadSeconds(route.order(), landing),
+        clock.surchargeSeconds(route.order(), landing, route.plans()));
+  }
+
+  @NotNull
+  private static TreeSet<Integer> traded(
+      @NotNull EvaluatedRoute route, int landing, @NotNull ToIntFunction<CargoLot> side) {
+    TreeSet<Integer> commodities = new TreeSet<>();
+    route.plans().stream()
+        .flatMap(plan -> plan.lots().stream())
+        .filter(lot -> side.applyAsInt(lot) == landing)
+        .forEach(lot -> commodities.add(lot.commodity()));
+    return commodities;
+  }
+
+  @NotNull
+  private static TradeLine line(
+      @NotNull EvaluatedRoute route,
+      int landing,
+      int commodity,
+      @NotNull ToIntFunction<CargoLot> side,
+      @NotNull RouteOffer offer) {
+    List<Integer> scuPerShip =
+        route.plans().stream()
+            .map(plan ->
+                plan.lots().stream()
+                    .filter(lot -> side.applyAsInt(lot) == landing)
+                    .filter(lot -> lot.commodity() == commodity)
+                    .mapToInt(CargoLot::scu)
+                    .sum())
+            .toList();
+    return new TradeLine(offer, scuPerShip.stream().mapToInt(Integer::intValue).sum(), scuPerShip);
+  }
+
+  /** Finds the trade that runs out first; one without a stated amount never does. */
+  @NotNull
+  private static OptionalInt runsCovered(@NotNull List<PlannedStop> stops) {
+    return stops.stream()
+        .flatMap(stop -> stop.trades().stream())
+        .filter(line -> line.offer().scu() != null)
+        .mapToInt(line -> line.offer().scu() / line.scu())
+        .min();
+  }
+
+  /** Finds when the oldest price a route uses was reported. */
+  @NotNull
+  Instant oldestPrice(@NotNull EvaluatedRoute route) {
+    return route.plans().stream()
+        .flatMap(plan -> plan.lots().stream())
+        .flatMap(lot ->
+            Stream.of(
+                offersAt(route, lot.buyStop()).purchaseOf(lot.commodity()),
+                offersAt(route, lot.sellStop()).saleOf(lot.commodity())))
+        .map(RouteOffer::reportedAt)
+        .min(Comparator.naturalOrder())
+        .orElse(Instant.MAX);
+  }
+
+  @NotNull
+  private StopCandidate offersAt(@NotNull EvaluatedRoute route, int landing) {
+    return market.stops().get(clock.stopAt(route.order(), landing));
+  }
+}

@@ -1,0 +1,112 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
+
+import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceAge;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.TradeSide;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.loading.BoxRate;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.loading.LoadingRules;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
+
+/** A small market written out by hand: every leg takes ten minutes, prices are in whole aUEC. */
+final class HandMadeMarket {
+
+  static final int LEG = 600;
+  private static final long HUNDREDTHS = 100;
+
+  /** Automatic loading takes 100 s and 1 s per SCU, a dock 300 s. */
+  private static final LoadingRules LOADING =
+      new LoadingRules(
+          new BoxRate(100, Map.of(1, 1.0)),
+          new BoxRate(100, Map.of(1, 1.0)),
+          new BoxRate(0, Map.of(1, 0.0)),
+          false,
+          20,
+          300);
+
+  private final Map<UUID, RouteTerminal> terminals = new HashMap<>();
+  private final Map<UUID, RouteCommodity> commodities = new HashMap<>();
+  private final List<RouteOffer> offers = new ArrayList<>();
+
+  /** Numbers the ids of terminals, places and commodities, so that they sort like the numbers. */
+  static UUID id(int number) {
+    return new UUID(0, number);
+  }
+
+  HandMadeMarket terminal(int number, int place, LoadingMode mode) {
+    terminals.put(
+        id(number),
+        new RouteTerminal(
+            id(number), null, id(place), LocationKind.CITY, Set.of(mode), 1, true, true, true));
+    return this;
+  }
+
+  HandMadeMarket sells(int terminal, int commodity, long price, int stock) {
+    return offer(terminal, commodity, TradeSide.PURCHASE, price, stock, true, Instant.EPOCH);
+  }
+
+  HandMadeMarket buys(int terminal, int commodity, long price, @Nullable Integer demand) {
+    return offer(terminal, commodity, TradeSide.SALE, price, demand, true, Instant.EPOCH);
+  }
+
+  HandMadeMarket offer(
+      int terminal,
+      int commodity,
+      TradeSide side,
+      long price,
+      @Nullable Integer scu,
+      boolean likely,
+      Instant reportedAt) {
+    commodities.putIfAbsent(
+        id(commodity), new RouteCommodity(id(commodity), Set.of(), false, Set.of()));
+    offers.add(
+        new RouteOffer(
+            id(terminal),
+            id(commodity),
+            side,
+            price * HUNDREDTHS,
+            scu,
+            PriceAge.FRESH,
+            likely,
+            reportedAt));
+    return this;
+  }
+
+  RouteSnapshot snapshot() {
+    return new RouteSnapshot(Set.of(), terminals, Set.of(), commodities, LOADING, offers);
+  }
+
+  static LegTimes legs() {
+    return (_, _) -> LEG;
+  }
+}

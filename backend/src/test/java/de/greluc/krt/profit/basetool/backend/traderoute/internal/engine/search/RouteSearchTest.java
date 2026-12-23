@@ -1,0 +1,281 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.TradeSide;
+import java.time.Duration;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.SplittableRandom;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+/** What every route of a search keeps, whatever its length (REQ-TRADE-020 to REQ-TRADE-037). */
+class RouteSearchTest {
+
+  private static final SearchEffort EFFORT = new SearchEffort(5, 6, 10, 2, 8);
+
+  private final RouteInstances.Market market = RouteInstances.market(4, 14, 14);
+  private final RouteQuery free =
+      RouteInstances.query(
+          List.of(RouteInstances.ship(400, null)), 5, false, RouteObjective.MAX_PROFIT);
+
+  @ParameterizedTest
+  @EnumSource
+  void theSameRequestGivesTheSameRoutesOnEveryRun(RouteObjective objective) {
+    RouteQuery query =
+        RouteInstances.query(List.of(RouteInstances.ship(400, 300_000L)), 5, true, objective);
+
+    List<RoutePlan> first = routes(query);
+
+    assertThat(first).isNotEmpty();
+    assertThat(routes(query)).isEqualTo(first);
+  }
+
+  @Test
+  void anAlternativeStopsAtOtherTerminalsThanEveryBetterRoute() {
+    List<Set<UUID>> terminals =
+        routes(free).stream().map(plan -> Set.copyOf(new HashSet<>(stops(plan)))).toList();
+
+    assertThat(terminals).hasSize(EFFORT.answers()).doesNotHaveDuplicates();
+  }
+
+  @Test
+  void aRouteKeepsToItsLengthAndStopsNowhereTwice() {
+    assertThat(routes(free))
+        .allSatisfy(plan -> assertThat(stops(plan)).hasSizeBetween(2, 5).doesNotHaveDuplicates());
+  }
+
+  @Test
+  void aRoundTripEndsWhereItStartsAndItsReturnDoesNotCount() {
+    RouteQuery round = RouteInstances.query(free.ships(), 3, true, RouteObjective.MAX_PROFIT);
+
+    assertThat(routes(round))
+        .isNotEmpty()
+        .allSatisfy(plan -> {
+          List<UUID> stops = stops(plan);
+          assertThat(stops).hasSizeBetween(3, 4);
+          assertThat(stops.getLast()).isEqualTo(stops.getFirst());
+          assertThat(stops.subList(1, stops.size())).doesNotHaveDuplicates();
+          assertThat(plan.stops().getLast().overheadSeconds()).isZero();
+        });
+  }
+
+  @Test
+  void startEndAndForcedTerminalsAreStopsAtTheirPlaces() {
+    List<UUID> ids = market.terminalIds();
+    RouteQuery named =
+        RouteInstances.through(free, ids.get(9), ids.get(2), Set.of(ids.get(5), ids.get(7)));
+
+    assertThat(routes(named))
+        .isNotEmpty()
+        .allSatisfy(plan -> {
+          assertThat(stops(plan)).contains(ids.get(5), ids.get(7));
+          assertThat(stops(plan).getFirst()).isEqualTo(ids.get(9));
+          assertThat(stops(plan).getLast()).isEqualTo(ids.get(2));
+        });
+  }
+
+  @Test
+  void asManyForcedTerminalsAsStopsLeaveOnlyTheirOrderOpen() {
+    Set<UUID> forced = Set.copyOf(market.terminalIds().subList(3, 8));
+
+    List<RoutePlan> found = routes(RouteInstances.through(free, null, null, forced));
+
+    assertThat(found).hasSize(1);
+    assertThat(stops(found.getFirst())).containsExactlyInAnyOrderElementsOf(forced);
+  }
+
+  @Test
+  void aStopNobodyNamedAlwaysTrades() {
+    assertThat(routes(free))
+        .allSatisfy(
+            plan -> assertThat(plan.stops()).allSatisfy(s -> assertThat(s.trades()).isNotEmpty()));
+  }
+
+  @Test
+  void noLegLeadsWhereNothingIsOpen() {
+    Set<UUID> cutOff = Set.copyOf(market.terminalIds().subList(0, 7));
+    LegTimes legs =
+        (from, to) ->
+            cutOff.contains(from) == cutOff.contains(to)
+                ? market.legs().seconds(from, to)
+                : LegTimes.UNREACHABLE;
+
+    List<RoutePlan> found = routes(free, market.snapshot(), legs);
+
+    assertThat(found)
+        .isNotEmpty()
+        .allSatisfy(plan ->
+            assertThat(Collections.disjoint(stops(plan), cutOff) || cutOff.containsAll(stops(plan)))
+                .isTrue());
+  }
+
+  @Test
+  void anUnknownDurationIsShownOnlyWhereNoTimeCounts() {
+    LegTimes unknown = (_, _) -> LegTimes.UNKNOWN;
+
+    assertThat(routes(free, market.snapshot(), unknown))
+        .isNotEmpty()
+        .allSatisfy(plan -> assertThat(plan.seconds()).isEmpty());
+    assertThat(routes(RouteInstances.within(free, Duration.ofHours(9)), market.snapshot(), unknown))
+        .isEmpty();
+    for (RouteObjective timed : List.of(RouteObjective.PROFIT_PER_HOUR, RouteObjective.FASTEST)) {
+      RouteQuery query = RouteInstances.query(free.ships(), 5, false, timed);
+      assertThat(routes(query, market.snapshot(), unknown)).isEmpty();
+    }
+  }
+
+  @Test
+  void aTimeLimitHoldsAndLeavesCargoBehindForIt() {
+    Duration limit = Duration.ofMinutes(35);
+
+    List<RoutePlan> found = routes(RouteInstances.within(free, limit));
+
+    assertThat(found)
+        .isNotEmpty()
+        .allSatisfy(plan ->
+            assertThat(plan.seconds().orElseThrow()).isLessThanOrEqualTo(limit.toSeconds()));
+    assertThat(found.getFirst().profit()).isLessThan(routes(free).getFirst().profit());
+  }
+
+  @Test
+  void fastestEarnsTheMinimumOnEveryRoute() {
+    RouteQuery fastest = RouteInstances.query(free.ships(), 5, false, RouteObjective.FASTEST);
+
+    assertThat(routes(fastest))
+        .isNotEmpty()
+        .allSatisfy(plan -> assertThat(plan.profit()).isGreaterThanOrEqualTo(5_000_000));
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void noShipSpendsMoreThanItHasByThen(RouteObjective objective) {
+    SplittableRandom random = new SplittableRandom(61);
+    for (int i = 0; i < 40; i++) {
+      List<RouteShip> ships =
+          Stream.generate(() -> RouteInstances.ship(random, true)).limit(1 + i % 3).toList();
+      RouteInstances.Market traded = RouteInstances.market(i, 10, 12);
+      RouteQuery query = RouteInstances.query(ships, 4, i % 2 == 0, objective);
+
+      for (RoutePlan plan : routes(query, traded.snapshot(), traded.legs())) {
+        for (int ship = 0; ship < ships.size(); ship++) {
+          assertThat(leastCash(plan, ship, ships.get(ship).startingCapital() * 100))
+              .as("market %d, ship %d", i, ship)
+              .isNotNegative();
+        }
+      }
+    }
+  }
+
+  private static long leastCash(RoutePlan plan, int ship, long capital) {
+    long cash = capital;
+    long least = capital;
+    for (PlannedStop stop : plan.stops()) {
+      for (TradeLine trade : stop.trades()) {
+        long amount = trade.scuPerShip().get(ship) * trade.offer().price();
+        cash += trade.offer().side() == TradeSide.SALE ? amount : -amount;
+      }
+      least = Math.min(least, cash);
+    }
+    return least;
+  }
+
+  @Test
+  void aStoppedSearchReturnsWhatItHasAndSaysSo() {
+    AtomicInteger asked = new AtomicInteger();
+
+    SearchResult cut = stoppedAfter(300, free, asked);
+
+    assertThat(cut.complete()).isFalse();
+    assertThat(cut.routes()).isNotEmpty();
+    assertThat(asked.get()).isLessThan(400);
+  }
+
+  @Test
+  void aConvoyToldToStopPlansItsShipsOnlyUntilThereIsARoute() {
+    RouteShip ship = RouteInstances.ship(400, 300_000L);
+    RouteQuery query =
+        RouteInstances.query(List.of(ship, ship), 2, false, RouteObjective.MAX_PROFIT);
+    AtomicInteger asked = new AtomicInteger();
+    stoppedAfter(Integer.MAX_VALUE, query, asked);
+    int beforeTheFinalists = asked.getAndSet(0) - EFFORT.finalists();
+
+    SearchResult cut = stoppedAfter(beforeTheFinalists, query, asked);
+
+    assertThat(cut.complete()).isFalse();
+    assertThat(cut.routes()).hasSize(1);
+  }
+
+  private SearchResult stoppedAfter(int questions, RouteQuery query, AtomicInteger asked) {
+    return new RouteSearch(
+            query,
+            market.snapshot(),
+            market.legs(),
+            EFFORT,
+            () -> asked.incrementAndGet() > questions)
+        .run();
+  }
+
+  @Test
+  void aMarketWithoutTradeHasNoRoute() {
+    RouteSnapshot empty =
+        new RouteSnapshot(
+            Set.of(),
+            Map.<UUID, RouteTerminal>of(),
+            Set.of(),
+            Map.of(),
+            market.snapshot().loading(),
+            List.of());
+
+    SearchResult result = new RouteSearch(free, empty, market.legs(), EFFORT, () -> false).run();
+
+    assertThat(result.routes()).isEmpty();
+    assertThat(result.complete()).isTrue();
+  }
+
+  private List<RoutePlan> routes(RouteQuery query) {
+    return routes(query, market.snapshot(), market.legs());
+  }
+
+  private static List<RoutePlan> routes(RouteQuery query, RouteSnapshot snapshot, LegTimes legs) {
+    SearchResult result = new RouteSearch(query, snapshot, legs, EFFORT, () -> false).run();
+    assertThat(result.complete()).isTrue();
+    return result.routes();
+  }
+
+  private static List<UUID> stops(RoutePlan plan) {
+    return plan.stops().stream().map(PlannedStop::terminalId).toList();
+  }
+}

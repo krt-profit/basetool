@@ -161,11 +161,15 @@ The model is recorded in [ADR-0471](../adr/0471-route-durations-come-from-an-own
 
 Route duration = Σ stops (unloading + loading + stop overhead, plus the convoy terms of
 REQ-TRADE-038) + Σ legs (jump overheads + quantum travel) + Σ jump-tunnel crossings. Every time is
-shown as an estimate ("≈") with its breakdown.
+shown as an estimate ("≈") with its breakdown. A round trip's return belongs to the first stop: it
+adds its unloading, with the convoy surcharge, and no second overhead, since the overhead covers
+arrival and departure together.
 
 **Acceptance**
 
 - [ ] The duration equals the sum of its shown parts on a route with a crossing and a convoy.
+
+**Enforced by (the sum):** `RoutePlanTest`
 
 #### REQ-TRADE-010 — Distances come from starmap positions, then from UEX orbit distances
 
@@ -261,6 +265,9 @@ a row cost their loading only, no second overhead.
 **Acceptance**
 
 - [x] A member's override replaces the default in their own routes only.
+- [x] A second terminal of the same place adds no overhead.
+
+**Enforced by:** `StopOverheadsTest`, `MemberStopOverheadsServiceTest`, `RoutePlanTest`
 
 #### REQ-TRADE-015 — Loading time follows the loading mode; the auto-load fee is shown, not deducted
 
@@ -425,9 +432,10 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
 
 **Acceptance**
 
-- [ ] "Fastest" without a minimum profit fails validation; unknown durations are skipped as stated.
+- [x] "Fastest" without a minimum profit fails validation; unknown durations are skipped as stated.
 
-**Enforced by (the validation):** `RouteRequestValidationTest`, `RouteRequestResolverTest`
+**Enforced by:** `RouteRequestValidationTest`, `RouteRequestResolverTest`, `RouteSearchTest`,
+`TwoStopSearchTest`
 
 #### REQ-TRADE-022 — Each ship pays from its own cash at hand
 
@@ -485,10 +493,10 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 
 **Acceptance**
 
-- [ ] A forced terminal outside the filters is a marked stop; an excluded one never appears.
+- [x] A forced terminal outside the filters is a marked stop; an excluded one never appears.
 
-**Enforced by (the admission):** `TerminalAdmissionTest`, `RouteRequestResolverTest`,
-`StoredTradeCatalogueIntegrationTest`
+**Enforced by:** `TerminalAdmissionTest`, `RouteRequestResolverTest`,
+`StoredTradeCatalogueIntegrationTest`, `RouteSearchTest`, `RouteMarketTest`
 
 #### REQ-TRADE-025 — Commodity filters: categories, include, exclude, illegal and warning
 
@@ -664,19 +672,26 @@ Stops, loading and cargo stay in `traderoute`.
   stored or flown. Startup fails when the search limit exceeds the route limit. Lowering the search
   limit keeps every stored route valid.
 - A round trip's return does not count; a flight's frozen part does.
-- **2 stops:** exhaustive over all ordered terminal pairs, exact.
+- **2 stops:** exhaustive over all ordered terminal pairs, exact, for the best route and its
+  alternatives alike. A pair is left out only when a bound of its value proves that it cannot be
+  among them. With limited cash "exact" means the cargo plan of REQ-TRADE-034; in a convoy with
+  limited cash the pairs are compared as REQ-TRADE-038 says.
 - **3 up to the search limit:** beam search, then local search (insert, remove, relocate, swap,
-  replace a terminal) up to a local optimum; deterministic, no restarts. The beam scores a prefix
-  independently of n, so the result is monotone in n.
+  replace a terminal) up to a local optimum; deterministic, no restarts. The beam holds whole stop
+  orders and grows them, at any position, by one terminal or by a purchase and its sale together. It
+  scores an order independently of n and every length is searched like a request of that length, so the result is monotone in n.
+  A forced terminal, the start and the end are in every order from the beginning.
+- A stop the member did not name and at which nothing is traded is left out.
 - A terminal appears at most once per route, except a round trip's return. Different terminals of
   one place may follow each other.
 
 **Acceptance**
 
 - [x] Startup refuses a search limit above the route limit.
-- [ ] The same request gives the same route on every run.
+- [x] The same request gives the same route on every run.
 
-**Enforced by (the limits):** `TradeRoutePropertiesTest`
+**Enforced by:** `TradeRoutePropertiesTest`, `RouteSearchTest`, `TwoStopSearchTest`,
+`SearchQualityTest`
 
 #### REQ-TRADE-034 — The cargo plan is exact for a fixed stop order
 
@@ -708,9 +723,9 @@ Stops, loading and cargo stay in `traderoute`.
 
 **Acceptance**
 
-- [ ] A sale without reported demand is capped by the hold and marked.
+- [x] A sale without reported demand is capped by the hold and marked.
 
-**Enforced by (the caps):** `CargoPlannerTest`, `RouteOffersTest`
+**Enforced by:** `CargoPlannerTest`, `RouteOffersTest`, `RoutePlanTest`
 
 #### REQ-TRADE-036 — A route says how often today's stock covers it, and plans for k runs
 
@@ -721,7 +736,9 @@ Stops, loading and cargo stay in `traderoute`.
 
 **Acceptance**
 
-- [ ] With k = 3 every quantity fits three runs on today's stock.
+- [x] With k = 3 every quantity fits three runs on today's stock.
+
+**Enforced by:** `RoutePlanTest`, `RouteRequestValidationTest`
 
 #### REQ-TRADE-037 — A search returns the best route and up to four alternatives
 
@@ -729,11 +746,14 @@ Stops, loading and cargo stay in `traderoute`.
   better-ranked route in its set of stop terminals.
 - **Ties** on the rounded objective value: the other main measure (shorter duration under profit
   per hour and maximum profit, higher profit under fastest), then fewer stops, then less capital
-  spent, then fresher prices, then the terminal ids. Stale prices carry no other penalty.
+  spent, then fresher prices, then the terminal ids. Of two routes the one whose **oldest** price is
+  younger has the fresher prices. Stale prices carry no other penalty.
 
 **Acceptance**
 
-- [ ] No two returned routes share their set of stop terminals; ties resolve reproducibly.
+- [x] No two returned routes share their set of stop terminals; ties resolve reproducibly.
+
+**Enforced by:** `RouteSearchTest`, `RoutePlanTest`, `TwoStopSearchTest`
 
 #### REQ-TRADE-038 — A convoy flies one stop sequence, each ship with its own cash
 
@@ -744,8 +764,8 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 - **Stop duration** = the stop overhead once + the **convoy surcharge** × the ships beyond the first
   that load or unload there + the longest loading of any one ship. The surcharge is set per stop
   kind (`traderoute.time.convoy-surcharge.*`: space station 1 min, outpost 1 min, city 2 min, other
-  1 min), overridable per member like the stop overhead, and not applied between two terminals of
-  one place.
+  1 min), overridable per member like the stop overhead. Terminals of one place in a row are one
+  visit: it costs the surcharge once, for the terminal at which the most ships load or unload.
 - **Cargo plan:** an LP over ship × commodity × buy stop × sell stop with each ship's capacity minus
   reserve on every leg and each ship's cash flow; stock and demand shared by the convoy; whole SCU
   per ship and path, rounded down. A first pass maximises the convoy total; a second, holding that
@@ -754,7 +774,8 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   is divided by capacity instead, which loses nothing to rounding.
 - **Search:** a stop order is scored with the combined hold and the summed budgets as one pool;
   the beam's candidates and the alternatives are then re-planned with the exact per-ship LP and
-  ranked again. Only exact plans are shown.
+  ranked again. With a minimum profit a route becomes a candidate only once each ship's own cash
+  reaches it. Only exact plans are shown.
 - The result shows per ship the shopping list per stop, the capital it needs (peak outlay),
   revenue, profit and aUEC/h (its profit ÷ the convoy duration), and the convoy total.
 - A ship with an unknown leg time makes that leg unknown; an estimated ship makes the route
@@ -762,9 +783,11 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 
 **Acceptance**
 
-- [ ] No ship's purchase is funded by another ship's sale.
-- [ ] Without budgets the relaxed and the exact profit agree; with budgets the exact one is not
+- [x] No ship's purchase is funded by another ship's sale.
+- [x] Without budgets the relaxed and the exact profit agree; with budgets the exact one is not
   higher.
+
+**Enforced by:** `ConvoyCargoTest`, `RoutePlanTest`, `StopOverheadsTest`
 
 ### Route jobs
 
