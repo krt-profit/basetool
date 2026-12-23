@@ -43,6 +43,7 @@ import org.springframework.validation.annotation.Validated;
  * @param jurisdictionsEndpoint the jurisdiction reference path
  * @param moonsEndpoint the moon reference path
  * @param orbitsEndpoint the orbit reference path
+ * @param jumpPointsEndpoint the jump-point path, one row per directed tunnel
  * @param outpostsEndpoint the outpost reference path
  * @param planetsEndpoint the planet reference path
  * @param poiEndpoint the point-of-interest reference path
@@ -79,6 +80,7 @@ public record UexProperties(
     @DefaultValue("/jurisdictions") @NotBlank String jurisdictionsEndpoint,
     @DefaultValue("/moons") @NotBlank String moonsEndpoint,
     @DefaultValue("/orbits") @NotBlank String orbitsEndpoint,
+    @DefaultValue("/jump_points") @NotBlank String jumpPointsEndpoint,
     @DefaultValue("/outposts") @NotBlank String outpostsEndpoint,
     @DefaultValue("/planets") @NotBlank String planetsEndpoint,
     @DefaultValue("/poi") @NotBlank String poiEndpoint,

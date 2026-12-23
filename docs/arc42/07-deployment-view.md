@@ -222,8 +222,8 @@ distribution's own `dnf-automatic.timer` with a role drop-in; none rides the con
 | `dnf-automatic` | daily 07:00 (+ up to 15 min) | `root` | Security advisories only, container runtime excluded, never reboots; each run records itself for `HostSecurityUpdates*` / `HostRebootRequired` (`REQ-OPS-032`) |
 
 The application's own scheduled jobs are no host timers: they run inside the backend as
-`ScheduledJob`s with task metrics (REQ-OBS-011). The specified route tool adds five of them, which run
-whatever its switch ([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-169, REQ-TRADE-177).
+`ScheduledJob`s with task metrics (REQ-OBS-011). The route tool adds five of them, which run
+whatever its switch; so far `uex_jump_point_sync` is built ([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-169, REQ-TRADE-177).
 
 ### 7.4a The weekly cleanup never prunes volumes
 

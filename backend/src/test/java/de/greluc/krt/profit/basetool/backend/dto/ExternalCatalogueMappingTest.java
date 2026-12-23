@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.scwiki.ScWikiVeh
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCommodityDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCommodityPriceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexFactionDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexJumpPointDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexJurisdictionDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexOutpostDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexPoiDto;
@@ -408,6 +409,20 @@ class ExternalCatalogueMappingTest {
           "name",
           "wiki");
 
+  private static final Set<String> UEX_JUMP_POINT_KEYS =
+      Set.of(
+          "date_added",
+          "date_modified",
+          "id",
+          "id_orbit_destination",
+          "id_orbit_origin",
+          "id_star_system_destination",
+          "id_star_system_origin",
+          "orbit_destination_name",
+          "orbit_origin_name",
+          "star_system_destination_name",
+          "star_system_origin_name");
+
   private static final Set<String> UEX_JURISDICTION_KEYS =
       Set.of(
           "date_added",
@@ -651,6 +666,7 @@ class ExternalCatalogueMappingTest {
   @DisplayName("UEX universe DTOs bind only names their payloads carry")
   void uexUniverseDtos_bindOnlyServedNames() {
     assertMapsOnlyServedNames(UexFactionDto.class, UEX_FACTION_KEYS);
+    assertMapsOnlyServedNames(UexJumpPointDto.class, UEX_JUMP_POINT_KEYS);
     assertMapsOnlyServedNames(UexJurisdictionDto.class, UEX_JURISDICTION_KEYS);
     assertMapsOnlyServedNames(UexOutpostDto.class, UEX_OUTPOST_KEYS);
     assertMapsOnlyServedNames(UexPoiDto.class, UEX_POI_KEYS);

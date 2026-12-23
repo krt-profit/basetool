@@ -1,0 +1,65 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 10m
+
+tests:
+  - name: fires - the UEX jump-point sync that has never succeeded
+    interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x1900"
+      - series: 'basetool_scheduled_job_enabled{task="uex_jump_point_sync"}'
+        values: "1x1900"
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: ScheduledJobStale
+        exp_alerts:
+          - exp_labels:
+              severity: "warning"
+              task: "uex_jump_point_sync"
+            exp_annotations:
+              summary: "Scheduled job stale >26h (uex_jump_point_sync)"
+              description: "The uex_jump_point_sync job last succeeded more than 26 hours ago — it may have stopped being scheduled."
+
+  - name: fires - the UEX jump-point sync stopped succeeding
+    interval: 1m
+    input_series:
+      - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="uex_jump_point_sync"}'
+        values: "60x1900"
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: ScheduledJobStale
+        exp_alerts:
+          - exp_labels:
+              severity: "warning"
+              task: "uex_jump_point_sync"
+            exp_annotations:
+              summary: "Scheduled job stale >26h (uex_jump_point_sync)"
+              description: "The uex_jump_point_sync job last succeeded more than 26 hours ago — it may have stopped being scheduled."
+
+  - name: silent - the UEX jump-point sync succeeds every day
+    interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x1900"
+      - series: 'basetool_scheduled_job_enabled{task="uex_jump_point_sync"}'
+        values: "1x1900"
+      - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="uex_jump_point_sync"}'
+        values: "0x1439 86400x461"
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: ScheduledJobStale
+        exp_alerts: []
+
+  - name: silent - a switched-off jump-point sync is not a stale one
+    interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x1900"
+      - series: 'basetool_scheduled_job_enabled{task="uex_jump_point_sync"}'
+        values: "0x1900"
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: ScheduledJobStale
+        exp_alerts: []
