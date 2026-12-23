@@ -3011,8 +3011,8 @@ head's first, synchronous script. The list only shrinks.
   assets are cached for a year as `immutable`; the map is what makes a changed module a new URL. The
   CSP is unchanged: `script-src 'nonce-…' 'strict-dynamic'` admits the static imports of a nonced
   module and the nonced map.
-- **The one third-party library is a committed build** (ADR-0484): `three-core.js`, `three.js` and
-  `three-orbit-controls.js` below `static/js/vendor/`, minified by `:frontend:vendorThree` from the
+- **The one third-party library is a committed build** (ADR-0484): `three-core.js` and `three.js`
+  below `static/js/vendor/`, minified by `:frontend:vendorThree` from the
   `three` version `package-lock.json` pins with its integrity hash, their imports rewritten to asset
   paths. `:frontend:checkVendoredThree` builds them again in `check` and fails on a difference. Lint,
   formatter and type check skip the folder; importers are checked against `@types/three`.

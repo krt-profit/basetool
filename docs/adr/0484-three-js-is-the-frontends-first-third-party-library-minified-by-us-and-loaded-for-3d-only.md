@@ -18,8 +18,9 @@ module: 442 KB compressed, against 190 KB for the last release that did.
 
 1. **We use the current three.js** as a `devDependency` of `frontend/package.json`, so Dependabot
    proposes its updates.
-2. **We minify it ourselves.** A script builds the module and its orbit controls from
-   `node_modules` with rewritten import specifiers, and the result is committed. CI builds it again and
+2. **We minify it ourselves.** A script builds the module and its core from `node_modules` with
+   rewritten import specifiers, and the result is committed. Its orbit controls are not part of it: all
+   three views share the gestures of the map. CI builds it again and
    fails when the two differ.
 3. **It loads only when a member chooses 3D.** The page and the flat views never request it.
 4. **Without WebGL 2 the 3D view is not offered**, and the flat views stay complete.

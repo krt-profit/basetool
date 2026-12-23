@@ -105,8 +105,8 @@ class ModuleImportMapTest {
 
   @Test
   void theClosureFollowsTheMinifiedImportsOfTheVendoredLibrary() {
-    assertThat(map.importClosure(Set.of("/js/vendor/three-orbit-controls.js")))
-        .containsExactlyInAnyOrder("/js/vendor/three.js", "/js/vendor/three-core.js");
+    assertThat(map.importClosure(Set.of("/js/vendor/three.js")))
+        .containsExactly("/js/vendor/three-core.js");
   }
 
   @Test
