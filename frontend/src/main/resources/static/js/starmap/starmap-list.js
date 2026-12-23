@@ -25,12 +25,15 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { symbolOf } from '/js/starmap/starmap-kinds.js';
-import { isEnterable, isPlace } from '/js/starmap/starmap-model.js';
+import { isPlace } from '/js/starmap/starmap-model.js';
 import { placeGroups } from '/js/starmap/starmap-place-groups.js';
 import { updateRegion } from '/js/starmap/starmap-region.js';
+import { objectRow, rowItem } from '/js/starmap/starmap-rows.js';
+import { hitsInWords, renderHits } from '/js/starmap/starmap-search-list.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 import { applyTones } from '/js/starmap/starmap-tones.js';
 
+/** @import { SearchState } from '/js/starmap/starmap-search-list.js' */
 /** @import { MapObject, StarmapModel } from '/js/starmap/starmap-model.js' */
 /** @import { LayerView } from '/js/starmap/starmap-layers.js' */
 /** @import { LoadState } from '/js/starmap/starmap-loader.js' */
@@ -45,78 +48,9 @@ import { applyTones } from '/js/starmap/starmap-tones.js';
  * @property {LoadState} loading the loading state of the focused system, or of the overview
  * @property {(object: MapObject) => boolean} [visible] whether a member of the level is on screen
  * @property {Set<string>} [behind] the objects on the far side of the globe
+ * @property {SearchState | null} [search] the search, whose hits replace the places
  * @property {LayerView['lists']} [lists] the lists of the layers, shown above the places
  */
-
-/**
- * One row of the list.
- *
- * @typedef {object} ListRow
- * @property {string} id the system or object it opens
- * @property {string} symbol the sprite symbol after `krt-map-`
- * @property {string} name the name
- * @property {string} sub the line below the name
- * @property {string | null} [tone] the planet tone of a body
- * @property {boolean} [body] whether it is a star, planet or moon
- * @property {number} [count] how many places it holds
- */
-
-/**
- * Renders a symbol.
- *
- * @param {ListRow} row the row
- * @returns {KrtHtml} the symbol
- */
-function rowSymbol(row) {
-    const classes = row.body ? 'map-symbol map-body' : 'map-symbol';
-    return krtHtml`<svg class="${classes}" aria-hidden="true"${
-        row.tone ? krtHtml` data-map-tone="${row.tone}"` : ''
-    }><use href="#krt-map-${row.symbol}"></use></svg>`;
-}
-
-/**
- * Renders a row.
- *
- * @param {ListRow} row the row
- * @param {string | null} selected the chosen object
- * @returns {KrtHtml} the list item
- */
-function rowItem(row, selected) {
-    const chosen = row.id === selected;
-    return krtHtml`<li><button type="button" class="master-row${
-        chosen ? ' is-active' : ''
-    }" data-map-id="${row.id}"${
-        chosen ? krtHtml` aria-current="true"` : ''
-    }>${rowSymbol(row)}<span class="place-list__main">${row.name}<span class="place-list__sub">${
-        row.sub
-    }</span></span>${
-        row.count === undefined ? '' : krtHtml`<span class="place-list__value">${row.count}</span>`
-    }</button></li>`;
-}
-
-/**
- * Describes a map object as a row.
- *
- * @param {ListState} state what the list shows
- * @param {MapObject} object the object
- * @returns {ListRow} the row
- */
-function objectRow({ model, behind }, object) {
-    const kind = isPlace(object) ? mapText(`kind.${object.kind}`) : mapText(`body.${object.body}`);
-    return {
-        id: object.id,
-        symbol: isPlace(object) ? symbolOf(object.kind) : 'body',
-        name: object.name,
-        sub: [
-            kind,
-            ...(object.mark ? [mapText(`mark.${object.mark}`)] : []),
-            ...(behind?.has(object.id) ? [mapText('behind')] : []),
-        ].join(' · '),
-        tone: object.tone,
-        body: !isPlace(object),
-        count: isEnterable(object) ? model.placesOn(object.id) : undefined,
-    };
-}
 
 /**
  * Renders the lists of the layers.
@@ -184,12 +118,22 @@ function placeLists(state, focus) {
 }
 
 /**
- * Describes the level the list shows, for its heading and the grip of the sheet.
+ * Describes what the list shows, for its heading and the grip of the sheet.
  *
  * @param {ListState} state what the list shows
- * @returns {string} the level's name with the number of its places
+ * @returns {string} the number of hits, else the level
  */
 export function listHeading(state) {
+    return state.search ? hitsInWords(state.search.hits.length) : levelHeading(state);
+}
+
+/**
+ * Describes the level on screen.
+ *
+ * @param {Pick<ListState, 'model' | 'focus'>} state the loaded objects and the level
+ * @returns {string} the level's name with the number of its places
+ */
+export function levelHeading(state) {
     const level = state.model.pathTo(state.focus).at(-1);
     if (state.focus === null || !level) return mapText('overview');
     const object = state.model.objects.get(state.focus);
@@ -205,6 +149,11 @@ export function listHeading(state) {
  * @param {ListState} state what the list shows
  */
 export function renderPlaceList(target, state) {
+    if (state.search) {
+        target.setAttribute('aria-busy', String(state.search.loading.length > 0));
+        if (updateRegion(target, renderHits(state.search, state))) applyTones(target);
+        return;
+    }
     const { model, focus, loading } = state;
     target.setAttribute('aria-busy', String(loading !== 'ready' && loading !== 'failed'));
     if (loading !== 'ready') {

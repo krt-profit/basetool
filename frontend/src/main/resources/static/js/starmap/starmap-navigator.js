@@ -66,10 +66,21 @@ export class MapNavigator {
         this.model = model;
         this.view = view;
         /** @type {MapPlace} */
-        this.place = { focus: null, selected: null, cursor: null, listed: null };
+        this.standing = { focus: null, selected: null, cursor: null, listed: null };
         /** When the last zoom movement was, while a pause holds it back. */
         this.pausedAt = -Infinity;
         this.pulled = 0;
+    }
+
+    /** @returns {MapPlace} where the member is */
+    get place() {
+        return this.standing;
+    }
+
+    /** @param {MapPlace} place where the member goes; the chosen object stays shown */
+    set place(place) {
+        this.standing = place;
+        this.model.chosen = place.selected;
     }
 
     /**

@@ -27,16 +27,18 @@ import { GLOBE_VIEW, MapArea } from '/js/starmap/starmap-area.js';
 import { readChoices, storeChoices } from '/js/starmap/starmap-choices.js';
 import { renderCrumbs } from '/js/starmap/starmap-crumbs.js';
 import { LayerRegistry } from '/js/starmap/starmap-layers.js';
-import { listHeading, renderPlaceList } from '/js/starmap/starmap-list.js';
+import { levelHeading, listHeading, renderPlaceList } from '/js/starmap/starmap-list.js';
 import { StarmapLoader } from '/js/starmap/starmap-loader.js';
 import { bindMenu, renderMenu } from '/js/starmap/starmap-menu.js';
 import { StarmapModel } from '/js/starmap/starmap-model.js';
 import { renderNotes, RETRY_ALL, RETRY_GLOBE } from '/js/starmap/starmap-notes.js';
+import { findPlaces } from '/js/starmap/starmap-search.js';
 import { bindSheet, lowerFullSheet, raiseSheet } from '/js/starmap/starmap-sheet.js';
 import { describeStep } from '/js/starmap/starmap-voice.js';
 
 /** @import { ListState } from '/js/starmap/starmap-list.js' */
 /** @import { ShownObjects } from '/js/starmap/starmap-stage.js' */
+/** @import { SearchState } from '/js/starmap/starmap-search-list.js' */
 /** @import { MapPlace } from '/js/starmap/starmap-navigator.js' */
 
 /** The page's path, also the base of its reads. */
@@ -44,6 +46,9 @@ const PAGE_URL = '/starmap';
 
 /** How long the list waits for a moving map to rest, in milliseconds. */
 const LIST_DELAY = 90;
+
+/** How long the number of hits waits for the next letter before it is said, in milliseconds. */
+const SAY_DELAY = 500;
 
 /**
  * Finds an element the template always renders.
@@ -65,6 +70,7 @@ function initStarmap() {
     const heading = pageElement('starmap-list-heading');
     const grip = pageElement('starmap-list-grip');
     const list = pageElement('starmap-list');
+    const searchField = /** @type {HTMLInputElement} */ (pageElement('starmap-search'));
     const regions = {
         status: pageElement('starmap-status'),
         alerts: pageElement('starmap-alerts'),
@@ -79,6 +85,9 @@ function initStarmap() {
     /** @type {ShownObjects | null} */
     let onScreen = null;
     let listTimer = 0;
+    let sayTimer = 0;
+    /** What is searched, and the area that was on screen when it was typed. */
+    let search = { term: '', area: /** @type {string | null} */ (null) };
 
     const loader = new StarmapLoader({
         readOverview: () => krtFetch.getJson(`${PAGE_URL}/overview`),
@@ -121,6 +130,23 @@ function initStarmap() {
     }
 
     /**
+     * Searches the loaded systems. The order stays while the member goes from hit to hit.
+     *
+     * @returns {SearchState | null} what was found, or null without a search
+     */
+    function searchState() {
+        const { term, area } = search;
+        if (term === '') return null;
+        const nameOf = (/** @type {string} */ id) => model.systems.get(id)?.name ?? '';
+        return {
+            hits: findPlaces(model, term, area),
+            area: model.pathTo(area).at(-1)?.name ?? null,
+            loading: [...loader.in('waiting'), ...loader.in('loading')].map(nameOf),
+            failed: loader.in('failed').map(nameOf),
+        };
+    }
+
+    /**
      * Collects what the list shows: the places of an opened group, else what the map shows and what it
      * cannot draw.
      *
@@ -143,6 +169,7 @@ function initStarmap() {
                       onScreen.seen.has(id) ||
                       onScreen.behind.has(id),
             behind: onScreen?.behind,
+            search: searchState(),
         };
     }
 
@@ -154,7 +181,7 @@ function initStarmap() {
         grip.textContent = heading.textContent;
         renderPlaceList(list, state);
         renderNotes(regions, loader, model, map.globe);
-        map.render(heading.textContent);
+        map.render(levelHeading(state));
     }
 
     /**
@@ -170,7 +197,10 @@ function initStarmap() {
             loader.want(systemOf(focus));
             if (listState().loading === 'failed') lowerFullSheet(panel);
         }
-        if (listed) raiseSheet(panel);
+        if (listed) {
+            clearSearch();
+            raiseSheet(panel);
+        }
         render();
         if (entered) {
             panel.scrollTop = 0;
@@ -178,8 +208,26 @@ function initStarmap() {
             list.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
         }
         const step = describeStep(before, map.place, (id) => model.objects.get(id)?.name ?? '');
-        const said = [entered ? heading.textContent : '', step].filter(Boolean).join('. ');
+        const said = [entered ? levelHeading(listState()) : '', step].filter(Boolean).join('. ');
         if (said) map.say(said);
+    }
+
+    /** Forgets the search. */
+    function clearSearch() {
+        search = { term: '', area: null };
+        searchField.value = '';
+    }
+
+    /** Lists what the member typed, without a change of the map, and says how much was found. */
+    function runSearch() {
+        search = { term: searchField.value.trim(), area: map.place.focus };
+        raiseSheet(panel);
+        list.scrollTop = 0;
+        render();
+        window.clearTimeout(sayTimer);
+        sayTimer = window.setTimeout(() => {
+            if (search.term !== '') map.say(listHeading(listState()));
+        }, SAY_DELAY);
     }
 
     /** Shows and remembers what the member chose in the menu. */
@@ -205,6 +253,7 @@ function initStarmap() {
         if (choices.view === GLOBE_VIEW) map.loadGlobe();
     }
 
+    searchField.addEventListener('input', runSearch);
     crumbs.addEventListener('click', (event) => {
         const step = /** @type {Element} */ (event.target).closest('[data-map-level]');
         if (step instanceof HTMLElement) map.go(step.dataset.mapLevel || null);

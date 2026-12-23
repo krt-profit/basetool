@@ -50,6 +50,7 @@
             <aside class="map-page__panel map-page__panel--list" id="starmap-places" data-sheet="half" aria-labelledby="starmap-list-heading">
                 <h2 class="visually-hidden" id="starmap-list-heading" th:text="#{starmap.page.overview}">Übersicht</h2>
                 <button type="button" class="map-page__grip"><span id="starmap-list-grip"></span><span class="visually-hidden" th:text="#{starmap.page.grip}">Höhe der Liste ändern</span></button>
+                <div class="map-page__head"><div th:replace="~{kernel/fragments/components :: toolbarSearch('starmap-search', 'q', '', 'starmap.page.search')}"></div></div>
                 <div class="map-page__body map-page__body--flush" id="starmap-list" aria-busy="true"></div>
             </aside>
         </div>
@@ -69,6 +70,13 @@
         'behind': /*[[#{starmap.page.behind}]]*/ 'auf der Rückseite',
         'systems': /*[[#{starmap.page.systems}]]*/ 'Systeme',
         'free': /*[[#{starmap.page.free}]]*/ 'Frei im System',
+        'hit': /*[[#{starmap.page.hit}]]*/ '1 Treffer',
+        'hits': /*[[#{starmap.page.hits}]]*/ '{0} Treffer',
+        'noHits': /*[[#{starmap.page.noHits}]]*/ 'Keine Treffer',
+        'found': /*[[#{starmap.page.found}]]*/ 'Gefunden',
+        'elsewhere': /*[[#{starmap.page.elsewhere}]]*/ 'Anderswo',
+        'by.terminal': /*[[#{starmap.page.by.terminal}]]*/ 'Terminal: {0}',
+        'by.shop': /*[[#{starmap.page.by.shop}]]*/ 'Shop: {0}',
         'empty': /*[[#{starmap.page.empty}]]*/ 'Hier liegen keine Orte.',
         'place': /*[[#{starmap.page.place}]]*/ '1 Ort',
         'places': /*[[#{starmap.page.places}]]*/ '{0} Orte',

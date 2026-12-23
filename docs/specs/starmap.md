@@ -289,7 +289,9 @@ accepted this.
   storage place, and the names of terminals and shops; such a hit is the row of its place with
   „Terminal: …". Text is folded as in the quick access (REQ-UI-026).
 - It covers all systems, places without a marker and kinds that are off. Hits in the area on screen
-  come first. Choosing a hit moves there and opens its details.
+  come first, then a hit on the place's own name before one on another name, a terminal or a shop. The
+  order stays while the member goes from hit to hit. Choosing a hit moves there and opens its details;
+  the chosen place shows on the map even while its kind is off.
 - With a filter set, it covers the matches of the equipment, commodity and stock filters and announces
   the rest: „1 weitere Fundstelle außerhalb des Filters: Filter aufheben".
 - A commodity is a filter, not a search term. The search text stays in the browser; it is neither sent
@@ -297,8 +299,8 @@ accepted this.
 
 **Acceptance**
 
-- [ ] „Lorville" and a part of its UEX code find the same place; a terminal's name finds its place.
-- [ ] No request and no address contains the search text.
+- [x] „Lorville" and a part of its UEX code find the same place; a terminal's name finds its place.
+- [x] No request and no address contains the search text.
 
 #### REQ-MAP-023 — Four filters combine with AND
 

@@ -111,7 +111,16 @@ const SYSTEM = {
     objects: [
         object('sun', 'CELESTIAL_BODY', [0, 0, 0], { body: 'STAR' }),
         object('hurston', 'CELESTIAL_BODY', [10_000_000, 0, 0], { body: 'PLANET', radius: 1e6 }),
-        object('lorville', 'STATION', [10_000_500, 0, 900], { bodyId: 'hurston' }),
+        object('lorville', 'STATION', [10_000_500, 0, 900], {
+            bodyId: 'hurston',
+            uexNames: [{ name: 'Lorville', code: 'LORV-01', nickname: null }],
+            terminals: [{ id: 't1', name: 'TDD - Trade and Development' }],
+        }),
+        object('derelict', 'INSTALLATION', [10_000_900, 300, 0], {
+            bodyId: 'hurston',
+            shownAtFirst: false,
+            nameDe: 'Verlassene Außenstelle',
+        }),
         ...TWINS.map((id) => object(id, 'OUTPOST', [0, -20_000_000, 0])),
     ],
 };
@@ -151,12 +160,15 @@ async function open({
     document.createElement = () => new PagePart();
     document.createElementNS = () => new PagePart();
     const waiting = { frames: [], timers: [] };
+    /** @type {string[]} */
+    const asked = [];
     Object.assign(globals.window, {
         krtMapI18n: new Proxy({}, { get: (_target, key) => `${String(key)}{0}` }),
         krtI18nText: (value) => value,
         krtFetch: {
-            getJson: (url) =>
-                url.endsWith('/overview')
+            getJson: (url) => {
+                asked.push(url);
+                return url.endsWith('/overview')
                     ? Promise.resolve({
                           systems: [
                               {
@@ -167,7 +179,8 @@ async function open({
                           ],
                           connections: [],
                       })
-                    : readSystem(url),
+                    : readSystem(url);
+            },
         },
         requestAnimationFrame: (step) => waiting.frames.push(step),
         cancelAnimationFrame: () => {},
@@ -209,8 +222,14 @@ async function open({
     return {
         element,
         drawing,
+        asked,
         rest,
         click,
+        type: async (term) => {
+            element('starmap-search').value = term;
+            element('starmap-search').fire('input', {});
+            await rest();
+        },
         choose: async (view) => {
             const target = new PagePart();
             target.dataset = { mapView: view };
@@ -393,4 +412,47 @@ async function open({
     });
     assert.equal(loads, 1);
     assert.equal(page.view(), 'view.globe{0}', 'a remembered 3D is loaded with the page');
+}
+
+{
+    const page = await open();
+    await page.click('starmap-list', { mapId: 'stanton' });
+    const [map, crumbs] = [page.drawing.markup, page.crumbs()];
+    const requests = page.asked.length;
+    page.element('starmap-places').dataset.sheet = 'peek';
+    await page.type('lorv');
+    assert.match(page.list(), /data-map-id="lorville"/);
+    assert.doesNotMatch(page.list(), /twin-a/);
+    assert.equal(page.voice(), 'hit{0}', 'a screen reader hears how much was found');
+    assert.equal(page.element('starmap-list-heading').textContent, 'hit{0}');
+    assert.equal(page.element('starmap-places').dataset.sheet, 'half', 'the hits can be seen');
+    assert.equal(page.drawing.markup, map, 'typing changes nothing on the map');
+    assert.equal(page.crumbs(), crumbs);
+    assert.equal(page.asked.length, requests, 'the search asks nobody');
+
+    await page.type('aussenstelle');
+    await page.click('starmap-list', { mapId: 'derelict' });
+    assert.match(page.crumbs(), /aria-current="true">hurston/, 'a hit is gone to');
+    assert.match(
+        page.drawing.markup,
+        /krt-map-installation/,
+        'the chosen place shows, its kind off',
+    );
+    assert.match(page.list(), /is-active" data-map-id="derelict"/, 'the hits stay');
+    await page.press('Escape');
+    assert.doesNotMatch(page.drawing.markup, /krt-map-installation/);
+    await page.type('');
+    assert.match(page.list(), /data-map-id="hurston"/, 'without a term the places are back');
+}
+
+{
+    let answer = () => {};
+    const page = await open({ readSystem: () => new Promise((_ok, fail) => (answer = fail)) });
+    await page.type('lorville');
+    assert.match(page.list(), /loadingStanton/);
+    assert.doesNotMatch(page.list(), /noHits/, 'a missing system is no missing place');
+    answer(new Error('down'));
+    await page.rest();
+    assert.match(page.list(), /failedStanton/);
+    assert.doesNotMatch(page.list(), /noHits/);
 }

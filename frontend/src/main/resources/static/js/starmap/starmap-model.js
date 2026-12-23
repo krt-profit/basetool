@@ -47,6 +47,17 @@ import { BODY_KIND } from '/js/starmap/starmap-kinds.js';
  * @property {string | null} mark what the map says about it
  * @property {boolean} shownAtFirst whether it shows before the member switches its kind
  * @property {string | null} tone the planet tone of a planet or moon
+ * @property {string[]} aliases its German name, the name of its storage place, and how UEX names it
+ * @property {NamedPart[]} terminals its terminals
+ * @property {NamedPart[]} shops its shops
+ */
+
+/**
+ * A terminal or shop at a place.
+ *
+ * @typedef {object} NamedPart
+ * @property {string} id the terminal or shop
+ * @property {string} name its name
  */
 
 /**
@@ -93,6 +104,27 @@ function surfaceOf({ body, surfaceType }) {
 }
 
 /**
+ * Names the terminals or shops of a place.
+ *
+ * @param {{ id?: string, name?: string | null }[]} [parts] the terminals or shops
+ * @returns {NamedPart[]} those with a name
+ */
+function namedParts(parts = []) {
+    return parts.flatMap(({ id, name }) => (id && name ? [{ id, name }] : []));
+}
+
+/**
+ * Lists the other names of an object.
+ *
+ * @param {ApiDto<'StarmapObjectDto'>} dto the object
+ * @returns {string[]} the names, without the one it is shown with
+ */
+function aliasesOf({ nameDe, storagePlace, uexNames = [] }) {
+    const names = uexNames.flatMap(({ name, code, nickname }) => [name, code, nickname]);
+    return [nameDe, storagePlace, ...names].flatMap((name) => (name ? [name] : []));
+}
+
+/**
  * Turns an object of an answer into a map object.
  *
  * @param {ApiDto<'StarmapObjectDto'>} dto the object
@@ -116,6 +148,9 @@ function toMapObject(dto, answer) {
         mark: dto.mark || null,
         shownAtFirst: dto.shownAtFirst === true,
         tone: answer.tones[id] || null,
+        aliases: aliasesOf(dto),
+        terminals: namedParts(dto.terminals),
+        shops: namedParts(dto.shops),
     };
 }
 
@@ -150,6 +185,12 @@ export class StarmapModel {
         this.objects = new Map();
         /** @type {Map<string, MapObject[]>} */
         this.children = new Map();
+        /**
+         * The chosen object, which stays whatever would hide it (REQ-MAP-023).
+         *
+         * @type {string | null}
+         */
+        this.chosen = null;
     }
 
     /**
@@ -222,6 +263,20 @@ export class StarmapModel {
     }
 
     /**
+     * Whether an object is a body or lies below it.
+     *
+     * @param {string} id the object
+     * @param {string} area a star system, planet or moon
+     * @returns {boolean} true when the way up from the object passes the area
+     */
+    liesIn(id, area) {
+        for (let at = /** @type {string | null} */ (id); at !== null; at = this.parentOf(at)) {
+            if (at === area) return true;
+        }
+        return false;
+    }
+
+    /**
      * Finds the level that shows an object: a planet or moon is a level itself.
      *
      * @param {MapObject} object the object
@@ -259,25 +314,34 @@ export class StarmapModel {
     }
 
     /**
-     * Lists what belongs directly to a star system or body and shows in the starting state.
+     * Whether the map and the list show an object: its kind is on, or it is the chosen one.
+     *
+     * @param {MapObject} object the object
+     * @returns {boolean} true for a shown one
+     */
+    shows({ id, shownAtFirst }) {
+        return shownAtFirst || id === this.chosen;
+    }
+
+    /**
+     * Lists what belongs directly to a star system or body and shows.
      *
      * @param {string} id the star system or body
      * @returns {MapObject[]} the objects
      */
     membersOf(id) {
-        return this.childrenOf(id).filter((object) => object.shownAtFirst);
+        return this.childrenOf(id).filter((object) => this.shows(object));
     }
 
     /**
      * Counts the places on a body, those of its moons included.
      *
      * @param {string} id the body
-     * @returns {number} how many places show there
+     * @returns {number} how many places of a kind that is on lie there
      */
     placesOn(id) {
-        return this.membersOf(id).reduce(
-            (sum, object) => sum + (isPlace(object) ? 1 : this.placesOn(object.id)),
-            0,
-        );
+        return this.childrenOf(id)
+            .filter((object) => object.shownAtFirst)
+            .reduce((sum, object) => sum + (isPlace(object) ? 1 : this.placesOn(object.id)), 0);
     }
 }

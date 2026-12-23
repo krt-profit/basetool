@@ -9,3 +9,5 @@
   Entfernungen, in dem auch volle Planeten lesbar bleiben.
 - Die Sternenkarte hat eine 3D-Ansicht: Planeten und Monde lassen sich drehen, Orte auf der Rückseite
   nennt die Liste. Sie wird erst geladen, wenn man sie wählt, und braucht WebGL 2.
+- Die Sternenkarte hat eine Suche über alle Systeme. Sie findet Orte nach deutschem und englischem
+  Namen, UEX-Name und -Code sowie nach ihren Terminals und Shops.

@@ -111,7 +111,7 @@ function layOutSystem(model, focus) {
     return {
         radius: 0,
         objects: all
-            .filter(({ object }) => object.shownAtFirst)
+            .filter(({ object }) => model.shows(object))
             .map(({ object, position }) => {
                 const distance = Math.hypot(...position);
                 const at = distance === 0 ? position : atDistance(position, share(distance, reach));
@@ -163,7 +163,7 @@ function layOutBody(model, body) {
         objects: [
             { object: body, at: /** @type {MapVector} */ ([0, 0, 0]), surface: false },
             ...all
-                .filter(({ object }) => object.shownAtFirst)
+                .filter(({ object }) => model.shows(object))
                 .map(({ object, offset, height, surface }) => ({
                     object,
                     at: atDistance(
