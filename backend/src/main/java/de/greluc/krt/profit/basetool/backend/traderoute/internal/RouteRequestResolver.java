@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
@@ -80,7 +81,7 @@ public class RouteRequestResolver {
             known.roundTrip(),
             known.startTerminalId(),
             known.endTerminalId(),
-            known.objective(),
+            objectiveOf(known, flying),
             known.timeLimitMinutes() == null ? null : Duration.ofMinutes(known.timeLimitMinutes()),
             known.minimumProfit(),
             known.places(),
@@ -88,7 +89,8 @@ public class RouteRequestResolver {
             known.excludedTerminalIds(),
             known.commodities(),
             known.offers(),
-            overheads.effective(memberId));
+            overheads.effective(memberId),
+            known.plannedRuns());
     TravelConditions conditions =
         FlyingShip.conditionsOf(
             flying, RouteReachability.avoidancesOf(known.avoided(), geometry.systemGraph()));
@@ -96,7 +98,23 @@ public class RouteRequestResolver {
     requireAllowedEnds(query);
     requireRoomForNamedTerminals(query);
     requireDrivesForTimes(query);
-    return new ResolvedRequest(query, data, conditions);
+    return new ResolvedRequest(
+        query,
+        data,
+        conditions,
+        RouteReachability.vanished(
+            known.avoided(), geometry.systemGraph(), snapshot.starSystemIds()));
+  }
+
+  /** Reads the objective; without a known drive a fresh form has only maximum profit to offer. */
+  @NotNull
+  private static RouteObjective objectiveOf(
+      @NotNull RouteRequest request, @NotNull List<FlyingShip> flying) {
+    if (request.objective() != null) {
+      return request.objective();
+    }
+    boolean timesKnown = flying.stream().map(FlyingShip::ship).allMatch(RouteShip::driveKnown);
+    return timesKnown ? RouteObjective.PROFIT_PER_HOUR : RouteObjective.MAX_PROFIT;
   }
 
   private int maxStopsOf(@NotNull RouteRequest request) {

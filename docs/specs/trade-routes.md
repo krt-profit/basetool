@@ -420,7 +420,7 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
   another objective fails validation.
 - A route with an unknown duration is skipped under profit per hour, fastest and maximum profit
   with a time limit. While a ship of the list has no known drive, the time objectives and the time
-  limit are disabled.
+  limit are disabled, and a request that names no objective means maximum profit.
 - Profit and duration are those of the whole list: the convoy total and the convoy duration.
 
 **Acceptance**
@@ -533,7 +533,8 @@ far. One ship's money never funds another ship's purchase. No member balance pre
   `GET`/`PUT /api/v1/trade-routes/stop-overheads` reads and replaces the caller's own.
 - The form's last values (ships, drives, reserves, filters, lists, objective) are kept per browser
   (REQ-UI-017).
-- A fresh form: profit per hour, up to 3 stops, no round trip, no start or end terminal; all
+- A fresh form: profit per hour (maximum profit while a ship has no known drive), up to 3 stops, no
+  round trip, no start or end terminal; all
   systems, location kinds and loading modes; refuelling, armistice, illegal commodities, warning
   commodities and probably available off; monitoring any; no budget; reserve 0; planned runs 1; no
   rating thresholds; no avoided connections or systems. The ship list is required and has no preset.
@@ -590,7 +591,8 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 - The request names an avoided connection by the orbits of its two gateways. A connection or system
   the graph does not hold is passed over.
 - Both lists are kept per browser like the rest of the form and enter the fingerprint
-  (REQ-TRADE-040).
+  (REQ-TRADE-040). The result names the connections and systems that no longer exist, so that the
+  form can say that they have no effect.
 - No jump connection carries a risk value; risk enters only through the two lists.
 
 **Acceptance**
@@ -714,8 +716,8 @@ Stops, loading and cargo stay in `traderoute`.
 
 - Every route shows **runs covered**: the minimum over its purchases (stock ÷ quantity) and its
   sales with known demand (demand ÷ quantity); "unknown" without data.
-- An optional request field **planned runs** k (1 by default) makes the engine plan with stock ÷ k
-  and known demand ÷ k. No restock is assumed.
+- An optional request field **planned runs** k (1 by default, at most 100) makes the engine plan with
+  stock ÷ k and known demand ÷ k, rounded down. No restock is assumed.
 
 **Acceptance**
 

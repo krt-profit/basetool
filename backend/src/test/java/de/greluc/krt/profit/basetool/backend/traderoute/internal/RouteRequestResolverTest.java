@@ -124,6 +124,33 @@ class RouteRequestResolverTest {
   }
 
   @Test
+  @DisplayName("a ship list without a known drive becomes a query for maximum profit")
+  void aFreshFormWithoutADriveOptimisesTheProfit() {
+    lenient().when(ships.resolve(any(), any())).thenReturn(List.of(ship(true), ship(false)));
+
+    assertThat(resolver(10).resolve(new Draft().build(), MEMBER).query().objective())
+        .isEqualTo(RouteObjective.MAX_PROFIT);
+  }
+
+  @Test
+  @DisplayName("the planned runs reach the query, one when left out")
+  void thePlannedRunsReachTheQuery() {
+    assertThat(resolver(10).resolve(new Draft().build(), MEMBER).query().plannedRuns()).isOne();
+    assertThat(
+            resolver(10).resolve(new Draft().plannedRuns(3).build(), MEMBER).query().plannedRuns())
+        .isEqualTo(3);
+  }
+
+  @Test
+  @DisplayName("an avoided system nobody knows any more is named, a live one is not")
+  void aVanishedAvoidanceIsNamed() {
+    RouteAvoidances avoided = new RouteAvoidances(Set.of(), Set.of(SYSTEM, UNKNOWN));
+
+    assertThat(resolver(10).resolve(new Draft().avoided(avoided).build(), MEMBER).vanished())
+        .isEqualTo(new RouteAvoidances(Set.of(), Set.of(UNKNOWN)));
+  }
+
+  @Test
   @DisplayName("the query computes with the stop overheads of the member who asks")
   void theQueryTakesTheMembersOverheads() {
     assertThat(resolver(10).resolve(new Draft().build(), MEMBER).query().overheads())
@@ -311,7 +338,7 @@ class RouteRequestResolverTest {
     lenient().when(ships.resolve(any(), any())).thenReturn(List.of(ship(true), ship(false)));
     String messageKey = "error.traderoute.objective.unknownDrive";
 
-    refuses(new Draft(), messageKey);
+    refuses(new Draft().objective(RouteObjective.PROFIT_PER_HOUR, null, null), messageKey);
     refuses(new Draft().objective(RouteObjective.FASTEST, null, 1L), messageKey);
     refuses(new Draft().objective(RouteObjective.MAX_PROFIT, 90, null), messageKey);
     Draft profit = new Draft().objective(RouteObjective.MAX_PROFIT, null, null);
@@ -377,13 +404,15 @@ class RouteRequestResolverTest {
     private @Nullable Integer maxStops;
     private @Nullable UUID start;
     private @Nullable UUID end;
-    private RouteObjective objective = RouteObjective.PROFIT_PER_HOUR;
+    private @Nullable RouteObjective objective;
     private @Nullable Integer timeLimit;
     private @Nullable Long minimumProfit;
     private RoutePlaceFilters places = RoutePlaceFilters.DEFAULT;
     private Set<UUID> forced = Set.of();
     private Set<UUID> excluded = Set.of();
     private RouteCommodityFilters commodities = RouteCommodityFilters.DEFAULT;
+    private RouteAvoidances avoided = RouteAvoidances.DEFAULT;
+    private @Nullable Integer plannedRuns;
 
     Draft start(UUID terminal) {
       start = terminal;
@@ -431,6 +460,16 @@ class RouteRequestResolverTest {
       return this;
     }
 
+    Draft avoided(RouteAvoidances places) {
+      avoided = places;
+      return this;
+    }
+
+    Draft plannedRuns(int runs) {
+      plannedRuns = runs;
+      return this;
+    }
+
     RouteRequest build() {
       return new RouteRequest(
           List.of(new RouteShipEntry(UUID.randomUUID(), null, null, null, 0, null)),
@@ -446,7 +485,8 @@ class RouteRequestResolverTest {
           excluded,
           commodities,
           RouteOfferFilters.DEFAULT,
-          RouteAvoidances.DEFAULT);
+          avoided,
+          plannedRuns);
     }
 
     @Override

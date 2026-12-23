@@ -39,6 +39,7 @@ final class TradeRouteSettings {
         defaults.prices(),
         defaults.availability(),
         defaults.snapshot(),
-        defaults.time());
+        defaults.time(),
+        defaults.search());
   }
 }

@@ -59,7 +59,8 @@ class RouteRequestValidationTest {
     assertThat(violations(request)).isEmpty();
     assertThat(request.maxStops()).isNull();
     assertThat(request.roundTrip()).isFalse();
-    assertThat(request.objective()).isEqualTo(RouteObjective.PROFIT_PER_HOUR);
+    assertThat(request.objective()).isNull();
+    assertThat(request.plannedRuns()).isOne();
     assertThat(request.timeLimitMinutes()).isNull();
     assertThat(request.minimumProfit()).isNull();
     assertThat(request.forcedTerminalIds()).isEmpty();
@@ -91,6 +92,7 @@ class RouteRequestValidationTest {
   @ValueSource(
       strings = {
         "\"maxStops\":2",
+        "\"plannedRuns\":100",
         "\"avoided\":{}",
         "\"avoided\":{\"starSystemIds\":[\"" + ID + "\"]}",
         "\"avoided\":{\"connections\":[{\"gatewayOrbitId\":\""
@@ -120,6 +122,9 @@ class RouteRequestValidationTest {
         "\"avoided\":{\"connections\":[{\"gatewayOrbitId\":\"" + ID + "\"}]}",
         "\"roundTrip\":true,\"endTerminalId\":\"" + ID + "\"",
         "\"startTerminalId\":\"" + ID + "\",\"endTerminalId\":\"" + ID + "\"",
+        "\"plannedRuns\":0",
+        "\"plannedRuns\":101",
+        "\"timeLimitMinutes\":90",
         "\"objective\":\"FASTEST\"",
         "\"objective\":\"FASTEST\",\"minimumProfit\":0",
         "\"objective\":\"FASTEST\",\"minimumProfit\":1,\"timeLimitMinutes\":90",

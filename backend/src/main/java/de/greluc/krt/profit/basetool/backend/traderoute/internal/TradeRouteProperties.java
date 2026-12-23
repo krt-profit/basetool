@@ -40,6 +40,7 @@ import org.springframework.validation.annotation.Validated;
  * @param availability which grades make a price row probably available
  * @param snapshot how long the data in memory is used
  * @param time what a stop costs in time
+ * @param search what a search returns
  */
 @Validated
 @ConfigurationProperties(prefix = "traderoute")
@@ -48,10 +49,14 @@ public record TradeRouteProperties(
     @DefaultValue @NotNull @Valid Prices prices,
     @DefaultValue @NotNull @Valid Availability availability,
     @DefaultValue @NotNull @Valid Snapshot snapshot,
-    @DefaultValue @NotNull @Valid RouteTimeSettings time) {
+    @DefaultValue @NotNull @Valid RouteTimeSettings time,
+    @DefaultValue @NotNull @Valid Search search) {
 
   /** The lowest inventory grade UEX reports, an empty terminal. */
   private static final int LOWEST_GRADE = 1;
+
+  /** The most alternatives a result can carry. */
+  private static final int MOST_ALTERNATIVES = 9;
 
   /** The highest inventory grade UEX reports, a full terminal. */
   private static final int HIGHEST_GRADE = 7;
@@ -90,6 +95,13 @@ public record TradeRouteProperties(
       return search <= route;
     }
   }
+
+  /**
+   * What a search returns (REQ-TRADE-037).
+   *
+   * @param alternatives the most routes beside the best one
+   */
+  public record Search(@DefaultValue("4") @Min(0) @Max(MOST_ALTERNATIVES) int alternatives) {}
 
   /**
    * The age limits of a price in days (REQ-TRADE-004).

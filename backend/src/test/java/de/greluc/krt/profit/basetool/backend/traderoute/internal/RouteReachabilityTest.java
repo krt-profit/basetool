@@ -111,6 +111,22 @@ class RouteReachabilityTest {
   }
 
   @Test
+  @DisplayName("an avoided connection without a tunnel is named, a present one is not")
+  void aConnectionWithoutATunnelHasVanished() {
+    AvoidedConnection present =
+        new AvoidedConnection(id(gate("stanton", "nyx")), id(gate("nyx", "stanton")));
+    AvoidedConnection gone =
+        new AvoidedConnection(id(gate("stanton", "nyx")), id(gate("pyro", "stanton")));
+
+    assertThat(
+            RouteReachability.vanished(
+                new RouteAvoidances(Set.of(present, gone), Set.of(id("nyx"))),
+                geometry.systemGraph(),
+                Set.of()))
+        .isEqualTo(new RouteAvoidances(Set.of(gone), Set.of()));
+  }
+
+  @Test
   @DisplayName("the terminals of an avoided gateway count as excluded, a forced one is dropped")
   void anAvoidedGatewayIsExcluded() {
     RouteQuery restricted = restrict(query(HOME, null, Set.of(GATEWAY)), avoiding());
@@ -229,6 +245,7 @@ class RouteReachabilityTest {
         Set.of(),
         RouteCommodityFilters.DEFAULT,
         RouteOfferFilters.DEFAULT,
-        RouteQueries.OVERHEADS);
+        RouteQueries.OVERHEADS,
+        1);
   }
 }

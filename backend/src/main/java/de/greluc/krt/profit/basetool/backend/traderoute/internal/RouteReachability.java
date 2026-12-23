@@ -68,6 +68,39 @@ class RouteReachability {
   }
 
   /**
+   * Finds what a request avoids and nobody knows any more, so that it has no effect.
+   *
+   * @param avoided what the request avoids
+   * @param graph the jump tunnels there are
+   * @param liveSystems the star systems there are, with or without a tunnel
+   * @return the connections and systems without an effect
+   */
+  @NotNull
+  static RouteAvoidances vanished(
+      @NotNull RouteAvoidances avoided,
+      @NotNull SystemGraph graph,
+      @NotNull Set<UUID> liveSystems) {
+    Set<UUID> systems =
+        Stream.concat(
+                liveSystems.stream(),
+                graph.edges().stream()
+                    .flatMap(
+                        edge -> Stream.of(edge.from().starSystemId(), edge.to().starSystemId())))
+            .collect(Collectors.toSet());
+    return new RouteAvoidances(
+        avoided.connections().stream()
+            .filter(asked ->
+                graph.connections().stream()
+                    .noneMatch(connection ->
+                        asked.isBetween(
+                            connection.first().orbitId(), connection.second().orbitId())))
+            .collect(Collectors.toSet()),
+        avoided.starSystemIds().stream()
+            .filter(system -> !systems.contains(system))
+            .collect(Collectors.toSet()));
+  }
+
+  /**
    * Excludes the terminals the avoidances take out. A forced terminal at an avoided gateway is
    * dropped like any other excluded one; a named terminal in an avoided system is refused.
    *

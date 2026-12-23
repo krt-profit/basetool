@@ -47,7 +47,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param roundTrip whether the route ends at its first stop
  * @param startTerminalId the first stop, or {@code null} for the engine's choice
  * @param endTerminalId the last stop, or {@code null} for the engine's choice
- * @param objective what the search optimises, profit per hour when left out
+ * @param objective what the search optimises; left out it is profit per hour, or maximum profit
+ *     while a ship has no known drive
  * @param timeLimitMinutes the longest duration, only for maximum profit
  * @param minimumProfit the least profit in aUEC, only for fastest and required there
  * @param places where stops may lie
@@ -56,6 +57,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param commodities which commodities may be traded
  * @param offers how good data and ratings must be
  * @param avoided the jump connections and star systems the route must not take
+ * @param plannedRuns how often the route is to be flown on today's stock, once when left out
  */
 public record RouteRequest(
     @NotNull @NotEmpty @Size(max = RouteRequestLimits.MAX_SHIPS)
@@ -64,7 +66,7 @@ public record RouteRequest(
     boolean roundTrip,
     @Nullable UUID startTerminalId,
     @Nullable UUID endTerminalId,
-    RouteObjective objective,
+    @Nullable RouteObjective objective,
     @Nullable @Min(1) Integer timeLimitMinutes,
     @Nullable @Min(1) @Max(RouteRequestLimits.MAX_AUEC) Long minimumProfit,
     @Valid RoutePlaceFilters places,
@@ -74,17 +76,18 @@ public record RouteRequest(
         Set<@NotNull UUID> excludedTerminalIds,
     @With @Valid RouteCommodityFilters commodities,
     @Valid RouteOfferFilters offers,
-    @Valid RouteAvoidances avoided) {
+    @Valid RouteAvoidances avoided,
+    @Min(1) @Max(RouteRequestLimits.MAX_RUNS) Integer plannedRuns) {
 
   /** Copies the lists and fills in what the request leaves out. */
   public RouteRequest {
-    objective = objective == null ? RouteObjective.PROFIT_PER_HOUR : objective;
     places = places == null ? RoutePlaceFilters.DEFAULT : places;
     forcedTerminalIds = copyOr(forcedTerminalIds, Set.of());
     excludedTerminalIds = copyOr(excludedTerminalIds, Set.of());
     commodities = commodities == null ? RouteCommodityFilters.DEFAULT : commodities;
     offers = offers == null ? RouteOfferFilters.DEFAULT : offers;
     avoided = avoided == null ? RouteAvoidances.DEFAULT : avoided;
+    plannedRuns = plannedRuns == null ? 1 : plannedRuns;
   }
 
   /**
@@ -124,7 +127,7 @@ public record RouteRequest(
   @AssertTrue(
       message = "Fastest needs a minimum profit, and only maximum profit takes a time limit")
   public boolean isObjectiveBounded() {
-    return switch (objective) {
+    return switch (objective == null ? RouteObjective.PROFIT_PER_HOUR : objective) {
       case MAX_PROFIT -> minimumProfit == null;
       case PROFIT_PER_HOUR -> minimumProfit == null && timeLimitMinutes == null;
       case FASTEST -> minimumProfit != null && timeLimitMinutes == null;

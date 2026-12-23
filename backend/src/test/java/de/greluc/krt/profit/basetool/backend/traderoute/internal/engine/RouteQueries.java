@@ -53,7 +53,28 @@ public final class RouteQueries {
 
   private RouteQueries() {}
 
-  static RouteQuery with(RoutePlaceFilters places) {
+  /** Asks for a route without any filter. */
+  public static RouteQuery with(RouteObjective objective) {
+    RouteQuery query = with(RoutePlaceFilters.DEFAULT);
+    return new RouteQuery(
+        query.ships(),
+        query.maxStops(),
+        query.roundTrip(),
+        null,
+        null,
+        objective,
+        null,
+        null,
+        query.places(),
+        Set.of(),
+        Set.of(),
+        query.commodities(),
+        query.offers(),
+        query.overheads(),
+        query.plannedRuns());
+  }
+
+  public static RouteQuery with(RoutePlaceFilters places) {
     return with(places, null, null, Set.of(), Set.of());
   }
 
@@ -78,7 +99,8 @@ public final class RouteQueries {
         excluded,
         RouteCommodityFilters.DEFAULT,
         RouteOfferFilters.DEFAULT,
-        OVERHEADS);
+        OVERHEADS,
+        1);
   }
 
   private static Map<LocationKind, Integer> everywhere(int minutes) {

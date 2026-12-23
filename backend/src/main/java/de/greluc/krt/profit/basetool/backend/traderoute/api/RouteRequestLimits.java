@@ -31,6 +31,9 @@ public final class RouteRequestLimits {
   /** The most ids one filter list takes. */
   public static final int MAX_LISTED = 500;
 
+  /** The most runs a route can be planned for (REQ-TRADE-036). */
+  public static final int MAX_RUNS = 100;
+
   /** The highest amount of a request in whole aUEC. */
   public static final long MAX_AUEC = 1_000_000_000_000L;
 
