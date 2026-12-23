@@ -110,9 +110,11 @@ class P4kRecordPathsTest {
             P4kSourced.absent(),
             P4kSourced.absent(),
             P4kSourced.absent(),
-            List.of(
-                new P4kSourced<>("i1", P4kValueOrigin.UNENCRYPTED),
-                new P4kSourced<>("i2", P4kValueOrigin.ENCRYPTED)),
+            new P4kSourced<>(
+                List.of(
+                    new P4kSourced<>("i1", P4kValueOrigin.UNENCRYPTED),
+                    new P4kSourced<>("i2", P4kValueOrigin.ENCRYPTED)),
+                P4kValueOrigin.ENCRYPTED),
             null);
     P4kCorrectionPath path = P4kCorrectionPath.parse("itemGuids");
 
@@ -120,7 +122,7 @@ class P4kRecordPathsTest {
 
     assertThat(P4kRecordPaths.target(P4kShopDto.class, path, 1).type()).isEqualTo(String.class);
     assertThat(P4kRecordPaths.read(shop, path, 1)).isEqualTo(new P4kRecordPaths.Located("i2"));
-    assertThat(corrected.itemGuids())
+    assertThat(corrected.itemGuids().value())
         .containsExactly(
             new P4kSourced<>("i1", P4kValueOrigin.UNENCRYPTED),
             new P4kSourced<>("i9", P4kValueOrigin.ENCRYPTED));

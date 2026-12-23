@@ -47,7 +47,7 @@ import org.jetbrains.annotations.Nullable;
  * @param commodityExchange whether the shop is a commodity exchange or terminal
  * @param inventory the stem of the inventory file, absent while the item list is unknown
  * @param itemGuids the item GUIDs of the inventory file, each with the origin of its own cell;
- *     {@code null} exactly when unknown
+ *     missing exactly when unknown
  * @param containers the names of the containers from the system root down to the one holding the
  *     shop, or {@code null}
  */
@@ -64,7 +64,7 @@ public record P4kShopDto(
     @NotNull P4kSourced<String> brand,
     @NotNull P4kSourced<Boolean> commodityExchange,
     @NotNull P4kSourced<String> inventory,
-    @Nullable List<P4kSourced<String>> itemGuids,
+    @NotNull P4kSourced<List<P4kSourced<String>>> itemGuids,
     @Nullable List<String> containers)
     implements P4kRecord {
 
@@ -138,25 +138,5 @@ public record P4kShopDto(
   public String reportName() {
     String registry = registryName.value();
     return registry == null || registry.isBlank() ? entityName.value() : registry;
-  }
-
-  /**
-   * Parses {@link #entityGuid()}.
-   *
-   * @return the GUID, or {@code null} when absent or not a UUID
-   */
-  @Nullable
-  public UUID parsedEntityGuid() {
-    return P4kGuids.parse(entityGuid.value());
-  }
-
-  /**
-   * Whether the shop's item list is known: the catalogue writes {@code null} for an unknown list,
-   * which never means "sells nothing".
-   *
-   * @return {@code true} when {@link #itemGuids()} is a list, an empty one included
-   */
-  public boolean hasItemList() {
-    return itemGuids != null;
   }
 }

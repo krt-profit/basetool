@@ -25,6 +25,7 @@ import jakarta.persistence.Embeddable;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import java.util.UUID;
+import lombok.With;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -40,5 +41,5 @@ import org.jetbrains.annotations.Nullable;
 public record BlueprintPoolSlot(
     @Column(name = "blueprint_guid") @Nullable UUID blueprintGuid,
     @Column(name = "weight") @Nullable Double weight,
-    @Enumerated(EnumType.STRING) @Column(name = "p4k_value_origin", length = 16) @Nullable
+    @With @Enumerated(EnumType.STRING) @Column(name = "p4k_value_origin", length = 16) @Nullable
         P4kValueOrigin p4kValueOrigin) {}

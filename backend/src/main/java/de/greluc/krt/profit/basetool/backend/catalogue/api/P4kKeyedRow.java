@@ -96,6 +96,20 @@ public interface P4kKeyedRow {
   void setP4kHiddenAt(@Nullable Instant p4kHiddenAt);
 
   /**
+   * Returns the origins an APPLY attested for the row's columns (REQ-P4K-085).
+   *
+   * @return the attested origins
+   */
+  P4kValueOrigins getP4kValueOrigins();
+
+  /**
+   * Sets the attested origins of the row's columns.
+   *
+   * @param p4kValueOrigins the origins
+   */
+  void setP4kValueOrigins(P4kValueOrigins p4kValueOrigins);
+
+  /**
    * Whether the row is out of the game or hidden, so it leaves every picker and its references show
    * the "no longer in the game" notice (REQ-P4K-013).
    *

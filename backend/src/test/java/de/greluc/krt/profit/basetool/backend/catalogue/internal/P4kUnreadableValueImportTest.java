@@ -1,0 +1,486 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
+import jakarta.persistence.EntityManager;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.StreamSupport;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * A cell the catalogue states but cannot read takes nothing away in any kind: the stored value
+ * stays without its attestation, and a preview and an APPLY report the column. A cell the source
+ * leaves out clears the stored value (REQ-P4K-003, REQ-P4K-085).
+ */
+@SpringBootTest
+@Transactional
+class P4kUnreadableValueImportTest {
+
+  private static final String GUID = "guid";
+  private static final String UNREADABLE = "unreadable";
+  private static final String CONTRACTS = "projections.contracts";
+  private static final UUID BATTAGLIA = UUID.fromString("b74ed677-1f03-4e8e-abed-8896d3bc0e2d");
+  private static final UUID VAUGHN = UUID.fromString("6876ee7a-114b-4414-9af1-bfdcdd303204");
+
+  /** The United Wayfarers Club, whose released contracts grant reputation. */
+  private static final UUID WAYFARERS = UUID.fromString("f9a36b95-12b8-4fe3-a465-cec1d548c94b");
+
+  @Autowired private P4kImportService service;
+  @Autowired private P4kImportJobRepository jobRepository;
+  @Autowired private P4kImportChangeRepository changeRepository;
+  @Autowired private EntityManager entityManager;
+  @Autowired private JdbcTemplate jdbc;
+
+  private P4kImportRuns runs;
+
+  @BeforeEach
+  void setUp() {
+    runs = new P4kImportRuns(service, jobRepository);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "projections.contracts, b74ed677-1f03-4e8e-abed-8896d3bc0e2d, canBeShared/value,"
+        + " game_contract, can_be_shared",
+    "projections.contracts, b74ed677-1f03-4e8e-abed-8896d3bc0e2d, canBeShared/layer,"
+        + " game_contract, can_be_shared_layer",
+    "projections.contracts, b74ed677-1f03-4e8e-abed-8896d3bc0e2d, illegal/value,"
+        + " game_contract, illegal",
+    "projections.contracts, b74ed677-1f03-4e8e-abed-8896d3bc0e2d, title, game_contract, title",
+    "projections.contracts, b74ed677-1f03-4e8e-abed-8896d3bc0e2d, timeToComplete,"
+        + " game_contract, time_to_complete",
+    "definitions.factions, 01bcfe41-40d7-48a6-bab2-eac7d902e9b2, factionType,"
+        + " game_faction, faction_type",
+    "definitions.factions, 01bcfe41-40d7-48a6-bab2-eac7d902e9b2, noLegalRights,"
+        + " game_faction, no_legal_rights",
+    "definitions.factions, 29e65591-d776-49a4-9a98-eb1fd7c51fcc, factionReputationRef,"
+        + " game_faction, faction_reputation_id",
+    "definitions.factionReputations, 6fe6526a-4ae0-44ec-a5b7-4a1a7f8bdc97, lawful,"
+        + " faction_reputation, lawful",
+    "definitions.factionReputations, 6fe6526a-4ae0-44ec-a5b7-4a1a7f8bdc97,"
+        + " reputationContextPropertiesUi, faction_reputation, context_id",
+    "definitions.reputationScopes, d1eb915e-95c8-43a7-b5c7-a612bb7a16c9, scopeName,"
+        + " reputation_scope, scope_name",
+    "definitions.reputationContexts, 72566f62-dff6-41d7-9267-974c0498abe8, primaryScopeContext,"
+        + " reputation_context, primary_scope_id",
+    "definitions.reputationStandings, 177eb8d1-729a-4867-a164-a083153b30af, minReputation,"
+        + " reputation_standing, min_reputation"
+  })
+  void aStoredValueStaysUnattested_andIsReported_whenItsCellCannotBeRead(
+      @NotNull String dataset,
+      @NotNull UUID guid,
+      @NotNull String cell,
+      @NotNull String table,
+      @NotNull String column) {
+    ObjectNode root = P4kTestCatalogues.tree();
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+    Column stored = new Column(table, column, guid);
+    final String before = stored.value();
+    assertThat(stored.isAttested()).isTrue();
+    setState(P4kReducedRecords.row(root, dataset, GUID, guid.toString()), cell, UNREADABLE);
+
+    assertReported(root, guid, column);
+
+    assertThat(stored.value()).isNotNull().isEqualTo(before);
+    assertThat(stored.isAttested()).isFalse();
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "definitions.factions, 01bcfe41-40d7-48a6-bab2-eac7d902e9b2, enemyFactions,"
+        + " game_faction, enemy_ids, game_faction_enemy, game_faction_id",
+    "definitions.reputationScopes, d1eb915e-95c8-43a7-b5c7-a612bb7a16c9, standingMap/standings,"
+        + " reputation_scope, standing_ids, reputation_scope_standing, scope_id",
+    "definitions.reputationContexts, 72566f62-dff6-41d7-9267-974c0498abe8, scopeContextList,"
+        + " reputation_context, scope_ids, reputation_context_scope, context_id"
+  })
+  void aStoredLinkListStaysUnattested_andIsReported_whenItsCellCannotBeRead(
+      @NotNull String dataset,
+      @NotNull UUID guid,
+      @NotNull String cell,
+      @NotNull String table,
+      @NotNull String column,
+      @NotNull String linkTable,
+      @NotNull String owner) {
+    ObjectNode root = P4kTestCatalogues.tree();
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+    Column stored = new Column(table, column, guid);
+    final List<String> before = entries(table, guid, linkTable, owner);
+    assertThat(stored.isAttested()).isTrue();
+    setState(P4kReducedRecords.row(root, dataset, GUID, guid.toString()), cell, UNREADABLE);
+
+    assertReported(root, guid, column);
+
+    assertThat(entries(table, guid, linkTable, owner)).isNotEmpty().isEqualTo(before);
+    assertThat(stored.isAttested()).isFalse();
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "projections.contracts, b74ed677-1f03-4e8e-abed-8896d3bc0e2d, pickupPlaces,"
+        + " game_contract, pickup_places, game_contract_pickup_place, contract_id",
+    "projections.contracts, b74ed677-1f03-4e8e-abed-8896d3bc0e2d, reputationGains,"
+        + " game_contract, reputation_gains, game_contract_reputation_gain, contract_id",
+    "projections.contracts, b74ed677-1f03-4e8e-abed-8896d3bc0e2d, standingRequirements,"
+        + " game_contract, standing_requirements, game_contract_standing_requirement,"
+        + " contract_id",
+    "contractScenarios, 197edd18-dfd6-4ad4-b061-88cf56632e3c, factionRewardTiers,"
+        + " game_contract_scenario, tiers, game_contract_scenario_tier, scenario_id",
+    "definitions.factions, 01bcfe41-40d7-48a6-bab2-eac7d902e9b2, friendlyFireBehaviorOverrides,"
+        + " game_faction, friendly_fire, game_faction_friendly_fire, game_faction_id",
+    "definitions.reputationPerks, 3d1543be-bfb7-471e-b985-ef34a7a711b0, perks,"
+        + " reputation_perk_list, perks, reputation_perk, reputation_perk_list_id",
+    "definitions.blueprintPools, 6876ee7a-114b-4414-9af1-bfdcdd303204, blueprintRewards,"
+        + " blueprint_pool, slots, blueprint_pool_slot, pool_id"
+  })
+  void theStoredEntriesStayUnattested_andAreReported_whenTheirListCannotBeRead(
+      @NotNull String dataset,
+      @NotNull UUID guid,
+      @NotNull String cell,
+      @NotNull String table,
+      @NotNull String column,
+      @NotNull String entryTable,
+      @NotNull String owner) {
+    ObjectNode root = P4kTestCatalogues.tree();
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+    final List<String> before = entries(table, guid, entryTable, owner);
+    assertThat(attestedEntries(table, guid, entryTable, owner)).isPositive();
+    setState(P4kReducedRecords.row(root, dataset, GUID, guid.toString()), cell, UNREADABLE);
+
+    assertReported(root, guid, column);
+
+    assertThat(entries(table, guid, entryTable, owner)).isNotEmpty().isEqualTo(before);
+    assertThat(attestedEntries(table, guid, entryTable, owner)).isZero();
+  }
+
+  @ParameterizedTest
+  @CsvSource({"scopeGuid, false", "factionReputationGuid, true"})
+  void theEarnedScopesStay_whenAGainThatMayNameTheFactionCannotBeRead(
+      @NotNull String cell, boolean everyFaction) {
+    ObjectNode root = P4kTestCatalogues.tree();
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+    Column scopes = new Column("faction_reputation", "earned_scope_ids", WAYFARERS);
+    final List<String> before =
+        entries(
+            "faction_reputation",
+            WAYFARERS,
+            "faction_reputation_earned_scope",
+            "faction_reputation_id");
+    assertThat(scopes.isAttested()).isTrue();
+    setState((ObjectNode) wayfarersGain(root), cell, UNREADABLE);
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), false).runId();
+
+    assertThat(
+            entries(
+                "faction_reputation",
+                WAYFARERS,
+                "faction_reputation_earned_scope",
+                "faction_reputation_id"))
+        .isNotEmpty()
+        .isEqualTo(before);
+    assertThat(scopes.isAttested()).isFalse();
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .filteredOn(change -> UNREADABLE.equals(change.getNewValue()))
+        .filteredOn(change -> "earned_scope_ids".equals(change.getFieldName()))
+        .extracting(P4kImportChange::getGuid)
+        .containsExactlyInAnyOrderElementsOf(
+            everyFaction
+                ? P4kReducedRecords.keys(root, "definitions.factionReputations", GUID)
+                : List.of(WAYFARERS));
+  }
+
+  @Test
+  void aContractsValueAndList_areCleared_whenTheSourceLeavesThemOut() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+    ObjectNode row = P4kReducedRecords.row(root, CONTRACTS, GUID, BATTAGLIA.toString());
+    setState(row, "canBeShared/value", "absent");
+    setState(row, "reputationGains", "null");
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), false).runId();
+
+    Column shared = new Column("game_contract", "can_be_shared", BATTAGLIA);
+    assertThat(shared.value()).isNull();
+    assertThat(shared.isAttested()).isFalse();
+    assertThat(entries("game_contract", BATTAGLIA, "game_contract_reputation_gain", "contract_id"))
+        .isEmpty();
+    assertThat(unreadable(P4kImportRuns.report(changeRepository, runId), BATTAGLIA)).isEmpty();
+  }
+
+  @Test
+  void aNewContract_reportsTheCellsItCannotRead() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode row = P4kReducedRecords.row(root, CONTRACTS, GUID, BATTAGLIA.toString());
+    setState(row, "canBeShared/value", UNREADABLE);
+    setState(row, "illegal/value", UNREADABLE);
+
+    assertReported(root, BATTAGLIA, "can_be_shared", "illegal");
+
+    assertThat(new Column("game_contract", "illegal", BATTAGLIA).value()).isNull();
+  }
+
+  @Test
+  void aPoolsTotalWeightStays_whenItsCellCannotBeRead() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+    Column weight = new Column("blueprint_pool", "total_weight", VAUGHN);
+    final String before = weight.value();
+    ObjectNode row =
+        (ObjectNode)
+            StreamSupport.stream(
+                    P4kReducedRecords.rows(root, "projections.blueprintPoolWeights").spliterator(),
+                    false)
+                .filter(P4kUnreadableValueImportTest::isVaughn)
+                .findFirst()
+                .orElseThrow();
+    setState(row, "totalWeight", UNREADABLE);
+
+    assertReported(root, VAUGHN, "total_weight");
+
+    assertThat(weight.value()).isNotNull().isEqualTo(before);
+    assertThat(weight.isAttested()).isFalse();
+  }
+
+  @Test
+  void aResourceTypesCargoBoxCheckAndContainersStay_whenTheirCellsCannotBeRead() {
+    UUID ore = UUID.fromString("addc9aa4-5d2d-4c0d-b01b-ad2b2e50a5d6");
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+    Column check = new Column("resource_type", "validate_default_cargo_box", ore);
+    final String before = check.value();
+    String containerTable = "resource_type_cargo_container";
+    final List<String> containers =
+        entries("resource_type", ore, containerTable, "resource_type_id");
+    ObjectNode row =
+        P4kReducedRecords.row(root, P4kReducedRecords.RESOURCE_TYPES, GUID, ore.toString());
+    setState(row, "validateDefaultCargoBox", UNREADABLE);
+    setState(row, "defaultCargoContainers", UNREADABLE);
+
+    assertReported(root, ore, "validate_default_cargo_box", "cargo_containers");
+
+    assertThat(check.value()).isNotNull().isEqualTo(before);
+    assertThat(check.isAttested()).isFalse();
+    assertThat(entries("resource_type", ore, containerTable, "resource_type_id"))
+        .isNotEmpty()
+        .isEqualTo(containers);
+    assertThat(attestedEntries("resource_type", ore, containerTable, "resource_type_id")).isZero();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"unreadable", "invalid"})
+  void aShopKeepsItsValuesAndItsItems_whenTheirCellsCannotBeRead(@NotNull String state) {
+    runs.apply(P4kTestCatalogues.fixtureBytes(), true);
+    ObjectNode root = P4kTestCatalogues.tree();
+    UUID guid = P4kShopFixtures.guid(root, P4kShopFixtures.CUBBY_BLAST);
+    List<String> columns = List.of("brand", "kind", "inventory");
+    final List<String> before =
+        columns.stream().map(column -> new Column("shop", column, guid).value()).toList();
+    final List<String> items = entries("shop", guid, "shop_item", "shop_id");
+    ObjectNode shop = P4kShopFixtures.shop(root, P4kShopFixtures.CUBBY_BLAST);
+    columns.forEach(column -> setState(shop, column, state));
+    setState(shop, "itemGuids", state);
+
+    assertReported(root, guid, "brand", "kind", "inventory", "itemGuids");
+
+    assertThat(before).doesNotContainNull();
+    assertThat(columns.stream().map(column -> new Column("shop", column, guid).value()))
+        .containsExactlyElementsOf(before);
+    assertThat(columns.stream().map(column -> new Column("shop", column, guid).isAttested()))
+        .containsOnly(false);
+    assertThat(entries("shop", guid, "shop_item", "shop_id")).isNotEmpty().isEqualTo(items);
+    assertThat(attestedEntries("shop", guid, "shop_item", "shop_id")).isZero();
+  }
+
+  /**
+   * Puts a cell without a value in place of one of a row.
+   *
+   * @param row the row
+   * @param path the path of the cell in the row
+   * @param state the state of the new cell
+   */
+  private static void setState(
+      @NotNull ObjectNode row, @NotNull String path, @NotNull String state) {
+    int last = path.lastIndexOf('/');
+    ObjectNode holder =
+        last < 0 ? row : (ObjectNode) P4kReducedRecords.value(row.get(path.substring(0, last)));
+    holder.set(path.substring(last + 1), P4kCells.withState(state));
+  }
+
+  /**
+   * Previews and applies a catalogue and checks that both report the unreadable columns of a
+   * record.
+   *
+   * @param root the catalogue tree
+   * @param guid the record's GUID
+   * @param columns the columns
+   */
+  private void assertReported(
+      @NotNull ObjectNode root, @NotNull UUID guid, @NotNull String... columns) {
+    byte[] catalogue = P4kTestCatalogues.bytes(root);
+    assertThat(unreadable(runs.previewWithReport(catalogue).changes(), guid))
+        .containsExactlyInAnyOrder(columns);
+
+    UUID runId = runs.apply(catalogue, false).runId();
+
+    assertThat(unreadable(P4kImportRuns.report(changeRepository, runId), guid))
+        .containsExactlyInAnyOrder(columns);
+  }
+
+  @NotNull
+  private static List<String> unreadable(
+      @NotNull List<P4kImportChange> changes, @NotNull UUID guid) {
+    return changes.stream()
+        .filter(change -> guid.equals(change.getGuid()))
+        .filter(change -> UNREADABLE.equals(change.getNewValue()))
+        .map(P4kImportChange::getFieldName)
+        .toList();
+  }
+
+  /**
+   * Finds the first reputation gain that names the United Wayfarers Club.
+   *
+   * @param root the catalogue tree
+   * @return the gain
+   */
+  @NotNull
+  private static JsonNode wayfarersGain(@NotNull ObjectNode root) {
+    return StreamSupport.stream(P4kReducedRecords.rows(root, CONTRACTS).spliterator(), false)
+        .map(contract -> P4kReducedRecords.value(contract.get("reputationGains")))
+        .flatMap(gains -> gains.values().stream())
+        .map(P4kReducedRecords::value)
+        .filter(gain ->
+            WAYFARERS
+                .toString()
+                .equals(P4kReducedRecords.value(gain.get("factionReputationGuid")).asString()))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private static boolean isVaughn(@NotNull JsonNode row) {
+    JsonNode pool = P4kReducedRecords.value(row.get("pool"));
+    return VAUGHN.toString().equals(P4kReducedRecords.value(pool.get(GUID)).asString());
+  }
+
+  /**
+   * Reads the entries a row owns, in their order and without their origins.
+   *
+   * @param table the row's table
+   * @param guid the row's GUID
+   * @param entryTable the table of the entries
+   * @param owner the column naming the row
+   * @return the entries as JSON
+   */
+  @NotNull
+  private List<String> entries(
+      @NotNull String table,
+      @NotNull UUID guid,
+      @NotNull String entryTable,
+      @NotNull String owner) {
+    entityManager.flush();
+    return jdbc.queryForList(
+        "SELECT (to_jsonb(e) - 'p4k_value_origin')::text FROM %s e JOIN %s r ON r.id = e.%s"
+                .formatted(entryTable, table, owner)
+            + " WHERE r.p4k_uuid = ? ORDER BY 1",
+        String.class,
+        guid);
+  }
+
+  /**
+   * Counts the entries of a row that carry an origin.
+   *
+   * @param table the row's table
+   * @param guid the row's GUID
+   * @param entryTable the table of the entries
+   * @param owner the column naming the row
+   * @return the number of attested entries
+   */
+  private long attestedEntries(
+      @NotNull String table,
+      @NotNull UUID guid,
+      @NotNull String entryTable,
+      @NotNull String owner) {
+    entityManager.flush();
+    return jdbc.queryForObject(
+        "SELECT count(e.p4k_value_origin) FROM %s e JOIN %s r ON r.id = e.%s WHERE r.p4k_uuid = ?"
+            .formatted(entryTable, table, owner),
+        Long.class,
+        guid);
+  }
+
+  /** One stored column of the row of a GUID. */
+  private final class Column {
+
+    private final String table;
+    private final String name;
+    private final UUID guid;
+
+    private Column(@NotNull String table, @NotNull String name, @NotNull UUID guid) {
+      this.table = table;
+      this.name = name;
+      this.guid = guid;
+    }
+
+    /**
+     * Reads the stored value.
+     *
+     * @return the value as text, or {@code null}
+     */
+    @Nullable
+    private String value() {
+      entityManager.flush();
+      return jdbc.queryForObject(
+          "SELECT %s::text FROM %s WHERE p4k_uuid = ?".formatted(name, table), String.class, guid);
+    }
+
+    /**
+     * Whether the stored row attests an origin for the column.
+     *
+     * @return {@code true} for an attested column
+     */
+    private boolean isAttested() {
+      entityManager.flush();
+      return Boolean.TRUE.equals(
+          jdbc.queryForObject(
+              "SELECT jsonb_exists(p4k_value_origins, ?) FROM %s WHERE p4k_uuid = ?"
+                  .formatted(table),
+              Boolean.class,
+              name,
+              guid));
+    }
+  }
+}

@@ -26,6 +26,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import java.util.List;
 import java.util.UUID;
+import lombok.With;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.jetbrains.annotations.NotNull;
@@ -68,5 +69,5 @@ public record GameContractScenarioTier(
         @Column(name = "blueprint_pool_guids", columnDefinition = "uuid[]", nullable = false)
         @NotNull
         List<UUID> blueprintPoolGuids,
-    @Enumerated(EnumType.STRING) @Column(name = "p4k_value_origin", length = 16) @Nullable
+    @With @Enumerated(EnumType.STRING) @Column(name = "p4k_value_origin", length = 16) @Nullable
         P4kValueOrigin p4kValueOrigin) {}

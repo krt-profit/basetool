@@ -19,12 +19,15 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintPoolDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintPoolSlot;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintRewardSource;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -57,6 +60,9 @@ final class P4kReducedBlueprintPools {
   private final Map<String, List<Function<P4kReducedTexts, P4kBlueprintRewardSource>>> sources =
       new HashMap<>();
 
+  /** The pools a reward source with an unreadable cell names. */
+  private final Set<String> unreadableSources = new HashSet<>();
+
   /**
    * Takes one row of a dataset this part reads.
    *
@@ -67,15 +73,18 @@ final class P4kReducedBlueprintPools {
     switch (path) {
       case POOLS -> pools.add(row);
       case WEIGHTS -> {
-        String pool = P4kReducedCells.text(P4kReducedCells.child(row.get("pool"), "guid"));
+        String pool = poolGuid(row);
         if (pool != null) {
           weights.putIfAbsent(pool, P4kReducedCells.sourcedNumber(row.get("totalWeight")));
         }
       }
       case SOURCES -> {
-        String pool = guidOf(row.get("pool")).value();
+        String pool = poolGuid(row);
         if (pool != null) {
           sources.computeIfAbsent(pool, _ -> new ArrayList<>()).add(source(row));
+          if (!P4kReducedCells.unreadable(row, "").isEmpty()) {
+            unreadableSources.add(pool);
+          }
         }
       }
       default -> throw new IllegalArgumentException("Not a blueprint pool dataset: " + path);
@@ -83,14 +92,26 @@ final class P4kReducedBlueprintPools {
   }
 
   /**
+   * Reads the GUID of the pool a row of {@link #WEIGHTS} or {@link #SOURCES} belongs to.
+   *
+   * @param row the row
+   * @return the GUID, or {@code null} when it cannot be read
+   */
+  @Nullable
+  static String poolGuid(@NotNull JsonNode row) {
+    return guidOf(row.get("pool")).value();
+  }
+
+  /**
    * Builds the pools in the order of the dataset.
    *
    * @param texts the text tables
+   * @param complete whether the catalogue lists the weight and the reward sources of every pool
    * @return the pools
    */
   @NotNull
-  List<P4kBlueprintPoolDto> build(@NotNull P4kReducedTexts texts) {
-    return pools.stream().map(row -> pool(row, texts)).toList();
+  List<P4kBlueprintPoolDto> build(@NotNull P4kReducedTexts texts, boolean complete) {
+    return pools.stream().map(row -> pool(row, texts, complete)).toList();
   }
 
   /**
@@ -98,42 +119,64 @@ final class P4kReducedBlueprintPools {
    *
    * @param row the pool row
    * @param texts the text tables
+   * @param complete whether the catalogue lists the weight and the reward sources of every pool
    * @return the pool
    */
   @NotNull
-  private P4kBlueprintPoolDto pool(@NotNull JsonNode row, @NotNull P4kReducedTexts texts) {
+  private P4kBlueprintPoolDto pool(
+      @NotNull JsonNode row, @NotNull P4kReducedTexts texts, boolean complete) {
     String guid = P4kReducedCells.text(row.get("guid"));
     return new P4kBlueprintPoolDto(
         guid,
         P4kReducedCells.text(row.get("className")),
         P4kReducedCells.text(row.get("recordPath")),
         P4kReducedCells.identityOrigin(row),
-        slots(row.get("blueprintRewards")),
-        weights.getOrDefault(guid, P4kSourced.absent()),
-        sources.getOrDefault(guid, List.of()).stream().map(source -> source.apply(texts)).toList());
+        P4kReducedCells.sourcedList(row.get("blueprintRewards"), P4kReducedBlueprintPools::slot),
+        weights.getOrDefault(guid, P4kSourced.missing(complete ? P4kGap.UNSTATED : P4kGap.UNKNOWN)),
+        rewardSources(guid, texts, complete));
   }
 
   /**
-   * Reads the slots of a pool, keeping duplicates and slots without a blueprint.
+   * Returns the reward sources of a pool.
    *
-   * @param node the pool's reward list, or {@code null}
-   * @return the slots in the catalogue's order; {@code null} when the catalogue states no list
+   * @param guid the pool's GUID, or {@code null}
+   * @param texts the text tables
+   * @param complete whether the catalogue lists the reward sources of every pool
+   * @return the sources in the catalogue's order; {@link P4kGap#UNREADABLE} when a cell of one
+   *     cannot be read, {@link P4kGap#UNKNOWN} while sources may be missing
    */
-  @Nullable
-  private static List<P4kBlueprintPoolSlot> slots(@Nullable JsonNode node) {
-    if (!P4kReducedCells.value(node).isArray()) {
-      return null;
+  @NotNull
+  private P4kSourced<List<P4kBlueprintRewardSource>> rewardSources(
+      @Nullable String guid, @NotNull P4kReducedTexts texts, boolean complete) {
+    if (unreadableSources.contains(guid)) {
+      return P4kSourced.missing(P4kGap.UNREADABLE);
     }
-    List<P4kBlueprintPoolSlot> slots = new ArrayList<>();
-    for (JsonNode cell : P4kReducedCells.elements(node)) {
-      JsonNode entry = P4kReducedCells.value(cell);
-      slots.add(
-          new P4kBlueprintPoolSlot(
-              guidOf(entry.get("blueprintRecord")),
-              P4kReducedCells.sourcedNumber(entry.get("weight")),
-              P4kReducedCells.strictest(cell)));
+    if (!complete) {
+      return P4kSourced.missing(P4kGap.UNKNOWN);
     }
-    return slots;
+    List<P4kBlueprintRewardSource> listed =
+        sources.getOrDefault(guid, List.of()).stream().map(source -> source.apply(texts)).toList();
+    return new P4kSourced<>(
+        listed,
+        listed.stream()
+            .map(P4kBlueprintRewardSource::origin)
+            .reduce(P4kValueOrigin::and)
+            .orElse(P4kValueOrigin.ENCRYPTED));
+  }
+
+  /**
+   * Reads one slot of a pool, a slot without a blueprint included.
+   *
+   * @param cell the slot's cell
+   * @return the slot
+   */
+  @NotNull
+  private static P4kBlueprintPoolSlot slot(@NotNull JsonNode cell) {
+    JsonNode entry = P4kReducedCells.value(cell);
+    return new P4kBlueprintPoolSlot(
+        guidOf(entry.get("blueprintRecord")),
+        P4kReducedCells.sourcedNumber(entry.get("weight")),
+        P4kReducedCells.strictest(cell));
   }
 
   /**

@@ -230,7 +230,7 @@ final class P4kReducedParts {
         resources.types(texts),
         cargoLoading.build(),
         blueprints.categories(texts),
-        blueprintPools.build(texts),
+        blueprintPools.build(texts, head.isComplete(P4kKind.BLUEPRINT_POOL)),
         blueprints.references(texts),
         reputation.build(texts, perkLists.build(texts), gameFactions.build(texts)),
         new P4kContractCatalogue(contracts.build(texts), scenarios.build()),

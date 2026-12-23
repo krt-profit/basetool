@@ -108,7 +108,7 @@ class P4kLinkValueOriginReaderTest {
             .findFirst()
             .orElseThrow();
 
-    assertThat(Objects.requireNonNull(shop.itemGuids()))
+    assertThat(Objects.requireNonNull(shop.itemGuids().value()))
         .containsExactly(
             new P4kSourced<>("6d14787a-8e7d-4595-b80c-ae6f85450b79", ENCRYPTED),
             new P4kSourced<>("d86099d1-e57e-4e73-b966-534c9410f04e", ENCRYPTED),

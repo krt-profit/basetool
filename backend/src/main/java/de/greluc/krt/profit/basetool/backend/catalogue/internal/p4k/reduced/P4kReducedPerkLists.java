@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputatio
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -52,14 +53,14 @@ final class P4kReducedPerkLists {
     String className = P4kReducedCells.text(row.get("className"));
     String recordPath = P4kReducedCells.text(row.get("recordPath"));
     P4kValueOrigin identityOrigin = P4kReducedCells.identityOrigin(row);
-    List<Function<P4kReducedTexts, P4kReputationPerk>> perks = perks(row.get("perks"));
+    P4kSourced<List<Function<P4kReducedTexts, P4kReputationPerk>>> perks = perks(row.get("perks"));
     lists.add(texts ->
         new P4kReputationPerkListDto(
             guid,
             className,
             recordPath,
             identityOrigin,
-            perks == null ? null : perks.stream().map(perk -> perk.apply(texts)).toList()));
+            perks.map(read -> read.stream().map(perk -> perk.apply(texts)).toList())));
   }
 
   /**
@@ -77,27 +78,35 @@ final class P4kReducedPerkLists {
    * Reads the perks of a list; an entry without a perk is left out.
    *
    * @param node the list's cell, or {@code null}
-   * @return the perks in the catalogue's order, once the texts are known; {@code null} when the
-   *     catalogue states no list
+   * @return the perks in the catalogue's order, once the texts are known
+   */
+  @NotNull
+  private static P4kSourced<List<Function<P4kReducedTexts, P4kReputationPerk>>> perks(
+      @Nullable JsonNode node) {
+    P4kValueOrigin listOrigin = P4kReducedCells.origin(node);
+    return P4kReducedCells.sourcedList(node, cell -> perkOf(cell, listOrigin))
+        .map(perks -> perks.stream().filter(Objects::nonNull).toList());
+  }
+
+  /**
+   * Reads one entry of a perk list.
+   *
+   * @param cell the entry's cell
+   * @param listOrigin the origin of the list's own cell
+   * @return the perk, once the texts are known; {@code null} for an entry without one
    */
   @Nullable
-  private static List<Function<P4kReducedTexts, P4kReputationPerk>> perks(@Nullable JsonNode node) {
-    if (!P4kReducedCells.value(node).isArray()) {
-      return null;
-    }
-    P4kValueOrigin listOrigin = P4kReducedCells.origin(node);
-    List<Function<P4kReducedTexts, P4kReputationPerk>> perks = new ArrayList<>();
-    for (JsonNode cell : P4kReducedCells.elements(node)) {
-      JsonNode entry = P4kReducedCells.value(cell);
-      JsonNode perkCell = P4kReducedCells.child(entry, "perk");
-      JsonNode perk = P4kReducedCells.value(perkCell);
-      if (perk.isObject()) {
-        P4kValueOrigin entryOrigin =
-            listOrigin.and(P4kReducedCells.origin(cell)).and(P4kReducedCells.origin(perkCell));
-        perks.add(perk(entry, perk, entryOrigin));
-      }
-    }
-    return perks;
+  private static Function<P4kReducedTexts, P4kReputationPerk> perkOf(
+      @NotNull JsonNode cell, @NotNull P4kValueOrigin listOrigin) {
+    JsonNode entry = P4kReducedCells.value(cell);
+    JsonNode perkCell = P4kReducedCells.child(entry, "perk");
+    JsonNode perk = P4kReducedCells.value(perkCell);
+    return perk.isObject()
+        ? perk(
+            entry,
+            perk,
+            listOrigin.and(P4kReducedCells.origin(cell)).and(P4kReducedCells.origin(perkCell)))
+        : null;
   }
 
   /**

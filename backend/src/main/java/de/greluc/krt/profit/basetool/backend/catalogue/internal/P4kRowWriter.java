@@ -227,6 +227,19 @@ final class P4kRowWriter {
       @NotNull Consumer<String> setDe) {
     leadGameText(P4kReportColumns.NAME, en, P4kLocalisedText.enOf(name), setEn);
     leadGameText(P4kReportColumns.NAME_DE, de, P4kFields.germanName(name), setDe);
+    reportUnreadable(P4kReportColumns.NAME, name);
+  }
+
+  /**
+   * Reports a text the record names but the catalogue cannot give; the stored one stays.
+   *
+   * @param column the column
+   * @param text the record's text, or {@code null}
+   */
+  void reportUnreadable(@NotNull String column, @Nullable P4kLocalisedText text) {
+    if (P4kLocalisedText.isUnreadable(text)) {
+      context.getReport().unreadable(kind, record, column);
+    }
   }
 
   /**
@@ -280,6 +293,29 @@ final class P4kRowWriter {
       @NotNull Function<V, String> label) {
     if (P4kFields.leads(current, incoming)) {
       write(column, current, incoming, setter, label);
+    }
+  }
+
+  /**
+   * Writes a sourced value the catalogue leads, as {@link #lead(String, Object, Object, Consumer,
+   * Function)} does, and reports one it cannot read.
+   *
+   * @param column the column written
+   * @param current the row's value
+   * @param incoming the catalogue's value
+   * @param setter writes the value
+   * @param label renders a value as an identifier or short name for the report
+   * @param <V> the value type
+   */
+  <V> void leadSourced(
+      @NotNull String column,
+      @Nullable V current,
+      @NotNull P4kSourced<V> incoming,
+      @NotNull Consumer<V> setter,
+      @NotNull Function<V, String> label) {
+    lead(column, current, incoming.value(), setter, label);
+    if (incoming.gap() == P4kGap.UNREADABLE) {
+      context.getReport().unreadable(kind, record, column);
     }
   }
 

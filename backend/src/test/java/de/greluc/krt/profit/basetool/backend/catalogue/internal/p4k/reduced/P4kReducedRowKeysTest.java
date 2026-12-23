@@ -76,7 +76,22 @@ class P4kReducedRowKeysTest {
     "projections.commodityPresentation,commodityGuid,commodities",
     "projections.resourceGroupParents,guid,resourceGroups",
     "definitions.starmapTypes,guid,starmapObjects",
-    "placements.starmapPlacements,objectGuid,starmapObjects"
+    "placements.starmapPlacements,objectGuid,starmapObjects",
+    "definitions.resourceTypes,guid,resourceTypes",
+    "shops,key,shops",
+    "definitions.blueprintPools,guid,blueprintPools",
+    "projections.blueprintPoolWeights,pool.guid,blueprintPools",
+    "declarations.blueprintRewardSources,pool.guid,blueprintPools",
+    "projections.contracts,guid,contracts",
+    "projections.contracts,guid,earnedScopes",
+    "projections.missionTitles,contract,contracts",
+    "contractScenarios,guid,contractScenarios",
+    "definitions.factions,guid,factions",
+    "definitions.factionReputations,guid,factionReputations",
+    "definitions.reputationStandings,guid,reputationStandings",
+    "definitions.reputationScopes,guid,reputationScopes",
+    "definitions.reputationContexts,guid,reputationContexts",
+    "definitions.reputationPerks,guid,reputationPerks"
   })
   void aRowWithoutAReadableKey_makesWhatIsBuiltFromItsDatasetPartial_andIsCounted(
       @NotNull String path, @NotNull String field, @NotNull String catalogueField) {

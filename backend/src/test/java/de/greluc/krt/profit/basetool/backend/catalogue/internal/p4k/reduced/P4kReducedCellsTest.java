@@ -245,6 +245,25 @@ class P4kReducedCellsTest {
     assertThat(P4kReducedCells.unreadable(null, "row")).isEmpty();
   }
 
+  @Test
+  void aSourcedList_isReadWhole_orNotAtAll() {
+    String unreadable = "{'state':'unreadable','value':null,'" + MARKER + "':false}";
+    String readable = cell("[" + cell("'a'", false) + "," + cell("'b'", false) + "]", false);
+    String broken = cell("[" + cell("'a'", false) + "," + unreadable + "]", false);
+
+    assertThat(P4kReducedCells.sourcedTexts(json(readable)).value())
+        .extracting(P4kSourced::value)
+        .containsExactly("a", "b");
+    assertThat(P4kReducedCells.sourcedTexts(json(broken)).gap()).isEqualTo(P4kGap.UNREADABLE);
+    assertThat(P4kReducedCells.sourcedTexts(json(unreadable)).gap()).isEqualTo(P4kGap.UNREADABLE);
+    assertThat(
+            P4kReducedCells.sourcedTexts(
+                    json("{'state':'null','value':null,'" + MARKER + "':false}"))
+                .gap())
+        .isEqualTo(P4kGap.UNSTATED);
+    assertThat(P4kReducedCells.sourcedTexts(null).gap()).isEqualTo(P4kGap.UNKNOWN);
+  }
+
   private static P4kGap gapOf(String state) {
     return P4kReducedCells.gap(
         json("{'state':'" + state + "','value':null,'" + MARKER + "':false}"));

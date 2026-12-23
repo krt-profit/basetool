@@ -173,12 +173,14 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   map is skipped unread.
 - **A cell nobody can read is no missing value.** `absent` and `null` say that the source states
   none; `unreadable`, `unsupported` and `invalid` say that it states one the catalogue cannot give.
-  For the starmap objects and the loading times (REQ-P4K-034, REQ-P4K-120), the stats, facts and
-  fire modes of an item (REQ-P4K-030, REQ-P4K-111), its default mounts (REQ-P4K-084), the values
-  of its loadout parts (REQ-P4K-119) and a ship's power pools, such a cell keeps the stored value
-  and is one `UNKNOWN_VALUE` row with the new value `unreadable`, in a preview too. An item's P4K
-  attributes (type, subtype, size, grade, class, mass, manufacturer) and a resource group's parent
-  keep the stored value as well and are reported.
+  In every kind such a cell keeps the stored value and is one `UNKNOWN_VALUE` row with the new value
+  `unreadable`, in a preview and for a new row too. A text id the text tables do not hold is such a
+  cell. A field its row lacks says nothing: the stored value stays, unreported. So do, without a
+  row of the report, the cells of a commodity, a manufacturer and a blueprint category and the names
+  and descriptions of an item, a ship and a starmap object.
+- **A list is read whole or not at all.** One entry that cannot be read makes its list unreadable, so
+  the stored list stays complete instead of losing an entry; a list the source leaves out empties
+  the stored one. A list that cannot be read has no entry a correction could name (REQ-P4K-091).
 - **A kept value is no confirmed value.** Whatever keeps a stored value the catalogue does not
   confirm — an unreadable cell, an unstated value, a dataset that is not complete or the mass guard
   — it loses its attestation (REQ-P4K-085) until an APPLY confirms it again.
@@ -188,7 +190,9 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   the run removes nothing the lost row may have stated, and one `UNKNOWN_VALUE` row names the
   dataset, the key field, the number of such rows and `unreadable`, in a preview too. The watched
   datasets are those of the items and their values, ships, loadouts, starmap objects, commodities,
-  resource groups and manufacturers (`P4kReducedRowKeys`).
+  resource groups, resource types, manufacturers, shops, blueprint pools, contracts, contract
+  scenarios, factions, faction reputations, standings, scopes, contexts and perk lists
+  (`P4kReducedRowKeys`).
 - **The old formats are gone:** the flat format of the KRT P4K Reader and the version-2 catalogue
   of p4kx 0.4 have no reader; such a file fails the gate as `schema_version`.
 
@@ -204,6 +208,10 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
 - [x] A stat, a weapon's fire modes, an item's P4K attributes, a ship's port tree, a starmap object's
   position and a resource group's parent stay when the key of the row that stated them cannot be
   read, no item is swept, and preview and APPLY report the dataset and the key field.
+- [x] A value, a link list and a list of entries of every kind stay without their attestation when
+  their cell cannot be read, and preview and APPLY report the column; a value and a list the source
+  leaves out are cleared.
+- [x] A contract or a ship the run creates reports the cells it cannot read.
 
 An unknown value is an `UNKNOWN_VALUE` report row (field and value) and counts in the run's
 `unknownValues`. The reduced
@@ -212,7 +220,8 @@ the one the import tests share, validate against `p4k/basetool-catalog-reduced.s
 output of `p4kx catalog schema --profile basetool` of p4kx 0.5.6.
 
 **Enforced by:** `P4kCatalogueContractTest`, `P4kImportServiceSeedingTest`, `P4kReducedCellsTest`,
-`P4kReducedRowKeysTest`, `P4kUnreadableKeyImportTest`, `P4kReducedLiveCatalogueTest`, `P4kReducedFixtureSchemaTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) · **Issues:** #2885,
+`P4kReducedRowKeysTest`, `P4kUnreadableKeyImportTest`, `P4kUnreadableValueImportTest`,
+`P4kReducedLiveCatalogueTest`, `P4kReducedFixtureSchemaTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) · **Issues:** #2885,
 #2887
 
 ### REQ-P4K-082 — the reduced Basetool catalogue fills the import's model
@@ -362,8 +371,8 @@ states:
 - **A column's origin holds only while the column holds the attested value.** A value UEX, the SC
   Wiki or an administrator stores later has none, until an APPLY leads the P4K value back.
 - **A value the current catalogue does not confirm has no origin.** An APPLY withdraws the origin of
-  every stat, fire mode, item fact, default mount, declared port and row of a value table
-  (REQ-P4K-012) it keeps without the catalogue stating it alike: its cell cannot be read or leaves
+  every column, list entry, shop item row, stat, fire mode, item fact, default mount, declared port
+  and row of a value table (REQ-P4K-012) it keeps without the catalogue stating it alike: its cell cannot be read or leaves
   the value unstated, its dataset is not complete, the catalogue does not list its item, or the mass
   guard holds its removal back. A list a correction completes (REQ-P4K-092) has none either. The
   value stays in the Basetool, counts as `ENCRYPTED` and so leaves the public exchange until an
@@ -3369,7 +3378,10 @@ scopes count as stated only while the contracts are complete (completeness key `
 otherwise a faction keeps its stored ones.
 
 No other source lists these records, so every record with a GUID and a class name is matched by its
-GUID or added, and one without is `UNMATCHED`. The P4K's values are mirrored onto the row. The
+GUID or added, and one without is `UNMATCHED`. The P4K's values are mirrored onto the row; one that
+cannot be read keeps the stored value (REQ-P4K-003). A faction reputation keeps its earned scopes
+while the scope or a release flag of a gain naming it cannot be read, every one while the faction of
+a gain cannot. The
 display names and the perk text are game texts (REQ-P4K-033); a text the game does not localise
 keeps the stored one. The standings are written first, then the scopes, the contexts and the faction
 reputations; a link to a record the catalogue does not list is left out. A changed link is a
@@ -3917,7 +3929,8 @@ sweeps. Prices, stock and demand never come from the P4K.
 The table is `shop` (V354), unique on `shop_key`; its `p4k_uuid` is a name-based UUID of the key, so
 the run stamp, the sweep, the report and the review list key a shop like any other P4K row. Every
 record with a key is matched by it or added (`ADDED`), and the P4K writes every column but the
-terminal link, a `null` included; a changed column is a `CHANGED` report row. `kind` is a closed
+terminal link: one the source leaves out is cleared, one that cannot be read keeps the stored value
+(REQ-P4K-003). A changed column is a `CHANGED` report row. `kind` is a closed
 set read through `P4kShopKind` (the 20 values of LIVE); an unknown one reads as `null` and is an
 `UNKNOWN_VALUE`. `starmapObjectGuid` resolves to `starmap_object_id`, `null` when the tree lacks
 the object. A key the catalogue repeats is read once. A catalogue without shops leaves the shops,
@@ -4009,8 +4022,9 @@ list means the file lists no item.
   not shown as empty.
 
 The rows are `shop_item` (V354); `shop.inventory` is `null` exactly while the list is unknown. APPLY
-replaces the rows of every listed shop with the GUIDs that resolve to a `game_item`; an unknown list
-leaves none. `GET /api/v1/game-items/{id}/catalogue` carries `availableAt`: the shops that are
+replaces the rows of every listed shop with the GUIDs that resolve to a `game_item`; a list the
+source leaves out leaves none, and one that cannot be read keeps the rows and `inventory` without
+their origins (REQ-P4K-003). `GET /api/v1/game-items/{id}/catalogue` carries `availableAt`: the shops that are
 neither stamped nor hidden and whose list names the item, each with its linked terminal's name,
 its registry and entity name, its star system and its place's names, one per name and place. The
 item page names a shop by its terminal, else its registry name, and shows an empty list as
@@ -4945,13 +4959,14 @@ are listed with the selection `all`), keyed by the pool's GUID, and stores them 
   foreign key and joins `blueprint.p4k_uuid`. The list index addresses a slot for a correction
   (REQ-P4K-091).
 - **Total weight.** `total_weight` mirrors the pool's weight row; a pool without one stores none.
+  While the kind is not complete, a pool without a weight row or a reward source keeps what it holds.
 - **Reward sources.** `blueprint_pool_reward_source` keeps each contract that draws from the pool,
   in the catalogue's order: its generator record's GUID and record path, its contract id, its
   chance and its title, a game text (REQ-P4K-033) delivered only on the member route.
 - **Origins.** The pool's class name and total weight are attested in `p4k_value_origins`; a slot
   and a reward source carry the strictest origin of their cells (REQ-P4K-085).
-- **Runs.** A matched pool's slots and reward sources are replaced when the catalogue states
-  them; the pool is stamped and swept like the other kinds (REQ-P4K-011), and opens no review case.
+- **Runs.** A matched pool's slots and reward sources are replaced by the catalogue's and kept when
+  they cannot be read (REQ-P4K-003); the pool is stamped and swept like the other kinds (REQ-P4K-011), and opens no review case.
 
 **Acceptance**
 
@@ -5005,8 +5020,9 @@ import alone.
   and a location prerequisite carry their `origin` in the JSONB entry, the strictest of the
   entry's cells; an entry the catalogue writes without cells, or one stored without an origin,
   reads as encrypted.
-- **Runs.** A matched contract's lists are replaced when the catalogue states them; contracts and
-  scenarios are stamped and swept like the other kinds (REQ-P4K-011), open no review case and can
+- **Runs.** A matched contract's values and lists are replaced by the catalogue's; one that cannot be
+  read, as `canBeShared` and `illegal` of 58 LIVE contracts, stays as stored (REQ-P4K-003). Contracts
+  and scenarios are stamped and swept like the other kinds (REQ-P4K-011), open no review case and can
   be corrected on the corrections page (REQ-P4K-108).
 - **Left out.** Contract templates, mission broker entries and cargo manifests are not read.
 
@@ -5204,7 +5220,8 @@ the selection `all`), keyed by the type's GUID, in `resource_type` (`V536`).
   `p4k_value_origins` with the origin of their cells; a container carries the strictest origin of
   its cells, so a container whose slot or entity link is encrypted carries `ENCRYPTED`
   (REQ-P4K-085).
-- **Runs.** A matched type's containers are replaced when the catalogue states a list; the type is
+- **Runs.** A matched type's containers are replaced by the catalogue's list, emptied when it states
+  none and kept when it cannot be read (REQ-P4K-003); the type is
   stamped and swept like the other kinds (REQ-P4K-011), opens no review case and can be corrected
   on the corrections page (REQ-P4K-108).
 
