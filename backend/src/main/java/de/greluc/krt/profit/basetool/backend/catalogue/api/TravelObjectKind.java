@@ -22,6 +22,9 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 /** What a starmap object is to the travel model (REQ-TRADE-010). */
 public enum TravelObjectKind {
 
+  /** A star system as a whole. */
+  STAR_SYSTEM,
+
   /** The star of a system. */
   STAR,
 
@@ -48,7 +51,7 @@ public enum TravelObjectKind {
   public boolean isBody() {
     return switch (this) {
       case PLANET, MOON -> true;
-      case STAR, GROUND_PLACE, STATION, OTHER -> false;
+      case STAR_SYSTEM, STAR, GROUND_PLACE, STATION, OTHER -> false;
     };
   }
 }

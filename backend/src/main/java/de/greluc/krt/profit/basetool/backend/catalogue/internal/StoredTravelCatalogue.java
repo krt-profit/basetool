@@ -102,6 +102,7 @@ class StoredTravelCatalogue implements TravelCatalogueReader {
   @NotNull
   private static TravelObjectKind kindOf(@Nullable String type) {
     return switch (StarmapPlaceKind.typeFamily(type)) {
+      case "solarsystem" -> TravelObjectKind.STAR_SYSTEM;
       case "star" -> TravelObjectKind.STAR;
       case "planet" -> TravelObjectKind.PLANET;
       case "moon" -> TravelObjectKind.MOON;

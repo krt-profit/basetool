@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.travel.api;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpConnection;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpEdge;
 import org.jetbrains.annotations.NotNull;
 
 /** The way from one point of a leg's path to the next. */
@@ -49,9 +50,19 @@ public sealed interface PathSection {
   /**
    * The way through a jump tunnel. It adds time but no distance.
    *
-   * @param connection the tunnel's jump connection
+   * @param edge the tunnel in flying direction
    */
-  record Crossing(@NotNull JumpConnection connection) implements PathSection {
+  record Crossing(@NotNull JumpEdge edge) implements PathSection {
+
+    /**
+     * Names the tunnel whichever way it is flown.
+     *
+     * @return its jump connection
+     */
+    @NotNull
+    public JumpConnection connection() {
+      return JumpConnection.of(edge);
+    }
 
     @Override
     public double metres() {

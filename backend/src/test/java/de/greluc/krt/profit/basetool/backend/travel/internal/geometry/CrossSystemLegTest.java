@@ -66,7 +66,7 @@ class CrossSystemLegTest {
     assertThat(leg.sections())
         .containsExactly(
             new PathSection.Jump(4 * GM),
-            new PathSection.Crossing(connection("stanton", "nyx")),
+            new PathSection.Crossing(TravelFactsBuilder.edge("stanton", "nyx")),
             new PathSection.Jump(3 * GM));
     assertThat(leg.metres()).isEqualTo(7 * GM);
     assertThat(leg.straightMetres()).isNull();

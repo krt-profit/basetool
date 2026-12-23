@@ -38,7 +38,7 @@ class TravelTimesTest {
   private static final PathSection JUMP = new PathSection.Jump(1_000);
 
   private static final PathSection TUNNEL =
-      new PathSection.Crossing(TravelFactsBuilder.connection("stanton", "pyro"));
+      new PathSection.Crossing(TravelFactsBuilder.edge("stanton", "pyro"));
 
   private final TravelTimes times = new TravelTimes(10, 300);
 

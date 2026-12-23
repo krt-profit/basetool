@@ -227,7 +227,7 @@ class TunnelRouteSearchTest {
               gate(name(next), name(system)),
               with(
                   with(way, jump(here, gate(name(system), name(next)))),
-                  new PathSection.Crossing(connection(name(system), name(next)))),
+                  new PathSection.Crossing(TravelFactsBuilder.edge(name(system), name(next)))),
               found);
         }
       }

@@ -69,7 +69,18 @@ public final class TravelFactsBuilder {
    * @return the connection
    */
   public static JumpConnection connection(String from, String to) {
-    return JumpConnection.of(new JumpEdge(gatewayOf(from, to), gatewayOf(to, from)));
+    return JumpConnection.of(edge(from, to));
+  }
+
+  /**
+   * Names one direction of a tunnel this builder adds.
+   *
+   * @param from the name of the system it is entered in
+   * @param to the name of the system it leads to
+   * @return the edge
+   */
+  public static JumpEdge edge(String from, String to) {
+    return new JumpEdge(gatewayOf(from, to), gatewayOf(to, from));
   }
 
   /**
@@ -106,8 +117,8 @@ public final class TravelFactsBuilder {
    * @return this builder
    */
   public TravelFactsBuilder tunnel(String from, String to) {
-    edges.add(new JumpEdge(gatewayOf(from, to), gatewayOf(to, from)));
-    edges.add(new JumpEdge(gatewayOf(to, from), gatewayOf(from, to)));
+    edges.add(edge(from, to));
+    edges.add(edge(to, from));
     return this;
   }
 

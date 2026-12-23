@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpConnection;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraph;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelCatalogueFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelTerminalFacts;
 import de.greluc.krt.profit.basetool.backend.kernel.CanonicalDigest;
 import de.greluc.krt.profit.basetool.backend.travel.api.Avoidances;
@@ -122,6 +123,12 @@ public final class StarmapGeometry implements TravelGeometry {
   @Override
   public SystemGraph systemGraph() {
     return systemGraph;
+  }
+
+  @Nullable
+  @Override
+  public TravelObjectKind kindOf(@NotNull UUID starmapObjectId) {
+    return ends.kindOf(starmapObjectId);
   }
 
   @NotNull
@@ -235,7 +242,8 @@ public final class StarmapGeometry implements TravelGeometry {
     LegPath free = found.best();
     List<ClosedTunnel> closed = new ArrayList<>();
     for (PathSection section : free.sections()) {
-      if (section instanceof PathSection.Crossing(JumpConnection connection)) {
+      if (section instanceof PathSection.Crossing crossing) {
+        JumpConnection connection = crossing.connection();
         ClosureReason reason = closures.ofTunnel(connection);
         if (reason != null) {
           closed.add(new ClosedTunnel(connection, reason));

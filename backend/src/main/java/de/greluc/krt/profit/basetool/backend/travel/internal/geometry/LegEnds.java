@@ -80,6 +80,18 @@ final class LegEnds {
   }
 
   /**
+   * Tells what an object is.
+   *
+   * @param objectId the object
+   * @return its kind, or {@code null} for an unknown object
+   */
+  @Nullable
+  TravelObjectKind kindOf(@NotNull UUID objectId) {
+    TravelObjectFacts object = objects.get(objectId);
+    return object == null ? null : object.kind();
+  }
+
+  /**
    * Finds what is known of a place.
    *
    * @param place the place

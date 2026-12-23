@@ -135,8 +135,7 @@ final class TunnelRoute {
       JumpConnection connection = JumpConnection.of(edge);
       LegEnd arrival = ends.ofGateway(edge.to(), connection);
       LegEnd departure = ends.ofGateway(edge.from(), connection);
-      LegPath tunnel =
-          LegPath.direct(departure, arrival, new PathSection.Crossing(connection), Set.of());
+      LegPath tunnel = LegPath.direct(departure, arrival, new PathSection.Crossing(edge), Set.of());
       for (LegPath toGateway : stretch(partial.end(), departure)) {
         open.add(
             partial(arrival, partial.way().then(toGateway).then(tunnel), partial.crossings() + 1));
