@@ -131,6 +131,19 @@ class StoredTradeCatalogueIntegrationTest {
   }
 
   @Test
+  @DisplayName("a stored container size of zero reads as unknown")
+  void aContainerSizeOfZeroIsUnknown() {
+    link("space_station", station().getId(), starmapObject(null));
+    UUID terminal =
+        terminal(row -> {
+          row.setSpaceStationName(STATION);
+          row.setMaxContainerSize(0);
+        });
+
+    assertThat(facts(terminal)).get().extracting(TradeTerminalFacts::maxContainerScu).isNull();
+  }
+
+  @Test
   @DisplayName("a terminal without a link of its own is at the linked station UEX names")
   void aTerminalIsAtItsLinkedParent() {
     link("space_station", station().getId(), starmapObject(null));

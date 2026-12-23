@@ -107,6 +107,15 @@ class UexValuesTest {
   }
 
   @Test
+  @DisplayName("a size of zero or below is unknown, as an absent one is")
+  void size_withoutAnyExtent_yieldsNull() {
+    for (Integer raw : new Integer[] {null, 0, -1}) {
+      assertNull(UexValues.asSizeOrNull(raw), "size for " + raw);
+    }
+    assertEquals(1, UexValues.asSizeOrNull(1));
+  }
+
+  @Test
   @DisplayName("every inventory grade from not traded to full stock is kept")
   void inventoryGrade_keepsTheUexScale() {
     for (int grade = 0; grade <= 7; grade++) {

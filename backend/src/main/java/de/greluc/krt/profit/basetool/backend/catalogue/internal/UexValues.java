@@ -139,6 +139,17 @@ public final class UexValues {
   }
 
   /**
+   * Admits a size in SCU. UEX reports 0 where it knows none.
+   *
+   * @param scu the raw value, or {@code null}
+   * @return the size, or {@code null} when it is absent or not positive
+   */
+  @Contract("null -> null")
+  public static @Nullable Integer asSizeOrNull(@Nullable Integer scu) {
+    return scu == null || scu <= 0 ? null : scu;
+  }
+
+  /**
    * Admits UEX's inventory grade of one side of a commodity price ({@code status_buy}, {@code
    * status_sell}), 0 for a side that is not traded up to 7 for a full stock (REQ-TRADE-003).
    *

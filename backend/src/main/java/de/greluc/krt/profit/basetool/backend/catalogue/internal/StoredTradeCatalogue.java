@@ -171,7 +171,7 @@ class StoredTradeCatalogue implements TradeCatalogueReader {
         terminal.getStarSystemId(),
         placeObjectId,
         place.kind(),
-        terminal.getMaxContainerSize(),
+        UexValues.asSizeOrNull(terminal.getMaxContainerSize()),
         Boolean.TRUE.equals(terminal.getAutoLoad()),
         Boolean.TRUE.equals(terminal.getLoadingDock()),
         Boolean.TRUE.equals(terminal.getFreightElevator()),

@@ -813,7 +813,7 @@ public class UexUniverseSyncService {
             entity.setIsRefinery(UexValues.asBooleanOrNull(dto.isRefinery()));
             entity.setIsRefuel(UexValues.asBooleanOrNull(dto.isRefuel()));
             entity.setIsRepair(UexValues.asBooleanOrNull(dto.isRepair()));
-            entity.setMaxContainerSize(dto.maxContainerSize());
+            entity.setMaxContainerSize(UexValues.asSizeOrNull(dto.maxContainerSize()));
             entity.setGameVersion(
                 StringUtils.hasText(dto.gameVersion()) ? dto.gameVersion() : null);
             entity.setNickname(dto.nickname());

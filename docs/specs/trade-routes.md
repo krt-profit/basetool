@@ -276,7 +276,8 @@ a row cost their loading only, no second overhead.
   loading record (`cargoLoadingGlobals` of the P4K import; 120 s base, 2 s for a 1 SCU box up to
   18 s for a 32 SCU box in 4.10.0), the same for unloading. Unloading and loading at one stop are two
   jobs and add up.
-- **Box mix:** the largest box size that both the terminal (`max_container_size`) and the ship
+- **Box mix:** a `max_container_size` of 0 or less states nothing and counts as unknown. The
+  largest box size that both the terminal (`max_container_size`) and the ship
   allow, filled largest first, each commodity in boxes of its own. An unknown terminal size falls
   back to the ship's largest box; a ship without a box-size list takes the terminal's maximum, marked
   estimated; without either the largest box of the game counts, marked estimated too.

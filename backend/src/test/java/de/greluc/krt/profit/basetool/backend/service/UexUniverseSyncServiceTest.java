@@ -648,7 +648,8 @@ class UexUniverseSyncServiceTest {
             .maxContainerSize(32)
             .gameVersion("4.3.1")
             .build();
-    UexTerminalDto blank = UexTerminalDto.builder().id(82).name("Blank").gameVersion("").build();
+    UexTerminalDto blank =
+        UexTerminalDto.builder().id(82).name("Blank").maxContainerSize(0).gameVersion("").build();
     when(uexClient.getTerminals()).thenReturn(fetched(List.of(dto, blank)));
 
     when(terminalRepository.save(any(Terminal.class))).thenAnswer(i -> i.getArgument(0));
@@ -665,6 +666,7 @@ class UexUniverseSyncServiceTest {
     assertEquals(32, written.getMaxContainerSize());
     assertEquals("4.3.1", written.getGameVersion());
     assertNull(cap.getValue().getGameVersion(), "a blank game version is stored as null");
+    assertNull(cap.getValue().getMaxContainerSize(), "a size of zero is stored as unknown");
   }
 
   @Test
