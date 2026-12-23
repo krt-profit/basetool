@@ -28,11 +28,10 @@ import { starfieldMarkup } from '/js/starmap/starmap-starfield.js';
 import { sceneMarkup } from '/js/starmap/starmap-svg.js';
 import { applyTones } from '/js/starmap/starmap-tones.js';
 
-/** @import { MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
+/** @import { MapNode, MapSize, MapView } from '/js/starmap/starmap-frame.js' */
 /** @import { LayerView } from '/js/starmap/starmap-layers.js' */
 /** @import { MapScene } from '/js/starmap/starmap-scene.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
-/** @import { TopView } from '/js/starmap/starmap-view-top.js' */
 
 /**
  * What the map area draws.
@@ -52,7 +51,7 @@ const COARSE_POINTER = '(pointer: coarse)';
 export class MapStage {
     /**
      * @param {SVGSVGElement} canvas the map area, with a group for the star field and one for the scene
-     * @param {TopView} view the view that places the level
+     * @param {MapView} view the view that places the level
      * @param {() => StageState} read what to draw
      * @param {(shown: Set<string>) => void} onDrawn hears which systems and objects are on screen
      *     after a drawing that changed them

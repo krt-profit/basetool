@@ -32,6 +32,7 @@ const TEXTS = new Proxy({}, { get: (_target, key) => `${String(key)}{0}` });
 
 const source = flattenModule([
     'starmap/starmap-view-top.js',
+    'starmap/starmap-view-schema.js',
     'starmap/starmap-scene.js',
     'starmap/starmap-svg.js',
     'starmap/starmap-layers.js',
@@ -41,6 +42,7 @@ globalThis.window = { krtMapI18n: TEXTS, krtI18nText: (value) => value };
 const {
     StarmapModel,
     TopView,
+    SchemaView,
     layOutLevel,
     composeScene,
     shownIn,
@@ -53,7 +55,7 @@ const {
     scatterStars,
     starfieldMarkup,
 } = vm.runInThisContext(`(() => { ${source}
-return { StarmapModel, TopView, layOutLevel, composeScene, shownIn, nodeAt, pushApart, sceneMarkup,
+return { StarmapModel, TopView, SchemaView, layOutLevel, composeScene, shownIn, nodeAt, pushApart, sceneMarkup,
     symbolOf, LayerRegistry, joinBadges, scatterStars, starfieldMarkup }; })()`);
 
 /** Composes a scene, without layers unless some are given. */
@@ -508,4 +510,112 @@ const LAYERED = [
         ),
         'forced colours show no star',
     );
+}
+
+for (const size of [PHONE, MOUSE]) {
+    const under = model(CROWDED);
+    const view = new SchemaView();
+    const top = view.frame(under, 'hurston', size);
+    assert.equal(top.nodes.length, CROWDED.length, 'every object of the level has a row');
+    assert.deepEqual(
+        top.nodes.slice(0, 4).map(({ id }) => id),
+        ['hurston', 'lorville', 'teasa', 'everus'],
+        'the body first, then the places by kind and name',
+    );
+    const rows = top.nodes.slice(1);
+    for (const [index, a] of rows.entries()) {
+        for (const b of rows.slice(index + 1)) {
+            assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 25.9, 'no two rows overlap');
+        }
+        assert.ok(a.x > 0 && a.x + 11 < size.width, 'no row needs sideways scrolling');
+    }
+    assert.equal(top.lines.filter(({ type }) => type === 'branch').length, rows.length);
+    const outposts = rows.slice(3).map(({ name }) => name);
+    assert.deepEqual(
+        outposts,
+        [...outposts].sort((a, b) => a.localeCompare(b)),
+    );
+
+    const seen = new Set();
+    for (let step = 0; step < 40; step++) {
+        const scene = compose(view.frame(under, 'hurston', size), size, NOTHING, under);
+        assert.ok(
+            scene.nodes.every(({ type }) => type !== 'group'),
+            'a tree needs no groups',
+        );
+        shownIn(scene).forEach((id) => seen.add(id));
+        view.pan(0, -size.height / 2, size);
+    }
+    assert.equal(seen.size, CROWDED.length, 'moving the tree reaches every row');
+    const end = view.look().centre.y;
+    view.pan(0, -1e6, size);
+    assert.equal(view.look().centre.y, end, 'the tree cannot be lost');
+
+    view.reset();
+    view.bringIntoView('outpost-9', under, 'hurston', size);
+    const scene = compose(
+        view.frame(under, 'hurston', size),
+        size,
+        { selected: 'outpost-9', cursor: null },
+        under,
+    );
+    assert.ok(shownIn(scene).has('outpost-9'));
+    assert.match(String(sceneMarkup(scene)), /map-marker is-selected/);
+}
+
+{
+    const under = model([
+        object('sun', 'CELESTIAL_BODY', [0, 0, 0], { body: 'STAR' }),
+        object('far', 'CELESTIAL_BODY', [0, 50_000_000, 0], { body: 'PLANET' }),
+        HURSTON,
+        object('A station whose name is much too long for its row', 'STATION', [0, 1, 0]),
+    ]);
+    const view = new SchemaView();
+    const draw = (focus, size = PHONE) =>
+        compose(view.frame(under, focus, size), size, NOTHING, under);
+    const scene = draw('stanton');
+    assert.deepEqual(
+        scene.nodes.slice(0, 3).map(({ id }) => id),
+        ['sun', 'hurston', 'far'],
+        'the star is the root, the planets follow from the inside out',
+    );
+    assert.ok(scene.lines.some(({ type }) => type === 'trunk'));
+    assert.ok(scene.nodes[0].x < scene.nodes[1].x, 'the root stands before its rows');
+    const label = scene.labels.at(-1);
+    assert.match(label.text, /^A station.*…$/, 'a long name is cut');
+    assert.ok(label.x + label.text.length * 11.2 * 0.56 < PHONE.width);
+    assert.match(String(sceneMarkup(scene)), /map-branch map-branch--trunk/);
+
+    const hurston = () =>
+        view.frame(under, 'stanton', PHONE).nodes.find(({ id }) => id === 'hurston');
+    const before = hurston();
+    assert.equal(view.zoom(5, [before.x, before.y], PHONE), true);
+    assert.equal(view.scale, 2, 'the view ends at 2 times');
+    near(hurston().y, before.y, 'the point under the pointer stays');
+    assert.equal(view.zoom(2, [0, 0], PHONE), false);
+
+    view.reset();
+    const overview = draw(null, MOUSE);
+    const same = compose(new TopView().frame(under, null, MOUSE), MOUSE, NOTHING, under);
+    assert.deepEqual(overview.nodes, same.nodes, 'both views share the overview');
+}
+
+{
+    const layers = new LayerRegistry();
+    layers.register(TEST_LAYER);
+    const under = model(LAYERED);
+    const drawn = [new TopView(), new SchemaView()].map((view) => {
+        const chosen = { selected: 'everus', cursor: 'lorville' };
+        const frame = view.frame(under, 'hurston', MOUSE);
+        return compose(frame, MOUSE, chosen, under, layers.collect(under));
+    });
+    const [top, schema] = drawn.map((scene) => ({
+        shown: [...shownIn(scene)].sort(),
+        badges: scene.overlay.badges.map(({ text, state }) => [text, state]),
+        signs: scene.overlay.signs.map(({ sign }) => sign),
+        paths: scene.overlay.paths.map(({ state, label }) => [state, label]),
+        chosen: /map-marker is-selected/.test(String(sceneMarkup(scene))),
+        cursor: /map-marker is-cursor/.test(String(sceneMarkup(scene))),
+    }));
+    assert.deepEqual(schema, top, 'both views show the same objects, choice and layers');
 }

@@ -47,13 +47,24 @@ function farness(object) {
 }
 
 /**
+ * Orders planets or moons from the star outwards.
+ *
+ * @param {MapObject} a a planet or moon
+ * @param {MapObject} b another one
+ * @returns {number} negative when `a` comes first
+ */
+export function compareBodies(a, b) {
+    return farness(a) - farness(b) || a.name.localeCompare(b.name);
+}
+
+/**
  * Orders the star first, then the places by kind and name.
  *
  * @param {MapObject} a a star or place
  * @param {MapObject} b another one
  * @returns {number} negative when `a` comes first
  */
-function comparePlaces(a, b) {
+export function comparePlaces(a, b) {
     return (
         Number(isPlace(a)) - Number(isPlace(b)) ||
         compareKinds(a.kind, b.kind) ||
@@ -85,7 +96,7 @@ export function placeGroups(model, focus, visible = () => true) {
         if (body || rows.length > 0) groups.push({ body, rows: rows.sort(comparePlaces) });
         members
             .filter((object) => !rows.includes(object))
-            .sort((a, b) => farness(a) - farness(b))
+            .sort(compareBodies)
             .forEach((object) => collect(object.id, object, () => true));
     };
     collect(focus, model.objects.get(focus) || null, visible);

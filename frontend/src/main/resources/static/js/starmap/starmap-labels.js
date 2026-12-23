@@ -22,6 +22,7 @@
  */
 
 import { isMarker, staysSingle, stepsBack } from '/js/starmap/starmap-crowding.js';
+import { MARKER_RADIUS } from '/js/starmap/starmap-frame.js';
 
 /** @import { MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
 
@@ -116,6 +117,37 @@ function spotsAround(node, text, fontSize) {
         text,
         box: [left, y - half, left + width, y + half],
     }));
+}
+
+/**
+ * Places the names of an arranged view right of their nodes and cuts what does not fit.
+ *
+ * @param {MapNode[]} nodes the nodes on screen
+ * @param {number} width the room of a name in pixels
+ * @param {{ selected: string | null, front: Set<string> | null }} state the chosen object and the only
+ *     places that show a name
+ * @returns {MapLabel[]} the names
+ */
+export function placeRowLabels(nodes, width, { selected, front }) {
+    return nodes
+        .filter((node) => !stepsBack(node, front, selected))
+        .map((node) => {
+            const body = !isMarker(node);
+            const fontSize = body ? FONT_SIZE.body : FONT_SIZE.place;
+            const room = width - (node.count === null ? 0 : COUNT_WIDTH);
+            const most = Math.max(1, Math.floor(room / (fontSize * CHARACTER)));
+            return {
+                id: node.id,
+                x: node.x + MARKER_RADIUS + LABEL_GAP,
+                y: node.y,
+                anchor: 'start',
+                text:
+                    node.name.length > most ? `${node.name.slice(0, most - 1).trim()}…` : node.name,
+                count: node.count,
+                body,
+                selected: node.id === selected,
+            };
+        });
 }
 
 /**

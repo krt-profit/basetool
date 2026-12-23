@@ -32,6 +32,9 @@ import { layOutLevel } from '/js/starmap/starmap-layout.js';
 /** How far the view zooms in. */
 const MAX_ZOOM = 24;
 
+/** The zoom from which zooming into a body or system enters it. */
+const ENTER_FROM = 4;
+
 /** The zoom that shows a chosen object among its neighbours. */
 const CENTRED_ZOOM = 3;
 
@@ -85,6 +88,12 @@ export class TopView {
         this.centre = { x: 0, y: 0 };
         this.scale = 1;
         this.maxZoom = MAX_ZOOM;
+        this.enterFrom = ENTER_FROM;
+    }
+
+    /** @returns {boolean} whether the level is zoomed, so there is something to move to */
+    get movable() {
+        return this.scale > 1;
     }
 
     /**
@@ -165,6 +174,7 @@ export class TopView {
                 .map(({ at }) => ({ x: ox, y: oy, r: Math.hypot(at[0], at[1]) * unit }))
                 .filter(({ r }) => r > 0),
             equator: laid.radius > 0 ? { x: ox, y: oy, r: laid.radius * unit * EQUATOR } : null,
+            nameWidth: null,
         };
     }
 

@@ -5,3 +5,5 @@
   sich an Desktop, Tablet und Handy an.
 - Auf der Sternenkarte geht man mit Maus, Finger, Tastatur oder den Knöpfen in Systeme, Planeten und
   Monde hinein und wieder hinaus. Das Sternenfeld im Hintergrund lässt sich im Kartenmenü ausschalten.
+- Im Kartenmenü der Sternenkarte wählt man zwischen der Aufsicht und dem Schema, einem Baum ohne
+  Entfernungen, in dem auch volle Planeten lesbar bleiben.

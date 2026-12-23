@@ -30,6 +30,7 @@ import { flattenModule } from './flatten-module.mjs';
 const source = flattenModule([
     'starmap/starmap-navigator.js',
     'starmap/starmap-view-top.js',
+    'starmap/starmap-view-schema.js',
     'starmap/starmap-scene.js',
     'starmap/starmap-layers.js',
     'starmap/starmap-glide.js',
@@ -44,6 +45,7 @@ globalThis.window = {
 const {
     StarmapModel,
     TopView,
+    SchemaView,
     MapNavigator,
     composeScene,
     LayerRegistry,
@@ -52,7 +54,7 @@ const {
     keyAction,
     describeNode,
 } = vm.runInThisContext(`(() => { ${source}
-return { StarmapModel, TopView, MapNavigator, composeScene, LayerRegistry, Glide, bindGestures, keyAction,
+return { StarmapModel, TopView, SchemaView, MapNavigator, composeScene, LayerRegistry, Glide, bindGestures, keyAction,
     describeNode }; })()`);
 
 const KM = 1000;
@@ -72,7 +74,7 @@ function object(id, kind, [x, y, z], extra = {}) {
 }
 
 /** Builds a navigator over three systems, one with a planet, its moon and an outpost there. */
-function navigator(extra = []) {
+function navigator(extra = [], view = new TopView()) {
     const model = new StarmapModel();
     model.setOverview({
         systems: ['nyx', 'pyro', 'stanton'].map((id) => ({ id, name: id, counts: [] })),
@@ -98,7 +100,7 @@ function navigator(extra = []) {
             ...extra,
         ],
     });
-    const under = new MapNavigator(model, new TopView());
+    const under = new MapNavigator(model, view);
     const nodes = () => {
         const { focus, selected, cursor } = under.place;
         return composeScene(
@@ -144,8 +146,8 @@ function walkTo({ under, nodes, press }, id) {
     assert.equal(under.place.cursor, id, `the arrow keys reach ${id}`);
 }
 
-{
-    const map = navigator();
+for (const View of [TopView, SchemaView]) {
+    const map = navigator([], new View());
     for (const id of ['stanton', 'hurston', 'arial']) {
         walkTo(map, id);
         map.press('Enter');
@@ -168,8 +170,8 @@ function walkTo({ under, nodes, press }, id) {
     assert.equal(map.under.escape(), false, 'the overview has no level above');
 }
 
-{
-    const { under, nodes } = navigator();
+for (const View of [TopView, SchemaView]) {
+    const { under, nodes } = navigator([], new View());
     under.go('arial');
     const about = [500, 400];
     /** Zooms out by a wheel that turns without a rest from one time to another. */
@@ -186,13 +188,12 @@ function walkTo({ under, nodes, press }, id) {
     assert.equal(under.place.focus, 'stanton');
 }
 
-{
-    const { under, nodes } = navigator();
+for (const View of [TopView, SchemaView]) {
+    const { under, nodes } = navigator([], new View());
     under.go('stanton');
-    const planet = () => nodes().find(({ id }) => id === 'hurston');
+    const planet = nodes().find(({ id }) => id === 'hurston');
     for (let now = 0; under.place.focus === 'stanton' && now < 2000; now += 50) {
-        under.view.pan(500 - planet().x, 400 - planet().y, SIZE);
-        under.zoomBy(1.2, [500, 400], { size: SIZE, nodes: nodes(), now });
+        under.zoomBy(1.2, [planet.x, planet.y], { size: SIZE, nodes: nodes(), now });
     }
     assert.equal(under.place.focus, 'hurston', 'zooming into a planet enters it');
     assert.equal(under.view.scale, 1, 'the new level is shown whole');

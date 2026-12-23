@@ -40,9 +40,11 @@ import { renderNotes, RETRY_ALL } from '/js/starmap/starmap-notes.js';
 import { bindSheet, lowerFullSheet, raiseSheet } from '/js/starmap/starmap-sheet.js';
 import { MapStage } from '/js/starmap/starmap-stage.js';
 import { mapText } from '/js/starmap/starmap-text.js';
+import { SchemaView } from '/js/starmap/starmap-view-schema.js';
 import { TopView } from '/js/starmap/starmap-view-top.js';
 import { describeNode } from '/js/starmap/starmap-voice.js';
 
+/** @import { MapView } from '/js/starmap/starmap-frame.js' */
 /** @import { KeyAction } from '/js/starmap/starmap-keys.js' */
 /** @import { ListState } from '/js/starmap/starmap-list.js' */
 
@@ -89,8 +91,9 @@ function initStarmap() {
     };
 
     const model = new StarmapModel();
-    const view = new TopView();
-    const navigator = new MapNavigator(model, view);
+    /** @type {Record<string, MapView>} */
+    const views = { top: new TopView(), schema: new SchemaView() };
+    const navigator = new MapNavigator(model, views.top);
     const layers = new LayerRegistry();
     const storage = () => window.localStorage;
     const choices = readChoices(storage);
@@ -108,7 +111,7 @@ function initStarmap() {
     });
     const map = new MapStage(
         canvas,
-        view,
+        navigator.view,
         () => ({ model, ...navigator.place, layers: layers.collect(model) }),
         (shown) => {
             onScreen = shown;
@@ -116,7 +119,7 @@ function initStarmap() {
             listTimer = window.setTimeout(() => renderPlaceList(list, listState()), LIST_DELAY);
         },
     );
-    const glide = new Glide(view, () => map.draw(), {
+    const glide = new Glide(navigator.view, () => map.draw(), {
         request: (step) => window.requestAnimationFrame(step),
         cancel: (handle) => window.cancelAnimationFrame(handle),
         still: () => window.matchMedia(REDUCED_MOTION).matches,
@@ -165,13 +168,34 @@ function initStarmap() {
         map.redraw();
     }
 
+    /**
+     * Names the view on screen.
+     *
+     * @returns {string} the chosen view, or *Aufsicht* when none on offer was chosen
+     */
+    function currentView() {
+        return choices.view !== null && Object.hasOwn(views, choices.view) ? choices.view : 'top';
+    }
+
+    /** Hands the map to the chosen view, which keeps level, selection and layers. */
+    function showView() {
+        const view = views[currentView()];
+        if (view === navigator.view) return;
+        glide.finish();
+        view.reset();
+        for (const user of [navigator, map, glide]) user.view = view;
+        const { focus, selected } = navigator.place;
+        if (selected !== null) view.bringIntoView(selected, model, focus, map.size());
+    }
+
     /** Shows and remembers what the member chose in the menu. */
     function applyChoices() {
         storeChoices(storage, choices);
+        showView();
         map.showStars(choices.stars);
         renderMenu(menu, {
-            views: ['top'],
-            view: 'top',
+            views: Object.keys(views),
+            view: currentView(),
             layers: layers.layers.map((layer) => ({
                 id: layer.id,
                 name: layer.name,
@@ -254,7 +278,7 @@ function initStarmap() {
         },
         onPan: (dx, dy) => {
             glide.finish();
-            view.pan(dx, dy, map.size());
+            navigator.view.pan(dx, dy, map.size());
             map.redraw();
         },
         onZoom: (factor, about) => {
@@ -273,7 +297,7 @@ function initStarmap() {
         const button = /** @type {Element} */ (event.target).closest('[data-map-control]');
         const control = button instanceof HTMLElement ? button.dataset.mapControl : undefined;
         if (control === 'up') act(() => navigator.up());
-        else if (control === 'reset') act(() => view.reset());
+        else if (control === 'reset') act(() => navigator.view.reset());
         else if (control === 'in' || control === 'out')
             press({ does: 'zoom', direction: control }, false);
     });

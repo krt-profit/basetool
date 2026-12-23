@@ -26,6 +26,7 @@ import { layOutOverview } from '/js/starmap/starmap-layout.js';
 import { symbolOf } from '/js/starmap/starmap-kinds.js';
 import { isEnterable, isPlace } from '/js/starmap/starmap-model.js';
 
+/** @import { ViewPoint } from '/js/starmap/starmap-glide.js' */
 /** @import { MapObject, StarmapModel } from '/js/starmap/starmap-model.js' */
 
 /**
@@ -77,6 +78,28 @@ import { isEnterable, isPlace } from '/js/starmap/starmap-model.js';
  * @property {MapLine[]} lines the lines
  * @property {{ x: number, y: number, r: number }[]} orbits the rings of planets and moons
  * @property {{ x: number, y: number, r: number } | null} equator the equator of the own body
+ * @property {number | null} nameWidth the room of a name right of its node when the view arranges the
+ *     nodes itself; null when crowded markers are grouped and names look for room
+ */
+
+/**
+ * A view of the map: it places the nodes of a level and holds its own zoom and position.
+ *
+ * @typedef {object} MapView
+ * @property {number} scale the zoom
+ * @property {number} maxZoom the greatest zoom
+ * @property {number} enterFrom the zoom from which zooming into a body or system enters it
+ * @property {boolean} movable whether the level may be moved
+ * @property {() => ViewPoint} look tells where the view looks
+ * @property {(point: ViewPoint) => void} lookAt looks somewhere
+ * @property {() => void} reset shows the level as it opens
+ * @property {(model: StarmapModel, focus: string | null, size: MapSize) => MapFrame} frame places a
+ *     level, or the overview for null
+ * @property {(dx: number, dy: number, size: MapSize) => void} pan moves the level in pixels
+ * @property {(factor: number, about: ScreenPoint, size: MapSize) => boolean} zoom zooms about a point
+ *     and tells whether the zoom changed
+ * @property {(id: string, model: StarmapModel, focus: string | null, size: MapSize) => void
+ *     } bringIntoView brings an object of the level into view
  */
 
 /** The radius of a marker, whose symbol is 22 pixels wide. */
@@ -207,7 +230,7 @@ export function overviewFrame(model, place, size, zoom = 1) {
         const to = spots.get(secondSystemId || '');
         return from && to ? [jumpLine(from, to, r + JUMP_GAP)] : [];
     });
-    return { nodes, lines, orbits: [], equator: null };
+    return { nodes, lines, orbits: [], equator: null, nameWidth: null };
 }
 
 /**

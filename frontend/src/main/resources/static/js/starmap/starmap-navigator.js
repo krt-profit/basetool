@@ -25,9 +25,8 @@
 
 import { isEnterable } from '/js/starmap/starmap-model.js';
 
-/** @import { MapNode, MapSize, ScreenPoint } from '/js/starmap/starmap-frame.js' */
+/** @import { MapNode, MapSize, MapView, ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
-/** @import { TopView } from '/js/starmap/starmap-view-top.js' */
 
 /**
  * Where the member is.
@@ -45,16 +44,13 @@ const PAUSE = 600;
 /** How far a member zooms out at the end of a level before it is left, in doublings. */
 const PULL = 0.7;
 
-/** The share of the greatest zoom from which zooming into a body or system enters it. */
-const ENTER_FROM = 1 / 6;
-
-/** How near the middle of the screen a body must be to be entered, in pixels beside its radius. */
+/** How near the point zoomed about a body must be to be entered, in pixels beside its radius. */
 const ENTER_WITHIN = 60;
 
 /** How much a button, a key or a chosen group zooms. */
 const STEP = { button: 1.6, group: 2.4 };
 
-/** How far an arrow key moves a zoomed level that has nothing in that direction, as a share. */
+/** How far an arrow key moves a level that has nothing in that direction, as a share. */
 const PAN_STEP = 0.25;
 
 /** What a pixel beside the direction of an arrow key costs against one along it. */
@@ -64,7 +60,7 @@ const SIDEWAYS = 2.5;
 export class MapNavigator {
     /**
      * @param {StarmapModel} model the loaded objects
-     * @param {TopView} view the view on screen
+     * @param {MapView} view the view on screen
      */
     constructor(model, view) {
         this.model = model;
@@ -157,7 +153,7 @@ export class MapNavigator {
             return;
         }
         if (factor > 1) this.pulled = 0;
-        const crossed = factor > 1 ? this.enterNear(nodes, size) : this.pullOut(factor);
+        const crossed = factor > 1 ? this.enterNear(nodes, about) : this.pullOut(factor);
         if (crossed) {
             this.pausedAt = now;
             return;
@@ -176,14 +172,12 @@ export class MapNavigator {
      */
     step(direction, { size, nodes, held = false }) {
         const { selected, cursor } = this.place;
-        const about = nodes.find(({ id }) => id === (cursor ?? selected));
+        const node = nodes.find(({ id }) => id === (cursor ?? selected));
+        /** @type {ScreenPoint} */
+        const about = node ? [node.x, node.y] : [size.width / 2, size.height / 2];
         const factor = direction === 'in' ? STEP.button : 1 / STEP.button;
-        if (!held && direction === 'in' && this.enterNear(nodes, size)) return;
-        const zoomed = this.view.zoom(
-            factor,
-            about ? [about.x, about.y] : [size.width / 2, size.height / 2],
-            size,
-        );
+        if (!held && direction === 'in' && this.enterNear(nodes, about)) return;
+        const zoomed = this.view.zoom(factor, about, size);
         if (zoomed) this.place = { ...this.place, listed: null };
         else if (direction === 'out' && !held) this.up();
     }
@@ -204,16 +198,16 @@ export class MapNavigator {
      * Enters the system or body a member zoomed into.
      *
      * @param {MapNode[]} nodes the nodes on screen
-     * @param {MapSize} size the map area
+     * @param {ScreenPoint} about the point zoomed about
      * @returns {boolean} whether a level was entered
      */
-    enterNear(nodes, { width, height }) {
-        if (this.view.scale < this.view.maxZoom * ENTER_FROM) return false;
+    enterNear(nodes, about) {
+        if (this.view.scale < this.view.enterFrom) return false;
         const near = nodes
             .filter(({ type, own }) => !own && ['system', 'planet', 'moon'].includes(type))
             .map(({ id, x, y, r }) => ({
                 id,
-                gap: Math.hypot(x - width / 2, y - height / 2) - r,
+                gap: Math.hypot(x - about[0], y - about[1]) - r,
             }))
             .filter(({ gap }) => gap < ENTER_WITHIN)
             .sort((a, b) => a.gap - b.gap);
@@ -224,7 +218,7 @@ export class MapNavigator {
 
     /**
      * Moves the keyboard to the next node in a direction. Without a cursor it takes the node nearest to
-     * the middle; without a node in that direction a zoomed level moves.
+     * the middle; without a node in that direction a movable level moves.
      *
      * @param {ScreenPoint} direction one step to the right and down
      * @param {{ size: MapSize, nodes: MapNode[] }} screen the map area and its nodes
@@ -247,9 +241,8 @@ export class MapNavigator {
             .sort((a, b) => a.cost - b.cost);
         if (best.length > 0) {
             this.place = { ...this.place, cursor: best[0].id };
-        } else if (this.view.scale > 1) {
+        } else if (this.view.movable) {
             this.view.pan(-dx * size.width * PAN_STEP, -dy * size.height * PAN_STEP, size);
-            this.place = { ...this.place, cursor: null };
         }
     }
 
