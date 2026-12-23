@@ -26,7 +26,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraph;
 import de.greluc.krt.profit.basetool.backend.travel.api.Avoidances;
 import de.greluc.krt.profit.basetool.backend.travel.api.ClosureReason;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -193,18 +192,6 @@ final class Closures {
         (orbitId != null && gatewayOrbits.contains(orbitId))
             || (objectId != null && gatewayObjects.contains(objectId));
     return isAtGateway ? ClosureReason.AVOIDED_CONNECTION : null;
-  }
-
-  /**
-   * Lists why tunnels are closed.
-   *
-   * @return each reason in effect once
-   */
-  @NotNull
-  Set<ClosureReason> reasons() {
-    Set<ClosureReason> reasons = EnumSet.noneOf(ClosureReason.class);
-    reasons.addAll(tunnels.values());
-    return reasons;
   }
 
   @NotNull

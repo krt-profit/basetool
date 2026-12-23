@@ -138,10 +138,19 @@ public final class StarmapGeometry implements TravelGeometry {
     if (!closedEnds.isEmpty()) {
       return new TravelLeg.Unreachable(start.point(), end.point(), closedEnds);
     }
-    if (!isReachable(start, end, closures)) {
-      return isReachable(start, end, Closures.none())
-          ? new TravelLeg.Unreachable(start.point(), end.point(), closures.reasons())
-          : new TravelLeg.Unknown(start.point(), end.point(), TravelGap.NO_TUNNEL);
+    UUID startSystem = start.starSystemId();
+    UUID endSystem = end.starSystemId();
+    if (startSystem != null && endSystem != null) {
+      SystemReach reach = SystemReach.from(systemGraph, closures, startSystem);
+      if (!reach.isJoinedTo(endSystem)) {
+        return new TravelLeg.Unknown(start.point(), end.point(), TravelGap.NO_TUNNEL);
+      }
+      if (!reach.isOpenTo(endSystem)) {
+        return new TravelLeg.Unreachable(
+            start.point(),
+            end.point(),
+            SystemReach.closuresBetween(systemGraph, closures, startSystem, endSystem));
+      }
     }
     return switch (wayBetween(start, end, conditions.drives(), closures)) {
       case WaySearch.Blocked(TravelGap gap) ->
@@ -179,8 +188,8 @@ public final class StarmapGeometry implements TravelGeometry {
 
   private boolean reachEachOther(
       @NotNull UUID first, @NotNull UUID second, @NotNull Closures closures) {
-    return SystemReach.of(systemGraph, closures, first).contains(second)
-        && SystemReach.of(systemGraph, closures, second).contains(first);
+    return SystemReach.from(systemGraph, closures, first).isOpenTo(second)
+        && SystemReach.from(systemGraph, closures, second).isOpenTo(first);
   }
 
   @NotNull
@@ -209,14 +218,6 @@ public final class StarmapGeometry implements TravelGeometry {
         ? new TunnelRoute(systemGraph, ends, ways, times, drives, closures).between(from, to)
         : ways.between(
             from, to, drives.stream().map(times::paceOf).toList(), closures::isOpenWaypoint);
-  }
-
-  /** Whether tunnels lead from the one end's system to the other's, as far as both are known. */
-  private boolean isReachable(
-      @NotNull LegEnd from, @NotNull LegEnd to, @NotNull Closures closures) {
-    return from.starSystemId() == null
-        || to.starSystemId() == null
-        || SystemReach.of(systemGraph, closures, from.starSystemId()).contains(to.starSystemId());
   }
 
   @Nullable

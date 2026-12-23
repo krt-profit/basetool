@@ -263,6 +263,42 @@ class CrossSystemLegTest {
   }
 
   @Test
+  @DisplayName("an unreachable leg names only the closures on its own ways")
+  void onlyTheClosuresOnTheWayAreNamed() {
+    TravelFactsBuilder map =
+        new TravelFactsBuilder()
+            .tunnel("stanton", "nyx")
+            .tunnel("stanton", "pyro")
+            .tunnel("nyx", "castra")
+            .gateway(gate("nyx", "castra"), "narrow")
+            .station("a", 0, 0)
+            .in("nyx")
+            .jumpPoint("narrow", GM, LandingPadSize.M)
+            .station("b", 0, 0)
+            .in("castra")
+            .station("c", 0, 0);
+    TravelConditions large = WITH_TS_2.withLargestShip(LandingPadSize.L);
+    Avoidances toNyx = avoiding("stanton", "nyx");
+    Avoidances alsoToPyro =
+        new Avoidances(
+            Set.of(connection("stanton", "nyx"), connection("stanton", "pyro")), Set.of());
+
+    assertThat(leg(map, large.withAvoided(alsoToPyro)))
+        .isEqualTo(unreachable(ClosureReason.AVOIDED_CONNECTION));
+    assertThat(
+            StarmapGeometry.of(map.build(), TIMES)
+                .leg(
+                    new TravelPlace.MapObject(id("a")),
+                    new TravelPlace.MapObject(id("c")),
+                    large.withAvoided(toNyx)))
+        .isEqualTo(
+            new TravelLeg.Unreachable(
+                point("a"),
+                point("c"),
+                Set.of(ClosureReason.AVOIDED_CONNECTION, ClosureReason.SHIP_SIZE)));
+  }
+
+  @Test
   @DisplayName("without a tunnel between the systems the leg is unknown, whatever is avoided")
   void withoutATunnelTheLegIsUnknown() {
     TravelFactsBuilder map =

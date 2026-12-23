@@ -88,7 +88,8 @@ public sealed interface TravelLeg {
    *
    * @param from where it starts
    * @param to where it leads
-   * @param reasons why tunnels or an end are closed, never empty
+   * @param reasons why an end is no stop, else what closes the ways that take the fewest closed
+   *     tunnels; never empty
    */
   record Unreachable(
       @NotNull PathPoint from,
