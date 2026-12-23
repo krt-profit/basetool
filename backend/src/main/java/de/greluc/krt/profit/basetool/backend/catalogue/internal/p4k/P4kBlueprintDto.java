@@ -41,7 +41,7 @@ import org.jetbrains.annotations.Nullable;
  *     none
  * @param tiers every tier in stored order; {@code null} when the file has none
  * @param defaultAvailable whether a player has the blueprint by default
- * @param dismantle the dismantle process and the tier the produced item returns, or {@code null}
+ * @param dismantle the dismantle process and the tier the produced item returns
  */
 public record P4kBlueprintDto(
     @Nullable String guid,
@@ -56,7 +56,7 @@ public record P4kBlueprintDto(
     @Nullable List<Ingredient> ingredients,
     @Nullable List<Tier> tiers,
     @NotNull P4kSourced<Boolean> defaultAvailable,
-    @Nullable Dismantle dismantle)
+    @NotNull P4kSourced<Dismantle> dismantle)
     implements P4kRecord {
 
   /**
@@ -155,8 +155,6 @@ public record P4kBlueprintDto(
    *
    * @param processGuid the {@code dismantleProcesses} GUID
    * @param tierIndex the index into {@code tiers} of the tier the produced item returns
-   * @param origin the origin of the link (REQ-P4K-085)
    */
-  public record Dismantle(
-      @Nullable String processGuid, @Nullable Integer tierIndex, @NotNull P4kValueOrigin origin) {}
+  public record Dismantle(@Nullable String processGuid, @Nullable Integer tierIndex) {}
 }

@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDismantleProcessDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -159,18 +160,19 @@ public class P4kBlueprintReconciler {
       @NotNull P4kBlueprintRecipeReader reader,
       @NotNull Map<UUID, P4kKeyedRow> items,
       @NotNull P4kImportContext context) {
-    UUID producedGuid = P4kGuids.parse(blueprint.producedItemGuid().value());
-    GameItem producedItem = producedItem(producedGuid, items, context);
+    P4kSourced<UUID> producedGuid = blueprint.producedItemGuid().map(P4kGuids::parse);
+    GameItem producedItem = producedItem(producedGuid.value(), items, context);
     return new P4kBlueprintValues(
         producedItem,
         producedGuid,
         producedItem == null
             ? null
             : context.key(P4kKind.ITEM, producedItem, P4kRowKey.NAME, GameItem::getName),
-        context.blueprintCategory(blueprint.categoryGuid().value()),
-        blueprint.craftTimeSeconds().value(),
-        blueprint.defaultAvailable().value(),
-        reader.process(),
+        blueprint.categoryGuid().resolve(context::blueprintCategory),
+        blueprint.craftTimeSeconds(),
+        blueprint.defaultAvailable(),
+        reader.dismantleValue(P4kDismantleProcessDto::timeSeconds),
+        reader.dismantleValue(P4kDismantleProcessDto::efficiency),
         reader.recipe(),
         reader.recipeOrigin(),
         reader.returns(),
@@ -211,38 +213,7 @@ public class P4kBlueprintReconciler {
     if (context.isApply()) {
       row.keepFormerName(formerName, nameNormalizer);
     }
-    writer.lead(
-        P4kBlueprintValues.PRODUCED_ITEM_GUID,
-        row.getProducedItemGuid(),
-        values.producedItemGuid(),
-        row::setProducedItemGuid);
-    writer.lead(
-        P4kBlueprintValues.CATEGORY,
-        row.getCategory(),
-        values.category(),
-        row::setCategory,
-        BlueprintCategory::displayName);
-    writer.lead(
-        P4kBlueprintValues.CRAFT_TIME,
-        row.getCraftTimeSeconds(),
-        values.craftTimeSeconds(),
-        row::setCraftTimeSeconds);
-    writer.lead(
-        P4kBlueprintValues.DEFAULT_AVAILABLE,
-        row.getIsAvailableByDefault(),
-        values.defaultAvailable(),
-        row::setIsAvailableByDefault);
-    P4kDismantleProcessDto dismantle = values.dismantle();
-    writer.lead(
-        P4kBlueprintValues.DISMANTLE_TIME,
-        row.getDismantleTimeSeconds(),
-        dismantle == null ? null : dismantle.timeSeconds().value(),
-        row::setDismantleTimeSeconds);
-    writer.lead(
-        P4kBlueprintValues.DISMANTLE_EFFICIENCY,
-        row.getDismantleEfficiency(),
-        dismantle == null ? null : dismantle.efficiency().value(),
-        row::setDismantleEfficiency);
+    leadValues(row, values, writer);
     if (context.isApply()) {
       values.mirrorOn(row);
     }
@@ -250,6 +221,53 @@ public class P4kBlueprintReconciler {
     changed |= writeRecipe(row, blueprint, values.recipe(), context);
     changed |= writeReturns(row, blueprint, values.returns(), context);
     return changed;
+  }
+
+  /**
+   * Writes the led values the catalogue states in cells of their own, reporting one it cannot read.
+   *
+   * @param row the blueprint
+   * @param values the P4K's values
+   * @param writer the blueprint's writer
+   */
+  private static void leadValues(
+      @NotNull Blueprint row, @NotNull P4kBlueprintValues values, @NotNull P4kRowWriter writer) {
+    writer.leadSourced(
+        P4kBlueprintValues.PRODUCED_ITEM_GUID,
+        row.getProducedItemGuid(),
+        values.producedItemGuid(),
+        row::setProducedItemGuid,
+        String::valueOf);
+    writer.leadSourced(
+        P4kBlueprintValues.CATEGORY,
+        row.getCategory(),
+        values.category(),
+        row::setCategory,
+        BlueprintCategory::displayName);
+    writer.leadSourced(
+        P4kBlueprintValues.CRAFT_TIME,
+        row.getCraftTimeSeconds(),
+        values.craftTimeSeconds(),
+        row::setCraftTimeSeconds,
+        String::valueOf);
+    writer.leadSourced(
+        P4kBlueprintValues.DEFAULT_AVAILABLE,
+        row.getIsAvailableByDefault(),
+        values.defaultAvailable(),
+        row::setIsAvailableByDefault,
+        String::valueOf);
+    writer.leadSourced(
+        P4kBlueprintValues.DISMANTLE_TIME,
+        row.getDismantleTimeSeconds(),
+        values.dismantleTimeSeconds(),
+        row::setDismantleTimeSeconds,
+        String::valueOf);
+    writer.leadSourced(
+        P4kBlueprintValues.DISMANTLE_EFFICIENCY,
+        row.getDismantleEfficiency(),
+        values.dismantleEfficiency(),
+        row::setDismantleEfficiency,
+        String::valueOf);
   }
 
   /**
@@ -343,7 +361,7 @@ public class P4kBlueprintReconciler {
       @NotNull P4kBlueprintValues values,
       @NotNull P4kRowIndex<Blueprint> stored,
       @NotNull P4kImportContext context) {
-    UUID producedGuid = values.producedItemGuid();
+    UUID producedGuid = values.producedItemGuid().value();
     boolean producible =
         values.producedItem() != null
             || (producedGuid != null && context.getReport().isAdded(P4kKind.ITEM, producedGuid));
@@ -357,13 +375,11 @@ public class P4kBlueprintReconciler {
       row.setOutputItem(values.producedItem());
       row.setOutputName(values.outputName());
       row.setProducedItemGuid(producedGuid);
-      row.setCategory(values.category());
-      row.setCraftTimeSeconds(values.craftTimeSeconds());
-      row.setIsAvailableByDefault(Boolean.TRUE.equals(values.defaultAvailable()));
-      if (values.dismantle() != null) {
-        row.setDismantleTimeSeconds(values.dismantle().timeSeconds().value());
-        row.setDismantleEfficiency(values.dismantle().efficiency().value());
-      }
+      row.setCategory(values.category().value());
+      row.setCraftTimeSeconds(values.craftTimeSeconds().value());
+      row.setIsAvailableByDefault(Boolean.TRUE.equals(values.defaultAvailable().value()));
+      row.setDismantleTimeSeconds(values.dismantleTimeSeconds().value());
+      row.setDismantleEfficiency(values.dismantleEfficiency().value());
       values.mirrorOn(row);
       if (values.recipe() != null) {
         values.recipe().writeTo(row);
@@ -376,6 +392,9 @@ public class P4kBlueprintReconciler {
       stored.add(blueprintRepository.save(row));
     }
     context.getReport().added(P4kKind.BLUEPRINT, blueprint);
+    values
+        .unreadable()
+        .forEach(column -> context.getReport().unreadable(P4kKind.BLUEPRINT, blueprint, column));
     return values.recipe() == null ? 0 : values.recipe().resolvedLines();
   }
 

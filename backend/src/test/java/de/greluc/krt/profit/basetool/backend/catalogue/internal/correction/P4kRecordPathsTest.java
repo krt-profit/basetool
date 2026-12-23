@@ -79,7 +79,7 @@ class P4kRecordPathsTest {
                 List.of(first, second),
                 P4kValueOrigin.UNENCRYPTED)),
         new P4kSourced<>(true, P4kValueOrigin.UNENCRYPTED),
-        null);
+        P4kSourced.absent());
   }
 
   /**

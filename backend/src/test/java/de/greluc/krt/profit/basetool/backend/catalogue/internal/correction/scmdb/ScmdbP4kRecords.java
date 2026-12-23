@@ -191,7 +191,7 @@ final class ScmdbP4kRecords {
         null,
         tiers,
         sourced(true),
-        null);
+        P4kSourced.absent());
   }
 
   /**

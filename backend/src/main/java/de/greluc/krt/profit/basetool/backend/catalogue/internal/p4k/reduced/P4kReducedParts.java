@@ -219,7 +219,7 @@ final class P4kReducedParts {
             guid -> cargoGrids.containerSizes(guid, containerShapes, cargoComplete),
             powerPools),
         resources.commodities(texts),
-        blueprints.blueprints(texts),
+        blueprints.blueprints(texts, head.isComplete(P4kKind.BLUEPRINT)),
         starmap.build(
             texts, storage, jumpPoints, starmapAmenities, head.isComplete(P4kKind.STARMAP_OBJECT)),
         listings.shops(),

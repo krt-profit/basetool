@@ -372,12 +372,12 @@ states:
   Wiki or an administrator stores later has none, until an APPLY leads the P4K value back.
 - **A value the current catalogue does not confirm has no origin.** An APPLY withdraws the origin of
   every column, list entry, shop item row, stat, fire mode, item fact, default mount, declared port
-  and row of a value table (REQ-P4K-012) it keeps without the catalogue stating it alike: its cell cannot be read or leaves
-  the value unstated, its dataset is not complete, the catalogue does not list its item, or the mass
-  guard holds its removal back. A list a correction completes (REQ-P4K-092) has none either. The
-  value stays in the Basetool, counts as `ENCRYPTED` and so leaves the public exchange until an
-  APPLY confirms it. A row of a dataset that is not complete keeps its origin while the catalogue
-  states the same values with the same origin.
+  and row of a value table (REQ-P4K-012) it keeps without the catalogue stating it alike: its cell
+  cannot be read or leaves the value unstated, its dataset is not complete, the catalogue does not
+  list its item, or the mass guard holds its removal back. A list a correction completes
+  (REQ-P4K-092) has none either. The value stays in the Basetool, counts as `ENCRYPTED` and so
+  leaves the public exchange until an APPLY confirms it. A row of a dataset that is not complete
+  keeps its origin while the catalogue states the same values with the same origin.
 - **Blueprint stat base values** keep, per value, in `game_item_stat.p4k_value_origin` the
   strictest origin of the rows the value is read from: the item's own row of the dataset the
   value's stat field lives in, joined with the ammunition record its selections link for a
@@ -2064,6 +2064,9 @@ LIVE 4.10.197 rows "Construction Salvage" and "Construction Rubble" hand their W
   writing rows the P4K does not know. Where both have a value and they differ, the P4K value stays
   and the difference goes to `external_sync_report`.
 - **Pools:** `blueprintPools` become the blueprint pools (REQ-P4K-106).
+- **Unreadable cells** of the produced item, the category, the craft time, `defaultAvailable` and the
+  dismantle keep the stored values and their `p4k_*` mirrors (REQ-P4K-003). A recipe is written from
+  the cost lines the catalogue can read.
 - **Not imported:** `qualityDistributions`, `qualityQuantizations` and `crafters`.
 
 **Acceptance**

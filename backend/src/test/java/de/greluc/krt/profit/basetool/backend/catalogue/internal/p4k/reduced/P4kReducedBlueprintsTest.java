@@ -80,7 +80,7 @@ class P4kReducedBlueprintsTest {
   @Test
   void aCostOptionThatNamesItsOwnPosition_isAbsent() {
     P4kBlueprintDto blueprint =
-        withTier(tier(cost(0, 0, 1), cost(1))).blueprints(new P4kReducedTexts()).getFirst();
+        withTier(tier(cost(0, 0, 1), cost(1))).blueprints(new P4kReducedTexts(), true).getFirst();
 
     P4kBlueprintDto.CostLine mandatory =
         Objects.requireNonNull(blueprint.tiers()).getFirst().mandatory();

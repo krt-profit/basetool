@@ -33,9 +33,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprint
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCraftingReferences;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDismantleProcessDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameplayPropertyDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.kernel.Quality;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -44,6 +46,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -157,7 +160,8 @@ final class P4kBlueprintRecipeReader {
   List<P4kBlueprintRecipe.Return> returns() {
     P4kDismantleProcessDto process = process();
     Double efficiency = process == null ? null : process.efficiency().value();
-    Integer tierIndex = blueprint.dismantle() == null ? null : blueprint.dismantle().tierIndex();
+    P4kBlueprintDto.Dismantle link = blueprint.dismantle().value();
+    Integer tierIndex = link == null ? null : link.tierIndex();
     P4kBlueprintDto.Tier tier = tierIndex == null ? null : tier(tierIndex);
     if (efficiency == null || tier == null) {
       return null;
@@ -207,7 +211,7 @@ final class P4kBlueprintRecipeReader {
    */
   @NotNull
   P4kValueOrigin returnsOrigin() {
-    P4kBlueprintDto.Dismantle link = blueprint.dismantle();
+    P4kBlueprintDto.Dismantle link = blueprint.dismantle().value();
     P4kDismantleProcessDto process = process();
     if (link == null || link.tierIndex() == null || process == null) {
       return P4kValueOrigin.ENCRYPTED;
@@ -216,10 +220,30 @@ final class P4kBlueprintRecipeReader {
     if (tier == null) {
       return P4kValueOrigin.ENCRYPTED;
     }
-    return link.origin()
+    return blueprint
+        .dismantle()
+        .origin()
         .and(process.efficiency().origin())
         .and(tier.origin())
         .and(crafting.dismantleExclusionOrigin());
+  }
+
+  /**
+   * Reads a value of the dismantle process the blueprint names.
+   *
+   * @param value reads the process's value
+   * @param <T> the value type
+   * @return the value with the stricter origin of the link and of the value; a link the catalogue
+   *     does not give yields its gap, one naming no listed process {@link P4kGap#UNKNOWN}
+   */
+  @NotNull
+  <T> P4kSourced<T> dismantleValue(@NotNull Function<P4kDismantleProcessDto, P4kSourced<T>> value) {
+    P4kSourced<P4kBlueprintDto.Dismantle> link = blueprint.dismantle();
+    P4kDismantleProcessDto process = process();
+    if (process != null) {
+      return value.apply(process).and(link.origin());
+    }
+    return P4kSourced.missing(Objects.requireNonNullElse(link.gap(), P4kGap.UNKNOWN));
   }
 
   /**
@@ -228,9 +252,9 @@ final class P4kBlueprintRecipeReader {
    * @return the process, or {@code null}
    */
   @Nullable
-  P4kDismantleProcessDto process() {
-    UUID guid =
-        blueprint.dismantle() == null ? null : P4kGuids.parse(blueprint.dismantle().processGuid());
+  private P4kDismantleProcessDto process() {
+    P4kBlueprintDto.Dismantle link = blueprint.dismantle().value();
+    UUID guid = link == null ? null : P4kGuids.parse(link.processGuid());
     return guid == null ? null : crafting.dismantleProcesses().get(guid);
   }
 

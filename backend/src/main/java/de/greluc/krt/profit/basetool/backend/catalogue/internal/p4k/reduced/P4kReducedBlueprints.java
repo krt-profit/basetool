@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCraftingG
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCraftingReferences;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDismantleProcessDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameplayPropertyDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -177,10 +178,11 @@ final class P4kReducedBlueprints {
    * Builds the blueprints in the order of {@code definitions.blueprints}.
    *
    * @param texts the text tables
+   * @param complete whether the catalogue lists every blueprint row
    * @return the blueprints
    */
   @NotNull
-  List<P4kBlueprintDto> blueprints(@NotNull P4kReducedTexts texts) {
+  List<P4kBlueprintDto> blueprints(@NotNull P4kReducedTexts texts, boolean complete) {
     List<P4kBlueprintDto> out = new ArrayList<>(blueprints.size());
     for (Identity blueprint : blueprints) {
       List<ReadTier> read =
@@ -195,8 +197,6 @@ final class P4kReducedBlueprints {
           P4kReducedCells.value(
               blueprint.recordIndex() == null ? null : presentations.get(blueprint.recordIndex()));
       List<P4kBlueprintDto.Tier> blueprintTiers = read.stream().map(ReadTier::tier).toList();
-      JsonNode dismantleCell = presentation.get("dismantle");
-      JsonNode dismantle = P4kReducedCells.value(dismantleCell);
       out.add(
           new P4kBlueprintDto(
               blueprint.guid(),
@@ -208,19 +208,32 @@ final class P4kReducedBlueprints {
               P4kReducedCells.sourcedLink(presentation.get("category")),
               P4kReducedCells.sourcedLink(presentation.get("producedItem")),
               blueprintTiers.isEmpty()
-                  ? P4kSourced.absent()
+                  ? P4kSourced.missing(complete ? P4kGap.UNSTATED : P4kGap.UNKNOWN)
                   : blueprintTiers.getFirst().craftTimeSeconds(),
               ingredients(presentation, read),
               blueprintTiers,
               P4kReducedCells.sourcedBool(presentation.get("defaultAvailable")),
-              dismantle.isObject()
-                  ? new P4kBlueprintDto.Dismantle(
-                      P4kReducedCells.text(dismantle.get("processGuid")),
-                      P4kReducedCells.integer(dismantle.get("tier")),
-                      P4kReducedCells.origin(dismantleCell))
-                  : null));
+              dismantle(presentation.get("dismantle"))));
     }
     return out;
+  }
+
+  /**
+   * Reads the dismantle link of a blueprint.
+   *
+   * @param cell the cell of the link, or {@code null}
+   * @return the link
+   */
+  @NotNull
+  private static P4kSourced<P4kBlueprintDto.Dismantle> dismantle(@Nullable JsonNode cell) {
+    JsonNode dismantle = P4kReducedCells.value(cell);
+    return dismantle.isObject()
+        ? new P4kSourced<>(
+            new P4kBlueprintDto.Dismantle(
+                P4kReducedCells.text(dismantle.get("processGuid")),
+                P4kReducedCells.integer(dismantle.get("tier"))),
+            P4kReducedCells.origin(cell))
+        : P4kSourced.missing(P4kReducedCells.gap(cell));
   }
 
   /**

@@ -21,6 +21,8 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
@@ -61,10 +63,17 @@ class P4kUnreadableValueImportTest {
   /** The United Wayfarers Club, whose released contracts grant reputation. */
   private static final UUID WAYFARERS = UUID.fromString("f9a36b95-12b8-4fe3-a465-cec1d548c94b");
 
+  /** The fixture's light-armour blueprint. */
+  private static final UUID ARMS = UUID.fromString("0037f308-adfc-4c4e-994f-cd477e895aab");
+
+  /** The light-armour blueprint's key, which a SC Wiki blueprint carries. */
+  private static final String ARMS_KEY = "BP_CRAFT_vgl_armor_light_arms_01_01_20";
+
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
   @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private ShipTypeRepository shipTypeRepository;
+  @Autowired private BlueprintRepository blueprintRepository;
   @Autowired private EntityManager entityManager;
   @Autowired private JdbcTemplate jdbc;
 
@@ -360,6 +369,52 @@ class P4kUnreadableValueImportTest {
             unreadable(
                 P4kImportRuns.report(changeRepository, runId), P4kTestCatalogues.PLAYER_SHIP))
         .containsExactlyInAnyOrder("mass", "health", "role", "item_port_tags", "scu");
+  }
+
+  @Test
+  void aBlueprintKeepsItsValues_whenTheirCellsCannotBeRead() {
+    Blueprint blueprint = new Blueprint();
+    blueprint.setScwikiUuid(UUID.randomUUID());
+    blueprint.setScwikiKey(ARMS_KEY);
+    blueprintRepository.save(blueprint);
+    runs.apply(P4kTestCatalogues.fixtureBytes(), true);
+    List<String> columns =
+        List.of(
+            "produced_item_guid",
+            "category_id",
+            "craft_time_seconds",
+            "p4k_craft_time_seconds",
+            "is_available_by_default",
+            "p4k_default_available",
+            "dismantle_time_seconds",
+            "p4k_dismantle_time_seconds",
+            "dismantle_efficiency",
+            "p4k_dismantle_efficiency");
+    final List<String> before =
+        columns.stream().map(column -> new Column("blueprint", column, ARMS).value()).toList();
+    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode presentation = P4kReducedRecords.blueprintPresentation(root, ARMS);
+    for (String cell : List.of("producedItem", "category", "defaultAvailable", "dismantle")) {
+      setState(presentation, cell, UNREADABLE);
+    }
+    setState(
+        P4kReducedRecords.blueprintTiers(root, ARMS).getFirst(), "craftTimeSeconds", UNREADABLE);
+
+    assertReported(
+        root,
+        ARMS,
+        "produced_item_guid",
+        "category_id",
+        "craft_time_seconds",
+        "is_available_by_default",
+        "dismantle_time_seconds",
+        "dismantle_efficiency");
+
+    assertThat(before).doesNotContainNull();
+    assertThat(columns.stream().map(column -> new Column("blueprint", column, ARMS).value()))
+        .containsExactlyElementsOf(before);
+    assertThat(columns.stream().map(column -> new Column("blueprint", column, ARMS).isAttested()))
+        .containsOnly(false);
   }
 
   /**

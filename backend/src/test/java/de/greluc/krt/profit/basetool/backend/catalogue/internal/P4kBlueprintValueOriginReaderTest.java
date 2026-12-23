@@ -72,7 +72,7 @@ class P4kBlueprintValueOriginReaderTest {
     assertThat(arms.producedItemGuid().origin()).isEqualTo(UNENCRYPTED);
     assertThat(arms.craftTimeSeconds()).isEqualTo(new P4kSourced<>(120, UNENCRYPTED));
     assertThat(arms.defaultAvailable()).isEqualTo(new P4kSourced<>(false, UNENCRYPTED));
-    assertThat(arms.dismantle()).isNotNull();
+    assertThat(arms.dismantle().value()).isNotNull();
     assertThat(arms.dismantle().origin()).isEqualTo(UNENCRYPTED);
     assertThat(arms.tiers()).isNotEmpty();
     assertThat(arms.tiers().getFirst().origin()).isEqualTo(UNENCRYPTED);
@@ -106,7 +106,7 @@ class P4kBlueprintValueOriginReaderTest {
     P4kBlueprintDto arms = arms(read(root));
 
     assertThat(arms.defaultAvailable()).isEqualTo(new P4kSourced<>(false, ENCRYPTED));
-    assertThat(arms.dismantle()).isNotNull();
+    assertThat(arms.dismantle().value()).isNotNull();
     assertThat(arms.dismantle().origin()).isEqualTo(ENCRYPTED);
     assertThat(arms.categoryGuid().origin()).isEqualTo(UNENCRYPTED);
     assertThat(arms.producedItemGuid().origin()).isEqualTo(UNENCRYPTED);
