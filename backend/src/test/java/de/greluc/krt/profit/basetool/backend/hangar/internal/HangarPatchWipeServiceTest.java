@@ -85,6 +85,29 @@ class HangarPatchWipeServiceTest {
   }
 
   @Test
+  void theEntriesThatWouldEnd_areTheWipedShipsAndTheLoanersOnlyTheyGrant() {
+    UUID owner = UUID.randomUUID();
+    UUID ship = UUID.randomUUID();
+    UUID loaner = UUID.randomUUID();
+    when(shipRepository.findPatchWipeableIds(LIVE_AT)).thenReturn(Set.of(ship));
+    when(shipRepository.findPatchWipeableOwnerIds(LIVE_AT)).thenReturn(List.of(owner));
+    when(loanerHoldings.endingWithout(List.of(owner), Set.of(ship))).thenReturn(Set.of(loaner));
+
+    assertThat(service.endingWithWipe(LIVE_AT)).containsExactlyInAnyOrder(ship, loaner);
+
+    verifyNoInteractions(shipRemoval, auditRecorder, liveSyncPublisher, loanerLocks);
+  }
+
+  @Test
+  void withoutAShipToWipe_noLoanerEnds() {
+    when(shipRepository.findPatchWipeableIds(LIVE_AT)).thenReturn(Set.of());
+
+    assertThat(service.endingWithWipe(LIVE_AT)).isEmpty();
+
+    verifyNoInteractions(loanerHoldings);
+  }
+
+  @Test
   void theShipsGoThroughTheOrdinaryRemovalWithOneSummaryAndTheirOwnersRooms() {
     User owner = new User();
     owner.setId(UUID.randomUUID());

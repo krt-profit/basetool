@@ -28,12 +28,14 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipPatchWipe;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipWipeCount;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -63,6 +65,18 @@ public class HangarPatchWipeService implements ShipPatchWipe {
   public @NotNull ShipWipeCount countWipeable(@NotNull Instant liveAt) {
     return new ShipWipeCount(
         shipRepository.countPatchWipeable(liveAt), shipRepository.countPatchWipeableOwners(liveAt));
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public @NotNull @Unmodifiable Set<UUID> endingWithWipe(@NotNull Instant liveAt) {
+    Set<UUID> ending = new HashSet<>(shipRepository.findPatchWipeableIds(liveAt));
+    if (!ending.isEmpty()) {
+      ending.addAll(
+          loanerHoldings.endingWithout(
+              shipRepository.findPatchWipeableOwnerIds(liveAt), Set.copyOf(ending)));
+    }
+    return Set.copyOf(ending);
   }
 
   @Override

@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutResetCount;
 import de.greluc.krt.profit.basetool.backend.loadout.api.events.LoadoutNotices;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -53,14 +54,21 @@ public class LoadoutPatchResetService implements LoadoutPatchReset {
   @Override
   @Transactional(readOnly = true)
   public @NotNull LoadoutResetCount countResettable(
-      @NotNull Instant liveAt, boolean inGameShipsWiped) {
-    return marks.countMarkedBefore(liveAt, inGameShipsWiped);
+      @NotNull Instant liveAt, @NotNull Set<UUID> endingShips) {
+    List<MarkedShip> resettable =
+        marks.findMarkedBefore(liveAt).stream()
+            .filter(ship -> !endingShips.contains(ship.shipId()))
+            .toList();
+    long members = resettable.stream().map(MarkedShip::ownerId).distinct().count();
+    return new LoadoutResetCount(resettable.size(), members);
   }
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public @NotNull LoadoutResetCount reset(
       @NotNull Instant liveAt, @NotNull UUID patchChangeId, @NotNull String patchLabel) {
+    // A removed ship takes its mark along only once its deletion has reached the database.
+    marks.flush();
     List<ActiveLoadout> outdated = marks.lockMarkedBefore(liveAt);
     List<MemberMarkCount> members = marks.countMarkedBeforeByMember(liveAt);
     outdated.forEach(ActiveLoadout::clear);

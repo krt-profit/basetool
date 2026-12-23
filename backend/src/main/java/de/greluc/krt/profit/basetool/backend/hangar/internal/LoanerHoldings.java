@@ -52,6 +52,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -106,6 +107,22 @@ class LoanerHoldings {
   @NotNull
   LoanerReconcile reconcile(@NotNull Collection<UUID> members, @NotNull LoanerTrigger trigger) {
     return apply(planner.plan(members, grants), trigger, this::end);
+  }
+
+  /**
+   * Lists the loaners a reconcile would end once some of the members' ships are gone, without
+   * writing.
+   *
+   * @param members the owners of the ships
+   * @param leaving the ships that go
+   * @return the ids of the loaner rows
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> endingWithout(@NotNull Collection<UUID> members, @NotNull Set<UUID> leaving) {
+    return planner.planWithout(members, grants, leaving).removed().stream()
+        .map(EndedLoaner::shipId)
+        .collect(Collectors.toUnmodifiableSet());
   }
 
   /**

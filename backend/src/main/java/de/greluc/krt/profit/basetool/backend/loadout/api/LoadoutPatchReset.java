@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.loadout.api;
 
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
@@ -30,12 +31,12 @@ public interface LoadoutPatchReset {
    * Counts what {@link #reset} would clear now, without writing.
    *
    * @param liveAt the patch's live time
-   * @param inGameShipsWiped whether the same patch change removes the in-game ships, whose marks go
-   *     with them and are not counted
+   * @param endingShips the ships and loaners the same patch change ends before the reset, whose
+   *     marks go with them and are not counted
    * @return the ships whose mark was set before the live time, and their owners
    */
   @NotNull
-  LoadoutResetCount countResettable(@NotNull Instant liveAt, boolean inGameShipsWiped);
+  LoadoutResetCount countResettable(@NotNull Instant liveAt, @NotNull Set<UUID> endingShips);
 
   /**
    * Clears every active mark set before the live time inside the caller's transaction; the loadouts

@@ -395,10 +395,11 @@ whether the game returns them fitted is not evidenced. `fitted` is not touched.
 - [x] The preview counts the ships whose mark would go.
 
 The effect runs after the ship wipe, so a mark that went with its ship is not counted, in the preview
-either. It takes the marks' locks and no ship's; a member's write that waited for one is refused as
+either. The same holds for the mark of a loaner that ends because the wipe takes the ships granting
+it. The reset takes the marks' locks and no ship's; a member's write that waited for one is refused as
 stale. `patchchange` reaches it through `loadout.api.LoadoutPatchReset`.
 
-**Tests:** `LoadoutPatchResetServiceTest`, `PatchChangeOptionsTest`,
+**Tests:** `LoadoutPatchResetServiceTest`, `LoadoutFullWipeIntegrationTest`, `PatchChangeOptionsTest`,
 `PatchChangeTriggerIntegrationTest`, `AdminPatchChangePageControllerMvcTest`
 
 #### REQ-LOADOUT-024 — Reads resolve a loadout in one place

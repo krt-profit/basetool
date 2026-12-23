@@ -35,6 +35,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
@@ -99,19 +100,15 @@ class LoadoutPatchResetServiceTest {
 
   @Test
   void theCount_takesOnlyTheMarksSetBeforeTheLiveTime_andWritesNothing() {
-    assertThat(reset.countResettable(LIVE_AT, false)).isEqualTo(new LoadoutResetCount(3, 2));
+    assertThat(reset.countResettable(LIVE_AT, Set.of())).isEqualTo(new LoadoutResetCount(3, 2));
     assertThat(marked(adaFirst)).isTrue();
   }
 
   @Test
-  void theCount_leavesOutTheShipsTheSamePatchChangeWipes() {
-    jdbc.update(
-        "UPDATE ship SET origin = 'IN_GAME', origin_locked = false, created_at = ? WHERE id = ?",
-        Timestamp.from(BEFORE),
-        bobShip);
-
-    assertThat(reset.countResettable(LIVE_AT, true)).isEqualTo(new LoadoutResetCount(2, 1));
-    assertThat(reset.countResettable(LIVE_AT, false)).isEqualTo(new LoadoutResetCount(3, 2));
+  void theCount_leavesOutTheShipsTheSamePatchChangeEnds() {
+    assertThat(reset.countResettable(LIVE_AT, Set.of(bobShip)))
+        .isEqualTo(new LoadoutResetCount(2, 1));
+    assertThat(reset.countResettable(LIVE_AT, Set.of())).isEqualTo(new LoadoutResetCount(3, 2));
   }
 
   @Test

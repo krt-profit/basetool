@@ -19,9 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.patchchange.internal;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipPatchWipe;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutPatchReset;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutResetCount;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.WipeGroup;
+import java.util.Set;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.core.annotation.Order;
@@ -37,6 +40,7 @@ import org.springframework.stereotype.Component;
 class LoadoutResetEffect implements PatchEffect {
 
   private final LoadoutPatchReset loadouts;
+  private final ShipPatchWipe ships;
 
   @Override
   public @NotNull PatchCounts preview(@NotNull PatchChangePlan plan) {
@@ -44,9 +48,11 @@ class LoadoutResetEffect implements PatchEffect {
     if (!options.resetActiveLoadouts()) {
       return PatchCounts.none();
     }
-    return counts(
-        loadouts.countResettable(
-            plan.liveAt(), options.wipeGroups().contains(WipeGroup.IN_GAME_SHIPS)));
+    Set<UUID> endingShips =
+        options.wipeGroups().contains(WipeGroup.IN_GAME_SHIPS)
+            ? ships.endingWithWipe(plan.liveAt())
+            : Set.of();
+    return counts(loadouts.countResettable(plan.liveAt(), endingShips));
   }
 
   @Override

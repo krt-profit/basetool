@@ -19,8 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
-import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutResetCount;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.List;
@@ -46,23 +44,16 @@ public interface ActiveLoadoutRepository extends JpaRepository<ActiveLoadout, UU
   long countByLoadoutIdNotNull();
 
   /**
-   * Counts the marks set before a patch's live time and the members who own their ships.
+   * Lists the ships whose mark was set before a patch's live time.
    *
    * @param cutoff the patch's live time
-   * @param inGameShipsWiped whether the ships the patch wipe removes are left out
-   * @return the ships and their distinct owners
+   * @return the ships and their owners
    */
   @Query(
-      "SELECT new de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutResetCount("
-          + "COUNT(a), COUNT(DISTINCT o.owner.id)) FROM ActiveLoadout a JOIN Ship o ON o.id = a.id"
-          + " WHERE"
-          + MARKED_BEFORE
-          + "AND (:inGameShipsWiped = false OR NOT EXISTS (SELECT s FROM Ship s WHERE s.id = a.id"
-          + " AND "
-          + ShipRepository.PATCH_WIPEABLE
-          + "))")
-  LoadoutResetCount countMarkedBefore(
-      @Param("cutoff") Instant cutoff, @Param("inGameShipsWiped") boolean inGameShipsWiped);
+      "SELECT new de.greluc.krt.profit.basetool.backend.loadout.internal.MarkedShip("
+          + "a.id, o.owner.id) FROM ActiveLoadout a JOIN Ship o ON o.id = a.id WHERE"
+          + MARKED_BEFORE)
+  List<MarkedShip> findMarkedBefore(@Param("cutoff") Instant cutoff);
 
   /**
    * Counts the marks set before a patch's live time per member who owns their ships.

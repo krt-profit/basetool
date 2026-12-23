@@ -28,6 +28,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -230,6 +231,15 @@ public interface ShipRepository
    */
   @Query("SELECT COUNT(DISTINCT s.owner.id) FROM Ship s WHERE " + PATCH_WIPEABLE)
   long countPatchWipeableOwners(@Param("cutoff") Instant cutoff);
+
+  /**
+   * Lists the ships a patch wipe with the given live time removes, without locking them.
+   *
+   * @param cutoff the patch's live time
+   * @return the ship ids
+   */
+  @Query("SELECT s.id FROM Ship s WHERE " + PATCH_WIPEABLE)
+  Set<UUID> findPatchWipeableIds(@Param("cutoff") Instant cutoff);
 
   /**
    * Lists the members who own a ship a patch wipe with the given live time removes, without locking
