@@ -1,0 +1,75 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.refinery.internal;
+
+import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
+import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
+import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockPage;
+import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockSection;
+import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockSource;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Shows the refinery orders of the caller's org units at a place of the starmap, without their
+ * owners (REQ-MAP-020).
+ */
+@Component
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+class UnitRefineryMapStock implements MapStockSource {
+
+  private final RefineryOrderQueryService orders;
+  private final RefineryMapRows rows;
+  private final RequestScopeResolver requestScopeResolver;
+  private final AuthHelperService authHelperService;
+
+  @Override
+  @NotNull
+  public MapStockSection section() {
+    return MapStockSection.UNIT_REFINERY_ORDERS;
+  }
+
+  @Override
+  @NotNull
+  public MapStockPage read(@NotNull UUID placeId, @NotNull Pageable page) {
+    return authHelperService
+        .currentUserId()
+        .map(caller -> read(caller, placeId, page))
+        .orElse(MapStockPage.EMPTY);
+  }
+
+  @NotNull
+  private MapStockPage read(@NotNull UUID caller, @NotNull UUID placeId, @NotNull Pageable page) {
+    Page<RefineryOrder> found =
+        orders.getAllRefineryOrders(RefineryMapRows.at(placeId), RefineryMapRows.byEnd(page));
+    return new MapStockPage(
+        rows.of(found, true),
+        found.getTotalElements(),
+        found.getTotalElements(),
+        orders.countOwnInScope(caller, RefineryMapRows.STATUSES, placeId),
+        requestScopeResolver.currentPin().isEmpty());
+  }
+}
