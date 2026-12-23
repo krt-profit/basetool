@@ -206,14 +206,9 @@ class RouteShipResolver {
     }
   }
 
-  /**
-   * Returns the whole SCU a ship type carries. UEX lists a pure mining ship's ore hold as its
-   * cargo, so such a type counts as carrying none.
-   */
+  /** Returns the whole SCU of trade goods a ship type carries. */
   private static int capacityOf(@NotNull ShipType type) {
-    BigDecimal scu = type.getScu();
-    boolean oreOnly =
-        Boolean.TRUE.equals(type.getIsMining()) && !Boolean.TRUE.equals(type.getIsCargo());
-    return scu == null || oreOnly ? 0 : scu.setScale(0, RoundingMode.DOWN).intValueExact();
+    BigDecimal scu = type.tradeCapacityScu();
+    return scu == null ? 0 : scu.setScale(0, RoundingMode.DOWN).intValueExact();
   }
 }

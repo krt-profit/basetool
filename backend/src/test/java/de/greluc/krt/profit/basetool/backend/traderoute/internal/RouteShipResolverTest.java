@@ -196,6 +196,38 @@ class RouteShipResolverTest {
   }
 
   @Test
+  @DisplayName("a complete freight total wins over UEX's cargo, an incomplete one does not")
+  void aCompleteFreightTotalWins() {
+    type.setScu(new BigDecimal("120"));
+    type.setFreightScu(new BigDecimal("96"));
+    type.setFreightComplete(false);
+    assertThat(ships(ofType(type.getId(), null)).getFirst().capacityScu()).isEqualTo(120);
+
+    type.setFreightComplete(true);
+    assertThat(ships(ofType(type.getId(), null)).getFirst().capacityScu()).isEqualTo(96);
+  }
+
+  @Test
+  @DisplayName("a mining ship with a complete freight total flies with it")
+  void aMiningShipWithAFreightGridFlies() {
+    type.setIsMining(true);
+    type.setScu(new BigDecimal("400"));
+    type.setFreightScu(new BigDecimal("32"));
+    type.setFreightComplete(true);
+
+    assertThat(ships(ofType(type.getId(), null)).getFirst().capacityScu()).isEqualTo(32);
+  }
+
+  @Test
+  @DisplayName("a complete freight total of 0 means no cargo space, whatever UEX states")
+  void aCompleteFreightTotalOfZeroIsRefused() {
+    type.setFreightScu(BigDecimal.ZERO);
+    type.setFreightComplete(true);
+
+    refuses("error.traderoute.ship.noCargo");
+  }
+
+  @Test
   @DisplayName("the reserve may take the whole hold but no more")
   void theReserveCannotExceedTheCapacity() {
     RouteShipEntry all = new RouteShipEntry(type.getId(), null, null, null, CAPACITY, null);
