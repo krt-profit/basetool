@@ -358,6 +358,7 @@ class ShipLoadoutEffectsTest {
     City city = new City();
     city.setName("ShipEffects " + UUID.randomUUID());
     Location location = new Location();
+    location.setId(UUID.randomUUID());
     location.setName("ShipEffects " + UUID.randomUUID());
     location.setCity(cities.saveAndFlush(city));
     location.setHomeLocation(true);
