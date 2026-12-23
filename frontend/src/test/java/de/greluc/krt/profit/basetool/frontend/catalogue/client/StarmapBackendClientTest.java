@@ -21,9 +21,10 @@ package de.greluc.krt.profit.basetool.frontend.catalogue.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.frontend.catalogue.model.LocationDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapLinkRequest;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapProposalDismissalRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapVisibilityRequest;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.StoragePlaceCreateRequest;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendClientHarness;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
@@ -46,6 +47,10 @@ class StarmapBackendClientTest {
   private static final UUID OBJECT = UUID.fromString("00000000-0000-4000-8000-0000000000b1");
 
   private static final UUID ROW = UUID.fromString("00000000-0000-4000-8000-0000000000b2");
+
+  private static final UUID GUID = UUID.fromString("00000000-0000-4000-8000-0000000000b3");
+
+  private static final UUID PLACE_GUID = UUID.fromString("00000000-0000-4000-8000-0000000000b4");
 
   private BackendClientHarness backend;
   private StarmapBackendClient client;
@@ -106,7 +111,10 @@ class StarmapBackendClientTest {
   void aLinkChange_putsTheActionAndTheLinkTheAdminSaw() {
     backend.answerJson("{}");
 
-    client.changeLink("CITY", ROW, new StarmapLinkRequest("SET", OBJECT, null, false));
+    client.changeLink(
+        "CITY",
+        ROW,
+        new StarmapLinkRequest("SET", OBJECT, GUID, null, false, ROW, PLACE_GUID, "MOVE", null));
 
     String body =
         backend
@@ -116,7 +124,11 @@ class StarmapBackendClientTest {
     assertThat(body)
         .contains("\"action\":\"SET\"")
         .contains("\"starmapObjectId\":\"" + OBJECT + "\"")
-        .contains("\"expectedManual\":false");
+        .contains("\"expectedManual\":false")
+        .contains("\"starmapObjectGuid\":\"" + GUID + "\"")
+        .contains("\"expectedStoragePlaceId\":\"" + ROW + "\"")
+        .contains("\"expectedStoragePlaceGuid\":\"" + PLACE_GUID + "\"")
+        .contains("\"storagePlaceChange\":\"MOVE\"");
   }
 
   @Test
@@ -138,30 +150,32 @@ class StarmapBackendClientTest {
   }
 
   @Test
-  void aDismissal_isPostedOnItsObject_withoutABody() {
+  void aDismissal_isPostedOnItsObject_withTheGuidTheAdminSaw() {
     backend.answerEmpty();
 
-    client.dismissStorageProposal(OBJECT);
+    client.dismissStorageProposal(OBJECT, new StarmapProposalDismissalRequest(GUID));
 
     assertThat(
             backend
                 .expect("POST", BASE + "/storage-proposals/" + OBJECT + "/dismissal")
-                .getBodySize())
-        .isZero();
+                .getBody()
+                .readString(StandardCharsets.UTF_8))
+        .isEqualTo("{\"starmapObjectGuid\":\"" + GUID + "\"}");
   }
 
   @Test
-  void aStoragePlace_isPostedAsALocationOnItsObject() {
+  void aStoragePlace_isPostedOnTheObjectTheAdminSaw() {
     backend.answerJson("{}");
 
     client.createStoragePlace(
-        new LocationDto(null, "Lager Lorville", null, false, true, null, OBJECT, null, null, null));
+        new StoragePlaceCreateRequest("Lager Lorville", null, false, true, OBJECT, GUID));
 
     String body =
         backend.expect("POST", "/api/v1/locations").getBody().readString(StandardCharsets.UTF_8);
     assertThat(body)
         .contains("\"name\":\"Lager Lorville\"")
         .contains("\"homeLocation\":true")
-        .contains("\"starmapObjectId\":\"" + OBJECT + "\"");
+        .contains("\"starmapObjectId\":\"" + OBJECT + "\"")
+        .contains("\"starmapObjectGuid\":\"" + GUID + "\"");
   }
 }

@@ -1031,7 +1031,7 @@ the second line of defence and produce the same `?***`, so a line passes them un
   owner-approved data-protection decision (2026-07-02) for security monitoring and abuse
   detection; it is conditioned on the privacy-policy extension (`shell/privacy.html` + DE/EN
   bundles) that ships with the Phase-2 PR, and Loki is deliberately excluded from backups so
-  the GFS retention cannot silently extend those 31 days (ADR-0072). The host-auth and auditd
+  the backups' retention cannot silently extend those 31 days (ADR-0072). The host-auth and auditd
   tails pass `loki.process.host_credential_mask`, which masks the value of every `NAME=value`
   argument whose name holds `password`, `passwd`, `secret` or `token`: `sudo`'s `COMMAND=` and
   auditd's `EXECVE` record quote a command line verbatim, so a credential typed as an argument
@@ -1434,7 +1434,7 @@ NPM itself: the native edge (ADR-0162) has no admin UI, and its configuration is
 Binding conditions on this retention:
 
 - **31 days, then automatic deletion**, enforced by the Loki compactor (`retention_period: 744h`);
-  Loki is **deliberately excluded from backups** so restic's GFS retention cannot silently extend the
+  Loki is **deliberately excluded from backups** so the backups' retention cannot silently extend the
   31 days (ADR-0072).
 - **The host journal is held to the same 31 days** (since 2026-09-22). Under Podman every container
   logs with `LogDriver=journald`, so the edge's access log — every client address — sits in the host's
@@ -4953,7 +4953,8 @@ alerts never carry `source="P4K"`.
 - **Refused uploads.** `basetool_p4k_import_rejected_total{reason}` counts every upload the
   synchronous gate refuses, and every PREVIEW or APPLY the Build order refuses, with `reason` one of
   `channel`, `schema_version`, `build_missing`, `incomplete_export`, `older_build`, `same_build`
-  (an APPLY of the newest applied run's Build without the override, REQ-P4K-107) and `too_large`;
+  (an APPLY of the newest applied run's Build without the override, REQ-P4K-107), `too_large` and
+  `unstorable_text`;
   every reason's series is registered at zero at start, so the first refusal is an increase.
 - **Alerts.** All `severity: warning`, in `monitoring/prometheus/alerts/business.yml`, each with a
   rule test in `monitoring/prometheus/tests/p4k_catalogue_alerts_test.yml`: `P4kImportDue` above;
@@ -5493,7 +5494,8 @@ Every label is a fixed enumeration (REQ-OBS-006).
   `basetool_sharing_bans`.
 - `basetool_catalogue_weapons_several_fire_modes`.
 - `basetool_catalogue_port_types_unknown` (implemented, `P4kCatalogueBusinessGauges`): the distinct
-  port types of the last APPLY run's `UNKNOWN_VALUE` rows with `field_name` `types`.
+  port types of the last APPLY run's `UNKNOWN_VALUE` rows with `field_name` `types`. Its alert
+  `PortTypeUnknown` and its panel come with #4479.
 - `loadout_report_cleanup` (daily) reports through `TaskMetrics` and joins `ScheduledJobStale`.
 
 Alerts, all `warning`: **`LoadoutCalculatorSlow`**, **`LoadoutCalculatorFailures`**,

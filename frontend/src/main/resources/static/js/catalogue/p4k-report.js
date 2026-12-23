@@ -297,11 +297,23 @@ function renderReport(rows) {
                     row.stillLiveElsewhere
                         ? krtHtml` <span class="chip chip--warning">${t('stillLive')}</span>`
                         : ''
-                }</td><td><span class="cell-title">${row.nameEn || row.className || ''}</span><span class="cell-sub data-value--mono">${
+                }</td><td><span class="cell-title">${recordName(row)}</span><span class="cell-sub data-value--mono">${
                     row.guid || ''
                 }</span>${matchKeyLine(row)}${correctionLink(row)}</td><td>${fieldLabel(row)}</td><td class="data-value--mono">${valueChange(row)}</td></tr>`,
         ),
     );
+}
+
+/**
+ * The record column of a report row: the record's name or class name, or the table of item values a
+ * skipped sweep kept.
+ *
+ * @param {P4kChange} row the row
+ * @returns {string} the name, empty for a row about a whole kind
+ */
+function recordName(row) {
+    if (row.changeType === 'SWEEP_SKIPPED' && row.className) return t(`table.${row.className}`);
+    return row.nameEn || row.className || '';
 }
 
 /**

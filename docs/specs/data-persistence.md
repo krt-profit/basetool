@@ -1292,7 +1292,8 @@ only through a reviewed crossing listed with its reason in `TableOwnershipTest`,
 repository declares runs only in the classes listed there: the three GDPR registries'
 executors (`DataExportService`, `PersonSearchService` and the merge's `OwnedRowsMover`, which runs
 the tables the modules' `UserReassignmentParticipant`s declare), `ChangeSourceTransactionManager`,
-`StarmapPlaceRows` and the startup reads of the database login (`DatabaseLoginSuperuserMetric`,
+`StarmapPlaceRows`, `StarmapObjectMover` and the startup reads of the database login
+(`DatabaseLoginSuperuserMetric`,
 REQ-DATA-050; `DatabaseLoginOwnershipMetric`, REQ-DATA-051). The mission, participant and finance guards read the
 operation's paid-out marks. The refinery guard follows the linked mission to those marks.
 These crossings protect the same settlement across every writer (REQ-MISSION-034, ADR-0375).

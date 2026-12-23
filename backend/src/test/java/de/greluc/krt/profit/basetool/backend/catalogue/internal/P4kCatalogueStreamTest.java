@@ -82,14 +82,15 @@ class P4kCatalogueStreamTest {
     P4kCatalogue catalogue = read(P4kTestCatalogues.bytes(root), Long.MAX_VALUE);
 
     assertThat(catalogue.resourceTypes())
+        .filteredOn(parsed -> type.equals(parsed.parsedGuid()))
         .singleElement()
         .satisfies(parsed -> {
-          assertThat(parsed.parsedGuid()).isEqualTo(type);
           assertThat(parsed.className()).isEqualTo("Slam");
           assertThat(parsed.nameEn()).isEqualTo("SLAM");
           assertThat(parsed.groupGuids()).containsExactly(group.toString());
         });
-    assertThat(read(P4kTestCatalogues.fixtureBytes(), Long.MAX_VALUE).resourceTypes()).isEmpty();
+    P4kReducedRecords.rows(root, P4kReducedRecords.RESOURCE_TYPES).removeAll();
+    assertThat(read(P4kTestCatalogues.bytes(root), Long.MAX_VALUE).resourceTypes()).isEmpty();
   }
 
   @Test

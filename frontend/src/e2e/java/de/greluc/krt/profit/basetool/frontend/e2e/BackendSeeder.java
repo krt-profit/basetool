@@ -331,7 +331,8 @@ public final class BackendSeeder {
    * @return the created location id
    */
   public String createLocation(String username, String password, String name) {
-    UUID starmapObjectId = seedVisibleStarmapObject(name);
+    UUID starmapObjectGuid = UUID.randomUUID();
+    UUID starmapObjectId = seedVisibleStarmapObject(starmapObjectGuid, name);
     return seedEntity(
         username,
         password,
@@ -340,6 +341,8 @@ public final class BackendSeeder {
             + name
             + "\",\"hidden\":false,\"starmapObjectId\":\""
             + starmapObjectId
+            + "\",\"starmapObjectGuid\":\""
+            + starmapObjectGuid
             + "\"}");
   }
 
@@ -347,16 +350,17 @@ public final class BackendSeeder {
    * Seeds over JDBC a starmap object forced visible by its override, so that {@code POST
    * /api/v1/locations} accepts a storage place on it without a P4K import or a live star system.
    *
+   * @param guid the object's P4K GUID
    * @param name the object's English name
    * @return the new object's id
    */
-  private static UUID seedVisibleStarmapObject(String name) {
+  private static UUID seedVisibleStarmapObject(UUID guid, String name) {
     UUID id = UUID.randomUUID();
     try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD);
         PreparedStatement ps =
             connection.prepareStatement(E2eSeedStatement.VISIBLE_STARMAP_OBJECT.getSql())) {
       ps.setObject(1, id);
-      ps.setObject(2, UUID.randomUUID());
+      ps.setObject(2, guid);
       ps.setString(3, name);
       ps.executeUpdate();
       return id;

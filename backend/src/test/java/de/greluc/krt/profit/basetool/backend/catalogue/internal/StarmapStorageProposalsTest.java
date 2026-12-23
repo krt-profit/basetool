@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import static de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kStarmapFixtures.seen;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -291,7 +292,7 @@ class StarmapStorageProposalsTest {
     locationRepository.saveAndFlush(place);
     assertThat(proposedIds()).contains(dismissed.getId());
 
-    proposals.dismiss(dismissed.getId());
+    proposals.dismiss(seen(dismissed));
 
     assertThat(proposedIds())
         .doesNotContain(retired.getId(), hidden.getId(), dismissed.getId(), placed.getId());
@@ -314,7 +315,7 @@ class StarmapStorageProposalsTest {
     StarmapObject outpost = registered("Krt Prop Dismissed", LIVE);
     long before = proposals.openCount();
 
-    proposals.dismiss(outpost.getId());
+    proposals.dismiss(seen(outpost));
 
     assertThat(proposedIds()).doesNotContain(outpost.getId());
     assertThat(proposals.openCount()).isEqualTo(before - 1);
@@ -324,7 +325,7 @@ class StarmapStorageProposalsTest {
           assertThat(e.subjectLabel()).isEqualTo(outpost.getClassName());
           assertThat(e.details()).contains(outpost.getP4kUuid().toString());
         });
-    assertThatThrownBy(() -> proposals.dismiss(outpost.getId()))
+    assertThatThrownBy(() -> proposals.dismiss(seen(outpost)))
         .isInstanceOf(BusinessConflictException.class);
     assertThat(dismissals(outpost)).hasSize(1);
   }
@@ -334,11 +335,12 @@ class StarmapStorageProposalsTest {
     StarmapObject bare = stored("Krt Prop Not Proposed", LIVE, null);
     StarmapObject invisible = registered("Krt Prop Invisible", DEAD);
 
-    assertThatThrownBy(() -> proposals.dismiss(bare.getId()))
+    assertThatThrownBy(() -> proposals.dismiss(seen(bare)))
         .isInstanceOf(BusinessConflictException.class);
-    assertThatThrownBy(() -> proposals.dismiss(invisible.getId()))
+    assertThatThrownBy(() -> proposals.dismiss(seen(invisible)))
         .isInstanceOf(BusinessConflictException.class);
-    assertThatThrownBy(() -> proposals.dismiss(UUID.randomUUID()))
+    assertThatThrownBy(
+            () -> proposals.dismiss(new SeenStarmapObject(UUID.randomUUID(), UUID.randomUUID())))
         .isInstanceOf(NotFoundException.class);
     assertThat(dismissals(bare)).isEmpty();
     assertThat(dismissals(invisible)).isEmpty();

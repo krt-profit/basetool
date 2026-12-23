@@ -53,6 +53,10 @@ loadout calculator computes by (REQ-LCALC-002, REQ-LCALC-006).
 
 ## Fixtures
 
+A dataset counts as listed only when it holds a row (REQ-P4K-011). Each dataset a kind is built from
+that the trimmed records do not reach therefore keeps one real row of an owner the fixture does not
+list, so it says "complete" and changes no item or ship.
+
 | File | What it is |
 | --- | --- |
 | `catalogue-reduced-live-trimmed.json` | A trimmed reduced LIVE export, Build change 13220821, in the profile of p4kx 0.5.6: see below. |

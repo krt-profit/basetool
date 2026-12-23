@@ -27,7 +27,8 @@ The `discord` identity provider and the membership gate come from the `keycloak-
 [`DISCORD_KEYCLOAK_SETUP.md`](DISCORD_KEYCLOAK_SETUP.md). The gate's denial pages are the public
 realm resource `basetool-notice` of the same JAR (`/auth/realms/basetool/basetool-notice/…`, ADR-0030
 amendment 1), which needs no realm setting. The same JAR replaces the realm's login
-forms with `krt-freemarker`, which adds a device login's user code to the consent page
+forms with `krt-freemarker`, which adds a device login's user code to the consent page and repairs
+the language links of an expired Discord login (REQ-SEC-071)
 ([ADR-0228](../adr/0228-a-login-forms-provider-shows-the-device-code-on-the-consent-page.md)). It
 becomes the `login` SPI's default by its `order()`, so no `KC_SPI_LOGIN__PROVIDER` is set anywhere;
 Keycloak logs `KC-SERVICES0047` for it at start, as for every provider of the JAR. On a Keycloak

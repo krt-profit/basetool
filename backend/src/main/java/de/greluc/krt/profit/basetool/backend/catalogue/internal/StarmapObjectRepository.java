@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -27,6 +28,7 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -104,6 +106,57 @@ public interface StarmapObjectRepository extends JpaRepository<StarmapObject, UU
           """,
       nativeQuery = true)
   int dismissStorageProposal(@Param("id") UUID id);
+
+  /**
+   * Reads and locks a set of objects until the transaction ends.
+   *
+   * @param ids the object ids; never empty
+   * @return the objects that exist
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT o FROM StarmapObject o WHERE o.id IN :ids ORDER BY o.id")
+  List<StarmapObject> lockByIdIn(@Param("ids") Collection<UUID> ids);
+
+  /**
+   * Clears an object's references to another one.
+   *
+   * @param id the object
+   * @param other the object it may name as its parent or as its storage inventory
+   * @return {@code 1} when the object exists
+   */
+  @Modifying
+  @Query(
+      value =
+          """
+          UPDATE starmap_object SET parent_id = NULLIF(parent_id, :other),
+            storage_inventory_id = NULLIF(storage_inventory_id, :other)
+          WHERE id = :id
+          """,
+      nativeQuery = true)
+  int forgetReferences(@Param("id") UUID id, @Param("other") UUID other);
+
+  /**
+   * Deletes the row of an object another row took over; the caller moved its references before.
+   *
+   * @param id the object
+   * @return {@code 1} when the row existed
+   */
+  @Modifying
+  @Query(value = "DELETE FROM starmap_object WHERE id = :id", nativeQuery = true)
+  int deleteRow(@Param("id") UUID id);
+
+  /**
+   * Finds a set of objects and those that name one of them as their parent or storage inventory.
+   *
+   * @param ids the objects; never empty
+   * @return the objects and their dependants
+   */
+  @Query(
+      """
+      SELECT o FROM StarmapObject o
+      WHERE o.id IN :ids OR o.parentId IN :ids OR o.storageInventoryId IN :ids
+      """)
+  List<StarmapObject> findWithDependants(@Param("ids") Collection<UUID> ids);
 
   /**
    * Finds an object by its P4K GUID.

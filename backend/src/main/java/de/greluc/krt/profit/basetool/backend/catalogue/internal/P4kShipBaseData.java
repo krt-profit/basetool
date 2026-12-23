@@ -471,16 +471,26 @@ class P4kShipBaseData {
    * Renders power pools for the change report.
    *
    * @param pools the pools
-   * @return each pool's item type with its size or most items
+   * @return the distribution, then each pool with its slot, kind, item type, size and most items
    */
   @NotNull
   private static String describe(@NotNull ShipPowerPools pools) {
     return pools.pools().stream()
         .map(pool ->
-            pool.itemType()
-                + ' '
-                + (pool.poolSize() == null ? pool.maxItemCount() : pool.poolSize()))
-        .collect(Collectors.joining(", "));
+            "%d %s %s %s/%s"
+                .formatted(
+                    pool.slot(),
+                    pool.kind(),
+                    pool.itemType(),
+                    stated(pool.poolSize()),
+                    stated(pool.maxItemCount())))
+        .collect(
+            Collectors.joining(", ", "max " + stated(pools.maxDefaultDistribution()) + ": ", ""));
+  }
+
+  @NotNull
+  private static String stated(@Nullable Object value) {
+    return value == null ? "-" : value.toString();
   }
 
   /**

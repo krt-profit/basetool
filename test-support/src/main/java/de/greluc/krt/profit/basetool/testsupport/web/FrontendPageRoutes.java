@@ -174,6 +174,7 @@ public final class FrontendPageRoutes {
           "/admin/p4k-corrections/scmdb",
           "/admin/starmap/objects",
           "/admin/starmap/storage-proposals",
+          "/admin/starmap/waiting-places",
           "/admin/items/list",
           "/admin/shops/entries",
           "/admin/shops/terminals",

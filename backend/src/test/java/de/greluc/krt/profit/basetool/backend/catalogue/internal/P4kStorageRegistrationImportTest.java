@@ -20,8 +20,10 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.List;
 import java.util.UUID;
@@ -32,6 +34,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * An APPLY of the reduced catalogue mirrors the player storage registrations onto the starmap
@@ -160,6 +163,41 @@ class P4kStorageRegistrationImportTest {
   }
 
   @Test
+  void aRegistrationAndARedirectTheCatalogueCannotRead_stay_andAreReported() {
+    runs.apply(registered(), true);
+    ObjectNode slot = P4kStorageRows.slot(P4kStorageRows.REST_STOP, true, true, false);
+    slot.set("lawful", P4kCells.withState("unreadable"));
+    ObjectNode redirect =
+        P4kStorageRows.redirect(P4kStorageRows.PYRO_STAR, P4kStorageRows.REST_STOP);
+    redirect.set("inventoryLocation", P4kCells.withState("invalid"));
+
+    UUID runId =
+        runs.apply(
+                P4kTestCatalogues.bytes(
+                    P4kStorageRows.withInventories(
+                        P4kTestCatalogues.reducedTree(),
+                        P4kStorageRows.inventory(
+                            P4kStorageRows.slots(slot), P4kStorageRows.redirects(redirect)))),
+                true)
+            .runId();
+
+    StarmapObject restStop = object(P4kStorageRows.REST_STOP);
+    StarmapObject star = object(P4kStorageRows.PYRO_STAR);
+    assertRegistered(restStop, star);
+    assertThat(restStop.getP4kValueOrigins().columns()).doesNotContainKey("storage_slots");
+    assertThat(star.getP4kValueOrigins().columns()).doesNotContainKey("storage_inventory_id");
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .filteredOn(change -> change.getKind() == P4kKind.STARMAP_OBJECT)
+        .extracting(
+            P4kImportChange::getClassName,
+            P4kImportChange::getFieldName,
+            P4kImportChange::getNewValue)
+        .containsExactlyInAnyOrder(
+            tuple("RR_P5_L2", "storage", "unreadable"),
+            tuple("PyroStar", "storage_inventory_id", "unreadable"));
+  }
+
+  @Test
   void theAdminList_showsTheRegistrationAndTheInventoryByName() {
     runs.apply(registered(), true);
     StarmapObject restStop = object(P4kStorageRows.REST_STOP);
@@ -170,13 +208,7 @@ class P4kStorageRegistrationImportTest {
     assertThat(restStopRow.storage()).isEqualTo(new StarmapStorageDto(2, true, true, false));
     assertThat(restStopRow.storageInventory()).isNull();
     assertThat(starRow.storage()).isNull();
-    assertThat(starRow.storageInventory())
-        .isEqualTo(
-            new StarmapObjectRefDto(
-                restStop.getId(),
-                restStop.getClassName(),
-                restStop.getName(),
-                restStop.getNameDe()));
+    assertThat(starRow.storageInventory()).isEqualTo(StarmapObjectRefDto.of(restStop));
   }
 
   /**

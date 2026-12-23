@@ -43,9 +43,10 @@ import org.springframework.stereotype.Component;
  * Keeps {@code game_item_default_mount} in step with the catalogue's {@code
  * items[].defaultMountEditability} (REQ-P4K-084). An APPLY writes only while the counts cover every
  * vehicle loadout ({@link P4kCatalogue#DEFAULT_MOUNTS}): it replaces the rows of each listed item
- * whose mounts changed, an item without a value losing its rows, and a complete item kind also
- * removes the rows of items it no longer lists. Any other run keeps the stored rows. Every run
- * reports the count fields the import does not know.
+ * whose mounts changed, an item without a value losing its rows and one with an unreadable value
+ * keeping them, and a complete item kind also removes the rows of items it no longer lists. Any
+ * other run keeps the stored rows. Every run reports the count fields the import does not know and
+ * the values it cannot read.
  */
 @Slf4j
 @Component
@@ -57,13 +58,13 @@ class P4kDefaultMountReconciler {
 
   /**
    * Reconciles the default mounts of a run; items must be reconciled first. A preview reports the
-   * unknown states and writes nothing.
+   * unknown states and unreadable values and writes nothing.
    *
    * @param catalogue the catalogue, for its items and their completeness
    * @param context the run
    */
   void reconcile(@NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
-    catalogue.items().forEach(item -> reportUnknownStates(item, context));
+    catalogue.items().forEach(item -> reportUnknown(item, context));
     if (!context.isApply() || !catalogue.head().isComplete(P4kCatalogue.DEFAULT_MOUNTS)) {
       return;
     }
@@ -73,7 +74,12 @@ class P4kDefaultMountReconciler {
     for (P4kItemDto item : catalogue.items()) {
       UUID itemId = items.id(item.guid());
       if (itemId != null && !listed.containsKey(itemId)) {
-        listed.put(itemId, mountsByVehicle(item.defaultMounts()));
+        P4kDefaultMounts mounts = item.defaultMounts();
+        listed.put(
+            itemId,
+            mounts != null && mounts.unreadable()
+                ? stored.getOrDefault(itemId, Map.of())
+                : mountsByVehicle(mounts));
       }
     }
     List<UUID> outdated = new ArrayList<>();
@@ -103,16 +109,19 @@ class P4kDefaultMountReconciler {
   }
 
   /**
-   * Reports each count field of an item's value the import does not know, once per field.
+   * Reports an item's value the catalogue cannot read, and each of its count fields the import does
+   * not know once.
    *
    * @param item the catalogue item
    * @param context the run
    */
-  private static void reportUnknownStates(
-      @NotNull P4kItemDto item, @NotNull P4kImportContext context) {
+  private static void reportUnknown(@NotNull P4kItemDto item, @NotNull P4kImportContext context) {
     P4kDefaultMounts mounts = item.defaultMounts();
     if (mounts == null) {
       return;
+    }
+    if (mounts.unreadable()) {
+      context.getReport().unreadable(P4kKind.ITEM, item, P4kDefaultMounts.FIELD);
     }
     mounts.unknownStates().stream()
         .sorted()

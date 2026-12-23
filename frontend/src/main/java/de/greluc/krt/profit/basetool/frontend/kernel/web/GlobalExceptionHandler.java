@@ -451,6 +451,31 @@ public class GlobalExceptionHandler {
   }
 
   /**
+   * Answers a write from a page an older version rendered with a {@code 400} whose {@code detail}
+   * asks the member to reload it.
+   *
+   * @param ex the refusal naming the missing request field
+   * @param request the current request, for the diagnostic line
+   * @return the JSON body, which every caller reads, since only a script sends such a write
+   */
+  @ExceptionHandler(OutdatedPageException.class)
+  @NotNull
+  public ResponseEntity<Object> handleOutdatedPage(
+      @NotNull OutdatedPageException ex, @NotNull HttpServletRequest request) {
+    log.debug("Refused {} {}: {}", request.getMethod(), request.getRequestURI(), ex.getMessage());
+    Locale locale = LocaleContextHolder.getLocale();
+    String message =
+        resolve("error.outdatedPage", locale, "This page is outdated. Please reload it.");
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("code", "OUTDATED_PAGE");
+    body.put("status", HttpStatus.BAD_REQUEST.value());
+    body.put("title", resolve("error.400.title", locale, "Bad Request"));
+    body.put("message", message);
+    body.put("detail", message);
+    return ResponseEntity.badRequest().contentType(MediaType.APPLICATION_JSON).body(body);
+  }
+
+  /**
    * Answers a {@link ResponseStatusException} with the status it carries instead of letting the
    * {@link Exception} catch-all turn it into a {@code 500}.
    *

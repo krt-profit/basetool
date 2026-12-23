@@ -47,6 +47,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncChunkWriter;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncRunProgress;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.TerminalRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.UexClient;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.UexStoragePlaceRows;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.UexUniverseSyncService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCityDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexFactionDto;
@@ -84,6 +85,7 @@ class UexUniverseSyncServiceTest {
   @Mock private PoiRepository poiRepository;
   @Mock private SpaceStationRepository spaceStationRepository;
   @Mock private TerminalRepository terminalRepository;
+  @Mock private UexStoragePlaceRows storagePlaceRows;
 
   /** A real chunk writer, so the rows are actually written through its callbacks (BE-PERF-09). */
   @Spy

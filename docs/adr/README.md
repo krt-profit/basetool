@@ -122,7 +122,7 @@ either end.
 | [0053](0053-standardize-user-selection-on-searchable-combobox.md) | Standardize user-selection fields on the shared searchable combobox | Accepted · follow-up [ADR-0100](0100-catalog-pickers-search-server-side.md) |
 | [0054](0054-bank-transaction-counterparty.md) | Bank: deposit/withdrawal counterparty (Einzahler / Empfänger + org unit) | Accepted |
 | [0055](0055-keycloak-spi-jar-as-promotable-oci-artifact.md) | Deliver the Keycloak provider JAR as a separate promotable OCI artifact | Accepted · partly superseded by [ADR-0213](0213-a-release-that-moves-the-provider-jar-costs-one-outage.md) |
-| [0056](0056-offsite-encrypted-backup-to-nextcloud.md) | Off-site encrypted backups to Nextcloud via restic over rclone WebDAV | Accepted |
+| [0056](0056-offsite-encrypted-backup-to-nextcloud.md) | Off-site encrypted backups to Nextcloud via restic over rclone WebDAV | Accepted — target and retention superseded by [ADR-0496](0496-backups-go-to-an-append-only-store-one-repository-per-month.md) |
 | [0057](0057-mission-goals-classified-ordered-children.md) | Mission goals (Ziele) as classified, ordered children replacing the single objective | Accepted |
 | [0058](0058-mission-custom-frequencies-dual-mode.md) | Custom mission-specific frequencies as a dual-mode MissionFrequency row | Accepted |
 | [0059](0059-thymeleaf-sec-authorize-role-constants-via-spel-type-operator.md) | Thymeleaf `sec:authorize` role literals via the SpEL `T()` type operator | Accepted |
@@ -546,7 +546,7 @@ either end.
 | [0477](0477-unit-and-mission-routes-are-independent-copies-with-a-binding-mission-plan.md) | Unit and mission routes are independent copies, and a mission route's stored plan is binding until a manager updates it | Accepted |
 | [0478](0478-stop-ratings-are-anonymous-per-visit-reports-one-member-one-vote-decayed-by-half-life-organisation-wide.md) | Stop ratings are anonymous per-visit reports, one member one vote, decayed by half-life, organisation-wide | Accepted |
 | [0479](0479-route-flights-are-server-held-copies-with-per-part-locking-and-one-shared-flight-per-mission-route.md) | Route flights are server-held copies with per-part locking and one shared flight per mission route | Accepted |
-| [0480](0480-a-storage-place-and-its-starmap-object-share-one-id.md) | A storage place and its starmap object share one id | Accepted, not implemented |
+| [0480](0480-a-storage-place-and-its-starmap-object-share-one-id.md) | A storage place and its starmap object share one id | Accepted |
 | [0481](0481-travel-geometry-and-the-starmap-are-two-modules-and-stock-reaches-the-map-through-an-spi.md) | Travel geometry and the starmap are two modules, and stock reaches the map through an SPI | Accepted, not implemented |
 | [0482](0482-the-starmap-draws-three-views-from-one-scene.md) | The starmap draws three views from one scene | Accepted, not implemented |
 | [0483](0483-the-starmap-draws-stock-route-and-measurement-as-layers-that-supply-data-only.md) | The starmap draws stock, route and measurement as layers that supply data only | Accepted, not implemented |
@@ -557,3 +557,4 @@ either end.
 | [0493](0493-the-calculator-shows-evidenced-values-and-p4kx-owns-every-formula.md) | The calculator shows evidenced values and p4kx owns every formula | Accepted |
 | [0494](0494-shared-loadouts-are-live-and-one-module-owns-every-share-code.md) | Shared loadouts are live and one module owns every share code | Accepted |
 | [0495](0495-loadouts-are-a-resource-of-their-own-on-the-exchange.md) | Loadouts are a resource of their own on the exchange | Accepted |
+| [0496](0496-backups-go-to-an-append-only-store-one-repository-per-month.md) | Backups go to an append-only store, one repository per month | Accepted |

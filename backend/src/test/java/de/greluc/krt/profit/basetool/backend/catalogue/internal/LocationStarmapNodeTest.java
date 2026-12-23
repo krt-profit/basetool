@@ -33,7 +33,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.StoragePlaceCreateRequest;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.DuplicateEntityException;
 import java.util.List;
 import java.util.UUID;
@@ -94,11 +96,8 @@ class LocationStarmapNodeTest {
             false);
   }
 
-  private Location onNode(UUID guid, String name) {
-    Location location = new Location();
-    location.setName(name);
-    location.setId(objectRepository.findByP4kUuid(guid).orElseThrow().getId());
-    return location;
+  private StoragePlaceCreateRequest onNode(UUID guid, String name) {
+    return P4kStarmapFixtures.placeOn(objectRepository.findByP4kUuid(guid).orElseThrow(), name);
   }
 
   @Test
@@ -126,13 +125,22 @@ class LocationStarmapNodeTest {
   }
 
   @Test
-  void aHiddenObjectWithoutAProposal_orNoObject_isRefused() {
+  void aHiddenObjectWithoutAProposal_isRefused() {
     assertThatThrownBy(() -> locationService.createLocation(onNode(HIDDEN, "Krt Secret Depot")))
         .isInstanceOf(BadRequestException.class);
-    Location free = new Location();
-    free.setName("Krt Free Depot");
-    assertThatThrownBy(() -> locationService.createLocation(free))
-        .isInstanceOf(BadRequestException.class);
+  }
+
+  @Test
+  void anObjectWhoseIdStandsForAnotherOneByNow_takesNoPlace() {
+    UUID objectId = objectRepository.findByP4kUuid(OUTPOST).orElseThrow().getId();
+
+    assertThatThrownBy(() ->
+            locationService.createLocation(
+                new StoragePlaceCreateRequest(
+                    "Krt Mine Depot", null, false, false, objectId, HIDDEN)))
+        .isInstanceOf(BusinessConflictException.class);
+
+    assertThat(locationRepository.existsById(objectId)).isFalse();
   }
 
   @Test

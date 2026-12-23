@@ -21,7 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import org.jetbrains.annotations.Nullable;
 
-/** The game's landing pad sizes in ascending order, which also grade a ship and a jump tunnel. */
+/** The game's landing pad sizes in ascending order, which also grade a ship. */
 public enum LandingPadSize {
   /** Extra small. */
   XS,

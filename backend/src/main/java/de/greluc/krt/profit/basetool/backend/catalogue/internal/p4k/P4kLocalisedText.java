@@ -25,8 +25,9 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * A localised text of the catalogue: the localisation key and the resolved English and German
- * texts, each {@code null} while unknown, with the origin of all three (REQ-P4K-085). Escaped line
- * breaks in {@code en} and {@code de} are decoded on construction (REQ-P4K-045).
+ * texts, each {@code null} while unknown, with the origin of all three (REQ-P4K-085). On
+ * construction, escaped line breaks in {@code en} and {@code de} are decoded (REQ-P4K-045) and a
+ * text that is nothing but a marker of the game files becomes {@code null} (REQ-P4K-121).
  *
  * @param key the localisation key, e.g. {@code @item_NameBEHR_LaserCannon_S2}
  * @param en the English text
@@ -40,7 +41,7 @@ public record P4kLocalisedText(
     @NotNull P4kValueOrigin origin) {
 
   /**
-   * Decodes escaped line breaks in both texts.
+   * Reads both texts as display texts.
    *
    * @param key the localisation key
    * @param en the English text
@@ -48,8 +49,8 @@ public record P4kLocalisedText(
    * @param origin the origin of the key and both texts
    */
   public P4kLocalisedText {
-    en = P4kText.decodeLineBreaks(en);
-    de = P4kText.decodeLineBreaks(de);
+    en = P4kText.display(en);
+    de = P4kText.display(de);
   }
 
   /**

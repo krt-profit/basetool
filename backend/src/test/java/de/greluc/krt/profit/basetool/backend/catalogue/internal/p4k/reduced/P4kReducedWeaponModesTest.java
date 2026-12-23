@@ -916,15 +916,24 @@ class P4kReducedWeaponModesTest {
   }
 
   @Test
-  void rowsOfOneModeThatDifferInTheirHeatAlone_stayOneEntry_withTheFirstRowsHeat() {
+  void rowsOfOneModeThatDifferInTheirHeatAlone_stayOneEntry_withoutTheHeatTheyDisagreeOn() {
     modes.acceptBase(WEAPON, bullet(0, "10", 1L, 1, 30, 600).put("componentOrdinal", 7));
     modes.acceptBase(WEAPON, bullet(0, "9", 1L, 1, 30, 600).put("componentOrdinal", 7));
-    modes.acceptActions(WEAPON, MAPPER.readTree(RAPID));
+    modes.acceptActions(
+        WEAPON,
+        MAPPER.readTree(
+            """
+            {"componentOrdinal":7,"actionNodes":[
+              {"sourceValueOrdinal":"9","kind":{"type":"rapid","value":{
+                "heatPerShot":1200,"spinUpTime":0.5,"spinDownTime":1.5,"fireDuringSpinUp":false}}},
+              {"sourceValueOrdinal":"10","kind":{"type":"rapid","value":{
+                "heatPerShot":0,"spinUpTime":0.5,"spinDownTime":1.5,"fireDuringSpinUp":false}}}]}
+            """));
 
     assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.SEQUENCE), Map.of()))
         .singleElement()
-        .extracting(mode -> mode.details().heat().heatPerShot())
-        .isEqualTo(0.0);
+        .extracting(mode -> mode.details().heat())
+        .isEqualTo(new WeaponHeat(null, 0.5, 1.5, false));
   }
 
   @NotNull

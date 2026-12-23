@@ -25,10 +25,12 @@ import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCe
 import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells.object;
 import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells.text;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoBoxValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -118,6 +120,32 @@ class P4kCargoLoadingImportTest {
           assertThat(change.getOldValue()).isEqualTo("0.125=0.0, 2.0=3.0, 32.0=18.0");
           assertThat(change.getNewValue()).isEqualTo("0.125=0.0, 2.0=3.0, 32.0=20.0");
         });
+  }
+
+  @Test
+  void timesTheCatalogueCannotRead_keepTheStoredOnes_andAreReported() {
+    runs.apply(catalogue("18"), false);
+    ObjectNode root = (ObjectNode) MAPPER.readTree(catalogue("20"));
+    ObjectNode times = P4kReducedRecords.row(root, LOADING, "className", "GlobalCargoLoadingData");
+    times.set("autoLoadingBaseLoadingTime", P4kCells.withState("unreadable"));
+    ((ObjectNode)
+            P4kReducedRecords.value(
+                P4kReducedRecords.value(times.get("autoLoadingBoxSizeLoadingTime")).get("byScu")))
+        .set("2", P4kCells.withState("invalid"));
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), false).runId();
+
+    CargoLoadingRule stored = stored(TIMES_GUID);
+    assertThat(stored.getBaseLoadingSeconds()).isEqualTo(120.0);
+    assertThat(stored.getBoxLoadingSeconds())
+        .containsExactly(
+            new CargoBoxValue(0.125, 0), new CargoBoxValue(2, 3), new CargoBoxValue(32, 18));
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .filteredOn(change -> change.getKind() == P4kKind.CARGO_LOADING_RULE)
+        .extracting(P4kImportChange::getFieldName, P4kImportChange::getNewValue)
+        .containsExactlyInAnyOrder(
+            tuple("base_loading_seconds", "unreadable"),
+            tuple("box_loading_seconds", "unreadable"));
   }
 
   /**

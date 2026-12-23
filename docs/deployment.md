@@ -252,7 +252,7 @@ but `podman exec` and every root command need it, so `sudo -n` fails and a scrip
    `systemctl start basetool-deploy.timer basetool-backup.timer basetool-restore-drill.timer basetool-container-cleanup.timer`.
 
    > [!danger] On a host rebuilt for disaster recovery, not the backup timer — not yet
-   > Every host writes to the same restic repository and the restore takes `latest`. A backup from
+   > Every host writes to the same restic repositories and the restore takes `latest`. A backup from
    > a host whose data has not been restored yet becomes `latest` and is what the next restore
    > would bring back. Restore first ([`backup.md` → *Restoring*](backup.md#restoring-disaster-recovery)),
    > compare, then start `basetool-backup.timer`.
@@ -291,7 +291,7 @@ staging, monitoring state, the deploy account's state in `/var/lib/basetool/depl
 | `/etc/basetool/realm-export.json` | `root:100999` + ACL `u:basetool:r` | Keycloak realm seed, bind-mounted into keycloak | only seeds an empty realm; the live realm is in `db-keycloak` |
 | `/etc/basetool/redis/session-users.acl`, `/etc/basetool/redis/shared-users.acl` | `root:root 0644`, dir `root:root 0755` | the two Redis ACLs, one user per service, **rendered** by `render-redis-acl.py` (SHA-256 hashes, no password) and **with** a `user default …` line | without that line redis resets `default` to `nopass`; check `grep -c '^user default ' …` = 1 — see [The Redis ACL](#the-redis-acl). They live outside the instances' data directories, which each container owns and could otherwise rewrite for its next start |
 | `/etc/basetool/deploy/ghcr-pull-token` | `deploy:deploy 0600`, dir `0700` | classic PAT, `read:packages` only | optional sidecar `ghcr-pull-token.expiry` (ISO date) |
-| `/etc/basetool/deploy/backup.env`, `/etc/basetool/deploy/rclone.conf` | `deploy`-readable | restic repository, password, rclone remote | [`backup.md`](backup.md) |
+| `/etc/basetool/deploy/backup.env`, `/etc/basetool/deploy/backup-store.crt` | `deploy`-readable | restic repository prefix and password, the store's login and certificate | [`backup.md`](backup.md) |
 | `/etc/basetool/monitoring/secrets/*` | translated uids | Prometheus web auth, scrape password, Alertmanager routes; the monitoring leaves and `ca.crt` live in `secrets/tls` | [`monitoring/README.md`](../monitoring/README.md) |
 | `/opt/basetool/keycloak/providers/keycloak-spi.jar` | `deploy`, `0644` | Discord SPI | delivered by `deploy.sh`; manual fallback [below](#keycloak-provider-jar) |
 | volumes `edge-certs`, `edge-acme-state` | `basetool`'s store, files uid 100100 | public TLS certificates, the ACME account | **in no volume prune, ever** — see [Weekly cleanup](#weekly-container-cleanup) |
@@ -692,7 +692,9 @@ protection for a host that has not got the check yet, and it is how the first in
 > It is mandatory, and a mismatch blocks the promotion.
 
 > [!note] A release whose PRs need more than this path gets its own runbook
-> Read the release-specific runbook before promoting when additional host steps are required.
+> Read the release-specific runbook before promoting when additional host steps are required. The
+> next one is the [1.31.0 upgrade](RELEASE_1.31.0_PRODUCTION_RUNBOOK.md) from 1.30.4, whose data check
+> comes days before the promotion.
 > Executed ones are in [the archive](archive/README.md#one-time-runbooks), the latest being the
 > [1.27.4 upgrade](archive/RELEASE_1.27.4_PRODUCTION_RUNBOOK.md) from 1.27.3.
 

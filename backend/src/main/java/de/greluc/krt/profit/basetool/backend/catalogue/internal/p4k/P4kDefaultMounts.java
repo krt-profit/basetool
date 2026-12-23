@@ -32,12 +32,15 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param vehicles the mounts per {@code byVehicle[]} row, in catalogue order
  * @param unknownStates the count fields of the value the import does not know that count at least
  *     one mount, such as a new flag state of a later p4kx
+ * @param unreadable whether the catalogue cannot read a cell of the value, so the counts are not
+ *     complete and the stored ones stay
  * @param origin the strictest origin of the cell's values, the origin of every count built from
  *     them (REQ-P4K-085)
  */
 public record P4kDefaultMounts(
     @NotNull @Unmodifiable List<P4kVehicleMounts> vehicles,
     @NotNull @Unmodifiable Set<String> unknownStates,
+    boolean unreadable,
     @NotNull P4kValueOrigin origin) {
 
   /**
@@ -50,6 +53,7 @@ public record P4kDefaultMounts(
    *
    * @param vehicles the mounts per vehicle row
    * @param unknownStates the unknown count fields
+   * @param unreadable whether a cell cannot be read
    * @param origin the strictest origin of the cell's values
    */
   public P4kDefaultMounts {

@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.catalogue.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import de.greluc.krt.profit.basetool.frontend.kernel.model.BackendEnumAsString;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import java.util.UUID;
 
@@ -34,4 +35,5 @@ import java.util.UUID;
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @DtoMirror
-public record StarmapUexPlaceDto(String kind, UUID id, String name, String starSystem) {}
+public record StarmapUexPlaceDto(
+    @BackendEnumAsString String kind, UUID id, String name, String starSystem) {}

@@ -104,7 +104,7 @@
                     <ul id="krt-p4k-mass-guard"></ul>
                     <label>
                         <input type="checkbox" id="krt-p4k-mark-anyway">
-                        <span th:text="#{admin.p4kImport.massGuard.label}">Markierung trotzdem anwenden</span>
+                        <span th:text="#{admin.p4kImport.massGuard.label}">Trotzdem markieren und entfernen</span>
                     </label>
                 </div>
             </div>
@@ -464,6 +464,7 @@
         'reviewUexIds': /*[[#{admin.p4kImport.workspace.reviewUexIds}]]*/ 'UEX IDs',
         'reviewRecordPath': /*[[#{admin.p4kImport.workspace.reviewRecordPath}]]*/ 'P4K record path',
         'reviewContextPath': /*[[#{admin.p4kImport.workspace.reviewContextPath}]]*/ 'Context',
+        'reviewStoragePlace': /*[[#{admin.p4kImport.workspace.reviewStoragePlace}]]*/ 'Storage place',
         'reviewCurrentRow': /*[[#{admin.p4kImport.workspace.reviewCurrentRow}]]*/ 'Basetool entry',
         'reviewOtherRow': /*[[#{admin.p4kImport.workspace.reviewOtherRow}]]*/ 'Other Basetool entry',
         'reviewReadiness.ACTIONABLE': /*[[#{admin.p4kImport.workspace.reviewReadiness.ACTIONABLE}]]*/ 'Action available',
@@ -476,6 +477,8 @@
         'reviewAction.ATTACH_P4K': /*[[#{admin.p4kImport.workspace.reviewAction.ATTACH_P4K}]]*/ 'Link P4K record',
         'reviewAction.MERGE_ITEM': /*[[#{admin.p4kImport.workspace.reviewAction.MERGE_ITEM}]]*/ 'Merge items',
         'reviewAction.LINK_UEX_PLACE': /*[[#{admin.p4kImport.workspace.reviewAction.LINK_UEX_PLACE}]]*/ 'Link UEX location',
+        'reviewAction.JOIN_STORAGE_PLACE': /*[[#{admin.p4kImport.workspace.reviewAction.JOIN_STORAGE_PLACE}]]*/ 'Link UEX location to a storage place',
+        'reviewAction.MOVE_STORAGE_PLACE': /*[[#{admin.p4kImport.workspace.reviewAction.MOVE_STORAGE_PLACE}]]*/ 'Move storage place',
         'reviewAction.LINK_UEX_TERMINAL': /*[[#{admin.p4kImport.workspace.reviewAction.LINK_UEX_TERMINAL}]]*/ 'Link UEX terminal',
         'reviewAction.LINK_UEX_FACTION': /*[[#{admin.p4kImport.workspace.reviewAction.LINK_UEX_FACTION}]]*/ 'Link UEX faction',
         'reviewEffect.ATTACH_MANUFACTURER_ALIAS': /*[[#{admin.p4kImport.workspace.reviewEffect.ATTACH_MANUFACTURER_ALIAS}]]*/ 'This P4K GUID will be added as an alias of the existing manufacturer.',
@@ -484,6 +487,8 @@
         'reviewEffect.ATTACH_P4K': /*[[#{admin.p4kImport.workspace.reviewEffect.ATTACH_P4K}]]*/ 'The case’s P4K GUID will be assigned to the displayed catalogue entry.',
         'reviewEffect.MERGE_ITEM': /*[[#{admin.p4kImport.workspace.reviewEffect.MERGE_ITEM}]]*/ 'The proposed catalogue entry will be retained. References to the merged item will follow it.',
         'reviewEffect.LINK_UEX_PLACE': /*[[#{admin.p4kImport.workspace.reviewEffect.LINK_UEX_PLACE}]]*/ 'The UEX location will be linked to the selected starmap object.',
+        'reviewEffect.JOIN_STORAGE_PLACE': /*[[#{admin.p4kImport.workspace.reviewEffect.JOIN_STORAGE_PLACE}]]*/ 'The UEX location is linked to the starmap object of the named storage place, which takes it when it lacks one.',
+        'reviewEffect.MOVE_STORAGE_PLACE': /*[[#{admin.p4kImport.workspace.reviewEffect.MOVE_STORAGE_PLACE}]]*/ 'The storage place moves to the selected starmap object with everything stored there, and the UEX location is linked to it.',
         'reviewEffect.LINK_UEX_TERMINAL': /*[[#{admin.p4kImport.workspace.reviewEffect.LINK_UEX_TERMINAL}]]*/ 'The shop will be linked to the selected UEX terminal.',
         'reviewEffect.LINK_UEX_FACTION': /*[[#{admin.p4kImport.workspace.reviewEffect.LINK_UEX_FACTION}]]*/ 'The faction will be linked to the selected UEX faction.',
         'reviewEvidence.EXACT_SCWIKI_UUID': /*[[#{admin.p4kImport.workspace.reviewEvidence.EXACT_SCWIKI_UUID}]]*/ 'Same SC Wiki UUID',
@@ -580,7 +585,16 @@
         'sweep.SKIPPED_PARTIAL': /*[[#{admin.p4kImport.sweep.SKIPPED_PARTIAL}]]*/ 'SKIPPED_PARTIAL',
         'sweep.SKIPPED_EMPTY': /*[[#{admin.p4kImport.sweep.SKIPPED_EMPTY}]]*/ 'SKIPPED_EMPTY',
         'sweep.SKIPPED_DUPLICATE_GUID': /*[[#{admin.p4kImport.sweep.SKIPPED_DUPLICATE_GUID}]]*/ 'SKIPPED_DUPLICATE_GUID',
-        'sweep.SKIPPED_MASS_GUARD': /*[[#{admin.p4kImport.sweep.SKIPPED_MASS_GUARD}]]*/ 'SKIPPED_MASS_GUARD'
+        'sweep.SKIPPED_MASS_GUARD': /*[[#{admin.p4kImport.sweep.SKIPPED_MASS_GUARD}]]*/ 'SKIPPED_MASS_GUARD',
+        'table.fuelTanks': /*[[#{admin.p4kImport.table.fuelTanks}]]*/ 'fuelTanks',
+        'table.miningLasers': /*[[#{admin.p4kImport.table.miningLasers}]]*/ 'miningLasers',
+        'table.itemTags': /*[[#{admin.p4kImport.table.itemTags}]]*/ 'itemTags',
+        'table.cargoGrids': /*[[#{admin.p4kImport.table.cargoGrids}]]*/ 'cargoGrids',
+        'table.missiles': /*[[#{admin.p4kImport.table.missiles}]]*/ 'missiles',
+        'table.resourceOutput': /*[[#{admin.p4kImport.table.resourceOutput}]]*/ 'resourceOutput',
+        'table.signatures': /*[[#{admin.p4kImport.table.signatures}]]*/ 'signatures',
+        'table.flightControllers': /*[[#{admin.p4kImport.table.flightControllers}]]*/ 'flightControllers',
+        'table.pilotControl': /*[[#{admin.p4kImport.table.pilotControl}]]*/ 'pilotControl'
     };
     window.krtP4kImportEndpoints = {
         jobs: /*[[${jobsUrl}]]*/ '/admin/p4k-import/jobs',

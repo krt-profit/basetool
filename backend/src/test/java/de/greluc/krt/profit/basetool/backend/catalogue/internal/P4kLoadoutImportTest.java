@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepositor
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortEditability;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortVisibility;
 import de.greluc.krt.profit.basetool.backend.support.StatementCounter;
@@ -38,6 +39,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.assertj.core.groups.Tuple;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +47,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -71,6 +74,10 @@ class P4kLoadoutImportTest {
 
   /** The cooler the Titan's left cooler port holds; the fixture has no item row for it. */
   private static final UUID BRACER = UUID.fromString("4ec3037b-4b6f-4837-b00d-cd9b4836a82a");
+
+  /** The port fields whose value comes from a closed set. */
+  private static final Set<String> CLOSED_PORT_FIELDS =
+      Set.of("source", "mountFlags.editability", "visibility");
 
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
@@ -416,6 +423,32 @@ class P4kLoadoutImportTest {
   }
 
   @Test
+  void aPreviewReportsTheIssuesOfAShipTheApplyWouldCreate_asTheApplyDoes() {
+    List<P4kImportChange> preview =
+        runs.previewWithReport(P4kTestCatalogues.fixtureBytes()).changes();
+    UUID runId = runs.apply(P4kTestCatalogues.fixtureBytes(), true).runId();
+
+    assertThat(loadoutIssues(preview))
+        .containsExactly(tuple(P4kTestCatalogues.SPECIAL_SHIP, "unknown_class", "1"));
+    assertThat(loadoutIssues(P4kImportRuns.report(changeRepository, runId)))
+        .isEqualTo(loadoutIssues(preview));
+  }
+
+  /**
+   * Lists the ship loadouts a report says were not read in full.
+   *
+   * @param changes the report's rows
+   * @return the owner, the issues and the unresolved ports of each row
+   */
+  private static @NotNull List<Tuple> loadoutIssues(@NotNull List<P4kImportChange> changes) {
+    return changes.stream()
+        .filter(c -> c.getChangeType() == P4kChangeType.LOADOUT_ISSUES)
+        .filter(c -> c.getKind() == P4kKind.SHIP)
+        .map(c -> tuple(c.getGuid(), c.getOldValue(), c.getNewValue()))
+        .toList();
+  }
+
+  @Test
   void anUnknownPortSourceIsStoredAsNullAndCounted() {
     ShipType titan = ship("Avenger Titan", "AEGS_Avenger_Titan");
     ObjectNode root = P4kTestCatalogues.tree();
@@ -514,7 +547,7 @@ class P4kLoadoutImportTest {
     ((ObjectNode) titanPort(root, "hardpoint_scanner").get("mountFlags").get("value"))
         .putArray("unknownWords")
         .addObject()
-        .put("word", "left");
+        .put("word", "krt_flag");
 
     List<P4kImportChange> changes = runs.previewWithReport(P4kTestCatalogues.bytes(root)).changes();
 
@@ -524,20 +557,73 @@ class P4kLoadoutImportTest {
         .satisfies(c -> {
           assertThat(c.getChangeType()).isEqualTo(P4kChangeType.UNKNOWN_VALUE);
           assertThat(c.getGuid()).isEqualTo(P4kTestCatalogues.PLAYER_SHIP);
-          assertThat(c.getNewValue()).isEqualTo("left");
-          assertThat(c.getOldValue()).isEqualTo("2");
+          assertThat(c.getNewValue()).isEqualTo("krt_flag");
+          assertThat(c.getOldValue()).isEqualTo("1");
         });
   }
 
   @Test
-  void aPreviewReportsTheUnknownFlagsOfAShipTheApplyWouldCreate() {
-    List<P4kImportChange> changes =
-        runs.previewWithReport(P4kTestCatalogues.fixtureBytes()).changes();
+  void aPreviewReportsTheUnknownFlagsOfAShipTheApplyWouldCreate_butNoneTheGameIsKnownToUse() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    ArrayNode words =
+        ((ObjectNode) titanPort(root, "hardpoint_scanner").get("mountFlags").get("value"))
+            .putArray("unknownWords");
+    for (String word : List.of("left", "Hanging", "+Z", "\uFFFDuneditable")) {
+      words.addObject().put("word", word);
+    }
+
+    List<P4kImportChange> changes = runs.previewWithReport(P4kTestCatalogues.bytes(root)).changes();
 
     assertThat(changes)
         .filteredOn(c -> P4kImportReport.PORT_FLAG_FIELD.equals(c.getFieldName()))
         .extracting(P4kImportChange::getGuid, P4kImportChange::getNewValue)
-        .containsExactly(tuple(P4kTestCatalogues.PLAYER_SHIP, "left"));
+        .containsExactly(tuple(P4kTestCatalogues.PLAYER_SHIP, "\uFFFDuneditable"));
+  }
+
+  @Test
+  void aPreviewReportsTheUnknownPortValuesOfAShipTheApplyWouldCreate_asTheApplyDoes() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode port = titanPort(root, "hardpoint_paint");
+    port.put("source", "inherited");
+    ((ObjectNode) port.get("mountFlags").get("value")).put("editability", "someday");
+    ((ObjectNode) port.get("visibility")).put("value", "blurred");
+
+    List<P4kImportChange> preview = runs.previewWithReport(P4kTestCatalogues.bytes(root)).changes();
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), true).runId();
+
+    assertThat(unknownClosedValues(preview))
+        .containsExactlyInAnyOrder(
+            tuple(P4kTestCatalogues.PLAYER_SHIP, "source", "inherited"),
+            tuple(P4kTestCatalogues.PLAYER_SHIP, "mountFlags.editability", "someday"),
+            tuple(P4kTestCatalogues.PLAYER_SHIP, "visibility", "blurred"));
+    assertThat(unknownClosedValues(P4kImportRuns.report(changeRepository, runId)))
+        .containsExactlyInAnyOrderElementsOf(unknownClosedValues(preview));
+  }
+
+  @Test
+  void anUnknownPortValueIsReportedOncePerShip() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    titanPort(root, "hardpoint_paint").put("source", "inherited");
+    titanPort(root, "hardpoint_scanner").put("source", "inherited");
+
+    List<P4kImportChange> preview = runs.previewWithReport(P4kTestCatalogues.bytes(root)).changes();
+
+    assertThat(unknownClosedValues(preview))
+        .containsExactly(tuple(P4kTestCatalogues.PLAYER_SHIP, "source", "inherited"));
+  }
+
+  /**
+   * Lists the unknown closed-set values a report holds for ports.
+   *
+   * @param changes the report's rows
+   * @return the owner, the field and the value of each row
+   */
+  private static @NotNull List<Tuple> unknownClosedValues(@NotNull List<P4kImportChange> changes) {
+    return changes.stream()
+        .filter(c -> c.getChangeType() == P4kChangeType.UNKNOWN_VALUE)
+        .filter(c -> CLOSED_PORT_FIELDS.contains(c.getFieldName()))
+        .map(c -> tuple(c.getGuid(), c.getFieldName(), c.getNewValue()))
+        .toList();
   }
 
   @Test

@@ -21,8 +21,10 @@ package de.greluc.krt.profit.basetool.frontend.catalogue.web;
 
 import static de.greluc.krt.profit.basetool.frontend.support.ResponseTypeMatchers.anyTypeRef;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -36,16 +38,19 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapLinkRequest
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapObjectAdminDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapObjectRefDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapPlaceLinkDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapProposalDismissalRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapStorageDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapStorageProposalDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapUexPlaceDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapVisibilityRequest;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.StoragePlaceCreateRequest;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CacheDomain;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -75,6 +80,9 @@ class AdminStarmapControllerMvcTest {
   private static final UUID OBJECT = UUID.fromString("00000000-0000-4000-8000-0000000000c1");
   private static final UUID ROW = UUID.fromString("00000000-0000-4000-8000-0000000000c2");
   private static final UUID PLACE = UUID.fromString("00000000-0000-4000-8000-0000000000c3");
+  private static final UUID GUID = UUID.fromString("00000000-0000-4000-8000-0000000000c4");
+  private static final UUID PLACE_GUID = UUID.fromString("00000000-0000-4000-8000-0000000000c5");
+  private static final String DISMISSAL_BODY = "{\"starmapObjectGuid\":\"" + GUID + "\"}";
 
   @Autowired private WebApplicationContext context;
 
@@ -106,7 +114,7 @@ class AdminStarmapControllerMvcTest {
     return new StarmapObjectAdminDto(
         OBJECT,
         version,
-        UUID.fromString("00000000-0000-4000-8000-0000000000c4"),
+        GUID,
         "Stanton2b_Daymar",
         "Moon",
         "Stanton",
@@ -119,13 +127,14 @@ class AdminStarmapControllerMvcTest {
         !"HIDDEN".equals(override),
         false,
         storagePlaceId,
+        storagePlaceId == null ? null : "Lager Daymar",
         null,
         null);
   }
 
   @Test
   @WithMockUser(roles = "ADMIN")
-  void thePage_carriesEveryListBothDialogsAndTheScript() throws Exception {
+  void thePage_carriesEveryListEveryDialogAndTheScript() throws Exception {
     String html =
         mockMvc
             .perform(get("/admin/starmap").locale(Locale.GERMAN))
@@ -150,6 +159,13 @@ class AdminStarmapControllerMvcTest {
             "id=\"starmap-links-unlinked\"",
             "id=\"starmap-storage-modal\"",
             "id=\"starmap-link-modal\"",
+            "id=\"starmap-relink-modal\"",
+            "id=\"starmap-relink-text\"",
+            "data-relink-choice=\"MOVE\"",
+            "data-relink-choice=\"LEAVE\"",
+            "'joinText'",
+            "'leaveText'",
+            "'toastLeft'",
             "/js/catalogue/starmap.js",
             "window.krtStarmapI18n",
             "UEX-Verknüpfungen",
@@ -166,7 +182,11 @@ class AdminStarmapControllerMvcTest {
     mockMvc.perform(get("/admin/starmap/storage-proposals")).andExpect(status().isForbidden());
     mockMvc.perform(get("/admin/starmap/waiting-places")).andExpect(status().isForbidden());
     mockMvc
-        .perform(post("/admin/starmap/storage-proposals/" + OBJECT + "/dismissal").with(csrf()))
+        .perform(
+            post("/admin/starmap/storage-proposals/" + OBJECT + "/dismissal")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(DISMISSAL_BODY))
         .andExpect(status().isForbidden());
   }
 
@@ -242,14 +262,14 @@ class AdminStarmapControllerMvcTest {
   @WithMockUser(roles = "ADMIN")
   void aStoragePlace_isCreatedOnItsObject_andADuplicateIsAConflict() throws Exception {
     UUID created = UUID.randomUUID();
-    LocationDto expected =
-        new LocationDto(null, "Lager Daymar", null, false, true, null, OBJECT, null, null, null);
+    StoragePlaceCreateRequest expected =
+        new StoragePlaceCreateRequest("Lager Daymar", null, false, true, OBJECT, GUID);
     when(backendApiClient.post("/api/v1/locations", expected, LocationDto.class))
         .thenReturn(
             new LocationDto(
                 created, "Lager Daymar", null, false, true, 0L, OBJECT, "Daymar", "Daymar", null));
-    LocationDto duplicate =
-        new LocationDto(null, "Zweitlager", null, false, false, null, OBJECT, null, null, null);
+    StoragePlaceCreateRequest duplicate =
+        new StoragePlaceCreateRequest("Zweitlager", null, false, false, OBJECT, GUID);
     when(backendApiClient.post("/api/v1/locations", duplicate, LocationDto.class))
         .thenThrow(new BackendServiceException("duplicate", null, 409));
 
@@ -260,7 +280,9 @@ class AdminStarmapControllerMvcTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     "{\"name\":\"  Lager Daymar \",\"description\":\" \",\"hidden\":false,"
-                        + "\"homeLocation\":true}"))
+                        + "\"homeLocation\":true,\"starmapObjectGuid\":\""
+                        + GUID
+                        + "\"}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value(created.toString()))
         .andExpect(jsonPath("$.starmapObjectId").value(OBJECT.toString()));
@@ -269,9 +291,39 @@ class AdminStarmapControllerMvcTest {
             post("/admin/starmap/objects/" + OBJECT + "/storage-place")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"Zweitlager\",\"hidden\":false,\"homeLocation\":false}"))
+                .content(
+                    "{\"name\":\"Zweitlager\",\"hidden\":false,\"homeLocation\":false,"
+                        + "\"starmapObjectGuid\":\""
+                        + GUID
+                        + "\"}"))
         .andExpect(status().isConflict());
     verify(backendApiClient).evict(CacheDomain.LOCATION, CacheDomain.STARMAP);
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void aWriteWithoutTheGuidTheAdminSaw_asksToReloadThePageBeforeTheBackend() throws Exception {
+    Map<String, String> writes =
+        Map.of(
+            "/objects/" + OBJECT + "/storage-place",
+            "{\"name\":\"Lager\",\"hidden\":false,\"homeLocation\":false}",
+            "/places/CITY/" + ROW + "/link",
+            "{\"action\":\"SET\",\"starmapObjectId\":\"" + OBJECT + "\",\"expectedManual\":false}",
+            "/storage-proposals/" + OBJECT + "/dismissal",
+            "{}");
+    for (Map.Entry<String, String> write : writes.entrySet()) {
+      mockMvc
+          .perform(
+              post("/admin/starmap" + write.getKey())
+                  .with(csrf())
+                  .locale(Locale.GERMAN)
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(write.getValue()))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("OUTDATED_PAGE"))
+          .andExpect(jsonPath("$.detail").value(containsString("Lade sie neu")));
+    }
+    verifyNoInteractions(backendApiClient);
   }
 
   @Test
@@ -282,7 +334,11 @@ class AdminStarmapControllerMvcTest {
             post("/admin/starmap/objects/" + OBJECT + "/storage-place")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\" \",\"hidden\":false,\"homeLocation\":false}"))
+                .content(
+                    "{\"name\":\" \",\"hidden\":false,\"homeLocation\":false,"
+                        + "\"starmapObjectGuid\":\""
+                        + GUID
+                        + "\"}"))
         .andExpect(status().isBadRequest());
   }
 
@@ -291,7 +347,7 @@ class AdminStarmapControllerMvcTest {
   void thePlaceList_relaysTheKindTheSearchAndTheLinkFilter() throws Exception {
     StarmapPlaceLinkDto lorville =
         new StarmapPlaceLinkDto(
-            "CITY", PLACE, "Lorville", "Stanton", null, null, null, false, null, null);
+            "CITY", PLACE, "Lorville", "Stanton", null, null, null, false, null, null, null);
     when(backendApiClient.get(
             eq(BASE + "/places/{kind}" + PAGING + "&unlinkedOnly={unlinkedOnly}&query={query}"),
             anyTypeRef(),
@@ -319,7 +375,8 @@ class AdminStarmapControllerMvcTest {
     String link = BASE + "/places/{kind}/{id}/link";
     when(backendApiClient.put(
             link,
-            new StarmapLinkRequest("SET", OBJECT, null, false),
+            new StarmapLinkRequest(
+                "SET", OBJECT, GUID, null, false, PLACE, PLACE_GUID, "LEAVE", true),
             StarmapPlaceLinkDto.class,
             "CITY",
             ROW))
@@ -333,11 +390,12 @@ class AdminStarmapControllerMvcTest {
                 null,
                 "Stanton1_Lorville",
                 true,
-                null,
-                null));
+                PLACE,
+                "Lorville Lager",
+                new StarmapObjectRefDto(OBJECT, GUID, "Stanton1_Lorville", "Lorville", null)));
     when(backendApiClient.put(
             link,
-            new StarmapLinkRequest("RELEASE", null, OBJECT, true),
+            new StarmapLinkRequest("RELEASE", null, null, OBJECT, true, null, null, null, null),
             StarmapPlaceLinkDto.class,
             "CITY",
             ROW))
@@ -351,8 +409,16 @@ class AdminStarmapControllerMvcTest {
                 .content(
                     "{\"action\":\"SET\",\"starmapObjectId\":\""
                         + OBJECT
-                        + "\",\"expectedStarmapObjectId\":null,\"expectedManual\":false}"))
+                        + "\",\"starmapObjectGuid\":\""
+                        + GUID
+                        + "\",\"expectedStarmapObjectId\":null,\"expectedManual\":false,"
+                        + "\"expectedStoragePlaceId\":\""
+                        + PLACE
+                        + "\",\"expectedStoragePlaceGuid\":\""
+                        + PLACE_GUID
+                        + "\",\"storagePlaceChange\":\"LEAVE\",\"joinsStoragePlace\":true}"))
         .andExpect(status().isOk())
+        .andExpect(jsonPath("$.storagePlaceObject.name").value("Lorville"))
         .andExpect(jsonPath("$.manual").value(true))
         .andExpect(jsonPath("$.starmapObjectClassName").value("Stanton1_Lorville"));
     mockMvc
@@ -374,7 +440,7 @@ class AdminStarmapControllerMvcTest {
     StarmapStorageProposalDto restStop =
         new StarmapStorageProposalDto(
             OBJECT,
-            UUID.fromString("00000000-0000-4000-8000-0000000000c5"),
+            GUID,
             "RestStop_Daymar",
             "Outpost",
             "Stanton",
@@ -383,7 +449,7 @@ class AdminStarmapControllerMvcTest {
             true,
             new StarmapStorageDto(2, true, true, false),
             List.of(new StarmapUexPlaceDto("CITY", ROW, "Rest Stop City", "Stanton")),
-            List.of(new StarmapObjectRefDto(ROW, "Apron_Daymar", "Apron", null)));
+            List.of(new StarmapObjectRefDto(ROW, PLACE_GUID, "Apron_Daymar", "Apron", null)));
     when(backendApiClient.get(
             eq(BASE + "/storage-proposals" + PAGING), anyTypeRef(), eq(1), eq(25)))
         .thenReturn(page(List.of(restStop), 1));
@@ -416,15 +482,24 @@ class AdminStarmapControllerMvcTest {
   @WithMockUser(roles = "ADMIN")
   void aDismissal_isNoContent_andASettledProposalIsAConflict() throws Exception {
     String dismissal = BASE + "/storage-proposals/{id}/dismissal";
-    when(backendApiClient.post(dismissal, null, Void.class, ROW))
+    StarmapProposalDismissalRequest seen = new StarmapProposalDismissalRequest(GUID);
+    when(backendApiClient.post(dismissal, seen, Void.class, ROW))
         .thenThrow(new BackendServiceException("settled", null, 409));
 
     mockMvc
-        .perform(post("/admin/starmap/storage-proposals/" + OBJECT + "/dismissal").with(csrf()))
+        .perform(
+            post("/admin/starmap/storage-proposals/" + OBJECT + "/dismissal")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(DISMISSAL_BODY))
         .andExpect(status().isNoContent());
-    verify(backendApiClient).post(dismissal, null, Void.class, OBJECT);
+    verify(backendApiClient).post(dismissal, seen, Void.class, OBJECT);
     mockMvc
-        .perform(post("/admin/starmap/storage-proposals/" + ROW + "/dismissal").with(csrf()))
+        .perform(
+            post("/admin/starmap/storage-proposals/" + ROW + "/dismissal")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(DISMISSAL_BODY))
         .andExpect(status().isConflict());
   }
 }

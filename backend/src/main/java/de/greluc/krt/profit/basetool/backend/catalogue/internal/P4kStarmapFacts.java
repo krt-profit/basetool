@@ -19,7 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpTunnelSize;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
@@ -38,6 +39,36 @@ final class P4kStarmapFacts {
   static final P4kMirroredFacts<P4kStarmapObjectDto, StarmapObject> FACTS =
       new P4kMirroredFacts<>(
           List.of(
+              new P4kMirroredFacts.Fact<>(
+                  "type",
+                  StarmapObject::getType,
+                  StarmapObject::setType,
+                  P4kStarmapObjectDto::type),
+              new P4kMirroredFacts.Fact<>(
+                  "star_system",
+                  StarmapObject::getStarSystem,
+                  StarmapObject::setStarSystem,
+                  P4kStarmapObjectDto::system),
+              new P4kMirroredFacts.Fact<>(
+                  "hide_in_starmap",
+                  StarmapObject::getHideInStarmap,
+                  StarmapObject::setHideInStarmap,
+                  P4kStarmapObjectDto::hideInStarmap),
+              new P4kMirroredFacts.Fact<>(
+                  "position_x",
+                  StarmapObject::getPositionX,
+                  StarmapObject::setPositionX,
+                  record -> record.coordinate(0)),
+              new P4kMirroredFacts.Fact<>(
+                  "position_y",
+                  StarmapObject::getPositionY,
+                  StarmapObject::setPositionY,
+                  record -> record.coordinate(1)),
+              new P4kMirroredFacts.Fact<>(
+                  "position_z",
+                  StarmapObject::getPositionZ,
+                  StarmapObject::setPositionZ,
+                  record -> record.coordinate(2)),
               travel(
                   "obstruction_radius",
                   StarmapObject::getObstructionRadius,
@@ -69,18 +100,16 @@ final class P4kStarmapFacts {
                   StarmapObject::setBlockTravel,
                   P4kStarmapTravel::blocked),
               new P4kMirroredFacts.Fact<>(
-                      "largest_ship_size",
-                      StarmapObject::getLargestShipSize,
-                      StarmapObject::setLargestShipSize,
-                      P4kStarmapFacts::largestShipSize)
-                  .keepingUnstated(),
+                  "largest_ship_size",
+                  StarmapObject::getLargestShipSize,
+                  StarmapObject::setLargestShipSize,
+                  P4kStarmapFacts::largestShipSize),
               new P4kMirroredFacts.Fact<P4kStarmapObjectDto, StarmapObject, List<String>>(
-                      "amenities",
-                      StarmapObject::getAmenities,
-                      StarmapObject::setAmenities,
-                      record -> record.profile().amenities(),
-                      names -> String.join(", ", names))
-                  .keepingUnstated(),
+                  "amenities",
+                  StarmapObject::getAmenities,
+                  StarmapObject::setAmenities,
+                  record -> record.profile().amenities(),
+                  names -> String.join(", ", names)),
               new P4kMirroredFacts.Fact<>(
                   "affiliation",
                   StarmapObject::getAffiliation,
@@ -126,12 +155,25 @@ final class P4kStarmapFacts {
    * Reads the largest ship a jump gate admits.
    *
    * @param record the record
-   * @return the size, the absent value for a code the Basetool does not know
+   * @return the size, {@link P4kGap#UNKNOWN} for a code the Basetool does not know
    */
   @NotNull
-  static P4kSourced<LandingPadSize> largestShipSize(@NotNull P4kStarmapObjectDto record) {
-    P4kSourced<String> code = record.largestShipSizeCode();
-    return P4kSourced.of(LandingPadSize.parse(code.value()), code.origin());
+  static P4kSourced<JumpTunnelSize> largestShipSize(@NotNull P4kStarmapObjectDto record) {
+    return unknownShipSize(record) == null
+        ? record.largestShipSizeCode().map(JumpTunnelSize::parse)
+        : P4kSourced.missing(P4kGap.UNKNOWN);
+  }
+
+  /**
+   * Finds a size code of a jump gate the Basetool does not know.
+   *
+   * @param record the record
+   * @return the code, or {@code null} for a known or a missing one
+   */
+  @Nullable
+  static String unknownShipSize(@NotNull P4kStarmapObjectDto record) {
+    String code = record.largestShipSizeCode().value();
+    return code == null || JumpTunnelSize.parse(code) != null ? null : code;
   }
 
   @NotNull

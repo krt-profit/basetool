@@ -32,6 +32,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * A storage place an admin curates; its id is that of the starmap object it stands for
@@ -63,12 +64,12 @@ public class Location extends AbstractEntity<UUID> {
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "city_id")
   @ToString.Exclude
-  private City city;
+  private @Nullable City city;
 
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "space_station_id")
   @ToString.Exclude
-  private SpaceStation spaceStation;
+  private @Nullable SpaceStation spaceStation;
 
   @Column(nullable = false)
   private Boolean hidden = false;
