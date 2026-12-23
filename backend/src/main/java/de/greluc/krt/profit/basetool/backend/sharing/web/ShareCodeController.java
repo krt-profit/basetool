@@ -28,6 +28,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -71,7 +72,7 @@ public class ShareCodeController {
         description = "The budget is spent; Retry-After says when it is back.")
   })
   public ShareLookupDto lookUpShareCode(
-      @RequestBody ShareLookupRequest request, @CurrentUserId UUID userId) {
+      @Valid @RequestBody ShareLookupRequest request, @CurrentUserId UUID userId) {
     return ShareLookupDto.of(lookup.open(request.code(), userId));
   }
 }
