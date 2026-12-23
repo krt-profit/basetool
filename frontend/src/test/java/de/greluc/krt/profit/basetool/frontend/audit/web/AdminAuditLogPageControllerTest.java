@@ -86,7 +86,8 @@ class AdminAuditLogPageControllerTest {
           "PURCHASING",
           "CATALOGUE",
           "PATCH_CHANGE",
-          "REPUTATION");
+          "REPUTATION",
+          "TRADE_ROUTE");
 
   private BackendApiClient backendApiClient;
   private AdminAuditLogPageController controller;
@@ -218,6 +219,40 @@ class AdminAuditLogPageControllerTest {
             "REPUTATION_STANDINGS_RESET_BY_PATCH",
             "REPUTATION_AUDIT_EXPORTED",
             "REPUTATION_AUDIT_PURGED"),
+        model.getAttribute("eventTypes"));
+  }
+
+  /** The trade-route area is its own tab right after the reputation (REQ-TRADE-170). */
+  @Test
+  void tradeRouteTab_followsTheReputationAndOffersItsEventTypes() throws Exception {
+    stubEveryTrailRead(new PageResponse<>(List.of(), 0, 50, 0, 0, List.of()));
+    Model model = new ConcurrentModel();
+
+    controller.auditLog("TRADE_ROUTE", null, null, null, null, null, 0, null, model);
+
+    assertEquals("TRADE_ROUTE", model.getAttribute("activeDomain"));
+    assertEquals("/api/proxy/audit/TRADE_ROUTE/export", model.getAttribute("exportEndpoint"));
+    List<String> domains = (List<String>) model.getAttribute("domains");
+    assertNotNull(domains);
+    assertEquals(domains.indexOf("REPUTATION") + 1, domains.indexOf("TRADE_ROUTE"));
+    assertEquals(
+        List.of(
+            "SAVED_ROUTE_CREATED",
+            "SAVED_ROUTE_LABEL_CHANGED",
+            "SAVED_ROUTE_CONTENT_REPLACED",
+            "SAVED_ROUTE_DELETED",
+            "SHARED_ROUTE_CREATED",
+            "SHARED_ROUTE_REVOKED",
+            "UNIT_ROUTE_CREATED",
+            "UNIT_ROUTE_LABEL_CHANGED",
+            "UNIT_ROUTE_CONTENT_REPLACED",
+            "UNIT_ROUTE_DELETED",
+            "TRADE_ROUTE_SETTINGS_CHANGED",
+            "STOP_RATINGS_RESET",
+            "STOP_RATING_CLEANUP_FINISHED",
+            "TRADE_ROUTES_PURGED_ON_USER_DELETION",
+            "TRADE_ROUTE_AUDIT_EXPORTED",
+            "TRADE_ROUTE_AUDIT_PURGED"),
         model.getAttribute("eventTypes"));
   }
 

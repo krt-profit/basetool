@@ -31,6 +31,8 @@ tests:
         values: "0+1x2 2x17880"
       - series: 'basetool_audit_events_total{job="basetool-backend", instance="backend:11261", domain="REPUTATION"}'
         values: "0+1x2 2x17880"
+      - series: 'basetool_audit_events_total{job="basetool-backend", instance="backend:11261", domain="TRADE_ROUTE"}'
+        values: "0+1x2 2x17880"
       - series: 'up{job="basetool-backend", instance="backend:11261"}'
         values: "1x17882"
     alert_rule_test:

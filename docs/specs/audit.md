@@ -8,16 +8,16 @@ Area: `AUDIT` · Related: [`bank.md`](bank.md) (the bank's own audit trail, REQ-
 ## Context
 
 The Kartell bank already keeps an immutable, admin-only audit trail (REQ-BANK-012). The same
-guarantee is extended to the sixteen areas of `AuditDomain` — **Lagerverwaltung** (`InventoryItem`),
+guarantee is extended to the seventeen areas of `AuditDomain` — **Lagerverwaltung** (`InventoryItem`),
 **Auftragsverwaltung** (`JobOrder`), **Raffinerieverwaltung** (`RefineryOrder`), **Mein
 Inventar** (`PersonalInventoryItem`), **Missionen** (`Mission`, `MissionTemplate`), **Operationen** (`Operation`),
 **Rollen & Mitglieder** (`org_unit_membership`, epic #800), **Materialbörse** (`MaterialExchangeOffer` /
 `MaterialExchangeInterest`), **Hangar** (`Ship`), **Blueprints** (`PersonalBlueprint`,
 `DefaultBlueprint`), **Verbundene Anwendungen** (`ExchangeClient`, `ExchangeSettings`), **Bedarf & Spenden** (`SupplyNeed`, `SupplyDonation`), **Ankauf**
-(`PURCHASING`), **Katalog** (`CATALOGUE`), **Patchwechsel** (`PATCH_CHANGE`) and **Ruf**
-(`REPUTATION`). Every
+(`PURCHASING`), **Katalog** (`CATALOGUE`), **Patchwechsel** (`PATCH_CHANGE`), **Ruf**
+(`REPUTATION`) and **Handelsrouten** (`TRADE_ROUTE`). Every
 activity in each area is captured into a separate, admin-only
-log; all seventeen logs (the sixteen here plus the bank's) are read on one page with a tab switcher, and
+log; all eighteen logs (the seventeen here plus the bank's) are read on one page with a tab switcher, and
 each can be exported as a PDF or JSON for a chosen period.
 
 The generic areas share **one** physical table (`audit_event`) with a `domain` discriminator; the
@@ -926,11 +926,9 @@ exhaustive domain switches carry the case. The area is exempt from `AuditDomainS
 
 #### The trade-route area (REQ-TRADE-170)
 
-> **Status: specified, not implemented** ([`trade-routes.md`](trade-routes.md), REQ-TRADE-170…175).
-> The types of the **Missionen** entry exist, with their filter entries and labels; no write records
-> them yet.
-> The counts of areas and tabs in this spec and in §8.8 of arc42 rise by one with the slice that adds
-> the domain.
+> **Status: the vocabulary is built, the writes are not** ([`trade-routes.md`](trade-routes.md),
+> REQ-TRADE-170…175). The area, its types and the types of the **Missionen** entry exist, with their
+> filter entries and labels; so far only the area's export and purge record a row.
 
 The coverage list gains the **Handelsrouten** area and entries in two existing areas:
 
@@ -998,10 +996,10 @@ reading and opening a code.
 
 ### REQ-AUDIT-002 — Unified admin audit viewer
 
-All seventeen logs are read on **one** admin page (`/admin/audit-log`) with a **tab switcher**
+All eighteen logs are read on **one** admin page (`/admin/audit-log`) with a **tab switcher**
 (Bank · Lager · Aufträge · Raffinerie · Mein Inventar · Missionen · Operationen · Rollen ·
 Materialbörse · Hangar · Blueprints · Verbundene Anwendungen · Bedarf & Spenden · Ankauf · Katalog ·
-Patchwechsel · Ruf) built from the design-system `.tab-nav` component. The bank tab reads
+Patchwechsel · Ruf · Handelsrouten) built from the design-system `.tab-nav` component. The bank tab reads
 the existing `/api/v1/bank/admin/audit` endpoint; the generic area tabs read `/api/v1/audit/{domain}`;
 both DTO
 shapes are adapted into one uniform row view so a single
@@ -1019,7 +1017,7 @@ of `AuditDomainSilenceAnomaly` (REQ-OBS-011); sync outages are reported by the s
 
 **Acceptance**
 
-- [ ] An admin sees one tab per audited area (seventeen); switching a tab loads that area's log; filtering/paging stays in place.
+- [ ] An admin sees one tab per audited area (eighteen); switching a tab loads that area's log; filtering/paging stays in place.
 - [ ] `/admin/bank-audit` redirects to `/admin/audit-log?domain=BANK`.
 - [x] The client filter is offered on **every** tab, the bank included; selecting it reaches the
   backend as a query parameter and survives paging.

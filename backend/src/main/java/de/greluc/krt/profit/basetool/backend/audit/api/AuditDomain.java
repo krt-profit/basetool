@@ -114,5 +114,12 @@ public enum AuditDomain {
    * standing. The subject is the standing row labelled by faction and scope; the target user is the
    * member and the details carry catalogue row ids only.
    */
-  REPUTATION
+  REPUTATION,
+
+  /**
+   * Trade routes (Handelsrouten, REQ-TRADE-170): saved, shared and unit routes, the tool switch and
+   * the admin side of the stop ratings. The subject of a route is labelled by its stop sequence,
+   * never by its name; the details carry ids, counts, enums and versions only.
+   */
+  TRADE_ROUTE
 }

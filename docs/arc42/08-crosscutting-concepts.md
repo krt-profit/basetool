@@ -526,9 +526,9 @@ removed with the `/v1` routes on 2026-09-28.)*
 
 ## 8.8 Audit
 
-Seventeen audited areas (Bank, Lager, Aufträge, Raffinerie, Mein Inventar, Missionen, Operationen,
+Eighteen audited areas (Bank, Lager, Aufträge, Raffinerie, Mein Inventar, Missionen, Operationen,
 Rollen, Materialbörse, Hangar, Blueprints, Verbundene Anwendungen, Bedarf & Spenden, Ankauf,
-Katalog, Patchwechsel, Ruf) log **every** state-mutating activity to an append-only trail. Adding a
+Katalog, Patchwechsel, Ruf, Handelsrouten) log **every** state-mutating activity to an append-only trail. Adding a
 mutation to an audited area without its audit event is an incomplete change — including the event
 type, the recording call, the viewer's per-area filter, the DE/EN labels and the coverage list. No
 user free text and no personal data in the details payload.
@@ -538,7 +538,7 @@ after-commit or asynchronous method records an audit row, no listener reads the 
 or security context, and an observer SPI implementation (`@ObserverSpi`) joins the caller's
 transaction as `MANDATORY` (`REQ-AUDIT-007`).
 
-The specified route tool adds the area Handelsrouten (`TRADE_ROUTE`) and five documented exceptions
+The area Handelsrouten (`TRADE_ROUTE`) of the route tool comes with five documented exceptions
 — route jobs, reading, personal settings, single rating reports and personal flights
 ([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-170…175). The specified loadouts add the area
 Loadouts (`LOADOUT`) with three exceptions: writes of private notes, making a report, and reading

@@ -50,7 +50,8 @@ public sealed interface AuditEventType
         PurchasingAuditEventType,
         CatalogueAuditEventType,
         PatchChangeAuditEventType,
-        ReputationAuditEventType {
+        ReputationAuditEventType,
+        TradeRouteAuditEventType {
 
   /**
    * The constant name, stored in {@code audit_event.event_type} and sent as the API value.
@@ -128,6 +129,7 @@ public sealed interface AuditEventType
         case CATALOGUE -> List.of(CatalogueAuditEventType.values());
         case PATCH_CHANGE -> List.of(PatchChangeAuditEventType.values());
         case REPUTATION -> List.of(ReputationAuditEventType.values());
+        case TRADE_ROUTE -> List.of(TradeRouteAuditEventType.values());
       };
     }
   }

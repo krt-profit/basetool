@@ -194,6 +194,7 @@ public class AuditService implements AuditRecorder {
       case CATALOGUE -> CatalogueAuditEventType.CATALOGUE_AUDIT_PURGED;
       case PATCH_CHANGE -> PatchChangeAuditEventType.PATCH_CHANGE_AUDIT_PURGED;
       case REPUTATION -> ReputationAuditEventType.REPUTATION_AUDIT_PURGED;
+      case TRADE_ROUTE -> TradeRouteAuditEventType.TRADE_ROUTE_AUDIT_PURGED;
     };
   }
 

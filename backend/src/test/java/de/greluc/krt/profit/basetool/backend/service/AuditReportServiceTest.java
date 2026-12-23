@@ -52,6 +52,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.RefineryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.ReputationAuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.SupplyAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.TradeRouteAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.platform.api.pdf.KrtPdfDocuments;
 import de.greluc.krt.profit.basetool.backend.support.BackendPdfDocuments;
@@ -117,7 +118,8 @@ class AuditReportServiceTest {
           Map.entry(AuditDomain.CATALOGUE, CatalogueAuditEventType.CATALOGUE_AUDIT_EXPORTED),
           Map.entry(
               AuditDomain.PATCH_CHANGE, PatchChangeAuditEventType.PATCH_CHANGE_AUDIT_EXPORTED),
-          Map.entry(AuditDomain.REPUTATION, ReputationAuditEventType.REPUTATION_AUDIT_EXPORTED));
+          Map.entry(AuditDomain.REPUTATION, ReputationAuditEventType.REPUTATION_AUDIT_EXPORTED),
+          Map.entry(AuditDomain.TRADE_ROUTE, TradeRouteAuditEventType.TRADE_ROUTE_AUDIT_EXPORTED));
 
   @Test
   void export_rendersEventsAndRecordsExportEvent() throws IOException {

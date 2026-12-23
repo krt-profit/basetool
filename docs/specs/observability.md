@@ -2544,6 +2544,9 @@ reports.
 - The `REPUTATION` audit domain ([REQ-REP-004](member-reputation.md#req-rep-004--the-audit-area-ruf))
   is excluded from `AuditDomainSilenceAnomaly`: members record a standing when they choose to, so a
   quiet month is normal (`audit_domain_silence_alerts_quiet_month_test.yml`).
+- The `TRADE_ROUTE` audit domain ([REQ-TRADE-170](trade-routes.md#req-trade-170--saved-shared-and-unit-routes-the-switch-and-the-rating-admin-are-audited-in-trade_route))
+  is excluded from `AuditDomainSilenceAnomaly`: the route tool's switch is off by default, so a quiet
+  month is normal (`audit_domain_silence_alerts_quiet_month_test.yml`).
 - `basetool_reputation_standings` gauge, sampled by the reputation module's `BusinessGaugeSource`
   (`ReputationBusinessGauges`): the faction standings stored across all members
   ([REQ-REP-005](member-reputation.md#req-rep-005--privacy-erasure-and-monitoring)). A count only,
@@ -5402,7 +5405,7 @@ REQ-OBS-011, REQ-OBS-012 · **Issues:** #3109
 ### REQ-OBS-028 — The route tool is measured and alerted
 
 > [!note] Built so far: the jobs `uex_jump_point_sync` and `uex_distance_sync` with their legs in
-> `ScheduledJobStale`; everything else is specified only. The route tool's own spec holds the rules
+> `ScheduledJobStale`, and the `TRADE_ROUTE` exclusion of the audit silence alert; everything else is specified only. The route tool's own spec holds the rules
 > ([`trade-routes.md`](trade-routes.md), REQ-TRADE-177…182); this entry is the map the monitoring
 > plane reads them from.
 

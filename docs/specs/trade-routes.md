@@ -2954,7 +2954,10 @@ A new `AuditDomain` `TRADE_ROUTE` ("Handelsrouten"), `ADMIN` only like every are
 - [ ] A saved-route write from a client records its event with the client id.
 - [ ] A cleanup run that deleted nothing records no event.
 - [ ] Deleting an account with saved routes and shares records one purge summary with both counts.
-- [ ] The Handelsrouten tab offers every type of the area with a label in both languages.
+- [x] The Handelsrouten tab offers every type of the area with a label in both languages.
+
+**Enforced by:** `AuditEventTypeTest`, `AuditReportServiceTest`, `AdminAuditLogPageControllerTest`,
+`audit_domain_silence_alerts_quiet_month_test.yml` (the vocabulary, the tab and the alert exclusion)
 
 #### REQ-TRADE-171 — A route's subject label is its stop sequence; no member free text enters a row
 

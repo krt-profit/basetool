@@ -610,7 +610,26 @@ public class AdminAuditLogPageController {
                   "REPUTATION_SHARING_CHANGED",
                   "REPUTATION_STANDINGS_RESET_BY_PATCH",
                   "REPUTATION_AUDIT_EXPORTED",
-                  "REPUTATION_AUDIT_PURGED")));
+                  "REPUTATION_AUDIT_PURGED")),
+          Map.entry(
+              "TRADE_ROUTE",
+              List.of(
+                  "SAVED_ROUTE_CREATED",
+                  "SAVED_ROUTE_LABEL_CHANGED",
+                  "SAVED_ROUTE_CONTENT_REPLACED",
+                  "SAVED_ROUTE_DELETED",
+                  "SHARED_ROUTE_CREATED",
+                  "SHARED_ROUTE_REVOKED",
+                  "UNIT_ROUTE_CREATED",
+                  "UNIT_ROUTE_LABEL_CHANGED",
+                  "UNIT_ROUTE_CONTENT_REPLACED",
+                  "UNIT_ROUTE_DELETED",
+                  "TRADE_ROUTE_SETTINGS_CHANGED",
+                  "STOP_RATINGS_RESET",
+                  "STOP_RATING_CLEANUP_FINISHED",
+                  "TRADE_ROUTES_PURGED_ON_USER_DELETION",
+                  "TRADE_ROUTE_AUDIT_EXPORTED",
+                  "TRADE_ROUTE_AUDIT_PURGED")));
 
   /** Reads the audit trails and the exchange registry. */
   private final AuditBackendClient auditClient;
