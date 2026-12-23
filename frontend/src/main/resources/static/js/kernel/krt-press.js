@@ -112,6 +112,16 @@ window.addEventListener(
     },
     true,
 );
+// A native dropdown can consume the pointerup of the press that opened it.
+window.addEventListener(
+    'change',
+    (event) => {
+        if (event.target instanceof HTMLSelectElement && event.target === pointerPress?.target) {
+            endPress(0);
+        }
+    },
+    true,
+);
 window.addEventListener('blur', () => endPress(0));
 
 /**
