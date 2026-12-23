@@ -34,7 +34,7 @@ In this order:
 | `BASETOOL_EXCHANGE_CATALOG_PSEUDONYM_KEY` is set in `basetool.env`; the ingest does not start without it | REQ-CATX-014 | [`deployment.md` → pseudonym key](deployment.md#the-public-catalogue-switch-and-its-pseudonym-key) |
 | The storage-place check finds nothing, days ahead | REQ-P4K-115 | section 1 |
 | The backup changeover is **finished**, with one green backup and one green restore drill of the new scripts | #4518 | [#4265](https://github.com/krt-profit/basetool/issues/4265) section 2, [`backup.md`](backup.md) |
-| The host scripts and their companions match the 1.31.0 tag | ADR-0247 | [`deployment.md` → host scripts](deployment.md#before-a-promotion-the-host-scripts) |
+| The host scripts and their companions match the 1.31.0 tag; the way back needs their `deploy.sh --install-only` | ADR-0247, REQ-OPS-075 | [`deployment.md` → host scripts](deployment.md#before-a-promotion-the-host-scripts) |
 | Nothing writes storage places, starmap links or starmap objects from before the backup until 1.31.0 serves | REQ-P4K-115 | section 2, step 2 |
 | A fresh backup directly before the update, its restore checked | this runbook | section 2, step 3 |
 | The storage-place check finds nothing, again | REQ-P4K-115 | section 2, step 4 |
@@ -155,7 +155,8 @@ the nightly backup.
      shows no running import.
    - **Admin edits.** Tell the admins that nobody edits `/admin/starmap` or the storage places.
 3. **The restore point** (owner): take a fresh backup as [`backup.md`](backup.md) describes, and note its
-   time and snapshot id. Go on only when all of this is true:
+   time, its snapshot id and the newest migration ([section 4](#4-recovery) has the command; `520` on a
+   1.30.4 that never tried 1.31.0). Go on only when all of this is true:
    - The snapshot is younger than the start of the pause of step 2, so it holds the last state.
    - It holds the backend and the Keycloak database.
    - A restore of this snapshot has been checked: the databases came back complete in a place that is
@@ -213,104 +214,103 @@ The owner reads the host; all of it is read-only. An admin does the last two poi
 
 ## 4. Recovery
 
-Establish first, read-only: the run's verdict in `/var/log/basetool/deploy.log`, the end of
-`journalctl CONTAINER_NAME=backend-migrate`, and the newest row of `flyway_schema_history` with any
-row that is not `success`.
+**First stop the timers.** `:stable` names 1.31.0 from the promotion on, and the deploy timer tries a
+failed target again by itself, so it would put 1.31.0 on whatever is restored meanwhile. `disable`, because
+a reboot starts an enabled timer:
 
-**`:stable` names 1.31.0 from the promotion on, and `basetool-deploy.timer` ticks every 5 minutes.** A
-failed target is tried again by itself, first after 10 minutes, then after doubling pauses of at most 6
-hours. Whatever is restored meanwhile gets 1.31.0 again. So the first step of every way back is to stop
-the timer.
+```sh
+systemctl disable --now basetool-deploy.timer basetool-backup.timer
+while systemctl is-active basetool-deploy.service basetool-backup.service | grep -qx activating; do sleep 5; done
+flock /run/lock/basetool-deploy.lock true
+```
 
-**Why 1.30.4 does not come back by itself.** The automatic rollback starts the units of 1.30.4 on the
-migrated database. Flyway ignores migrations it does not know, but `V525` drops two columns of `material`
-that 1.30.4 maps, so its schema validation ends the start. The rollback works only while `V525` has not
-run.
+Expected: the last line returns once no deploy and no backup runs. To undo it:
+`systemctl enable --now basetool-deploy.timer basetool-backup.timer`.
 
-- **Failed before `V525`**: the automatic rollback restores 1.30.4, and it runs. Fix the cause, then
-  `cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --force`.
-- **`V562` stopped.** The log names the state and the ids, and points here. `V562` runs in one
-  transaction, so nothing of it is in the database, but the migrations before it are. The app is down
-  until one of these is done; the owner chooses:
-  - **[Restore](#restore-1304)** and resolve the finding in the app. Nothing is lost when no one wrote
-    since the snapshot.
-  - **Forward fix**: stop the timer and wait for a running deploy, as in step 1 of the
-    [restore](#restore-1304). Resolve the named rows with SQL that a second person read, in one
-    transaction, as an owner-approved write, then run `deploy.sh --force` and start the timers again. Here
-    SQL replaces the app, which does not run.
-- **Another migration stopped.** Its cause is not in this runbook, and no data is changed by hand to get
-  past it. Read the error in the log of `backend-migrate`, then
-  [restore](#restore-1304), and fix the migration in a new release. Go back to section 2 with that version.
-- **Failed after the last migration**, typically a health check: fix the cause and apply 1.31.0 again with
-  `--force`, or release a fix. [Restore](#restore-1304) remains, and loses every write since the snapshot.
+**Then establish how far it came**, read-only: the verdict in `/var/log/basetool/deploy.log`, the end of
+`journalctl CONTAINER_NAME=backend-migrate`, and the newest migrations:
+
+```sh
+${UPOD} exec db-backend sh -c 'PGOPTIONS="-c default_transaction_read_only=on" psql -X -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -p 15432 -c "SELECT version, success FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 5"'
+```
+
+| State | What to do |
+|---|---|
+| Failed before `V525` | the automatic rollback has put 1.30.4 back, and it runs: [try again](#try-1310-again) |
+| `V562` stopped | the log names the state and the ids. The app is down. The owner chooses: [forward fix](#forward-fix-after-v562) or [restore](#restore-1304) |
+| Another migration stopped, from `V525` on | change no data by hand. [Restore](#restore-1304), and fix the migration in a new release |
+| Failed after the last migration, typically a health check | fix the cause and run `cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --force`, or release a fix. The restore is the last resort |
+
+From `V525` on the automatic rollback cannot help: `V525` drops two columns of `material` that 1.30.4 maps,
+so 1.30.4 does not start on that database.
+
+**A restore loses everything members wrote since the snapshot. The forward fix loses nothing.**
+
+### Try 1.31.0 again
+
+Members have worked on 1.30.4 since, and its start ran a UEX sync, so the check and the backup of before
+no longer hold.
+
+1. Leave the timers disabled and fix the cause.
+2. Repeat steps 2 to 4 of section 2.
+3. `cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --force`. Expected: `deploy successful`.
+4. Enable the timers again.
+
+### Forward fix after `V562`
+
+`V562` runs in one transaction, so nothing of it is in the database; the migrations before it are. SQL
+replaces the app here, which does not run.
+
+1. Resolve the named rows with SQL that a second person read, in one transaction, as an owner-approved
+   write.
+2. `cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --force`. Expected: `deploy successful`. When
+   `V562` stops again, its log names what is left.
+3. Enable the timers again.
 
 ### Restore 1.30.4
 
-The owner does every step, as root on production from `/`, each after an explicit yes. The steps name
-those of [`backup.md` → Restoring](backup.md#restoring-disaster-recovery) and use its variables.
+The owner does every step as root on production, each after an explicit yes. It is
+[`backup.md` → Restoring](backup.md#restoring-disaster-recovery), step by step, with these values. Tell the
+members before step 6 that everything since the snapshot is lost.
 
-**1.30.4 goes back before the data does.** When `deploy.sh` replaces 1.31.0 and misses its health gate, it
-brings the release from before back, which is 1.31.0, and `backend-migrate` migrates whatever database is
-there. So 1.30.4 starts on empty databases first, and the snapshot is loaded only once it runs. Until the
-end of step 5 the app is down or empty, and nothing a member enters is kept: say so before step 2.
-
-1. **Stop the timers and wait for a running deploy:**
-
-   ```sh
-   systemctl stop basetool-deploy.timer basetool-backup.timer
-   flock /run/lock/basetool-deploy.lock true
-   systemctl is-active basetool-deploy.timer
-   ```
-
-   Expected: the second command returns once no deploy runs, and the third prints `inactive`. To undo it,
-   start both timers.
-2. **Fetch the snapshot and empty the databases.** Steps 1 to 5 of `backup.md` with the snapshot of
-   section 2, step 3, and the two role scripts from the tag `v1.30.4`. Then the start of step 6 there, for
-   **both** databases, because 1.31.0 also brings a newer Keycloak: stop the services, save the erasure
-   register, `dropdb`, `createdb` and the init scripts. **Stop before the first `pg_restore`.** Check that
-   `erased-accounts.current.txt` was written: it is the only copy of the deletions since the snapshot.
-3. **Put 1.30.4 back.** The release the host records decides how, not the last verdict in `deploy.log`:
-
-   ```sh
-   cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --tag 1.30.4 --check-only
-   ```
-
-   - It logs `check-only: would deploy`: the host records 1.31.0. Run
-     `sudo -u deploy /opt/basetool/scripts/deploy.sh --tag 1.30.4 --force`. `--tag` holds for this run
-     only, and `--force` passes the comparison of the host scripts.
-   - It logs `no change`, `would re-apply` or `would restart`: the host records 1.30.4. Run
-     `sudo -u deploy /opt/basetool/scripts/deploy.sh --reapply --force`, which puts back the units, the
-     configuration and the provider JAR of 1.30.4.
-
-   Expected: `deploy successful`, and the first command logs `no change` now. **Go on only then.** A missed
-   health gate costs no data, because both databases are empty:
-   - `rolled back to previous digest pin successfully`: 1.31.0 runs again and has migrated the empty
-     database. Fix the cause, empty both databases as in step 2 **without saving the erasure register
-     again**, and repeat this step.
-   - `on a re-apply of the deployed release — not rolling back`: 1.30.4 stays in place. Fix the cause and
-     repeat this step.
-4. **Load the snapshot** with the whole of step 6 there, for both databases, but **without the command that
-   writes `erased-accounts.current.txt`**: it would overwrite the saved register with an empty one.
-   Expected: the newest version in `flyway_schema_history` is `520`, and every row is `success`. A higher
-   version means that 1.31.0 migrated this database: go back to step 2 without saving the register.
-5. **Load the deletions and start the app** with step 7 there, exactly in its order and with `systemctl`,
-   never with `deploy.sh`, which would start the frontend at once: load the ids, start Keycloak and the
-   backend **only**, wait until `basetool_erasure_register_pending_count` is `0`, and only then start the
-   ingest gateway and the frontend. Expected: 1.30.4 serves with the data of the snapshot.
-6. **Clean up** with step 8 there, but start **only** `basetool-backup.timer`. `basetool-deploy.timer`
-   stays stopped, because `:stable` still names 1.31.0.
-7. **Start the deploy timer again**, `systemctl start basetool-deploy.timer`, only in one of these states:
-   - **1.31.0 comes next.** The finding is resolved in the app, and steps 2 to 4 of section 2 are done
-     again: the start of 1.30.4 ran a UEX sync, and the old backup does not hold the resolution. No new
-     promotion is needed. `cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --force` applies 1.31.0
-     at once; start the timer after it.
-   - **1.30.4 stays for now.** Promote it back with
-     `gh workflow run promote.yml -f version=1.30.4 -f host_scripts_installed=true` and the approval. The
-     host **keeps the scripts of 1.31.0**, because the backup script of 1.30.4 no longer fits the store;
-     the difference is a warning while the deployed release is the target. Before the timer starts,
+1. **Steps 1 to 4** with the snapshot of section 2, step 3, and the two role scripts from the tag
+   `v1.30.4`.
+2. **Step 5** with `--tag 1.30.4 --install-only --force`. `--force`, because the host has the scripts of
+   1.31.0 and 1.31.0 also brings a newer Keycloak.
+3. **Step 6 for both databases.** Then run the command for the newest migrations from above. Expected: the
+   version noted with the snapshot, and `t` in every row. A higher version means that this is not the
+   snapshot: repeat step 6 without saving the register again.
+4. **Step 7** up to its end, with `--reapply --force`.
+5. **Step 8**, but enable **only** the backup timer: `systemctl enable --now basetool-backup.timer`.
+6. **Enable the deploy timer**, `systemctl enable --now basetool-deploy.timer`, only in one of these states:
+   - **1.31.0 comes next.** The finding is resolved in the app, and [Try 1.31.0 again](#try-1310-again) is
+     done. It needs no new promotion.
+   - **1.30.4 stays for now.** Promote it back:
+     `gh workflow run promote.yml -f version=1.30.4 -f host_scripts_installed=true`, and the approval. When
+     the scan stops it on a vulnerability found since, add `-f allow_vulnerable=true` and write the reason
+     into the deployment notes. The host **keeps the scripts of 1.31.0**, because the backup script of
+     1.30.4 no longer fits the store. Then
      `cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --check-only` must report
      `no change (already at target digests, running stack verified)`. The testing images do not go back
      with it.
+
+### How a run of `deploy.sh` ends
+
+The last lines of its output and of `/var/log/basetool/deploy.log`:
+
+| Line | What to do |
+|---|---|
+| `deploy successful` | go on |
+| `the release is installed and recorded, nothing was started` | `--install-only` is done: go on |
+| `[…] not stopped` | stop the named services, repeat |
+| `another deploy is in progress` | wait for it with the `flock` line above, repeat |
+| `HOST SCRIPTS: […]` or `differs (on this host: …)` | nothing was changed. On the way to 1.30.4 repeat with `--force`; on the way to 1.31.0 install its host scripts |
+| `cannot resolve …`, `login to … failed`, `SECURITY: …`, `PRE-FLIGHT: …` | nothing was started. Fix what the line names, repeat |
+| any other failure of `--install-only` | the files are back as they were, and nothing was started. Fix the cause, repeat |
+| `on a re-apply of the deployed release — not rolling back` | the release stays in place and the data is untouched. Fix the unit it names, repeat `--reapply --force` |
+| `--reapply: … refusing to guess` | the pins and the record name different releases. Repeat step 5 of the restore, then `--reapply --force` |
+| `rolled back to previous digest pin successfully` | 1.31.0 failed and 1.30.4 runs: it stopped before `V525` |
+| `rollback ALSO failed` | 1.31.0 failed, and 1.30.4 does not start on the migrated database: use the table at the top |
 
 ## 5. A development or sandbox database
 
