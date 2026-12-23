@@ -38,7 +38,43 @@ public enum TradeRouteProblemCode implements ProblemCode {
   TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT(HttpStatus.BAD_REQUEST),
 
   /** The start, the end and the forced terminals cannot all reach each other (REQ-TRADE-029). */
-  TRADE_ROUTE_SYSTEM_UNREACHABLE(HttpStatus.BAD_REQUEST);
+  TRADE_ROUTE_SYSTEM_UNREACHABLE(HttpStatus.BAD_REQUEST),
+
+  /** The job is unknown, expired or not the caller's on this channel (REQ-TRADE-039). */
+  TRADE_ROUTE_JOB_EXPIRED(HttpStatus.NOT_FOUND),
+
+  /** The member started too many jobs within a minute (REQ-TRADE-042). */
+  TRADE_ROUTE_BUDGET_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS),
+
+  /** No short search can be taken on, or the exchange already holds its share of them. */
+  TRADE_ROUTE_SEARCH_BUSY(HttpStatus.SERVICE_UNAVAILABLE),
+
+  /** The queue for long searches is full. */
+  TRADE_ROUTE_LONG_SLOT_FULL(HttpStatus.SERVICE_UNAVAILABLE),
+
+  /** The queue of the edit steps is full. */
+  TRADE_ROUTE_FAST_LANE_BUSY(HttpStatus.SERVICE_UNAVAILABLE),
+
+  /** An edit names a result that holds no route (REQ-TRADE-050). */
+  TRADE_ROUTE_BASE_NOT_USABLE(HttpStatus.CONFLICT),
+
+  /** The stops of an edit are too few, too many or not each once (REQ-TRADE-064). */
+  TRADE_ROUTE_STOPS_INVALID(HttpStatus.BAD_REQUEST),
+
+  /** The position of a further stop lies outside the route. */
+  TRADE_ROUTE_POSITION_INVALID(HttpStatus.BAD_REQUEST),
+
+  /** A mark names a terminal that is not on the route (REQ-TRADE-059). */
+  TRADE_ROUTE_MARK_INVALID(HttpStatus.BAD_REQUEST),
+
+  /** A chosen alternative no longer fits the data, the hold or the cash (REQ-TRADE-060). */
+  TRADE_ROUTE_PATH_NOT_FITTING(HttpStatus.CONFLICT),
+
+  /** Building a route needs a start terminal. */
+  TRADE_ROUTE_BUILD_START_INVALID(HttpStatus.BAD_REQUEST),
+
+  /** Only an edit that appends one stop can hold the earlier cargo (REQ-TRADE-056). */
+  TRADE_ROUTE_HOLD_NOT_ALLOWED(HttpStatus.BAD_REQUEST);
 
   /** The status the code is answered with. */
   private final HttpStatus status;

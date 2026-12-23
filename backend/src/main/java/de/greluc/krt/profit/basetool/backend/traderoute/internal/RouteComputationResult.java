@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
-import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -27,17 +26,11 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * What a search of a request found.
  *
- * @param dataVersion the data it was computed on (REQ-TRADE-043)
  * @param routes the best route and its alternatives, the best first
  * @param complete whether the search ran to its end
- * @param vanished what the request avoids and nobody knows any more, so that it has no effect
- *     (REQ-TRADE-029)
  */
 public record RouteComputationResult(
-    @NotNull String dataVersion,
-    @NotNull @Unmodifiable List<ComputedRoute> routes,
-    boolean complete,
-    @NotNull RouteAvoidances vanished) {
+    @NotNull @Unmodifiable List<ComputedRoute> routes, boolean complete) {
 
   /** Copies the routes. */
   public RouteComputationResult {

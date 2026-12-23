@@ -34,9 +34,10 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @RequiredArgsConstructor
-class TradeRouteLiveSync {
+public class TradeRouteLiveSync {
 
   private static final String DATA = "data";
+  private static final String JOBS = "jobs";
   private static final String OVERHEADS = "overheads";
 
   private final LiveSyncPublisher publisher;
@@ -49,6 +50,19 @@ class TradeRouteLiveSync {
   void dataVersionBuilt() {
     if (tool.isEnabled()) {
       publisher.publish(LiveSyncTopic.global(LiveSyncTopicClass.TRADE_ROUTES_DATA), List.of(DATA));
+    }
+  }
+
+  /**
+   * Announces a job's new status or result to its member's own pages. The job is stored already, so
+   * there is no commit to wait for.
+   *
+   * @param memberId the member
+   */
+  public void jobsChanged(@NotNull UUID memberId) {
+    if (tool.isEnabled()) {
+      publisher.publish(
+          LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_OWN, memberId), List.of(JOBS));
     }
   }
 

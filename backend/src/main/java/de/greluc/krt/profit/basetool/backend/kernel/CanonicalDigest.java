@@ -27,6 +27,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -94,6 +95,9 @@ public final class CanonicalDigest {
   /** Tags a {@link Map}, followed by its size's four bytes and its entries' digests, sorted. */
   private static final byte MAP = 14;
 
+  /** Tags a {@link Duration}, followed by its seconds' eight bytes and its nanos' four. */
+  private static final byte DURATION = 15;
+
   /** The accessors of each record type's components in declaration order, resolved once a type. */
   private static final ClassValue<List<Method>> ACCESSORS =
       new ClassValue<>() {
@@ -119,8 +123,8 @@ public final class CanonicalDigest {
    *
    * <p>The value and everything it holds are {@code null}, a {@link Boolean}, {@link Integer},
    * {@link Long}, {@link Double}, {@link BigDecimal}, {@link String}, {@link UUID}, {@link
-   * Instant}, an enum constant, a {@link List}, {@link Set} or {@link Map} of these or a public
-   * record of these.
+   * Instant}, {@link Duration}, an enum constant, a {@link List}, {@link Set} or {@link Map} of
+   * these or a public record of these.
    *
    * @param value the value
    * @return the 32-byte SHA-256 digest of its canonical encoding
@@ -173,6 +177,11 @@ public final class CanonicalDigest {
         sha256.update(INSTANT);
         int64(instant.getEpochSecond());
         int32(instant.getNano());
+      }
+      case Duration duration -> {
+        sha256.update(DURATION);
+        int64(duration.getSeconds());
+        int32(duration.getNano());
       }
       case Enum<?> constant -> {
         sha256.update(CONSTANT);

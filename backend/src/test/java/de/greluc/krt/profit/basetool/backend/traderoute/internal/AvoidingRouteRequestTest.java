@@ -117,10 +117,10 @@ class AvoidingRouteRequestTest {
 
   @BeforeEach
   void setUp() {
-    RouteShip ship = new RouteShip(id("type"), null, 100, 0, null, null, true, List.of());
+    RouteShip ship = new RouteShip(id("type"), 100, null, true, List.of());
     when(overheads.effective(MEMBER)).thenReturn(NO_MINUTES);
     when(ships.resolve(any(), any()))
-        .thenReturn(List.of(new FlyingShip(ship, TestDrives.TS_2, null)));
+        .thenReturn(List.of(new FlyingShip(ship, null, TestDrives.known(TestDrives.TS_2), null)));
   }
 
   @Test

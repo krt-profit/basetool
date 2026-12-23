@@ -19,24 +19,43 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * A request the current data can answer.
  *
+ * @param request the request, without the lists' entries nobody knows any more
  * @param query what the engine searches
+ * @param forced the forced terminals of the request that count
  * @param data the data version the request was checked against and is computed on
  * @param snapshot that data with its prices judged at the time of the request
  * @param travel under which conditions the legs between its stops are computed
+ * @param ships what the route counts with for each ship
  * @param vanished what the request avoids and nobody knows any more, so that it has no effect
  */
 public record ResolvedRequest(
+    @NotNull RouteRequest request,
     @NotNull RouteQuery query,
+    @NotNull @Unmodifiable Set<UUID> forced,
     @NotNull RouteData data,
     @NotNull RouteSnapshot snapshot,
     @NotNull TravelConditions travel,
-    @NotNull RouteAvoidances vanished) {}
+    @NotNull @Unmodifiable List<RouteJobShip> ships,
+    @NotNull RouteAvoidances vanished) {
+
+  /** Copies the ships. */
+  public ResolvedRequest {
+    forced = Set.copyOf(forced);
+    ships = List.copyOf(ships);
+  }
+}

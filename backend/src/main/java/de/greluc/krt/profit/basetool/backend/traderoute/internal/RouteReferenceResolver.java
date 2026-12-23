@@ -84,6 +84,17 @@ class RouteReferenceResolver {
         .withCommodities(commodities(request.commodities(), snapshot));
   }
 
+  /**
+   * Refuses the first stop of an edited route that no longer exists.
+   *
+   * @param stops the terminals of the route
+   * @param snapshot the current data
+   * @throws TradeRouteProblemException when one is unknown
+   */
+  void requireStops(@NotNull Collection<UUID> stops, @NotNull RouteSnapshot snapshot) {
+    requireKnown("/edit/stops", UNKNOWN_TERMINAL, stops, snapshot.terminals().keySet());
+  }
+
   @NotNull
   private RouteCommodityFilters commodities(
       @NotNull RouteCommodityFilters filters, @NotNull RouteSnapshot snapshot) {

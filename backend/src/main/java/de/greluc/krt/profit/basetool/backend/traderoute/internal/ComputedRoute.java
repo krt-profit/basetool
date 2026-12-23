@@ -19,11 +19,14 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.RoutePlan;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.TradeLine;
 import de.greluc.krt.profit.basetool.backend.travel.api.Detour;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelLeg;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -39,6 +42,34 @@ public record ComputedRoute(@NotNull RoutePlan plan, @NotNull @Unmodifiable List
   /** Copies the legs. */
   public ComputedRoute {
     legs = List.copyOf(legs);
+  }
+
+  /**
+   * Adds the legs to a route.
+   *
+   * @param plan the route
+   * @param legs the legs its flight times were computed on
+   * @return the route with its legs
+   */
+  @NotNull
+  public static ComputedRoute of(@NotNull RoutePlan plan, @NotNull TravelLegTimes legs) {
+    return new ComputedRoute(
+        plan,
+        IntStream.range(1, plan.stops().size())
+            .mapToObj(stop ->
+                legs.leg(
+                    plan.stops().get(stop - 1).terminalId(), plan.stops().get(stop).terminalId()))
+            .toList());
+  }
+
+  /**
+   * Lists the offers the route trades on.
+   *
+   * @return the offers, one per trade
+   */
+  @NotNull
+  public Stream<RouteOffer> offers() {
+    return plan.stops().stream().flatMap(stop -> stop.trades().stream()).map(TradeLine::offer);
   }
 
   /**

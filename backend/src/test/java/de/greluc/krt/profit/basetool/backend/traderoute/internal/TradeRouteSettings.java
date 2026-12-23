@@ -20,9 +20,10 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
+import java.time.Duration;
 
 /** The module's default settings with a single one changed. */
-final class TradeRouteSettings {
+public final class TradeRouteSettings {
 
   private TradeRouteSettings() {}
 
@@ -33,13 +34,50 @@ final class TradeRouteSettings {
    * @return the settings
    */
   static TradeRouteProperties withSearchLimit(int stops) {
+    return withLimits(stops, BoundProperties.defaults(TradeRouteProperties.class).limits().route());
+  }
+
+  /**
+   * Changes both limits.
+   *
+   * @param search the most stops a search plans
+   * @param route the most stops an edited route has
+   * @return the settings
+   */
+  public static TradeRouteProperties withLimits(int search, int route) {
     TradeRouteProperties defaults = BoundProperties.defaults(TradeRouteProperties.class);
     return new TradeRouteProperties(
-        new TradeRouteProperties.Limits(stops, defaults.limits().route()),
+        new TradeRouteProperties.Limits(search, route),
         defaults.prices(),
         defaults.availability(),
         defaults.snapshot(),
         defaults.time(),
-        defaults.search());
+        defaults.search(),
+        defaults.jobs());
+  }
+
+  /**
+   * Changes the deadline of a job.
+   *
+   * @param deadline how long a computation may take
+   * @return the settings
+   */
+  public static TradeRouteProperties withDeadline(Duration deadline) {
+    TradeRouteProperties defaults = BoundProperties.defaults(TradeRouteProperties.class);
+    TradeRouteProperties.Jobs jobs = defaults.jobs();
+    return new TradeRouteProperties(
+        defaults.limits(),
+        defaults.prices(),
+        defaults.availability(),
+        defaults.snapshot(),
+        defaults.time(),
+        defaults.search(),
+        new TradeRouteProperties.Jobs(
+            deadline,
+            jobs.budget(),
+            jobs.shortQueue(),
+            jobs.longQueue(),
+            jobs.fastQueue(),
+            jobs.redisEnabled()));
   }
 }

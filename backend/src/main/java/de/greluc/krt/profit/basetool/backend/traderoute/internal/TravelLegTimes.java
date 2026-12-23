@@ -33,8 +33,19 @@ import org.jetbrains.annotations.NotNull;
  * @param geometry the distances of one data version
  * @param conditions the ships and what they avoid
  */
-record TravelLegTimes(@NotNull TravelGeometry geometry, @NotNull TravelConditions conditions)
+public record TravelLegTimes(@NotNull TravelGeometry geometry, @NotNull TravelConditions conditions)
     implements LegTimes {
+
+  /**
+   * Prepares the flight times of a request.
+   *
+   * @param request the checked request
+   * @return its flight times
+   */
+  @NotNull
+  public static TravelLegTimes of(@NotNull ResolvedRequest request) {
+    return new TravelLegTimes(request.data().geometry(), request.travel());
+  }
 
   @Override
   public double seconds(@NotNull UUID from, @NotNull UUID to) {

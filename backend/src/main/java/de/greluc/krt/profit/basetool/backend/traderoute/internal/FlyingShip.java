@@ -20,12 +20,16 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.travel.api.Avoidances;
 import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
+import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -34,11 +38,41 @@ import org.jetbrains.annotations.Nullable;
  * A ship of a route with what the travel model needs of it.
  *
  * @param ship the ship as the engine takes it
- * @param drive the values of the drive it flies with, or {@code null} when they are unknown
+ * @param hangarShipId the member's hangar ship, or {@code null} for a catalogue type
+ * @param known the drive it flies with, or {@code null} when it is unknown
  * @param size its landing pad size, or {@code null} when unknown
  */
 record FlyingShip(
-    @NotNull RouteShip ship, @Nullable QuantumDrive drive, @Nullable LandingPadSize size) {
+    @NotNull RouteShip ship,
+    @Nullable UUID hangarShipId,
+    ShipDrive.@Nullable Known known,
+    @Nullable LandingPadSize size) {
+
+  /**
+   * Returns the values of its drive.
+   *
+   * @return the values, or {@code null} when they are unknown
+   */
+  @Nullable
+  QuantumDrive drive() {
+    return known == null ? null : known.values();
+  }
+
+  /**
+   * Tells the member what the route counts with for this ship.
+   *
+   * @return the hold and where the drive comes from
+   */
+  @NotNull
+  RouteJobShip described() {
+    return new RouteJobShip(
+        ship.shipTypeId(),
+        hangarShipId,
+        ship.plannedScu(),
+        known == null ? null : known.gameItemId(),
+        known == null ? null : known.source(),
+        known == null ? Set.of() : known.estimates());
+  }
 
   /**
    * Describes how ships fly a leg together: each different drive once and the size of the largest

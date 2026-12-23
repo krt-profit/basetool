@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
@@ -39,7 +40,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.UnknownRouteReference;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceRules;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
@@ -436,8 +436,9 @@ class RouteRequestResolverTest {
 
   private static FlyingShip ship(boolean driveKnown) {
     return new FlyingShip(
-        new RouteShip(CATEGORY, null, 100, 0, null, null, driveKnown, List.of()),
-        driveKnown ? TestDrives.TS_2 : null,
+        new RouteShip(CATEGORY, 100, null, driveKnown, List.of()),
+        null,
+        driveKnown ? TestDrives.known(TestDrives.TS_2) : null,
         null);
   }
 

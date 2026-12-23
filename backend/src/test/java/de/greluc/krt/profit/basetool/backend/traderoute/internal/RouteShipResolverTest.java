@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
@@ -70,8 +71,7 @@ class RouteShipResolverTest {
   private static final UUID MEMBER = UUID.randomUUID();
   private static final int CAPACITY = 96;
   private static final ShipDrive UNKNOWN = new ShipDrive.Unknown();
-  private static final ShipDrive KNOWN =
-      new ShipDrive.Known(TestDrives.TS_2, null, DriveSource.FACTORY, false, Set.of());
+  private static final ShipDrive KNOWN = TestDrives.known(TestDrives.TS_2);
 
   @Mock private ShipTypeRepository shipTypes;
   @Mock private ShipRepository hangarShips;
@@ -100,7 +100,7 @@ class RouteShipResolverTest {
 
     List<RouteShip> ships = ships(entry);
 
-    RouteShip each = new RouteShip(type.getId(), null, CAPACITY, 10, 5_000L, null, true, List.of());
+    RouteShip each = new RouteShip(type.getId(), CAPACITY - 10, 5_000L, true, List.of());
     assertThat(ships).containsExactly(each, each, each);
     assertThat(each.plannedScu()).isEqualTo(86);
   }
@@ -127,7 +127,6 @@ class RouteShipResolverTest {
         .singleElement()
         .satisfies(ship -> {
           assertThat(ship.shipTypeId()).isEqualTo(type.getId());
-          assertThat(ship.hangarShipId()).isEqualTo(shipId);
         });
   }
 
@@ -201,10 +200,10 @@ class RouteShipResolverTest {
     type.setScu(new BigDecimal("120"));
     type.setFreightScu(new BigDecimal("96"));
     type.setFreightComplete(false);
-    assertThat(ships(ofType(type.getId(), null)).getFirst().capacityScu()).isEqualTo(120);
+    assertThat(ships(ofType(type.getId(), null)).getFirst().plannedScu()).isEqualTo(120);
 
     type.setFreightComplete(true);
-    assertThat(ships(ofType(type.getId(), null)).getFirst().capacityScu()).isEqualTo(96);
+    assertThat(ships(ofType(type.getId(), null)).getFirst().plannedScu()).isEqualTo(96);
   }
 
   @Test
@@ -215,7 +214,7 @@ class RouteShipResolverTest {
     type.setFreightScu(new BigDecimal("32"));
     type.setFreightComplete(true);
 
-    assertThat(ships(ofType(type.getId(), null)).getFirst().capacityScu()).isEqualTo(32);
+    assertThat(ships(ofType(type.getId(), null)).getFirst().plannedScu()).isEqualTo(32);
   }
 
   @Test
@@ -258,6 +257,12 @@ class RouteShipResolverTest {
     assertThat(ships)
         .extracting(FlyingShip::drive)
         .containsExactly(null, TestDrives.TS_2, TestDrives.TS_2);
+    assertThat(ships)
+        .extracting(FlyingShip::described)
+        .containsExactly(
+            new RouteJobShip(type.getId(), null, CAPACITY, null, null, Set.of()),
+            new RouteJobShip(type.getId(), null, CAPACITY, null, DriveSource.FACTORY, Set.of()),
+            new RouteJobShip(type.getId(), shipId, CAPACITY, null, DriveSource.FACTORY, Set.of()));
     verify(shipDrives)
         .effectiveOf(
             List.of(

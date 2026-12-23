@@ -19,13 +19,13 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.RoutePlan;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.RouteSearch;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.SearchEffort;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.SearchResult;
+import java.util.List;
+import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
@@ -50,30 +50,47 @@ public class RouteComputation {
       @NotNull ResolvedRequest request,
       @NotNull Consumer<ComputedRoute> improved,
       @NotNull BooleanSupplier stopped) {
-    TravelLegTimes legs = new TravelLegTimes(request.data().geometry(), request.travel());
+    return run(request, List.of(), 1 + properties.search().alternatives(), improved, stopped);
+  }
+
+  /**
+   * Searches a route that is better than a given one (REQ-TRADE-058).
+   *
+   * @param request the request with its pinned stops
+   * @param stops the given route's terminals in flying order
+   * @param improved takes the best route so far while the search goes on
+   * @param stopped asked again and again; once it says yes, the best found so far is the result
+   * @return the best route, the given stops when nothing beats them, or none when the request
+   *     allows neither them nor others
+   */
+  @NotNull
+  public RouteComputationResult optimise(
+      @NotNull ResolvedRequest request,
+      @NotNull List<UUID> stops,
+      @NotNull Consumer<ComputedRoute> improved,
+      @NotNull BooleanSupplier stopped) {
+    return run(request, stops, 1, improved, stopped);
+  }
+
+  @NotNull
+  private static RouteComputationResult run(
+      @NotNull ResolvedRequest request,
+      @NotNull List<UUID> given,
+      int answers,
+      @NotNull Consumer<ComputedRoute> improved,
+      @NotNull BooleanSupplier stopped) {
+    TravelLegTimes legs = TravelLegTimes.of(request);
     SearchResult result =
         new RouteSearch(
                 request.query(),
                 request.snapshot(),
                 legs,
-                SearchEffort.THOROUGH.withAnswers(1 + properties.search().alternatives()),
+                SearchEffort.THOROUGH.withAnswers(answers),
                 stopped)
-            .run(plan -> improved.accept(withLegs(plan, legs)));
+            .startingFrom(given)
+            .run(plan -> improved.accept(ComputedRoute.of(plan, legs)));
     return new RouteComputationResult(
-        request.data().version(),
-        result.routes().stream().map(plan -> withLegs(plan, legs)).toList(),
-        result.complete(),
-        request.vanished());
-  }
-
-  @NotNull
-  private static ComputedRoute withLegs(@NotNull RoutePlan plan, @NotNull TravelLegTimes legs) {
-    return new ComputedRoute(
-        plan,
-        IntStream.range(1, plan.stops().size())
-            .mapToObj(stop ->
-                legs.leg(
-                    plan.stops().get(stop - 1).terminalId(), plan.stops().get(stop).terminalId()))
-            .toList());
+        result.routes().stream().map(plan -> ComputedRoute.of(plan, legs)).toList(),
+        result.complete());
   }
 }

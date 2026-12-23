@@ -20,10 +20,10 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceAge;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceAge;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceRules;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.TradeSide;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;

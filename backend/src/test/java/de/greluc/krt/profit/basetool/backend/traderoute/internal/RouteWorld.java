@@ -1,0 +1,259 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.internal;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueLabels;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeMapLabel;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalLabel;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlaceFilters;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceRules;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
+import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
+import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
+import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.StarmapGeometry;
+import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.TravelFactsBuilder;
+import de.greluc.krt.profit.basetool.backend.travel.internal.time.TravelTimes;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * A small hand-made world with named terminals, one million kilometres apart each on a line, for
+ * the tests of whole computations. Every terminal is a city with a loading dock.
+ */
+public final class RouteWorld implements TradeCatalogueLabels {
+
+  /** The time every request is asked at. */
+  public static final Instant NOW = Instant.parse("2954-06-15T12:00:00Z");
+
+  private static final PriceRules PRICE_RULES =
+      new PriceRules(Duration.ofDays(7), Duration.ofDays(15), 3, 5);
+  private static final double GAP = 1e9;
+  private static final long ENOUGH = 1_000;
+
+  private final TravelFactsBuilder places = new TravelFactsBuilder();
+  private final Map<UUID, String> names = new HashMap<>();
+  private final Map<UUID, RouteTerminal> terminals = new HashMap<>();
+  private final Map<UUID, RouteCommodity> commodities = new HashMap<>();
+  private final List<TradeOfferFacts> prices = new ArrayList<>();
+  private final List<FlyingShip> ships = new ArrayList<>();
+
+  /**
+   * Returns the id behind a name.
+   *
+   * @param name the name of a terminal or commodity
+   * @return its id
+   */
+  public static UUID id(String name) {
+    return TravelFactsBuilder.id(name);
+  }
+
+  /**
+   * Adds terminals, each further away than the one before.
+   *
+   * @param added their names
+   * @return this world
+   */
+  public RouteWorld terminals(String... added) {
+    for (String name : added) {
+      String station = "station of " + name;
+      places.station(station, terminals.size() * GAP, 0).terminal(name, null, station);
+      names.put(id(name), name);
+      terminals.put(
+          id(name),
+          new RouteTerminal(
+              id(name),
+              null,
+              id(station),
+              LocationKind.CITY,
+              Set.of(LoadingMode.LOADING_DOCK),
+              32,
+              true,
+              true,
+              true));
+    }
+    return this;
+  }
+
+  /**
+   * Lets a terminal sell a commodity.
+   *
+   * @param terminal the terminal's name
+   * @param commodity the commodity's name
+   * @param price the aUEC per SCU
+   * @return this world
+   */
+  public RouteWorld sells(String terminal, String commodity, long price) {
+    return offer(terminal, commodity, BigDecimal.valueOf(price), null);
+  }
+
+  /**
+   * Lets a terminal buy a commodity.
+   *
+   * @param terminal the terminal's name
+   * @param commodity the commodity's name
+   * @param price the aUEC per SCU
+   * @return this world
+   */
+  public RouteWorld buys(String terminal, String commodity, long price) {
+    return offer(terminal, commodity, null, BigDecimal.valueOf(price));
+  }
+
+  private RouteWorld offer(
+      String terminal,
+      String commodity,
+      @Nullable BigDecimal purchasePrice,
+      @Nullable BigDecimal salePrice) {
+    names.put(id(commodity), commodity);
+    commodities.put(id(commodity), new RouteCommodity(id(commodity), Set.of(), false, Set.of()));
+    prices.add(
+        new TradeOfferFacts(
+            id(terminal),
+            id(commodity),
+            purchasePrice,
+            purchasePrice == null ? null : ENOUGH,
+            purchasePrice == null ? null : 4,
+            salePrice,
+            salePrice == null ? null : ENOUGH,
+            null,
+            salePrice == null ? null : 3,
+            NOW));
+    return this;
+  }
+
+  /**
+   * Adds a ship every later request flies with, whatever its ship list.
+   *
+   * @param scu its hold
+   * @param capital its cash, or {@code null} for enough
+   * @return this world
+   */
+  public RouteWorld ship(int scu, @Nullable Long capital) {
+    UUID type = new UUID(scu, ships.size());
+    ships.add(
+        new FlyingShip(
+            new RouteShip(type, scu, capital, true, List.of()),
+            null,
+            TestDrives.known(TestDrives.TS_2),
+            null));
+    return this;
+  }
+
+  /**
+   * Asks for a route with maximum profit.
+   *
+   * @param maxStops the most stops
+   * @param roundTrip whether it returns to its start
+   * @return the request
+   */
+  public static RouteRequest request(int maxStops, boolean roundTrip) {
+    return new RouteRequest(
+        List.of(new RouteShipEntry(UUID.randomUUID(), null, null, null, 0, null)),
+        maxStops,
+        roundTrip,
+        null,
+        null,
+        RouteObjective.MAX_PROFIT,
+        null,
+        null,
+        RoutePlaceFilters.DEFAULT,
+        Set.of(),
+        Set.of(),
+        RouteCommodityFilters.DEFAULT,
+        RouteOfferFilters.DEFAULT,
+        RouteAvoidances.DEFAULT,
+        null);
+  }
+
+  /**
+   * Builds the resolver of requests in this world.
+   *
+   * @param properties the settings
+   * @return the resolver
+   */
+  public RouteRequestResolver resolver(TradeRouteProperties properties) {
+    RouteData data =
+        new RouteData(
+            new RouteCatalogue(
+                Set.of(), terminals, Set.of(), commodities, RouteQueries.LOADING, prices),
+            StarmapGeometry.of(places.build(), new TravelTimes(10, 300)),
+            PRICE_RULES,
+            "v" + prices.size());
+    RouteShipResolver fleet = mock(RouteShipResolver.class);
+    when(fleet.resolve(any(), any())).thenAnswer(_ -> List.copyOf(ships));
+    MemberStopOverheadsService overheads = mock(MemberStopOverheadsService.class);
+    when(overheads.effective(any())).thenReturn(RouteQueries.OVERHEADS);
+    TradeCatalogueReader catalogue = mock(TradeCatalogueReader.class);
+    return new RouteRequestResolver(
+        () -> data,
+        fleet,
+        new RouteReferenceResolver(catalogue),
+        new RouteReachability(catalogue),
+        overheads,
+        properties,
+        Clock.fixed(NOW, ZoneOffset.UTC));
+  }
+
+  @Override
+  public Map<UUID, TradeTerminalLabel> terminalLabels(Set<UUID> ids) {
+    return ids.stream()
+        .collect(
+            Collectors.toMap(
+                Function.identity(),
+                id -> new TradeTerminalLabel(names.get(id), null, null, null)));
+  }
+
+  @Override
+  public Map<UUID, String> commodityNames(Set<UUID> ids) {
+    return ids.stream().collect(Collectors.toMap(Function.identity(), names::get));
+  }
+
+  @Override
+  public Map<UUID, TradeMapLabel> visibleMapObjects(Set<UUID> ids) {
+    return Map.of();
+  }
+}

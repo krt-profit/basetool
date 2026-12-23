@@ -29,16 +29,16 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpGateway;
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceAge;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceRules;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.TradeSide;
-import de.greluc.krt.profit.basetool.backend.travel.api.AvoidedConnection;
 import de.greluc.krt.profit.basetool.backend.travel.api.ClosedTunnel;
 import de.greluc.krt.profit.basetool.backend.travel.api.ClosureReason;
 import de.greluc.krt.profit.basetool.backend.travel.api.Detour;
@@ -127,34 +127,24 @@ class RouteComputationTest {
     assertThat(compute().routes()).isEmpty();
   }
 
-  @Test
-  void anAvoidanceTheGraphNoLongerHoldsIsNamed() {
-    legIs(new TravelLeg.Unknown(FROM, TO, TravelGap.NO_TUNNEL));
-    RouteAvoidances gone =
-        new RouteAvoidances(
-            Set.of(new AvoidedConnection(new UUID(3, 1), new UUID(3, 2))), Set.of());
-
-    RouteComputationResult result = computation.search(request(gone), _ -> {}, () -> false);
-
-    assertThat(result.vanished()).isEqualTo(gone);
-    assertThat(result.dataVersion()).isEqualTo("v1");
-  }
-
   private void legIs(TravelLeg leg) {
     when(geometry.leg(any(TravelPlace.class), any(TravelPlace.class), any())).thenReturn(leg);
   }
 
   private RouteComputationResult compute() {
-    return computation.search(request(RouteAvoidances.DEFAULT), _ -> {}, () -> false);
+    return computation.search(request(), _ -> {}, () -> false);
   }
 
-  private ResolvedRequest request(RouteAvoidances vanished) {
+  private ResolvedRequest request() {
     return new ResolvedRequest(
+        mock(RouteRequest.class),
         RouteQueries.with(RouteObjective.MAX_PROFIT),
+        Set.of(),
         new RouteData(NO_CATALOGUE, geometry, PRICE_RULES, "v1"),
         snapshot(),
         TravelConditions.WITHOUT_SHIP,
-        vanished);
+        List.of(),
+        RouteAvoidances.DEFAULT);
   }
 
   private static RouteSnapshot snapshot() {

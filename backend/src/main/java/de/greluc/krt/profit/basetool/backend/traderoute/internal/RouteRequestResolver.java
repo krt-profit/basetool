@@ -31,9 +31,13 @@ import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -59,7 +63,7 @@ public class RouteRequestResolver {
   private final Clock clock;
 
   /**
-   * Resolves a request whose shape is already validated.
+   * Resolves a request for a search whose shape is already validated.
    *
    * @param request the request
    * @param memberId the member who asks
@@ -70,42 +74,83 @@ public class RouteRequestResolver {
    */
   @NotNull
   public ResolvedRequest resolve(@NotNull RouteRequest request, @NotNull UUID memberId) {
-    final int maxStops = maxStopsOf(request);
+    int maxStops = stopsOf(request);
+    requireSearchable(maxStops);
+    return resolve(request, memberId, known -> RouteScope.ofSearch(known, maxStops));
+  }
+
+  /**
+   * Resolves a request for given stops.
+   *
+   * @param request the request
+   * @param memberId the member who asks
+   * @param scoping chooses the stops, given the request without what nobody knows any more
+   * @return the engine's query, the data to compute it on and the conditions of its legs
+   * @throws TradeRouteProblemException when an id names nothing the member may use or the stops
+   *     cannot all reach each other
+   * @throws BadRequestException when a ship, the terminals or the objective do not go together
+   */
+  @NotNull
+  public ResolvedRequest resolve(
+      @NotNull RouteRequest request,
+      @NotNull UUID memberId,
+      @NotNull Function<RouteRequest, RouteScope> scoping) {
     List<FlyingShip> flying = ships.resolve(request.ships(), memberId);
     RouteData data = source.current();
-    RouteSnapshot snapshot = data.snapshotAt(clock.instant());
+    RouteSnapshot now = data.snapshotAt(clock.instant());
     TravelGeometry geometry = data.geometry();
-    RouteRequest known = references.resolve(request, snapshot);
+    RouteRequest known = references.resolve(request, now);
+    RouteScope scope = scoping.apply(known);
+    references.requireStops(scope.standing(), now);
+    RouteSnapshot snapshot = now.withOffers(MarkedOffers.of(now.offers(), scope.marks()));
+    TravelConditions conditions =
+        FlyingShip.conditionsOf(flying, known.avoided().in(geometry.systemGraph()));
+    UnaryOperator<Set<UUID>> counting =
+        forced ->
+            RouteReachability.counting(
+                forced, scope.standing(), conditions.avoided(), snapshot, geometry);
     RouteQuery asked =
         new RouteQuery(
             flying.stream().map(FlyingShip::ship).toList(),
-            maxStops,
+            scope.maxStops(),
             known.roundTrip(),
-            known.startTerminalId(),
-            known.endTerminalId(),
+            scope.startTerminalId(),
+            scope.endTerminalId(),
             objectiveOf(known, flying),
             known.timeLimitMinutes() == null ? null : Duration.ofMinutes(known.timeLimitMinutes()),
             known.minimumProfit(),
             known.places(),
-            known.forcedTerminalIds(),
+            counting.apply(scope.required()),
             known.excludedTerminalIds(),
+            scope.pinnedPositions(),
             known.commodities(),
             known.offers(),
             overheads.effective(memberId),
             known.plannedRuns());
-    TravelConditions conditions =
-        FlyingShip.conditionsOf(flying, known.avoided().in(geometry.systemGraph()));
-    RouteQuery query = reachability.restrict(asked, conditions, snapshot, geometry);
+    RouteQuery query =
+        reachability.restrict(asked, scope.standing(), conditions, snapshot, geometry);
     requireAllowedEnds(query);
     requireRoomForNamedTerminals(query);
     requireDrivesForTimes(query);
     return new ResolvedRequest(
-        query,
+        known,
+        offering(scope.offered(), query),
+        counting.apply(known.forcedTerminalIds()),
         data,
         snapshot,
         conditions,
+        flying.stream().map(FlyingShip::described).toList(),
         RouteReachability.vanished(
             known.avoided(), geometry.systemGraph(), snapshot.starSystemIds()));
+  }
+
+  /** Lets some terminals be stops whatever the place filters, unless they are excluded. */
+  @NotNull
+  private static RouteQuery offering(@NotNull Set<UUID> offered, @NotNull RouteQuery query) {
+    Set<UUID> forced = new HashSet<>(offered);
+    forced.removeAll(query.excludedTerminalIds());
+    forced.addAll(query.forcedTerminalIds());
+    return query.withForcedTerminalIds(forced);
   }
 
   /** Reads the objective; without a known drive a fresh form has only maximum profit to offer. */
@@ -119,17 +164,28 @@ public class RouteRequestResolver {
     return timesKnown ? RouteObjective.PROFIT_PER_HOUR : RouteObjective.MAX_PROFIT;
   }
 
-  private int maxStopsOf(@NotNull RouteRequest request) {
-    int searchLimit = properties.limits().search();
-    if (request.maxStops() == null) {
-      return Math.min(DEFAULT_STOPS, searchLimit);
-    }
-    if (request.maxStops() > searchLimit) {
+  /**
+   * Returns the most stops a request asks for.
+   *
+   * @param request the request
+   * @return its number, or a fresh form's
+   */
+  public static int stopsOf(@NotNull RouteRequest request) {
+    return request.maxStops() == null ? DEFAULT_STOPS : request.maxStops();
+  }
+
+  /**
+   * Refuses a search over more stops than one plans (REQ-TRADE-033).
+   *
+   * @param stops the most stops
+   * @throws TradeRouteProblemException with {@code TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT}
+   */
+  public void requireSearchable(int stops) {
+    if (stops > properties.limits().search()) {
       throw new TradeRouteProblemException(
           TradeRouteProblemCode.TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT,
           "error.traderoute.stops.aboveSearchLimit");
     }
-    return request.maxStops();
   }
 
   private static void requireAllowedEnds(@NotNull RouteQuery query) {

@@ -1,0 +1,293 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpConnection;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpEdge;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpGateway;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueLabels;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeMapLabel;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalLabel;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceAge;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.StopViolation;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteDetour;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteLeg;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteLegPoint;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteLegSection;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteLot;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteShare;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteTrade;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteTunnel;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.PlannedStop;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.RouteLot;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.RoutePlan;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.ShipResult;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.TradeLine;
+import de.greluc.krt.profit.basetool.backend.travel.api.ClosedTunnel;
+import de.greluc.krt.profit.basetool.backend.travel.api.ClosureReason;
+import de.greluc.krt.profit.basetool.backend.travel.api.Detour;
+import de.greluc.krt.profit.basetool.backend.travel.api.PathPoint;
+import de.greluc.krt.profit.basetool.backend.travel.api.PathSection;
+import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
+import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
+import de.greluc.krt.profit.basetool.backend.travel.api.TravelGap;
+import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
+import de.greluc.krt.profit.basetool.backend.travel.api.TravelLeg;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.OptionalInt;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
+
+/** What the channels show of a route the engine found. */
+class RouteDescriberTest {
+
+  private static final UUID MINE = new UUID(0, 1);
+  private static final UUID CITY = new UUID(0, 2);
+  private static final UUID ORE = new UUID(0, 9);
+  private static final UUID GATEWAY = new UUID(1, 2);
+  private static final UUID HIDDEN = new UUID(1, 3);
+  private static final Instant REPORTED = Instant.parse("2954-06-01T10:00:00Z");
+
+  private final TradeCatalogueLabels labels = mock(TradeCatalogueLabels.class);
+  private final RouteDescriber describer = new RouteDescriber(labels);
+
+  @BeforeEach
+  void setUp() {
+    when(labels.terminalLabels(Set.of(MINE, CITY)))
+        .thenReturn(
+            Map.of(
+                MINE, new TradeTerminalLabel("Mine desk", "Mine", "Aberdeen", "Stanton"),
+                CITY, new TradeTerminalLabel("City desk", null, null, "Pyro")));
+    when(labels.commodityNames(Set.of(ORE))).thenReturn(Map.of(ORE, "Ore"));
+    when(labels.visibleMapObjects(Set.of(GATEWAY, HIDDEN)))
+        .thenReturn(Map.of(GATEWAY, new TradeMapLabel("Gateway", "Tor")));
+  }
+
+  @Test
+  void aRouteIsShownInAuecWithItsNamesAndLots() {
+    TradeRoute route = describe(3_600.0);
+
+    assertThat(route.title()).isEqualTo("Mine → City desk");
+    assertThat(route.profit()).isEqualTo("9990.00");
+    assertThat(route.seconds()).isEqualTo(3_600.0 + 60);
+    assertThat(route.profitPerHour()).isEqualTo("9826.23");
+    assertThat(route.capital()).isEqualTo("10.00");
+    assertThat(route.revenue()).isEqualTo("10000.00");
+    assertThat(route.runsCovered()).isEqualTo(5);
+    assertThat(route.oldestPriceAt()).isEqualTo(REPORTED);
+    assertThat(route.missingForcedTerminalIds()).isEmpty();
+    assertThat(route.change()).isNull();
+    assertThat(route.ships())
+        .extracting(TradeRouteShare::profit)
+        .containsExactly(new BigDecimal("9990.00"));
+    TradeRouteStop first = route.stops().getFirst();
+    assertThat(first.bodyName()).isEqualTo("Aberdeen");
+    assertThat(first.violations()).containsExactly(StopViolation.EXCLUDED);
+    assertThat(route.stops().getLast().violations()).isEmpty();
+    assertThat(first.trades())
+        .containsExactly(
+            new TradeRouteTrade(
+                ORE,
+                "Ore",
+                TradeSide.PURCHASE,
+                100,
+                List.of(100),
+                new BigDecimal("0.10"),
+                500,
+                PriceAge.FRESH,
+                REPORTED,
+                true));
+    assertThat(route.lots())
+        .containsExactly(
+            new TradeRouteLot(
+                ORE, 0, 1, List.of(100), new BigDecimal("0.10"), new BigDecimal("100.00")));
+  }
+
+  @Test
+  void aLegNamesItsPointsAndSectionsAndLeavesOutWhatTheMemberMayNotSee() {
+    TradeRouteLeg leg = describe(100.0).legs().getFirst();
+
+    assertThat(leg.points())
+        .containsExactly(
+            TradeRouteLegPoint.GAP,
+            new TradeRouteLegPoint(GATEWAY, "Gateway", "Tor"),
+            TradeRouteLegPoint.GAP);
+    assertThat(leg.sections())
+        .containsExactly(
+            new TradeRouteLegSection(
+                TradeRouteLegSection.Kind.CROSSING, 0, new TradeRouteTunnel("Stanton", "Pyro")),
+            new TradeRouteLegSection(TradeRouteLegSection.Kind.JUMP, 500, null));
+    assertThat(leg.metres()).isEqualTo(500);
+    assertThat(leg.detour())
+        .isEqualTo(
+            new TradeRouteDetour(
+                List.of(
+                    new TradeRouteDetour.Closure(
+                        new TradeRouteTunnel("Pyro", "Stanton"), ClosureReason.AVOIDED_CONNECTION)),
+                90.0,
+                5));
+  }
+
+  @Test
+  void aRouteWithAnUnknownLegHasNoTime() {
+    ComputedRoute route =
+        new ComputedRoute(
+            plan(Double.NaN),
+            List.of(
+                new TravelLeg.Unknown(
+                    new PathPoint.UnlinkedTerminal(MINE),
+                    new PathPoint.UnlinkedTerminal(CITY),
+                    TravelGap.NO_TUNNEL)));
+
+    TradeRoute shown = describer.describe(List.of(route), request()).getFirst();
+
+    assertThat(shown.seconds()).isNull();
+    assertThat(shown.profitPerHour()).isNull();
+    assertThat(shown.legs().getFirst().gap()).isEqualTo(TravelGap.NO_TUNNEL);
+  }
+
+  @Test
+  void aForcedTerminalTheRouteDoesNotVisitIsNamed() {
+    UUID elsewhere = new UUID(0, 3);
+    ResolvedRequest request = request(Set.of(MINE, elsewhere));
+
+    assertThat(
+            describer.describe(List.of(route(1.0)), request).getFirst().missingForcedTerminalIds())
+        .containsExactly(elsewhere);
+  }
+
+  @Test
+  void whatAMemberGetsSurvivesTheStore() {
+    JsonMapper json = JsonMapper.builder().build();
+    TradeRouteResult result = new TradeRouteResult("v1", List.of(describe(3_600.0)), null, null);
+
+    assertThat(json.readValue(json.writeValueAsBytes(result), TradeRouteResult.class))
+        .isEqualTo(result);
+  }
+
+  private TradeRoute describe(double legSeconds) {
+    return describer.describe(List.of(route(legSeconds)), request()).getFirst();
+  }
+
+  private static ComputedRoute route(double legSeconds) {
+    TravelLeg leg =
+        new TravelLeg.Known(
+            List.of(
+                new PathPoint.MapObject(HIDDEN),
+                new PathPoint.MapObject(GATEWAY),
+                new PathPoint.UnlinkedTerminal(CITY)),
+            List.of(
+                new PathSection.Crossing(new JumpEdge(gate(1, "Stanton"), gate(2, "Pyro"))),
+                new PathSection.Jump(500)),
+            500.0,
+            legSeconds,
+            Set.of(),
+            new Detour(
+                List.of(
+                    new ClosedTunnel(
+                        new JumpConnection(gate(2, "Pyro"), gate(1, "Stanton")),
+                        ClosureReason.AVOIDED_CONNECTION)),
+                90.0,
+                5));
+    return new ComputedRoute(plan(legSeconds), List.of(leg));
+  }
+
+  private static RoutePlan plan(double legSeconds) {
+    return new RoutePlan(
+        List.of(
+            new PlannedStop(
+                MINE,
+                List.of(new TradeLine(offer(MINE, TradeSide.PURCHASE, 10), 100, List.of(100))),
+                List.of(),
+                60,
+                0),
+            new PlannedStop(
+                CITY,
+                List.of(new TradeLine(offer(CITY, TradeSide.SALE, 10_000), 100, List.of(100))),
+                List.of(),
+                0,
+                0)),
+        List.of(legSeconds),
+        List.of(new RouteLot(ORE, 0, 1, List.of(100), 10, 10_000)),
+        List.of(new ShipResult(1_000, 1_000_000, 999_000)),
+        OptionalInt.of(5),
+        REPORTED);
+  }
+
+  private static JumpGateway gate(long id, String system) {
+    return new JumpGateway(new UUID(4, id), system + " Gateway", new UUID(5, id), system);
+  }
+
+  private static ResolvedRequest request() {
+    return request(Set.of());
+  }
+
+  private static ResolvedRequest request(Set<UUID> forced) {
+    RouteSnapshot snapshot =
+        new RouteSnapshot(
+            Set.of(),
+            Map.of(MINE, terminal(MINE), CITY, terminal(CITY)),
+            Set.of(),
+            Map.of(),
+            RouteQueries.LOADING,
+            List.of());
+    RouteData data = mock(RouteData.class);
+    when(data.geometry()).thenReturn(mock(TravelGeometry.class));
+    return new ResolvedRequest(
+        new RouteRequestResolverTest.Draft().excluded(Set.of(MINE)).build(),
+        RouteQueries.with(RouteObjective.MAX_PROFIT),
+        forced,
+        data,
+        snapshot,
+        TravelConditions.WITHOUT_SHIP,
+        List.of(),
+        RouteAvoidances.DEFAULT);
+  }
+
+  private static RouteTerminal terminal(UUID id) {
+    return new RouteTerminal(
+        id, null, null, LocationKind.CITY, Set.of(LoadingMode.LOADING_DOCK), 32, false, null, null);
+  }
+
+  private static RouteOffer offer(UUID terminal, TradeSide side, long price) {
+    return new RouteOffer(terminal, ORE, side, price, 500, PriceAge.FRESH, true, REPORTED);
+  }
+}

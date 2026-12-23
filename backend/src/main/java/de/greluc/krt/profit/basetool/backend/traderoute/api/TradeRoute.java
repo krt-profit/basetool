@@ -1,0 +1,96 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.api;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import lombok.With;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
+
+/**
+ * One route as every channel shows it. Stops are named by their position, counted from zero in
+ * flying order; amounts are aUEC and durations seconds.
+ *
+ * @param title its stops as one line of text (REQ-TRADE-079)
+ * @param profit what all ships earn together
+ * @param seconds the duration, or {@code null} with a leg of unknown time
+ * @param profitPerHour the profit per hour, or {@code null} without a duration
+ * @param capital the cash all ships need at the start together
+ * @param revenue what all ships sell for
+ * @param runsCovered how often today's stock and known demand cover the route, or {@code null}
+ *     without data (REQ-TRADE-036)
+ * @param oldestPriceAt when the oldest price it uses was reported, or {@code null} without cargo
+ * @param estimated whether some value behind the duration is an estimate (REQ-TRADE-016)
+ * @param roundTrip whether the last stop is the return to the first one
+ * @param stops the stops, a round trip's return included
+ * @param legs the leg to each stop after the first
+ * @param lots which cargo is bought where and sold where
+ * @param ships what each ship does, in the order of the request
+ * @param marks what the member found sold out or unwanted
+ * @param missingForcedTerminalIds the forced terminals not on the route (REQ-TRADE-061)
+ * @param change how the route differs from the one it was edited from, or {@code null} without one
+ */
+public record TradeRoute(
+    @NotNull String title,
+    @NotNull BigDecimal profit,
+    @Nullable Double seconds,
+    @Nullable BigDecimal profitPerHour,
+    @NotNull BigDecimal capital,
+    @NotNull BigDecimal revenue,
+    @Nullable Integer runsCovered,
+    @Nullable Instant oldestPriceAt,
+    boolean estimated,
+    boolean roundTrip,
+    @With @NotNull @Unmodifiable List<TradeRouteStop> stops,
+    @NotNull @Unmodifiable List<TradeRouteLeg> legs,
+    @NotNull @Unmodifiable List<TradeRouteLot> lots,
+    @NotNull @Unmodifiable List<TradeRouteShare> ships,
+    @With @NotNull @Unmodifiable List<RouteMark> marks,
+    @NotNull @Unmodifiable Set<UUID> missingForcedTerminalIds,
+    @With @Nullable TradeRouteChange change) {
+
+  /** Copies the collections. */
+  public TradeRoute {
+    stops = List.copyOf(stops);
+    legs = List.copyOf(legs);
+    lots = List.copyOf(lots);
+    ships = List.copyOf(ships);
+    marks = List.copyOf(marks);
+    missingForcedTerminalIds = Set.copyOf(missingForcedTerminalIds);
+  }
+
+  /**
+   * Returns the stops without a round trip's return.
+   *
+   * @return the terminals in flying order, each once
+   */
+  @JsonIgnore
+  @NotNull
+  @Unmodifiable
+  public List<TradeRouteStop> ownStops() {
+    return roundTrip ? stops.subList(0, stops.size() - 1) : stops;
+  }
+}

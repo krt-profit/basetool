@@ -33,7 +33,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveRefusal;
-import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDriveQuery;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrives;
@@ -92,7 +91,7 @@ class RouteShipResolver {
     List<FlyingShip> ships = new ArrayList<>();
     for (int index = 0; index < entries.size(); index++) {
       RouteShipEntry entry = entries.get(index);
-      QuantumDrive drive = valuesOf(drives.get(index), entry, pointerTo(index));
+      ShipDrive.Known drive = knownDrive(drives.get(index), entry, pointerTo(index));
       ships.addAll(Collections.nCopies(entry.ships(), ship(entry, types.get(index), drive)));
     }
     return List.copyOf(ships);
@@ -112,10 +111,10 @@ class RouteShipResolver {
   }
 
   @Nullable
-  private static QuantumDrive valuesOf(
+  private static ShipDrive.Known knownDrive(
       @NotNull ShipDrive drive, @NotNull RouteShipEntry entry, @NotNull String pointer) {
     return switch (drive) {
-      case ShipDrive.Known known -> known.values();
+      case ShipDrive.Known known -> known;
       case ShipDrive.Unknown() -> null;
       case ShipDrive.Refused(DriveRefusal refusal) ->
           throw switch (refusal) {
@@ -154,7 +153,7 @@ class RouteShipResolver {
 
   @NotNull
   private static FlyingShip ship(
-      @NotNull RouteShipEntry entry, @NotNull ShipType type, @Nullable QuantumDrive drive) {
+      @NotNull RouteShipEntry entry, @NotNull ShipType type, ShipDrive.@Nullable Known drive) {
     int capacity = capacityOf(type);
     if (capacity == 0) {
       throw new BadRequestException("error.traderoute.ship.noCargo");
@@ -165,14 +164,12 @@ class RouteShipResolver {
     RouteShip ship =
         new RouteShip(
             type.getId(),
-            entry.hangarShipId(),
-            capacity,
-            entry.reservedScu(),
+            capacity - entry.reservedScu(),
             entry.startingCapital(),
-            entry.quantumDriveId(),
             drive != null,
             type.getContainerSizes() == null ? List.of() : type.getContainerSizes());
-    return new FlyingShip(ship, drive, LandingPadSize.parse(type.getPadType()));
+    return new FlyingShip(
+        ship, entry.hangarShipId(), drive, LandingPadSize.parse(type.getPadType()));
   }
 
   @NotNull

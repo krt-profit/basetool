@@ -26,6 +26,7 @@ import java.math.BigDecimal;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -85,6 +86,7 @@ class CanonicalDigestTest {
         encoding("text in UTF-8", "ä", "07 00000002 c3a4"),
         encoding("identifier", new UUID(1, 2), "08 0000000000000001 0000000000000002"),
         encoding("instant", Instant.ofEpochSecond(1, 5), "09 0000000000000001 00000005"),
+        encoding("duration", Duration.ofSeconds(1, 5), "0f 0000000000000001 00000005"),
         encoding("constant", DayOfWeek.MONDAY, "0a 00000006 4d4f4e444159"),
         encoding("list", List.of(1, "a"), "0b 00000002 03 00000001 07 00000001 61"),
         encoding("record", new Pair(1, null), "0c 00000002 03 00000001 00"));

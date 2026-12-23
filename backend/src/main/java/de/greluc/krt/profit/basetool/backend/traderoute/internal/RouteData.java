@@ -20,9 +20,12 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceRules;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import java.time.Instant;
+import java.util.Comparator;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -39,6 +42,21 @@ public record RouteData(
     @NotNull TravelGeometry geometry,
     @NotNull PriceRules priceRules,
     @NotNull String version) {
+
+  /**
+   * Tells until when every one of some offers keeps its age band, so that what was computed on them
+   * stays right (REQ-TRADE-040).
+   *
+   * @param offers the offers
+   * @return the last instant, {@link Instant#MAX} without an offer
+   */
+  @NotNull
+  public Instant currentUntil(@NotNull Stream<RouteOffer> offers) {
+    return offers
+        .map(offer -> priceRules.until(offer.reportedAt(), offer.age()))
+        .min(Comparator.naturalOrder())
+        .orElse(Instant.MAX);
+  }
 
   /**
    * Judges the prices by their age and leaves out what no route may use.
