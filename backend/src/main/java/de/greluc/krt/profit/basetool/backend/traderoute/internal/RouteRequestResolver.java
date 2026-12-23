@@ -25,7 +25,11 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCod
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshotSource;
+import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
+import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
+import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometrySource;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
@@ -37,7 +41,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * Turns a member's route request into the engine's query and refuses one the current data cannot
- * answer (REQ-TRADE-020 to REQ-TRADE-026).
+ * answer (REQ-TRADE-020 to REQ-TRADE-026, REQ-TRADE-029).
  */
 @Service
 @RequiredArgsConstructor
@@ -49,6 +53,8 @@ public class RouteRequestResolver {
   private final RouteSnapshotSource snapshots;
   private final RouteShipResolver ships;
   private final RouteReferenceResolver references;
+  private final RouteReachability reachability;
+  private final TravelGeometrySource travel;
   private final TradeRouteProperties properties;
 
   /**
@@ -56,19 +62,21 @@ public class RouteRequestResolver {
    *
    * @param request the request
    * @param memberId the member who asks
-   * @return the engine's query
-   * @throws TradeRouteProblemException when an id names nothing the member may use, or the request
-   *     asks for more stops than a search plans
+   * @return the engine's query and the conditions of its legs
+   * @throws TradeRouteProblemException when an id names nothing the member may use, the request
+   *     asks for more stops than a search plans, or its terminals cannot all reach each other
    * @throws BadRequestException when a ship, the terminals or the objective do not go together
    */
   @NotNull
-  public RouteQuery resolve(@NotNull RouteRequest request, @NotNull UUID memberId) {
+  public ResolvedRequest resolve(@NotNull RouteRequest request, @NotNull UUID memberId) {
     final int maxStops = maxStopsOf(request);
-    List<RouteShip> flying = ships.resolve(request.ships(), memberId);
-    RouteRequest known = references.resolve(request, snapshots.current());
-    RouteQuery query =
+    List<FlyingShip> flying = ships.resolve(request.ships(), memberId);
+    RouteSnapshot snapshot = snapshots.current();
+    TravelGeometry geometry = travel.current();
+    RouteRequest known = references.resolve(request, snapshot);
+    RouteQuery asked =
         new RouteQuery(
-            flying,
+            flying.stream().map(FlyingShip::ship).toList(),
             maxStops,
             known.roundTrip(),
             known.startTerminalId(),
@@ -81,10 +89,14 @@ public class RouteRequestResolver {
             known.excludedTerminalIds(),
             known.commodities(),
             known.offers());
+    TravelConditions conditions =
+        FlyingShip.conditionsOf(
+            flying, RouteReachability.avoidancesOf(known.avoided(), geometry.systemGraph()));
+    RouteQuery query = reachability.restrict(asked, conditions, snapshot, geometry);
     requireAllowedEnds(query);
     requireRoomForNamedTerminals(query);
     requireDrivesForTimes(query);
-    return query;
+    return new ResolvedRequest(query, conditions);
   }
 
   private int maxStopsOf(@NotNull RouteRequest request) {

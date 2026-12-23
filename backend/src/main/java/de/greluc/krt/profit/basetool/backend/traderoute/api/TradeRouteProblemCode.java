@@ -32,7 +32,10 @@ public enum TradeRouteProblemCode implements ProblemCode {
   TRADE_ROUTE_UNKNOWN_REFERENCE(HttpStatus.BAD_REQUEST),
 
   /** The request asks for more stops than a search plans (REQ-TRADE-033). */
-  TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT(HttpStatus.BAD_REQUEST);
+  TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT(HttpStatus.BAD_REQUEST),
+
+  /** The start, the end and the forced terminals cannot all reach each other (REQ-TRADE-029). */
+  TRADE_ROUTE_SYSTEM_UNREACHABLE(HttpStatus.BAD_REQUEST);
 
   /** The status the code is answered with. */
   private final HttpStatus status;

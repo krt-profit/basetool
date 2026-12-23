@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -36,6 +37,16 @@ public interface TradeCatalogueReader {
   @NotNull
   @Unmodifiable
   Set<UUID> liveStarSystemIds();
+
+  /**
+   * Reads what star systems are called.
+   *
+   * @param ids the ids to look up
+   * @return the names by id; an id that names no system is left out
+   */
+  @NotNull
+  @Unmodifiable
+  Map<UUID, String> starSystemNames(@NotNull Set<UUID> ids);
 
   /**
    * Reads every commodity terminal of the live game that no admin hid.

@@ -29,6 +29,7 @@ import static org.mockito.Mockito.when;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteAvoidances;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
@@ -43,6 +44,10 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQue
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
+import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
+import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.StarmapGeometry;
+import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.TravelFactsBuilder;
+import de.greluc.krt.profit.basetool.backend.travel.internal.time.TravelTimes;
 import java.time.Duration;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -94,9 +99,9 @@ class RouteRequestResolverTest {
   @Test
   @DisplayName("a request of only a ship list becomes a fresh form's query")
   void aFreshFormBecomesAQuery() {
-    RouteQuery query = resolver(10).resolve(new Draft().build(), MEMBER);
+    RouteQuery query = resolver(10).resolve(new Draft().build(), MEMBER).query();
 
-    assertThat(query.ships()).containsExactly(ship(true));
+    assertThat(query.ships()).containsExactly(ship(true).ship());
     assertThat(query.maxStops()).isEqualTo(3);
     assertThat(query.objective()).isEqualTo(RouteObjective.PROFIT_PER_HOUR);
     assertThat(query.timeLimit()).isNull();
@@ -106,7 +111,7 @@ class RouteRequestResolverTest {
   @Test
   @DisplayName("a search limit below a fresh form's stops caps them")
   void aLowSearchLimitCapsTheDefaultStops() {
-    assertThat(resolver(2).resolve(new Draft().build(), MEMBER).maxStops()).isEqualTo(2);
+    assertThat(resolver(2).resolve(new Draft().build(), MEMBER).query().maxStops()).isEqualTo(2);
   }
 
   @Test
@@ -114,7 +119,7 @@ class RouteRequestResolverTest {
   void stopsAboveTheSearchLimitAreRefused() {
     Draft draft = new Draft();
     draft.maxStops = 5;
-    assertThat(resolver(5).resolve(draft.build(), MEMBER).maxStops()).isEqualTo(5);
+    assertThat(resolver(5).resolve(draft.build(), MEMBER).query().maxStops()).isEqualTo(5);
 
     assertThatThrownBy(() -> resolver(4).resolve(draft.build(), MEMBER))
         .satisfies(thrown -> hasCode(thrown, "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT"));
@@ -159,7 +164,7 @@ class RouteRequestResolverTest {
                 new RouteCommodityFilters(
                     Set.of(), Set.of(), Set.of(WITHDRAWN, COMMODITY), true, false));
 
-    RouteQuery query = resolver(10).resolve(draft.build(), MEMBER);
+    RouteQuery query = resolver(10).resolve(draft.build(), MEMBER).query();
 
     assertThat(query.forcedTerminalIds()).isEmpty();
     assertThat(query.excludedTerminalIds()).containsExactly(TERMINALS.getFirst());
@@ -228,7 +233,8 @@ class RouteRequestResolverTest {
                     .commodities(commodities)
                     .excluded(Set.of(TERMINALS.getLast()))
                     .build(),
-                MEMBER);
+                MEMBER)
+            .query();
 
     assertThat(query.places().starSystemIds()).containsExactly(SYSTEM);
     assertThat(query.commodities()).isEqualTo(commodities);
@@ -243,7 +249,7 @@ class RouteRequestResolverTest {
             .start(TERMINALS.get(0))
             .end(TERMINALS.get(1))
             .forced(Set.of(TERMINALS.get(0), TERMINALS.get(2)));
-    assertThat(resolver(10).resolve(fits.build(), MEMBER).namedTerminalIds()).hasSize(3);
+    assertThat(resolver(10).resolve(fits.build(), MEMBER).query().namedTerminalIds()).hasSize(3);
 
     Draft tooMany = fits.forced(Set.of(TERMINALS.get(2), TERMINALS.get(3)));
     refuses(tooMany, "error.traderoute.terminals.moreThanStops");
@@ -254,7 +260,7 @@ class RouteRequestResolverTest {
   void anExclusionDropsAForcedTerminal() {
     Set<UUID> both = Set.of(TERMINALS.getFirst());
     RouteQuery query =
-        resolver(10).resolve(new Draft().forced(both).excluded(both).build(), MEMBER);
+        resolver(10).resolve(new Draft().forced(both).excluded(both).build(), MEMBER).query();
 
     assertThat(query.forcedTerminalIds()).isEmpty();
     assertThat(query.excludedTerminalIds()).isEqualTo(both);
@@ -281,7 +287,7 @@ class RouteRequestResolverTest {
     refuses(new Draft().objective(RouteObjective.FASTEST, null, 1L), messageKey);
     refuses(new Draft().objective(RouteObjective.MAX_PROFIT, 90, null), messageKey);
     Draft profit = new Draft().objective(RouteObjective.MAX_PROFIT, null, null);
-    assertThat(resolver(10).resolve(profit.build(), MEMBER).ships()).hasSize(2);
+    assertThat(resolver(10).resolve(profit.build(), MEMBER).query().ships()).hasSize(2);
   }
 
   @Test
@@ -290,9 +296,10 @@ class RouteRequestResolverTest {
     Draft limited = new Draft().objective(RouteObjective.MAX_PROFIT, 90, null);
     Draft fastest = new Draft().objective(RouteObjective.FASTEST, null, 250_000L);
 
-    assertThat(resolver(10).resolve(limited.build(), MEMBER).timeLimit())
+    assertThat(resolver(10).resolve(limited.build(), MEMBER).query().timeLimit())
         .isEqualTo(Duration.ofMinutes(90));
-    assertThat(resolver(10).resolve(fastest.build(), MEMBER).minimumProfit()).isEqualTo(250_000L);
+    assertThat(resolver(10).resolve(fastest.build(), MEMBER).query().minimumProfit())
+        .isEqualTo(250_000L);
   }
 
   private void refuses(Draft draft, String messageKey) {
@@ -306,6 +313,8 @@ class RouteRequestResolverTest {
         () -> SNAPSHOT,
         ships,
         new RouteReferenceResolver(catalogue),
+        new RouteReachability(catalogue),
+        () -> StarmapGeometry.of(new TravelFactsBuilder().build(), new TravelTimes(10, 300)),
         TradeRouteSettings.withSearchLimit(searchLimit));
   }
 
@@ -327,8 +336,11 @@ class RouteRequestResolverTest {
                     .isEqualTo(new UnknownRouteReference(pointer, id)));
   }
 
-  private static RouteShip ship(boolean driveKnown) {
-    return new RouteShip(CATEGORY, null, 100, 0, null, null, driveKnown);
+  private static FlyingShip ship(boolean driveKnown) {
+    return new FlyingShip(
+        new RouteShip(CATEGORY, null, 100, 0, null, null, driveKnown),
+        driveKnown ? TestDrives.TS_2 : null,
+        null);
   }
 
   /** A request in the making; what a test does not set is a fresh form's. */
@@ -405,7 +417,8 @@ class RouteRequestResolverTest {
           forced,
           excluded,
           commodities,
-          RouteOfferFilters.DEFAULT);
+          RouteOfferFilters.DEFAULT,
+          RouteAvoidances.DEFAULT);
     }
 
     @Override

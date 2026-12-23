@@ -30,6 +30,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -62,8 +63,8 @@ public record RouteQuery(
     @Nullable Duration timeLimit,
     @Nullable Long minimumProfit,
     @NotNull RoutePlaceFilters places,
-    @NotNull @Unmodifiable Set<UUID> forcedTerminalIds,
-    @NotNull @Unmodifiable Set<UUID> excludedTerminalIds,
+    @With @NotNull @Unmodifiable Set<UUID> forcedTerminalIds,
+    @With @NotNull @Unmodifiable Set<UUID> excludedTerminalIds,
     @NotNull RouteCommodityFilters commodities,
     @NotNull RouteOfferFilters offers) {
 
