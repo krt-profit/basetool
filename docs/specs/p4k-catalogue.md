@@ -3142,7 +3142,8 @@ registration drops or changes the proposal, and it never deletes a confirmed pla
 
 `GET /api/v1/catalog/admin/starmap/storage-proposals` pages the list;
 `POST /api/v1/catalog/admin/starmap/storage-proposals/{id}/dismissal` dismisses one (`204`, `404`
-for an unknown object, `409` when the object carries no open proposal);
+for an unknown object, `409` when the object carries no open proposal or its id stands for another
+object of the game than the one the admin saw, REQ-P4K-117);
 `GET /api/v1/catalog/admin/starmap/waiting-places` pages the waiting cities and stations. All are
 admin-only. A changed link reloads the proposals and the waiting places in place. A
 dismissal and a created place announce the admin room's `starmap` section, so a peer admin's page
@@ -3347,7 +3348,8 @@ overwritten by an import, and each manual change is an audit event (REQ-P4K-046)
 nor moves it while its object is alive, and links such a row to no object but the place's: a run that
 would relink or unlink it, or that finds no successor for a vanished object (REQ-P4K-116), leaves the
 link and opens a review case. An admin's
-`CLEAR` is refused with `409`, and `SET` moves the storage place along (REQ-P4K-117).
+`CLEAR` is refused with `409`, and `SET` moves the storage place along (REQ-P4K-117). A `SET` names
+the object by id and P4K GUID (REQ-P4K-117).
 
 **Acceptance**
 
@@ -3461,7 +3463,8 @@ object.
 
 `POST /api/v1/locations` creates a storage place only on a starmap object (`starmapObjectId`, `400`
 without one or on an object that is neither visible nor carries an open proposal) that carries none
-yet (`409`), audited `CATALOGUE_STORAGE_PLACE_CREATED`. The object is set on create only; the shared
+yet (`409`), audited `CATALOGUE_STORAGE_PLACE_CREATED`. The request names the object by id and P4K
+GUID (REQ-P4K-117). The object is set on create only; the shared
 id lets one object carry at most one place. A fresh installation has no storage places before its
 first P4K import; demo and E2E data create their own starmap objects.
 
@@ -3569,6 +3572,14 @@ how an admin settles the `STARMAP_LINK_PROTECTED` case of a place without a clea
 (REQ-P4K-116). The case offers the possible objects that carry no place as `MOVE_STORAGE_PLACE` and
 names the place and its present object.
 
+**An admin's write names the object of the game it means.** After a move an object's id stands for
+another object of the game, so a page read before the move would name the wrong one. Creating a storage
+place (REQ-P4K-036), dismissing a proposal (REQ-P4K-086), setting a link (REQ-P4K-035) and moving a
+place therefore send, beside each object's id, the P4K GUID the admin saw: `starmapObjectGuid`, and
+`expectedStoragePlaceGuid` for the object the moved place stands for. The backend locks the objects,
+so a running move finishes first, and then compares: an id without its GUID is `400`, an id that stands
+for another object by now is `409` and changes nothing. The page then says so and reloads its list.
+
 What an admin set on an object, its visibility override and its hiding (REQ-P4K-038), follows the
 GUID too. The station's link counts as set by hand afterwards. The place then references the city and
 the space station that link to B; one that stays with A is without a storage place from then on
@@ -3579,11 +3590,14 @@ the space station that link to B; one that stays with A is without a storage pla
 - [x] After the move the place's stock stands at B, A has no place, and a UEX terminal or shop linked
   to A still is.
 - [x] A move onto an object that carries a place is refused.
+- [x] A creation, a dismissal, a link and a move with a GUID the object no longer has are refused with
+  `409`, also when the move that changed it is still running; without the GUID they are `400`.
 
-**Enforced by:** `StoragePlaceRelinkTest`, `P4kLocationReviewActionsTest`,
+**Enforced by:** `StoragePlaceRelinkTest`, `StarmapObjectLocksTest`, `StarmapObjectWriteContractTest`,
+`StarmapStorageProposalDismissalTest`, `LocationStarmapNodeTest`, `P4kLocationReviewActionsTest`,
 `StarmapObjectMoverColumnsTest`, `AdminStarmapControllerMvcTest`,
 `frontend/scripts/catalogue-admin.test.mjs` · **Code:** `StoragePlaceRelinker`,
-`StarmapObjectMover`, `UexStoragePlaceRows`, `P4kStarmapReviewActions`,
+`StarmapObjectLocks`, `StarmapObjectMover`, `UexStoragePlaceRows`, `P4kStarmapReviewActions`,
 `static/js/catalogue/starmap.js` · **ADR:** [ADR-0480](../adr/0480-a-storage-place-and-its-starmap-object-share-one-id.md) · **Issues:** #4361
 
 ### REQ-P4K-118 — an admin sets the surface type of a celestial body

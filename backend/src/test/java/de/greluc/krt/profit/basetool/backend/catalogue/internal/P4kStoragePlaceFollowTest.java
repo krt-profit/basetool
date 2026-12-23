@@ -315,12 +315,12 @@ class P4kStoragePlaceFollowTest {
     station.setIsAvailableLive(true);
     stationRepository.saveAndFlush(station);
     runs.apply(partialTree(lorville(NEXT)), false);
-    UUID successor = objectRepository.findByP4kUuid(NEXT).orElseThrow().getId();
+    StarmapObject successor = objectRepository.findByP4kUuid(NEXT).orElseThrow();
     adminService.changeLink(
         StarmapPlaceKind.SPACE_STATION,
         station.getId(),
         StarmapLinkAction.SET,
-        successor,
+        P4kStarmapFixtures.seen(successor),
         null,
         false);
 
@@ -378,7 +378,12 @@ class P4kStoragePlaceFollowTest {
   void aCityAnAdminLinked_keepsItsPlacesObject() {
     UUID placeId = placeOnCity();
     adminService.changeLink(
-        StarmapPlaceKind.CITY, city.getId(), StarmapLinkAction.SET, placeId, placeId, false);
+        StarmapPlaceKind.CITY,
+        city.getId(),
+        StarmapLinkAction.SET,
+        new SeenStarmapObject(placeId, OLD),
+        placeId,
+        false);
 
     runs.apply(tree(lorville(NEXT)), false);
 

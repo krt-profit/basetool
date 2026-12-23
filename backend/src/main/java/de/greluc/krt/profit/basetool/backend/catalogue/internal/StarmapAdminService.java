@@ -69,6 +69,7 @@ public class StarmapAdminService {
   private static final String RELINK_LOCK_LABEL = "storage place relink";
 
   private final StarmapObjectRepository objectRepository;
+  private final StarmapObjectLocks objectLocks;
   private final StarmapPlaceRows placeRows;
   private final StarmapVisibility visibility;
   private final LocationRepository locationRepository;
@@ -184,7 +185,7 @@ public class StarmapAdminService {
    * @param kind the table
    * @param id the row
    * @param action what the admin does
-   * @param starmapObjectId the object for {@link StarmapLinkAction#SET}, else ignored
+   * @param picked the object for {@link StarmapLinkAction#SET} as the admin saw it, else ignored
    * @param expectedStarmapObjectId the link the admin saw
    * @param expectedManual the manual flag the admin saw
    * @return the row after the change
@@ -192,7 +193,7 @@ public class StarmapAdminService {
    *     object does not exist
    * @throws BadRequestException when {@code SET} names no object
    * @throws BusinessConflictException when {@code CLEAR}, or {@code SET} to another object, meets a
-   *     row with a storage place
+   *     row with a storage place, or the picked id stands for another object of the game
    * @throws ObjectOptimisticLockingFailureException when the row's link changed meanwhile
    */
   @Transactional
@@ -202,7 +203,7 @@ public class StarmapAdminService {
       @NotNull StarmapPlaceKind kind,
       @NotNull UUID id,
       @NotNull StarmapLinkAction action,
-      @Nullable UUID starmapObjectId,
+      @Nullable SeenStarmapObject picked,
       @Nullable UUID expectedStarmapObjectId,
       boolean expectedManual) {
     StarmapPlaceRow row = requireRow(kind, id);
@@ -214,10 +215,10 @@ public class StarmapAdminService {
     StarmapObject target =
         switch (action) {
           case SET -> {
-            if (starmapObjectId == null) {
-              throw new BadRequestException("A link names the starmap object.");
+            if (picked == null) {
+              throw new BadRequestException("A link names the starmap object and its P4K GUID.");
             }
-            yield requireObject(starmapObjectId);
+            yield objectLocks.lock(picked);
           }
           case CLEAR -> null;
           case RELEASE ->

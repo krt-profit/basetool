@@ -28,11 +28,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -50,7 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class StoragePlaceRelinker {
 
-  private final StarmapObjectRepository objectRepository;
+  private final StarmapObjectLocks objectLocks;
   private final LocationRepository locationRepository;
   private final StarmapPlaceRows placeRows;
   private final UexStoragePlaceRows uexStoragePlaceRows;
@@ -63,16 +59,16 @@ public class StoragePlaceRelinker {
    *
    * @param kind the station's table
    * @param rowId the station
-   * @param targetId the object the place moves to
-   * @param storagePlaceId the station's storage place
+   * @param target the object the place moves to
+   * @param storagePlace the station's storage place, with the GUID of the object it stands for
    * @param expectedObjectId the station's link, or {@code null}
    * @param expectedManual whether an admin set that link
    */
   public record Relink(
       @NotNull StarmapPlaceKind kind,
       @NotNull UUID rowId,
-      @NotNull UUID targetId,
-      @NotNull UUID storagePlaceId,
+      @NotNull SeenStarmapObject target,
+      @NotNull SeenStarmapObject storagePlace,
       @Nullable UUID expectedObjectId,
       boolean expectedManual) {}
 
@@ -83,8 +79,9 @@ public class StoragePlaceRelinker {
    * @return the station's row after the move
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the station or the
    *     target does not exist
-   * @throws BusinessConflictException when the station's place changed meanwhile, or the target
-   *     left the game or carries a storage place
+   * @throws BusinessConflictException when the station's place changed meanwhile, one of the two
+   *     ids stands for another object of the game, or the target left the game or carries a storage
+   *     place
    * @throws ObjectOptimisticLockingFailureException when the station's link changed meanwhile
    */
   @Transactional
@@ -93,19 +90,15 @@ public class StoragePlaceRelinker {
   public StarmapPlaceLinkDto relink(@NotNull Relink move) {
     Entities.require(placeRows.row(move.kind(), move.rowId()), "UEX location not found");
     StationStoragePlaceRow place = uexStoragePlaceRows.storagePlacesByStation().get(move.rowId());
-    if (place == null || !place.getLocationId().equals(move.storagePlaceId())) {
+    if (place == null || !place.getLocationId().equals(move.storagePlace().id())) {
       throw new BusinessConflictException("The storage place of the location changed meanwhile.");
     }
-    UUID placeId = place.getLocationId();
-    Map<UUID, StarmapObject> objects =
-        objectRepository.lockByIdIn(List.of(placeId, move.targetId())).stream()
-            .collect(Collectors.toMap(StarmapObject::getId, Function.identity()));
-    StarmapObject object =
-        Entities.require(Optional.ofNullable(objects.get(placeId)), "Starmap object not found");
-    StarmapObject target =
-        Entities.require(
-            Optional.ofNullable(objects.get(move.targetId())), "Starmap object not found");
-    if (locationRepository.existsById(move.targetId())) {
+    final UUID placeId = place.getLocationId();
+    final UUID targetId = move.target().id();
+    List<StarmapObject> objects = objectLocks.lock(List.of(move.storagePlace(), move.target()));
+    final StarmapObject object = objects.getFirst();
+    final StarmapObject target = objects.getLast();
+    if (locationRepository.existsById(targetId)) {
       throw new BusinessConflictException("The starmap object already carries a storage place.");
     }
     if (target.isP4kRetired()) {
@@ -116,13 +109,13 @@ public class StoragePlaceRelinker {
     if (!placeRows.manualLink(
         move.kind(),
         move.rowId(),
-        move.targetId(),
+        targetId,
         true,
         move.expectedObjectId(),
         move.expectedManual())) {
       throw new ObjectOptimisticLockingFailureException(move.kind().getTable(), move.rowId());
     }
-    mover.swap(placeId, move.targetId());
+    mover.swap(placeId, targetId);
     uexStoragePlaceRows.placeMoved(
         Entities.require(locationRepository.findById(placeId), "Location not found"), move.kind());
     auditRecorder.record(

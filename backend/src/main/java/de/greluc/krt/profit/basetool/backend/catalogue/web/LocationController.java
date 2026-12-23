@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.web;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationMapper;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.StoragePlaceCreateRequest;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.LocationService;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
@@ -170,17 +171,30 @@ public class LocationController {
   }
 
   /**
-   * Creates a new location on the starmap object the payload names; a client-supplied {@code id} or
-   * {@code version} is ignored.
+   * Creates a storage place on the starmap object the request names (REQ-P4K-036).
    *
-   * @param location create payload
+   * @param request the place and the object the admin saw
    * @return the persisted DTO
    */
+  @Operation(summary = "Create a storage place on a starmap object.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "The storage place."),
+    @ApiResponse(
+        responseCode = "400",
+        description = "The object is neither visible nor carries an open proposal."),
+    @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT."),
+    @ApiResponse(responseCode = "404", description = "No object with the given id."),
+    @ApiResponse(
+        responseCode = "409",
+        description =
+            "The name is taken, the object carries a storage place, or its id stands for another"
+                + " object of the game since it was read.")
+  })
   @PostMapping
   @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
-  public LocationDto createLocation(@RequestBody @Valid @NotNull LocationDto location) {
-    return locationMapper.toDto(
-        locationService.createLocation(locationMapper.toNewEntity(location)));
+  public LocationDto createLocation(
+      @RequestBody @Valid @NotNull StoragePlaceCreateRequest request) {
+    return locationMapper.toDto(locationService.createLocation(request));
   }
 
   /**

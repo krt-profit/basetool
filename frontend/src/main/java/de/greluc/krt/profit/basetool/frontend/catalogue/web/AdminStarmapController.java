@@ -27,10 +27,12 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.LocationDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapLinkRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapObjectAdminDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapPlaceLinkDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapProposalDismissalRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapStoragePlaceRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapStorageProposalDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapUexPlaceDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapVisibilityRequest;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.StoragePlaceCreateRequest;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CacheDomain;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CatalogueCacheEviction;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
@@ -127,10 +129,11 @@ public class AdminStarmapController {
 
   /**
    * Creates a storage place on a visible object (REQ-P4K-036); a hidden or unknown object is
-   * relayed as the backend's {@code 400}, an object that already has a place as its {@code 409}.
+   * relayed as the backend's {@code 400}, an object that already has a place or whose id stands for
+   * another one by now as its {@code 409}.
    *
    * @param id the object
-   * @param request the dialog's name, description and flags
+   * @param request the dialog's name, description and flags, and the object's GUID
    * @return the created location, or the backend's refusal
    */
   @PostMapping("/objects/{id}/storage-place")
@@ -138,23 +141,19 @@ public class AdminStarmapController {
   public ResponseEntity<Object> createStoragePlace(
       @PathVariable("id") @NotNull UUID id,
       @RequestBody @Valid @NotNull StarmapStoragePlaceRequest request) {
-    LocationDto location =
-        new LocationDto(
-            null,
-            StringNormalization.trimToNull(request.name()),
+    StoragePlaceCreateRequest place =
+        new StoragePlaceCreateRequest(
+            request.name().trim(),
             StringNormalization.trimToNull(request.description()),
             request.hidden(),
             request.homeLocation(),
-            null,
             id,
-            null,
-            null,
-            null);
+            request.starmapObjectGuid());
     return relay(
         log,
         "starmap storage place create",
         () -> {
-          LocationDto created = starmapClient.createStoragePlace(location);
+          LocationDto created = starmapClient.createStoragePlace(place);
           cacheEviction.evict(CacheDomain.LOCATION);
           return ResponseEntity.ok(created);
         });
@@ -224,16 +223,19 @@ public class AdminStarmapController {
    * meanwhile is relayed as the backend's {@code 409}.
    *
    * @param id the starmap object the proposal is on
+   * @param request the object's GUID the admin saw
    * @return {@code 204}, or the backend's refusal
    */
   @PostMapping("/storage-proposals/{id}/dismissal")
   @NotNull
-  public ResponseEntity<Object> dismissStorageProposal(@PathVariable("id") @NotNull UUID id) {
+  public ResponseEntity<Object> dismissStorageProposal(
+      @PathVariable("id") @NotNull UUID id,
+      @RequestBody @Valid @NotNull StarmapProposalDismissalRequest request) {
     return relay(
         log,
         "starmap storage proposal dismissal",
         () -> {
-          starmapClient.dismissStorageProposal(id);
+          starmapClient.dismissStorageProposal(id, request);
           return ResponseEntity.noContent().build();
         });
   }

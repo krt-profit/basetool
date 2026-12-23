@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import static de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kStarmapFixtures.seen;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.City;
@@ -103,7 +104,7 @@ class UnconfirmedUexPlacesTest {
     assertThat(linked.waiting()).isEqualTo(before.waiting() - 1);
     assertThat(linked.proposed()).isEqualTo(before.proposed() + 1);
 
-    proposals.dismiss(object.getId());
+    proposals.dismiss(seen(object));
 
     UnconfirmedUexPlaces.Unconfirmed dismissed = places.current();
     assertThat(dismissed.waiting()).isEqualTo(before.waiting() - 1);
@@ -121,7 +122,7 @@ class UnconfirmedUexPlacesTest {
 
     assertThat(places.current().oldestSince()).contains(LONG_AGO);
 
-    proposals.dismiss(object.getId());
+    proposals.dismiss(seen(object));
 
     assertThat(places.current().oldestSince()).contains(LONG_AGO.plus(Duration.ofDays(1)));
   }

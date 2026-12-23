@@ -301,14 +301,19 @@ class StoragePlaceRelinkTest {
                 StarmapPlaceKind.CITY,
                 city.getId(),
                 StarmapLinkAction.SET,
-                targetId,
+                new SeenStarmapObject(targetId, guidB),
                 placeId,
                 false))
         .isInstanceOf(BusinessConflictException.class);
     assertUnmoved();
 
     adminService.changeLink(
-        StarmapPlaceKind.CITY, city.getId(), StarmapLinkAction.SET, placeId, placeId, false);
+        StarmapPlaceKind.CITY,
+        city.getId(),
+        StarmapLinkAction.SET,
+        new SeenStarmapObject(placeId, guidA),
+        placeId,
+        false);
     assertThat(placeRows.row(StarmapPlaceKind.CITY, city.getId()).orElseThrow().manual()).isTrue();
   }
 
@@ -343,6 +348,32 @@ class StoragePlaceRelinkTest {
     assertThatThrownBy(() -> relink(UUID.randomUUID()))
         .isInstanceOf(BusinessConflictException.class);
     assertUnmoved();
+  }
+
+  @Test
+  void aTargetOrAPlace_whoseIdStandsForAnotherObjectByNow_isAConflict() {
+    SeenStarmapObject target = new SeenStarmapObject(targetId, guidB);
+    SeenStarmapObject place = new SeenStarmapObject(placeId, guidA);
+
+    assertThatThrownBy(() -> relink(new SeenStarmapObject(targetId, UUID.randomUUID()), place))
+        .isInstanceOf(BusinessConflictException.class);
+    assertThatThrownBy(() -> relink(target, new SeenStarmapObject(placeId, UUID.randomUUID())))
+        .isInstanceOf(BusinessConflictException.class);
+
+    assertUnmoved();
+  }
+
+  @Test
+  void aLinkToAnIdThatStandsForAnotherObjectByNow_isAConflict() {
+    SpaceStation gate = station("Krt Gate", targetId);
+    relink();
+
+    assertThatThrownBy(() -> setStation(gate, placeId))
+        .isInstanceOf(BusinessConflictException.class);
+
+    assertThat(linkOf(StarmapPlaceKind.SPACE_STATION, gate.getId())).isEqualTo(placeId);
+    assertThat(placeRows.row(StarmapPlaceKind.SPACE_STATION, gate.getId()).orElseThrow().manual())
+        .isFalse();
   }
 
   @Test
@@ -429,9 +460,16 @@ class StoragePlaceRelinkTest {
 
   @NotNull
   private StarmapPlaceLinkDto relink(@NotNull UUID expectedPlaceId) {
+    return relink(
+        new SeenStarmapObject(targetId, guidB), new SeenStarmapObject(expectedPlaceId, guidA));
+  }
+
+  @NotNull
+  private StarmapPlaceLinkDto relink(
+      @NotNull SeenStarmapObject target, @NotNull SeenStarmapObject place) {
     return adminService.relinkStoragePlace(
         new StoragePlaceRelinker.Relink(
-            StarmapPlaceKind.CITY, city.getId(), targetId, expectedPlaceId, placeId, false));
+            StarmapPlaceKind.CITY, city.getId(), target, place, placeId, false));
   }
 
   /**
@@ -507,7 +545,7 @@ class StoragePlaceRelinkTest {
         StarmapPlaceKind.SPACE_STATION,
         station.getId(),
         StarmapLinkAction.SET,
-        placeId,
+        new SeenStarmapObject(placeId, guidA),
         linkedBefore,
         false);
   }

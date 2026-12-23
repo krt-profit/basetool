@@ -23,7 +23,6 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
-import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.ListPages;
 import java.util.Comparator;
 import java.util.List;
@@ -63,6 +62,7 @@ public class StarmapStorageProposals {
               Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
 
   private final StarmapObjectRepository objectRepository;
+  private final StarmapObjectLocks objectLocks;
   private final StarmapVisibility visibility;
   private final UexStoragePlaceRows uexPlaceRows;
   private final AuditRecorder auditRecorder;
@@ -127,17 +127,17 @@ public class StarmapStorageProposals {
   /**
    * Dismisses an open proposal for good, audited; the object is never proposed again.
    *
-   * @param objectId the object the proposal is on
+   * @param seen the object the proposal is on, as the admin saw it
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when no object has the
    *     id
-   * @throws BusinessConflictException when the object carries no open proposal, because it was
-   *     dismissed, confirmed or no longer qualifies since the admin read the list
+   * @throws BusinessConflictException when the id stands for another object of the game, or the
+   *     object carries no open proposal, because it was dismissed, confirmed or no longer qualifies
+   *     since the admin read the list
    */
   @Transactional
-  public void dismiss(@NotNull UUID objectId) {
-    StarmapObject object =
-        Entities.require(objectRepository.findById(objectId), "Starmap object not found");
-    if (!isOpen(object) || objectRepository.dismissStorageProposal(objectId) == 0) {
+  public void dismiss(@NotNull SeenStarmapObject seen) {
+    StarmapObject object = objectLocks.lock(seen);
+    if (!isOpen(object) || objectRepository.dismissStorageProposal(seen.id()) == 0) {
       throw new BusinessConflictException("The storage-place proposal is no longer open.");
     }
     auditRecorder.record(
@@ -208,11 +208,7 @@ public class StarmapStorageProposals {
         .collect(
             Collectors.groupingBy(
                 StarmapObject::getStorageInventoryId,
-                Collectors.mapping(
-                    o ->
-                        new StarmapObjectRefDto(
-                            o.getId(), o.getClassName(), o.getName(), o.getNameDe()),
-                    Collectors.toUnmodifiableList())));
+                Collectors.mapping(StarmapObjectRefDto::of, Collectors.toUnmodifiableList())));
   }
 
   /**

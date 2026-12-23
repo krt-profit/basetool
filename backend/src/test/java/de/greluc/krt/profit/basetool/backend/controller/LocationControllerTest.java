@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationMapper;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.StoragePlaceCreateRequest;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.LocationService;
 import de.greluc.krt.profit.basetool.backend.catalogue.web.LocationController;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
@@ -45,8 +46,7 @@ import org.springframework.data.domain.Pageable;
  * Unit tests for {@link LocationController}.
  *
  * <ul>
- *   <li>Create passes through {@link LocationMapper#stripServerManaged(Location)}, so {@code id} /
- *       {@code version} cannot be mass-assigned.
+ *   <li>Create hands the request to the service, which has no component for a server-managed field.
  *   <li>The lookup endpoint returns the service's reference DTOs unmapped.
  *   <li>{@link PageResponse} wrapping honours the {@code includeHidden} flag.
  * </ul>
@@ -169,14 +169,10 @@ class LocationControllerTest {
   }
 
   @Test
-  void create_mapsANewPlace_andDelegatesToService() {
-    LocationDto request =
-        new LocationDto(
-            UUID.randomUUID(), "New Loc", "desc", false, false, 99L, null, null, null, null);
-    Location mappedEntity = new Location();
-
-    when(mapper.toNewEntity(request)).thenReturn(mappedEntity);
-
+  void create_delegatesTheRequestToService() {
+    StoragePlaceCreateRequest request =
+        new StoragePlaceCreateRequest(
+            "New Loc", "desc", false, false, UUID.randomUUID(), UUID.randomUUID());
     Location persisted = new Location();
     persisted.setId(UUID.randomUUID());
     persisted.setVersion(1L);
@@ -184,7 +180,7 @@ class LocationControllerTest {
         new LocationDto(
             persisted.getId(), "New Loc", "desc", false, false, 1L, null, null, null, null);
 
-    when(service.createLocation(mappedEntity)).thenReturn(persisted);
+    when(service.createLocation(request)).thenReturn(persisted);
     when(mapper.toDto(persisted)).thenReturn(response);
 
     LocationDto result = controller.createLocation(request);

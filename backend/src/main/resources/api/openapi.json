@@ -18735,6 +18735,16 @@
             "format" : "uuid"
           }
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StarmapProposalDismissalRequest"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "204" : {
             "description" : "The proposal is dismissed."
@@ -34447,7 +34457,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/LocationDto"
+                "$ref" : "#/components/schemas/StoragePlaceCreateRequest"
               }
             }
           },
@@ -34462,7 +34472,7 @@
                 }
               }
             },
-            "description" : "OK"
+            "description" : "The storage place."
           },
           "400" : {
             "content" : {
@@ -34549,6 +34559,7 @@
             "description" : "Internal Server Error"
           }
         },
+        "summary" : "Create a storage place on a starmap object.",
         "tags" : [ "catalogue" ],
         "x-domain" : "catalogue"
       }
@@ -117848,7 +117859,15 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "expectedStoragePlaceGuid" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "expectedStoragePlaceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "starmapObjectGuid" : {
             "type" : "string",
             "format" : "uuid"
           },
@@ -117927,6 +117946,10 @@
           "className" : {
             "type" : "string"
           },
+          "guid" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "id" : {
             "type" : "string",
             "format" : "uuid"
@@ -117981,6 +118004,16 @@
             "$ref" : "#/components/schemas/StarmapObjectRefDto"
           }
         }
+      },
+      "StarmapProposalDismissalRequest" : {
+        "type" : "object",
+        "properties" : {
+          "starmapObjectGuid" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "starmapObjectGuid" ]
       },
       "StarmapStorageDto" : {
         "type" : "object",
@@ -118206,6 +118239,33 @@
           }
         },
         "required" : [ "minimum", "version" ]
+      },
+      "StoragePlaceCreateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "hidden" : {
+            "type" : "boolean"
+          },
+          "homeLocation" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "starmapObjectGuid" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "starmapObjectId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "name", "starmapObjectGuid", "starmapObjectId" ]
       },
       "SubAssemblySuggestionDto" : {
         "type" : "object",

@@ -23,7 +23,9 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.City;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.StoragePlaceCreateRequest;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -46,6 +48,30 @@ record P4kStarmapFixtures(
 
   /** The UEX name of the test star system; no other test uses it. */
   static final String SYSTEM = "Krtstanton";
+
+  /**
+   * Returns a stored object as an admin sees it.
+   *
+   * @param object the object
+   * @return its id and its GUID
+   */
+  @NotNull
+  static SeenStarmapObject seen(@NotNull StarmapObject object) {
+    return new SeenStarmapObject(Objects.requireNonNull(object.getId()), object.getP4kUuid());
+  }
+
+  /**
+   * Builds an admin's request for a storage place on an object.
+   *
+   * @param object the object
+   * @param name the place's name
+   * @return the request
+   */
+  @NotNull
+  static StoragePlaceCreateRequest placeOn(@NotNull StarmapObject object, @NotNull String name) {
+    return new StoragePlaceCreateRequest(
+        name, null, false, false, Objects.requireNonNull(object.getId()), object.getP4kUuid());
+  }
 
   /**
    * The fixture catalogue with exactly the given starmap objects: each object's record, its type

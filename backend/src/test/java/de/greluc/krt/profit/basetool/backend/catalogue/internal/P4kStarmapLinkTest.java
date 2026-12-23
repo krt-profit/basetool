@@ -27,7 +27,6 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.City;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
@@ -101,6 +100,10 @@ class P4kStarmapLinkTest {
 
   private UUID linkOf(StarmapPlaceKind kind, UUID rowId) {
     return placeRows.row(kind, rowId).orElseThrow().starmapObjectId();
+  }
+
+  private SeenStarmapObject seenOf(UUID guid) {
+    return P4kStarmapFixtures.seen(objectRepository.findByP4kUuid(guid).orElseThrow());
   }
 
   private UUID idOf(UUID guid) {
@@ -202,7 +205,7 @@ class P4kStarmapLinkTest {
         StarmapPlaceKind.CITY,
         city.getId(),
         StarmapLinkAction.SET,
-        idOf(OTHER_LORVILLE),
+        seenOf(OTHER_LORVILLE),
         idOf(LORVILLE),
         false);
 
@@ -247,7 +250,7 @@ class P4kStarmapLinkTest {
     runs.apply(tree(), false);
 
     adminService.changeLink(
-        StarmapPlaceKind.CITY, city.getId(), StarmapLinkAction.SET, idOf(LORVILLE), null, false);
+        StarmapPlaceKind.CITY, city.getId(), StarmapLinkAction.SET, seenOf(LORVILLE), null, false);
     runs.apply(tree(), false);
 
     assertThat(
@@ -285,7 +288,7 @@ class P4kStarmapLinkTest {
         StarmapPlaceKind.TERMINAL,
         manual.getId(),
         StarmapLinkAction.SET,
-        idOf(LORVILLE),
+        seenOf(LORVILLE),
         null,
         false);
 
@@ -346,10 +349,11 @@ class P4kStarmapLinkTest {
    * @return the place's name
    */
   private String placeOnLorville() {
-    Location place = new Location();
-    place.setName("Krt Lorville Depot");
-    place.setId(idOf(LORVILLE));
-    return locationService.createLocation(place).getName();
+    return locationService
+        .createLocation(
+            P4kStarmapFixtures.placeOn(
+                objectRepository.findByP4kUuid(LORVILLE).orElseThrow(), "Krt Lorville Depot"))
+        .getName();
   }
 
   @Test

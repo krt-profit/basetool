@@ -82,11 +82,11 @@ let objectsPage = 0;
 let placesPage = 0;
 
 /**
- * The object the storage-place dialog creates a place on.
+ * The object the storage-place dialog creates a place on, or the proposal on it, as shown.
  *
- * @type {string | null}
+ * @type {StarmapObject | ApiDto<'StarmapStorageProposalDto'> | null}
  */
-let storageTargetId = null;
+let storageTarget = null;
 
 /**
  * The page's section seam: writes go through it, and a peer admin's change or an APPLY, announced in
@@ -292,7 +292,7 @@ function onOverrideChange(select) {
 function openStorageDialog(o) {
     const form = $('starmap-storage-form');
     if (form instanceof HTMLFormElement) form.reset();
-    storageTargetId = idOf(o);
+    storageTarget = o;
     const objectLabel = $('starmap-storage-object');
     if (objectLabel) objectLabel.textContent = objectName(o);
     const name = $('starmap-storage-name');
@@ -308,8 +308,9 @@ function openStorageDialog(o) {
  */
 function onStorageSubmit(e) {
     e.preventDefault();
-    const objectId = storageTargetId;
-    if (!objectId) return;
+    const target = storageTarget;
+    if (!target) return;
+    const objectId = idOf(target);
     const name = $('starmap-storage-name');
     const description = $('starmap-storage-description');
     const hidden = $('starmap-storage-hidden');
@@ -323,6 +324,7 @@ function onStorageSubmit(e) {
                 description: description instanceof HTMLTextAreaElement ? description.value : '',
                 hidden: hidden instanceof HTMLInputElement && hidden.checked,
                 homeLocation: home instanceof HTMLInputElement && home.checked,
+                starmapObjectGuid: target.guid,
             },
             submitter: $('starmap-storage-submit'),
             toast: false,
@@ -344,7 +346,7 @@ function onStorageSubmit(e) {
             if (!result.ok) return;
             const created = /** @type {ApiDto<'LocationDto'>} */ (result.body);
             krtModal.close('starmap-storage-modal');
-            storageTargetId = null;
+            storageTarget = null;
             showFrontendSuccessToast(t('toastStorage'));
             settleStoragePlace(objectId, created);
         });
@@ -469,22 +471,19 @@ function objectLabel(o) {
  * @returns {Promise<boolean>} whether the change was saved
  */
 function linkPicked(p, objectId, submitter) {
+    const to = shownCandidates.get(objectId || '');
+    if (!to) return Promise.resolve(false);
     if (!p.storagePlaceId || p.storagePlaceId === objectId) {
-        return changeLink(p, 'SET', objectId, submitter);
+        return changeLink(p, 'SET', to, submitter);
     }
     const from = p.storagePlaceObject;
-    const to = shownCandidates.get(objectId || '');
     /** @type {string[]} */
-    const names = [
-        p.storagePlaceName || '',
-        from ? objectLabel(from) : '',
-        to ? objectLabel(to) : '',
-    ];
+    const names = [p.storagePlaceName || '', from ? objectLabel(from) : '', objectLabel(to)];
     return showKrtConfirm(
         t('relinkTitle'),
         t('relinkText').replace(/\{(\d)\}/g, (_, index) => names[Number(index)] ?? ''),
         t('relinkConfirm'),
-    ).then((confirmed) => confirmed && moveStoragePlace(p, objectId, submitter));
+    ).then((confirmed) => confirmed && moveStoragePlace(p, to, submitter));
 }
 
 /**
@@ -492,13 +491,16 @@ function linkPicked(p, objectId, submitter) {
  * objects follows its game object, so both lists reload once it is saved.
  *
  * @param {StarmapPlace} p the row as shown
- * @param {string | null} objectId the object the place moves to
+ * @param {StarmapObject} object the object the place moves to
  * @param {Element} submitter the control that sent it
  * @returns {Promise<boolean>} whether the change was saved
  */
-function moveStoragePlace(p, objectId, submitter) {
-    return changeLink(p, 'SET', objectId, submitter, {
-        payload: { expectedStoragePlaceId: p.storagePlaceId },
+function moveStoragePlace(p, object, submitter) {
+    return changeLink(p, 'SET', object, submitter, {
+        payload: {
+            expectedStoragePlaceId: p.storagePlaceId,
+            expectedStoragePlaceGuid: p.storagePlaceObject?.guid,
+        },
         labels: { saved: 'toastRelinked', conflict: 'relinkConflict' },
         show() {
             loadObjects(objectsPage);
@@ -514,19 +516,20 @@ function moveStoragePlace(p, objectId, submitter) {
  *
  * @param {StarmapPlace} p the row as shown
  * @param {LinkAction} action the change
- * @param {string | null} objectId the object to link for SET
+ * @param {StarmapObject | null} object the object to link for SET, as shown
  * @param {Element | null} submitter the control that sent it
  * @param {{ payload: object, labels: { saved: string, conflict: string }, show: () => void }} [move]
  *     what differs when the change moves the row's storage place
  * @returns {Promise<boolean>} whether the change was saved
  */
-function changeLink(p, action, objectId, submitter, move) {
+function changeLink(p, action, object, submitter, move) {
     return sendLinkChange({
         sections,
         url: `${PAGE_URL}/places/${encodeURIComponent(p.kind || currentKind())}/${encodeURIComponent(idOf(p))}/link`,
         payload: {
             action,
-            starmapObjectId: objectId,
+            starmapObjectId: object ? idOf(object) : null,
+            starmapObjectGuid: object ? object.guid : null,
             expectedStarmapObjectId: p.starmapObjectId || null,
             expectedManual: p.manual === true,
             ...move?.payload,

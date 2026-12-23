@@ -158,12 +158,15 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
       if (place == null) {
         throw new BusinessConflictException("The storage place of the location changed meanwhile.");
       }
+      StarmapObject placeObject =
+          Entities.require(
+              objectRepository.findById(place.getLocationId()), "Starmap object not found");
       storagePlaceRelinker.relink(
           new StoragePlaceRelinker.Relink(
               row.kind(),
               row.id(),
-              candidate.targetId(),
-              place.getLocationId(),
+              seen(candidate),
+              new SeenStarmapObject(place.getLocationId(), placeObject.getP4kUuid()),
               row.starmapObjectId(),
               row.manual()));
       return;
@@ -172,9 +175,20 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
         row.kind(),
         row.id(),
         StarmapLinkAction.SET,
-        candidate.targetId(),
+        seen(candidate),
         row.starmapObjectId(),
         row.manual());
+  }
+
+  /**
+   * Returns the object a candidate offers, as the admin saw it.
+   *
+   * @param candidate the candidate
+   * @return the object
+   */
+  @NotNull
+  private static SeenStarmapObject seen(@NotNull P4kReviewCandidate candidate) {
+    return new SeenStarmapObject(candidate.targetId(), Objects.requireNonNull(candidate.p4kGuid()));
   }
 
   /**

@@ -361,7 +361,7 @@ const PLACED_CITY = {
     manual: false,
     storagePlaceId: 'o-1',
     storagePlaceName: 'Area18 Lager',
-    storagePlaceObject: { id: 'o-1', name: 'Area18', className: 'Stanton3_Area18' },
+    storagePlaceObject: { id: 'o-1', guid: 'g-1', name: 'Area18', className: 'Stanton3_Area18' },
 };
 
 /** The starmap page's stand-ins with the placeholders of the move's confirmation. */
@@ -376,7 +376,7 @@ const RELINK_STUBS = Object.fromEntries(
 );
 
 /**
- * Loads the starmap page with one candidate in its link picker.
+ * Loads the starmap page with two candidates in its link picker.
  *
  * @param {string[]} reads collects the URLs the page reads
  * @returns {Promise<object>} the loaded page
@@ -388,7 +388,10 @@ async function pickerPage(reads = []) {
         (url) => {
             reads.push(url);
             return Promise.resolve({
-                content: [{ id: 'o-2', name: 'Area18', className: 'Stanton3_Area18_New' }],
+                content: [
+                    { id: 'o-1', guid: 'g-1', name: 'Area18', className: 'Stanton3_Area18' },
+                    { id: 'o-2', guid: 'g-2', name: 'Area18', className: 'Stanton3_Area18_New' },
+                ],
             });
         },
         RELINK_STUBS,
@@ -416,7 +419,9 @@ await test('another object for a row with a storage place asks first and names t
     assert.equal(change.payload.action, 'SET');
     assert.equal(change.payload.starmapObjectId, 'o-2');
     assert.equal(change.payload.expectedStarmapObjectId, 'o-1');
+    assert.equal(change.payload.starmapObjectGuid, 'g-2');
     assert.equal(change.payload.expectedStoragePlaceId, 'o-1');
+    assert.equal(change.payload.expectedStoragePlaceGuid, 'g-1');
     assert.equal(change.labels.saved, 'toastRelinked');
     assert.equal(change.labels.conflict, 'relinkConflict');
 });
@@ -446,6 +451,11 @@ await test('a link that moves no storage place is sent without asking', async ()
 
     assert.equal(page.ui.confirms.length, 0);
     assert.equal(page.ui.linkChanges.length, 2);
+    assert.deepEqual(
+        page.ui.linkChanges.map((change) => change.payload.starmapObjectGuid),
+        ['g-1', 'g-2'],
+        'a link names the game object the admin saw',
+    );
     page.ui.linkChanges.forEach((change) => {
         assert.equal('expectedStoragePlaceId' in change.payload, false);
         assert.equal(change.labels, undefined);
@@ -496,6 +506,7 @@ function settled() {
 
 const PROPOSAL = {
     id: 'o-7',
+    guid: 'g-7',
     className: 'rest_stop',
     name: 'Rest Stop',
     nameDe: 'Rastplatz',
@@ -663,6 +674,7 @@ await test('a confirmed dismissal posts once, toasts and reloads the proposals',
     assert.equal(writes.length, 1);
     assert.equal(writes[0].method, 'POST');
     assert.equal(writes[0].url, '/admin/starmap/storage-proposals/o-7/dismissal');
+    assert.equal(writes[0].payload.starmapObjectGuid, 'g-7');
     assert.equal(writes[0].submitter, button);
     assert.deepEqual(page.ui.successes, ['toastDismissed']);
     assert.deepEqual(reads, ['/admin/starmap/storage-proposals?page=0']);
@@ -696,7 +708,7 @@ for (const [list, subject] of [
     ['the proposal list', PROPOSAL],
     [
         'the object list',
-        { id: 'o-7', className: 'rest_stop', name: 'Rest Stop', nameDe: 'Rastplatz' },
+        { id: 'o-7', guid: 'g-7', className: 'rest_stop', name: 'Rest Stop', nameDe: 'Rastplatz' },
     ],
 ]) {
     await test(`a place created from ${list} reloads the proposals, so its proposal leaves`, async () => {
@@ -729,6 +741,7 @@ for (const [list, subject] of [
 
         assert.equal(page.net.writes.length, 1);
         assert.equal(page.net.writes[0].url, '/admin/starmap/objects/o-7/storage-place');
+        assert.equal(page.net.writes[0].payload.starmapObjectGuid, 'g-7');
         assert.equal(page.net.writes[0].payload.name, 'Lager Rastplatz');
         assert.deepEqual(page.ui.successes, ['toastStorage']);
         assert.deepEqual(page.ui.closed, ['starmap-storage-modal']);

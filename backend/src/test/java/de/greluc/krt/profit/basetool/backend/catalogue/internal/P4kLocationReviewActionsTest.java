@@ -89,7 +89,12 @@ class P4kLocationReviewActionsTest {
         });
     verify(admin)
         .changeLink(
-            terminal.kind(), terminal.id(), StarmapLinkAction.SET, depot.getId(), null, false);
+            terminal.kind(),
+            terminal.id(),
+            StarmapLinkAction.SET,
+            P4kStarmapFixtures.seen(depot),
+            null,
+            false);
   }
 
   @Test
@@ -159,8 +164,8 @@ class P4kLocationReviewActionsTest {
             new StoragePlaceRelinker.Relink(
                 station.kind(),
                 station.id(),
-                successor.getId(),
-                current.getId(),
+                P4kStarmapFixtures.seen(successor),
+                P4kStarmapFixtures.seen(current),
                 current.getId(),
                 false));
   }
