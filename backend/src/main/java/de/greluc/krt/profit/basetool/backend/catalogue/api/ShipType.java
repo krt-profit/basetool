@@ -176,9 +176,11 @@ public class ShipType extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Column(name = "ore_capacity")
   private Double oreCapacity;
 
-  /** Comma-separated SCU container sizes the vehicle can carry (e.g. {@code "1,2"}). */
-  @Column(name = "container_sizes")
-  private String containerSizes;
+  /** SCU container sizes the vehicle can carry, in UEX order; {@code null} when UEX lists none. */
+  @JdbcTypeCode(SqlTypes.ARRAY)
+  @Column(name = "container_sizes", columnDefinition = "integer[]")
+  @Nullable
+  private List<Integer> containerSizes;
 
   /** Highest medical service tier this vehicle can provide. */
   @Column(name = "max_medical_tier")

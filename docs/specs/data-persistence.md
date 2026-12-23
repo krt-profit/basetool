@@ -1818,8 +1818,11 @@ The UEX sync stores these fields of UEX API 2.0, inside the key sets of REQ-DATA
   price lists show a row when either side is traded, which is a grade above 0, or has a positive
   price. `price_buy_avg` and `price_sell_avg` as `NUMERIC` like `price_buy`; `scu_buy_avg`,
   `scu_sell_avg` and `scu_sell_stock_avg` as `BIGINT` like `scu_buy`, `scu_sell` and
-  `scu_sell_stock`, since UEX delivers SCU figures beyond the `INTEGER` range; `container_sizes` as `INTEGER[]` in UEX order. A blank or partly non-numeric
-  list (`UexValues.parseContainerSizes`) is stored as `NULL`, never half-parsed.
+  `scu_sell_stock`, since UEX delivers SCU figures beyond the `INTEGER` range; `container_sizes` as
+  `INTEGER[]` in UEX order. A blank or partly non-numeric list (`UexValues.parseContainerSizes`) is
+  stored as `NULL`, never half-parsed.
+- **`GET /vehicles` → `ship_type`.** `container_sizes` as `INTEGER[]`, parsed like the list of a
+  price row (REQ-TRADE-018).
 - **`GET /terminals` → `terminal`.** `max_container_size` as `INTEGER`; `is_refinery`, `is_refuel`
   and `is_repair` as nullable `BOOLEAN` (an absent flag stays `NULL`); `game_version` as text, a
   blank value as `NULL`. `is_refinery` is UEX's claim for the location and is set on terminals of
@@ -1836,14 +1839,18 @@ The UEX sync stores these fields of UEX API 2.0, inside the key sets of REQ-DATA
 - [x] A price sync writes both inventory grades, the five averages and the parsed container sizes; a
   terminal sync writes the services, the container limit and the game version.
 - [x] `container_sizes` round-trips through PostgreSQL in UEX order via the detail price query.
+- [x] A vehicle sync writes a ship type's container sizes as a list; the texts stored before became
+  the same lists.
 - [x] The material detail page and the admin UEX terminal table render the values, and dashes where
   UEX has none.
 
 **Enforced by:** `ExternalCatalogueMappingTest`, `UexValuesTest`, `UexCommodityServiceTest`,
 `UexUniverseSyncServiceTest`, `MaterialMatrixQueryDataTest`, `MaterialTerminalPricesTest`,
 `MaterialsPageControllerMvcTest`, `AdminUexPageControllerMvcTest`,
-`V650MaterialPriceInventoryGradesMigrationTest` · **Code:** `MaterialPrice`, `Terminal`,
-`UexCommodityService`, `UexUniverseSyncService`, `MaterialTerminalPrices`, V335, V650
+`V650MaterialPriceInventoryGradesMigrationTest`, `UexVehicleServiceUuidMatchTest`,
+`V651ShipTypeContainerSizesMigrationTest` · **Code:** `MaterialPrice`, `ShipType`, `Terminal`,
+`UexCommodityService`, `UexVehicleService`, `UexUniverseSyncService`, `MaterialTerminalPrices`, V335,
+V650, V651
 
 ### REQ-DATA-031 — a material's UEX locations are a join to the location tables, replaced on every complete commodity sync
 

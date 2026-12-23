@@ -45,10 +45,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
@@ -148,6 +150,26 @@ class UexVehicleServiceUuidMatchTest {
 
     assertEquals(3.2, existing.getFuelHydrogen());
     assertEquals(1.4, existing.getFuelQuantum());
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      nullValues = "null",
+      value = {"8,1,32|8 1 32", "1,two|null", "''|null", "null|null"})
+  void containerSizes_areStoredAsAList_inUexOrder(String listed, String stored) {
+    ShipType existing = new ShipType();
+    existing.setId(UUID.randomUUID());
+    existing.setUexVehicleId(5);
+    existing.setContainerSizes(List.of(4));
+    inMemory(existing);
+    when(uexClient.getVehicles()).thenReturn(fetched(List.of(cargoListing(5, listed))));
+
+    service.syncVehicles();
+
+    assertEquals(
+        stored == null ? null : Stream.of(stored.split(" ")).map(Integer::valueOf).toList(),
+        existing.getContainerSizes());
   }
 
   @Test
@@ -1105,6 +1127,28 @@ class UexVehicleServiceUuidMatchTest {
 
   private UexVehicleDto storeListing(
       int id, String uuid, String name, String nameFull, String crew, String urlStore) {
+    return listing(id, uuid, name, nameFull, crew, "1", urlStore);
+  }
+
+  /**
+   * Builds a UEX vehicle with a container-size list.
+   *
+   * @param id the UEX vehicle id
+   * @param containerSizes the comma-separated sizes
+   * @return the vehicle, without a game UUID and a store URL
+   */
+  private UexVehicleDto cargoListing(int id, String containerSizes) {
+    return listing(id, "", "Caterpillar", "Drake Caterpillar", "1", containerSizes, null);
+  }
+
+  private UexVehicleDto listing(
+      int id,
+      String uuid,
+      String name,
+      String nameFull,
+      String crew,
+      String containerSizes,
+      String urlStore) {
     return new UexVehicleDto(
         id,
         uuid,
@@ -1119,7 +1163,7 @@ class UexVehicleServiceUuidMatchTest {
         5.0,
         15.0,
         "S",
-        "1",
+        containerSizes,
         urlStore,
         null,
         null,

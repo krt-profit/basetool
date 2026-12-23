@@ -398,7 +398,7 @@ public class UexVehicleService {
     shipType.setHeight(dto.height());
     shipType.setLengthM(dto.length());
     shipType.setPadType(dto.padType());
-    shipType.setContainerSizes(dto.containerSizes());
+    shipType.setContainerSizes(UexValues.parseContainerSizes(dto.containerSizes()));
     shipType.setUrlStore(dto.urlStore());
     shipType.setUrlBrochure(dto.urlBrochure());
     shipType.setUrlHotsite(dto.urlHotsite());
