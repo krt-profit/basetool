@@ -21,7 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemValue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Objects;
@@ -36,7 +36,8 @@ import tools.jackson.databind.JsonNode;
  * Reads the fields of one component row by their path, gathering the strictest origin of the cells
  * the stated values are read from and the paths it cannot read. A cell in the state {@code absent}
  * or {@code null} anywhere on a path states no value; a field the row lacks, a cell in another
- * state and a value of another type cannot be read.
+ * state and a value of another type cannot be read. A number in a path is the place of an array's
+ * element.
  */
 final class P4kReducedFields {
 
@@ -81,6 +82,44 @@ final class P4kReducedFields {
   }
 
   /**
+   * Reads a whole number.
+   *
+   * @param path the field's path
+   * @return the number, or {@code null} when it is not stated or cannot be read
+   */
+  @Nullable
+  Integer integer(@NotNull String... path) {
+    return read(P4kReducedCells::integer, path);
+  }
+
+  /**
+   * Reads a flag.
+   *
+   * @param path the field's path
+   * @return the flag, or {@code null} when it is not stated or cannot be read
+   */
+  @Nullable
+  Boolean flag(@NotNull String... path) {
+    return read(P4kReducedCells::bool, path);
+  }
+
+  /**
+   * Counts the elements of an array.
+   *
+   * @param path the array's path
+   * @return the number of elements, or {@code null} when the array is not stated or cannot be read
+   */
+  @Nullable
+  Integer size(@NotNull String... path) {
+    return read(
+        node -> {
+          JsonNode array = P4kReducedCells.value(node);
+          return array.isArray() ? array.size() : null;
+        },
+        path);
+  }
+
+  /**
    * Reads one amount per damage type.
    *
    * @param path the path of the object holding the six types
@@ -116,8 +155,8 @@ final class P4kReducedFields {
    * @return the values with their origin and the unreadable fields
    */
   @NotNull
-  <V> P4kItemValue<V> reading(@Nullable V value) {
-    return new P4kItemValue<>(value, origin, unreadable);
+  <V> P4kComponentValue<V> reading(@Nullable V value) {
+    return new P4kComponentValue<>(value, origin, unreadable);
   }
 
   /**
@@ -143,7 +182,7 @@ final class P4kReducedFields {
     JsonNode node = row;
     P4kValueOrigin walked = P4kValueOrigin.UNENCRYPTED;
     for (int depth = 0; depth < path.length; depth++) {
-      node = P4kReducedCells.value(node).get(path[depth]);
+      node = step(P4kReducedCells.value(node), path[depth]);
       if (node == null) {
         refuse(Arrays.copyOf(path, depth + 1));
         return null;
@@ -162,6 +201,11 @@ final class P4kReducedFields {
     }
     origin = origin.and(walked);
     return value;
+  }
+
+  @Nullable
+  private static JsonNode step(@NotNull JsonNode container, @NotNull String segment) {
+    return container.isArray() ? container.get(Integer.parseInt(segment)) : container.get(segment);
   }
 
   private static String[] under(@NotNull String[] path, @NotNull String field) {

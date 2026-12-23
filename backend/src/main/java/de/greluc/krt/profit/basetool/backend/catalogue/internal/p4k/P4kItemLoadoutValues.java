@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoGridValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MissileValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SignatureValues;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -31,12 +32,14 @@ import org.jetbrains.annotations.Nullable;
  * @param cargoGrid what the item holds as a cargo grid
  * @param missile what the item deals as a missile or torpedo
  * @param resourceOutput what the item's resource component generates
+ * @param signature the signature of the item's resource component
  */
 public record P4kItemLoadoutValues(
-    @Nullable P4kItemValue<CargoGridValues> cargoGrid,
-    @Nullable P4kItemValue<MissileValues> missile,
-    @Nullable P4kItemValue<ResourceOutputValues> resourceOutput) {
+    @Nullable P4kComponentValue<CargoGridValues> cargoGrid,
+    @Nullable P4kComponentValue<MissileValues> missile,
+    @Nullable P4kComponentValue<ResourceOutputValues> resourceOutput,
+    @Nullable P4kComponentValue<SignatureValues> signature) {
 
   /** The values of an item without any such component. */
-  public static final P4kItemLoadoutValues NONE = new P4kItemLoadoutValues(null, null, null);
+  public static final P4kItemLoadoutValues NONE = new P4kItemLoadoutValues(null, null, null, null);
 }

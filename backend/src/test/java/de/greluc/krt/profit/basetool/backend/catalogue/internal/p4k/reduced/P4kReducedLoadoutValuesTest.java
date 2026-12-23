@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells.ABSENT;
+import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells.UNREADABLE;
 import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells.cell;
 import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells.component;
 import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells.encrypted;
@@ -34,8 +35,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MissileValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceFlowUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SignatureValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemLoadoutValues;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemValue;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
@@ -68,7 +70,7 @@ class P4kReducedLoadoutValuesTest {
         P4kReducedLoadoutValues.EXPLOSIVES,
         missile(damage("info", number(1)), encrypted("2"), ABSENT));
 
-    P4kItemValue<MissileValues> missile = read().missile();
+    P4kComponentValue<MissileValues> missile = read().missile();
 
     assertThat(missile.origin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
     assertThat(missile.value().minRadius()).isEqualTo(2.0);
@@ -129,6 +131,32 @@ class P4kReducedLoadoutValuesTest {
   }
 
   @Test
+  void aComponent_statesItsSignatureOnlineAndTravelling_aZeroIncluded() {
+    values.accept(
+        RESOURCES,
+        states(
+            state("Idle", number(1), number(1)),
+            state("Online", number(18800), number(0)),
+            state("Travelling", number(20), ABSENT),
+            state("Online", number(3), number(3))));
+
+    assertThat(read().signature()).isEqualTo(stated(new SignatureValues(18800.0, 0.0, 20.0, null)));
+  }
+
+  @Test
+  void aComponentWithoutTheTwoStates_statesNoSignature_andAnUnreadableOneIsReported() {
+    values.accept(RESOURCES, states(state("Idle", number(1), number(1))));
+    assertThat(read().signature()).isEqualTo(stated(null));
+
+    P4kReducedLoadoutValues other = new P4kReducedLoadoutValues();
+    other.accept(
+        RESOURCES,
+        states(state("Idle", number(1), number(1)), state("Online", UNREADABLE, number(2))));
+    assertThat(other.of(ITEM, null).signature().unreadable())
+        .containsExactly("states.1.signatureParams.EMSignature.nominalSignature");
+  }
+
+  @Test
   void theComponentWithTheLowestOrdinal_standsForItsItem() {
     for (int ordinal : new int[] {4, 2, 7}) {
       values.accept(
@@ -159,8 +187,8 @@ class P4kReducedLoadoutValuesTest {
     return values.of(ITEM, null);
   }
 
-  private static <V> P4kItemValue<V> stated(V value) {
-    return new P4kItemValue<>(value, P4kValueOrigin.UNENCRYPTED, Set.of());
+  private static <V> P4kComponentValue<V> stated(V value) {
+    return new P4kComponentValue<>(value, P4kValueOrigin.UNENCRYPTED, Set.of());
   }
 
   @NotNull
@@ -203,6 +231,29 @@ class P4kReducedLoadoutValuesTest {
                 zero,
                 "stun",
                 zero)));
+  }
+
+  @NotNull
+  private static JsonNode states(@NotNull String... states) {
+    return component(ITEM, 1, "states", cell("[" + String.join(",", states) + "]"));
+  }
+
+  @NotNull
+  private static String state(
+      @NotNull String name, @NotNull String electromagnetic, @NotNull String infrared) {
+    return cell(
+        object(
+            "name",
+            text(name),
+            "deltas",
+            cell("[]"),
+            "signatureParams",
+            cell(
+                object(
+                    "EMSignature",
+                    cell(object("nominalSignature", electromagnetic)),
+                    "IRSignature",
+                    cell(object("nominalSignature", infrared))))));
   }
 
   @NotNull

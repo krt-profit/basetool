@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoGridValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemValue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.List;
 import java.util.Map;
@@ -197,7 +197,7 @@ class P4kReducedCargoGridsTest {
 
     assertThat(grids.grid(OWNER, SHAPES))
         .isEqualTo(
-            new P4kItemValue<>(
+            new P4kComponentValue<>(
                 new CargoGridValues(12.0, false, List.of(1.0, 2.0)),
                 P4kValueOrigin.UNENCRYPTED,
                 Set.of()));
@@ -220,7 +220,7 @@ class P4kReducedCargoGridsTest {
         withCapacity(
             grid(1, SMALLEST, vector(5, 5, 5, false), vector(5, 5, 5, false), null),
             cell(number(32), true)));
-    P4kItemValue<CargoGridValues> grid = unjudged.grid(OWNER, SHAPES);
+    P4kComponentValue<CargoGridValues> grid = unjudged.grid(OWNER, SHAPES);
     assertThat(grid.value()).isEqualTo(new CargoGridValues(32.0, null, null));
     assertThat(grid.origin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
   }
@@ -233,7 +233,7 @@ class P4kReducedCargoGridsTest {
             grid(1, SMALLEST, vector(5, 5, 5, false), vector(5, 5, 5, false), "false"),
             "{'state':'unreadable','value':null,'containsEncryptedSource':null}"));
 
-    P4kItemValue<CargoGridValues> grid = grids.grid(OWNER, SHAPES);
+    P4kComponentValue<CargoGridValues> grid = grids.grid(OWNER, SHAPES);
 
     assertThat(grid.value()).isNull();
     assertThat(grid.unreadable()).containsExactly("capacity.scu");

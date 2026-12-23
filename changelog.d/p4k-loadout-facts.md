@@ -8,3 +8,5 @@
   Containergrößen und ob es nur abgebautes Material aufnimmt.
 - **P4K-Import.** Der Import speichert den Schaden von Raketen und Torpedos je Schadensart, die
   Zeiten von Salven und Ladeschüssen und die Einheit der erzeugten Energie und Kühlung.
+- **P4K-Import.** Der Import speichert die EM- und IR-Signatur jedes Bauteils und die Energiepools
+  jedes Schiffs.

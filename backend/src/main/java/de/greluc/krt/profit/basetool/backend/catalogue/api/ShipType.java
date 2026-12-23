@@ -244,6 +244,15 @@ public class ShipType extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Nullable
   private List<Double> cargoContainerScu;
 
+  /**
+   * The ship's power pools, from the P4K catalogue (REQ-P4K-119), or {@code null} when the
+   * catalogue has not stated them.
+   */
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(name = "power_pools", columnDefinition = "jsonb")
+  @Nullable
+  private ShipPowerPools powerPools;
+
   /** Whether an insurance claim restores the ship with its loadout, from the P4K catalogue. */
   @Column(name = "insurance_restore_on_claim")
   @Nullable

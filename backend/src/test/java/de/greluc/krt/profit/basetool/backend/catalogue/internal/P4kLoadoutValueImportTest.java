@@ -29,11 +29,13 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemCargoGridRepo
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemMissileRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemResourceOutputRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSignatureRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MissileValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceFlowUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SignatureValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
@@ -69,6 +71,7 @@ class P4kLoadoutValueImportTest {
   @Autowired private GameItemCargoGridRepository cargoGrids;
   @Autowired private GameItemMissileRepository missiles;
   @Autowired private GameItemResourceOutputRepository outputs;
+  @Autowired private GameItemSignatureRepository signatures;
   @Autowired private P4kLoadoutValueReconciler reconciler;
   @Autowired private EntityManager entityManager;
 
@@ -92,7 +95,7 @@ class P4kLoadoutValueImportTest {
   }
 
   @Test
-  void anApply_storesAMissilesExplosion_andWhatAComponentGenerates() {
+  void anApply_storesAMissilesExplosion_andWhatAComponentGeneratesAndEmits() {
     ObjectNode root = P4kTestCatalogues.reducedTree();
     P4kReducedRecords.rows(root, "configurations.explosives").add(missile(CANNON));
     P4kReducedRecords.rows(root, "configurations.resourceComponents").add(generator(SALVAGE_HEAD));
@@ -104,6 +107,8 @@ class P4kLoadoutValueImportTest {
             new MissileValues(new DamageByType(100.0, 0.0, null, null, null, null), 2.0, 3.5));
     assertThat(outputs.findById(itemId(SALVAGE_HEAD)).orElseThrow().getValues())
         .isEqualTo(new ResourceOutputValues(20.0, ResourceFlowUnit.POWER_SEGMENT, null, null));
+    assertThat(signatures.findById(itemId(SALVAGE_HEAD)).orElseThrow().getValues())
+        .isEqualTo(new SignatureValues(700.0, 700.0, null, null));
   }
 
   @Test
@@ -242,7 +247,8 @@ class P4kLoadoutValueImportTest {
   }
 
   /**
-   * Writes the resource component of an item that generates 20 power segments.
+   * Writes the resource component of an item that generates 20 power segments and has a signature
+   * of 700.
    *
    * @param owner the item
    * @return the row
@@ -262,9 +268,15 @@ class P4kLoadoutValueImportTest {
                     P4kCells.text("Power"),
                     "resourceAmountPerSecond",
                     P4kCells.cell(amount))));
+    String signature = P4kCells.cell(P4kCells.object("nominalSignature", P4kCells.number(700)));
     String state =
         P4kCells.object(
-            "name", P4kCells.text("Online"), "deltas", P4kCells.cell("[" + delta + "]"));
+            "name",
+            P4kCells.text("Online"),
+            "deltas",
+            P4kCells.cell("[" + delta + "]"),
+            "signatureParams",
+            P4kCells.cell(P4kCells.object("EMSignature", signature, "IRSignature", signature)));
     return P4kCells.component(owner.toString(), 0, "states", P4kCells.cell("[" + state + "]"));
   }
 

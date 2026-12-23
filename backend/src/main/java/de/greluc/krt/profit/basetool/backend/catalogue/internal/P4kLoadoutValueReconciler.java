@@ -25,6 +25,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemMissile;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemMissileRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemResourceOutput;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemResourceOutputRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSignature;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSignatureRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemLoadoutValues;
 import jakarta.persistence.EntityManager;
@@ -49,12 +51,14 @@ class P4kLoadoutValueReconciler {
    * @param cargoGrids the cargo grids
    * @param missiles the missiles' explosions
    * @param outputs the power and coolant the items generate
+   * @param signatures the items' signatures
    * @param entityManager the run's entity manager
    */
   P4kLoadoutValueReconciler(
       @NotNull GameItemCargoGridRepository cargoGrids,
       @NotNull GameItemMissileRepository missiles,
       @NotNull GameItemResourceOutputRepository outputs,
+      @NotNull GameItemSignatureRepository signatures,
       @NotNull EntityManager entityManager) {
     tables =
         List.of(
@@ -75,7 +79,13 @@ class P4kLoadoutValueReconciler {
                 entityManager,
                 P4kCatalogue.RESOURCE_OUTPUT,
                 P4kItemLoadoutValues::resourceOutput,
-                GameItemResourceOutput::new));
+                GameItemResourceOutput::new),
+            new P4kItemValueReconciler<>(
+                signatures,
+                entityManager,
+                P4kCatalogue.SIGNATURES,
+                P4kItemLoadoutValues::signature,
+                GameItemSignature::new));
   }
 
   /**

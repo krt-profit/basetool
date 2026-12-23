@@ -41,10 +41,10 @@ import tools.jackson.databind.JsonNode;
 final class P4kReducedFlowFacts {
 
   /** The state of a switched-on component. */
-  private static final String ONLINE = "Online";
+  static final String ONLINE = "Online";
 
   /** The state of a quantum drive while it travels. */
-  private static final String TRAVELLING = "Travelling";
+  static final String TRAVELLING = "Travelling";
 
   /** The power resource. */
   private static final String POWER = "Power";

@@ -283,7 +283,9 @@ states:
   another brand's name (REQ-P4K-058) attests only `abbreviation` and withdraws the other four.
 - **A ship type** attests `class_name`, `name`, `name_de`, `manufacturer_id`, `crew_max`, `role`,
   `career`, `mass`, `health`, `size_class`, `vehicle_kind`, `item_port_tags`,
-  `required_item_tags`, `cargo_container_scu`, the five insurance facts, `fuel_hydrogen`, `fuel_quantum`, `description_en`, `description_de`, `name_key` and `scu`. Its manufacturer (REQ-P4K-059) takes
+  `required_item_tags`, `cargo_container_scu`, `power_pools`, the five insurance facts,
+  `fuel_hydrogen`, `fuel_quantum`, `description_en`, `description_de`, `name_key` and `scu`. Its
+  manufacturer (REQ-P4K-059) takes
   the stricter origin of the ship's name, which decides between brand and GUID, and of the value
   that names the manufacturer: the GUID, or every manufacturer name, code and class name that
   carries the brand word. The insurance facts take the strictest origin of the insurance cell; a
@@ -2322,7 +2324,8 @@ the UEX sync and an APPLY lower a `crew_min` above `crew_max` to it), `role` and
 `health`, `size` → `size_class`, `vehicleKind` → `vehicle_kind` (`SPACESHIP`, `GROUND_VEHICLE`,
 `EXOSUIT`; another value is an unknown closed-set value of REQ-P4K-003), `itemPortTags` and
 `requiredItemTags` → `item_port_tags` and `required_item_tags` (REQ-P4K-102), the container sizes
-its cargo grids take → `cargo_container_scu` (REQ-P4K-104), `insurance` → `insurance_*`,
+its cargo grids take → `cargo_container_scu` (REQ-P4K-104), its power pools → `power_pools`
+(REQ-P4K-119), `insurance` → `insurance_*`,
 `cargoScu` → `scu` (`projections.shipBaseFacts[].cargo.scu`), the fuel sums → `fuel_hydrogen` and
 `fuel_quantum`; `name_de` comes with REQ-P4K-023. On a matched row the import writes a non-null
 catalogue value over a different stored one and logs it as `CHANGED`; a `null` never clears. A
@@ -5085,6 +5088,8 @@ shows on its own. The import stores each kind in a table of its own, written by 
 | Cargo grid | `game_item_cargo_grid` (`V542`) | `configurations.facilities` | `cargoGrids` |
 | Missile and torpedo | `game_item_missile` (`V543`) | `configurations.explosives` | `missiles` |
 | Generated power and coolant | `game_item_resource_output` (`V543`) | `configurations.resourceComponents` | `resourceOutput` |
+| Signature | `game_item_signature` (`V544`) | `configurations.resourceComponents` | `signatures` |
+| Power pools of a ship | `ship_type.power_pools` (`V544`, JSON) | `declarations.resourceNetworkLinks` | the ships' |
 | Fire mode | `game_item_weapon_mode.details` (`V543`, JSON) | the stat sources of REQ-P4K-030 | the items' |
 
 - **One row per item** that states a value, with the strictest origin of the cells read
@@ -5101,6 +5106,15 @@ shows on its own. The import stores each kind in a table of its own, written by 
   reads (REQ-P4K-030), with the unit it is stated in: power segments, or standard, hundredth or
   millionth resource units per second. Amounts of different units are never converted. An unknown
   unit is unreadable. What a component draws is an item fact (REQ-P4K-111).
+- **Signature.** The nominal electromagnetic and infrared signature of the resource component while
+  `Online` and while `Travelling`, the only states with one; the first state of a name counts. The
+  decay rate is not stored, since no value is calculated from it.
+- **Power pools of a ship.** Whether the ship distributes power at most by default and its pools in
+  slot order: the kind (`FixedPowerPool`, `DynamicPowerPool`), the item type it feeds, a fixed
+  pool's size and a dynamic pool's most items, negative for no limit. An empty slot has no pool; the
+  others keep their slot number. The column is a fact the P4K leads (REQ-P4K-031), so an unstated or
+  unreadable value keeps the stored one; an unknown kind is reported on the ship (field
+  `powerPools.<path>`).
 - **Fire mode.** Beside its base values (REQ-P4K-030) a fire-mode entry states the damage of one
   projectile per damage type, with the launcher's multiplier; of a burst the discharges and the
   cooldown in seconds; of a charged mode the charge time and cooldown in seconds, whether a partial
@@ -5125,6 +5139,9 @@ shows on its own. The import stores each kind in a table of its own, written by 
 - [x] A missile's damage per type and its radii are read; another damage payload and an unreadable
   type are reported.
 - [x] What a component generates keeps its unit; a zero is a value, an unknown unit is reported.
+- [x] The signature online and travelling is stored, a zero included; other states have none.
+- [x] A ship's power pools are stored in slot order with their origin; an unknown kind is reported
+  and keeps the stored pools.
 - [x] A burst's and a charge's timing and the damage per type are stored with the fire mode, at full
   charge for a charged one; a changed detail updates the entry.
 - [x] A second APPLY updates a changed value and removes the row of an item without the component; a
@@ -5132,11 +5149,13 @@ shows on its own. The import stores each kind in a table of its own, written by 
 - [x] An item merge moves a row onto a survivor without one and keeps a survivor's own.
 
 **Enforced by:** `P4kLoadoutValueImportTest`, `P4kReducedCargoGridsTest`,
-`P4kReducedLoadoutValuesTest`, `P4kReducedWeaponModesTest`, `P4kWeaponModeImportTest`,
+`P4kReducedLoadoutValuesTest`, `P4kReducedPowerPoolsTest`, `P4kPowerPoolImportTest`,
+`P4kReducedWeaponModesTest`, `P4kWeaponModeImportTest`,
 `GameItemWeaponModeWriterTest` · **Code:** `P4kItemLoadoutValues`, `P4kReducedLoadoutValues`,
 `P4kReducedFields`, `P4kReducedComponents`, `P4kItemValueReconciler`, `P4kLoadoutValueReconciler`,
-`GameItemCargoGrid`, `GameItemMissile`, `GameItemResourceOutput`, `WeaponModeDetails`, V542, V543 ·
-**Issues:** #4447, #4448
+`P4kReducedPowerPools`, `GameItemCargoGrid`, `GameItemMissile`, `GameItemResourceOutput`,
+`GameItemSignature`, `ShipPowerPools`, `WeaponModeDetails`, V542–V544 · **Issues:** #4447, #4448,
+#4449
 
 ## Out of scope
 

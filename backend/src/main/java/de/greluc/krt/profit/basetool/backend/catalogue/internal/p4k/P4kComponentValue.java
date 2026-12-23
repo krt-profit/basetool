@@ -26,8 +26,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * What the catalogue states about one component of an item, for a table that holds one row per
- * item.
+ * What the catalogue states about one component of an item or ship.
  *
  * @param value the values, or {@code null} when the component states none
  * @param origin the strictest origin of the cells the values are read from (REQ-P4K-085)
@@ -35,7 +34,7 @@ import org.jetbrains.annotations.Unmodifiable;
  *     value is not used while there is one
  * @param <V> the values
  */
-public record P4kItemValue<V>(
+public record P4kComponentValue<V>(
     @Nullable V value,
     @NotNull P4kValueOrigin origin,
     @NotNull @Unmodifiable Set<String> unreadable) {
@@ -47,7 +46,7 @@ public record P4kItemValue<V>(
    * @param origin the origin
    * @param unreadable the unreadable fields
    */
-  public P4kItemValue {
+  public P4kComponentValue {
     unreadable = Set.copyOf(unreadable);
   }
 }

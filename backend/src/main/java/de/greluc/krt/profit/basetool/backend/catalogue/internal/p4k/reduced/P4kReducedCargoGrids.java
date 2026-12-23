@@ -21,7 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoGridValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemValue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -103,7 +103,7 @@ final class P4kReducedCargoGrids {
    */
   private record Facility(
       boolean cargoGrid,
-      @Nullable P4kItemValue<Double> capacity,
+      @Nullable P4kComponentValue<Double> capacity,
       @Nullable P4kCargoBox minimum,
       boolean minimumUnreadable,
       @Nullable P4kCargoBox maximum,
@@ -240,13 +240,13 @@ final class P4kReducedCargoGrids {
    *     null} for an item that is no cargo grid
    */
   @Nullable
-  P4kItemValue<CargoGridValues> grid(
+  P4kComponentValue<CargoGridValues> grid(
       @Nullable String itemGuid, @NotNull Map<P4kCargoShape, P4kValueOrigin> shapes) {
     Facility facility = byItem.of(itemGuid);
     if (facility == null || facility.capacity() == null) {
       return null;
     }
-    P4kItemValue<Double> capacity = facility.capacity();
+    P4kComponentValue<Double> capacity = facility.capacity();
     P4kSourced<List<Double>> containers = containers(facility, shapes);
     P4kValueOrigin origin = capacity.origin();
     P4kSourced<Boolean> miningOnly = facility.miningOnly();
@@ -256,7 +256,7 @@ final class P4kReducedCargoGrids {
     if (containers.value() != null) {
       origin = origin.and(containers.origin());
     }
-    return new P4kItemValue<>(
+    return new P4kComponentValue<>(
         capacity.value() == null
             ? null
             : new CargoGridValues(capacity.value(), miningOnly.value(), containers.value()),
@@ -325,16 +325,16 @@ final class P4kReducedCargoGrids {
    *     is unreadable
    */
   @NotNull
-  private static P4kItemValue<Double> capacity(@NotNull JsonNode row) {
+  private static P4kComponentValue<Double> capacity(@NotNull JsonNode row) {
     JsonNode cell = P4kReducedCells.child(row.get("capacity"), "scu");
     Double scu = P4kReducedCells.number(cell);
     if (scu == null || scu < 0) {
-      return new P4kItemValue<>(
+      return new P4kComponentValue<>(
           null,
           P4kValueOrigin.ENCRYPTED,
           P4kReducedCells.isUnstated(cell) ? Set.of() : Set.of(CAPACITY));
     }
-    return new P4kItemValue<>(scu, P4kReducedCells.strictest(cell), Set.of());
+    return new P4kComponentValue<>(scu, P4kReducedCells.strictest(cell), Set.of());
   }
 
   /**

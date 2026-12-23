@@ -22,9 +22,11 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipPowerPools;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
@@ -39,6 +41,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.AllArgsConstructor;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -50,10 +53,11 @@ import org.springframework.stereotype.Component;
  * manufacturer, name, crew size ({@code crew_max}), role, career, mass, hull health ({@code
  * health}), size ({@code size_class}), vehicle kind, the vehicle's port tags ({@code
  * item_port_tags}, {@code required_item_tags}, REQ-P4K-102), the container sizes its cargo grids
- * take ({@code cargo_container_scu}, REQ-P4K-104), the fuel capacity its default loadout sums to
- * ({@code fuel_hydrogen}, {@code fuel_quantum}) and the insurance facts, plus the cargo ({@code
- * scu}) when every cargo grid was read. A {@code null} catalogue value never clears a stored one.
- * An APPLY attests the origin of each of these columns (REQ-P4K-085).
+ * take ({@code cargo_container_scu}, REQ-P4K-104), its power pools ({@code power_pools},
+ * REQ-P4K-119), the fuel capacity its default loadout sums to ({@code fuel_hydrogen}, {@code
+ * fuel_quantum}) and the insurance facts, plus the cargo ({@code scu}) when every cargo grid was
+ * read. A {@code null} catalogue value never clears a stored one. An APPLY attests the origin of
+ * each of these columns (REQ-P4K-085).
  */
 @Component
 @RequiredArgsConstructor
@@ -405,6 +409,14 @@ class P4kShipBaseData {
         ship.cargoContainerScu().origin(),
         row::setCargoContainerScu,
         List::toString);
+    P4kSourced<ShipPowerPools> pools = powerPools(ship);
+    sink.put(
+        "power_pools",
+        row.getPowerPools(),
+        pools.value(),
+        pools.origin(),
+        row::setPowerPools,
+        P4kShipBaseData::describe);
     P4kShipFuel fuel = ship.fuel();
     sink.put(
         "fuel_hydrogen",
@@ -422,6 +434,36 @@ class P4kShipBaseData {
         String::valueOf);
     P4kShipInsurance insurance = ship.insurance();
     insuranceFacts(row, insurance == null ? NO_INSURANCE : insurance, sink);
+  }
+
+  /**
+   * Reads a record's power pools.
+   *
+   * @param ship the record
+   * @return the pools, absent when the catalogue lists none or one of their values cannot be read
+   */
+  @NotNull
+  private static P4kSourced<ShipPowerPools> powerPools(@NotNull P4kShipDto ship) {
+    P4kComponentValue<ShipPowerPools> pools = ship.powerPools();
+    return pools == null || !pools.unreadable().isEmpty()
+        ? P4kSourced.absent()
+        : P4kSourced.of(pools.value(), pools.origin());
+  }
+
+  /**
+   * Renders power pools for the change report.
+   *
+   * @param pools the pools
+   * @return each pool's item type with its size or most items
+   */
+  @NotNull
+  private static String describe(@NotNull ShipPowerPools pools) {
+    return pools.pools().stream()
+        .map(pool ->
+            pool.itemType()
+                + ' '
+                + (pool.poolSize() == null ? pool.maxItemCount() : pool.poolSize()))
+        .collect(Collectors.joining(", "));
   }
 
   /**

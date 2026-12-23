@@ -152,6 +152,12 @@ public record P4kCatalogue(
   public static final String RESOURCE_OUTPUT = "resourceOutput";
 
   /**
+   * The completeness key of the items' signatures ({@link P4kItemLoadoutValues#signature()}):
+   * complete when the catalogue lists every resource component (REQ-P4K-119).
+   */
+  public static final String SIGNATURES = "signatures";
+
+  /**
    * The completeness key of the starmap objects' storage registrations (REQ-P4K-083), which only
    * the reduced catalogue states.
    */

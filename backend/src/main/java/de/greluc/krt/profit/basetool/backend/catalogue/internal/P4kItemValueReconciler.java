@@ -24,9 +24,9 @@ import static java.util.stream.Collectors.toUnmodifiableSet;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemValueRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemLoadoutValues;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import jakarta.persistence.EntityManager;
 import java.util.Objects;
@@ -54,7 +54,7 @@ final class P4kItemValueReconciler<R extends GameItemValueRow<V>, V>
   private final String dataset;
 
   /** Reads the table's values from an item's. */
-  private final Function<P4kItemLoadoutValues, P4kItemValue<V>> values;
+  private final Function<P4kItemLoadoutValues, P4kComponentValue<V>> values;
 
   /** Creates a row. */
   private final RowFactory<R, V> rows;
@@ -72,7 +72,7 @@ final class P4kItemValueReconciler<R extends GameItemValueRow<V>, V>
       @NotNull JpaRepository<R, UUID> repository,
       @NotNull EntityManager entityManager,
       @NotNull String dataset,
-      @NotNull Function<P4kItemLoadoutValues, @Nullable P4kItemValue<V>> values,
+      @NotNull Function<P4kItemLoadoutValues, @Nullable P4kComponentValue<V>> values,
       @NotNull RowFactory<R, V> rows) {
     super(repository, entityManager, dataset);
     this.repository = repository;
@@ -127,7 +127,7 @@ final class P4kItemValueReconciler<R extends GameItemValueRow<V>, V>
   @Override
   @NotNull
   P4kItemReading<P4kSourced<V>> read(@NotNull P4kItemDto item) {
-    P4kItemValue<V> read = values.apply(item.loadoutValues());
+    P4kComponentValue<V> read = values.apply(item.loadoutValues());
     if (read != null && !read.unreadable().isEmpty()) {
       return new P4kItemReading.Unknown<>(
           read.unreadable().stream()

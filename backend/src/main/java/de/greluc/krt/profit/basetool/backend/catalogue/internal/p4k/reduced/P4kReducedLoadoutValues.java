@@ -24,9 +24,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MissileValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SignatureValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemLoadoutValues;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemValue;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -51,6 +53,15 @@ final class P4kReducedLoadoutValues {
   /** The damage payload that states one amount per damage type. */
   private static final String DAMAGE_INFO = "info";
 
+  /** The field of a resource component holding its states. */
+  private static final String STATES = "states";
+
+  /** The field of a state's signature holding the electromagnetic one. */
+  private static final String ELECTROMAGNETIC = "EMSignature";
+
+  /** The field of a state's signature holding the infrared one. */
+  private static final String INFRARED = "IRSignature";
+
   /** The field of an explosive holding its tagged configuration. */
   private static final String CONFIGURATION = "configuration";
 
@@ -66,9 +77,12 @@ final class P4kReducedLoadoutValues {
   /** The field of an explosion holding its damage. */
   private static final String DAMAGE = "damage";
 
-  private final P4kReducedComponents<P4kItemValue<MissileValues>> missiles =
+  private final P4kReducedComponents<P4kComponentValue<MissileValues>> missiles =
       new P4kReducedComponents<>();
-  private final P4kReducedComponents<P4kItemValue<ResourceOutputValues>> outputs =
+  private final P4kReducedComponents<P4kComponentValue<ResourceOutputValues>> outputs =
+      new P4kReducedComponents<>();
+
+  private final P4kReducedComponents<P4kComponentValue<SignatureValues>> signatures =
       new P4kReducedComponents<>();
 
   /**
@@ -81,7 +95,10 @@ final class P4kReducedLoadoutValues {
   void accept(@NotNull String path, @NotNull JsonNode row) {
     switch (path) {
       case EXPLOSIVES -> missiles.accept(row, missile(row));
-      case P4kReducedItemStats.Paths.RESOURCE_COMPONENTS -> outputs.accept(row, output(row));
+      case P4kReducedItemStats.Paths.RESOURCE_COMPONENTS -> {
+        outputs.accept(row, output(row));
+        signatures.accept(row, signature(row));
+      }
       default -> throw new IllegalArgumentException("Not a loadout value dataset: " + path);
     }
   }
@@ -94,8 +111,10 @@ final class P4kReducedLoadoutValues {
    * @return the values
    */
   @NotNull
-  P4kItemLoadoutValues of(@NotNull String guid, @Nullable P4kItemValue<CargoGridValues> cargoGrid) {
-    return new P4kItemLoadoutValues(cargoGrid, missiles.of(guid), outputs.of(guid));
+  P4kItemLoadoutValues of(
+      @NotNull String guid, @Nullable P4kComponentValue<CargoGridValues> cargoGrid) {
+    return new P4kItemLoadoutValues(
+        cargoGrid, missiles.of(guid), outputs.of(guid), signatures.of(guid));
   }
 
   /**
@@ -105,7 +124,7 @@ final class P4kReducedLoadoutValues {
    * @return the damage and radii; a damage payload that states no amount per type is unreadable
    */
   @NotNull
-  private static P4kItemValue<MissileValues> missile(@NotNull JsonNode row) {
+  private static P4kComponentValue<MissileValues> missile(@NotNull JsonNode row) {
     P4kReducedFields fields = new P4kReducedFields(row);
     if (!MISSILE.equals(fields.text(CONFIGURATION, TYPE))) {
       return fields.reading(null);
@@ -132,11 +151,11 @@ final class P4kReducedLoadoutValues {
    * @return the first power and the first coolant flow with their units
    */
   @NotNull
-  private static P4kItemValue<ResourceOutputValues> output(@NotNull JsonNode row) {
+  private static P4kComponentValue<ResourceOutputValues> output(@NotNull JsonNode row) {
     Set<String> unreadable = new HashSet<>();
     Flow power = flow(row, "Power", unreadable);
     Flow coolant = flow(row, "Coolant", unreadable);
-    return new P4kItemValue<>(
+    return new P4kComponentValue<>(
         power == null && coolant == null
             ? null
             : new ResourceOutputValues(
@@ -151,6 +170,53 @@ final class P4kReducedLoadoutValues {
   @NotNull
   private static P4kValueOrigin origin(@Nullable Flow flow) {
     return flow == null ? P4kValueOrigin.UNENCRYPTED : flow.origin();
+  }
+
+  /**
+   * Reads the signature of a resource component; of several states of one name the first counts.
+   *
+   * @param row the {@code configurations.resourceComponents} row
+   * @return the nominal signatures while online and while travelling
+   */
+  @NotNull
+  private static P4kComponentValue<SignatureValues> signature(@NotNull JsonNode row) {
+    P4kReducedFields fields = new P4kReducedFields(row);
+    List<JsonNode> states = P4kReducedCells.list(row.get(STATES));
+    String online = place(states, P4kReducedFlowFacts.ONLINE);
+    String travelling = place(states, P4kReducedFlowFacts.TRAVELLING);
+    Double onlineEm = nominal(fields, online, ELECTROMAGNETIC);
+    Double onlineIr = nominal(fields, online, INFRARED);
+    Double travellingEm = nominal(fields, travelling, ELECTROMAGNETIC);
+    Double travellingIr = nominal(fields, travelling, INFRARED);
+    return fields.reading(
+        P4kReducedFields.anyStated(onlineEm, onlineIr, travellingEm, travellingIr)
+            ? new SignatureValues(onlineEm, onlineIr, travellingEm, travellingIr)
+            : null);
+  }
+
+  /**
+   * Finds the place of a state.
+   *
+   * @param states the component's states
+   * @param name the state's name
+   * @return the place of the first state of the name, or {@code null} when there is none
+   */
+  @Nullable
+  private static String place(@NotNull List<JsonNode> states, @NotNull String name) {
+    for (int place = 0; place < states.size(); place++) {
+      if (name.equals(P4kReducedCells.text(P4kReducedCells.child(states.get(place), "name")))) {
+        return String.valueOf(place);
+      }
+    }
+    return null;
+  }
+
+  @Nullable
+  private static Double nominal(
+      @NotNull P4kReducedFields fields, @Nullable String state, @NotNull String kind) {
+    return state == null
+        ? null
+        : fields.number(STATES, state, "signatureParams", kind, "nominalSignature");
   }
 
   /**
