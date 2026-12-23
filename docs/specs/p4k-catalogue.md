@@ -121,7 +121,7 @@ reader holds (everything but the streamed loadouts and the skipped datasets) may
 `krt.p4k-import.held-limit-bytes` of catalogue JSON (`P4kImportProperties`, 512,000,000 bytes).
 The reader counts them after every row, so a preview or APPLY never holds more than that plus one
 row. The reduced LIVE export of p4kx 0.5.6 (change 13468618, 767 MB decompressed) spells every
-value out as a sourced cell: its held datasets span about 311 MB of JSON, of which the reader
+value out as a sourced cell: its held datasets span about 324 MB of JSON, of which the reader
 keeps only the fields it maps, about 150 MB of heap; its loadouts stream and do not count. Of
 `projections.contracts` (45.6 MB) and `projections.missionTitles` (8.0 MB) the reader reads and
 counts only the fields its parts keep (REQ-P4K-089). Its head fields `source`, `exportHealth`

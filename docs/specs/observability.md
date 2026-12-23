@@ -5489,7 +5489,8 @@ Every label is a fixed enumeration (REQ-OBS-006).
   `basetool_sharing_bans`.
 - `basetool_catalogue_weapons_several_fire_modes`.
 - `basetool_catalogue_port_types_unknown` (implemented, `P4kCatalogueBusinessGauges`): the distinct
-  port types of the last APPLY run's `UNKNOWN_VALUE` rows with `field_name` `types`.
+  port types of the last APPLY run's `UNKNOWN_VALUE` rows with `field_name` `types`. Its alert
+  `PortTypeUnknown` and its panel come with #4479.
 - `loadout_report_cleanup` (daily) reports through `TaskMetrics` and joins `ScheduledJobStale`.
 
 Alerts, all `warning`: **`LoadoutCalculatorSlow`**, **`LoadoutCalculatorFailures`**,
