@@ -24,8 +24,10 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kManufacturerDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.List;
@@ -226,6 +228,20 @@ class P4kRecordPathsTest {
         .isThrownBy(() ->
             P4kRecordPaths.target(
                 P4kBlueprintDto.class, P4kCorrectionPath.parse("tiers[mandatory=x].count"), null));
+  }
+
+  @Test
+  void theJoinedValuesOfAnItemAndAShip_areRefused() {
+    for (String path :
+        List.of("facts", "facts.values", "loadoutValues", "loadoutValues.cargoGrid")) {
+      assertThatIllegalArgumentException()
+          .as(path)
+          .isThrownBy(
+              () -> P4kRecordPaths.target(P4kItemDto.class, P4kCorrectionPath.parse(path), null));
+    }
+    assertThatIllegalArgumentException()
+        .isThrownBy(() ->
+            P4kRecordPaths.target(P4kShipDto.class, P4kCorrectionPath.parse("powerPools"), null));
   }
 
   @Test

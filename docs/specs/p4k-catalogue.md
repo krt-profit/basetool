@@ -4288,7 +4288,10 @@ record and, for a list, the index of one entry. The path names record components
 `.`, and a list on the way narrows to one entry by its position (`tiers[1].craftTimeSeconds`) or by
 the one entry whose plain component holds a value (`optional[slot=second].count`); it has at most
 255 characters, never names the record's GUID or a value's origin, and ends at a plain value, a
-record, or, with an index, one list entry. Every kind but the pledge dataset is correctable. A
+record, or, with an index, one list entry. Every kind but the pledge dataset is correctable. Not
+correctable are the values the import joins from several rows of the export with one origin: an
+item's facts (`facts`, REQ-P4K-111) and loadout values (`loadoutValues`, REQ-P4K-119) and a ship's
+power pools (`powerPools`, REQ-P4K-119); a path to or into them is refused. A
 value is stored as the canonical JSON of the field's type, so two equal values have equal text; a
 dangling reference is a valid value.
 
@@ -4314,7 +4317,8 @@ Personensuche and reviewed by hand on an erasure. The live corrections per sourc
   or list entry through to its value; a replaced value lands in a copy of the record and keeps its
   origin.
 - [x] A path to the GUID, to an origin, to a missing component, a list without an index, an index
-  on a plain value and a selector on a record value are refused.
+  on a plain value and a selector on a record value are refused, and so is one to an item's facts
+  or loadout values or a ship's power pools.
 - [x] A second live correction on the same address and source is refused; a lifted one does not
   block a new one.
 

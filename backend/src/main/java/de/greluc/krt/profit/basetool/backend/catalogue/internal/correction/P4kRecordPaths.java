@@ -20,6 +20,9 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.correction;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemLoadoutValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.lang.reflect.ParameterizedType;
@@ -54,6 +57,10 @@ final class P4kRecordPaths {
   private static final Set<Class<?>> SCALARS =
       Set.of(String.class, Integer.class, Long.class, Double.class, Boolean.class);
 
+  /** The values the reader joins from several rows with their origin, which no path names. */
+  private static final Set<Class<?>> JOINED_VALUES =
+      Set.of(P4kItemFacts.class, P4kItemLoadoutValues.class, P4kComponentValue.class);
+
   /** Non-instantiable. */
   private P4kRecordPaths() {}
 
@@ -80,8 +87,8 @@ final class P4kRecordPaths {
    * @param index the entry of the list the path reaches, or {@code null} for the value itself
    * @return the value's type
    * @throws IllegalArgumentException when the path names no component, reaches a list without an
-   *     index, an index on something other than a list, the record's GUID, an origin, or a value of
-   *     a type no correction holds
+   *     index, an index on something other than a list, the record's GUID, an origin, a value the
+   *     reader joins from several rows, or a value of a type no correction holds
    */
   @NotNull
   static Target target(
@@ -100,6 +107,10 @@ final class P4kRecordPaths {
         throw new IllegalArgumentException("An origin is no corrected value: " + path.text());
       }
       type = unwrap(component.getGenericType());
+      if (JOINED_VALUES.contains(rawClass(type))) {
+        throw new IllegalArgumentException(
+            "The export states no such value in one place: " + path.text());
+      }
       gameText |= type == P4kLocalisedText.class && !DISPLAY_NAME.equals(segment.component());
       if (segment.selector() != null) {
         type = unwrap(elementType(type, path));
