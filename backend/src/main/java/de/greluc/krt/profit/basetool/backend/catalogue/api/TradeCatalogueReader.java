@@ -47,6 +47,26 @@ public interface TradeCatalogueReader {
   List<TradeTerminalFacts> terminals();
 
   /**
+   * Tells which terminals exist, whether they are offered or not.
+   *
+   * @param ids the ids to look up, at least one
+   * @return those that name a terminal
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> knownTerminalIds(@NotNull Set<UUID> ids);
+
+  /**
+   * Tells which commodities exist, whether they are offered or not.
+   *
+   * @param ids the ids to look up, at least one
+   * @return those that name a commodity
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> knownCommodityIds(@NotNull Set<UUID> ids);
+
+  /**
    * Reads the resource groups a commodity filter offers (REQ-P4K-025).
    *
    * @return their ids

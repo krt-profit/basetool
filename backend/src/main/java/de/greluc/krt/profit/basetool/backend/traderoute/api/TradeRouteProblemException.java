@@ -21,8 +21,10 @@ package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
 import de.greluc.krt.profit.basetool.backend.kernel.DomainProblem;
 import java.util.Map;
+import java.util.UUID;
 import lombok.Getter;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.http.HttpStatus;
 
@@ -36,6 +38,9 @@ public final class TradeRouteProblemException extends DomainProblem {
   /** The problem code the response carries. */
   private final TradeRouteProblemCode problemCode;
 
+  /** The id an unknown-reference refusal is about; {@code null} for every other code. */
+  private final @Nullable UnknownRouteReference unknownReference;
+
   /**
    * Creates the exception.
    *
@@ -44,8 +49,34 @@ public final class TradeRouteProblemException extends DomainProblem {
    */
   public TradeRouteProblemException(
       @NotNull TradeRouteProblemCode problemCode, @NotNull String messageKey) {
+    this(problemCode, messageKey, null);
+  }
+
+  private TradeRouteProblemException(
+      @NotNull TradeRouteProblemCode problemCode,
+      @NotNull String messageKey,
+      @Nullable UnknownRouteReference unknownReference) {
     super(messageKey);
     this.problemCode = problemCode;
+    this.unknownReference = unknownReference;
+  }
+
+  /**
+   * Creates the refusal of an id that names nothing the member may use.
+   *
+   * @param messageKey the bundle key of the detail
+   * @param pointer the JSON Pointer of the value or list in the {@link RouteRequest} that holds the
+   *     id
+   * @param id the id
+   * @return the exception
+   */
+  @NotNull
+  public static TradeRouteProblemException unknownReference(
+      @NotNull String messageKey, @NotNull String pointer, @NotNull UUID id) {
+    return new TradeRouteProblemException(
+        TradeRouteProblemCode.TRADE_ROUTE_UNKNOWN_REFERENCE,
+        messageKey,
+        new UnknownRouteReference(pointer, id));
   }
 
   @Override

@@ -29,14 +29,17 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -69,25 +72,43 @@ class RouteShipResolver {
   @Unmodifiable
   @Transactional(readOnly = true)
   List<RouteShip> resolve(@NotNull List<RouteShipEntry> entries, @NotNull UUID memberId) {
-    return entries.stream()
-        .flatMap(entry -> Collections.nCopies(entry.ships(), ship(entry, memberId)).stream())
-        .toList();
+    Map<UUID, QuantumDriveSupport> supportByType = new HashMap<>();
+    List<RouteShip> ships = new ArrayList<>();
+    for (int index = 0; index < entries.size(); index++) {
+      RouteShipEntry entry = entries.get(index);
+      ShipType type = typeOf(entry, "/ships/" + index, memberId);
+      QuantumDriveSupport support =
+          supportByType.computeIfAbsent(type.getId(), _ -> quantumDrives.supportOf(type));
+      ships.addAll(
+          Collections.nCopies(entry.ships(), ship(entry, "/ships/" + index, type, support)));
+    }
+    return List.copyOf(ships);
   }
 
   @NotNull
-  private RouteShip ship(@NotNull RouteShipEntry entry, @NotNull UUID memberId) {
+  private ShipType typeOf(
+      @NotNull RouteShipEntry entry, @NotNull String pointer, @NotNull UUID memberId) {
     ShipType type =
         entry.hangarShipId() == null
-            ? offeredType(Objects.requireNonNull(entry.shipTypeId()))
-            : typeOfOwnShip(entry.hangarShipId(), memberId);
+            ? offeredType(Objects.requireNonNull(entry.shipTypeId()), pointer + "/shipTypeId")
+            : typeOfOwnShip(entry.hangarShipId(), pointer + "/hangarShipId", memberId);
     requireSpaceship(type);
-    QuantumDriveSupport support = quantumDrives.supportOf(type);
+    return type;
+  }
+
+  @NotNull
+  private RouteShip ship(
+      @NotNull RouteShipEntry entry,
+      @NotNull String pointer,
+      @NotNull ShipType type,
+      @NotNull QuantumDriveSupport support) {
     if (support == QuantumDriveSupport.NONE) {
       throw new BadRequestException("error.traderoute.ship.noQuantumDrive");
     }
     UUID driveId = entry.quantumDriveId();
     if (driveId != null && !quantumDrives.isQuantumDrive(driveId)) {
-      throw unknown("error.traderoute.unknown.quantumDrive");
+      throw TradeRouteProblemException.unknownReference(
+          "error.traderoute.unknown.quantumDrive", pointer + "/quantumDriveId", driveId);
     }
     int capacity = capacityOf(type);
     if (capacity == 0) {
@@ -107,11 +128,13 @@ class RouteShipResolver {
   }
 
   @NotNull
-  private ShipType offeredType(@NotNull UUID shipTypeId) {
+  private ShipType offeredType(@NotNull UUID shipTypeId, @NotNull String pointer) {
     ShipType type =
         shipTypes
             .findById(shipTypeId)
-            .orElseThrow(() -> unknown("error.traderoute.unknown.shipType"));
+            .orElseThrow(() ->
+                TradeRouteProblemException.unknownReference(
+                    "error.traderoute.unknown.shipType", pointer, shipTypeId));
     if (!OfferedShipTypes.isOffered(type)) {
       throw new BadRequestException("error.traderoute.ship.notOffered");
     }
@@ -119,14 +142,15 @@ class RouteShipResolver {
   }
 
   @NotNull
-  private ShipType typeOfOwnShip(@NotNull UUID shipId, @NotNull UUID memberId) {
-    if (!hangarShips.existsByIdAndOwnerId(shipId, memberId)) {
-      throw unknown("error.traderoute.unknown.hangarShip");
-    }
-    return hangarShips
-        .findById(shipId)
+  private ShipType typeOfOwnShip(
+      @NotNull UUID shipId, @NotNull String pointer, @NotNull UUID memberId) {
+    return Optional.of(shipId)
+        .filter(id -> hangarShips.existsByIdAndOwnerId(id, memberId))
+        .flatMap(hangarShips::findById)
         .map(Ship::getShipType)
-        .orElseThrow(() -> unknown("error.traderoute.unknown.hangarShip"));
+        .orElseThrow(() ->
+            TradeRouteProblemException.unknownReference(
+                "error.traderoute.unknown.hangarShip", pointer, shipId));
   }
 
   private static void requireSpaceship(@NotNull ShipType type) {
@@ -144,11 +168,5 @@ class RouteShipResolver {
     boolean oreOnly =
         Boolean.TRUE.equals(type.getIsMining()) && !Boolean.TRUE.equals(type.getIsCargo());
     return scu == null || oreOnly ? 0 : scu.setScale(0, RoundingMode.DOWN).intValueExact();
-  }
-
-  @NotNull
-  private static TradeRouteProblemException unknown(@NotNull String messageKey) {
-    return new TradeRouteProblemException(
-        TradeRouteProblemCode.TRADE_ROUTE_UNKNOWN_REFERENCE, messageKey);
   }
 }

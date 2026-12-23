@@ -136,6 +136,17 @@ class StoredTradeCatalogueIntegrationTest {
   }
 
   @Test
+  @DisplayName("a terminal or commodity no longer offered is still known, a foreign id is not")
+  void withdrawnRowsAreStillKnown() {
+    UUID hidden = terminal(row -> row.setHidden(true));
+    UUID swept = commodity("Trade-Test-Swept", material -> material.setP4kDeletedAt(Instant.EPOCH));
+    UUID foreign = UUID.randomUUID();
+
+    assertThat(reader.knownTerminalIds(Set.of(hidden, foreign))).containsExactly(hidden);
+    assertThat(reader.knownCommodityIds(Set.of(swept, foreign))).containsExactly(swept);
+  }
+
+  @Test
   @DisplayName("a commodity reads with its group, every group above it and its flags")
   void aCommodityReadsWithItsGroupsAndFlags() {
     MaterialCategory root = group("Trade-Test-Root", null);

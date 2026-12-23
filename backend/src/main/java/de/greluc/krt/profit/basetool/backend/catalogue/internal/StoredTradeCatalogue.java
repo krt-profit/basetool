@@ -79,6 +79,20 @@ class StoredTradeCatalogue implements TradeCatalogueReader {
   @NotNull
   @Unmodifiable
   @Override
+  public Set<UUID> knownTerminalIds(@NotNull Set<UUID> ids) {
+    return Set.copyOf(trade.findTerminalIdsIn(ids));
+  }
+
+  @NotNull
+  @Unmodifiable
+  @Override
+  public Set<UUID> knownCommodityIds(@NotNull Set<UUID> ids) {
+    return Set.copyOf(trade.findCommodityIdsIn(ids));
+  }
+
+  @NotNull
+  @Unmodifiable
+  @Override
   public Set<UUID> resourceGroupIds() {
     return categories
         .findByP4kUuidIsNotNullAndP4kDeletedAtIsNullAndP4kHiddenAtIsNull(Sort.unsorted())

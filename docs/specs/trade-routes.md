@@ -428,19 +428,24 @@ far. One ship's money never funds another ship's purchase. No member balance pre
   validation fails.
 - A forced terminal that is also excluded is only excluded. An excluded start or end terminal fails
   validation, since the route would have no such end.
+- An excluded terminal or commodity the catalogue knows but does not offer any more (hidden, no
+  longer live, dropped from the pickers) has no effect and is ignored, since the browser keeps the
+  lists (REQ-TRADE-027). An id the catalogue does not know is refused, as is any other named
+  terminal or commodity that is not offered (REQ-TXCH-021).
 
 **Acceptance**
 
 - [ ] A forced terminal outside the filters is a marked stop; an excluded one never appears.
 
-**Enforced by (the admission):** `TerminalAdmissionTest`, `RouteRequestResolverTest`
+**Enforced by (the admission):** `TerminalAdmissionTest`, `RouteRequestResolverTest`,
+`StoredTradeCatalogueIntegrationTest`
 
 #### REQ-TRADE-025 — Commodity filters: categories, include, exclude, illegal and warning
 
 - **Categories:** a multi-select over the P4K resource-group tree (REQ-P4K-025); a group includes
   its subgroups; empty means all. A commodity without a group enters only when no category is chosen.
 - **Only these commodities** overrides the categories; **excluded commodities** beat every other
-  setting.
+  setting. One that is not offered any more is ignored (REQ-TRADE-024).
 - **Illegal** commodities are off by default ("allow illegal commodities"); allowed ones are marked.
   The engine does not assess scan risk.
 - **Warning commodities** (`is_volatile_qt`, `is_volatile_time`, `is_explosive`, `is_buggy`) are

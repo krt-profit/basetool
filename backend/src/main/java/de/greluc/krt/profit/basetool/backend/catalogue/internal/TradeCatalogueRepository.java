@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SelectableMaterialJpql;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.Query;
@@ -106,4 +107,22 @@ interface TradeCatalogueRepository extends Repository<Terminal, UUID> {
    */
   @Query("SELECT m FROM Material m WHERE" + SelectableMaterialJpql.SELECTABLE_MATERIAL)
   List<Material> findCommodities();
+
+  /**
+   * Finds the terminals among some ids, whatever their state.
+   *
+   * @param ids the ids
+   * @return those of a terminal
+   */
+  @Query("SELECT t.id FROM Terminal t WHERE t.id IN :ids")
+  List<UUID> findTerminalIdsIn(Collection<UUID> ids);
+
+  /**
+   * Finds the commodities among some ids, whatever their state.
+   *
+   * @param ids the ids
+   * @return those of a commodity
+   */
+  @Query("SELECT m.id FROM Material m WHERE m.id IN :ids")
+  List<UUID> findCommodityIdsIn(Collection<UUID> ids);
 }

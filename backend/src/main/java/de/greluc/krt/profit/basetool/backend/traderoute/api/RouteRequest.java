@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import lombok.With;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -66,9 +67,11 @@ public record RouteRequest(
     @Nullable @Min(1) Integer timeLimitMinutes,
     @Nullable @Min(1) @Max(RouteRequestLimits.MAX_AUEC) Long minimumProfit,
     @Valid RoutePlaceFilters places,
-    @Unmodifiable @Size(max = RouteRequestLimits.MAX_LISTED) Set<@NotNull UUID> forcedTerminalIds,
-    @Unmodifiable @Size(max = RouteRequestLimits.MAX_LISTED) Set<@NotNull UUID> excludedTerminalIds,
-    @Valid RouteCommodityFilters commodities,
+    @With @Unmodifiable @Size(max = RouteRequestLimits.MAX_LISTED)
+        Set<@NotNull UUID> forcedTerminalIds,
+    @With @Unmodifiable @Size(max = RouteRequestLimits.MAX_LISTED)
+        Set<@NotNull UUID> excludedTerminalIds,
+    @With @Valid RouteCommodityFilters commodities,
     @Valid RouteOfferFilters offers) {
 
   /** Copies the lists and fills in what the request leaves out. */

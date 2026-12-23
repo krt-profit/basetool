@@ -23,6 +23,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.Set;
 import java.util.UUID;
+import lombok.With;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
@@ -38,7 +39,7 @@ import org.jetbrains.annotations.Unmodifiable;
 public record RouteCommodityFilters(
     @Unmodifiable @Size(max = RouteRequestLimits.MAX_LISTED) Set<@NotNull UUID> categoryIds,
     @Unmodifiable @Size(max = RouteRequestLimits.MAX_LISTED) Set<@NotNull UUID> includedIds,
-    @Unmodifiable @Size(max = RouteRequestLimits.MAX_LISTED) Set<@NotNull UUID> excludedIds,
+    @With @Unmodifiable @Size(max = RouteRequestLimits.MAX_LISTED) Set<@NotNull UUID> excludedIds,
     boolean illegalAllowed,
     boolean warningAllowed) {
 

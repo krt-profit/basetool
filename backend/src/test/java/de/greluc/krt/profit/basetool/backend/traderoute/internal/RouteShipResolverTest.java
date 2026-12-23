@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveCatalogue;
@@ -36,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.UnknownRouteReference;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import java.math.BigDecimal;
 import java.util.List;
@@ -90,6 +92,18 @@ class RouteShipResolverTest {
   }
 
   @Test
+  @DisplayName("a type several entries name is asked for its quantum drive once")
+  void aRepeatedTypeIsAskedForItsDriveOnce() {
+    UUID shipId = hangarShip(MEMBER);
+
+    resolver.resolve(
+        List.of(ofType(type.getId(), null), ofType(type.getId(), null), fromHangar(shipId)),
+        MEMBER);
+
+    verify(quantumDrives).supportOf(type);
+  }
+
+  @Test
   @DisplayName("the member's own hangar ship flies as its type, though the pickers dropped it")
   void anOwnHangarShipFliesAsItsType() {
     type.setHidden(true);
@@ -107,12 +121,13 @@ class RouteShipResolverTest {
   @DisplayName("another member's hangar ship answers like one that does not exist")
   void aForeignHangarShipIsUnknown() {
     UUID foreign = hangarShip(UUID.randomUUID());
+    UUID missing = UUID.randomUUID();
 
     assertThatThrownBy(() -> resolver.resolve(List.of(fromHangar(foreign)), MEMBER))
-        .satisfies(RouteShipResolverTest::isUnknownReference)
+        .satisfies(thrown -> isUnknownReference(thrown, "/ships/0/hangarShipId", foreign))
         .hasMessage("error.traderoute.unknown.hangarShip");
-    assertThatThrownBy(() -> resolver.resolve(List.of(fromHangar(UUID.randomUUID())), MEMBER))
-        .satisfies(RouteShipResolverTest::isUnknownReference)
+    assertThatThrownBy(() -> resolver.resolve(List.of(fromHangar(missing)), MEMBER))
+        .satisfies(thrown -> isUnknownReference(thrown, "/ships/0/hangarShipId", missing))
         .hasMessage("error.traderoute.unknown.hangarShip");
   }
 
@@ -123,7 +138,7 @@ class RouteShipResolverTest {
     when(shipTypes.findById(missing)).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> resolver.resolve(List.of(ofType(missing, null)), MEMBER))
-        .satisfies(RouteShipResolverTest::isUnknownReference)
+        .satisfies(thrown -> isUnknownReference(thrown, "/ships/0/shipTypeId", missing))
         .hasMessage("error.traderoute.unknown.shipType");
   }
 
@@ -195,10 +210,11 @@ class RouteShipResolverTest {
   @DisplayName("a drive id that names no quantum drive is unknown")
   void anotherItemIsNoDrive() {
     when(quantumDrives.isQuantumDrive(any())).thenReturn(false);
-    RouteShipEntry entry = ofType(type.getId(), UUID.randomUUID());
+    UUID item = UUID.randomUUID();
+    List<RouteShipEntry> entries = List.of(ofType(type.getId(), null), ofType(type.getId(), item));
 
-    assertThatThrownBy(() -> resolver.resolve(List.of(entry), MEMBER))
-        .satisfies(RouteShipResolverTest::isUnknownReference)
+    assertThatThrownBy(() -> resolver.resolve(entries, MEMBER))
+        .satisfies(thrown -> isUnknownReference(thrown, "/ships/1/quantumDriveId", item))
         .hasMessage("error.traderoute.unknown.quantumDrive");
   }
 
@@ -227,12 +243,15 @@ class RouteShipResolverTest {
     return new RouteShipEntry(null, null, shipId, null, 0, null);
   }
 
-  private static void isUnknownReference(Throwable thrown) {
+  private static void isUnknownReference(Throwable thrown, String pointer, UUID id) {
     assertThat(thrown)
         .isInstanceOfSatisfying(
             TradeRouteProblemException.class,
-            problem ->
-                assertThat(problem.getProblemCode())
-                    .isEqualTo(TradeRouteProblemCode.TRADE_ROUTE_UNKNOWN_REFERENCE));
+            problem -> {
+              assertThat(problem.getProblemCode())
+                  .isEqualTo(TradeRouteProblemCode.TRADE_ROUTE_UNKNOWN_REFERENCE);
+              assertThat(problem.getUnknownReference())
+                  .isEqualTo(new UnknownRouteReference(pointer, id));
+            });
   }
 }

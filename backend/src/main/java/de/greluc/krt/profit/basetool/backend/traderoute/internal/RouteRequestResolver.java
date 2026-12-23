@@ -25,15 +25,11 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCod
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshotSource;
 import java.time.Duration;
-import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -52,6 +48,7 @@ public class RouteRequestResolver {
 
   private final RouteSnapshotSource snapshots;
   private final RouteShipResolver ships;
+  private final RouteReferenceResolver references;
   private final TradeRouteProperties properties;
 
   /**
@@ -66,25 +63,24 @@ public class RouteRequestResolver {
    */
   @NotNull
   public RouteQuery resolve(@NotNull RouteRequest request, @NotNull UUID memberId) {
-    int maxStops = maxStopsOf(request);
-    requireKnownReferences(request, snapshots.current());
+    final int maxStops = maxStopsOf(request);
+    List<RouteShip> flying = ships.resolve(request.ships(), memberId);
+    RouteRequest known = references.resolve(request, snapshots.current());
     RouteQuery query =
         new RouteQuery(
-            ships.resolve(request.ships(), memberId),
+            flying,
             maxStops,
-            request.roundTrip(),
-            request.startTerminalId(),
-            request.endTerminalId(),
-            request.objective(),
-            request.timeLimitMinutes() == null
-                ? null
-                : Duration.ofMinutes(request.timeLimitMinutes()),
-            request.minimumProfit(),
-            request.places(),
-            forcedAndNotExcluded(request),
-            request.excludedTerminalIds(),
-            request.commodities(),
-            request.offers());
+            known.roundTrip(),
+            known.startTerminalId(),
+            known.endTerminalId(),
+            known.objective(),
+            known.timeLimitMinutes() == null ? null : Duration.ofMinutes(known.timeLimitMinutes()),
+            known.minimumProfit(),
+            known.places(),
+            known.forcedTerminalIds(),
+            known.excludedTerminalIds(),
+            known.commodities(),
+            known.offers());
     requireAllowedEnds(query);
     requireRoomForNamedTerminals(query);
     requireDrivesForTimes(query);
@@ -102,49 +98,6 @@ public class RouteRequestResolver {
           "error.traderoute.stops.aboveSearchLimit");
     }
     return request.maxStops();
-  }
-
-  private static void requireKnownReferences(
-      @NotNull RouteRequest request, @NotNull RouteSnapshot snapshot) {
-    Set<UUID> terminals = snapshot.terminals().keySet();
-    requireKnown(
-        request.places().starSystemIds(),
-        snapshot.starSystemIds(),
-        "error.traderoute.unknown.starSystem");
-    requireKnown(namedTerminals(request), terminals, "error.traderoute.unknown.terminal");
-    requireKnown(request.excludedTerminalIds(), terminals, "error.traderoute.unknown.terminal");
-    requireKnown(
-        request.commodities().categoryIds(),
-        snapshot.categoryIds(),
-        "error.traderoute.unknown.category");
-    Set<UUID> commodities = snapshot.commodities().keySet();
-    requireKnown(
-        request.commodities().includedIds(), commodities, "error.traderoute.unknown.commodity");
-    requireKnown(
-        request.commodities().excludedIds(), commodities, "error.traderoute.unknown.commodity");
-  }
-
-  @NotNull
-  private static List<UUID> namedTerminals(@NotNull RouteRequest request) {
-    return Stream.concat(
-            request.forcedTerminalIds().stream(),
-            Stream.of(request.startTerminalId(), request.endTerminalId()).filter(Objects::nonNull))
-        .toList();
-  }
-
-  private static void requireKnown(
-      @NotNull Collection<UUID> asked, @NotNull Set<UUID> known, @NotNull String messageKey) {
-    if (!known.containsAll(asked)) {
-      throw new TradeRouteProblemException(
-          TradeRouteProblemCode.TRADE_ROUTE_UNKNOWN_REFERENCE, messageKey);
-    }
-  }
-
-  @NotNull
-  private static Set<UUID> forcedAndNotExcluded(@NotNull RouteRequest request) {
-    return request.forcedTerminalIds().stream()
-        .filter(terminal -> !request.excludedTerminalIds().contains(terminal))
-        .collect(Collectors.toUnmodifiableSet());
   }
 
   private static void requireAllowedEnds(@NotNull RouteQuery query) {

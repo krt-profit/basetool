@@ -24,7 +24,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
@@ -35,12 +37,14 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.UnknownRouteReference;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import java.time.Duration;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -55,6 +59,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import tools.jackson.databind.json.JsonMapper;
 
 /** What the current data and the limits refuse in a route request (REQ-TRADE-020 to 026). */
 class RouteRequestResolverTest {
@@ -65,6 +70,7 @@ class RouteRequestResolverTest {
   private static final UUID COMMODITY = UUID.randomUUID();
   private static final List<UUID> TERMINALS = Stream.generate(UUID::randomUUID).limit(5).toList();
   private static final UUID UNKNOWN = UUID.randomUUID();
+  private static final UUID WITHDRAWN = UUID.randomUUID();
 
   private static final RouteSnapshot SNAPSHOT =
       new RouteSnapshot(
@@ -77,6 +83,7 @@ class RouteRequestResolverTest {
           Map.of(COMMODITY, new RouteCommodity(COMMODITY, Set.of(CATEGORY), false, Set.of())));
 
   private final RouteShipResolver ships = mock(RouteShipResolver.class);
+  private final TradeCatalogueReader catalogue = mock(TradeCatalogueReader.class);
 
   @BeforeEach
   void setUp() {
@@ -112,13 +119,70 @@ class RouteRequestResolverTest {
         .satisfies(thrown -> hasCode(thrown, "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT"));
   }
 
-  @ParameterizedTest(name = "{0}")
+  @ParameterizedTest(name = "{1}")
   @MethodSource("requestsWithAnUnknownId")
-  @DisplayName("an id that names nothing is refused, whichever list holds it")
-  void anUnknownIdIsRefused(String messageKey, Draft draft) {
-    assertThatThrownBy(() -> resolver(10).resolve(draft.build(), MEMBER))
+  @DisplayName("an id that names nothing is refused with its place, whichever list holds it")
+  void anUnknownIdIsRefused(String messageKey, String pointer, Draft draft) {
+    RouteRequest request = draft.build();
+
+    assertThatThrownBy(() -> resolver(10).resolve(request, MEMBER))
         .hasMessage(messageKey)
-        .satisfies(thrown -> hasCode(thrown, "TRADE_ROUTE_UNKNOWN_REFERENCE"));
+        .satisfies(thrown -> hasCode(thrown, "TRADE_ROUTE_UNKNOWN_REFERENCE"))
+        .satisfies(thrown -> names(thrown, pointer, UNKNOWN));
+    assertThat(JsonMapper.shared().valueToTree(request).at(pointer).toString())
+        .contains(UNKNOWN.toString());
+  }
+
+  @Test
+  @DisplayName("of several unknown ids the first of the request is named")
+  void theFirstUnknownIdIsNamed() {
+    UUID later = UUID.randomUUID();
+    Set<UUID> forced = new LinkedHashSet<>(List.of(TERMINALS.getFirst(), UNKNOWN, later));
+    Draft draft = new Draft().forced(forced).excluded(Set.of(later));
+
+    assertThatThrownBy(() -> resolver(10).resolve(draft.build(), MEMBER))
+        .satisfies(thrown -> names(thrown, "/forcedTerminalIds", UNKNOWN));
+  }
+
+  @Test
+  @DisplayName("an exclusion the catalogue knows but no longer offers is ignored")
+  void aWithdrawnExclusionIsIgnored() {
+    Set<UUID> withdrawn = Set.of(WITHDRAWN);
+    when(catalogue.knownTerminalIds(withdrawn)).thenReturn(withdrawn);
+    when(catalogue.knownCommodityIds(withdrawn)).thenReturn(withdrawn);
+    Draft draft =
+        new Draft()
+            .forced(withdrawn)
+            .excluded(Set.of(WITHDRAWN, TERMINALS.getFirst()))
+            .commodities(
+                new RouteCommodityFilters(
+                    Set.of(), Set.of(), Set.of(WITHDRAWN, COMMODITY), true, false));
+
+    RouteQuery query = resolver(10).resolve(draft.build(), MEMBER);
+
+    assertThat(query.forcedTerminalIds()).isEmpty();
+    assertThat(query.excludedTerminalIds()).containsExactly(TERMINALS.getFirst());
+    assertThat(query.commodities())
+        .isEqualTo(new RouteCommodityFilters(Set.of(), Set.of(), Set.of(COMMODITY), true, false));
+  }
+
+  @Test
+  @DisplayName("a terminal or commodity the catalogue no longer offers cannot be asked for")
+  void aWithdrawnIdCannotBeAskedFor() {
+    Set<UUID> withdrawn = Set.of(WITHDRAWN);
+    lenient().when(catalogue.knownTerminalIds(any())).thenReturn(withdrawn);
+    lenient().when(catalogue.knownCommodityIds(any())).thenReturn(withdrawn);
+    RouteCommodityFilters only =
+        new RouteCommodityFilters(Set.of(), withdrawn, Set.of(), false, false);
+
+    for (Draft draft :
+        List.of(
+            new Draft().start(WITHDRAWN),
+            new Draft().forced(withdrawn),
+            new Draft().commodities(only))) {
+      assertThatThrownBy(() -> resolver(10).resolve(draft.build(), MEMBER))
+          .satisfies(thrown -> hasCode(thrown, "TRADE_ROUTE_UNKNOWN_REFERENCE"));
+    }
   }
 
   static Stream<Arguments> requestsWithAnUnknownId() {
@@ -127,19 +191,25 @@ class RouteRequestResolverTest {
     String terminal = "error.traderoute.unknown.terminal";
     String commodity = "error.traderoute.unknown.commodity";
     return Stream.of(
-        Arguments.of(terminal, new Draft().start(UNKNOWN)),
-        Arguments.of(terminal, new Draft().end(UNKNOWN)),
-        Arguments.of(terminal, new Draft().forced(unknown)),
-        Arguments.of(terminal, new Draft().excluded(unknown)),
-        Arguments.of("error.traderoute.unknown.starSystem", new Draft().systems(unknown)),
+        Arguments.of(terminal, "/startTerminalId", new Draft().start(UNKNOWN)),
+        Arguments.of(terminal, "/endTerminalId", new Draft().end(UNKNOWN)),
+        Arguments.of(terminal, "/forcedTerminalIds", new Draft().forced(unknown)),
+        Arguments.of(terminal, "/excludedTerminalIds", new Draft().excluded(unknown)),
+        Arguments.of(
+            "error.traderoute.unknown.starSystem",
+            "/places/starSystemIds",
+            new Draft().systems(unknown)),
         Arguments.of(
             "error.traderoute.unknown.category",
+            "/commodities/categoryIds",
             new Draft().commodities(new RouteCommodityFilters(unknown, none, none, false, false))),
         Arguments.of(
             commodity,
+            "/commodities/includedIds",
             new Draft().commodities(new RouteCommodityFilters(none, unknown, none, false, false))),
         Arguments.of(
             commodity,
+            "/commodities/excludedIds",
             new Draft().commodities(new RouteCommodityFilters(none, none, unknown, false, false))));
   }
 
@@ -234,6 +304,7 @@ class RouteRequestResolverTest {
     return new RouteRequestResolver(
         () -> SNAPSHOT,
         ships,
+        new RouteReferenceResolver(catalogue),
         new TradeRouteProperties(new TradeRouteProperties.Limits(searchLimit, 10)));
   }
 
@@ -244,6 +315,15 @@ class RouteRequestResolverTest {
             problem ->
                 assertThat(problem.getProblemCode())
                     .isEqualTo(TradeRouteProblemCode.valueOf(code)));
+  }
+
+  private static void names(Throwable thrown, String pointer, UUID id) {
+    assertThat(thrown)
+        .isInstanceOfSatisfying(
+            TradeRouteProblemException.class,
+            problem ->
+                assertThat(problem.getUnknownReference())
+                    .isEqualTo(new UnknownRouteReference(pointer, id)));
   }
 
   private static RouteShip ship(boolean driveKnown) {
