@@ -63,7 +63,10 @@ final class P4kReducedParts {
   private final P4kReducedCargoGrids cargoGrids = new P4kReducedCargoGrids();
   private final P4kReducedShips ships = new P4kReducedShips();
   private final P4kReducedResources resources = new P4kReducedResources();
+  private final P4kReducedCargoLoading cargoLoading = new P4kReducedCargoLoading();
   private final P4kReducedStarmap starmap = new P4kReducedStarmap();
+  private final P4kReducedJumpPoints jumpPoints = new P4kReducedJumpPoints();
+  private final P4kReducedStarmapAmenities starmapAmenities = new P4kReducedStarmapAmenities();
   private final P4kReducedStorage storage = new P4kReducedStorage();
   private final P4kReducedBlueprints blueprints = new P4kReducedBlueprints();
   private final P4kReducedListings listings = new P4kReducedListings();
@@ -150,8 +153,14 @@ final class P4kReducedParts {
       ships.accept(path, row);
     } else if (P4kReducedResources.PATHS.contains(path)) {
       resources.accept(path, row);
+    } else if (P4kReducedCargoLoading.PATHS.contains(path)) {
+      cargoLoading.accept(row);
     } else if (P4kReducedStarmap.PATHS.contains(path)) {
       starmap.accept(path, row);
+    } else if (P4kReducedJumpPoints.PATHS.contains(path)) {
+      jumpPoints.accept(path, row);
+    } else if (P4kReducedStarmapAmenities.AMENITIES.equals(path)) {
+      starmapAmenities.accept(row);
     } else if (P4kReducedStorage.INVENTORIES.equals(path)) {
       storage.accept(row);
     } else if (P4kReducedBlueprints.PATHS.contains(path)) {
@@ -206,13 +215,14 @@ final class P4kReducedParts {
             powerPools),
         resources.commodities(texts),
         blueprints.blueprints(texts),
-        starmap.build(texts, storage),
+        starmap.build(texts, storage, jumpPoints, starmapAmenities),
         listings.shops(),
         listings.storeSlugs(),
         shipStorePledges,
         listings.paints(),
         resources.groups(texts),
         resources.types(texts),
+        cargoLoading.build(),
         blueprints.categories(texts),
         blueprintPools.build(texts),
         blueprints.references(texts),
@@ -255,7 +265,10 @@ final class P4kReducedParts {
     held.addAll(P4kReducedShips.PATHS);
     held.addAll(P4kReducedPledges.PATHS);
     held.addAll(P4kReducedResources.PATHS);
+    held.addAll(P4kReducedCargoLoading.PATHS);
     held.addAll(P4kReducedStarmap.PATHS);
+    held.addAll(P4kReducedJumpPoints.PATHS);
+    held.add(P4kReducedStarmapAmenities.AMENITIES);
     held.add(P4kReducedStorage.INVENTORIES);
     held.addAll(P4kReducedBlueprints.PATHS);
     held.addAll(P4kReducedListings.PATHS);

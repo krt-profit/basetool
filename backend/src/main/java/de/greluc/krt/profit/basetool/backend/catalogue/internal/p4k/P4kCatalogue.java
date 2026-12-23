@@ -27,10 +27,10 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * The parts of a catalogue the import holds in memory: the head, the five base kinds, the starmap
  * objects, the shops, the curated ship store slugs and pledges, the paints, the resource groups,
- * the resource types, the blueprint categories, the blueprint pools, the crafting records the
- * blueprints refer to, the reputation records, the contract records and the texts by key. The
- * loadouts are streamed in a pass of their own ({@link P4kCatalogueFormatReader#readLoadouts});
- * every other kind of the file is skipped while reading.
+ * the resource types, the cargo loading records, the blueprint categories, the blueprint pools, the
+ * crafting records the blueprints refer to, the reputation records, the contract records and the
+ * texts by key. The loadouts are streamed in a pass of their own ({@link
+ * P4kCatalogueFormatReader#readLoadouts}); every other kind of the file is skipped while reading.
  *
  * @param head the head
  * @param manufacturers the manufacturers, empty when the file has none
@@ -46,6 +46,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param paints the paints, empty when the file has none
  * @param resourceGroups the resource groups, empty when the file has none
  * @param resourceTypes the resource types, empty when the file has none
+ * @param cargoLoadingRules the global cargo loading records, empty when the file has none
  * @param blueprintCategories the blueprint categories, empty when the file has none
  * @param blueprintPools the blueprint pools, empty when the file has none
  * @param crafting the gameplay properties, dismantle processes and crafting globals
@@ -67,6 +68,7 @@ public record P4kCatalogue(
     @NotNull @Unmodifiable List<P4kPaintDto> paints,
     @NotNull @Unmodifiable List<P4kResourceGroupDto> resourceGroups,
     @NotNull @Unmodifiable List<P4kResourceTypeDto> resourceTypes,
+    @NotNull @Unmodifiable List<P4kCargoLoadingRuleDto> cargoLoadingRules,
     @NotNull @Unmodifiable List<P4kBlueprintCategoryDto> blueprintCategories,
     @NotNull @Unmodifiable List<P4kBlueprintPoolDto> blueprintPools,
     @NotNull P4kCraftingReferences crafting,
@@ -164,6 +166,13 @@ public record P4kCatalogue(
   public static final String FLIGHT_CONTROLLERS = "flightControllers";
 
   /**
+   * The completeness key of the turrets the pilot can fire ({@link
+   * P4kItemLoadoutValues#pilotControl()}): complete when the catalogue lists every turret component
+   * (REQ-P4K-119).
+   */
+  public static final String PILOT_CONTROL = "pilotControl";
+
+  /**
    * The completeness key of the starmap objects' storage registrations (REQ-P4K-083), which only
    * the reduced catalogue states.
    */
@@ -192,6 +201,7 @@ public record P4kCatalogue(
    * @param paints the paints
    * @param resourceGroups the resource groups
    * @param resourceTypes the resource types
+   * @param cargoLoadingRules the global cargo loading records
    * @param blueprintCategories the blueprint categories
    * @param blueprintPools the blueprint pools
    * @param crafting the crafting records
@@ -209,6 +219,7 @@ public record P4kCatalogue(
     paints = List.copyOf(paints);
     resourceGroups = List.copyOf(resourceGroups);
     resourceTypes = List.copyOf(resourceTypes);
+    cargoLoadingRules = List.copyOf(cargoLoadingRules);
     blueprintCategories = List.copyOf(blueprintCategories);
     blueprintPools = List.copyOf(blueprintPools);
   }
@@ -243,6 +254,7 @@ public record P4kCatalogue(
       case CONTRACT -> contracts.contracts();
       case CONTRACT_SCENARIO -> contracts.scenarios();
       case RESOURCE_TYPE -> resourceTypes;
+      case CARGO_LOADING_RULE -> cargoLoadingRules;
     };
   }
 
@@ -275,6 +287,12 @@ public record P4kCatalogue(
         paints,
         mapped(kind, P4kKind.RESOURCE_GROUP, resourceGroups, P4kResourceGroupDto.class, mapper),
         mapped(kind, P4kKind.RESOURCE_TYPE, resourceTypes, P4kResourceTypeDto.class, mapper),
+        mapped(
+            kind,
+            P4kKind.CARGO_LOADING_RULE,
+            cargoLoadingRules,
+            P4kCargoLoadingRuleDto.class,
+            mapper),
         mapped(
             kind,
             P4kKind.BLUEPRINT_CATEGORY,

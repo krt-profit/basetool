@@ -53,11 +53,12 @@ import org.springframework.stereotype.Component;
  * manufacturer, name, crew size ({@code crew_max}), role, career, mass, hull health ({@code
  * health}), size ({@code size_class}), vehicle kind, the vehicle's port tags ({@code
  * item_port_tags}, {@code required_item_tags}, REQ-P4K-102), the container sizes its cargo grids
- * take ({@code cargo_container_scu}, REQ-P4K-104), its power pools ({@code power_pools},
- * REQ-P4K-119), the fuel capacity its default loadout sums to ({@code fuel_hydrogen}, {@code
- * fuel_quantum}) and the insurance facts, plus the cargo ({@code scu}) when every cargo grid was
- * read. A {@code null} catalogue value never clears a stored one. An APPLY attests the origin of
- * each of these columns (REQ-P4K-085).
+ * take ({@code cargo_container_scu}, REQ-P4K-104), its freight capacity ({@code freight_scu},
+ * {@code freight_complete}), its power pools ({@code power_pools}, REQ-P4K-119), the fuel capacity
+ * its default loadout sums to ({@code fuel_hydrogen}, {@code fuel_quantum}) and the insurance
+ * facts, plus the cargo ({@code scu}) when every cargo grid was read. A {@code null} catalogue
+ * value never clears a stored one. An APPLY attests the origin of each of these columns
+ * (REQ-P4K-085).
  */
 @Component
 @RequiredArgsConstructor
@@ -409,6 +410,22 @@ class P4kShipBaseData {
         ship.cargoContainerScu().origin(),
         row::setCargoContainerScu,
         List::toString);
+    P4kSourced<Double> freight = ship.freight().scu();
+    sink.put(
+        "freight_scu",
+        row.getFreightScu(),
+        inCargoScale(freight.value()),
+        freight.origin(),
+        row::setFreightScu,
+        BigDecimal::toPlainString);
+    P4kSourced<Boolean> freightComplete = ship.freight().complete();
+    sink.put(
+        "freight_complete",
+        row.getFreightComplete(),
+        freightComplete.value(),
+        freightComplete.origin(),
+        row::setFreightComplete,
+        String::valueOf);
     P4kSourced<ShipPowerPools> pools = powerPools(ship);
     sink.put(
         "power_pools",
@@ -605,14 +622,24 @@ class P4kShipBaseData {
   }
 
   /**
-   * Converts a record's cargo to the scale of {@code ship_type.scu}.
+   * Returns a record's cargo in the scale of {@code ship_type.scu}.
    *
    * @param ship the record
    * @return the cargo in SCU, or {@code null} when the record states none
    */
   @Nullable
   private static BigDecimal cargo(@NotNull P4kShipDto ship) {
-    Double scu = ship.cargoScu().value();
+    return inCargoScale(ship.cargoScu().value());
+  }
+
+  /**
+   * Converts an amount to the scale of the cargo columns.
+   *
+   * @param scu the amount in SCU, or {@code null}
+   * @return the scaled amount, or {@code null}
+   */
+  @Nullable
+  private static BigDecimal inCargoScale(@Nullable Double scu) {
     return scu == null ? null : BigDecimal.valueOf(scu).setScale(SCU_SCALE, RoundingMode.HALF_UP);
   }
 

@@ -31,9 +31,9 @@ import org.jetbrains.annotations.Nullable;
  * @param maxSpeed the highest speed in metres per second, that of the {@code NAV} mode
  * @param boostSpeedForward the highest speed in metres per second while boosting forward
  * @param boostSpeedBackward the highest speed in metres per second while boosting backward
- * @param angularVelocityX the highest rotation rate about the X axis, as the game states it
- * @param angularVelocityY the highest rotation rate about the Y axis
- * @param angularVelocityZ the highest rotation rate about the Z axis
+ * @param angularVelocityX the highest pitch rate in degrees per second, about the X axis
+ * @param angularVelocityY the highest roll rate in degrees per second, about the Y axis
+ * @param angularVelocityZ the highest yaw rate in degrees per second, about the Z axis
  */
 @Embeddable
 public record FlightValues(

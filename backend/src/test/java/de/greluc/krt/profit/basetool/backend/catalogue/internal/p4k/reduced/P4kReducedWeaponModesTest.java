@@ -27,8 +27,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponBurst;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponCharge;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFalloff;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponHeat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponModeDetails;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponPenetration;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.Beam;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.FireMode;
@@ -806,6 +809,9 @@ class P4kReducedWeaponModesTest {
             new WeaponModeDetails(
                 new DamageByType(0.0, 80.0, null, null, null, null),
                 new WeaponBurst(3, 0.0),
+                null,
+                null,
+                null,
                 null));
   }
 
@@ -824,7 +830,10 @@ class P4kReducedWeaponModesTest {
             new WeaponModeDetails(
                 new DamageByType(0.0, 45.0, null, null, null, null),
                 null,
-                new WeaponCharge(2.0, 0.5, true, false, 1.5)));
+                new WeaponCharge(2.0, 0.5, true, false, 1.5),
+                null,
+                null,
+                null));
   }
 
   @Test
@@ -839,6 +848,87 @@ class P4kReducedWeaponModesTest {
                 WEAPON, List.of(WeaponFireModeKind.CHARGED, WeaponFireModeKind.SINGLE), Map.of()))
         .extracting(FireMode::details)
         .containsExactly(
-            new WeaponModeDetails(null, null, new WeaponCharge(2.0, null, null, null, null)), null);
+            new WeaponModeDetails(
+                null, null, new WeaponCharge(2.0, null, null, null, null), null, null, null),
+            null);
+  }
+
+  /** A bullet whose energy damage falls off after 100 metres. */
+  private static final String BULLET =
+      """
+      {"projectileParams":{"kind":{"type":"bullet","value":{
+        "penetrationParams":{"basePenetrationDistance":0.0375,"nearRadius":0.5,"farRadius":5},
+        "pierceabilityParams":{"maxPenetrationThickness":0.25},
+        "damageDropParams":{
+          "damageDropMinDistance":{"type":"info","value":{"energy":100}},
+          "damageDropPerMeter":{"type":"info","value":{"energy":0.5}},
+          "damageDropMinDamage":{"type":"info","value":{"energy":10}}}}}}}
+      """;
+
+  /** A rapid action that heats up and spins up. */
+  private static final String RAPID =
+      """
+      {"componentOrdinal":7,"actionNodes":[
+        {"sourceValueOrdinal":"9","kind":{"type":"single","value":{"heatPerShot":9}}},
+        {"sourceValueOrdinal":"10","kind":{"type":"rapid","value":{
+          "heatPerShot":0,"spinUpTime":0.5,"spinDownTime":1.5,"fireDuringSpinUp":false}}}]}
+      """;
+
+  @Test
+  void aMode_statesTheHeatOfItsAction_andTheEffectOfItsProjectile() {
+    ObjectNode row = bullet(0, "10", 1L, 1, 30, 600).put("componentOrdinal", 7);
+    modes.acceptBase(WEAPON, row);
+    modes.acceptActions(WEAPON, MAPPER.readTree(RAPID));
+    modes.acceptAmmunition(1L, MAPPER.readTree(BULLET));
+
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.RAPID), Map.of()))
+        .extracting(FireMode::details)
+        .containsExactly(
+            new WeaponModeDetails(
+                new DamageByType(0.0, 30.0, null, null, null, null),
+                null,
+                null,
+                new WeaponHeat(0.0, 0.5, 1.5, false),
+                new WeaponPenetration(0.0375, 0.5, 5.0, 0.25),
+                new WeaponFalloff(energy(100), energy(0.5), energy(10))));
+    assertThat(modes.ammunition(WEAPON)).containsExactly(1L);
+  }
+
+  @Test
+  void aProjectileWithoutAFalloff_keepsItsDamage_andOneWithoutADefinitionStatesNoEffect() {
+    modes.acceptBase(WEAPON, bullet(0, "10", 1L, 1, 30, 600));
+    modes.acceptBase(WEAPON, bullet(1, "11", 2L, 1, 30, 600));
+    modes.acceptAmmunition(
+        1L,
+        MAPPER.readTree(
+            "{\"projectileParams\":{\"kind\":{\"value\":{\"damageDropParams\":null}}}}"));
+
+    assertThat(
+            modes.build(
+                WEAPON, List.of(WeaponFireModeKind.SINGLE, WeaponFireModeKind.SINGLE), Map.of()))
+        .extracting(FireMode::details)
+        .allSatisfy(details -> {
+          assertThat(details.falloff()).isNull();
+          assertThat(details.penetration()).isNull();
+          assertThat(details.heat()).isNull();
+        });
+    assertThat(modes.ammunition(WEAPON)).containsExactly(1L);
+  }
+
+  @Test
+  void rowsOfOneModeThatDifferInTheirHeatAlone_stayOneEntry_withTheFirstRowsHeat() {
+    modes.acceptBase(WEAPON, bullet(0, "10", 1L, 1, 30, 600).put("componentOrdinal", 7));
+    modes.acceptBase(WEAPON, bullet(0, "9", 1L, 1, 30, 600).put("componentOrdinal", 7));
+    modes.acceptActions(WEAPON, MAPPER.readTree(RAPID));
+
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.SEQUENCE), Map.of()))
+        .singleElement()
+        .extracting(mode -> mode.details().heat().heatPerShot())
+        .isEqualTo(0.0);
+  }
+
+  @NotNull
+  private static DamageByType energy(double amount) {
+    return new DamageByType(null, amount, null, null, null, null);
   }
 }

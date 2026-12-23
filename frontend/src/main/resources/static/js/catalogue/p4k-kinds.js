@@ -39,6 +39,7 @@ export const P4K_KINDS = [
     'CONTRACT',
     'CONTRACT_SCENARIO',
     'RESOURCE_TYPE',
+    'CARGO_LOADING_RULE',
 ];
 
 /** The one kind no correction can address (REQ-P4K-091). */

@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponHeat;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -97,6 +98,9 @@ final class P4kReducedWeaponActions {
   /** The tool values of a tool beam that states none. */
   private static final P4kItemStats.Tool NO_TOOL_VALUE =
       new P4kItemStats.Tool(null, null, null, null, null);
+
+  /** The heat of a node that states none. */
+  private static final WeaponHeat NO_HEAT = new WeaponHeat(null, null, null, null);
 
   /** The six damage channels. */
   private static final List<String> CHANNELS =
@@ -213,6 +217,32 @@ final class P4kReducedWeaponActions {
         if (beam != null) {
           out.putIfAbsent(ordinal, beam);
         }
+      }
+    }
+    return Map.copyOf(out);
+  }
+
+  /**
+   * Reads the heat and spin-up of every firing node of one row.
+   *
+   * @param row the {@code configurations.weaponActions} row
+   * @return the values by the node's {@code sourceValueOrdinal}, the first node of an ordinal
+   *     counting; a node that states none is left out
+   */
+  @NotNull
+  static Map<String, WeaponHeat> heats(@NotNull JsonNode row) {
+    Map<String, WeaponHeat> out = new HashMap<>();
+    for (JsonNode node : P4kReducedCells.list(row.get("actionNodes"))) {
+      String ordinal = P4kReducedCells.text(node.get("sourceValueOrdinal"));
+      JsonNode action = P4kReducedCells.value(P4kReducedCells.field(node, "kind").get(VALUE));
+      WeaponHeat heat =
+          new WeaponHeat(
+              P4kReducedCells.number(action.get("heatPerShot")),
+              P4kReducedCells.number(action.get("spinUpTime")),
+              P4kReducedCells.number(action.get("spinDownTime")),
+              P4kReducedCells.bool(action.get("fireDuringSpinUp")));
+      if (ordinal != null && !NO_HEAT.equals(heat)) {
+        out.putIfAbsent(ordinal, heat);
       }
     }
     return Map.copyOf(out);

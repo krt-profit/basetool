@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipFreight;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipFuel;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipInsurance;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
@@ -62,8 +63,12 @@ final class P4kReducedShips {
    *
    * @param scu the cargo capacity in SCU
    * @param complete whether the producer states the cargo total complete
+   * @param freight the freight capacity
    */
-  private record Cargo(@NotNull P4kSourced<Double> scu, @Nullable Boolean complete) {}
+  private record Cargo(
+      @NotNull P4kSourced<Double> scu,
+      @Nullable Boolean complete,
+      @NotNull P4kShipFreight freight) {}
 
   /**
    * What a ship row needs once every dataset is read.
@@ -94,7 +99,8 @@ final class P4kReducedShips {
             guid,
             new Cargo(
                 P4kReducedCells.sourcedNumber(facts.get("scu")),
-                P4kReducedCells.bool(facts.get("scuComplete"))));
+                P4kReducedCells.bool(facts.get("scuComplete")),
+                freight(facts.path("freight"))));
       }
       return;
     }
@@ -142,11 +148,26 @@ final class P4kReducedShips {
           requiredItemTags,
           facts == null ? P4kSourced.absent() : facts.scu(),
           facts == null ? null : facts.complete(),
+          facts == null ? P4kShipFreight.UNSTATED : facts.freight(),
           guid == null ? P4kSourced.absent() : built.containerSizes().apply(guid),
           built.powerPools().of(guid),
           insurance,
           P4kShipFuel.UNSTATED);
     });
+  }
+
+  /**
+   * Reads the freight capacity, plain values that share one marker.
+   *
+   * @param freight the {@code freight} object, a missing node when the row has none
+   * @return the capacity, unstated while its total is incomplete
+   */
+  @NotNull
+  private static P4kShipFreight freight(@NotNull JsonNode freight) {
+    P4kValueOrigin origin = P4kReducedCells.markedOrigin(freight);
+    Boolean complete = P4kReducedCells.bool(freight.get("complete"));
+    Double scu = Boolean.TRUE.equals(complete) ? P4kReducedCells.number(freight.get("scu")) : null;
+    return new P4kShipFreight(P4kSourced.of(scu, origin), P4kSourced.of(complete, origin));
   }
 
   /**

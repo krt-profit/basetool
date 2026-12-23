@@ -18747,6 +18747,56 @@
            ],
            "containsEncryptedSource": false
           },
+          "signatureParams": {
+           "state": "present",
+           "value": {
+            "EMSignature": {
+             "state": "present",
+             "value": {
+              "nominalSignature": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 0.0
+               },
+               "containsEncryptedSource": false
+              },
+              "decayRate": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 0.15
+               },
+               "containsEncryptedSource": false
+              }
+             },
+             "containsEncryptedSource": false
+            },
+            "IRSignature": {
+             "state": "present",
+             "value": {
+              "nominalSignature": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 0.0
+               },
+               "containsEncryptedSource": false
+              },
+              "decayRate": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 0.15
+               },
+               "containsEncryptedSource": false
+              }
+             },
+             "containsEncryptedSource": false
+            }
+           },
+           "containsEncryptedSource": false
+          },
           "powerRanges": {
            "state": "present",
            "value": {
@@ -19051,6 +19101,56 @@
            ],
            "containsEncryptedSource": false
           },
+          "signatureParams": {
+           "state": "present",
+           "value": {
+            "EMSignature": {
+             "state": "present",
+             "value": {
+              "nominalSignature": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 1240.0
+               },
+               "containsEncryptedSource": false
+              },
+              "decayRate": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 0.15
+               },
+               "containsEncryptedSource": false
+              }
+             },
+             "containsEncryptedSource": false
+            },
+            "IRSignature": {
+             "state": "present",
+             "value": {
+              "nominalSignature": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 0.0
+               },
+               "containsEncryptedSource": false
+              },
+              "decayRate": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 0.15
+               },
+               "containsEncryptedSource": false
+              }
+             },
+             "containsEncryptedSource": false
+            }
+           },
+           "containsEncryptedSource": false
+          },
           "powerRanges": {
            "state": "present",
            "value": {
@@ -19288,6 +19388,56 @@
            ],
            "containsEncryptedSource": false
           },
+          "signatureParams": {
+           "state": "present",
+           "value": {
+            "EMSignature": {
+             "state": "present",
+             "value": {
+              "nominalSignature": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 1490.0
+               },
+               "containsEncryptedSource": false
+              },
+              "decayRate": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 0.15
+               },
+               "containsEncryptedSource": false
+              }
+             },
+             "containsEncryptedSource": false
+            },
+            "IRSignature": {
+             "state": "present",
+             "value": {
+              "nominalSignature": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 7260.0
+               },
+               "containsEncryptedSource": false
+              },
+              "decayRate": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 0.5
+               },
+               "containsEncryptedSource": false
+              }
+             },
+             "containsEncryptedSource": false
+            }
+           },
+           "containsEncryptedSource": false
+          },
           "powerRanges": {
            "state": "present",
            "value": {
@@ -19523,6 +19673,56 @@
              "containsEncryptedSource": false
             }
            ],
+           "containsEncryptedSource": false
+          },
+          "signatureParams": {
+           "state": "present",
+           "value": {
+            "EMSignature": {
+             "state": "present",
+             "value": {
+              "nominalSignature": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 1980.0
+               },
+               "containsEncryptedSource": false
+              },
+              "decayRate": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 0.15
+               },
+               "containsEncryptedSource": false
+              }
+             },
+             "containsEncryptedSource": false
+            },
+            "IRSignature": {
+             "state": "present",
+             "value": {
+              "nominalSignature": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 9500.0
+               },
+               "containsEncryptedSource": false
+              },
+              "decayRate": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 0.5
+               },
+               "containsEncryptedSource": false
+              }
+             },
+             "containsEncryptedSource": false
+            }
+           },
            "containsEncryptedSource": false
           },
           "powerRanges": {

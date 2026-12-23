@@ -160,6 +160,7 @@ class P4kImportServiceSeedingTest {
     assertThat(result.items().unknownValues()).isEqualTo(1);
     assertThat(P4kImportRuns.report(changeRepository, result.runId()))
         .filteredOn(c -> c.getChangeType() == P4kChangeType.UNKNOWN_VALUE)
+        .filteredOn(c -> c.getKind() == P4kKind.ITEM)
         .singleElement()
         .satisfies(c -> {
           assertThat(c.getFieldName()).isEqualTo("playability");

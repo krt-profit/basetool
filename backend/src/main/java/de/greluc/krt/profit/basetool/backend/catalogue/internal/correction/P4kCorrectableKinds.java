@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.correction;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintCategoryDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintPoolDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCargoLoadingRuleDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCommodityDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractScenarioDto;
@@ -89,6 +90,7 @@ final class P4kCorrectableKinds {
       case CONTRACT -> P4kContractDto.class;
       case CONTRACT_SCENARIO -> P4kContractScenarioDto.class;
       case RESOURCE_TYPE -> P4kResourceTypeDto.class;
+      case CARGO_LOADING_RULE -> P4kCargoLoadingRuleDto.class;
       case SHIP_PLEDGE ->
           throw new IllegalArgumentException("The pledge dataset is not correctable.");
     };
