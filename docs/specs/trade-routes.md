@@ -292,12 +292,17 @@ a row cost their loading only, no second overhead.
 - **Offered types:** spaceships (`vehicle_kind = SPACESHIP`) with a cargo capacity above 0
   (REQ-TRADE-018) and a quantum drive. Quantum-capable means the type's default port tree has a
   `QuantumDrive` port; a type without a port tree falls back to UEX `is_quantum_capable`.
+- A catalogue type must also be one the pickers offer (REQ-P4K-080); a hangar ship stays usable
+  after its type left them. Another member's hangar ship answers like an unknown one.
 
 **Acceptance**
 
-- [ ] A list of 11 ships, another member's hangar ship or a type without a quantum drive is refused.
+- [x] A list of 11 ships, another member's hangar ship or a type without a quantum drive is refused.
 - [ ] A Retaliator with cargo modules is offered; a hangar ship with 0 SCU is refused with the reason.
 - [ ] A loadout of another ship, or of another member, is refused.
+
+**Enforced by (the ship list without loadouts):** `RouteRequestValidationTest`,
+`RouteShipResolverTest`, `StoredQuantumDriveCatalogueTest`
 
 #### REQ-TRADE-018 — Cargo capacity is the P4K freight, minus the reserve
 
@@ -352,17 +357,22 @@ a row cost their loading only, no second overhead.
   refuelling belong to the terminal; location kind, armistice and monitoring to its place.
 - An optional **start terminal** and **end terminal** are the forced first and last stop and count
   towards n. There are no empty legs. Round trip and an end terminal exclude each other; a round trip
-  with a start terminal returns to it.
+  with a start terminal returns to it. Without a round trip the end is another terminal than the
+  start.
 
 **Acceptance**
 
-- [ ] n outside 2…search limit, and a round trip with an end terminal, fail validation.
+- [x] n outside 2…search limit, and a round trip with an end terminal, fail validation.
+
+**Enforced by:** `RouteRequestValidationTest`, `RouteRequestResolverTest`
 
 #### REQ-TRADE-021 — The objective is maximum profit, profit per hour or fastest
 
 - **Maximum profit**, with an optional time limit.
 - **Profit per hour** (the default).
 - **Fastest**, with a mandatory minimum profit.
+- Only maximum profit takes a time limit, only fastest a minimum profit; a request that gives one to
+  another objective fails validation.
 - A route with an unknown duration is skipped under profit per hour, fastest and maximum profit
   with a time limit. While a ship of the list has no known drive, the time objectives and the time
   limit are disabled.
@@ -371,6 +381,8 @@ a row cost their loading only, no second overhead.
 **Acceptance**
 
 - [ ] "Fastest" without a minimum profit fails validation; unknown durations are skipped as stated.
+
+**Enforced by (the validation):** `RouteRequestValidationTest`, `RouteRequestResolverTest`
 
 #### REQ-TRADE-022 — Each ship pays from its own cash at hand
 
@@ -392,7 +404,7 @@ far. One ship's money never funds another ship's purchase. No member balance pre
   counts. Where the link leads to none, the terminal's or the place's starmap link is missing, and
   UEX's `space_station_name`, `city_name` and `outpost_name` decide in that order.
 - **Allowed loading modes:** auto-load, loading dock, freight elevator; all by default. A stop needs
-  one allowed mode its terminal offers.
+  one allowed mode its terminal offers; a terminal without a known mode is no stop.
 - **Refuelling:** "only stops with refuelling", off by default; reads `terminal.is_refuel`, else the
   place's `has_refuel`; unknown counts as no.
 - **Armistice:** "only armistice stops", off by default. **Monitoring:** any / monitored only /
@@ -402,9 +414,9 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 
 **Acceptance**
 
-- [ ] Each filter removes exactly the terminals it names; the kind derivation covers every branch.
+- [x] Each filter removes exactly the terminals it names; the kind derivation covers every branch.
 
-**Enforced by (the derivation):** `TradePlacesTest`, `StoredTradeCatalogueIntegrationTest`
+**Enforced by:** `TerminalAdmissionTest`, `TradePlacesTest`, `StoredTradeCatalogueIntegrationTest`
 
 #### REQ-TRADE-024 — Exclusions beat everything; forced terminals beat the place filters
 
@@ -412,11 +424,16 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 - A **forced terminal** must be a stop, at a position the engine picks. It holds even when it fails
   a place filter, and is marked.
 - A place can be added to either list with all its terminals in one step.
-- Forced terminals plus start and end terminal are at most n; otherwise validation fails.
+- Forced terminals plus start and end terminal are at most n, each terminal counted once; otherwise
+  validation fails.
+- A forced terminal that is also excluded is only excluded. An excluded start or end terminal fails
+  validation, since the route would have no such end.
 
 **Acceptance**
 
 - [ ] A forced terminal outside the filters is a marked stop; an excluded one never appears.
+
+**Enforced by (the admission):** `TerminalAdmissionTest`, `RouteRequestResolverTest`
 
 #### REQ-TRADE-025 — Commodity filters: categories, include, exclude, illegal and warning
 
@@ -433,7 +450,9 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 
 **Acceptance**
 
-- [ ] Each setting removes or admits exactly the commodities it names, in the stated precedence.
+- [x] Each setting removes or admits exactly the commodities it names, in the stated precedence.
+
+**Enforced by:** `CommodityAdmissionTest`, `StoredTradeCatalogueIntegrationTest`
 
 #### REQ-TRADE-026 — Data quality and rating thresholds narrow the offers
 
@@ -447,6 +466,8 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 **Acceptance**
 
 - [ ] A threshold leaves an object with too few ratings in the route.
+
+**Enforced by (the threshold):** `RatingAdmissionTest`, `RouteRequestValidationTest`
 
 #### REQ-TRADE-027 — Stop overheads are stored per member; the form is kept per browser
 

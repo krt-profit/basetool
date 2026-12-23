@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequestLimits;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Min;
@@ -36,9 +37,6 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "traderoute")
 public record TradeRouteProperties(@DefaultValue @NotNull @Valid Limits limits) {
 
-  /** The fewest stops a route has. */
-  public static final int MIN_STOPS = 2;
-
   /**
    * The two stop limits (REQ-TRADE-033). A round trip's return counts towards neither.
    *
@@ -46,8 +44,8 @@ public record TradeRouteProperties(@DefaultValue @NotNull @Valid Limits limits) 
    * @param route the most stops any route holds, through editing, stored or flown
    */
   public record Limits(
-      @DefaultValue("10") @Min(MIN_STOPS) int search,
-      @DefaultValue("10") @Min(MIN_STOPS) int route) {
+      @DefaultValue("10") @Min(RouteRequestLimits.MIN_STOPS) int search,
+      @DefaultValue("10") @Min(RouteRequestLimits.MIN_STOPS) int route) {
 
     /**
      * Whether every route a search plans fits the route limit; startup fails when it does not.
