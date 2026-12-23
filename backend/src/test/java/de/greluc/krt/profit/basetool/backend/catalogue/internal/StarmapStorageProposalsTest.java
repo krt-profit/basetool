@@ -51,8 +51,9 @@ import org.springframework.transaction.annotation.Transactional;
  * The storage-place proposals (REQ-P4K-086): only a visible object, or one the game hides in the
  * starmap of a live system, with a registration of its own that players see and that holds no
  * impounded goods is proposed, never a redirect source, an object inside another with a
- * registration, nor an object that carries a place or is linked by a city or a space station; a
- * redirect target names the objects whose storage it holds, and a dismissal is final and audited.
+ * registration, nor an object that carries a place; an object a live city or space station links to
+ * is proposed whatever the game registers there, once for both; a redirect target names the objects
+ * whose storage it holds, and a dismissal is final and audited.
  */
 @SpringBootTest
 @Transactional
@@ -234,37 +235,66 @@ class StarmapStorageProposalsTest {
   }
 
   @Test
-  void anObjectWithAStoragePlace_orLinkedByACityOrASpaceStation_isNotProposed() {
+  void anObjectWithAStoragePlace_orLinkedByACityOrASpaceStationThatIsNotLive_isNotProposed() {
     StarmapObject placed = registered("Krt Prop Placed", LIVE);
     Location place = new Location();
     place.setName("Krt Prop Placed Depot");
-    place.setStarmapObjectId(placed.getId());
+    place.setId(placed.getId());
     locationRepository.saveAndFlush(place);
     StarmapObject cityObject = registered("Krt Prop City", LIVE);
-    City city = fixtures.city("Krt Prop City", LIVE, "Krt Prop Planet");
-    assertThat(
-            placeRows.manualLink(
-                StarmapPlaceKind.CITY, city.getId(), cityObject.getId(), true, null, false))
-        .isTrue();
+    linkedCity("Krt Prop City", false, cityObject);
     StarmapObject stationObject = registered("Krt Prop Station", LIVE);
-    SpaceStation station = new SpaceStation();
-    station.setName("Krt Prop Station");
-    station.setStarSystemName(LIVE);
-    spaceStationRepository.saveAndFlush(station);
-    assertThat(
-            placeRows.manualLink(
-                StarmapPlaceKind.SPACE_STATION,
-                station.getId(),
-                stationObject.getId(),
-                true,
-                null,
-                false))
-        .isTrue();
+    linkedStation("Krt Prop Station", false, stationObject);
     StarmapObject control = registered("Krt Prop Control", LIVE);
 
     assertThat(proposedIds())
         .contains(control.getId())
         .doesNotContain(placed.getId(), cityObject.getId(), stationObject.getId());
+  }
+
+  @Test
+  void anObjectALiveCityLinksTo_isProposedWithoutAPlayerStorage_andSharedWithItsStation() {
+    StarmapObject object = stored("Krt Prop Landing Zone", DEAD, null);
+    object.setHideInStarmap(true);
+    objectRepository.saveAndFlush(object);
+    SpaceStation station = linkedStation("Krt Prop UEX Station", true, object);
+    City city = linkedCity("Krt Prop UEX City", true, object);
+
+    assertThat(proposedIds()).containsOnlyOnce(object.getId());
+    StarmapStorageProposalDto proposal = proposalOf(object);
+    assertThat(proposal.storage()).isNull();
+    assertThat(proposal.hiddenInStarmap()).isTrue();
+    assertThat(proposal.uexPlaces())
+        .containsExactly(
+            new StarmapUexPlaceDto(StarmapPlaceKind.CITY, city.getId(), "Krt Prop UEX City", LIVE),
+            new StarmapUexPlaceDto(
+                StarmapPlaceKind.SPACE_STATION, station.getId(), "Krt Prop UEX Station", LIVE));
+    assertThat(proposals.isOpen(object)).isTrue();
+  }
+
+  @Test
+  void anObjectALiveCityLinksTo_isNotProposed_whenRetiredHiddenByAnAdminDismissedOrPlaced() {
+    StarmapObject retired = stored("Krt Prop UEX Retired", LIVE, null);
+    retired.setP4kDeletedAt(Instant.now());
+    StarmapObject hidden = stored("Krt Prop UEX Hidden", LIVE, null);
+    hidden.setVisibilityOverride(StarmapVisibilityOverride.HIDDEN);
+    StarmapObject dismissed = stored("Krt Prop UEX Dismissed", LIVE, null);
+    StarmapObject placed = stored("Krt Prop UEX Placed", LIVE, null);
+    objectRepository.saveAllAndFlush(List.of(retired, hidden));
+    linkedCity("Krt Prop UEX Retired", true, retired);
+    linkedCity("Krt Prop UEX Hidden", true, hidden);
+    linkedCity("Krt Prop UEX Dismissed", true, dismissed);
+    Location place = new Location();
+    place.setId(placed.getId());
+    place.setName("Krt Prop UEX Depot");
+    place.setCity(linkedCity("Krt Prop UEX Placed", true, placed));
+    locationRepository.saveAndFlush(place);
+    assertThat(proposedIds()).contains(dismissed.getId());
+
+    proposals.dismiss(dismissed.getId());
+
+    assertThat(proposedIds())
+        .doesNotContain(retired.getId(), hidden.getId(), dismissed.getId(), placed.getId());
   }
 
   @Test
@@ -312,6 +342,49 @@ class StarmapStorageProposalsTest {
         .isInstanceOf(NotFoundException.class);
     assertThat(dismissals(bare)).isEmpty();
     assertThat(dismissals(invisible)).isEmpty();
+  }
+
+  /**
+   * Saves a UEX city and links it to an object.
+   *
+   * @param name the city's name
+   * @param live whether UEX reports it available live
+   * @param object the object
+   * @return the city
+   */
+  @NotNull
+  private City linkedCity(@NotNull String name, boolean live, @NotNull StarmapObject object) {
+    City city = fixtures.city(name, LIVE, "Krt Prop Planet");
+    city.setIsAvailableLive(live);
+    cityRepository.saveAndFlush(city);
+    assertThat(
+            placeRows.manualLink(
+                StarmapPlaceKind.CITY, city.getId(), object.getId(), true, null, false))
+        .isTrue();
+    return city;
+  }
+
+  /**
+   * Saves a UEX space station and links it to an object.
+   *
+   * @param name the station's name
+   * @param live whether UEX reports it available live
+   * @param object the object
+   * @return the station
+   */
+  @NotNull
+  private SpaceStation linkedStation(
+      @NotNull String name, boolean live, @NotNull StarmapObject object) {
+    SpaceStation station = new SpaceStation();
+    station.setName(name);
+    station.setStarSystemName(LIVE);
+    station.setIsAvailableLive(live);
+    spaceStationRepository.saveAndFlush(station);
+    assertThat(
+            placeRows.manualLink(
+                StarmapPlaceKind.SPACE_STATION, station.getId(), object.getId(), true, null, false))
+        .isTrue();
+    return station;
   }
 
   /**

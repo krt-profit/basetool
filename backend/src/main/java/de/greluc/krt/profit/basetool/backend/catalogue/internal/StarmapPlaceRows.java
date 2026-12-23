@@ -72,24 +72,6 @@ public class StarmapPlaceRows {
   }
 
   /**
-   * Whether a city or a space station links to a starmap object, so its storage place comes from
-   * the UEX sync (REQ-P4K-036).
-   *
-   * @param objectId the starmap object
-   * @return {@code true} when one of them links to it
-   */
-  public boolean isLinkedByCityOrSpaceStation(@NotNull UUID objectId) {
-    Object hit =
-        entityManager
-            .createNativeQuery(
-                "SELECT EXISTS (SELECT 1 FROM city WHERE starmap_object_id = :id)"
-                    + " OR EXISTS (SELECT 1 FROM space_station WHERE starmap_object_id = :id)")
-            .setParameter("id", objectId)
-            .getSingleResult();
-    return Boolean.TRUE.equals(hit);
-  }
-
-  /**
    * Writes an APPLY's links of a table's rows in one statement, leaving every row an admin linked.
    *
    * @param kind the table

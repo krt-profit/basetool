@@ -23,8 +23,6 @@ import de.greluc.krt.profit.basetool.backend.kernel.AbstractEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -34,9 +32,11 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
-import org.jetbrains.annotations.Nullable;
 
-/** Location JPA entity. */
+/**
+ * A storage place an admin curates; its id is that of the starmap object it stands for
+ * (REQ-P4K-115, ADR-0480).
+ */
 @Entity
 @Getter
 @Setter
@@ -47,9 +47,12 @@ public class Location extends AbstractEntity<UUID> {
 
   @Getter(onMethod_ = @__(@Override))
   @Id
-  @GeneratedValue(strategy = GenerationType.UUID)
-  @Setter(onParam_ = @__(@Nullable))
   private UUID id;
+
+  @Override
+  public boolean isNew() {
+    return getVersion() == null;
+  }
 
   @Column(nullable = false, unique = true)
   private String name;
@@ -78,20 +81,4 @@ public class Location extends AbstractEntity<UUID> {
    */
   @Column(name = "is_home_location", nullable = false)
   private Boolean homeLocation = false;
-
-  /**
-   * Marks a place kept only so personal-inventory rows resolve (REQ-P4K-039): a city or space
-   * station that is not live. No storage-place picker, list or exchange read offers such a row; the
-   * UEX universe sync keeps its name and clears the marker once the place is live.
-   */
-  @Column(name = "reference_only", nullable = false)
-  private Boolean referenceOnly = false;
-
-  /**
-   * The starmap object an admin made this storage place on (REQ-P4K-036), or {@code null} for a
-   * place that hangs on a city or space station; set on create only.
-   */
-  @Column(name = "starmap_object_id", updatable = false)
-  @Nullable
-  private UUID starmapObjectId;
 }

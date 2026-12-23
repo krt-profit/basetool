@@ -26,7 +26,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapPlaceKind
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapPlaceLinkDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapStorageProposalDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapStorageProposals;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapUexPlaceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapVisibilityOverride;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.UnconfirmedUexPlaces;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
@@ -64,6 +66,7 @@ import org.springframework.web.bind.annotation.RestController;
  *   <li>{@code PUT /places/{kind}/{id}/link} — set, clear or release a row's link by hand.
  *   <li>{@code GET /storage-proposals} — the open storage-place proposals (REQ-P4K-086).
  *   <li>{@code POST /storage-proposals/{id}/dismissal} — dismiss a proposal for good.
+ *   <li>{@code GET /waiting-places} — the live UEX cities and stations without an object.
  * </ul>
  *
  * <p>A storage place on an object, a proposed one included, is created through {@code POST
@@ -83,6 +86,7 @@ public class AdminStarmapController {
 
   private final StarmapAdminService service;
   private final StarmapStorageProposals storageProposals;
+  private final UnconfirmedUexPlaces unconfirmedUexPlaces;
 
   /**
    * An admin's visibility override.
@@ -255,5 +259,25 @@ public class AdminStarmapController {
   })
   public void dismissStorageProposal(@PathVariable("id") UUID id) {
     storageProposals.dismiss(id);
+  }
+
+  /**
+   * Pages the live UEX cities and space stations that wait for a starmap object.
+   *
+   * @param page zero-based page index
+   * @param size page size
+   * @return the page of places, ordered by star system and name
+   */
+  @GetMapping("/waiting-places")
+  @Operation(summary = "List the live UEX cities and stations that link to no starmap object.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "The waiting places."),
+    @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT.")
+  })
+  public PageResponse<StarmapUexPlaceDto> waitingPlaces(
+      @RequestParam(required = false) @Nullable Integer page,
+      @RequestParam(required = false) @Nullable Integer size) {
+    return PageResponse.of(
+        unconfirmedUexPlaces.waiting(PaginationUtil.createUnsortedPageRequest(page, size)));
   }
 }

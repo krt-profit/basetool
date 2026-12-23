@@ -112,7 +112,8 @@ class RefineryOrdersListPatternRenderTest {
             new RefineryOrderCountsDto(
                 page.totalElements(), page.totalElements() > 0 ? 1 : 0, 0, page.totalElements()));
     when(backendApiClient.get(anyString(), anyTypeRef())).thenReturn(page);
-    when(backendApiClient.get(anyString(), anyTypeRef(), any(Object[].class))).thenReturn(page);
+    when(backendApiClient.get(contains("?page={page}"), anyTypeRef(), any(Object[].class)))
+        .thenReturn(page);
     when(backendApiClient.get(contains("ready=true"), anyTypeRef(), any(Object[].class)))
         .thenReturn(onlyOrder(order(READY_ID, 120, 60, "Quantanium-Erz", "Quantanium", true)));
   }

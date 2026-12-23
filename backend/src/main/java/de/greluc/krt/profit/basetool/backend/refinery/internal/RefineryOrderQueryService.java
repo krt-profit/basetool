@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.refinery.internal;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftabilitySlice;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftabilityYieldSource;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantityType;
@@ -78,40 +79,70 @@ public class RefineryOrderQueryService implements CraftabilityYieldSource {
    *
    * @param userId the caller's identifier
    * @param onlyMine whether only the caller's own orders are counted
+   * @param locationId the storage place the orders are at, or {@code null} for every place
+   *     (REQ-REFINERY-031)
    * @return the scoped segment counts
    */
-  public RefineryOrderCountsDto countSegments(@NotNull UUID userId, boolean onlyMine) {
-    ScopePredicate scope =
-        onlyMine ? null : requestScopeResolver.currentScopePredicateGranting(Roles.LOGISTICIAN);
+  public RefineryOrderCountsDto countSegments(
+      @NotNull UUID userId, boolean onlyMine, @Nullable UUID locationId) {
+    ScopePredicate scope = listScope(onlyMine);
     return refineryOrderRepository.countSegments(
         onlyMine,
         userId,
         List.of(RefineryOrderStatus.OPEN, RefineryOrderStatus.IN_PROGRESS),
         RefineryOrderStatus.COMPLETED,
         Instant.now(),
-        scope != null && scope.adminAllScope(),
-        scope == null ? null : scope.activeOrgUnitId(),
-        scope == null ? Set.of() : scope.memberOrgUnitIds());
+        locationId,
+        scope.adminAllScope(),
+        scope.activeOrgUnitId(),
+        scope.memberOrgUnitIds());
+  }
+
+  /**
+   * Lists the storage places of the orders the list can show, whatever their segment
+   * (REQ-REFINERY-031).
+   *
+   * @param userId the caller's identifier
+   * @param onlyMine whether only the caller's own orders count
+   * @return each place once, by name
+   */
+  public List<LocationReferenceDto> getListLocations(@NotNull UUID userId, boolean onlyMine) {
+    ScopePredicate scope = listScope(onlyMine);
+    return refineryOrderRepository.findListLocations(
+        onlyMine, userId, scope.adminAllScope(), scope.activeOrgUnitId(), scope.memberOrgUnitIds());
+  }
+
+  /**
+   * The org-unit scope of the order list.
+   *
+   * @param onlyMine whether only the caller's own orders are listed, whatever their org unit
+   * @return the caller's scope, or one that reaches no org unit for the own orders
+   */
+  @NotNull
+  private ScopePredicate listScope(boolean onlyMine) {
+    return onlyMine
+        ? new ScopePredicate(false, null, Set.of())
+        : requestScopeResolver.currentScopePredicateGranting(Roles.LOGISTICIAN);
   }
 
   /**
    * Owner-scoped paged list under the list filters (REQ-REFINERY-019).
    *
    * @param userId owner id
-   * @param statuses optional status filter; {@code null} or empty means every status
-   * @param readyOnly {@code true} to keep only orders whose end is unknown or has passed
-   * @param query optional free-text search; {@code null} or blank means no search
+   * @param filter the list filters
    * @param pageable page request
    * @return one page of the user's matching orders
    */
   public Page<RefineryOrder> getMyRefineryOrders(
-      @NotNull UUID userId,
-      @Nullable List<RefineryOrderStatus> statuses,
-      boolean readyOnly,
-      @Nullable String query,
-      @NotNull Pageable pageable) {
+      @NotNull UUID userId, @NotNull RefineryOrderFilter filter, @NotNull Pageable pageable) {
     return refineryOrderRepository.findOwnedFiltered(
-        userId, statusesOrAll(statuses), readyOnly, Instant.now(), searchPattern(query), pageable);
+        userId,
+        statusesOrAll(filter.statuses()),
+        filter.readyOnly(),
+        Instant.now(),
+        searchPattern(filter.query()),
+        filter.locationId(),
+        pageable);
   }
 
   /**
@@ -247,23 +278,19 @@ public class RefineryOrderQueryService implements CraftabilityYieldSource {
   /**
    * Paged list of the in-scope orders under the list filters (REQ-REFINERY-019).
    *
-   * @param statuses optional status filter; {@code null} or empty means every status
-   * @param readyOnly {@code true} to keep only orders whose end is unknown or has passed
-   * @param query optional free-text search; {@code null} or blank means no search
+   * @param filter the list filters
    * @param pageable page request
    * @return one page of the matching in-scope orders
    */
   public Page<RefineryOrder> getAllRefineryOrders(
-      @Nullable List<RefineryOrderStatus> statuses,
-      boolean readyOnly,
-      @Nullable String query,
-      @NotNull Pageable pageable) {
-    ScopePredicate scope = requestScopeResolver.currentScopePredicateGranting(Roles.LOGISTICIAN);
+      @NotNull RefineryOrderFilter filter, @NotNull Pageable pageable) {
+    ScopePredicate scope = listScope(false);
     return refineryOrderRepository.findFilteredScoped(
-        statusesOrAll(statuses),
-        readyOnly,
+        statusesOrAll(filter.statuses()),
+        filter.readyOnly(),
         Instant.now(),
-        searchPattern(query),
+        searchPattern(filter.query()),
+        filter.locationId(),
         scope.adminAllScope(),
         scope.activeOrgUnitId(),
         scope.memberOrgUnitIds(),

@@ -31,7 +31,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -81,6 +80,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -111,7 +111,7 @@ class InventoryJobOrderScopeIntegrationTest {
   @Autowired private OrgUnitMembershipRepository orgUnitMembershipRepository;
   @Autowired private MaterialRepository materialRepository;
   @Autowired private LocationRepository locationRepository;
-  @Autowired private CityRepository cityRepository;
+  @Autowired private JdbcTemplate jdbc;
   @Autowired private JobOrderRepository jobOrderRepository;
   @Autowired private QualityTierRepository qualityTierRepository;
   @Autowired private InventoryItemRepository inventoryItemRepository;
@@ -149,7 +149,7 @@ class InventoryJobOrderScopeIntegrationTest {
     material = materialRepository.save(material);
     Location place = new Location();
     place.setName("Lager-Scope-Place");
-    location = locationRepository.save(TestPlaces.onOwnCity(place, cityRepository));
+    location = locationRepository.save(TestPlaces.onOwnObject(place, jdbc));
   }
 
   @Test

@@ -78,7 +78,7 @@ class P4kCatalogueChangeTest {
         .forEach(TransactionSynchronization::afterCommit);
     InOrder order = inOrder(cacheEvictionService, publisher);
     order.verify(cacheEvictionService).evictP4kSyncedMasterData();
-    order.verify(publisher).publish(CATALOGUE, List.of("catalogue"));
+    order.verify(publisher).publish(CATALOGUE, List.of("catalogue", "starmap"));
   }
 
   @Test
@@ -107,6 +107,6 @@ class P4kCatalogueChangeTest {
 
     InOrder order = inOrder(cacheEvictionService, publisher);
     order.verify(cacheEvictionService).evictP4kSyncedMasterData();
-    order.verify(publisher).publish(CATALOGUE, List.of("catalogue"));
+    order.verify(publisher).publish(CATALOGUE, List.of("catalogue", "starmap"));
   }
 }

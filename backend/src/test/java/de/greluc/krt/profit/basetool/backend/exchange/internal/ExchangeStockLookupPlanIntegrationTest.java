@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
@@ -65,8 +64,6 @@ class ExchangeStockLookupPlanIntegrationTest {
 
   @Autowired private JdbcTemplate jdbc;
 
-  @Autowired private CityRepository cityRepository;
-
   @Autowired private UserRepository userRepository;
   @Autowired private LocationRepository locationRepository;
   @Autowired private InventoryItemRepository inventoryRepository;
@@ -102,7 +99,7 @@ class ExchangeStockLookupPlanIntegrationTest {
         "lookup-plan-" + item);
     Location place = new Location();
     place.setName("lookup-plan-" + UUID.randomUUID());
-    location = locationRepository.saveAndFlush(TestPlaces.onOwnCity(place, cityRepository)).getId();
+    location = locationRepository.saveAndFlush(TestPlaces.onOwnObject(place, jdbc)).getId();
   }
 
   @AfterEach

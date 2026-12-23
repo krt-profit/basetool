@@ -386,7 +386,8 @@ class UserDeletionForeignKeyIntegrityTest {
         .as("precondition: the ex-member owns a personal blueprint")
         .hasSize(1);
     assertThat(
-            personalInventoryItemRepository.findAllByOwnerUserId(ownerUserId, Pageable.unpaged()))
+            personalInventoryItemRepository.findOwnedFiltered(
+                ownerUserId, null, null, Pageable.unpaged()))
         .as("precondition: the ex-member owns a Mein-Inventar row")
         .hasSize(1);
 
@@ -402,7 +403,8 @@ class UserDeletionForeignKeyIntegrityTest {
         .as("personal blueprints are purged, auto-granted defaults included")
         .isEmpty();
     assertThat(
-            personalInventoryItemRepository.findAllByOwnerUserId(ownerUserId, Pageable.unpaged()))
+            personalInventoryItemRepository.findOwnedFiltered(
+                ownerUserId, null, null, Pageable.unpaged()))
         .as("Mein Inventar is purged, free-text notes and all")
         .isEmpty();
   }

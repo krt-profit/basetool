@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialMapper;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.PlaceFixtures;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.RetiredGameItemException;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.RetiredMaterialException;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SelectableGameItems;
@@ -78,8 +79,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -668,9 +667,9 @@ class InventoryItemServiceTest {
     verify(inventoryItemRepository).save(any(InventoryItem.class));
   }
 
-  @ParameterizedTest
-  @MethodSource("de.greluc.krt.profit.basetool.backend.catalogue.api.NotOfferedPlaces#places")
-  void createInventoryItem_onAPlaceNoPickerOffers_isRefused(Location location) {
+  @Test
+  void createInventoryItem_onAPlaceNoPickerOffers_isRefused() {
+    Location location = PlaceFixtures.hiddenPlace();
     UUID userId = UUID.randomUUID();
     UUID materialId = UUID.randomUUID();
     InventoryItemCreateDto dto =

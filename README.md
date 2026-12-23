@@ -474,6 +474,15 @@ and computes distances and flight times on it. These canonical Spring properties
 | `travel.time.alignment` | `PT10S` | Allowance per quantum jump for alignment and calibration ([REQ-TRADE-011](docs/specs/trade-routes.md#req-trade-011--quantum-travel-follows-the-two-stage-model-of-the-effective-drive)); not negative. |
 | `travel.time.crossing` | `PT5M` | What one jump tunnel costs from approach to exit ([REQ-TRADE-013](docs/specs/trade-routes.md#req-trade-013--a-jump-tunnel-crossing-costs-one-global-constant)); not negative. |
 
+### Starmap
+
+The starmap groups places by celestial body
+([REQ-MAP-011](docs/specs/starmap.md#req-map-011--places-belong-to-the-nearest-body-and-the-map-has-four-levels)):
+
+| Property | Default | Contract |
+| --- | --- | --- |
+| `starmap.grouping.max-distance` | `100000` | How far a place may lie from the centre of a planet or moon to belong to it, in kilometres; above zero. |
+
 ### Loaner matrix read
 
 The backend reads the RSI Knowledge Base article "Loaner Ship Matrix" through the anonymous Zendesk

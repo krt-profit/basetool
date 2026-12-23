@@ -1407,7 +1407,7 @@ is the same either way. Covered topics and their section whitelists:
 | `mission-templates:{orgUnitId}` | list (REQ-MISSION-035) | no | `GET /api/v1/mission-templates?owningOrgUnitId={orgUnitId}` (same gate as the template list) |
 | `hangar-units` (global)  | ships (the unit tab across every unit the viewer sees, ADR-0260)                                                              | no            | authenticated (each viewer re-pulls its own scoped overview)                                          |
 | `blueprints:{userId}`    | list                                                                                                                          | no            | the member whose id it is, and nobody else (local check against the socket's subject, fails closed)   |
-| `catalogue` (global) | catalogue, loaners (the column „Loaner" of `/ship-data`, REQ-ADMIN-001), starmap (changed map objects, REQ-MAP-014; specified, not built) | no | `ROLE_ADMIN`, `ROLE_LOGISTICIAN` or `ROLE_KRT_MEMBER` (local check, matching the member catalogue reads; the backend publishes it after a committed source sync, a changed P4K APPLY or review resolution, and a ship-type or manufacturer visibility change on `/ship-data`, REQ-DATA-007) |
+| `catalogue` (global) | catalogue, loaners (the column „Loaner" of `/ship-data`, REQ-ADMIN-001), starmap (changed map objects, REQ-MAP-014) | no | `ROLE_ADMIN`, `ROLE_LOGISTICIAN` or `ROLE_KRT_MEMBER` (local check, matching the member catalogue reads; the backend publishes it after a committed source sync, a changed P4K APPLY or review resolution, and a ship-type or manufacturer visibility change on `/ship-data`, REQ-DATA-007; it names `starmap` beside `catalogue` after a UEX sync and a P4K write, and alone after an admin's visibility, place-link or storage-place change, REQ-MAP-014) |
 | `catalogue-admin` (global) | blueprint-aliases (personal import proposals and review decisions, REQ-INV-014), starmap, shops (the admin starmap and shops pages, REQ-P4K-035, REQ-P4K-038, REQ-P4K-043), factions (the admin factions page, REQ-P4K-110), items (the admin items page, REQ-P4K-048), runs, review (the P4K import page's run history with its import-due banner and its review cases, REQ-P4K-014, REQ-P4K-016), scmdb (the P4K corrections page's scmdb panel, REQ-P4K-099), corrections (the P4K corrections page's list, REQ-P4K-108), loaner-revisions, loaner-texts, loaner-pairs (the tabs „Revisionen", „Texte" and „Paare" of the page „Loaner-Matrix", REQ-HANGAR-026, REQ-HANGAR-029, REQ-HANGAR-040) | no | `ROLE_ADMIN` or `CATALOGUE_CORRECT` (local check, REQ-SEC-095; the backend publishes it after an admin's link (starmap, shop or faction), visibility, obtainability or storage-place change, after a review resolution, after an APPLY, corrections after a curator's correction write or a review case that lifts or keeps one, with scmdb and corrections after an scmdb read, disable or enable, and with all three loaner sections after a read of the RSI loaner article, a text mapping, a pair override, a change of the revision in force, a ship-type merge, and a concept-ship override or P4K write that changed what the tabs show, REQ-HANGAR-040) |
 | `patch-change` (global) | history (the admin patch-change page's history and its form's previous values, REQ-PATCH-008, and the member's admin tab „Home Location", REQ-PATCH-022) | no | `ROLE_ADMIN` (local check; the backend publishes it after a trigger or a label correction, REQ-PATCH-008, and after a relocation or an early end of the home-location phase, REQ-PATCH-029) |
 | `supply-needs` (global) | needs, mine, stats (`/supply/needs`, `/supply/donations/mine` and `/supply/stats`, REQ-SUP-018) | no | authenticated (each viewer re-pulls its own view through the backend's gates) |
@@ -2978,6 +2978,9 @@ module imports, CSP nonces and hashed import maps stay binding. The capability i
 literal fragments, static imports and the domain fragments a scripted page can insert; it rejects
 disabling a component used in those trees (`:frontend:testPageCapabilitiesJs`). Picker, filter and
 overflow styles retain their existing layers and declarations in separate selectively linked files.
+The starmap patterns work the other way round: a page asks for them with `pageStarmap=true` and gets
+`kernel/starmap.css` and the symbols of `kernel/fragments/map-symbols.html`; the inventory rejects a
+page that uses them without asking, and one that asks without using them.
 Each extracted component keeps its responsive overrides beside its base rules, preserving cascade
 precedence and touch-target sizes when the stylesheets are delivered independently. The isolated
 `FilterResetTouchTargetE2eTest` checks the actual component assets and filter fragment at all six
@@ -2994,7 +2997,8 @@ head's first, synchronous script. The list only shrinks.
   with the other deferred scripts, so REQ-FE-023's load order is unchanged). A classic script is linked
   without `type`.
 - **Imports are static, absolute and bounded.** `import … from '/js/<domain>/<file>.js'` and
-  `export … from` name an absolute asset path of the module's own domain or of the kernel. A relative
+  `export … from` name an absolute asset path of the module's own domain or of the kernel. A module
+  outside the kernel may also import the vendored library below `/js/vendor/` (ADR-0484). A relative
   path, a bare specifier, a dynamic `import()`, an import of another domain and an import cycle are
   rejected. The kernel API is imported too: every kernel script exports its API and its consumers import
   it, `tsconfig.json` maps `/js/*` and sets `moduleDetection: force`, and a kernel name stays on `window`
@@ -3007,6 +3011,11 @@ head's first, synchronous script. The list only shrinks.
   assets are cached for a year as `immutable`; the map is what makes a changed module a new URL. The
   CSP is unchanged: `script-src 'nonce-…' 'strict-dynamic'` admits the static imports of a nonced
   module and the nonced map.
+- **The one third-party library is a committed build** (ADR-0484): `three-core.js`, `three.js` and
+  `three-orbit-controls.js` below `static/js/vendor/`, minified by `:frontend:vendorThree` from the
+  `three` version `package-lock.json` pins with its integrity hash, their imports rewritten to asset
+  paths. `:frontend:checkVendoredThree` builds them again in `check` and fails on a difference. Lint,
+  formatter and type check skip the folder; importers are checked against `@types/three`.
 - **No module is wrapped in an immediately invoked function.** A body that opens with an early
   `return` is a named function with one call (`initBankGrants()`), never a wrapper expression.
 - **The seams between the parts of a page are hook registries**, never `window` names:

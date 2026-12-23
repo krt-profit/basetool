@@ -531,19 +531,19 @@ class CachedCatalogueEntityInvariantTest {
                           locationService.getLocation(id).version(),
                           null,
                           null,
+                          null,
                           null)));
         });
     cases.put(
-        "LocationService#hidePlacesOnStarmapObject",
+        "LocationService#hideStoragePlace",
         () -> {
           Location place = trackLocation(locationService.createLocation(newLocation()));
           UUID id = place.getId();
-          UUID node = place.getStarmapObjectId();
           return new Case(
               () -> locationService.getLocation(id),
               () ->
                   transactionTemplate.executeWithoutResult(
-                      _ -> locationService.hidePlacesOnStarmapObject(node)));
+                      _ -> locationService.hideStoragePlace(id)));
         });
     cases.put(
         "LocationService#deleteLocation",
@@ -988,7 +988,7 @@ class CachedCatalogueEntityInvariantTest {
     cleanup.push(() -> deleteRow(SeededTable.STARMAP_OBJECT, node));
     Location location = new Location();
     location.setName("G19 location " + UUID.randomUUID());
-    location.setStarmapObjectId(node);
+    location.setId(node);
     return location;
   }
 

@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.inventory.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -58,8 +57,6 @@ class InventoryTransferNotificationIntegrationTest {
   private static final Duration NOTIFICATION_POLL = Duration.ofMillis(100);
 
   @Autowired private InventoryCheckoutService checkoutService;
-
-  @Autowired private CityRepository cityRepository;
 
   @Autowired private InventoryItemRepository inventoryItemRepository;
   @Autowired private UserRepository userRepository;
@@ -266,7 +263,7 @@ class InventoryTransferNotificationIntegrationTest {
   private Location location(String name) {
     Location location = new Location();
     location.setName(name + "-" + UUID.randomUUID());
-    Location saved = locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    Location saved = locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
     locations.add(saved.getId());
     return saved;
   }

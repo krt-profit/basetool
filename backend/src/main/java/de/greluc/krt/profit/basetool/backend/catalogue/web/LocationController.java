@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.web;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationMapper;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
@@ -171,8 +170,8 @@ public class LocationController {
   }
 
   /**
-   * Creates a new location; client-supplied {@code id}/{@code version} are stripped by {@link
-   * de.greluc.krt.profit.basetool.backend.catalogue.api.LocationMapper#stripServerManaged}.
+   * Creates a new location on the starmap object the payload names; a client-supplied {@code id} or
+   * {@code version} is ignored.
    *
    * @param location create payload
    * @return the persisted DTO
@@ -180,8 +179,8 @@ public class LocationController {
   @PostMapping
   @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public LocationDto createLocation(@RequestBody @Valid @NotNull LocationDto location) {
-    Location entity = LocationMapper.stripServerManaged(locationMapper.toEntity(location));
-    return locationMapper.toDto(locationService.createLocation(entity));
+    return locationMapper.toDto(
+        locationService.createLocation(locationMapper.toNewEntity(location)));
   }
 
   /**

@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerCommands;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.OwnShipFilter;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
@@ -181,10 +182,7 @@ class HomeLocationRelocationIntegrationTest {
     jdbc.update("DELETE FROM org_unit WHERE id = ?", squadron);
     jdbc.update("DELETE FROM material WHERE id = ?", material);
     for (UUID location : locations) {
-      UUID city =
-          jdbc.queryForObject("SELECT city_id FROM location WHERE id = ?", UUID.class, location);
-      jdbc.update("DELETE FROM location WHERE id = ?", location);
-      jdbc.update("DELETE FROM city WHERE id = ?", city);
+      TestPlaces.deleteLocation(jdbc, location);
     }
   }
 
@@ -605,7 +603,10 @@ class HomeLocationRelocationIntegrationTest {
   private @NotNull Set<UUID> memberShipsPending() {
     return hangar.relocationPendingShips(
         hangar
-            .getMyShipsFiltered(member, null, null, null, null, null, PageRequest.of(0, 50))
+            .getMyShipsFiltered(
+                member,
+                new OwnShipFilter(null, null, null, null, null, null),
+                PageRequest.of(0, 50))
             .getContent());
   }
 

@@ -55,6 +55,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryGood;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrder;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderRepository;
+import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import jakarta.persistence.EntityManagerFactory;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -166,7 +167,7 @@ class RefineryOrderWebLockOrderIntegrationTest {
     spaceStation.setName("Lock Station " + UUID.randomUUID());
     spaceStation.setHasRefineryTerminal(true);
     spaceStation = spaceStationRepository.saveAndFlush(spaceStation);
-    station = new Location();
+    station = TestPlaces.onOwnObject(new Location(), jdbc);
     station.setName("Lock Depot " + UUID.randomUUID());
     station.setSpaceStation(spaceStation);
     station = locationRepository.saveAndFlush(station);
@@ -207,7 +208,7 @@ class RefineryOrderWebLockOrderIntegrationTest {
     jdbc.update("DELETE FROM refinery_order WHERE id = ?", orderId);
     jdbc.update("DELETE FROM org_unit_membership WHERE user_id = ?", owner.getId());
     jdbc.update("DELETE FROM app_user WHERE id = ?", owner.getId());
-    jdbc.update("DELETE FROM location WHERE id = ?", station.getId());
+    TestPlaces.deleteLocation(jdbc, station.getId());
     jdbc.update("DELETE FROM space_station WHERE id = ?", spaceStation.getId());
     jdbc.update("DELETE FROM material WHERE id = ?", ore.getId());
     extraMaterials.forEach(id -> jdbc.update("DELETE FROM material WHERE id = ?", id));

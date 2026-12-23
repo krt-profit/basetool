@@ -206,6 +206,24 @@ public class SyncRunService {
     });
   }
 
+  /**
+   * Tells the open pages what a run that changed something wrote: a source sweep its catalogues, a
+   * UEX sweep the map objects too, and the jump-point run the connections of the starmap.
+   *
+   * @param key the run's source and aggregate
+   */
+  private void announce(RunKey key) {
+    if (key.aggregate() == SyncAggregate.JUMP_POINT) {
+      catalogueLiveSync.starmapChanged();
+    } else if (key.aggregate() == SyncAggregate.CATALOGUE) {
+      if (key.source() == SyncSourceSystem.UEX) {
+        catalogueLiveSync.announceWithStarmapAfterCommit();
+      } else {
+        catalogueLiveSync.announceAfterCommit();
+      }
+    }
+  }
+
   private void finish(
       UUID id, RunKey key, SyncRunProgress.Snapshot snapshot, SyncRunStatus status) {
     Instant finishedAt = Instant.now();
@@ -223,8 +241,8 @@ public class SyncRunService {
       repository.save(run);
       recordSummary(run);
       liveSync.syncStatusChanged();
-      if (key.aggregate() == SyncAggregate.CATALOGUE && snapshot.getApplied() > 0) {
-        catalogueLiveSync.announceAfterCommit();
+      if (snapshot.getApplied() > 0) {
+        announce(key);
       }
     });
     registry

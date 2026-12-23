@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.inventory.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
@@ -45,6 +44,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -58,7 +58,7 @@ class InventoryItemStackQueryDataTest {
 
   @Autowired private InventoryItemRepository inventoryItemRepository;
 
-  @Autowired private CityRepository cityRepository;
+  @Autowired private JdbcTemplate jdbc;
   @Autowired private InventoryItemViewRepository inventoryItemViewRepository;
   @Autowired private UserRepository userRepository;
   @Autowired private MaterialRepository materialRepository;
@@ -78,7 +78,7 @@ class InventoryItemStackQueryDataTest {
 
     Location location = new Location();
     location.setName("Hub-" + UUID.randomUUID());
-    locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
 
     Material material = new Material();
     material.setName("Quantanium-" + UUID.randomUUID());
@@ -133,7 +133,7 @@ class InventoryItemStackQueryDataTest {
 
     Location location = new Location();
     location.setName("Hub-" + UUID.randomUUID());
-    locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
 
     Material material = new Material();
     material.setName("Astatine-" + UUID.randomUUID());
@@ -190,7 +190,7 @@ class InventoryItemStackQueryDataTest {
 
     Location location = new Location();
     location.setName("Hub-" + UUID.randomUUID());
-    locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
 
     Material material = new Material();
     material.setName("Quantanium-" + UUID.randomUUID());
@@ -294,7 +294,7 @@ class InventoryItemStackQueryDataTest {
 
     Location location = new Location();
     location.setName("Hub-" + UUID.randomUUID());
-    locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
 
     Material material = new Material();
     material.setName("Quantanium-" + UUID.randomUUID());
@@ -419,7 +419,7 @@ class InventoryItemStackQueryDataTest {
 
     Location location = new Location();
     location.setName("Hub-" + UUID.randomUUID());
-    locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
 
     Material material = new Material();
     material.setName("Quantanium-" + UUID.randomUUID());
@@ -518,7 +518,7 @@ class InventoryItemStackQueryDataTest {
 
     Location location = new Location();
     location.setName("Hub-" + UUID.randomUUID());
-    locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
 
     Material material = new Material();
     material.setName("Quantanium-" + UUID.randomUUID());
@@ -604,7 +604,7 @@ class InventoryItemStackQueryDataTest {
 
     Location location = new Location();
     location.setName("Hub-" + UUID.randomUUID());
-    locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
 
     Material material = new Material();
     material.setName("Astatine-" + UUID.randomUUID());
@@ -701,7 +701,7 @@ class InventoryItemStackQueryDataTest {
 
     Location location = new Location();
     location.setName("Hub-" + UUID.randomUUID());
-    locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
 
     Material material = new Material();
     material.setName("Quantanium-" + UUID.randomUUID());
@@ -780,11 +780,11 @@ class InventoryItemStackQueryDataTest {
 
     Location hurston = new Location();
     hurston.setName("Hurston-" + UUID.randomUUID());
-    locationRepository.save(TestPlaces.onOwnCity(hurston, cityRepository));
+    locationRepository.save(TestPlaces.onOwnObject(hurston, jdbc));
 
     Location arccorp = new Location();
     arccorp.setName("ArcCorp-" + UUID.randomUUID());
-    locationRepository.save(TestPlaces.onOwnCity(arccorp, cityRepository));
+    locationRepository.save(TestPlaces.onOwnObject(arccorp, jdbc));
 
     Material material = new Material();
     material.setName("Quantanium-" + UUID.randomUUID());
@@ -885,11 +885,11 @@ class InventoryItemStackQueryDataTest {
 
     Location hurston = new Location();
     hurston.setName("Hurston-" + UUID.randomUUID());
-    locationRepository.save(TestPlaces.onOwnCity(hurston, cityRepository));
+    locationRepository.save(TestPlaces.onOwnObject(hurston, jdbc));
 
     Location arccorp = new Location();
     arccorp.setName("ArcCorp-" + UUID.randomUUID());
-    locationRepository.save(TestPlaces.onOwnCity(arccorp, cityRepository));
+    locationRepository.save(TestPlaces.onOwnObject(arccorp, jdbc));
 
     GameItem gameItem = new GameItem();
     gameItem.setName("Quantum-Drive-" + UUID.randomUUID());
@@ -957,11 +957,11 @@ class InventoryItemStackQueryDataTest {
 
     Location hurston = new Location();
     hurston.setName("Hurston-" + UUID.randomUUID());
-    locationRepository.save(TestPlaces.onOwnCity(hurston, cityRepository));
+    locationRepository.save(TestPlaces.onOwnObject(hurston, jdbc));
 
     Location arccorp = new Location();
     arccorp.setName("ArcCorp-" + UUID.randomUUID());
-    locationRepository.save(TestPlaces.onOwnCity(arccorp, cityRepository));
+    locationRepository.save(TestPlaces.onOwnObject(arccorp, jdbc));
 
     Material material = new Material();
     material.setName("Astatine-" + UUID.randomUUID());

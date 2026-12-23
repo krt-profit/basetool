@@ -40,9 +40,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
+import de.greluc.krt.profit.basetool.frontend.kernel.model.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.personalinventory.model.PersonalInventoryItemDto;
 import de.greluc.krt.profit.basetool.frontend.personalinventory.model.PersonalInventoryLocationType;
+import de.greluc.krt.profit.basetool.frontend.support.LocationFilterMarkup;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -54,6 +56,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
@@ -153,6 +156,93 @@ class PersonalInventoryPageControllerMvcTest {
     ArgumentCaptor<String> uriCaptor = ArgumentCaptor.captor();
     verify(backendApiClient, atLeastOnce()).get(uriCaptor.capture(), anyTypeRef(), eq(50));
     assertEquals("/api/v1/personal-inventory?size={size}", uriCaptor.getAllValues().getFirst());
+  }
+
+  /**
+   * The location filter combines with the search, offers the places of the items on the page and in
+   * the swapped list, and stays in the pagination links (REQ-INV-076).
+   */
+  @Test
+  @WithMockUser
+  void view_filtersByThePlaceBesideTheSearch() throws Exception {
+    UUID orison = UUID.randomUUID();
+    when(backendApiClient.get(
+            startsWith("/api/v1/personal-inventory?"), anyTypeRef(), any(Object[].class)))
+        .thenReturn(new PageResponse<PersonalInventoryItemDto>(List.of(), 0, 50, 51, 2, List.of()));
+    when(backendApiClient.get(eq("/api/v1/personal-inventory/item-locations"), anyTypeRef()))
+        .thenReturn(List.of(new LocationReferenceDto(orison, "Orison")));
+
+    String page = html("q", "Med Pen", "locationId", orison.toString());
+
+    verify(backendApiClient)
+        .get(
+            eq("/api/v1/personal-inventory?size={size}&q={q}&locationId={locationId}"),
+            anyTypeRef(),
+            eq(50),
+            eq("Med Pen"),
+            eq(orison));
+    LocationFilterMarkup control = LocationFilterMarkup.control(page);
+    assertEquals(List.of("Alle Orte", "Orison"), control.labels());
+    assertEquals(
+        List.of(new LocationFilterMarkup.Option(orison.toString(), "Orison", true)),
+        control.chosen());
+    assertTrue(
+        page.contains("/personal-inventory?q=Med%20Pen&amp;locationId=" + orison + "&amp;page=1"),
+        page);
+    assertTrue(page.contains("data-testid=\"empty-state-action\""), page);
+    assertEquals(
+        control,
+        LocationFilterMarkup.offer(
+            html("q", "Med Pen", "locationId", orison.toString(), "fragment", "results")));
+  }
+
+  /** A term with characters that a query reserves survives the page and size links. */
+  @Test
+  @WithMockUser
+  void view_keepsAReservedCharacterOfTheSearchInTheLinks() throws Exception {
+    when(backendApiClient.get(
+            startsWith("/api/v1/personal-inventory?"), anyTypeRef(), any(Object[].class)))
+        .thenReturn(new PageResponse<PersonalInventoryItemDto>(List.of(), 0, 50, 51, 2, List.of()));
+
+    String page = html("q", "A+B & 50% #1");
+
+    assertTrue(
+        page.contains("/personal-inventory?q=A%2BB%20%26%2050%25%20%231&amp;page=1&amp;size=50"),
+        page);
+  }
+
+  /** A crafted place filters nothing instead of failing the page. */
+  @Test
+  @WithMockUser
+  void view_dropsAMalformedPlace() throws Exception {
+    when(backendApiClient.get(anyString(), anyTypeRef(), any(Object[].class)))
+        .thenReturn(new PageResponse<PersonalInventoryItemDto>(List.of(), 0, 50, 0, 0, List.of()));
+
+    String page = html("locationId", "Orison");
+
+    verify(backendApiClient)
+        .get(eq("/api/v1/personal-inventory?size={size}"), anyTypeRef(), eq(50));
+    assertFalse(page.contains("data-testid=\"empty-state-action\""), page);
+  }
+
+  /**
+   * Renders the page in German.
+   *
+   * @param params the request parameters as name and value pairs
+   * @return the HTML
+   * @throws Exception when the request fails
+   */
+  private String html(String... params) throws Exception {
+    MockHttpServletRequestBuilder request = get("/personal-inventory").locale(Locale.GERMAN);
+    for (int i = 0; i < params.length; i += 2) {
+      request.param(params[i], params[i + 1]);
+    }
+    return mockMvc
+        .perform(request)
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
   }
 
   /**

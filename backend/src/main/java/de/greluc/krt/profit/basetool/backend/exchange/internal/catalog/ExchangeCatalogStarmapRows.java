@@ -69,7 +69,7 @@ public class ExchangeCatalogStarmapRows implements ExchangeCatalogRowSource {
   @NotNull
   @Override
   public Optional<CatalogueRedirectKind> redirectKind() {
-    return Optional.empty();
+    return Optional.of(CatalogueRedirectKind.STARMAP_OBJECT);
   }
 
   @NotNull
