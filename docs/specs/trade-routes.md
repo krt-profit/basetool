@@ -1456,14 +1456,17 @@ illegal commodity in the danger tint; "neu", "geändert", "gekürzt", "eingefüg
 
 - The full sequence joined with "→" while it fits the budget; otherwise "first → second → … (+n) →
   last"; when that still does not fit, "first → … (+n) → last". n counts the names that drop out; a
-  place repeated at consecutive stops counts once; a name is never cut.
+  place repeated at consecutive stops counts once; a name is never cut, so the second form stands
+  even where two long names exceed the budget.
 - Budgets: 255 characters for the audit subject label of saved, shared and unit routes; 80 for the
   save dialog's prefilled name, the route lists (saved, unit, shared, "Meine Flüge"), the planner's
   route title and the flight head.
 
 **Acceptance**
 
-- [ ] Both fallbacks hold at their budgets and no output cuts a name.
+- [x] Both fallbacks hold at their budgets and no output cuts a name.
+
+**Enforced by:** `StopSequenceTextTest`
 
 ### Saved routes
 
