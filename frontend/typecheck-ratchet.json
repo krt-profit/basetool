@@ -74,6 +74,7 @@
       "catalogue/ship-data.js",
       "catalogue/shops.js",
       "catalogue/starmap-common.js",
+      "catalogue/starmap-link-choice.js",
       "catalogue/starmap-proposals.js",
       "catalogue/starmap-waiting.js",
       "catalogue/starmap.js",
