@@ -61,9 +61,11 @@ public class LoadoutExportSections implements PersonalDataExportSection {
                 116,
                 "loadoutSlots",
                 ART_15_20,
-                "Set by the member on a slot of a ship's loadout; no part means left empty.",
+                "Set by the member on a slot of a ship's loadout; no part means left empty, and a"
+                    + " position without a quality was made at 500.",
                 """
-                SELECT l.name AS loadout, e.slot_path, i.name AS part
+                SELECT l.name AS loadout, e.slot_path, i.name AS part, e.acquisition,
+                       e.blueprint_guid, e.qualities
                 FROM ship_loadout_entry e
                   JOIN ship_loadout l ON l.id = e.loadout_id
                   JOIN ship s ON s.id = l.ship_id
@@ -73,6 +75,7 @@ public class LoadoutExportSections implements PersonalDataExportSection {
             .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER)
             .scrubbing("loadout")
             .keeping("slot_path", "The port names of the hull from the synced catalogue.")
-            .keeping("part", "game_item.name: a part from the synced catalogue."));
+            .keeping("part", "game_item.name: a part from the synced catalogue.")
+            .keeping("qualities", "Numbers per recipe position, no personal text."));
   }
 }

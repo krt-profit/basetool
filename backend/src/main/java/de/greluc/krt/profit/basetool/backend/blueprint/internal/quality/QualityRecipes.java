@@ -49,6 +49,40 @@ public final class QualityRecipes {
   private QualityRecipes() {}
 
   /**
+   * Tells whether a craft takes only some of a recipe's option groups.
+   *
+   * @param recipe the stored recipe
+   * @return {@code true} when the member chooses between ingredients
+   */
+  public static boolean hasChoice(@NotNull Blueprint recipe) {
+    int options = optionGroups(recipe).size();
+    return requiredOptions(recipe, options) < options;
+  }
+
+  /**
+   * Lists the option groups of a recipe's mandatory cost.
+   *
+   * @param recipe the stored recipe
+   * @return the groups in recipe order
+   */
+  @NotNull
+  private static List<BlueprintRequirementGroup> optionGroups(@NotNull Blueprint recipe) {
+    return recipe.getRequirementGroups().stream().filter(group -> !group.isOptional()).toList();
+  }
+
+  /**
+   * Returns how many option groups a craft takes.
+   *
+   * @param recipe the stored recipe
+   * @param options the number of its option groups
+   * @return the number, at most {@code options}
+   */
+  private static int requiredOptions(@NotNull Blueprint recipe, int options) {
+    Integer required = recipe.getRequiredGroupCount();
+    return required == null ? options : Math.min(required, options);
+  }
+
+  /**
    * Builds the evaluable recipe.
    *
    * @param recipe the stored recipe; its groups, modifiers and segments are read
@@ -63,10 +97,8 @@ public final class QualityRecipes {
     List<QualityContribution> contributions = new ArrayList<>();
     Set<String> unresolved = new HashSet<>();
     recipe.getRecipeModifiers().forEach(modifier -> add(modifier, active, contributions));
-    List<BlueprintRequirementGroup> options =
-        recipe.getRequirementGroups().stream().filter(group -> !group.isOptional()).toList();
-    Integer required = recipe.getRequiredGroupCount();
-    int count = required == null ? options.size() : Math.min(required, options.size());
+    List<BlueprintRequirementGroup> options = optionGroups(recipe);
+    int count = requiredOptions(recipe, options.size());
     boolean choosing = count < options.size();
     long chosen = options.stream().filter(group -> isChosen(group, chosenGroups)).count();
     boolean resolved = !choosing || chosen == count;

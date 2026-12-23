@@ -26,6 +26,7 @@ import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -111,7 +112,7 @@ class LoadoutRequestValidationTest {
 
   @Test
   void anEquipmentSave_isBoundedInSlotsAndPathLength_andNeedsItsCounter() {
-    SlotEntryRequest slot = new SlotEntryRequest("nose", null);
+    SlotEntryRequest slot = EquipmentFixtures.entry("nose", null);
     int most = LoadoutEquipmentRequest.MAX_ENTRIES;
 
     assertThat(validator.validate(equipment(0L, Collections.nCopies(most, slot)))).isEmpty();
@@ -120,9 +121,34 @@ class LoadoutRequestValidationTest {
     assertThat(validator.validate(equipment(0L, null))).hasSize(1);
     assertThat(validator.validate(equipment(0L, Collections.singletonList(null)))).hasSize(1);
     for (String path : new String[] {null, " ", "x".repeat(SlotEntry.MAX_PATH + 1)}) {
-      assertThat(validator.validate(equipment(0L, List.of(new SlotEntryRequest(path, null)))))
+      assertThat(
+              validator.validate(
+                  equipment(0L, List.of(new SlotEntryRequest(path, null, null, null, null)))))
           .hasSize(1);
     }
+  }
+
+  @Test
+  void aCraftingQuality_isAnIntegerFrom0To1000_andOneSlotTakesSixtyFour() {
+    int most = SlotEntryRequest.MAX_QUALITIES;
+
+    assertThat(validator.validate(crafted(Collections.nCopies(most, quality(0))))).isEmpty();
+    assertThat(validator.validate(crafted(List.of(quality(1000))))).isEmpty();
+    assertThat(validator.validate(crafted(Collections.nCopies(most + 1, quality(0))))).hasSize(1);
+    for (Integer refused : new Integer[] {null, -1, 1001}) {
+      assertThat(validator.validate(crafted(List.of(quality(refused))))).hasSize(1);
+    }
+  }
+
+  private static PartQualityDto quality(Integer quality) {
+    return new PartQualityDto(RecipeFixtures.quality(0, 0).position(), quality);
+  }
+
+  private static LoadoutEquipmentRequest crafted(List<PartQualityDto> qualities) {
+    return equipment(
+        0L,
+        List.of(
+            new SlotEntryRequest("nose", new UUID(0, 1), Acquisition.CRAFTED, null, qualities)));
   }
 
   private static LoadoutEquipmentRequest equipment(Long version, List<SlotEntryRequest> entries) {

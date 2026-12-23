@@ -24,9 +24,12 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -73,6 +76,22 @@ record LoadoutEquipment(
   }
 
   /**
+   * Lists the parts of the slots.
+   *
+   * @param counted tells which entries count
+   * @return the parts, without the paint
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> parts(@NotNull Predicate<SlotEntry> counted) {
+    return entries.values().stream()
+        .filter(counted)
+        .map(SlotEntry::itemId)
+        .filter(Objects::nonNull)
+        .collect(Collectors.toUnmodifiableSet());
+  }
+
+  /**
    * Lists every item the equipment names.
    *
    * @return the parts and the paint
@@ -80,12 +99,7 @@ record LoadoutEquipment(
   @NotNull
   @Unmodifiable
   Set<UUID> itemIds() {
-    Set<UUID> items = new HashSet<>();
-    for (SlotEntry entry : entries.values()) {
-      if (entry.itemId() != null) {
-        items.add(entry.itemId());
-      }
-    }
+    Set<UUID> items = new HashSet<>(parts(_ -> true));
     if (paintItemId != null) {
       items.add(paintItemId);
     }

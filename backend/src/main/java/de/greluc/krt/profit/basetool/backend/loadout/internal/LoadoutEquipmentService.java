@@ -50,6 +50,7 @@ public class LoadoutEquipmentService {
   private final LoadoutShips ships;
   private final LoadoutEquipmentStore store;
   private final LoadoutEquipmentRules rules;
+  private final LoadoutProvenanceRules provenance;
   private final CatalogueFreshnessReader catalogueFreshness;
   private final AuditRecorder auditRecorder;
 
@@ -92,7 +93,7 @@ public class LoadoutEquipmentService {
     long seen = request.equipmentVersion();
     OptimisticLock.checkRequired(loadout.getEquipmentVersion(), seen, Loadout.class, loadoutId);
     LoadoutEquipment stored = store.of(loadout);
-    LoadoutEquipment wanted = request.equipment();
+    LoadoutEquipment wanted = provenance.completed(stored, request.equipment());
     LoadoutEquipmentChange asked = LoadoutEquipmentChange.between(stored, wanted);
     if (asked.isEmpty()) {
       return LoadoutEquipmentDto.of(loadout, stored);

@@ -29,8 +29,9 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param slot the slot's path, the port names from the ship down joined with {@code /}
  * @param itemId the part, or {@code null} for a slot left explicitly empty
+ * @param provenance what the member recorded about the part, or {@code null} for an empty slot
  */
-record SlotEntry(@NotNull String slot, @Nullable UUID itemId) {
+record SlotEntry(@NotNull String slot, @Nullable UUID itemId, @Nullable Provenance provenance) {
 
   /** The longest path of a slot, in characters. */
   static final int MAX_PATH = 1000;
@@ -63,6 +64,26 @@ record SlotEntry(@NotNull String slot, @Nullable UUID itemId) {
    */
   @NotNull
   SlotEntry spelled(@NotNull String spelling) {
-    return new SlotEntry(spelling, itemId);
+    return new SlotEntry(spelling, itemId, provenance);
+  }
+
+  /**
+   * Replaces what is recorded about the part.
+   *
+   * @param recorded the new record
+   * @return the entry with it
+   */
+  @NotNull
+  SlotEntry with(@NotNull Provenance recorded) {
+    return new SlotEntry(slot, itemId, recorded);
+  }
+
+  /**
+   * Tells whether the entry holds a crafted part.
+   *
+   * @return {@code true} with a part the member recorded as crafted
+   */
+  boolean crafted() {
+    return itemId != null && provenance != null && provenance.crafted();
   }
 }

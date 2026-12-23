@@ -375,7 +375,10 @@
     "rows" : [ {
       "loadout" : "Loadout von #OTHER_MEMBER#",
       "slot_path" : "hardpoint_shield",
-      "part" : null
+      "part" : null,
+      "acquisition" : null,
+      "blueprint_guid" : null,
+      "qualities" : "[]"
     } ],
     "truncated" : false
   }, {

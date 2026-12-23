@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFixtures.NOSE;
 import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFixtures.NOSE_GUN;
 import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFixtures.SHIELD;
+import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFixtures.entry;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFitReason;
@@ -249,6 +250,7 @@ class LoadoutViewServiceTest {
 
   @Test
   void theNumberOfQueries_doesNotGrowWithTheSlots() throws Exception {
+    save(entry(NOSE, parts.otherTurret));
     long few = queries();
 
     for (int extra = 0; extra < 20; extra++) {
@@ -261,11 +263,8 @@ class LoadoutViewServiceTest {
         entry("extra1", parts.otherGun),
         entry("extra2", null));
 
-    assertThat(queries()).isLessThanOrEqualTo(few + ITEM_PORT_QUERIES);
+    assertThat(queries()).isEqualTo(few);
   }
-
-  /** The one query for the port trees of the parts a loadout names, which an empty one skips. */
-  private static final int ITEM_PORT_QUERIES = 1;
 
   private long queries() throws Exception {
     entityManager.flush();
@@ -305,13 +304,13 @@ class LoadoutViewServiceTest {
         equipment.save(
             member.getId(),
             loadout.id(),
-            new LoadoutEquipmentRequest(0L, Arrays.asList(entries), paint));
+            new LoadoutEquipmentRequest(view().equipmentVersion(), Arrays.asList(entries), paint));
     entityManager.flush();
     entityManager.clear();
     return saved;
   }
 
   private static SlotEntryRequest entry(String slot, @Nullable UUID item) {
-    return new SlotEntryRequest(slot, item);
+    return EquipmentFixtures.entry(slot, item);
   }
 }

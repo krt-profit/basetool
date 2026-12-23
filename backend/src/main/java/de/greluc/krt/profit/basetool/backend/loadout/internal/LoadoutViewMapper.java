@@ -19,11 +19,13 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftingRecipe;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPort;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -35,6 +37,12 @@ final class LoadoutViewMapper {
 
   /** The snapshot the loadout was resolved against. */
   private final LoadoutCatalogue catalogue;
+
+  /** The recipes that craft the crafted parts, by item. */
+  private final Map<UUID, List<CraftingRecipe>> recipes;
+
+  /** Whether the reader owns the blueprint of a part, by item. */
+  private final Map<UUID, Boolean> ownedBlueprints;
 
   /**
    * Lists the slots a member sees. A port that is no equipment is left out; a slot below it hangs
@@ -119,7 +127,17 @@ final class LoadoutViewMapper {
    * @return the DTO, or {@code null} without an entry
    */
   private @Nullable ResolvedEntryDto entry(@Nullable JudgedEntry judged) {
-    return judged == null ? null : ResolvedEntryDto.of(judged, item(judged.entry().itemId()));
+    if (judged == null) {
+      return null;
+    }
+    UUID itemId = judged.entry().itemId();
+    return itemId == null
+        ? ResolvedEntryDto.of(judged, null, List.of(), null)
+        : ResolvedEntryDto.of(
+            judged,
+            item(itemId),
+            recipes.getOrDefault(itemId, List.of()),
+            ownedBlueprints.get(itemId));
   }
 
   /**

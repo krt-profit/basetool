@@ -54,7 +54,25 @@ public enum LoadoutProblemCode implements ProblemCode {
   LOADOUT_PART_DOES_NOT_FIT(HttpStatus.BAD_REQUEST),
 
   /** The paint is none of the ship type's paints (REQ-LOADOUT-011). */
-  LOADOUT_PAINT_NOT_OF_SHIP_TYPE(HttpStatus.BAD_REQUEST);
+  LOADOUT_PAINT_NOT_OF_SHIP_TYPE(HttpStatus.BAD_REQUEST),
+
+  /**
+   * An empty slot states an acquisition, or a part that is not crafted a blueprint or a quality
+   * (REQ-LOADOUT-007).
+   */
+  LOADOUT_ACQUISITION_NOT_ALLOWED(HttpStatus.BAD_REQUEST),
+
+  /** The stated blueprint does not craft the part (REQ-LOADOUT-007). */
+  LOADOUT_BLUEPRINT_NOT_OF_PART(HttpStatus.BAD_REQUEST),
+
+  /** Several blueprints craft the part and none is stated (REQ-LOADOUT-007). */
+  LOADOUT_BLUEPRINT_NOT_NAMED(HttpStatus.BAD_REQUEST),
+
+  /**
+   * A quality is on a position the recipe does not have, or the recipe leaves a choice between
+   * ingredients and takes none (REQ-LOADOUT-007).
+   */
+  LOADOUT_QUALITY_NOT_ALLOWED(HttpStatus.BAD_REQUEST);
 
   /** The status the code is answered with. */
   private final HttpStatus status;

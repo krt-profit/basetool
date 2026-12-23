@@ -22,6 +22,8 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFixtures.NOSE;
 import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFixtures.NOSE_GUN;
 import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFixtures.SHIELD;
+import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFixtures.entry;
+import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFixtures.stored;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -106,9 +108,7 @@ class LoadoutEquipmentServiceTest {
 
     assertThat(saved.entries())
         .containsExactly(
-            new SlotEntryDto(NOSE, parts.turret),
-            new SlotEntryDto(NOSE_GUN, parts.otherGun),
-            new SlotEntryDto(SHIELD, null));
+            stored(NOSE, parts.turret), stored(NOSE_GUN, parts.otherGun), stored(SHIELD, null));
     assertThat(saved.paintItemId()).isEqualTo(parts.paint);
     assertThat(saved.equipmentVersion()).isEqualTo(1);
     assertThat(view()).isEqualTo(saved);
@@ -120,8 +120,7 @@ class LoadoutEquipmentServiceTest {
     save(1, parts.paint, entry(NOSE_GUN, null), entry(SHIELD, parts.otherShield));
 
     assertThat(view().entries())
-        .containsExactly(
-            new SlotEntryDto(NOSE_GUN, null), new SlotEntryDto(SHIELD, parts.otherShield));
+        .containsExactly(stored(NOSE_GUN, null), stored(SHIELD, parts.otherShield));
     List<Map<String, Object>> rows = audits("LOADOUT_EQUIPMENT_CHANGED");
     assertThat(rows)
         .extracting(row -> row.get("details"))
@@ -345,7 +344,7 @@ class LoadoutEquipmentServiceTest {
   }
 
   private static SlotEntryRequest entry(String slot, @Nullable UUID item) {
-    return new SlotEntryRequest(slot, item);
+    return EquipmentFixtures.entry(slot, item);
   }
 
   private LoadoutFixtures fixtures() {

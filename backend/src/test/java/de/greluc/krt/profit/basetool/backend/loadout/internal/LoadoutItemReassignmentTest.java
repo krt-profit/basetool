@@ -74,7 +74,7 @@ class LoadoutItemReassignmentTest {
 
     LoadoutEquipmentDto moved = service.view(member.getId(), loadout.id());
     assertThat(moved.entries())
-        .containsExactly(new SlotEntryDto(EquipmentFixtures.SHIELD, survivor));
+        .containsExactly(EquipmentFixtures.stored(EquipmentFixtures.SHIELD, survivor));
     assertThat(moved.paintItemId()).isEqualTo(survivingPaint);
     assertThat(moved.equipmentVersion()).isEqualTo(3);
     assertThatThrownBy(() -> save(1, null, parts.shield))
@@ -97,6 +97,6 @@ class LoadoutItemReassignmentTest {
         member.getId(),
         loadout.id(),
         new LoadoutEquipmentRequest(
-            version, List.of(new SlotEntryRequest(EquipmentFixtures.SHIELD, shield)), paint));
+            version, List.of(EquipmentFixtures.entry(EquipmentFixtures.SHIELD, shield)), paint));
   }
 }

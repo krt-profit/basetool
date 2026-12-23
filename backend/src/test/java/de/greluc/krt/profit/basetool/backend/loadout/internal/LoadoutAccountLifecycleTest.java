@@ -144,7 +144,7 @@ class LoadoutAccountLifecycleTest {
         member.getId(),
         loadout.id(),
         new LoadoutEquipmentRequest(
-            0L, List.of(new SlotEntryRequest("hardpoint_shield", null)), null));
+            0L, List.of(EquipmentFixtures.entry("hardpoint_shield", null)), null));
   }
 
   private LoadoutDto create(Ship ship, String name) {

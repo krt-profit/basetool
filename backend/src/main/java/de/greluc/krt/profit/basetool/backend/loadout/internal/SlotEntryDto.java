@@ -19,17 +19,40 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * One slot a member set in a loadout.
  *
  * @param slot the slot's path, the port names from the ship down joined with {@code /}
  * @param itemId the part, or {@code null} for a slot left explicitly empty
+ * @param acquisition how the member got the part, or {@code null} for an empty slot
+ * @param blueprintGuid the P4K GUID of the blueprint a crafted part was made from, or {@code null}
+ * @param qualities the qualities of a crafted part that differ from 500
  */
-public record SlotEntryDto(@NotNull String slot, @Nullable UUID itemId) {
+public record SlotEntryDto(
+    @NotNull String slot,
+    @Nullable UUID itemId,
+    @Nullable Acquisition acquisition,
+    @Nullable UUID blueprintGuid,
+    @NotNull @Unmodifiable List<PartQualityDto> qualities) {
+
+  /**
+   * Copies the qualities.
+   *
+   * @param slot the slot's path
+   * @param itemId the part
+   * @param acquisition how the member got the part
+   * @param blueprintGuid the blueprint of a crafted part
+   * @param qualities the qualities of a crafted part
+   */
+  public SlotEntryDto {
+    qualities = List.copyOf(qualities);
+  }
 
   /**
    * Maps an entry.
@@ -38,6 +61,14 @@ public record SlotEntryDto(@NotNull String slot, @Nullable UUID itemId) {
    * @return the DTO
    */
   static @NotNull SlotEntryDto of(@NotNull SlotEntry entry) {
-    return new SlotEntryDto(entry.slot(), entry.itemId());
+    Provenance provenance = entry.provenance();
+    return provenance == null
+        ? new SlotEntryDto(entry.slot(), entry.itemId(), null, null, List.of())
+        : new SlotEntryDto(
+            entry.slot(),
+            entry.itemId(),
+            provenance.acquisition(),
+            provenance.blueprintGuid(),
+            PartQualityDto.listOf(provenance.qualities()));
   }
 }

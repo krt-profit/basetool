@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -103,6 +104,28 @@ final class EquipmentFixtures {
         "INSERT INTO ship_type_paint (game_item_id, ship_type_id) VALUES (?, ?)",
         paint,
         type.getId());
+  }
+
+  /**
+   * Builds the entry of a slot whose acquisition nobody stated.
+   *
+   * @param slot the slot
+   * @param item the part, or {@code null} to empty the slot
+   * @return the entry a save sends
+   */
+  static @NotNull SlotEntryRequest entry(@NotNull String slot, @Nullable UUID item) {
+    return new SlotEntryRequest(slot, item, null, null, null);
+  }
+
+  /**
+   * Builds what a read returns for {@link #entry}.
+   *
+   * @param slot the slot
+   * @param item the part, or {@code null} for an emptied slot
+   * @return the entry a read returns
+   */
+  static @NotNull SlotEntryDto stored(@NotNull String slot, @Nullable UUID item) {
+    return new SlotEntryDto(slot, item, item == null ? null : Acquisition.UNKNOWN, null, List.of());
   }
 
   /**

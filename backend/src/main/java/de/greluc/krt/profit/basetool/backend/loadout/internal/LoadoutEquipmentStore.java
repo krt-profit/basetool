@@ -105,7 +105,14 @@ class LoadoutEquipmentStore {
    * @return what the member set on its slot
    */
   private static @NotNull SlotEntry entry(@NotNull LoadoutEntry row) {
-    return new SlotEntry(row.getSlotPath(), row.getItemId());
+    Acquisition acquisition = row.getAcquisition();
+    return new SlotEntry(
+        row.getSlotPath(),
+        row.getItemId(),
+        acquisition == null
+            ? null
+            : new Provenance(
+                acquisition, row.getBlueprintGuid(), StoredQuality.mapOf(row.getQualities())));
   }
 
   /**
@@ -131,7 +138,11 @@ class LoadoutEquipmentStore {
    */
   private static @NotNull LoadoutEntry changed(
       @NotNull LoadoutEntry row, @NotNull SlotEntry entry) {
+    Provenance provenance = entry.provenance();
     row.setItemId(entry.itemId());
+    row.setAcquisition(provenance == null ? null : provenance.acquisition());
+    row.setBlueprintGuid(provenance == null ? null : provenance.blueprintGuid());
+    row.setQualities(provenance == null ? List.of() : StoredQuality.listOf(provenance.qualities()));
     return row;
   }
 }

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftingRecipeReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
@@ -42,6 +43,7 @@ public class LoadoutViewService {
   private final LoadoutShips ships;
   private final LoadoutEquipmentStore store;
   private final LoadoutCatalogueReader catalogueReader;
+  private final CraftingRecipeReader recipeReader;
 
   /**
    * Resolves one of the member's loadouts. It writes nothing.
@@ -60,7 +62,11 @@ public class LoadoutViewService {
     boolean dormant = !ships.carriesLoadouts(ship);
     LoadoutCatalogue catalogue =
         catalogueReader.read(dormant ? Set.of() : Set.of(shipTypeId), equipment.itemIds());
-    LoadoutViewMapper mapper = new LoadoutViewMapper(catalogue);
+    LoadoutViewMapper mapper =
+        new LoadoutViewMapper(
+            catalogue,
+            recipeReader.recipesOf(equipment.parts(SlotEntry::crafted)),
+            recipeReader.ownedBlueprints(userId, equipment.parts(_ -> true)));
     ResolvedLoadout resolved =
         dormant
             ? new ResolvedLoadout(List.of(), List.copyOf(equipment.entries().values()), null)

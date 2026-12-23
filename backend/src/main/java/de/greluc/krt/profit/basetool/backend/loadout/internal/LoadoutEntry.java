@@ -21,14 +21,19 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.util.List;
 import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -59,4 +64,20 @@ public class LoadoutEntry {
   @Nullable
   @Column(name = "item_id")
   private UUID itemId;
+
+  /** How the member got the part, or {@code null} for a slot the member emptied. */
+  @Nullable
+  @Enumerated(EnumType.STRING)
+  @Column(name = "acquisition", length = 16)
+  private Acquisition acquisition;
+
+  /** The P4K GUID of the blueprint a crafted part was made from, or {@code null}. */
+  @Nullable
+  @Column(name = "blueprint_guid")
+  private UUID blueprintGuid;
+
+  /** The qualities of a crafted part that differ from 500. */
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(name = "qualities", columnDefinition = "jsonb", nullable = false)
+  private List<StoredQuality> qualities = List.of();
 }

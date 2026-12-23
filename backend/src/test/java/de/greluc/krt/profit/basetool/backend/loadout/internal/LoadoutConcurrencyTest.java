@@ -142,7 +142,7 @@ class LoadoutConcurrencyTest {
           member.getId(),
           loadoutId,
           new LoadoutEquipmentRequest(
-              version, List.of(new SlotEntryRequest("hardpoint_shield", null)), null));
+              version, List.of(EquipmentFixtures.entry("hardpoint_shield", null)), null));
       return true;
     } catch (ObjectOptimisticLockingFailureException _) {
       return false;

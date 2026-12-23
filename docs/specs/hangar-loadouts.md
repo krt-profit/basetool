@@ -160,10 +160,12 @@ new part that takes nothing over follows REQ-LOADOUT-003.
 
 **Acceptance**
 
-- [ ] A quality without `crafted`, one outside 0 to 1000 and one on an unknown position are refused.
-- [ ] A blueprint that does not produce the item is refused; without one the server fills it in.
-- [ ] An acquisition on an empty entry is refused.
-- [ ] A sent 500 reads back as a missing quality.
+- [x] A quality without `crafted`, one outside 0 to 1000 and one on an unknown position are refused.
+- [x] A blueprint that does not produce the item is refused; without one the server fills it in.
+- [x] An acquisition on an empty entry is refused.
+- [x] A sent 500 reads back as a missing quality.
+
+**Tests:** `LoadoutAcquisitionTest`, `LoadoutRequestValidationTest`
 
 #### REQ-LOADOUT-008 — A loadout books nothing
 
@@ -173,8 +175,10 @@ an entry's item.
 
 **Acceptance**
 
-- [ ] Saving, activating and deleting a loadout change no stock and no blueprint.
-- [ ] The blueprint hint follows a blueprint added or removed later.
+- [x] Saving, activating and deleting a loadout change no stock and no blueprint.
+- [x] The blueprint hint follows a blueprint added or removed later.
+
+**Tests:** `LoadoutAcquisitionTest`
 
 #### REQ-LOADOUT-009 — Each slot can carry a private note
 
@@ -322,7 +326,9 @@ entry drops them. If the position returns first, they count again.
 **Acceptance**
 
 - [ ] A quality on a removed position is flagged and has no effect on a value.
-- [ ] Saving another slot keeps it; saving its own entry drops it.
+- [x] Saving another slot keeps it; saving its own entry drops it.
+
+**Tests:** `LoadoutAcquisitionTest`
 
 #### REQ-LOADOUT-018 — An entry can be moved to another slot
 
