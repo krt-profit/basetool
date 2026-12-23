@@ -66,6 +66,20 @@ class ObservationPrivacyFilterTest {
   }
 
   @Test
+  void shouldLeaveNoShareCodeInTheSpanOfALinkRequest() {
+    Observation.Context context = new Observation.Context();
+    context.addLowCardinalityKeyValue(KeyValue.of("uri", "/loadouts/code/R1KQ2M9X0D"));
+    context.addHighCardinalityKeyValue(KeyValue.of("http.url", "/trade-routes/code/R1KQ2M9X0D"));
+
+    filter.map(context);
+
+    assertThat(context.getLowCardinalityKeyValue("uri").getValue())
+        .isEqualTo("/loadouts/code/{code}");
+    assertThat(context.getHighCardinalityKeyValue("http.url").getValue())
+        .isEqualTo("/trade-routes/code/{code}");
+  }
+
+  @Test
   void shouldLeaveTemplatedUriAndOtherKeyValuesUntouched() {
     Observation.Context context = new Observation.Context();
     context.addLowCardinalityKeyValue(KeyValue.of("uri", "/api/v1/locations/{id}"));

@@ -1575,7 +1575,13 @@ never comes back. The code is stored as it is, because its owner sees it again.
 
 **Acceptance**
 
-- [ ] Opening a link leaves no code in the edge log, the frontend's access log or its span.
+- [x] Opening a link leaves no code in the edge log, the frontend's access log or its span.
+
+The edge masks in `00-maps.conf` and `redact-error-log.awk`; every log line and MDC value of the three
+applications passes `PiiMasker`, every URL attribute `ObservationPrivacy`.
+
+**Tests:** `check-edge-nginx.sh`, `PiiMaskerTest`, `PiiMaskingLogstashEncoderTest`,
+`RequestLoggingFilterTest`, `ObservationPrivacyFilterTest`, `TechnicalContractsTest`
 
 #### REQ-TRADE-090 — Any signed-in member opens a shared route under a lookup budget
 

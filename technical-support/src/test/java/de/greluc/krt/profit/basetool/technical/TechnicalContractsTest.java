@@ -74,6 +74,15 @@ class TechnicalContractsTest {
   }
 
   @Test
+  void collapsesTheCodeOfAShareLink() {
+    assertEquals("/loadouts/code/{code}", ObservationPrivacy.scrub("/loadouts/code/R1KQ2M9X0D"));
+    assertEquals(
+        "https://app.example/trade-routes/code/{code}/copy",
+        ObservationPrivacy.scrub("https://app.example/trade-routes/code/1234567890/copy?a=1"));
+    assertEquals("/loadouts/code", ObservationPrivacy.scrub("/loadouts/code"));
+  }
+
+  @Test
   void retainsEmptyAndStableUrlsAndCollapsesUuidSegments() {
     assertNull(ObservationPrivacy.scrub(null));
     assertEquals("", ObservationPrivacy.scrub(""));
