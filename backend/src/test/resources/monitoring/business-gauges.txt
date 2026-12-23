@@ -7,6 +7,7 @@ GAUGE|basetool.catalogue.items.with.facts|{}|null
 GAUGE|basetool.catalogue.items.with.ports|{}|null
 GAUGE|basetool.catalogue.items.with.stats|{source=P4K}|null
 GAUGE|basetool.catalogue.items.with.stats|{source=SCWIKI}|null
+GAUGE|basetool.catalogue.port.types.unknown|{}|null
 GAUGE|basetool.catalogue.weapon.projectile.modes|{flight_distance=stated}|null
 GAUGE|basetool.catalogue.weapon.projectile.modes|{flight_distance=unstated}|null
 GAUGE|basetool.catalogue.weapons.with.fire.modes|{}|null
