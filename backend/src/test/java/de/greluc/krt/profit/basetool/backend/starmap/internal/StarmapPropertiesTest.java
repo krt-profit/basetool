@@ -30,6 +30,7 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
+import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 
 /** The settings of the starmap start with the values of the spec and refuse impossible ones. */
@@ -81,7 +82,7 @@ class StarmapPropertiesTest {
                 .getPropertySources()
                 .addFirst(
                     new SystemEnvironmentPropertySource(
-                        "compose",
+                        StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
                         Map.of("STARMAP_MEASURE_MAX_POINTS", "4", "STARMAP_MEASURE_BUDGET", "7"))))
         .run(context ->
             assertThat(context.getBean(StarmapProperties.class).measure())
