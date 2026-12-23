@@ -22,7 +22,7 @@
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
-import { PagedRows, renderMore } from '/js/starmap/starmap-paged-rows.js';
+import { newRowMark, PagedRows, renderMore } from '/js/starmap/starmap-paged-rows.js';
 import { updateRegion } from '/js/starmap/starmap-region.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 import { ageText, amountText, priceText } from '/js/starmap/starmap-values.js';
@@ -68,18 +68,29 @@ function shopRow(shop) {
 }
 
 /**
+ * Counts items in words.
+ *
+ * @param {number} count how many items
+ * @returns {string} the text
+ */
+function itemsInWords(count) {
+    return count === 1 ? mapText('shop.item') : mapText('shop.items', amountText(count));
+}
+
+/**
  * Renders an item of a shop.
  *
  * @param {ShopItem} item the item
+ * @param {KrtHtml | string} mark the attributes of the first new row, or nothing
  * @returns {KrtHtml} the row
  */
-function itemRow({ name, nameDe, buyPrice, sellPrice, reportedAt, old }) {
+function itemRow({ name, nameDe, buyPrice, sellPrice, reportedAt, old }, mark) {
     const prices = [
         buyPrice == null ? null : priceText(buyPrice),
         sellPrice == null ? null : mapText('trade.sell', priceText(sellPrice)),
     ].filter(Boolean);
     const told = ageText(reportedAt);
-    return krtHtml`<li><div class="master-row place-list__fact"><span class="place-list__main">${localisedName(
+    return krtHtml`<li><div class="master-row place-list__fact"${mark}><span class="place-list__main">${localisedName(
         name,
         nameDe,
     )}</span>${
@@ -104,7 +115,9 @@ function itemList(items) {
     if (state === 'ready' && rows.length === 0) {
         return krtHtml`<p class="empty-state">${mapText('shop.noHits', query)}</p>`;
     }
-    return krtHtml`<ul class="place-list">${rows.map(itemRow)}</ul>${renderMore(items, MORE_ITEMS)}`;
+    return krtHtml`<ul class="place-list">${rows.map((row, index) =>
+        itemRow(row, newRowMark(items, MORE_ITEMS, index)),
+    )}</ul>${renderMore(items, MORE_ITEMS)}`;
 }
 
 /**
@@ -113,7 +126,9 @@ function itemList(items) {
  * @implements {DetailsTab}
  */
 export class ShopsTab {
-    constructor() {
+    /** @param {(text: string) => void} say says to a screen reader how many items there are */
+    constructor(say) {
+        this.say = say;
         this.id = 'shops';
         this.atOnce = false;
         this.outOfGame = false;
@@ -160,7 +175,7 @@ export class ShopsTab {
         const search = mapText('shop.search');
         return krtHtml`<div class="place-facts shop-head"><button type="button" class="btn btn-ghost" data-shop-back data-shop-id="${shop.id}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-left"></use></svg> <span>${mapText('shop.back')}</span></button><h3 class="shop-head__title">${shop.name}</h3><p class="shop-head__meta">${kindText(
             shop,
-        )} · ${mapText('shop.items', amountText(shop.itemCount ?? 0))}</p><div class="toolbar__search"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-search"></use></svg><input type="search" autocomplete="off" placeholder="${search}" aria-label="${search}" data-shop-search></div></div><div data-shop-items aria-live="polite"></div>`;
+        )} · ${itemsInWords(shop.itemCount ?? 0)}</p><div class="toolbar__search"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-search"></use></svg><input type="search" autocomplete="off" placeholder="${search}" aria-label="${search}" data-shop-search></div></div><div data-shop-items tabindex="-1"></div>`;
     }
 
     /**
@@ -186,7 +201,7 @@ export class ShopsTab {
         body.addEventListener('click', (event) => {
             const target = /** @type {Element} */ (event.target);
             const row = target.closest('[data-shop-id]');
-            if (target.closest(`[data-more="${MORE_ITEMS}"]`)) this.items?.more();
+            if (target.closest(`[data-more="${MORE_ITEMS}"]`)) this.items?.press();
             else if (target.closest('[data-shop-back]')) {
                 this.close();
                 again();
@@ -204,6 +219,15 @@ export class ShopsTab {
                 SEARCH_DELAY,
             );
         });
+        body.addEventListener('keydown', (event) => {
+            const field = /** @type {HTMLInputElement} */ (event.target);
+            if (event.key !== 'Escape' || !field.matches('[data-shop-search]')) return;
+            if (field.value === '') return;
+            event.preventDefault();
+            window.clearTimeout(this.timer);
+            field.value = '';
+            this.items?.search('');
+        });
     }
 
     /**
@@ -219,11 +243,22 @@ export class ShopsTab {
             (query, page) =>
                 krtFetch.getJson(`${url}?${new URLSearchParams({ query, page: String(page) })}`),
             () => {
-                if (this.items === items) again();
+                if (this.items !== items) return;
+                again();
+                if (items.state === 'ready' && items.pages === 1) this.announce(items);
             },
         );
         this.items = items;
         items.more();
+    }
+
+    /**
+     * Says how many items a search found, or the shop has.
+     *
+     * @param {PagedRows<ShopItem>} items the items
+     */
+    announce({ total, query }) {
+        this.say(total === 0 ? mapText('shop.noHits', query) : itemsInWords(total));
     }
 
     /** Closes the open shop. */

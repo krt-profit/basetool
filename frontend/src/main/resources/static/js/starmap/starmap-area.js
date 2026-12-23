@@ -36,10 +36,9 @@ import { SchemaView } from '/js/starmap/starmap-view-schema.js';
 import { TopView } from '/js/starmap/starmap-view-top.js';
 import { describeNode } from '/js/starmap/starmap-voice.js';
 
-/** @import { MapView, ScreenPoint } from '/js/starmap/starmap-frame.js' */
+/** @import { MapNode, MapSize, MapView, ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { KeyAction } from '/js/starmap/starmap-keys.js' */
 /** @import { LoadState } from '/js/starmap/starmap-loader.js' */
-/** @import { ShownObjects } from '/js/starmap/starmap-stage.js' */
 /** @import { LayerRegistry } from '/js/starmap/starmap-layers.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
 /** @import { MapPlace } from '/js/starmap/starmap-navigator.js' */
@@ -60,7 +59,7 @@ import { describeNode } from '/js/starmap/starmap-voice.js';
  *
  * @typedef {object} MapHandlers
  * @property {(before: MapPlace) => void} onStep hears a step of the member and where they were before
- * @property {(shown: ShownObjects) => void} onShown hears which objects are on screen when they change
+ * @property {() => void} onShown hears that other objects are on screen
  * @property {() => void} onGlobe hears of every change of the loading state of the 3D drawing
  */
 
@@ -102,8 +101,15 @@ export class MapArea {
             parts.backdrop,
             first,
             () => ({ model, ...this.navigator.place, layers: layers.collect(model) }),
-            onShown,
+            { onDrawn: onShown, onResize: () => this.keepChosen() },
         );
+        /**
+         * The chosen object while it has to stay in view: from its choice until the member moves the
+         * map.
+         *
+         * @type {string | null}
+         */
+        this.kept = null;
         this.glide = new Glide(first, () => this.stage.draw(), {
             request: (step) => window.requestAnimationFrame(step),
             cancel: (handle) => window.cancelAnimationFrame(handle),
@@ -216,7 +222,20 @@ export class MapArea {
             change();
             return this.place.focus === before.focus;
         });
+        const { selected } = this.place;
+        if (selected !== before.selected) this.kept = selected;
         this.onStep(before);
+    }
+
+    /** Brings the chosen object back into view when the map area became too small for it. */
+    keepChosen() {
+        const { focus, selected } = this.place;
+        if (selected === null || selected !== this.kept) return;
+        this.glide.finish();
+        const { view } = this.navigator;
+        const size = this.stage.size();
+        const node = view.frame(this.model, focus, size).nodes.find(({ id }) => id === selected);
+        if (node && !liesWithin(node, size)) view.bringIntoView(selected, this.model, focus, size);
     }
 
     /**
@@ -229,6 +248,7 @@ export class MapArea {
         const { navigator } = this;
         const screen = { size: this.stage.size(), nodes: this.stage.nodes(), held };
         const standing = () => this.stage.nodes().find(({ id }) => id === this.place.cursor);
+        if (action.does === 'zoom' || action.does === 'move') this.kept = null;
         if (action.does === 'zoom') {
             this.act(() => navigator.step(action.direction, screen));
         } else if (action.does === 'move') {
@@ -255,6 +275,7 @@ export class MapArea {
      */
     zoomBy(factor, about) {
         const before = this.place;
+        this.kept = null;
         this.glide.finish();
         this.navigator.zoomBy(factor, about, {
             size: this.stage.size(),
@@ -281,6 +302,7 @@ export class MapArea {
                 this.act(() => this.navigator.activate(node, this.stage.size()));
             },
             onPan: (dx, dy) => {
+                this.kept = null;
                 this.glide.finish();
                 this.navigator.view.pan(dx, dy, this.stage.size(), this.place.focus);
                 this.stage.redraw();
@@ -297,4 +319,15 @@ export class MapArea {
             }
         });
     }
+}
+
+/**
+ * Whether a node lies within the map area.
+ *
+ * @param {MapNode} node the node
+ * @param {MapSize} size the map area
+ * @returns {boolean} true when its middle does
+ */
+function liesWithin({ x, y }, { width, height }) {
+    return x >= 0 && y >= 0 && x <= width && y <= height;
 }

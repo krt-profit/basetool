@@ -170,6 +170,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - **Tabs with a count:** *Überblick · Handel · Läden · Bestand*. An empty tab is left out. The details
   open on *Überblick* unless a link names a tab. Each tab loads on its own, so a failed one leaves
   the others usable and offers to be read again. *Überblick* has no count.
+- A button for more rows or for another try stays while it waits, and hands the focus to the first new
+  row or the new content.
 - **Überblick:** the equipment, the refinery yields with their 7- and 30-day averages
   (REQ-REFINERY-026) and, at the very bottom, the game's description.
 - A place without a UEX link says „Keine Handelsdaten verknüpft". One no longer in the game shows head
@@ -221,7 +223,8 @@ accepted this.
 - Vehicle dealers, rentals and fuel stations show by name only, since their prices are not synced.
 - Shops of the game that are linked to a UEX terminal share its row. One linked to a commodity
   terminal belongs to *Handel* instead, and one at a terminal an admin hid shows without prices.
-- Priced items come first, then by name. The search covers the English and the German name.
+- Priced items come first, then by name. The search covers the English and the German name. A screen
+  reader hears the number of items found. Escape empties the search first and closes the details then.
 
 **Acceptance**
 
@@ -384,8 +387,10 @@ accepted this.
 
 - Tapping a body or zooming into it enters it; the breadcrumb leads back. Zooming out leaves exactly
   one level per movement, followed by a pause of 0.6 s. *Aufsicht* zooms 1 to 24 times within a level.
-- A screen reader hears the level entered, the object the keyboard stands on, a selection, an opened
-  group and a cleared selection.
+- A screen reader hears the level entered, the object the keyboard stands on, a selection, a group
+  zoomed into or opened in the list, and a cleared selection.
+- An object stays in view from its choice until the member moves the map, also when its details take
+  room from the map.
 - Arrow keys go to the next object in that direction, Enter selects or enters, Escape clears the
   selection and then goes one level up, plus and minus zoom. Buttons for one level up, zoom and reset
   stand on the map. In the overview the button for one level up stays in place and has no effect, which

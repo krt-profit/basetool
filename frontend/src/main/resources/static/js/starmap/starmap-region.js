@@ -28,20 +28,34 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 const shownMarkup = new WeakMap();
 
 /**
- * Finds the entry of a region that takes the focus of an entry it replaced.
+ * The entry that held the focus before a change.
+ *
+ * @typedef {object} HeldEntry
+ * @property {DOMStringMap} data its data attributes
+ * @property {boolean} waited whether it is a button that waited for what it asked for
+ */
+
+/**
+ * Finds the entry of a region that takes the focus of an entry it replaced. A button that waited for
+ * more rows hands it to the first of them, which carries `data-first-new` with the button's
+ * `data-more`; one that is gone when its answer is there, to the region.
  *
  * @param {HTMLElement} region the region after the change
- * @param {DOMStringMap} held the data attributes of the replaced entry
+ * @param {HeldEntry} held the replaced entry
  * @returns {HTMLElement | undefined} the same entry, else the current one, else the first
  */
-function heirOf(region, held) {
+function heirOf(region, { data, waited }) {
     const entries = /** @type {HTMLElement[]} */ ([
         ...region.querySelectorAll('button, a[href], [tabindex]'),
     ]);
     const same = (/** @type {HTMLElement} */ entry) =>
-        Object.entries(held).some(([key, value]) => entry.dataset[key] === value);
+        Object.entries(data).some(([key, value]) => entry.dataset[key] === value);
+    const isNew = (/** @type {HTMLElement} */ { dataset }) =>
+        data.more !== undefined && dataset.firstNew === data.more;
     return (
+        (waited && entries.find(isNew)) ||
         entries.find(same) ||
+        (waited && region.hasAttribute('tabindex') && region) ||
         entries.find((entry) => entry.hasAttribute('aria-current')) ||
         entries[0]
     );
@@ -58,7 +72,13 @@ export function updateRegion(region, markup) {
     const text = String(markup);
     if (shownMarkup.get(region) === text) return false;
     const active = /** @type {HTMLElement | null} */ (document.activeElement);
-    const held = active && region.contains(active) ? { ...active.dataset } : null;
+    const held =
+        active && region.contains(active)
+            ? {
+                  data: { ...active.dataset },
+                  waited: active.getAttribute('aria-disabled') === 'true',
+              }
+            : null;
     shownMarkup.set(region, text);
     krtHtml.set(region, markup);
     if (held) heirOf(region, held)?.focus({ preventScroll: true });

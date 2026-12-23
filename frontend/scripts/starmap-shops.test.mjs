@@ -109,7 +109,8 @@ const SHOPS = {
 async function openTab() {
     reads.length = 0;
     timers.length = 0;
-    const tab = new ShopsTab();
+    const said = [];
+    const tab = new ShopsTab((text) => said.push(text));
     const body = new FakeElement();
     const region = new FakeElement();
     let renders = 0;
@@ -128,7 +129,16 @@ async function openTab() {
         tab,
         body,
         region,
+        said,
         renders: () => renders,
+        /** Presses a key in the search field and tells whether the tab took it. */
+        key: (key, value) => {
+            const field = new FakeElement({ shopSearch: '' });
+            field.value = value;
+            let taken = false;
+            body.listeners.keydown({ key, target: field, preventDefault: () => (taken = true) });
+            return { taken, value: field.value };
+        },
         click: (dataset) => body.listeners.click({ target: new FakeElement(dataset) }),
         type: (value) => {
             const field = new FakeElement({ shopSearch: '' });
@@ -180,13 +190,27 @@ const items = (count, from = 0) =>
     assert.match(page.region.markup, /Item 49<[^]*data-more[^]*more951/);
     assert.match(page.region.markup, /auec10<[^]*vor 2 Tagen/);
 
+    assert.deepEqual(page.said, ['shop.items1.001'], 'a screen reader hears the count alone');
+    assert.doesNotMatch(page.body.markup, /aria-live/);
+    assert.doesNotMatch(page.region.markup, /aria-disabled/);
+
     page.click({ more: 'items' });
     assert.match(page.region.markup, /Item 49</, 'what is there stays while more is read');
+    assert.match(
+        page.region.markup,
+        /<button[^>]*aria-disabled="true" data-more="items"/,
+        'the button stays as well',
+    );
+    page.click({ more: 'items' });
+    assert.equal(reads.length, 1, 'and does nothing while it waits');
     assert.equal(
         await page.answer({ content: items(50, 50), totalElements: 1001 }),
         '/starmap/places/lorville/shops/arms/items?query=&page=1',
     );
     assert.match(page.region.markup, /Item 0<[^]*Item 99<[^]*more901/);
+    assert.match(page.region.markup, /tabindex="-1" data-first-new="items"><[^<]*Item 50</);
+    assert.equal(page.region.markup.match(/data-first-new/g).length, 1);
+    assert.equal(page.said.length, 1, 'more items are not counted again');
 
     page.click({ more: 'items' });
     await page.answer(null);
@@ -218,6 +242,22 @@ const items = (count, from = 0) =>
     assert.match(page.region.markup, /Item 49</, 'an overtaken answer is dropped');
     await page.answer({ content: [], totalElements: 0 });
     assert.match(page.region.markup, /shop\.noHitsgone/);
+    assert.equal(page.said.at(-1), 'shop.noHitsgone');
+    page.type('one');
+    timers.shift()();
+    await page.answer({ content: items(1), totalElements: 1 });
+    assert.equal(page.said.at(-1), 'shop.item{0}');
+
+    page.type('late');
+    assert.deepEqual(page.key('a', 'late'), { taken: false, value: 'late' });
+    assert.deepEqual(page.key('Escape', 'late'), { taken: true, value: '' }, 'Escape clears it');
+    assert.equal(timers.length, 0, 'what was typed is not searched any more');
+    assert.match(await page.answer({ content: items(2), totalElements: 2 }), /query=&page=0$/);
+    assert.deepEqual(
+        page.key('Escape', ''),
+        { taken: false, value: '' },
+        'an empty field leaves Escape to the panel',
+    );
 }
 
 {

@@ -137,11 +137,10 @@ async function open({
     stored = null,
 } = {}) {
     const { document, globals } = fakePage({ path: '/starmap' });
-    const returning = [];
+    const returning = new Map();
     document.hidden = false;
-    globals.window.addEventListener = (type, listen) => type === 'focus' && returning.push(listen);
-    document.addEventListener = (type, listen) =>
-        type === 'visibilitychange' && returning.push(listen);
+    globals.window.addEventListener = (type, listen) => returning.set(type, listen);
+    document.addEventListener = (type, listen) => returning.set(type, listen);
     const menu = Object.fromEntries(
         [
             '[aria-controls]',
@@ -154,6 +153,7 @@ async function open({
         ].map((selector) => [selector, new PagePart(selector)]),
     );
     const drawing = new PagePart('drawing');
+    const observers = [];
     const elements = {
         'starmap-menu': new PagePart('starmap-menu', menu),
         'starmap-canvas': new PagePart('starmap-canvas', {
@@ -212,7 +212,14 @@ async function open({
         performance: { now: () => clock.now },
         HTMLElement: FakeElement,
         ResizeObserver: class {
-            observe() {}
+            constructor(run) {
+                this.run = run;
+            }
+
+            observe() {
+                observers.push(this.run);
+                this.run();
+            }
         },
     });
     vm.runInContext(`(() => { ${source} })()`, context);
@@ -234,12 +241,51 @@ async function open({
         element(id).fire('click', { target });
         await rest();
     };
-    /** Tells the page that its window is in front again, as a browser does it. */
-    const windowReturns = () => {
-        for (const listen of returning) listen();
+    /** Gives the map area another size, as the browser does when a panel opens beside it. */
+    const resize = async (width, height) => {
+        [canvas.clientWidth, canvas.clientHeight] = [width, height];
+        for (const run of observers) run();
+        await rest();
     };
     return {
-        windowReturns,
+        resize,
+        /** Tells the page that its window has the focus again. */
+        windowFocused: () => returning.get('focus')(),
+        /** Tells the page that its tab is in front again or no longer. */
+        tabShown: (shown) => {
+            document.hidden = !shown;
+            returning.get('visibilitychange')();
+        },
+        /** Whether the map draws the chosen place within its area. */
+        chosenInView: () => {
+            const [, x, y] =
+                /is-selected[^>]*translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(drawing.markup) ?? [];
+            return x > 0 && y > 0 && x < canvas.clientWidth && y < canvas.clientHeight;
+        },
+        /** Taps the map at a point. */
+        tap: async ([clientX, clientY]) => {
+            const press = { button: 0, pointerId: 1, pointerType: 'mouse', clientX, clientY };
+            canvas.fire('pointerdown', press);
+            canvas.fire('pointerup', press);
+            await rest();
+        },
+        /** Drags the map by a distance. */
+        drag: async (dx, dy) => {
+            const from = { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 0, clientY: 0 };
+            const to = { ...from, clientX: dx, clientY: dy };
+            canvas.fire('pointerdown', from);
+            canvas.fire('pointermove', to);
+            canvas.fire('pointerup', to);
+            await rest();
+        },
+        /** Finds the markers of a symbol on the map, in pixels. */
+        markers: (symbol) =>
+            drawing.markup
+                .split('<g class="map-marker')
+                .filter((mark) => mark.includes(`#krt-map-${symbol}"`))
+                .map((mark) =>
+                    /translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(mark).slice(1).map(Number),
+                ),
         element,
         drawing,
         asked,
@@ -537,10 +583,26 @@ async function open({
     await page.rest();
     assert.match(body.markup, /details\.failed[^]*data-details-retry/);
     await page.click('starmap-details-body', { detailsRetry: '' });
+    assert.match(
+        body.markup,
+        /aria-disabled="true" data-details-retry[^]*details\.loading/,
+        'the button stays while it waits',
+    );
+    await page.click('starmap-details-body', { detailsRetry: '' });
+    assert.equal(answers.length, 4, 'and does nothing then');
     answers[3].resolve({});
     await page.rest();
     assert.doesNotMatch(body.markup, /details\.failed/);
 
+    panel.fire('keydown', { key: 'Escape', defaultPrevented: true });
+    await page.rest();
+    assert.equal(panel.hidden, false, 'an Escape a field took closes nothing');
+    panel.fire('keydown', { key: 'Escape', defaultPrevented: false });
+    await page.rest();
+    assert.equal(panel.hidden, true);
+    await page.click('starmap-list', { mapId: 'lorville' });
+    answers[4].resolve({});
+    await page.rest();
     await page.click('starmap-details-head', { detailsClose: '' });
     assert.equal(panel.hidden, true, 'closing brings the list back');
     assert.doesNotMatch(page.list(), /is-active/, 'and forgets the choice');
@@ -604,7 +666,11 @@ async function open({
     await page.rest();
     assert.match(body.markup, /unit\.SCU6/);
 
-    page.windowReturns();
+    page.tabShown(false);
+    assert.equal(answers.length, 0, 'a tab that is left reads nothing');
+    page.tabShown(true);
+    assert.equal(answers.length, 1, 'a tab that is back in front reads again');
+    page.windowFocused();
     assert.equal(answers.length, 1, 'one read, whatever tells of the return');
     answers.shift().reject(new Error('down'));
     await page.rest();
@@ -616,7 +682,7 @@ async function open({
     assert.doesNotMatch(tabs.markup, /stock/, 'an empty tab is left out');
 
     await page.click('starmap-details-tabs', { detailsTab: 'overview' });
-    page.windowReturns();
+    page.windowFocused();
     assert.equal(answers.length, 0, 'another tab reads nothing');
 
     await page.click('starmap-list', { mapId: 'ruin' });
@@ -624,6 +690,124 @@ async function open({
     await page.rest();
     assert.match(body.markup, /unit\.SCU7/, 'a place that left the game shows its stock');
     assert.equal((tabs.markup.match(/data-details-tab/g) || []).length, 1);
+    page.windowFocused();
+    assert.equal(
+        answers.length,
+        1,
+        'the tab on screen is read again, not the one that is left out',
+    );
+    answers.shift().reject(new Error('down'));
+    await page.rest();
+    assert.match(body.markup, /details\.failed/);
+    await page.click('starmap-details-body', { detailsRetry: '' });
+    answers.shift().resolve(gold(8));
+    await page.rest();
+    assert.match(body.markup, /unit\.SCU8/);
+}
+
+/** A drawing that keeps nothing, in place of the one that needs WebGL. */
+const loadGlobe = () =>
+    Promise.resolve({
+        GlobeDrawing: class {
+            draw() {}
+        },
+    });
+
+{
+    const far = object('far-side', 'OUTPOST', [10_000_000, 1000, 0], { bodyId: 'hurston' });
+    const near = object('near-side', 'OUTPOST', [10_000_000, -1000, 0], { bodyId: 'hurston' });
+    const turned = { ...SYSTEM, objects: [...SYSTEM.objects, far, near] };
+    const isBehind = (page, id) =>
+        new RegExp(`data-map-id="${id}"[^]*?</button>`).exec(page.list())[0].includes('behind{0}');
+    const page = await open({
+        loadGlobe,
+        stored: { view: 'globe' },
+        readSystem: () => Promise.resolve(turned),
+    });
+    await page.click('starmap-list', { mapId: 'stanton' });
+    await page.click('starmap-list', { mapId: 'hurston' });
+    assert.equal(isBehind(page, 'far-side'), true, 'a level that is entered names its far side');
+    assert.equal(isBehind(page, 'near-side'), false);
+
+    let arrive = () => {};
+    const slow = await open({
+        loadGlobe,
+        stored: { view: 'globe' },
+        readSystem: () => new Promise((resolve) => (arrive = resolve)),
+    });
+    await slow.click('starmap-list', { mapId: 'stanton' });
+    assert.match(slow.list(), /loadingStanton/);
+    arrive(turned);
+    await slow.rest();
+    assert.match(slow.list(), /data-map-id="hurston"/, 'what comes late is listed');
+    await slow.click('starmap-list', { mapId: 'hurston' });
+    assert.equal(isBehind(slow, 'far-side'), true);
+
+    const covered = await open({
+        readSystem: () => new Promise((resolve) => (arrive = resolve)),
+    });
+    await covered.click('starmap-list', { mapId: 'stanton' });
+    await covered.resize(0, 0);
+    arrive(turned);
+    await covered.rest();
+    assert.match(covered.list(), /data-map-id="hurston"/, 'also below a panel that covers the map');
+
+    const hidden = await open({ readSystem: () => Promise.resolve(turned) });
+    await hidden.resize(0, 0);
+    await hidden.click('starmap-list', { mapId: 'stanton' });
+    assert.match(hidden.list(), /data-map-id="hurston"/, 'a level is listed without room to draw');
+}
+
+{
+    const crowd = Array.from({ length: 100 }, (_none, i) =>
+        object(`place-${String(i).padStart(2, '0')}`, 'OUTPOST', [10_000_000 + i, 1000, i], {
+            bodyId: 'hurston',
+        }),
+    );
+    const readSystem = () => Promise.resolve({ ...SYSTEM, objects: [...SYSTEM.objects, ...crowd] });
+    for (const place of ['place-30', 'place-31', 'place-33', 'place-99']) {
+        const page = await open({ stored: { view: 'schema' }, readSystem });
+        await page.click('starmap-list', { mapId: 'stanton' });
+        await page.click('starmap-list', { mapId: 'hurston' });
+        await page.click('starmap-list', { mapId: place });
+        await page.resize(460, 500);
+        assert.ok(page.chosenInView(), `${place} stays in view when the details open`);
+    }
+
+    const { width, height } = AREA;
+    const page = await open({
+        readSystem: () =>
+            Promise.resolve({
+                ...SYSTEM,
+                objects: [...SYSTEM.objects, object('edge', 'GATEWAY', [20_000_000, 0, 0])],
+            }),
+    });
+    await page.click('starmap-list', { mapId: 'stanton' });
+    await page.wheel(-240, [width, height / 2]);
+    const [marker] = page.markers('gateway');
+    assert.ok(marker[0] > width * 0.7 && marker[0] < width, 'the gateway lies near the edge');
+    await page.tap(marker);
+    assert.deepEqual(page.markers('gateway')[0], marker, 'a tap moves nothing');
+    await page.resize(width * 0.6, height);
+    assert.ok(page.chosenInView(), 'the details leave the chosen place in view');
+    await page.drag(1000, 0);
+    assert.equal(page.chosenInView(), false);
+    await page.resize(width, height);
+    assert.equal(page.chosenInView(), false, 'a map the member moved stays where it is');
+}
+
+{
+    const crowd = Array.from({ length: 60 }, (_none, i) =>
+        object(`row-${String(i).padStart(2, '0')}`, 'OUTPOST', [0, 5_000_000 + i, 0]),
+    );
+    const page = await open({
+        readSystem: () => Promise.resolve({ ...SYSTEM, objects: [...SYSTEM.objects, ...crowd] }),
+    });
+    await page.click('starmap-list', { mapId: 'stanton' });
+    await page.resize(400, 400);
+    await page.click('starmap-list', { mapId: 'row-59' });
+    await page.choose('schema');
+    assert.ok(page.chosenInView(), 'another view shows the chosen place');
 }
 
 {

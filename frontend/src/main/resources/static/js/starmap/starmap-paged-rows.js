@@ -20,6 +20,7 @@
 /** Rows of a long list, read page by page and searched on the server. */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { retryNote, waitNote } from '/js/starmap/starmap-load-notes.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 import { amountText } from '/js/starmap/starmap-values.js';
 
@@ -56,6 +57,10 @@ export class PagedRows {
         /** @type {LoadState} */
         this.state = first ? 'ready' : 'waiting';
         this.asked = 0;
+        /** Whether a button asked for what is being read. */
+        this.pressed = false;
+        /** The place of the first row the last answer brought, or -1. */
+        this.firstNew = -1;
     }
 
     /** @returns {number} how many rows are still to be read */
@@ -72,7 +77,15 @@ export class PagedRows {
     search(query) {
         this.query = query;
         this.pages = 0;
+        this.pressed = false;
         return this.more();
+    }
+
+    /** Reads the next page for a button, unless one is being read. */
+    press() {
+        if (this.state === 'loading') return;
+        this.pressed = true;
+        this.more();
     }
 
     /**
@@ -85,6 +98,7 @@ export class PagedRows {
         const question = ++this.asked;
         const page = this.pages;
         this.state = 'loading';
+        this.firstNew = -1;
         this.onChange();
         /** @type {RowPage<T> | null} */
         let answer;
@@ -94,7 +108,9 @@ export class PagedRows {
             answer = null;
         }
         if (question !== this.asked) return;
+        this.pressed = false;
         if (answer) {
+            if (answer.content.length > 0) this.firstNew = page === 0 ? 0 : this.rows.length;
             this.rows = page === 0 ? answer.content : [...this.rows, ...answer.content];
             this.total = answer.totalElements;
             this.pages = page + 1;
@@ -112,14 +128,23 @@ export class PagedRows {
  * @param {string} id what the button's `data-more` names
  * @returns {KrtHtml} the end of the list, empty when nothing is left
  */
-export function renderMore({ state, rest }, id) {
-    if (state === 'loading') {
-        return krtHtml`<p class="empty-state"><span class="krt-spinner" aria-hidden="true"></span> ${mapText('details.loading')}</p>`;
-    }
-    if (state === 'failed') {
-        return krtHtml`<div class="empty-state"><p>${mapText('details.failed')}</p><button type="button" class="btn btn-ghost" data-more="${id}">${mapText('retry')}</button></div>`;
-    }
+export function renderMore({ state, rest, pressed }, id) {
+    const action = krtHtml`data-more="${id}"`;
+    if (state === 'loading') return waitNote(pressed ? action : null);
+    if (state === 'failed') return retryNote(action);
     return rest > 0
-        ? krtHtml`<div class="place-facts"><button type="button" class="btn btn-ghost" data-more="${id}">${mapText('more', amountText(rest))}</button></div>`
+        ? krtHtml`<div class="place-facts"><button type="button" class="btn btn-ghost" ${action}>${mapText('more', amountText(rest))}</button></div>`
         : krtHtml``;
+}
+
+/**
+ * Marks the first row an answer brought, which takes the focus of the button that asked for it.
+ *
+ * @param {PagedRows<any>} rows the rows
+ * @param {string} id what the button's `data-more` names
+ * @param {number} index the place of a row
+ * @returns {KrtHtml | string} its attributes, or nothing for any other row
+ */
+export function newRowMark({ firstNew }, id, index) {
+    return index === firstNew ? krtHtml` tabindex="-1" data-first-new="${id}"` : '';
 }

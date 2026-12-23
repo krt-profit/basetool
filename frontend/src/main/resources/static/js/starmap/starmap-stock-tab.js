@@ -22,7 +22,7 @@
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
-import { PagedRows, renderMore } from '/js/starmap/starmap-paged-rows.js';
+import { newRowMark, PagedRows, renderMore } from '/js/starmap/starmap-paged-rows.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 import { amountText, dueText } from '/js/starmap/starmap-values.js';
 
@@ -66,11 +66,13 @@ function quantityText(amount, unit) {
  *
  * @param {StockRow} row the row
  * @param {boolean} allUnits whether it names its org unit
+ * @param {KrtHtml | string} mark the attributes of the first new row, or nothing
  * @returns {KrtHtml} the row
  */
 function stockRow(
     { name, nameDe, detail, amount, unit, ownAmount, orgUnit, state, dueAt },
     allUnits,
+    mark,
 ) {
     const facts = [
         detail,
@@ -85,7 +87,7 @@ function stockRow(
               : state === 'READY'
                 ? mapText('stock.ready')
                 : null;
-    return krtHtml`<li><div class="master-row place-list__fact"><span class="place-list__main">${
+    return krtHtml`<li><div class="master-row place-list__fact"${mark}><span class="place-list__main">${
         localisedName(name, nameDe) || mapText('stock.order')
     }${
         facts.length === 0 ? '' : krtHtml`<span class="place-list__sub">${facts.join(' · ')}</span>`
@@ -219,7 +221,9 @@ export class StockTab {
         const [name, page] = [mapText(`stock.${id}`), SECTION_PAGES[id]];
         return krtHtml`<h4 class="place-facts stock-title">${page ? krtHtml`<a href="${page(encodeURIComponent(place))}">${name}</a>` : name} <span class="tab-count">${amountText(
             entries,
-        )}</span></h4><ul class="place-list">${list.rows.map((row) => stockRow(row, allUnits))}</ul>${renderMore(list, id)}`;
+        )}</span></h4><ul class="place-list">${list.rows.map((row, index) =>
+            stockRow(row, allUnits, newRowMark(list, id, index)),
+        )}</ul>${renderMore(list, id)}`;
     }
 
     /**
@@ -232,7 +236,7 @@ export class StockTab {
         this.again = again;
         body.addEventListener('click', (event) => {
             const button = /** @type {Element} */ (event.target).closest('[data-more]');
-            if (button instanceof HTMLElement) this.lists.get(button.dataset.more ?? '')?.more();
+            if (button instanceof HTMLElement) this.lists.get(button.dataset.more ?? '')?.press();
         });
     }
 }

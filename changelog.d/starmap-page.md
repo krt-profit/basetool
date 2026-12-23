@@ -10,12 +10,12 @@
 - Die Sternenkarte hat eine 3D-Ansicht: Planeten und Monde lassen sich drehen, Orte auf der Rückseite
   nennt die Liste. Sie wird erst geladen, wenn man sie wählt, und braucht WebGL 2.
 - Die Sternenkarte hat eine Suche über alle Systeme. Sie findet Orte nach deutschem und englischem
-  Namen, UEX-Name und -Code sowie nach ihren Terminals und Shops.
+  Namen, UEX-Name und -Code sowie nach ihren Terminals und Läden.
 - Ein Ort auf der Sternenkarte zeigt seine Details: Lage, Waffenruhe, Überwachung und Fraktion, seine
   Ausrüstung mit der Herkunft jeder Angabe, die Raffinerieausbeute und die Beschreibung des Spiels.
 - Der Reiter *Handel* eines Ortes nennt je Warenterminal Verladung, größte Kiste und die Preise mit
   Angebot, Nachfrage und Alter. Ein abgelaufener Preis bleibt gedämpft stehen.
-- Der Reiter *Läden* zeigt die Shops eines Ortes und ihre Artikel mit Preis und Alter, durchsuchbar und
+- Der Reiter *Läden* zeigt die Läden eines Ortes und ihre Artikel mit Preis und Alter, durchsuchbar und
   seitenweise geladen. Neu: `starmap.shops.old-after-days` (30) legt fest, ab wann ein Preis als alt gilt.
 - Der Reiter *Bestand* zeigt, was an einem Ort liegt: das eigene Lager, Inventar, die eigenen Schiffe
   und Raffinerieaufträge sowie Lager und Aufträge der Einheit. Man sieht dort nur, was auch die

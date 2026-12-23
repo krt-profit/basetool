@@ -57,6 +57,14 @@ import { applyTones } from '/js/starmap/starmap-tones.js';
 /** Matches a device that is used by finger. */
 const COARSE_POINTER = '(pointer: coarse)';
 
+/**
+ * Hears what the map area does.
+ *
+ * @typedef {object} StageHandlers
+ * @property {() => void} onDrawn hears that other objects are on screen
+ * @property {() => void} onResize hears that the map area has another size, before it is drawn
+ */
+
 /** Draws the map. */
 export class MapStage {
     /**
@@ -65,10 +73,9 @@ export class MapStage {
      * @param {HTMLCanvasElement} backdrop what the 3D drawing draws on, behind the map area
      * @param {MapView} view the view that places the level
      * @param {() => StageState} read what to draw
-     * @param {(shown: ShownObjects) => void} onDrawn hears what is on screen after a drawing that
-     *     changed it
+     * @param {StageHandlers} handlers hears drawings and sizes
      */
-    constructor(canvas, backdrop, view, read, onDrawn) {
+    constructor(canvas, backdrop, view, read, { onDrawn, onResize }) {
         this.canvas = canvas;
         this.backdrop = backdrop;
         this.stars = /** @type {SVGGElement} */ (canvas.querySelector('.map-starfield'));
@@ -81,8 +88,8 @@ export class MapStage {
         this.onDrawn = onDrawn;
         /** @type {MapScene | null} */
         this.scene = null;
-        /** @type {ShownObjects} */
-        this.shown = { seen: new Set(), behind: new Set() };
+        /** @type {ShownObjects | null} */
+        this.shown = null;
         /**
          * The 3D drawing, once it is loaded.
          *
@@ -93,6 +100,7 @@ export class MapStage {
         this.queued = false;
         new ResizeObserver(() => {
             this.scatter();
+            if (hasRoom(this.size())) onResize();
             this.redraw();
         }).observe(canvas);
         backdrop.addEventListener('webglcontextrestored', () => this.redraw());
@@ -131,9 +139,23 @@ export class MapStage {
         if (this.queued) return;
         this.queued = true;
         window.requestAnimationFrame(() => {
-            this.queued = false;
-            this.draw();
+            if (this.queued) this.draw();
         });
+    }
+
+    /** Forgets what is on screen, because another level or other objects are to be drawn. */
+    forget() {
+        this.shown = null;
+    }
+
+    /**
+     * Tells what of the level is on screen, after a drawing that still waits.
+     *
+     * @returns {ShownObjects | null} the objects, or null while the level could not be drawn
+     */
+    onScreen() {
+        if (this.queued) this.draw();
+        return this.shown;
     }
 
     /**
@@ -148,8 +170,9 @@ export class MapStage {
 
     /** Draws the current level. A map area without room keeps what it showed. */
     draw() {
+        this.queued = false;
         const size = this.size();
-        if (size.width === 0 || size.height === 0) return;
+        if (!hasRoom(size)) return;
         const { model, focus, selected, cursor, layers } = this.read();
         this.scene = composeScene(
             this.view.frame(model, focus, size),
@@ -162,10 +185,13 @@ export class MapStage {
         this.painter.provide(this.scene.nodes);
         this.drawBackdrop(size);
         const shown = { seen: shownIn(this.scene), behind: this.scene.behind };
-        if (sameIds(shown.seen, this.shown.seen) && sameIds(shown.behind, this.shown.behind))
-            return;
+        const before = this.shown;
         this.shown = shown;
-        this.onDrawn(shown);
+        const same =
+            before !== null &&
+            sameIds(shown.seen, before.seen) &&
+            sameIds(shown.behind, before.behind);
+        if (!same) this.onDrawn();
     }
 
     /**
@@ -179,6 +205,16 @@ export class MapStage {
         this.stars.toggleAttribute('hidden', !this.starry || scene !== null);
         if (scene) this.globe?.draw(scene, size, this.starry);
     }
+}
+
+/**
+ * Whether the map area has room for a drawing; a panel over it takes it away.
+ *
+ * @param {MapSize} size its size
+ * @returns {boolean} true when both sides have a length
+ */
+function hasRoom({ width, height }) {
+    return width > 0 && height > 0;
 }
 
 /**

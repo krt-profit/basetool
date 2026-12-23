@@ -24,6 +24,7 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { renderHead } from '/js/starmap/starmap-details-head.js';
+import { retryNote, waitNote } from '/js/starmap/starmap-load-notes.js';
 import { updateRegion } from '/js/starmap/starmap-region.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 import { applyTones } from '/js/starmap/starmap-tones.js';
@@ -55,6 +56,7 @@ import { applyTones } from '/js/starmap/starmap-tones.js';
  * @typedef {object} TabLoad
  * @property {LoadState} state how far it is
  * @property {any} data what it read, or null
+ * @property {boolean} pressed whether a button asked for it
  */
 
 /**
@@ -68,7 +70,10 @@ import { applyTones } from '/js/starmap/starmap-tones.js';
  */
 
 /** @type {TabLoad} */
-const NOT_LOADED = { state: 'waiting', data: null };
+const NOT_LOADED = { state: 'waiting', data: null, pressed: false };
+
+/** The data attribute of the button that reads a tab again. */
+const RETRY = krtHtml`data-details-retry`;
 
 /** The id of the tab the details open on. */
 const FIRST_TAB = 'overview';
@@ -104,7 +109,9 @@ export class PlaceDetails {
         });
         parts.body.addEventListener('click', (event) => {
             const target = /** @type {Element} */ (event.target);
-            if (target.closest('[data-details-retry]')) this.load(this.tab);
+            const current = this.current();
+            if (!current || !target.closest('[data-details-retry]')) return;
+            if (this.loadOf(current.id).state === 'failed') this.load(current.id, true);
         });
         tabs.forEach((tab) => tab.bind?.(parts.body, () => this.render()));
     }
@@ -145,29 +152,42 @@ export class PlaceDetails {
      * @returns {boolean} whether it is read
      */
     refresh() {
-        const tab = this.tabs.find(({ id }) => id === this.tab);
-        const { state } = this.loadOf(this.tab);
-        const due = tab?.fresh === true && (state === 'ready' || state === 'failed');
-        if (due) this.load(this.tab);
+        const tab = this.current();
+        if (!tab?.fresh) return false;
+        const { state } = this.loadOf(tab.id);
+        const due = state === 'ready' || state === 'failed';
+        if (due) this.load(tab.id);
         return due;
+    }
+
+    /**
+     * Finds the tab on screen: the opened one, else the first the place has.
+     *
+     * @returns {DetailsTab | undefined} the tab, or undefined without a place or a tab
+     */
+    current() {
+        const object = this.id === null ? undefined : this.model.objects.get(this.id);
+        const shown = object ? this.tabsOf(object).map(({ tab }) => tab) : [];
+        return shown.find(({ id }) => id === this.tab) ?? shown[0];
     }
 
     /**
      * Reads what a tab shows. An answer for a place that is no longer on screen is dropped.
      *
      * @param {string} id the tab
+     * @param {boolean} [pressed] whether a button asked for it
      */
-    async load(id) {
+    async load(id, pressed = false) {
         const tab = this.tabs.find((candidate) => candidate.id === id);
         const place = this.id;
         if (!tab || place === null) return;
         const { loads } = this;
-        loads.set(id, { state: 'loading', data: loads.get(id)?.data ?? null });
+        loads.set(id, { state: 'loading', data: loads.get(id)?.data ?? null, pressed });
         this.render();
         try {
-            loads.set(id, { state: 'ready', data: await tab.read(place) });
+            loads.set(id, { state: 'ready', data: await tab.read(place), pressed: false });
         } catch (_e) {
-            loads.set(id, { state: 'failed', data: null });
+            loads.set(id, { state: 'failed', data: null, pressed: false });
         }
         if (loads === this.loads) this.render();
     }
@@ -205,21 +225,18 @@ export class PlaceDetails {
         if (!object) return;
         const { head, tabs, body } = this.parts;
         const shown = this.tabsOf(object);
-        const current = shown.find(({ tab }) => tab.id === this.tab) ?? shown[0];
+        const current = this.current();
         if (updateRegion(head, renderHead(this.model, object, this.loadOf(FIRST_TAB).data))) {
             applyTones(head);
         }
         tabs.hidden = shown.length === 0;
         updateRegion(
             tabs,
-            krtHtml`${shown.map(({ tab, count }) => tabButton(tab.id, count, tab === current?.tab))}`,
+            krtHtml`${shown.map(({ tab, count }) => tabButton(tab.id, count, tab === current))}`,
         );
-        body.setAttribute(
-            'aria-busy',
-            String(this.loadOf(current?.tab.id ?? '').state === 'loading'),
-        );
-        updateRegion(body, current ? this.content(current.tab, object) : krtHtml``);
-        if (current && this.loadOf(current.tab.id).data !== null) current.tab.fill?.(body);
+        body.setAttribute('aria-busy', String(this.loadOf(current?.id ?? '').state === 'loading'));
+        updateRegion(body, current ? this.content(current, object) : krtHtml``);
+        if (current && this.loadOf(current.id).data !== null) current.fill?.(body);
     }
 
     /**
@@ -230,12 +247,9 @@ export class PlaceDetails {
      * @returns {KrtHtml} its content, or a line that says it loads or failed to
      */
     content(tab, object) {
-        const { state, data } = this.loadOf(tab.id);
+        const { state, data, pressed } = this.loadOf(tab.id);
         if (data !== null) return tab.render(object, data);
-        if (state === 'failed') {
-            return krtHtml`<div class="empty-state"><p>${mapText('details.failed')}</p><button type="button" class="btn btn-ghost" data-details-retry>${mapText('retry')}</button></div>`;
-        }
-        return krtHtml`<p class="empty-state"><span class="krt-spinner" aria-hidden="true"></span> ${mapText('details.loading')}</p>`;
+        return state === 'failed' ? retryNote(RETRY) : waitNote(pressed ? RETRY : null);
     }
 }
 

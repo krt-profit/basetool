@@ -206,8 +206,9 @@ const { updateRegion, krtHtml } = load('starmap-region.js', ['updateRegion', 'kr
 
 {
     const focused = [];
-    const button = (dataset, current = false) => ({
+    const button = (dataset, current = false, waits = false) => ({
         dataset,
+        getAttribute: () => String(waits),
         hasAttribute: () => current,
         focus: () => focused.push(dataset),
     });
@@ -234,6 +235,23 @@ const { updateRegion, krtHtml } = load('starmap-region.js', ['updateRegion', 'kr
     ];
     updateRegion(region, krtHtml`<h2>a</h2>`);
     assert.deepEqual(focused.pop(), { detailsTitle: '' }, 'a heading keeps it like a button');
+
+    const [more, row] = [{ more: 'items' }, { firstNew: 'items' }];
+    page.activeElement = button(more);
+    region.buttons = [button(row), button(more)];
+    updateRegion(region, krtHtml`<p>d</p>`);
+    assert.deepEqual(focused.pop(), more, 'a button nobody pressed keeps the focus');
+    page.activeElement = button(more, false, true);
+    updateRegion(region, krtHtml`<p>e</p>`);
+    assert.deepEqual(focused.pop(), row, 'one that waited hands it to the first new row');
+    region.buttons = [button({ firstNew: 'other' }), button(more)];
+    updateRegion(region, krtHtml`<p>f</p>`);
+    assert.deepEqual(focused.pop(), more, 'or keeps it when the reading failed');
+    region.buttons = [button({ mapId: 'link' })];
+    region.hasAttribute = (name) => name === 'tabindex';
+    region.focus = () => focused.push('region');
+    updateRegion(region, krtHtml`<p>g</p>`);
+    assert.equal(focused.pop(), 'region', 'or gives it to the new content');
 
     page.activeElement = null;
     updateRegion(region, krtHtml`<p>c</p>`);

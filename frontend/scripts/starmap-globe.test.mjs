@@ -232,6 +232,13 @@ const nodeOf = (view, id, focus = 'hurston') =>
     }
     near(seen, (SIZE.width * SIZE.height) / 5200, 'one star per 5,200 square pixels', 30);
 
+    const [at, uv] = ['position', 'uv'].map((name) => body.geometry.getAttribute(name));
+    const top = Array.from({ length: uv.count }, (_none, index) => index).filter(
+        (index) => uv.getY(index) === 1,
+    );
+    assert.ok(top.length > 0);
+    top.forEach((index) => near(at.getZ(index), 1, 'the north of a painted surface lies on +z'));
+
     calls.length = 0;
     const painted = body.material.map;
     drawing.draw(view.frame(model, null, SIZE).globe, SIZE, false);

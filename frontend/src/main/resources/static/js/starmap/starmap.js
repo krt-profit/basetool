@@ -43,7 +43,6 @@ import { tradeTab } from '/js/starmap/starmap-trade-tab.js';
 import { describeStep } from '/js/starmap/starmap-voice.js';
 
 /** @import { ListState } from '/js/starmap/starmap-list.js' */
-/** @import { ShownObjects } from '/js/starmap/starmap-stage.js' */
 /** @import { SearchState } from '/js/starmap/starmap-search-list.js' */
 /** @import { MapPlace } from '/js/starmap/starmap-navigator.js' */
 
@@ -89,8 +88,7 @@ function initStarmap() {
     Object.entries(choices.layers).forEach(([id, on]) => layers.switchTo(id, on));
 
     const model = new StarmapModel();
-    /** @type {ShownObjects | null} */
-    let onScreen = null;
+
     let listTimer = 0;
     let sayTimer = 0;
     /** What is searched, and the area that was on screen when it was typed. */
@@ -100,7 +98,10 @@ function initStarmap() {
         readOverview: () => krtFetch.getJson(`${PAGE_URL}/overview`),
         readSystem: (id) => krtFetch.getJson(`${PAGE_URL}/systems/${encodeURIComponent(id)}`),
         onOverview: (overview) => model.setOverview(overview),
-        onSystem: (system) => model.setSystem(system),
+        onSystem: (system) => {
+            model.setSystem(system);
+            map.stage.forget();
+        },
         onState: render,
     });
     const map = new MapArea(
@@ -117,8 +118,7 @@ function initStarmap() {
         layers,
         {
             onStep: follow,
-            onShown: (shown) => {
-                onScreen = shown;
+            onShown: () => {
                 window.clearTimeout(listTimer);
                 listTimer = window.setTimeout(() => renderPlaceList(list, listState()), LIST_DELAY);
             },
@@ -134,7 +134,7 @@ function initStarmap() {
             body: pageElement('starmap-details-body'),
         },
         model,
-        [overviewTab, tradeTab, new ShopsTab(), new StockTab()],
+        [overviewTab, tradeTab, new ShopsTab((text) => map.say(text)), new StockTab()],
         () => map.deselect(),
     );
     window.addEventListener('focus', () => details.refresh());
@@ -185,6 +185,7 @@ function initStarmap() {
     function listState() {
         const { focus, selected, listed } = map.place;
         const system = systemOf(focus);
+        const onScreen = map.stage.onScreen();
         return {
             model,
             focus,
@@ -205,6 +206,7 @@ function initStarmap() {
 
     /** Renders everything that follows the level, the selection and the loading states. */
     function render() {
+        map.render(levelHeading({ model, focus: map.place.focus }));
         const state = listState();
         renderCrumbs(crumbs, model, state.focus);
         heading.textContent = listHeading(state);
@@ -213,7 +215,6 @@ function initStarmap() {
         details.show(state.selected);
         panels.follow(state.selected);
         renderNotes(regions, loader, model, map.globe);
-        map.render(levelHeading(state));
     }
 
     /**
@@ -225,7 +226,7 @@ function initStarmap() {
         const { focus, listed } = map.place;
         const entered = focus !== before.focus;
         if (entered) {
-            onScreen = null;
+            map.stage.forget();
             loader.want(systemOf(focus));
             if (listState().loading === 'failed') lowerFullSheet(panels.front);
         }
