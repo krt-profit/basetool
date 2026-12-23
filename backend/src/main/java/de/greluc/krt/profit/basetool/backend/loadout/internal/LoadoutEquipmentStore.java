@@ -49,7 +49,7 @@ class LoadoutEquipmentStore {
   @NotNull
   LoadoutEquipment of(@NotNull Loadout loadout) {
     return LoadoutEquipment.of(
-        rows(loadout.getId()).stream().map(LoadoutEquipmentStore::entry).toList(),
+        stored(loadout.getId()),
         assignmentRows(loadout.getId()).stream().map(LoadoutEquipmentStore::assignment).toList(),
         loadout.getPaintItemId());
   }
@@ -64,14 +64,11 @@ class LoadoutEquipmentStore {
   @Unmodifiable
   Map<UUID, LoadoutEquipment> partsOf(@NotNull Collection<LoadoutHeader> headers) {
     Map<UUID, List<SlotEntry>> byLoadout =
-        entries
-            .findByLoadoutIdInOrderBySlotPath(
-                headers.stream().map(LoadoutHeader::loadoutId).toList())
-            .stream()
+        entries.readByLoadoutIdIn(headers.stream().map(LoadoutHeader::loadoutId).toList()).stream()
             .collect(
                 Collectors.groupingBy(
-                    LoadoutEntry::getLoadoutId,
-                    Collectors.mapping(LoadoutEquipmentStore::entry, Collectors.toList())));
+                    StoredEntry::loadoutId,
+                    Collectors.mapping(StoredEntry::entry, Collectors.toList())));
     return headers.stream()
         .collect(
             Collectors.toUnmodifiableMap(
@@ -101,7 +98,9 @@ class LoadoutEquipmentStore {
 
   private void writeEntries(@NotNull UUID loadoutId, @NotNull SlotChanges<SlotEntry> changes) {
     Map<String, LoadoutEntry> rows = new HashMap<>();
-    rows(loadoutId).forEach(row -> rows.put(SlotEntry.key(row.getSlotPath()), row));
+    entries
+        .findByLoadoutId(loadoutId)
+        .forEach(row -> rows.put(SlotEntry.key(row.getSlotPath()), row));
     entries.deleteAllInBatch(
         changes.removed().stream().map(SlotEntry::key).map(rows::get).toList());
     entries.saveAllAndFlush(
@@ -142,7 +141,7 @@ class LoadoutEquipmentStore {
   @Transactional(propagation = Propagation.MANDATORY)
   public int copy(@NotNull UUID sourceId, @NotNull UUID targetId) {
     List<LoadoutEntry> copies =
-        rows(sourceId).stream().map(row -> row(targetId, entry(row))).toList();
+        stored(sourceId).stream().map(entry -> row(targetId, entry)).toList();
     entries.saveAllAndFlush(copies);
     assignments.saveAllAndFlush(
         assignmentRows(sourceId).stream().map(row -> row(targetId, assignment(row))).toList());
@@ -159,8 +158,8 @@ class LoadoutEquipmentStore {
     return entries.countByLoadoutId(loadoutId);
   }
 
-  private @NotNull List<LoadoutEntry> rows(@NotNull UUID loadoutId) {
-    return entries.findByLoadoutIdInOrderBySlotPath(List.of(loadoutId));
+  private @NotNull List<SlotEntry> stored(@NotNull UUID loadoutId) {
+    return entries.readByLoadoutIdIn(List.of(loadoutId)).stream().map(StoredEntry::entry).toList();
   }
 
   private @NotNull List<LoadoutWeaponAssignmentRow> assignmentRows(@NotNull UUID loadoutId) {
@@ -169,23 +168,6 @@ class LoadoutEquipmentStore {
 
   private static @NotNull SlotAssignment assignment(@NotNull LoadoutWeaponAssignmentRow row) {
     return new SlotAssignment(row.getSlotPath(), row.getAssignment());
-  }
-
-  /**
-   * Reads a row.
-   *
-   * @param row the row
-   * @return what the member set on its slot
-   */
-  private static @NotNull SlotEntry entry(@NotNull LoadoutEntry row) {
-    Acquisition acquisition = row.getAcquisition();
-    return new SlotEntry(
-        row.getSlotPath(),
-        row.getItemId(),
-        acquisition == null
-            ? null
-            : new Provenance(
-                acquisition, row.getBlueprintGuid(), StoredQuality.mapOf(row.getQualities())));
   }
 
   /**

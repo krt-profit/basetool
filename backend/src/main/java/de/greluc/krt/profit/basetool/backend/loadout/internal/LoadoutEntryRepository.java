@@ -23,6 +23,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 /** Spring Data repository for the slots members set in their loadouts (REQ-LOADOUT-003). */
@@ -30,12 +32,26 @@ import org.springframework.stereotype.Repository;
 public interface LoadoutEntryRepository extends JpaRepository<LoadoutEntry, UUID> {
 
   /**
-   * Lists the entries of some loadouts.
+   * Lists the entries of a loadout.
+   *
+   * @param loadoutId the loadout
+   * @return the entries
+   */
+  List<LoadoutEntry> findByLoadoutId(UUID loadoutId);
+
+  /**
+   * Reads the entries of some loadouts without managing them.
    *
    * @param loadoutIds the loadouts
-   * @return the entries, by slot path
+   * @return the rows, by slot path
    */
-  List<LoadoutEntry> findByLoadoutIdInOrderBySlotPath(Collection<UUID> loadoutIds);
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.loadout.internal.StoredEntry(
+        e.loadoutId, e.slotPath, e.itemId, e.acquisition, e.blueprintGuid, e.qualities)
+      FROM LoadoutEntry e WHERE e.loadoutId IN :loadoutIds ORDER BY e.slotPath
+      """)
+  List<StoredEntry> readByLoadoutIdIn(@Param("loadoutIds") Collection<UUID> loadoutIds);
 
   /**
    * Counts the entries of a loadout.

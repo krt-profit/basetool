@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import org.hibernate.engine.spi.SharedSessionContractImplementor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -205,6 +206,37 @@ class LoadoutConditionsTest {
   }
 
   @Test
+  void aStaleLoadout_thatWasDormantInBetween_isNotAnnouncedAgain() {
+    loadout(ada, ship, "One", null, entry(SHIELD, parts.otherShield));
+    duringAnImport(() -> parts.retire(parts.otherShield));
+    duringAnImport(() -> hangar.markConcept(parts.type));
+
+    duringAnImport(() -> {
+      jdbc.update(
+          "UPDATE ship_type SET concept_override = 'FLIGHT_READY' WHERE id = ?",
+          parts.type.getId());
+      entityManager.clear();
+    });
+
+    assertThat(conditions.ofShips(List.of(ship)))
+        .extracting(LoadoutCondition::dormant, LoadoutCondition::stale)
+        .containsExactly(tuple(false, true));
+    assertThat(notices()).hasSize(1);
+  }
+
+  @Test
+  void judgingEveryLoadout_leavesNoneOfThemToTheNextFlush() {
+    loadout(ada, ship, "One", parts.paint, entry(SHIELD, parts.otherShield));
+    entityManager.flush();
+    entityManager.clear();
+
+    conditions.all();
+
+    assertThat(managed(Loadout.class)).isZero();
+    assertThat(managed(LoadoutEntry.class)).isZero();
+  }
+
+  @Test
   void anImport_writesNoLoadout() {
     UUID loadout = loadout(ada, ship, "One", null, entry(SHIELD, parts.otherShield));
     Map<String, Object> before = row(loadout);
@@ -256,6 +288,23 @@ class LoadoutConditionsTest {
     gauges.sample();
     assertThat(gauge(registry, LoadoutMetricNames.STATE_STALE)).isEqualTo(staleBefore);
     assertThat(gauge(registry, LoadoutMetricNames.STATE_DORMANT)).isEqualTo(dormantBefore + 1);
+  }
+
+  /**
+   * Counts the entities of a class a flush would check.
+   *
+   * @param type the class
+   * @return how many the persistence context manages
+   */
+  private long managed(@NotNull Class<?> type) {
+    return entityManager
+        .unwrap(SharedSessionContractImplementor.class)
+        .getPersistenceContext()
+        .getEntitiesByKey()
+        .values()
+        .stream()
+        .filter(type::isInstance)
+        .count();
   }
 
   private static double gauge(@NotNull SimpleMeterRegistry registry, @NotNull String state) {

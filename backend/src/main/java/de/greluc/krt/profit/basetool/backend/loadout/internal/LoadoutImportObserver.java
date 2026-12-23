@@ -27,7 +27,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.context.ApplicationEventPublisher;
@@ -49,20 +48,26 @@ public class LoadoutImportObserver implements CatalogueApplyObserver {
 
   @Override
   public @NotNull CatalogueApplied beforeApply() {
-    Set<UUID> staleBefore =
-        stale().map(LoadoutCondition::loadoutId).collect(Collectors.toUnmodifiableSet());
-    return () -> announce(staleBefore);
+    Set<UUID> settled =
+        conditions.all().stream()
+            .filter(loadout -> loadout.stale() || loadout.dormant())
+            .map(LoadoutCondition::loadoutId)
+            .collect(Collectors.toUnmodifiableSet());
+    return () -> announce(settled);
   }
 
   /**
-   * Publishes one notice per member with a loadout that is stale now and was not before.
+   * Publishes one notice per member with a loadout that was fine before the import and is stale
+   * now.
    *
-   * @param staleBefore the loadouts that were stale before the import
+   * @param settled the loadouts that were stale or dormant before the import; a dormant one may
+   *     have been announced before it went dormant
    */
-  private void announce(@NotNull Set<UUID> staleBefore) {
+  private void announce(@NotNull Set<UUID> settled) {
     Map<UUID, List<LoadoutCondition>> byMember =
-        stale()
-            .filter(loadout -> !staleBefore.contains(loadout.loadoutId()))
+        conditions.all().stream()
+            .filter(LoadoutCondition::stale)
+            .filter(loadout -> !settled.contains(loadout.loadoutId()))
             .collect(Collectors.groupingBy(LoadoutCondition::ownerId));
     byMember.forEach((memberId, loadouts) ->
         eventPublisher.publishEvent(
@@ -70,9 +75,5 @@ public class LoadoutImportObserver implements CatalogueApplyObserver {
                 memberId,
                 loadouts.stream().map(LoadoutCondition::shipId).distinct().count(),
                 loadouts.size())));
-  }
-
-  private @NotNull Stream<LoadoutCondition> stale() {
-    return conditions.all().stream().filter(LoadoutCondition::stale);
   }
 }

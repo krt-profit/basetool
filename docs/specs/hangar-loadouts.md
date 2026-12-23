@@ -442,9 +442,11 @@ takes its loadouts with it. An erasure removes every loadout and note of the mem
 
 - [x] An import that makes three loadouts of one member stale sends that member one notice.
 - [x] The next import, which changes nothing about them, sends none.
+- [x] A stale loadout that went dormant and awakes is not announced again.
 
 A dormant loadout carries no flag. The import compares the loadouts before and after its writes, so an
-admin's hide of an item shows the flag at once and sends no notice.
+admin's hide of an item shows the flag at once and sends no notice. A loadout that was dormant before an
+import is not announced by it either, since its owner may have heard of it before; its flag shows.
 
 **Tests:** `LoadoutConditionsTest`, `P4kLoadoutStalenessImportTest`
 
