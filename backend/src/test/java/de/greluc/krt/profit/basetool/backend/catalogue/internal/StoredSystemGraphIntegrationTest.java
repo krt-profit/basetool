@@ -25,6 +25,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpEdge;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraph;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraphSource;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexJumpPointDto;
 import de.greluc.krt.profit.basetool.backend.service.RecordingTransactionManager;
@@ -67,8 +68,8 @@ class StoredSystemGraphIntegrationTest {
   void setUp() {
     alpha = starSystem(TEST_UEX_ID + 1, "Graph-Test-Alpha");
     beta = starSystem(TEST_UEX_ID + 2, "Graph-Test-Beta");
-    alphaGateway = orbit(TEST_UEX_ID + 1, "Graph-Test-Gateway-In-Alpha");
-    betaGateway = orbit(TEST_UEX_ID + 2, "Graph-Test-Gateway-In-Beta");
+    alphaGateway = orbit(TEST_UEX_ID + 1, "Graph-Test-Gateway-In-Alpha", alpha);
+    betaGateway = orbit(TEST_UEX_ID + 2, "Graph-Test-Gateway-In-Beta", beta);
     service =
         new UexJumpPointSyncService(
             uexClient,
@@ -97,6 +98,34 @@ class StoredSystemGraphIntegrationTest {
     assertThat(outbound.to().orbitId()).isEqualTo(betaGateway.getId());
     assertThat(outbound.to().starSystemId()).isEqualTo(beta.getId());
     assertThat(systemGraph.current().connections()).hasSize(1);
+  }
+
+  @Test
+  @DisplayName("a gateway lies in the system of its orbit, whatever the stored edge says")
+  void theOrbitDecidesWhereAGatewayLies() {
+    edgeRepository.saveAndFlush(edge());
+    StarSystem elsewhere = starSystem(TEST_UEX_ID + 3, "Graph-Test-Gamma");
+    JumpPointEdge wrong = new JumpPointEdge();
+    wrong.setOriginStarSystem(elsewhere);
+    wrong.setOriginOrbit(betaGateway);
+    wrong.setDestinationStarSystem(alpha);
+    wrong.setDestinationOrbit(alphaGateway);
+    edgeRepository.saveAndFlush(wrong);
+
+    SystemGraph graph = systemGraph.current();
+
+    assertThat(graph.edges()).hasSize(2);
+    assertThat(graph.edges().getLast().from()).isEqualTo(graph.edges().getFirst().to());
+    assertThat(graph.connections()).hasSize(1);
+  }
+
+  @Test
+  @DisplayName("a stored edge at an orbit in no known system is left out")
+  void anOrbitInNoKnownSystemIsNoGateway() {
+    betaGateway.setStarSystemName("Graph-Test-Nowhere");
+    edgeRepository.saveAndFlush(edge());
+
+    assertThat(systemGraph.current().edges()).isEmpty();
   }
 
   @Test
@@ -156,10 +185,11 @@ class StoredSystemGraphIntegrationTest {
     return starSystemRepository.save(system);
   }
 
-  private Orbit orbit(int uexId, String name) {
+  private Orbit orbit(int uexId, String name, StarSystem system) {
     Orbit orbit = new Orbit();
     orbit.setIdOrbit(uexId);
     orbit.setName(name);
+    orbit.setStarSystemName(system.getName());
     return orbitRepository.save(orbit);
   }
 }

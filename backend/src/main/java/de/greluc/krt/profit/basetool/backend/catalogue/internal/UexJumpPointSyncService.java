@@ -22,17 +22,19 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexJumpPointDto;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,10 +43,9 @@ import org.springframework.transaction.annotation.Transactional;
  * Replaces the stored system graph with the jump tunnels UEX lists (REQ-TRADE-028).
  *
  * <p>Each edge is bound to the synced orbits and star systems by its UEX ids; one that names an
- * unknown orbit or system or leads back to its own orbit is skipped and counted. Of several edges
- * between the same two orbits the first listed stays; one that states other systems is counted. The
- * graph is replaced in one transaction, and only by a complete answer that holds at least one
- * usable edge.
+ * unknown orbit or system, a system its orbit does not lie in or its own orbit is skipped and
+ * counted. The graph is replaced in one transaction, and only by a complete answer that holds at
+ * least one usable edge.
  */
 @Slf4j
 @Service
@@ -93,17 +94,20 @@ public class UexJumpPointSyncService {
    */
   @NotNull
   private Replacement replaceGraph(@NotNull List<UexJumpPointDto> rows) {
-    Map<Integer, UUID> orbits = UexMatrixLookups.byUexId(orbitRepository.findUexRefs());
-    Map<Integer, UUID> systems = UexMatrixLookups.byUexId(starSystemRepository.findUexRefs());
-    Map<OrbitPair, EdgeKey> listed = new LinkedHashMap<>();
+    Gateways gateways =
+        Gateways.of(
+            orbitRepository.findAll(Sort.by("id")), starSystemRepository.findAll(Sort.by("id")));
+    Set<EdgeKey> listed = new LinkedHashSet<>();
     int skipped = 0;
     for (UexJumpPointDto row : rows) {
-      EdgeKey key = resolve(row, orbits, systems);
-      if (key == null || !key.equals(listed.computeIfAbsent(key.orbits(), _ -> key))) {
+      EdgeKey key = resolve(row, gateways);
+      if (key != null) {
+        listed.add(key);
+      } else {
         skipped++;
         log.warn(
-            "Skipping UEX jump point {}: orbits {} and {} or systems {} and {} are unknown, the"
-                + " same orbit, or contradict an earlier jump point.",
+            "Skipping UEX jump point {}: orbits {} and {} or systems {} and {} are unknown, do not"
+                + " belong together or are the same orbit.",
             row.id(),
             row.idOrbitOrigin(),
             row.idOrbitDestination(),
@@ -118,7 +122,7 @@ public class UexJumpPointSyncService {
               + " UEX jump points joins two known orbits; the stored system graph stays");
     }
 
-    Set<EdgeKey> missing = new LinkedHashSet<>(listed.values());
+    Set<EdgeKey> missing = new LinkedHashSet<>(listed);
     List<JumpPointEdge> unlisted = new ArrayList<>();
     for (JumpPointEdge stored : edgeRepository.findAll()) {
       if (!missing.remove(EdgeKey.of(stored))) {
@@ -139,20 +143,16 @@ public class UexJumpPointSyncService {
    * Resolves one listed edge to local ids.
    *
    * @param row the UEX row
-   * @param orbits orbit id by UEX id
-   * @param systems star-system id by UEX id
-   * @return the edge's key, or {@code null} when an orbit or a system is unknown or both orbits are
-   *     the same
+   * @param gateways the known orbits and star systems
+   * @return the edge's key, or {@code null} when an orbit or a system is unknown, an orbit lies in
+   *     another system or both orbits are the same
    */
   @Nullable
-  private static EdgeKey resolve(
-      @NotNull UexJumpPointDto row,
-      @NotNull Map<Integer, UUID> orbits,
-      @NotNull Map<Integer, UUID> systems) {
-    UUID originSystem = systems.get(row.idStarSystemOrigin());
-    UUID originOrbit = orbits.get(row.idOrbitOrigin());
-    UUID destinationSystem = systems.get(row.idStarSystemDestination());
-    UUID destinationOrbit = orbits.get(row.idOrbitDestination());
+  private static EdgeKey resolve(@NotNull UexJumpPointDto row, @NotNull Gateways gateways) {
+    UUID originSystem = gateways.systems().get(row.idStarSystemOrigin());
+    UUID originOrbit = gateways.orbitIn(originSystem, row.idOrbitOrigin());
+    UUID destinationSystem = gateways.systems().get(row.idStarSystemDestination());
+    UUID destinationOrbit = gateways.orbitIn(destinationSystem, row.idOrbitDestination());
     if (originSystem == null
         || originOrbit == null
         || destinationSystem == null
@@ -171,6 +171,42 @@ public class UexJumpPointSyncService {
     edge.setDestinationStarSystem(starSystemRepository.getReferenceById(key.destinationSystem()));
     edge.setDestinationOrbit(orbitRepository.getReferenceById(key.destinationOrbit()));
     return edge;
+  }
+
+  /**
+   * The synced orbits and star systems an edge can name.
+   *
+   * @param orbits the orbits by UEX id
+   * @param systems the local star-system ids by UEX id
+   * @param names the star systems by name
+   */
+  private record Gateways(
+      @NotNull Map<Integer, Orbit> orbits,
+      @NotNull Map<Integer, UUID> systems,
+      @NotNull StarSystemNames names) {
+
+    @NotNull
+    static Gateways of(@NotNull List<Orbit> orbits, @NotNull List<StarSystem> systems) {
+      return new Gateways(
+          orbits.stream()
+              .filter(orbit -> orbit.getIdOrbit() != null)
+              .collect(Collectors.toMap(Orbit::getIdOrbit, Function.identity())),
+          systems.stream()
+              .filter(system -> system.getIdSystem() != null)
+              .collect(Collectors.toMap(StarSystem::getIdSystem, StarSystem::getId)),
+          StarSystemNames.of(systems));
+    }
+
+    /** Finds the orbit with a UEX id if it lies in the star system. */
+    @Nullable
+    UUID orbitIn(@Nullable UUID starSystemId, @Nullable Integer uexId) {
+      Orbit orbit = orbits.get(uexId);
+      return orbit != null
+              && starSystemId != null
+              && starSystemId.equals(names.idOf(orbit.getStarSystemName()))
+          ? orbit.getId()
+          : null;
+    }
   }
 
   /**
@@ -194,19 +230,7 @@ public class UexJumpPointSyncService {
           edge.getDestinationStarSystem().getId(),
           edge.getDestinationOrbit().getId());
     }
-
-    OrbitPair orbits() {
-      return new OrbitPair(originOrbit, destinationOrbit);
-    }
   }
-
-  /**
-   * The ordered pair of gateway orbits the graph holds at most one edge for.
-   *
-   * @param origin the local id of the orbit the edge leads from
-   * @param destination the local id of the orbit it leads to
-   */
-  private record OrbitPair(@NotNull UUID origin, @NotNull UUID destination) {}
 
   /**
    * What one run did to the graph.

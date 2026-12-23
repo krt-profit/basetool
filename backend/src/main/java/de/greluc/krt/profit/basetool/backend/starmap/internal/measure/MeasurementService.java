@@ -25,11 +25,14 @@ import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.ShownObjects;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapProperties;
 import de.greluc.krt.profit.basetool.backend.travel.api.Avoidances;
+import de.greluc.krt.profit.basetool.backend.travel.api.PathPoint;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometrySource;
+import de.greluc.krt.profit.basetool.backend.travel.api.TravelLeg;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelPlace;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -84,10 +87,7 @@ public class MeasurementService {
     if (points.size() > properties.measure().maxPoints()) {
       throw new BadRequestException("error.starmap.measure.points.tooMany");
     }
-    Set<UUID> shown = shownObjects.among(Set.copyOf(points));
     TravelGeometry geometry = geometries.current();
-    points.forEach(
-        point -> requireMeasurable(shown.contains(point) ? geometry.kindOf(point) : null));
     MeasuringShips.Resolved ship = request.ship() == null ? NO_SHIP : ships.resolve(request.ship());
     TravelConditions conditions =
         new TravelConditions(
@@ -96,17 +96,37 @@ public class MeasurementService {
                 ? Avoidances.NONE
                 : request.avoided().in(geometry.systemGraph()),
             ship.size());
-    List<MeasuredSectionDto> sections = new ArrayList<>();
+    List<TravelLeg> legs = new ArrayList<>();
     for (int index = 1; index < points.size(); index++) {
-      sections.add(
-          MeasuredSectionDto.of(
-              geometry.leg(
-                  new TravelPlace.MapObject(points.get(index - 1)),
-                  new TravelPlace.MapObject(points.get(index)),
-                  conditions)));
+      legs.add(
+          geometry.leg(
+              new TravelPlace.MapObject(points.get(index - 1)),
+              new TravelPlace.MapObject(points.get(index)),
+              conditions));
     }
+    Set<UUID> shown = shownObjects.among(named(points, legs));
+    points.forEach(
+        point -> requireMeasurable(shown.contains(point) ? geometry.kindOf(point) : null));
+    List<MeasuredSectionDto> sections =
+        legs.stream().map(leg -> MeasuredSectionDto.of(leg, shown)).toList();
     return MeasurementResponse.of(
         sections, ship.drive() == null ? null : MeasuredDriveDto.of(ship.drive()));
+  }
+
+  /** Collects every object the answer could name; a kept geometry may still hold a hidden one. */
+  @NotNull
+  private static Set<UUID> named(@NotNull List<UUID> points, @NotNull List<TravelLeg> legs) {
+    Set<UUID> named = new HashSet<>(points);
+    for (TravelLeg leg : legs) {
+      if (leg instanceof TravelLeg.Known known) {
+        for (PathPoint point : known.path()) {
+          if (point instanceof PathPoint.MapObject(UUID objectId)) {
+            named.add(objectId);
+          }
+        }
+      }
+    }
+    return named;
   }
 
   /**

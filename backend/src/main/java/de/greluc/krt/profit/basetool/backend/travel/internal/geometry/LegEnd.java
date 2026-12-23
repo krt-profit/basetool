@@ -29,6 +29,8 @@ import org.jetbrains.annotations.Nullable;
  * An end of a leg with what is known of its place.
  *
  * @param point what stands for the end in the leg's path
+ * @param placeId the starmap object that is the end's place, whether players see it or not, or
+ *     {@code null} without one
  * @param starSystemId the UEX star system, or {@code null} when unknown
  * @param orbitId the UEX orbit, or {@code null} when unknown
  * @param position the position in the star system's frame, or {@code null} when unknown
@@ -38,6 +40,7 @@ import org.jetbrains.annotations.Nullable;
  */
 record LegEnd(
     @NotNull PathPoint point,
+    @Nullable UUID placeId,
     @Nullable UUID starSystemId,
     @Nullable UUID orbitId,
     @Nullable StarmapPosition position,
@@ -45,17 +48,13 @@ record LegEnd(
     @Nullable UUID positionedBy) {
 
   /**
-   * Builds an end whose place nothing gives a position for.
+   * Whether another end is the same place.
    *
-   * @param point what stands for the end in the leg's path
-   * @param starSystemId the UEX star system, or {@code null} when unknown
-   * @param orbitId the UEX orbit, or {@code null} when unknown
-   * @return the end
+   * @param other the other end
+   * @return {@code true} when there is no way between them
    */
-  @NotNull
-  static LegEnd unplaced(
-      @NotNull PathPoint point, @Nullable UUID starSystemId, @Nullable UUID orbitId) {
-    return new LegEnd(point, starSystemId, orbitId, null, null, null);
+  boolean isSamePlaceAs(@NotNull LegEnd other) {
+    return point.equals(other.point) || (placeId != null && placeId.equals(other.placeId));
   }
 
   /**
@@ -74,9 +73,6 @@ record LegEnd(
 
   @Nullable
   private UUID anchor() {
-    if (positionedBy != null) {
-      return positionedBy;
-    }
-    return point instanceof PathPoint.MapObject(UUID objectId) ? objectId : null;
+    return positionedBy != null ? positionedBy : placeId;
   }
 }

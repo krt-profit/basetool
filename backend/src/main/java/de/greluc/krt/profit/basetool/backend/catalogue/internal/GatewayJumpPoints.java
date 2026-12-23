@@ -83,6 +83,18 @@ final class GatewayJumpPoints {
   }
 
   /**
+   * Whether an object lies in a star system.
+   *
+   * @param objectId the object
+   * @param starSystemId the star system
+   * @return {@code false} for an unknown object and one in no known system too
+   */
+  boolean liesIn(@NotNull UUID objectId, @NotNull UUID starSystemId) {
+    StarmapObject object = objects.get(objectId);
+    return object != null && starSystemId.equals(systems.systemOf(object));
+  }
+
+  /**
    * Finds the jump point of a gateway.
    *
    * @param gateway the gateway
@@ -119,9 +131,8 @@ final class GatewayJumpPoints {
   private List<StarmapPosition> positionsOf(
       @NotNull Collection<UUID> objectIds, @NotNull UUID starSystemId) {
     return objectIds.stream()
+        .filter(objectId -> liesIn(objectId, starSystemId))
         .map(objects::get)
-        .filter(Objects::nonNull)
-        .filter(object -> starSystemId.equals(systems.systemOf(object)))
         .map(StarmapObject::position)
         .filter(Objects::nonNull)
         .toList();
