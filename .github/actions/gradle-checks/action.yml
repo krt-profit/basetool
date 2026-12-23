@@ -3,7 +3,9 @@ name: Run the Gradle checks
 description: >
   Runs a part of `./gradlew build` with the checks that belong to it and uploads the reports. A
   merge group hands the build-cache entries it wrote to the push of the same commit to main, which
-  takes them over, so main runs the full build without repeating the work (REQ-OPS-074).
+  takes them over, so main runs the full build without repeating the work (REQ-OPS-074). The job
+  sets up Gradle first: a post step loses its inputs in a composite action called by another
+  one, and setup-gradle would then save caches from every pull request.
 
 inputs:
   tasks:
@@ -19,10 +21,6 @@ inputs:
       against, and checks the SBOMs and the configuration cache.
     required: false
     default: 'false'
-  cache-write:
-    description: "'true' saves the Gradle caches; only a push to main may set it."
-    required: false
-    default: 'false'
   hand-over-build-cache:
     description: "'true' uploads the build-cache entries this run added."
     required: false
@@ -35,20 +33,10 @@ inputs:
     description: 'Token with `actions: read`; needed with take-over-build-cache.'
     required: false
     default: ''
-  cache-encryption-key:
-    description: Passed to setup-jdk-gradle.
-    required: false
-    default: ''
 
 runs:
   using: composite
   steps:
-    - name: Set up JDK 27 and Gradle
-      uses: ./.github/actions/setup-jdk-gradle
-      with:
-        cache-read-only: ${{ inputs.cache-write != 'true' }}
-        cache-encryption-key: ${{ inputs.cache-encryption-key }}
-
     - name: Take over the merge group's build cache
       if: inputs.take-over-build-cache == 'true'
       shell: bash

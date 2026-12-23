@@ -4795,7 +4795,8 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
   such a run it builds everything itself.
 - **Only that run writes the Gradle caches.** Every other workflow restores them read-only, and
   `cache-janitor.yml` keeps the newest `gradle-home-` entry per runner platform with the bundles it
-  refers to. Playwright browsers are saved on `main` only.
+  refers to. Playwright browsers are saved on `main` only. No composite action sets up Gradle for a
+  workflow, because the post step would then save the caches (`repo-lint.yml`).
 - **What a pull request and its merge group already checked is not repeated on the push.** Repo Lint
   runs nightly instead and opens an issue when it fails; the vulnerability scan runs daily and on a
   push that changes a dependency file (REQ-OPS-054).

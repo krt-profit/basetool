@@ -77,6 +77,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up JDK 27 and Gradle
+        uses: ./.github/actions/setup-jdk-gradle
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
       - name: Run the Gradle checks
         uses: ./.github/actions/gradle-checks
         with:
@@ -84,7 +89,6 @@ jobs:
           artifact-suffix: ${{ strategy.job-index }}
           repository-checks: ${{ matrix.part == 'everything else' }}
           hand-over-build-cache: ${{ github.event_name == 'merge_group' }}
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
   main:
     name: Refresh the caches of main
@@ -102,15 +106,19 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up JDK 27 and Gradle
+        uses: ./.github/actions/setup-jdk-gradle
+        with:
+          cache-read-only: 'false'
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
       - name: Run the Gradle checks on the merge group's build cache
         uses: ./.github/actions/gradle-checks
         with:
           tasks: build
           repository-checks: 'true'
-          cache-write: 'true'
           take-over-build-cache: 'true'
           token: ${{ github.token }}
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
   build:
     name: Build, Test & Lint

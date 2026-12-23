@@ -531,6 +531,15 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/image_reuse_plan.py --selftest
 
+      - name: gradle-cache / Only workflows set up Gradle
+        if: ${{ !cancelled() }}
+        run: |
+          if grep -rnE 'uses: (\./\.github/actions/setup-jdk-gradle|gradle/actions/setup-gradle)' \
+            .github/actions --exclude-dir=setup-jdk-gradle; then
+            echo "::error::setup-jdk-gradle loses cache-read-only in a nested composite action; call it from the workflow (REQ-OPS-074)"
+            exit 1
+          fi
+
       - name: sandbox-image-plan / Self-test the pull-request image selection
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/sandbox_image_plan.py --selftest

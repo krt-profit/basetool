@@ -34,6 +34,9 @@ bump stored the same browsers again.
    an entry that does not fit is not used. Without such a run or artifact, the push run builds
    everything itself.
 4. **Only that push run writes the Gradle caches.** Every other workflow restores them read-only.
+   A workflow calls `setup-jdk-gradle` itself: inside another local composite action its post step
+   loses `cache-read-only` ([actions/runner#2030](https://github.com/actions/runner/issues/2030))
+   and saves over 1 GB per pull request.
    The Playwright browsers are keyed on the Playwright version and saved only on `main`.
 5. **Repo Lint does not run on a push to `main`** but every night. Every pull request and merge group
    still runs it, and a failed nightly run opens an issue.
