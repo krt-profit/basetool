@@ -22,7 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TradeCatalogueChangedEvent;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.kernel.CanonicalDigest;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceRules;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometrySource;
 import java.time.Clock;
@@ -57,7 +57,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 class RouteDataKeeper implements RouteDataSource {
 
-  private final CatalogueRouteSnapshots snapshots;
+  private final RouteCatalogueReader reader;
   private final TravelGeometrySource geometries;
   private final TradeRouteSwitch tool;
   private final TradeRouteLiveSync liveSync;
@@ -76,7 +76,7 @@ class RouteDataKeeper implements RouteDataSource {
   /**
    * Creates the keeper, without data yet.
    *
-   * @param snapshots reads the catalogue
+   * @param reader reads the catalogue
    * @param geometries gives the current geometry
    * @param tool tells whether the tool is on
    * @param liveSync announces a new data version
@@ -85,14 +85,14 @@ class RouteDataKeeper implements RouteDataSource {
    * @param transactions opens the reading transaction
    */
   RouteDataKeeper(
-      @NotNull CatalogueRouteSnapshots snapshots,
+      @NotNull RouteCatalogueReader reader,
       @NotNull TravelGeometrySource geometries,
       @NotNull TradeRouteSwitch tool,
       @NotNull TradeRouteLiveSync liveSync,
       @NotNull TradeRouteProperties properties,
       @NotNull Clock clock,
       @NotNull PlatformTransactionManager transactions) {
-    this.snapshots = snapshots;
+    this.reader = reader;
     this.geometries = geometries;
     this.tool = tool;
     this.liveSync = liveSync;
@@ -172,10 +172,18 @@ class RouteDataKeeper implements RouteDataSource {
 
   @NotNull
   private RouteData read(@NotNull TravelGeometry geometry) {
-    RouteSnapshot snapshot =
-        Objects.requireNonNull(ownSnapshot.execute(_ -> snapshots.read(clock.instant())));
-    byte[] digest = CanonicalDigest.of(List.of(geometry.version(), snapshot));
-    return new RouteData(snapshot, geometry, HexFormat.of().formatHex(digest));
+    RouteCatalogue catalogue = Objects.requireNonNull(ownSnapshot.execute(_ -> reader.read()));
+    PriceRules rules = properties.priceRules();
+    byte[] digest =
+        CanonicalDigest.of(
+            List.of(
+                geometry.version(),
+                catalogue,
+                rules.fresh().toSeconds(),
+                rules.expire().toSeconds(),
+                rules.minBuyGrade(),
+                rules.maxSellGrade()));
+    return new RouteData(catalogue, geometry, rules, HexFormat.of().formatHex(digest));
   }
 
   private boolean isCurrent(@NotNull Kept candidate, @NotNull TravelGeometry geometry) {

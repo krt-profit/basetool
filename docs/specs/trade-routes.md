@@ -896,12 +896,16 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 Each block is a route job on **current** data and returns one route with its last full cargo plan.
 A block names a **base** (the job id and route index of a readable route job of the same member and
 channel, or a flight) and sends only what changes; the job layer resolves the base and feeds the
+- The version is a digest of the rows as stored and of the age and grade limits, never of the time: a
+  price that ages changes no version. Age, expiry and availability of a price are judged when a
+  request is computed, once for the whole computation.
 engine.
 
 1. **Re-plan cargo** for a given stop order, with a diff against the base's plan naming what can no
    longer be sold as planned. A **keep mode** bounds each buy-sell path by the base's last full plan.
    Without a base it runs from a request and a stop sequence. Fast lane.
 2. **Optimise with pinned stops:** stops held at given positions; free positions and forced
+- [x] A price that turns stale or expired changes no version, and the next request judges it anew.
    terminals are searched up to the greater of n and the current stop count. Search lane; disabled
    above the search limit.
 3. **Candidates for a position:** the 10 best terminals for a stop inserted at position i,

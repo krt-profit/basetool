@@ -50,7 +50,7 @@ public class RouteComputation {
     SearchResult result =
         new RouteSearch(
                 request.query(),
-                request.data().snapshot(),
+                request.snapshot(),
                 legs,
                 SearchEffort.THOROUGH.withAnswers(1 + properties.search().alternatives()),
                 stopped)

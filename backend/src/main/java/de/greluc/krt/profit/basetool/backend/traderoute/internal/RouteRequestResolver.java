@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShi
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
@@ -55,6 +56,7 @@ public class RouteRequestResolver {
   private final RouteReachability reachability;
   private final MemberStopOverheadsService overheads;
   private final TradeRouteProperties properties;
+  private final Clock clock;
 
   /**
    * Resolves a request whose shape is already validated.
@@ -71,7 +73,7 @@ public class RouteRequestResolver {
     final int maxStops = maxStopsOf(request);
     List<FlyingShip> flying = ships.resolve(request.ships(), memberId);
     RouteData data = source.current();
-    RouteSnapshot snapshot = data.snapshot();
+    RouteSnapshot snapshot = data.snapshotAt(clock.instant());
     TravelGeometry geometry = data.geometry();
     RouteRequest known = references.resolve(request, snapshot);
     RouteQuery asked =
@@ -101,6 +103,7 @@ public class RouteRequestResolver {
     return new ResolvedRequest(
         query,
         data,
+        snapshot,
         conditions,
         RouteReachability.vanished(
             known.avoided(), geometry.systemGraph(), snapshot.starSystemIds()));

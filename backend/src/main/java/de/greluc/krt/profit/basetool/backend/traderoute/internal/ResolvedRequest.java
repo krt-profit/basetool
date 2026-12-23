@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteAvoidances;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
 import org.jetbrains.annotations.NotNull;
 
@@ -29,11 +30,13 @@ import org.jetbrains.annotations.NotNull;
  *
  * @param query what the engine searches
  * @param data the data version the request was checked against and is computed on
+ * @param snapshot that data with its prices judged at the time of the request
  * @param travel under which conditions the legs between its stops are computed
  * @param vanished what the request avoids and nobody knows any more, so that it has no effect
  */
 public record ResolvedRequest(
     @NotNull RouteQuery query,
     @NotNull RouteData data,
+    @NotNull RouteSnapshot snapshot,
     @NotNull TravelConditions travel,
     @NotNull RouteAvoidances vanished) {}

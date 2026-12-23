@@ -27,6 +27,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteAvoidances;
@@ -39,18 +40,23 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.UnknownRouteReference;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceAge;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceRules;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.StopOverheads;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.StarmapGeometry;
 import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.TravelFactsBuilder;
 import de.greluc.krt.profit.basetool.backend.travel.internal.time.TravelTimes;
+import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -79,8 +85,12 @@ class RouteRequestResolverTest {
   private static final UUID UNKNOWN = UUID.randomUUID();
   private static final UUID WITHDRAWN = UUID.randomUUID();
 
-  private static final RouteSnapshot SNAPSHOT =
-      new RouteSnapshot(
+  private static final Instant NOW = Instant.parse("2954-06-15T12:00:00Z");
+  private static final PriceRules PRICE_RULES =
+      new PriceRules(Duration.ofDays(7), Duration.ofDays(15), 3, 5);
+
+  private static final RouteCatalogue CATALOGUE =
+      new RouteCatalogue(
           Set.of(SYSTEM),
           TERMINALS.stream()
               .map(id ->
@@ -90,25 +100,39 @@ class RouteRequestResolverTest {
           Set.of(CATEGORY),
           Map.of(COMMODITY, new RouteCommodity(COMMODITY, Set.of(CATEGORY), false, Set.of())),
           RouteQueries.LOADING,
-          List.of());
+          List.of(
+              new TradeOfferFacts(
+                  TERMINALS.getFirst(),
+                  COMMODITY,
+                  BigDecimal.TEN,
+                  5L,
+                  4,
+                  null,
+                  null,
+                  null,
+                  null,
+                  NOW)));
 
   private static final StopOverheads OWN_OVERHEADS =
       new KindMinutes(1, 2, 3, 4).with(new KindMinutes(5, 6, 7, 8));
 
   private static final RouteData DATA =
       new RouteData(
-          SNAPSHOT,
+          CATALOGUE,
           StarmapGeometry.of(new TravelFactsBuilder().build(), new TravelTimes(10, 300)),
+          PRICE_RULES,
           "version");
 
   private final RouteShipResolver ships = mock(RouteShipResolver.class);
   private final MemberStopOverheadsService overheads = mock(MemberStopOverheadsService.class);
   private final TradeCatalogueReader catalogue = mock(TradeCatalogueReader.class);
+  private final Clock clock = mock(Clock.class);
 
   @BeforeEach
   void setUp() {
     lenient().when(ships.resolve(any(), any())).thenReturn(List.of(ship(true)));
     lenient().when(overheads.effective(MEMBER)).thenReturn(OWN_OVERHEADS);
+    lenient().when(clock.instant()).thenReturn(NOW);
   }
 
   @Test
@@ -161,6 +185,24 @@ class RouteRequestResolverTest {
   @DisplayName("the answer carries the data version it was checked against")
   void theAnswerCarriesItsDataVersion() {
     assertThat(resolver(10).resolve(new Draft().build(), MEMBER).data()).isSameAs(DATA);
+  }
+
+  @Test
+  @DisplayName("the prices are judged when the request is made, not when the data was read")
+  void thePricesAreJudgedAtTheTimeOfTheRequest() {
+    assertThat(offerAges()).containsExactly(PriceAge.FRESH);
+
+    when(clock.instant()).thenReturn(NOW.plus(Duration.ofDays(8)));
+    assertThat(offerAges()).containsExactly(PriceAge.STALE);
+
+    when(clock.instant()).thenReturn(NOW.plus(Duration.ofDays(16)));
+    assertThat(offerAges()).isEmpty();
+  }
+
+  private List<PriceAge> offerAges() {
+    return resolver(10).resolve(new Draft().build(), MEMBER).snapshot().offers().stream()
+        .map(RouteOffer::age)
+        .toList();
   }
 
   @Test
@@ -370,7 +412,8 @@ class RouteRequestResolverTest {
         new RouteReferenceResolver(catalogue),
         new RouteReachability(catalogue),
         overheads,
-        TradeRouteSettings.withSearchLimit(searchLimit));
+        TradeRouteSettings.withSearchLimit(searchLimit),
+        clock);
   }
 
   private static void hasCode(Throwable thrown, String code) {

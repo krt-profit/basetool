@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteAvoidances;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceAge;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceRules;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
@@ -50,6 +51,7 @@ import de.greluc.krt.profit.basetool.backend.travel.api.TravelGap;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelLeg;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelPlace;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -66,6 +68,11 @@ class RouteComputationTest {
   private static final PathPoint FROM = new PathPoint.MapObject(new UUID(1, 1));
   private static final PathPoint WAYPOINT = new PathPoint.MapObject(new UUID(1, 2));
   private static final PathPoint TO = new PathPoint.UnlinkedTerminal(CITY);
+
+  private static final PriceRules PRICE_RULES =
+      new PriceRules(Duration.ofDays(7), Duration.ofDays(15), 3, 5);
+  private static final RouteCatalogue NO_CATALOGUE =
+      new RouteCatalogue(Set.of(), Map.of(), Set.of(), Map.of(), RouteQueries.LOADING, List.of());
 
   private final TravelGeometry geometry = mock(TravelGeometry.class);
   private final RouteComputation computation =
@@ -144,7 +151,8 @@ class RouteComputationTest {
   private ResolvedRequest request(RouteAvoidances vanished) {
     return new ResolvedRequest(
         RouteQueries.with(RouteObjective.MAX_PROFIT),
-        new RouteData(snapshot(), geometry, "v1"),
+        new RouteData(NO_CATALOGUE, geometry, PRICE_RULES, "v1"),
+        snapshot(),
         TravelConditions.WITHOUT_SHIP,
         vanished);
   }

@@ -21,22 +21,19 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.service.RecordingTransactionManager;
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceAge;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.TradeSide;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometrySource;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -51,10 +48,10 @@ import org.junit.jupiter.api.Test;
 class RouteDataKeeperTest {
 
   private static final Instant START = Instant.parse("2954-06-15T12:00:00Z");
-  private static final RouteSnapshot BEFORE = snapshot(100);
-  private static final RouteSnapshot AFTER = snapshot(200);
+  private static final RouteCatalogue BEFORE = catalogue("100");
+  private static final RouteCatalogue AFTER = catalogue("200");
 
-  private final CatalogueRouteSnapshots snapshots = mock(CatalogueRouteSnapshots.class);
+  private final RouteCatalogueReader reader = mock(RouteCatalogueReader.class);
   private final TravelGeometrySource geometries = mock(TravelGeometrySource.class);
   private final TradeRouteSwitch tool = mock(TradeRouteSwitch.class);
   private final TradeRouteLiveSync liveSync = mock(TradeRouteLiveSync.class);
@@ -63,13 +60,7 @@ class RouteDataKeeperTest {
       BoundProperties.defaults(TradeRouteProperties.class);
   private final RouteDataKeeper keeper =
       new RouteDataKeeper(
-          snapshots,
-          geometries,
-          tool,
-          liveSync,
-          properties,
-          clock,
-          new RecordingTransactionManager());
+          reader, geometries, tool, liveSync, properties, clock, new RecordingTransactionManager());
 
   @BeforeEach
   void setUp() {
@@ -77,7 +68,7 @@ class RouteDataKeeperTest {
     when(clock.instant()).thenReturn(START);
     when(tool.isEnabled()).thenReturn(true);
     when(geometries.current()).thenReturn(geometry);
-    when(snapshots.read(any())).thenReturn(BEFORE);
+    when(reader.read()).thenReturn(BEFORE);
   }
 
   @Test
@@ -85,28 +76,28 @@ class RouteDataKeeperTest {
     RouteData first = keeper.current();
 
     assertThat(keeper.current()).isSameAs(first);
-    verify(snapshots, times(1)).read(any());
+    verify(reader, times(1)).read();
   }
 
   @Test
   void aPriceSyncReplacesTheDataAndLeavesTheOneInUseAsItWas() {
     RouteData inUse = keeper.current();
     final String version = inUse.version();
-    when(snapshots.read(any())).thenReturn(AFTER);
+    when(reader.read()).thenReturn(AFTER);
 
     keeper.onDataChanged();
 
-    assertThat(keeper.current().snapshot()).isEqualTo(AFTER);
+    assertThat(keeper.current().catalogue()).isEqualTo(AFTER);
     assertThat(keeper.current().version()).isNotEqualTo(version);
     assertThat(inUse.version()).isEqualTo(version);
-    assertThat(inUse.snapshot()).isEqualTo(BEFORE);
+    assertThat(inUse.catalogue()).isEqualTo(BEFORE);
     verify(liveSync, times(1)).dataVersionBuilt();
   }
 
   @Test
   void unchangedDataKeepsItsVersionAndIsNotAnnounced() {
     RouteData first = keeper.current();
-    when(snapshots.read(any())).thenReturn(snapshot(100));
+    when(reader.read()).thenReturn(catalogue("100"));
 
     keeper.onDataChanged();
 
@@ -118,7 +109,7 @@ class RouteDataKeeperTest {
   void equalDataHasTheSameVersionOnEveryReplica() {
     RouteDataKeeper other =
         new RouteDataKeeper(
-            snapshots,
+            reader,
             geometries,
             tool,
             liveSync,
@@ -146,12 +137,12 @@ class RouteDataKeeperTest {
 
     keeper.current();
 
-    verify(snapshots, times(2)).read(any());
+    verify(reader, times(2)).read();
   }
 
   @Test
   void aChangeDuringTheReadLeadsToAnotherRead() {
-    when(snapshots.read(any()))
+    when(reader.read())
         .thenAnswer(_ -> {
           keeper.onDataChanged();
           return BEFORE;
@@ -160,22 +151,22 @@ class RouteDataKeeperTest {
 
     keeper.current();
 
-    assertThat(keeper.current().snapshot()).isEqualTo(AFTER);
+    assertThat(keeper.current().catalogue()).isEqualTo(AFTER);
   }
 
   @Test
   void aFailedRebuildFailsNoChangeAndTheNextCallerReadsAgain() {
     keeper.current();
-    when(snapshots.read(any())).thenThrow(new IllegalStateException("down")).thenReturn(AFTER);
+    when(reader.read()).thenThrow(new IllegalStateException("down")).thenReturn(AFTER);
 
     keeper.onDataChanged();
 
-    assertThat(keeper.current().snapshot()).isEqualTo(AFTER);
+    assertThat(keeper.current().catalogue()).isEqualTo(AFTER);
   }
 
   @Test
   void aCallerGetsTheErrorOfAFailedBuild() {
-    when(snapshots.read(any())).thenThrow(new IllegalStateException("down"));
+    when(reader.read()).thenThrow(new IllegalStateException("down"));
 
     assertThatThrownBy(keeper::current).hasMessage("down");
   }
@@ -184,7 +175,7 @@ class RouteDataKeeperTest {
   void theCheckBuildsTheFirstDataOnceTheToolIsOn() {
     keeper.check();
 
-    verify(snapshots, times(1)).read(any());
+    verify(reader, times(1)).read();
   }
 
   @Test
@@ -194,7 +185,7 @@ class RouteDataKeeperTest {
     keeper.onDataChanged();
     keeper.check();
 
-    verify(snapshots, never()).read(any());
+    verify(reader, never()).read();
   }
 
   @Test
@@ -206,7 +197,7 @@ class RouteDataKeeperTest {
     when(tool.isEnabled()).thenReturn(true);
     keeper.current();
 
-    verify(snapshots, times(2)).read(any());
+    verify(reader, times(2)).read();
   }
 
   @Test
@@ -216,7 +207,7 @@ class RouteDataKeeperTest {
     keeper.current();
     keeper.current();
 
-    verify(snapshots, times(2)).read(any());
+    verify(reader, times(2)).read();
   }
 
   private static TravelGeometry geometry(String version) {
@@ -225,22 +216,24 @@ class RouteDataKeeperTest {
     return geometry;
   }
 
-  private static RouteSnapshot snapshot(long price) {
-    return new RouteSnapshot(
+  private static RouteCatalogue catalogue(String price) {
+    return new RouteCatalogue(
         Set.of(),
         Map.of(),
         Set.of(),
         Map.of(),
         RouteQueries.LOADING,
         List.of(
-            new RouteOffer(
+            new TradeOfferFacts(
                 new UUID(0, 1),
                 new UUID(0, 2),
-                TradeSide.PURCHASE,
-                price,
-                10,
-                PriceAge.FRESH,
-                true,
+                new BigDecimal(price),
+                10L,
+                4,
+                null,
+                null,
+                null,
+                null,
                 START)));
   }
 }

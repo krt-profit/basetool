@@ -19,17 +19,41 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceRules;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
+import java.time.Instant;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * One data version: everything a computation reads (REQ-TRADE-043). It never changes, so a job that
  * holds it finishes on the data it started with.
  *
- * @param snapshot the terminals, commodities and offers
+ * @param catalogue the terminals, commodities and prices as stored
  * @param geometry the distances between the terminals
+ * @param priceRules by which a price's age and grade are judged
  * @param version a digest that is equal exactly for equal data, on every replica
  */
 public record RouteData(
-    @NotNull RouteSnapshot snapshot, @NotNull TravelGeometry geometry, @NotNull String version) {}
+    @NotNull RouteCatalogue catalogue,
+    @NotNull TravelGeometry geometry,
+    @NotNull PriceRules priceRules,
+    @NotNull String version) {
+
+  /**
+   * Judges the prices by their age and leaves out what no route may use.
+   *
+   * @param now the time to judge by
+   * @return the data of one computation
+   */
+  @NotNull
+  public RouteSnapshot snapshotAt(@NotNull Instant now) {
+    return new RouteSnapshot(
+        catalogue.starSystemIds(),
+        catalogue.terminals(),
+        catalogue.categoryIds(),
+        catalogue.commodities(),
+        catalogue.loading(),
+        new RouteOffers(priceRules, now).of(catalogue.prices()));
+  }
+}
