@@ -23,7 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GatewayFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpConnection;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpEdge;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpGateway;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpTunnelSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OrbitDistanceFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraph;
@@ -148,7 +148,7 @@ public final class TravelFactsBuilder {
    * @return this builder
    */
   public TravelFactsBuilder jumpPoint(
-      String name, double x, @Nullable LandingPadSize largestShipSize) {
+      String name, double x, @Nullable JumpTunnelSize largestShipSize) {
     return object(
         new TravelObjectFacts(
             id(name),

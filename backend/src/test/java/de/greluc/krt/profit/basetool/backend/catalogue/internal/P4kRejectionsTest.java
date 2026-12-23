@@ -44,7 +44,8 @@ class P4kRejectionsTest {
             "incomplete_export",
             "older_build",
             "same_build",
-            "too_large");
+            "too_large",
+            "unstorable_text");
     assertThat(meters.find(CatalogueMetricNames.P4K_IMPORT_REJECTED).counters())
         .extracting(Counter::count)
         .containsOnly(0.0d);

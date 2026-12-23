@@ -50,4 +50,4 @@ public record TravelObjectFacts(
     @Nullable Double obstructionRadius,
     @Nullable Double arrivalRadius,
     boolean waypoint,
-    @Nullable LandingPadSize largestShipSize) {}
+    @Nullable JumpTunnelSize largestShipSize) {}

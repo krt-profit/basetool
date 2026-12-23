@@ -23,16 +23,20 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
@@ -103,11 +107,199 @@ class P4kStarmapImportTest {
     assertThat(result.starmapObjects().created()).isEqualTo(1);
   }
 
+  /** The columns whose value a cell of the object, its type or its placement states. */
+  private static final List<String> STATED_COLUMNS =
+      List.of(
+          "type",
+          "star_system",
+          "hide_in_starmap",
+          "position_x",
+          "position_y",
+          "position_z",
+          "parent_id",
+          "obstruction_radius",
+          "arrival_radius",
+          "adoption_radius",
+          "quantum_destination",
+          "ignored_as_obstacle",
+          "block_travel",
+          "amenities",
+          "affiliation",
+          "jurisdiction",
+          "body_radius");
+
+  @ParameterizedTest
+  @CsvSource({"true,false,false", "false,true,false", "false,false,true"})
+  void anApply_storesEachTravelFactInItsOwnColumn(
+      boolean destination, boolean ignored, boolean blocked) {
+    ObjectNode planet = P4kStarmapFixtures.object(PLANET, "KrtPlanet", "Krt Hurston", null);
+    planet.put("blockTravel", blocked);
+    planet
+        .putObject("quantumTravelData")
+        .put("obstructionRadius", 1009.5)
+        .put("arrivalRadius", 22.5)
+        .put("adoptionRadius", 333.5);
+    ObjectNode root = P4kStarmapFixtures.catalogue(planet);
+    P4kReducedRecords.row(root, P4kReducedRecords.STARMAP_TYPES, "name", "KrtPlanet")
+        .put("validQuantumTravelDestination", destination)
+        .put("ignoreAsRoutingObstacle", ignored);
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(stored(PLANET))
+        .extracting(
+            StarmapObject::getObstructionRadius,
+            StarmapObject::getArrivalRadius,
+            StarmapObject::getAdoptionRadius,
+            StarmapObject::getQuantumDestination,
+            StarmapObject::getIgnoredAsObstacle,
+            StarmapObject::getBlockTravel)
+        .containsExactly(1009.5, 22.5, 333.5, destination, ignored, blocked);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"unreadable", "invalid", "unsupported"})
+  void aFactTheCatalogueCannotRead_keepsTheStoredOne_losesItsAttestation_andIsReported(
+      String state) {
+    runs.apply(P4kTestCatalogues.bytes(systemAndPlanet()), false);
+    List<Object> before = statedFacts();
+    assertThat(before).doesNotContainNull();
+    assertThat(stored(PLANET).getP4kValueOrigins().columns()).containsKeys(columns());
+
+    UUID runId =
+        runs.apply(P4kTestCatalogues.bytes(withEveryFactAs(systemAndPlanet(), state)), false)
+            .runId();
+
+    assertThat(statedFacts()).isEqualTo(before);
+    assertThat(stored(PLANET).getP4kValueOrigins().columns()).doesNotContainKeys(columns());
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .filteredOn(change -> PLANET.equals(change.getGuid()))
+        .extracting(
+            P4kImportChange::getChangeType,
+            P4kImportChange::getFieldName,
+            P4kImportChange::getNewValue)
+        .containsExactlyInAnyOrderElementsOf(
+            STATED_COLUMNS.stream()
+                .map(column -> tuple(P4kChangeType.UNKNOWN_VALUE, column, "unreadable"))
+                .toList());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"absent", "null"})
+  void aFactTheCatalogueLeavesOut_clearsTheStoredOne(String state) {
+    runs.apply(P4kTestCatalogues.bytes(systemAndPlanet()), false);
+
+    P4kImportResultDto result =
+        runs.apply(P4kTestCatalogues.bytes(withEveryFactAs(systemAndPlanet(), state)), false);
+
+    assertThat(statedFacts()).containsOnlyNulls();
+    assertThat(result.starmapObjects().unknownValues()).isZero();
+  }
+
+  @Test
+  void aNewObjectWithAFactTheCatalogueCannotRead_isReportedAsWell_inAPreviewToo() {
+    byte[] catalogue = P4kTestCatalogues.bytes(withEveryFactAs(systemAndPlanet(), "unreadable"));
+
+    assertThat(runs.preview(catalogue).starmapObjects().unknownValues())
+        .isEqualTo(STATED_COLUMNS.size());
+    assertThat(runs.apply(catalogue, false).starmapObjects().unknownValues())
+        .isEqualTo(STATED_COLUMNS.size());
+  }
+
+  /**
+   * Builds the catalogue of the star system and a planet that states every fact.
+   *
+   * @return the catalogue tree
+   */
+  @NotNull
+  private static ObjectNode systemAndPlanet() {
+    ObjectNode planet = profiled("Krt Clinic");
+    planet.put("type", "KrtPlanet").put("parentGuid", SYSTEM.toString()).put("blockTravel", false);
+    planet
+        .putObject("quantumTravelData")
+        .put("obstructionRadius", 1009.5)
+        .put("arrivalRadius", 22.5)
+        .put("adoptionRadius", 333.5);
+    ObjectNode root =
+        withAmenities(
+            P4kStarmapFixtures.object(SYSTEM, "SolarSystem", "Krt Stanton", null), planet);
+    P4kReducedRecords.row(root, P4kReducedRecords.STARMAP_TYPES, "name", "KrtPlanet")
+        .put("validQuantumTravelDestination", true)
+        .put("ignoreAsRoutingObstacle", false);
+    return root;
+  }
+
+  /**
+   * Gives every cell that states a fact of the planet a state without a value.
+   *
+   * @param root the catalogue tree
+   * @param state the state
+   * @return the tree
+   */
+  @NotNull
+  private static ObjectNode withEveryFactAs(@NotNull ObjectNode root, @NotNull String state) {
+    ObjectNode record =
+        P4kReducedRecords.row(root, P4kReducedRecords.STARMAP_OBJECTS, "guid", PLANET.toString());
+    List.of(
+            "type",
+            "parent",
+            "hideInStarmap",
+            "quantumTravelData",
+            "blockTravel",
+            "amenities",
+            "affiliation",
+            "jurisdiction")
+        .forEach(field -> record.set(field, P4kCells.withState(state)));
+    ObjectNode placement =
+        P4kReducedRecords.row(
+            root, P4kReducedRecords.STARMAP_PLACEMENTS, "objectGuid", PLANET.toString());
+    List.of("system", "position", "planetRadius")
+        .forEach(field -> placement.set(field, P4kCells.withState(state)));
+    return root;
+  }
+
+  /**
+   * Reads the planet's stored facts.
+   *
+   * @return the values in the order of {@link #STATED_COLUMNS}
+   */
+  @NotNull
+  private List<Object> statedFacts() {
+    StarmapObject planet = stored(PLANET);
+    return Arrays.asList(
+        planet.getType(),
+        planet.getStarSystem(),
+        planet.getHideInStarmap(),
+        planet.getPositionX(),
+        planet.getPositionY(),
+        planet.getPositionZ(),
+        planet.getParentId(),
+        planet.getObstructionRadius(),
+        planet.getArrivalRadius(),
+        planet.getAdoptionRadius(),
+        planet.getQuantumDestination(),
+        planet.getIgnoredAsObstacle(),
+        planet.getBlockTravel(),
+        planet.getAmenities(),
+        planet.getAffiliation(),
+        planet.getJurisdiction(),
+        planet.getBodyRadius());
+  }
+
+  @NotNull
+  private static String[] columns() {
+    return STATED_COLUMNS.toArray(String[]::new);
+  }
+
   @Test
   void anApply_storesTheQuantumTravelFacts_andALaterOneClearsWhatTheCatalogueNoLongerStates() {
     ObjectNode planet = P4kStarmapFixtures.object(PLANET, "Planet", "Krt Hurston", null);
     planet.put("blockTravel", false);
-    planet.putObject("quantumTravelData").put("obstructionRadius", 1009.5).put("arrivalRadius", 0);
+    planet
+        .putObject("quantumTravelData")
+        .put("obstructionRadius", 1009.5)
+        .put("arrivalRadius", 0)
+        .putNull("adoptionRadius");
     runs.apply(P4kTestCatalogues.bytes(P4kStarmapFixtures.catalogue(planet)), false);
 
     StarmapObject stored = stored(PLANET);
@@ -118,7 +310,7 @@ class P4kStarmapImportTest {
     assertThat(stored.getP4kValueOrigins().originOf("arrival_radius", 0.0))
         .isEqualTo(P4kValueOrigin.ENCRYPTED);
 
-    planet.remove("quantumTravelData");
+    planet.set("quantumTravelData", P4kCells.withState("absent"));
     UUID runId =
         runs.apply(P4kTestCatalogues.bytes(P4kStarmapFixtures.catalogue(planet)), false).runId();
 
@@ -137,23 +329,68 @@ class P4kStarmapImportTest {
     ObjectNode gate = P4kStarmapFixtures.object(JUMP_POINT, "JumpPoint", "Krt Pyro Gateway", null);
     runs.apply(P4kTestCatalogues.bytes(P4kStarmapFixtures.withGate(gate, "L")), false);
 
-    assertThat(stored(JUMP_POINT).getLargestShipSize()).isEqualTo(LandingPadSize.L);
+    assertThat(stored(JUMP_POINT).getLargestShipSize()).hasToString("L");
 
     runs.apply(P4kTestCatalogues.bytes(P4kStarmapFixtures.catalogue(gate)), false);
 
     StarmapObject kept = stored(JUMP_POINT);
-    assertThat(kept.getLargestShipSize()).isEqualTo(LandingPadSize.L);
-    assertThat(kept.getP4kValueOrigins().originOf("largest_ship_size", LandingPadSize.L)).isNull();
+    assertThat(kept.getLargestShipSize()).hasToString("L");
+    assertThat(kept.getP4kValueOrigins().columns()).doesNotContainKey("largest_ship_size");
   }
 
   @Test
-  void anUnknownShipSize_isReported_andLeavesTheTunnelWithoutOne() {
+  void aTunnelBelowEveryShip_isStoredAsASizeOfItsOwn_andReplacesALargerOne() {
     ObjectNode gate = P4kStarmapFixtures.object(JUMP_POINT, "JumpPoint", "Krt Pyro Gateway", null);
+    runs.apply(P4kTestCatalogues.bytes(P4kStarmapFixtures.withGate(gate, "XL")), false);
 
     P4kImportResultDto result =
         runs.apply(P4kTestCatalogues.bytes(P4kStarmapFixtures.withGate(gate, "TINY")), false);
 
-    assertThat(stored(JUMP_POINT).getLargestShipSize()).isNull();
+    assertThat(stored(JUMP_POINT).getLargestShipSize()).hasToString("TINY");
+    assertThat(result.starmapObjects().unknownValues()).isZero();
+  }
+
+  @Test
+  void anUnknownShipSize_isReportedOnce_andKeepsTheStoredOne() {
+    ObjectNode gate = P4kStarmapFixtures.object(JUMP_POINT, "JumpPoint", "Krt Pyro Gateway", null);
+    runs.apply(P4kTestCatalogues.bytes(P4kStarmapFixtures.withGate(gate, "L")), false);
+
+    P4kImportResultDto result =
+        runs.apply(P4kTestCatalogues.bytes(P4kStarmapFixtures.withGate(gate, "XXL")), false);
+
+    assertThat(stored(JUMP_POINT).getLargestShipSize()).hasToString("L");
+    assertThat(result.starmapObjects().unknownValues()).isEqualTo(1);
+  }
+
+  @Test
+  void aGateWithAConfigurationTheCatalogueCannotRead_isNotReadCompletely() {
+    ObjectNode gate = P4kStarmapFixtures.object(JUMP_POINT, "JumpPoint", "Krt Pyro Gateway", null);
+    runs.apply(P4kTestCatalogues.bytes(P4kStarmapFixtures.withGate(gate, "L")), false);
+    ObjectNode root = P4kStarmapFixtures.withGate(gate, "M");
+    P4kStarmapFixtures.operateAlso(root, 1)
+        .set("largestShipSizeCode", P4kCells.withState("unsupported"));
+
+    P4kImportResultDto result = runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(stored(JUMP_POINT).getLargestShipSize()).hasToString("L");
+    assertThat(result.starmapObjects().unknownValues()).isEqualTo(1);
+  }
+
+  @Test
+  void aConfigurationOfAnotherOwnerAtTheSameIndex_isNotTheGates() {
+    ObjectNode gate = P4kStarmapFixtures.object(JUMP_POINT, "JumpPoint", "Krt Pyro Gateway", null);
+    runs.apply(P4kTestCatalogues.bytes(P4kStarmapFixtures.withGate(gate, "L")), false);
+    ObjectNode root = P4kStarmapFixtures.withGate(gate, "M");
+    P4kReducedRecords.row(
+            root,
+            P4kStarmapFixtures.JUMP_CONFIGURATIONS,
+            "ownerGuid",
+            P4kStarmapFixtures.GATE_OWNER_GUID)
+        .put("ownerGuid", SYSTEM.toString());
+
+    P4kImportResultDto result = runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(stored(JUMP_POINT).getLargestShipSize()).hasToString("L");
     assertThat(result.starmapObjects().unknownValues()).isEqualTo(1);
   }
 
@@ -188,6 +425,18 @@ class P4kStarmapImportTest {
             tuple("amenities", "Krt Clinic, Krt Garage", "Krt Garage, Krt Clinic"),
             tuple("jurisdiction", "crusaderindustries", null),
             tuple("description", null, null));
+  }
+
+  @Test
+  void aDescriptionThatIsNothingButAGameMarker_isNoDescription() {
+    ObjectNode planet = profiled("Krt Clinic");
+    ((ObjectNode) planet.get("description")).put("en", "$%/3.0_N/A").put("de", "$%/3.0_N/A");
+
+    runs.apply(P4kTestCatalogues.bytes(withAmenities(planet)), false);
+
+    assertThat(stored(PLANET).getDescription()).isNull();
+    assertThat(stored(PLANET).getDescriptionDe()).isNull();
+    assertThat(stored(PLANET).getP4kValueOrigins().columns()).doesNotContainKey("description");
   }
 
   @Test
@@ -231,14 +480,14 @@ class P4kStarmapImportTest {
   }
 
   /**
-   * Builds the catalogue of one object and the amenity types it links to.
+   * Builds the catalogue of some objects and the amenity types they link to.
    *
-   * @param object the object
+   * @param objects the objects
    * @return the catalogue tree
    */
   @NotNull
-  private static ObjectNode withAmenities(@NotNull ObjectNode object) {
-    ObjectNode root = P4kStarmapFixtures.catalogue(object);
+  private static ObjectNode withAmenities(@NotNull ObjectNode... objects) {
+    ObjectNode root = P4kStarmapFixtures.catalogue(objects);
     ArrayNode types = P4kReducedRecords.rows(root, "definitions.starmapAmenities");
     for (String name : List.of("Krt Clinic", "Krt Garage")) {
       types.addObject().put("guid", amenityGuid(name)).put("name", name);

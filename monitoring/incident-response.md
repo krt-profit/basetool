@@ -774,7 +774,7 @@ More than 1% of rate-limit evaluations on one module/bucket are rejected. Check 
 
 ### KeycloakLoginErrorSpike / KeycloakErrorRateHigh / KeycloakEventMetricsAbsent
 
-Failed logins jumped, Keycloak is logging ERRORs (check the fail-open Discord SPI path first), or the event counter is missing while Keycloak serves token traffic (check `KC_METRICS_ENABLED=true` in `basetool.env` — the generated template defaults it to off). For the spike, `sum by (error) (rate(keycloak_user_events_total{event=~"login\|identity_provider_login", error!=""}[5m]))` names the cause: `invalid_user_credentials` points at password guessing, `cookie_not_found` at abandoned Discord logins (REQ-SEC-071). Keycloak has no `*_error` event names; a failure carries the base event name and a non-empty `error` label.
+Failed logins jumped, Keycloak is logging ERRORs (check the fail-open Discord SPI path first), or the event counter is missing while Keycloak serves token traffic (check `KC_METRICS_ENABLED=true` in `basetool.env` — the generated template defaults it to off). For the spike, `sum by (error) (rate(keycloak_user_events_total{event=~"login\|identity_provider_login", error!=""}[5m]))` names the cause: `invalid_user_credentials` points at password guessing, `cookie_not_found` at abandoned Discord logins (REQ-SEC-071), `identity_provider_error` with `invalidRequestMessage` in the log at incomplete Discord login links ([setup guide §5b](../docs/keycloak/DISCORD_KEYCLOAK_SETUP.md)). Keycloak has no `*_error` event names; a failure carries the base event name and a non-empty `error` label.
 
 ### KeycloakBackendTruststoreUnreadable
 
@@ -894,7 +894,11 @@ The GHCR pull token's recorded expiry has passed or is <14d away; a lapsed token
 
 ### BackupStaleOrMissing
 
-No successful backup for 26h, or the metric is absent. `{app="ops-backup"} \|~ "FATAL\|WARN"` carries the abort reason; an empty stream means the unit never fired (`systemctl list-timers basetool-backup.timer`). See [`docs/backup.md`](../docs/backup.md). If the log shows `403 Forbidden` from rclone, the store's edge has blocked the host — see *The store's edge blocks the host* there.
+No successful backup for 26h, or the metric is absent. `{app="ops-backup"} \|~ "FATAL\|WARN"` carries the abort reason; an empty stream means the unit never fired (`systemctl list-timers basetool-backup.timer`). See [`docs/backup.md`](../docs/backup.md). When the log names the store (`401`, a certificate error, a timeout), see *The store refuses or does not answer* there.
+
+### BackupRetentionNotApplied
+
+The store still holds monthly repositories it should have deleted. The host cannot delete them; the clean-up runs on the store (`backup-store-expire.sh`). Check its timer and log there — it deletes nothing while no database snapshot from the last 48 hours has arrived. See [`docs/backup.md`](../docs/backup.md) → *Expired months stay at the store*.
 
 ### RestoreDrillStaleOrMissing / RestoreDrillArtifactNotRestorable
 

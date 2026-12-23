@@ -22,7 +22,7 @@ package de.greluc.krt.profit.basetool.backend.travel.internal.geometry;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GatewayFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpConnection;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpGateway;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpTunnelSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelCatalogueFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectFacts;
@@ -159,7 +159,7 @@ final class LegEnds {
    * @return the size, or {@code null} when it is unknown
    */
   @Nullable
-  LandingPadSize largestShipAt(@NotNull UUID orbitId) {
+  JumpTunnelSize largestShipAt(@NotNull UUID orbitId) {
     GatewayFacts gateway = gateways.get(orbitId);
     TravelObjectFacts jumpPoint =
         gateway == null || gateway.jumpPointId() == null

@@ -130,7 +130,7 @@ final class Closures {
         largestShip != null
             && keyOf(connection).stream()
                 .flatMap(orbit -> Stream.ofNullable(ends.largestShipAt(orbit)))
-                .anyMatch(size -> size.compareTo(largestShip) < 0);
+                .anyMatch(size -> !size.admits(largestShip));
     return isTooSmall ? ClosureReason.SHIP_SIZE : null;
   }
 

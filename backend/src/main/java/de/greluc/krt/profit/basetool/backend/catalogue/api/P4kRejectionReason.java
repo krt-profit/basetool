@@ -49,6 +49,9 @@ public enum P4kRejectionReason {
   /** The upload or its decompressed content passes its size limit. */
   TOO_LARGE,
 
+  /** A text holds the character zero, which the database cannot store. */
+  UNSTORABLE_TEXT,
+
   /** A PREVIEW or an APPLY of a Build older than that of the last applied run. */
   OLDER_BUILD,
 

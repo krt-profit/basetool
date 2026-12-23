@@ -89,13 +89,9 @@ class P4kPledgeReconciler {
    *
    * @param catalogue the catalogue
    * @param context the run, already reconciled and swept
-   * @param overrideMassGuard whether the admin ticked "apply marking anyway"
    * @return whether the dataset part applied only because of the override
    */
-  boolean reconcile(
-      @NotNull P4kCatalogue catalogue,
-      @NotNull P4kImportContext context,
-      boolean overrideMassGuard) {
+  boolean reconcile(@NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
     List<ShipType> rows = shipTypes.findAll();
     Map<Integer, ShipTypeRsiIdentity> stored = new HashMap<>();
     identities.findAll().forEach(identity -> stored.put(identity.getRsiId(), identity));
@@ -120,7 +116,7 @@ class P4kPledgeReconciler {
     boolean guarded =
         removesMoreThanHalf(listed.size(), removed.size())
             || newGuidMarks(plan, listed) > MASS_GUARD_NEW_MARKS;
-    if (guarded && !overrideMassGuard) {
+    if (guarded && !context.isOverrideMassGuard()) {
       report.sweep(
           P4kKind.SHIP_PLEDGE, P4kSweepOutcome.SKIPPED_MASS_GUARD, listed.size(), removed.size());
       return false;

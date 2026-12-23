@@ -111,7 +111,7 @@ class P4kDefaultMountImportTest {
   }
 
   @Test
-  void aSecondApply_replacesAnItemsMounts_andAnItemWhoseCellHoldsNoValueLosesThem() {
+  void aSecondApply_replacesAnItemsMounts_andAnItemThatStatesNoneLosesThem() {
     runs.apply(P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE), true);
     assertThat(stored(LASER)).isNotEmpty();
     assertThat(stored(SALVAGE_HEAD)).isNotEmpty();
@@ -120,12 +120,52 @@ class P4kDefaultMountImportTest {
     row(root, SALVAGE_HEAD)
         .set(
             P4kDefaultMounts.FIELD,
-            json("{'state':'unreadable','value':null,'containsEncryptedSource':false}"));
+            json("{'state':'absent','value':null,'containsEncryptedSource':false}"));
 
     runs.apply(P4kTestCatalogues.bytes(root), true);
 
     assertThat(stored(LASER)).containsOnly(entry(RELIANT, List.of(1, 0)));
     assertThat(stored(SALVAGE_HEAD)).isEmpty();
+  }
+
+  @Test
+  void mountsTheCatalogueCannotRead_areKept_andReported() {
+    runs.apply(P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE), true);
+    Map<UUID, List<Integer>> before = stored(SALVAGE_HEAD);
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    row(root, SALVAGE_HEAD)
+        .set(
+            P4kDefaultMounts.FIELD,
+            json("{'state':'unreadable','value':null,'containsEncryptedSource':false}"));
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), true).runId();
+
+    assertThat(before).isNotEmpty();
+    assertThat(stored(SALVAGE_HEAD)).isEqualTo(before);
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .filteredOn(change -> P4kDefaultMounts.FIELD.equals(change.getFieldName()))
+        .extracting(P4kImportChange::getGuid, P4kImportChange::getNewValue)
+        .containsExactly(tuple(SALVAGE_HEAD, "unreadable"));
+  }
+
+  @Test
+  void aMountCountTheCatalogueCannotRead_keepsTheItemsMounts() {
+    runs.apply(P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE), true);
+    Map<UUID, List<Integer>> before = stored(LASER);
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    mounts(
+        root,
+        LASER,
+        "{'byVehicle':["
+            + vehicle(
+                RELIANT,
+                "'editable':{'state':'invalid','value':null,'containsEncryptedSource':false},"
+                    + "'uneditable':0")
+            + "]}");
+
+    runs.apply(P4kTestCatalogues.bytes(root), true);
+
+    assertThat(stored(LASER)).isEqualTo(before);
   }
 
   @Test

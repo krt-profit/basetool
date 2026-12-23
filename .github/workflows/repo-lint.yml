@@ -484,6 +484,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bash scripts/restic-repo.test.sh
 
+      - name: backup-store-expire-selftest / Self-test the backup store's monthly expiry
+        if: ${{ !cancelled() }}
+        run: bash scripts/backup-store-expire.test.sh
+
       - name: render-env-d-selftest / Self-test the environment renderer
         if: ${{ !cancelled() }}
         run: bash scripts/render-env-d.test.sh

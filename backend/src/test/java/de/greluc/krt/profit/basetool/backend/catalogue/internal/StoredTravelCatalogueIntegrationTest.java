@@ -22,7 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GatewayFacts;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpTunnelSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OrbitDistanceFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
@@ -111,9 +111,9 @@ class StoredTravelCatalogueIntegrationTest {
   @Test
   @DisplayName("a jump point carries the largest ship its tunnel takes")
   void aJumpPointCarriesItsLargestShip() {
-    assertThat(read(stored(object -> object.setLargestShipSize(LandingPadSize.XL))))
+    assertThat(read(stored(object -> object.setLargestShipSize(JumpTunnelSize.XL))))
         .extracting(TravelObjectFacts::largestShipSize)
-        .isEqualTo(LandingPadSize.XL);
+        .isEqualTo(JumpTunnelSize.XL);
   }
 
   @Test

@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
@@ -59,15 +60,6 @@ public class P4kStarmapReconciler {
   /** The column of the record path. */
   private static final String RECORD_PATH = "record_path";
 
-  /** The column of the type's name. */
-  private static final String TYPE = "type";
-
-  /** The column of the placing star system. */
-  private static final String STAR_SYSTEM = "star_system";
-
-  /** The column of the Record's starmap flag. */
-  private static final String HIDE_IN_STARMAP = "hide_in_starmap";
-
   /** The column of the English name. */
   private static final String NAME = "name";
 
@@ -76,9 +68,6 @@ public class P4kStarmapReconciler {
 
   /** The column of the German description. */
   private static final String DESCRIPTION_DE = "description_de";
-
-  /** The columns of the position's coordinates, by axis. */
-  private static final List<String> POSITION = List.of("position_x", "position_y", "position_z");
 
   private final StarmapObjectRepository repository;
 
@@ -158,6 +147,12 @@ public class P4kStarmapReconciler {
       }
       byGuid.put(guid, row);
       context.getReport().added(KIND, record);
+      P4kStarmapFacts.FACTS
+          .unreadable(record)
+          .forEach(column -> context.getReport().unreadable(KIND, record, column));
+      if (storageStated && record.storage().gap() == P4kGap.UNREADABLE) {
+        context.getReport().unreadable(KIND, record, STORAGE);
+      }
       if (context.isApply()) {
         repository.save(row);
       }
@@ -165,26 +160,13 @@ public class P4kStarmapReconciler {
     }
     StarmapObject target = row;
     P4kRowWriter writer = new P4kRowWriter(context, KIND, record);
-    writer.mirror(
+    writer.lead(
         P4kReportColumns.CLASS_NAME,
         target.getClassName(),
         record.className(),
         target::setClassName);
-    writer.mirror(RECORD_PATH, target.getRecordPath(), record.recordPath(), target::setRecordPath);
-    writer.mirror(TYPE, target.getType(), record.type().value(), target::setType);
-    writer.mirror(
-        STAR_SYSTEM, target.getStarSystem(), record.system().value(), target::setStarSystem);
-    writer.mirror(
-        HIDE_IN_STARMAP,
-        target.getHideInStarmap(),
-        record.hideInStarmap().value(),
-        target::setHideInStarmap);
-    writer.mirror(
-        POSITION.get(0), target.getPositionX(), record.coordinate(0), target::setPositionX);
-    writer.mirror(
-        POSITION.get(1), target.getPositionY(), record.coordinate(1), target::setPositionY);
-    writer.mirror(
-        POSITION.get(2), target.getPositionZ(), record.coordinate(2), target::setPositionZ);
+    writer.lead(RECORD_PATH, target.getRecordPath(), record.recordPath(), target::setRecordPath);
+    P4kStarmapFacts.FACTS.mirror(record, target, writer);
     writer.leadGameText(
         NAME, target.getName(), P4kLocalisedText.enOf(record.name()), target::setName);
     writer.leadGameText(
@@ -202,12 +184,11 @@ public class P4kStarmapReconciler {
         target.getDescriptionDe(),
         P4kStarmapFacts.descriptionDe(record),
         target::setDescriptionDe);
-    P4kStarmapFacts.FACTS.mirror(record, target, writer);
     if (storageStated) {
-      writer.mirror(
+      writer.mirrorSourced(
           STORAGE,
           storageOf(target),
-          record.storage().value(),
+          record.storage(),
           storage -> writeStorage(target, storage),
           P4kStorageRegistration::label);
     }
@@ -222,8 +203,8 @@ public class P4kStarmapReconciler {
    */
   private static void reportUnknownShipSize(
       @NotNull P4kStarmapObjectDto record, @NotNull P4kImportContext context) {
-    String code = record.largestShipSizeCode().value();
-    if (code != null && P4kStarmapFacts.largestShipSize(record).value() == null) {
+    String code = P4kStarmapFacts.unknownShipSize(record);
+    if (code != null) {
       context.getReport().unknownValue(KIND, record, "largestShipSizeCode", code);
     }
   }
@@ -242,6 +223,10 @@ public class P4kStarmapReconciler {
       @NotNull Map<UUID, StarmapObject> byGuid,
       @NotNull Map<UUID, UUID> guidById,
       @NotNull P4kImportContext context) {
+    if (keepsLink(
+        pending, pending.record().storageInventoryGuid(), STORAGE_INVENTORY_ID, context)) {
+      return;
+    }
     UUID incoming = pending.record().parsedStorageInventoryGuid();
     StarmapObject inventory = resolve(incoming, byGuid);
     UUID inventoryGuid = inventory == null ? null : incoming;
@@ -261,6 +246,27 @@ public class P4kStarmapReconciler {
             current,
             inventoryGuid,
             _ -> row.setStorageInventoryId(idOf(inventory)));
+  }
+
+  /**
+   * Tells whether an object keeps the target of a link, and reports a link the catalogue cannot
+   * read.
+   *
+   * @param pending the object of the run
+   * @param stated the GUID of the target the record states
+   * @param column the link's column
+   * @param context the run
+   * @return whether the stored target outlives the record
+   */
+  private static boolean keepsLink(
+      @NotNull Pending pending,
+      @NotNull P4kSourced<String> stated,
+      @NotNull String column,
+      @NotNull P4kImportContext context) {
+    if (stated.gap() == P4kGap.UNREADABLE) {
+      context.getReport().unreadable(KIND, pending.record(), column);
+    }
+    return stated.keepsStored();
   }
 
   /**
@@ -296,7 +302,8 @@ public class P4kStarmapReconciler {
   }
 
   /**
-   * Sets the parent of an object from the run, logging a changed parent of a matched one.
+   * Sets the parent of an object from the run, logging a changed parent of a matched one; a parent
+   * the catalogue cannot read or does not tell about leaves the stored one.
    *
    * @param pending the object of the run
    * @param guid its GUID
@@ -310,6 +317,9 @@ public class P4kStarmapReconciler {
       @NotNull Map<UUID, StarmapObject> byGuid,
       @NotNull Map<UUID, UUID> parents,
       @NotNull P4kImportContext context) {
+    if (keepsLink(pending, pending.record().parentGuid(), P4kReportColumns.PARENT_ID, context)) {
+      return;
+    }
     UUID incoming = pending.record().parsedParentGuid();
     StarmapObject parent = resolve(incoming, byGuid);
     UUID parentGuid = parent == null ? null : incoming;
@@ -348,7 +358,6 @@ public class P4kStarmapReconciler {
     P4kValueOrigin identity = record.identityOrigin();
     P4kValueOrigin name = P4kLocalisedText.originOf(record.name());
     P4kValueOrigin description = P4kLocalisedText.originOf(record.profile().description());
-    P4kValueOrigin position = record.position().origin();
     P4kSourced<P4kStorageRegistration> storage =
         storageStated ? record.storage() : P4kSourced.absent();
     P4kStorageRegistration registration = storage.value();
@@ -359,17 +368,6 @@ public class P4kStarmapReconciler {
             .attest(row.getP4kValueOrigins(), record, row)
             .confirm(P4kReportColumns.CLASS_NAME, row.getClassName(), record.className(), identity)
             .confirm(RECORD_PATH, row.getRecordPath(), record.recordPath(), identity)
-            .confirm(TYPE, row.getType(), record.type().value(), record.type().origin())
-            .confirm(
-                STAR_SYSTEM, row.getStarSystem(), record.system().value(), record.system().origin())
-            .confirm(
-                HIDE_IN_STARMAP,
-                row.getHideInStarmap(),
-                record.hideInStarmap().value(),
-                record.hideInStarmap().origin())
-            .confirm(POSITION.get(0), row.getPositionX(), record.coordinate(0), position)
-            .confirm(POSITION.get(1), row.getPositionY(), record.coordinate(1), position)
-            .confirm(POSITION.get(2), row.getPositionZ(), record.coordinate(2), position)
             .confirm(NAME, row.getName(), P4kLocalisedText.enOf(record.name()), name)
             .confirm(
                 P4kReportColumns.NAME_DE,
@@ -451,12 +449,6 @@ public class P4kStarmapReconciler {
   private static void copy(@NotNull P4kStarmapObjectDto record, @NotNull StarmapObject row) {
     row.setClassName(record.className());
     row.setRecordPath(record.recordPath());
-    row.setType(record.type().value());
-    row.setStarSystem(record.system().value());
-    row.setHideInStarmap(record.hideInStarmap().value());
-    row.setPositionX(record.coordinate(0));
-    row.setPositionY(record.coordinate(1));
-    row.setPositionZ(record.coordinate(2));
     row.setName(P4kLocalisedText.enOf(record.name()));
     row.setNameDe(P4kFields.germanName(record.name()));
     row.setDescription(P4kStarmapFacts.descriptionEn(record));

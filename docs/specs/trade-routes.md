@@ -610,12 +610,14 @@ far. One ship's money never funds another ship's purchase. No member balance pre
   placed object); else UEX `/orbits_distances` with the gateway orbit as an end, marked estimated;
   else the leg is unknown.
 - When both are known, a jump point's `largestShipSizeCode` is compared with each ship's `pad_type`
-  (XS < S < M < L < XL). A larger ship closes the tunnel, not the gateway stations, for the request;
-  in a convoy the largest ship decides. A missing value leaves the tunnel open.
+  (TINY < XS < S < M < L < XL). A larger ship closes the tunnel, not the gateway stations, for the
+  request; in a convoy the largest ship decides. No ship has the pad type `TINY`, so a `TINY` tunnel is
+  closed to every ship. A missing value leaves the tunnel open.
 
 **Acceptance**
 
-- [x] Each step of the chain is taken in order; an XL ship at an L gate gets the closure marker.
+- [x] Each step of the chain is taken in order; an XL ship at an L gate gets the closure marker, and
+  so does every ship at a `TINY` gate.
 
 **Enforced by:** `CrossSystemLegTest`, `StoredTravelCatalogueIntegrationTest`
 

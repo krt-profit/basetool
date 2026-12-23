@@ -28,6 +28,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpTunnelSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
@@ -84,7 +85,7 @@ class RouteReachabilityTest {
           new TravelFactsBuilder()
               .tunnel("stanton", "nyx")
               .gateway(gate("stanton", "nyx"), "jump point")
-              .jumpPoint("jump point", 1, LandingPadSize.L)
+              .jumpPoint("jump point", 1, JumpTunnelSize.L)
               .terminal("home", "home orbit")
               .terminal("gateway", gate("stanton", "nyx"))
               .terminal("gateway office", gate("stanton", "nyx"))

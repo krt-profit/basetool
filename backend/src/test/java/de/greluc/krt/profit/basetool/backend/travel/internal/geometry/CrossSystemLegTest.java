@@ -26,6 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpConnection;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpTunnelSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.Avoidances;
@@ -179,12 +180,16 @@ class CrossSystemLegTest {
     "XL, XL, L, true",
     "L, L, L, false",
     "S, L, , false",
+    "XS, XS, XS, false",
+    "XS, TINY, , true",
+    "XS, XL, TINY, true",
+    ", TINY, TINY, false",
     "XL, , , false",
     ", XS, XS, false"
   })
   @DisplayName("a gate too small for the largest ship closes the tunnel, an unknown size does not")
   void aSmallGateClosesTheTunnel(
-      LandingPadSize ship, LandingPadSize here, LandingPadSize there, boolean closes) {
+      LandingPadSize ship, JumpTunnelSize here, JumpTunnelSize there, boolean closes) {
     TravelFactsBuilder map =
         tunnels(
             new TravelFactsBuilder()
@@ -250,7 +255,7 @@ class CrossSystemLegTest {
             .tunnel("stanton", "nyx")
             .gateway(gate("stanton", "nyx"), "gate")
             .station("a", 0, 0)
-            .jumpPoint("gate", GM, LandingPadSize.M)
+            .jumpPoint("gate", GM, JumpTunnelSize.M)
             .in("nyx")
             .station("b", 0, 0);
 
@@ -273,7 +278,7 @@ class CrossSystemLegTest {
             .gateway(gate("nyx", "castra"), "narrow")
             .station("a", 0, 0)
             .in("nyx")
-            .jumpPoint("narrow", GM, LandingPadSize.M)
+            .jumpPoint("narrow", GM, JumpTunnelSize.M)
             .station("b", 0, 0)
             .in("castra")
             .station("c", 0, 0);

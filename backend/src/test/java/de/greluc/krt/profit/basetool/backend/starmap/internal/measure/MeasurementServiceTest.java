@@ -28,6 +28,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpTunnelSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectFacts;
@@ -99,7 +100,7 @@ class MeasurementServiceTest {
               .station("ruin", 0, 0)
               .gateway(gate("pyro", "stanton"), "p-s")
               .gateway(gate("pyro", "nyx"), "p-n")
-              .jumpPoint("p-s", 30 * MM, LandingPadSize.M)
+              .jumpPoint("p-s", 30 * MM, JumpTunnelSize.M)
               .jumpPoint("p-n", 60 * MM, null)
               .in("nyx")
               .gateway(gate("nyx", "stanton"), "n-s")

@@ -110,9 +110,11 @@ public record P4kImportResultDto(
     Integer massGuardPercent) {
 
   /**
-   * What the sweep did, or in a preview would do, with one kind (REQ-P4K-011, REQ-P4K-012).
+   * What the sweep did, or in a preview would do, with one kind (REQ-P4K-011, REQ-P4K-012) or with
+   * one table of item values (REQ-P4K-119).
    *
    * @param kind the kind
+   * @param dataset the completeness key of the table, or {@code null} for the kind itself
    * @param outcome {@code SWEPT} or why the sweep was skipped, or {@code null}
    * @param known the kind's P4K-known rows, the base of the mass guard
    * @param toStamp the rows the sweep stamps, or would have stamped
@@ -122,6 +124,7 @@ public record P4kImportResultDto(
   @JsonIgnoreProperties(ignoreUnknown = true)
   public record Sweep(
       @BackendEnumAsString String kind,
+      String dataset,
       @BackendEnumAsString String outcome,
       long known,
       long toStamp,

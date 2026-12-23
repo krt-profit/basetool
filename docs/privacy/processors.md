@@ -106,13 +106,13 @@ Listed so the question does not get re-opened every review:
 - **The monitoring stack** (Prometheus, Loki, Tempo, Grafana, Alertmanager) — self-hosted alongside
   the application, not a third party. It does hold personal data (IP addresses in the log streams),
   which is why its retention windows are in the record of processing activities.
-- **The backup storage target** (Nextcloud over an rclone WebDAV remote) — **operated by the
-  controller on their own hardware**, confirmed 2026-09-15. No third party receives the repository,
+- **The backup store** (an append-only `rest-server`) and its copies — **operated by the
+  controller on their own hardware**, confirmed 2026-12-23. No third party receives the repository,
   so there is no processing agreement to hold and nothing to name as a recipient in the privacy
   policy. The independence the off-site property requires is satisfied by separate hardware, not by a
   separate organisation (REQ-OPS-008). The blobs are client-side encrypted regardless, which is what
   makes the arrangement robust to the target ever moving.
-  **If the target is ever moved to a hosted Nextcloud, it becomes a processor** and all three
+  **If the store is ever moved to a hosted service, that service becomes a processor** and all three
   obligations in the checklist below apply.
 
 ---

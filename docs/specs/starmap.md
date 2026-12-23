@@ -182,7 +182,7 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 | Equipment | the archive's `amenities` lead; UEX adds what they do not name and never removes one; the origin stands in a tooltip, on a phone in the expanded row |
 | Loading dock | an admin's override beats both |
 | Refinery | REQ-REFINERY-020 only, so the map names the refineries a refinery order offers |
-| Faction, jurisdiction | the archive, else UEX |
+| Faction, jurisdiction | the name UEX gives; the archive states only the key of the record (REQ-P4K-034), which is not shown |
 | Armistice, monitoring | UEX only |
 
 An out-of-service station shows the equipment the archive lists, also in filters and counts; the owner
@@ -559,8 +559,6 @@ accepted this.
   is never used as the body radius.
 - A star gives a distance only.
 - A place on a body's surface cannot be measured to that body.
-- Until the catalogue carries the body radius ([p4kx#1238](https://github.com/p4kx-org/p4kx/issues/1238))
-  a celestial body cannot be chosen as a measuring point.
 
 **Acceptance**
 

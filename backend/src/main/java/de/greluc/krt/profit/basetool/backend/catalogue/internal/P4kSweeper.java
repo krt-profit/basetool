@@ -63,18 +63,14 @@ public class P4kSweeper {
    *
    * @param catalogue the catalogue
    * @param context the run, already reconciled
-   * @param overrideMassGuard whether the admin ticked "apply marking anyway"
    * @return the kinds the sweep stamped only because of the override, for their audit events
    */
   @NotNull
   @Unmodifiable
-  public List<P4kKind> sweep(
-      @NotNull P4kCatalogue catalogue,
-      @NotNull P4kImportContext context,
-      boolean overrideMassGuard) {
+  public List<P4kKind> sweep(@NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
     List<P4kKind> overridden = new ArrayList<>();
     for (P4kKind kind : P4kKind.values()) {
-      if (kind.isSwept() && sweepKind(catalogue, kind, context, overrideMassGuard)) {
+      if (kind.isSwept() && sweepKind(catalogue, kind, context)) {
         overridden.add(kind);
       }
     }
@@ -82,10 +78,11 @@ public class P4kSweeper {
   }
 
   /**
-   * Whether stamping a number of rows passes the mass guard of a kind.
+   * Whether stamping or removing a number of rows passes the mass guard.
    *
-   * @param live the kind's live P4K-known rows, those no sweep stamped yet
-   * @param toStamp the rows the sweep would stamp
+   * @param live the live P4K-known rows of a kind, those no sweep stamped yet, or the rows of a
+   *     table
+   * @param toStamp the rows the run would stamp or remove
    * @return {@code true} when that is more than {@value #MASS_GUARD_PERCENT} % of the live rows
    */
   static boolean exceedsMassGuard(int live, int toStamp) {
@@ -98,23 +95,19 @@ public class P4kSweeper {
    * @param catalogue the catalogue
    * @param kind the kind
    * @param context the run
-   * @param overrideMassGuard whether the admin overrode the mass guard
    * @return whether the kind was swept only because of the override
    */
   private boolean sweepKind(
-      @NotNull P4kCatalogue catalogue,
-      @NotNull P4kKind kind,
-      @NotNull P4kImportContext context,
-      boolean overrideMassGuard) {
+      @NotNull P4kCatalogue catalogue, @NotNull P4kKind kind, @NotNull P4kImportContext context) {
     P4kImportReport report = context.getReport();
     List<? extends P4kRecord> records = catalogue.records(kind);
     P4kSweepTarget target = P4kSweepTarget.of(kind);
-    if (!catalogue.head().isComplete(kind)) {
-      report.sweep(kind, P4kSweepOutcome.SKIPPED_PARTIAL, liveRows(target).size(), 0);
-      return false;
-    }
     if (records.isEmpty()) {
       report.sweep(kind, P4kSweepOutcome.SKIPPED_EMPTY, liveRows(target).size(), 0);
+      return false;
+    }
+    if (!catalogue.head().isComplete(kind)) {
+      report.sweep(kind, P4kSweepOutcome.SKIPPED_PARTIAL, liveRows(target).size(), 0);
       return false;
     }
     Set<UUID> listed = new HashSet<>();
@@ -129,7 +122,7 @@ public class P4kSweeper {
     List<P4kKnownRow> live = liveRows(target);
     List<P4kKnownRow> vanished = live.stream().filter(row -> !listed.contains(row.guid())).toList();
     boolean guarded = exceedsMassGuard(live.size(), vanished.size());
-    if (guarded && !overrideMassGuard) {
+    if (guarded && !context.isOverrideMassGuard()) {
       report.sweep(kind, P4kSweepOutcome.SKIPPED_MASS_GUARD, live.size(), vanished.size());
       return false;
     }

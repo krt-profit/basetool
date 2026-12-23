@@ -10,6 +10,12 @@ BASETOOL_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/container-runtime.sh
 # shellcheck disable=SC1091
 . "${BASETOOL_SCRIPT_DIR}/lib/container-runtime.sh"
+# shellcheck source=lib/restic-repo.sh
+# shellcheck disable=SC1091
+. "${BASETOOL_SCRIPT_DIR}/lib/restic-repo.sh"
+# shellcheck source=lib/backup-months.sh
+# shellcheck disable=SC1091
+. "${BASETOOL_SCRIPT_DIR}/lib/backup-months.sh"
 
 BACKUP_DIR="${BASETOOL_BACKUP_DIR:-/var/lib/basetool/backup}"
 WORK_BASE="${BACKUP_DIR}/restore-drill"
@@ -75,7 +81,6 @@ rt_require_pinned_image "restore drill" "${DRILL_IMAGE}" db-backend "${COMPOSE_D
 DRILL_IMAGE="${RT_PINNED_IMAGE}"
 log "drill image: ${DRILL_IMAGE}"
 command -v restic >/dev/null 2>&1 || fail "restic not found (dnf install restic; ansible role: 10-packages.yml)"
-command -v rclone >/dev/null 2>&1 || fail "rclone not found (dnf install rclone; ansible role: 10-packages.yml)"
 
 export RESTIC_CACHE_DIR="${RESTIC_CACHE_DIR:-${CACHE_DIR}/restic}"
 mkdir -p "${RESTIC_CACHE_DIR}" "${WORK_BASE}"
@@ -85,6 +90,14 @@ set -a
 . "${BACKUP_ENV}"
 set +a
 [[ -n "${RESTIC_REPOSITORY:-}" ]] || fail "RESTIC_REPOSITORY not set in ${BACKUP_ENV}"
+REPOSITORY_PREFIX="${RESTIC_REPOSITORY}"
+MONTH="$(backup_month "${START_EPOCH}")"
+RESTIC_REPOSITORY="$(backup_repository "${REPOSITORY_PREFIX}" core "${MONTH}")"
+export RESTIC_REPOSITORY
+if restic_repository_missing; then
+  RESTIC_REPOSITORY="$(backup_repository "${REPOSITORY_PREFIX}" core "$(backup_month_before "${MONTH}")")"
+  log "no repository for ${MONTH} yet — using the month before"
+fi
 
 TS="$(date -u +%Y%m%dT%H%M%SZ)"
 WORK="${WORK_BASE}/${TS}"
