@@ -224,4 +224,4 @@ the rule above only counts them, and a member could not enter them in a loadout.
 The owner decided on 2026-12-22 (#4358) that a run with "create new items and ships" ticked also
 creates an item of type `Module` with a usable name that fits an exchangeable slot of a player ship,
 without a review case. **Accepted:** members may see modules the game does not offer yet, such as
-those of the Galaxy. This is specified and not implemented.
+those of the Galaxy. `P4kFittingModules` decides whether a module fits, by the fit rule of REQ-P4K-103.

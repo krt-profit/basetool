@@ -683,16 +683,16 @@ its `playability` is `player`:
   when the catalogue shows a player can obtain it — a shop's item list names it, or a blueprint
   produces it; any other unclear item is only counted (ADR-0393);
 - an item without a usable name — none, an unresolved key, or a placeholder such as
-  `PH - hdh_boots_01_01_13` or `PLACEHOLDER - …` — is never created and only counted.
+  `PH - hdh_boots_01_01_13` or `PLACEHOLDER - …` — is never created and only counted;
+- an item of type `Module` whose `playability` is `null` or `special` is created as well, without a
+  review case, when it has a usable name and fits an exchangeable slot of a ship whose
+  `playability` is `player` (ADR-0393, last amendment). A slot is exchangeable when it is shown and
+  not fixed (REQ-P4K-103), and an item fits it when the fit rule does not refuse it. A module with
+  any other value, `ai` and `mission` among them, stays uncreated. A run that does not state every
+  loadout neither hides nor reviews such a module as one no rule would create (REQ-P4K-010,
+  REQ-P4K-056).
 
 A created row is visible to members at once; items and ships carry no review flag of their own.
-
-> [!note] Specified, not implemented
-> For the loadouts of hangar ships ([#4316](https://github.com/krt-profit/basetool/issues/4316)), an item of type `Module`
-> whose `playability` is not `player` is created as well, without a review case, when it has a usable
-> name and fits an exchangeable slot of a ship type whose `playability` is `player` (ADR-0393,
-> last amendment). A slot is exchangeable when it is not fixed (REQ-P4K-103), and an item fits it when
-> the fit rule does not refuse it. `ai` and `mission` modules stay uncreated.
 
 **Acceptance**
 
@@ -701,13 +701,14 @@ A created row is visible to members at once; items and ships carry no review fla
 - [x] An unclear item opens a review case only once a blueprint or a shop makes it obtainable; an
   item without a usable name, placeholders included, is neither created nor reviewed.
 - [x] Without the box, nothing is created and the preview still shows the would-be count.
-- [ ] A named `Module` without `playability` that fits a slot of a player ship is created without a
+- [x] A named `Module` without `playability` that fits a slot of a player ship is created without a
   case; one that fits no such slot is only counted.
 
 The box is the APPLY parameter `createItemsAndShips`; a preview counts as if it were ticked. A
 created row has `source_systems = P4K`, and a created ship needs a name no ship holds yet.
 
-**Enforced by:** `P4kImportServiceSeedingTest`, `P4kItemCaseRulesImportTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md),
+**Enforced by:** `P4kImportServiceSeedingTest`, `P4kItemCaseRulesImportTest`,
+`P4kModuleSeedingImportTest` · **Code:** `P4kItemSeeding`, `P4kFittingModules` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md),
 [ADR-0393](../adr/0393-p4k-item-cases-open-only-where-an-admin-can-decide.md) · **Issues:** #2886, #2897
 
 ### REQ-P4K-010 — rows an earlier seeding created are kept, and those no rule would create are reviewed

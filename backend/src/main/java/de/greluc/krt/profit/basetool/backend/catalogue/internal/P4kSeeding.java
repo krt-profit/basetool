@@ -32,7 +32,8 @@ import org.jetbrains.annotations.Nullable;
  * unmatched record is created only when its {@code playability} is {@code player}; {@code ai} and
  * {@code mission} are only counted. A ship whose playability is {@code special}, {@code null} or
  * unknown goes to review; such an item goes to review only when a shop sells it or a blueprint
- * produces it, and is otherwise only counted.
+ * produces it, and is otherwise only counted. {@link P4kItemSeeding} creates such an item without a
+ * review as well when it is a module a player ship takes.
  */
 enum P4kSeeding {
 

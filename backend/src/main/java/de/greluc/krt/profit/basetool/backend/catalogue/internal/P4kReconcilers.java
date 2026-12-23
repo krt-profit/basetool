@@ -90,7 +90,7 @@ class P4kReconcilers {
       @NotNull P4kLoadoutReconciler.LoadoutStream loadouts,
       @NotNull P4kImportContext context) {
     manufacturerReconciler.reconcile(catalogue.manufacturers(), context);
-    itemReconciler.reconcile(catalogue, context);
+    itemReconciler.reconcile(catalogue, loadouts, context);
     itemStatReconciler.reconcile(catalogue, context);
     defaultMountReconciler.reconcile(catalogue, context);
     fuelCapacityReconciler.reconcile(catalogue, context);
