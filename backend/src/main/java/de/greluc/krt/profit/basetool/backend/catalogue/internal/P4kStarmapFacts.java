@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapTravel;
@@ -63,10 +64,28 @@ final class P4kStarmapFacts {
                   "block_travel",
                   StarmapObject::getBlockTravel,
                   StarmapObject::setBlockTravel,
-                  P4kStarmapTravel::blocked)));
+                  P4kStarmapTravel::blocked),
+              new P4kMirroredFacts.Fact<>(
+                      "largest_ship_size",
+                      StarmapObject::getLargestShipSize,
+                      StarmapObject::setLargestShipSize,
+                      P4kStarmapFacts::largestShipSize)
+                  .keepingUnstated()));
 
   /** Non-instantiable holder of the columns. */
   private P4kStarmapFacts() {}
+
+  /**
+   * Reads the largest ship a jump gate admits.
+   *
+   * @param record the record
+   * @return the size, the absent value for a code the Basetool does not know
+   */
+  @NotNull
+  static P4kSourced<LandingPadSize> largestShipSize(@NotNull P4kStarmapObjectDto record) {
+    P4kSourced<String> code = record.largestShipSizeCode();
+    return P4kSourced.of(LandingPadSize.parse(code.value()), code.origin());
+  }
 
   @NotNull
   private static <V> P4kMirroredFacts.Fact<P4kStarmapObjectDto, StarmapObject, V> travel(

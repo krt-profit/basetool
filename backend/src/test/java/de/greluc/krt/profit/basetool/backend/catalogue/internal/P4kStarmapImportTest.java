@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
@@ -124,6 +125,31 @@ class P4kStarmapImportTest {
           assertThat(change.getOldValue()).isEqualTo("1009.5");
           assertThat(change.getNewValue()).isNull();
         });
+  }
+
+  @Test
+  void aJumpGate_takesItsShipSize_andKeepsItWhileTheCatalogueStatesNone() {
+    ObjectNode gate = P4kStarmapFixtures.object(JUMP_POINT, "JumpPoint", "Krt Pyro Gateway", null);
+    runs.apply(P4kTestCatalogues.bytes(P4kStarmapFixtures.withGate(gate, "L")), false);
+
+    assertThat(stored(JUMP_POINT).getLargestShipSize()).isEqualTo(LandingPadSize.L);
+
+    runs.apply(P4kTestCatalogues.bytes(P4kStarmapFixtures.catalogue(gate)), false);
+
+    StarmapObject kept = stored(JUMP_POINT);
+    assertThat(kept.getLargestShipSize()).isEqualTo(LandingPadSize.L);
+    assertThat(kept.getP4kValueOrigins().originOf("largest_ship_size", LandingPadSize.L)).isNull();
+  }
+
+  @Test
+  void anUnknownShipSize_isReported_andLeavesTheTunnelWithoutOne() {
+    ObjectNode gate = P4kStarmapFixtures.object(JUMP_POINT, "JumpPoint", "Krt Pyro Gateway", null);
+
+    P4kImportResultDto result =
+        runs.apply(P4kTestCatalogues.bytes(P4kStarmapFixtures.withGate(gate, "TINY")), false);
+
+    assertThat(stored(JUMP_POINT).getLargestShipSize()).isNull();
+    assertThat(result.starmapObjects().unknownValues()).isEqualTo(1);
   }
 
   @Test

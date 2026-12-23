@@ -784,7 +784,7 @@ Each value keeps its provenance (REQ-P4K-085).
 
 **Acceptance**
 
-- [ ] An import stores each value; an absent radius stays unknown, an explicit zero stays zero.
+- [x] An import stores each value; an absent radius stays unknown, an explicit zero stays zero.
 
 #### REQ-TRADE-047 — The trading lists filter and group commodities by their category
 

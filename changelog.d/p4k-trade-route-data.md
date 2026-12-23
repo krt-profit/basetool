@@ -6,3 +6,5 @@
   Kistengröße.
 - **P4K-Import.** Der Import speichert je Schiffstyp die Frachtkapazität ohne reine Erzladeflächen und
   ob sie vollständig angegeben ist.
+- **P4K-Import.** Der Import speichert zu jedem Sprungtor die Größe des größten Schiffs, das hindurch
+  passt.

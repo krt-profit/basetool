@@ -49,6 +49,8 @@ record P4kStarmapFixtures(
   static final String SYSTEM = "Krtstanton";
 
   /** The fields of a record a test may add to an object. */
+  private static final int GATE_OWNER = 990_185;
+
   private static final List<String> STATED_FIELDS = List.of("quantumTravelData", "blockTravel");
 
   /**
@@ -94,6 +96,34 @@ record P4kStarmapFixtures(
               .put("entityName", P4kReducedRecords.text(object, "entityName"));
       placement.set("position", object.get("position"));
     }
+    return root;
+  }
+
+  /**
+   * Builds the catalogue of one object that is a jump gate.
+   *
+   * @param object the object
+   * @param shipSizeCode the size code of the largest ship its gate admits
+   * @return the catalogue tree
+   */
+  @NotNull
+  static ObjectNode withGate(@NotNull ObjectNode object, @NotNull String shipSizeCode) {
+    ObjectNode root = catalogue(object);
+    P4kReducedRecords.rows(root, "configurations.jumpPointConfigurations")
+        .addObject()
+        .put("ownerRecordIndex", GATE_OWNER)
+        .put("componentOrdinal", 0)
+        .put("largestShipSizeCode", shipSizeCode);
+    P4kReducedRecords.rows(root, "placements.jumpEndpoints")
+        .addObject()
+        .put("starmapRecordGuid", object.get("guid").asString())
+        .putObject("gate")
+        .putArray("entities")
+        .addObject()
+        .putArray("operatingConfigurations")
+        .addObject()
+        .put("ownerRecordIndex", GATE_OWNER)
+        .put("componentOrdinal", 0);
     return root;
   }
 

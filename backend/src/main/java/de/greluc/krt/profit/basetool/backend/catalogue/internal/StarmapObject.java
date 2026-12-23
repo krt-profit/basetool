@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.kernel.AbstractEntity;
@@ -152,6 +153,12 @@ public class StarmapObject extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Column(name = "block_travel")
   @Nullable
   private Boolean blockTravel;
+
+  /** The largest ship the object's jump gate admits (REQ-TRADE-031). */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "largest_ship_size", length = 2)
+  @Nullable
+  private LandingPadSize largestShipSize;
 
   /** How many storage slots the game registers for the object (REQ-P4K-083), or {@code null}. */
   @Column(name = "storage_slots")

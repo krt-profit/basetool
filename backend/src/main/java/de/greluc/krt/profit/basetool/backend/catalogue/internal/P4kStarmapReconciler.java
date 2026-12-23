@@ -107,6 +107,7 @@ public class P4kStarmapReconciler {
         continue;
       }
       run.put(guid, write(record, guid, byGuid, storageStated, context));
+      reportUnknownShipSize(record, context);
     }
     run.forEach((guid, pending) -> {
       linkParent(pending, guid, byGuid, parents, context);
@@ -195,6 +196,20 @@ public class P4kStarmapReconciler {
           P4kStorageRegistration::label);
     }
     return new Pending(record, target, writer);
+  }
+
+  /**
+   * Reports a size code of a jump gate the Basetool does not know (REQ-P4K-003).
+   *
+   * @param record the record
+   * @param context the run
+   */
+  private static void reportUnknownShipSize(
+      @NotNull P4kStarmapObjectDto record, @NotNull P4kImportContext context) {
+    String code = record.largestShipSizeCode().value();
+    if (code != null && P4kStarmapFacts.largestShipSize(record).value() == null) {
+      context.getReport().unknownValue(KIND, record, "largestShipSizeCode", code);
+    }
   }
 
   /**

@@ -3067,12 +3067,20 @@ UEX row linked to it stays usable.
   the description of an object, and a changed one is a `CHANGED` row.
 - [x] An APPLY stores an object's quantum travel radii, the routing rules of its type and its travel
   block with their origins; an absent radius stays unstated, an explicit zero stays zero.
+- [x] A jump gate stores the largest ship its configuration admits; a catalogue that states none
+  keeps the stored size, and an unknown code is reported.
 
 For routing (REQ-TRADE-012) an object stores `obstruction_radius`, `arrival_radius` and
 `adoption_radius` in metres (`quantumTravelData`), `block_travel` (`blockTravel`) and from its type
 `quantum_destination` (`validQuantumTravelDestination`) and `ignored_as_obstacle`
 (`ignoreAsRoutingObstacle`). A radius counts only when present and finite. Each carries its origin
 (REQ-P4K-085), a value of the type the stricter one of the value and the link.
+
+A jump gate stores `largest_ship_size` (`XS` to `XL`, REQ-TRADE-031): the `largestShipSizeCode` of
+the `configurations.jumpPointConfigurations` its gate entities operate, joined through
+`placements.jumpEndpoints`. An object without a joined configuration, or with several that disagree,
+states no size; the stored size then stays without its attestation, because the catalogue can fail
+to read a placement. A code outside `XS` to `XL` is an unknown value (REQ-P4K-003).
 
 Every record with a GUID is matched by that GUID or added (`ADDED`); the P4K writes every column
 but the admin's visibility override, a `null` included, and a changed column is a `CHANGED` report
@@ -3082,8 +3090,10 @@ texts (`@GameText`): a report row names the object by its class name only. A cat
 starmap objects leaves the tree and the links as they are. The result's `starmapObjects` counts the
 objects (`matched`, `enriched`, `created`) and the UEX rows left unlinked (`unmatched`, `review`).
 
-**Enforced by:** `P4kStarmapImportTest`, `P4kReducedStarmapTest`, `GameTextClassificationTest` ·
-**Code:** `P4kStarmapReconciler`, `P4kStarmapFacts`, `P4kMirroredFacts`, `P4kReducedStarmap`, `StarmapObject` (V352, V546) · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) · **Issues:** #2896, #3044, #4182
+**Enforced by:** `P4kStarmapImportTest`, `P4kReducedStarmapTest`, `P4kReducedJumpPointsTest`,
+ `GameTextClassificationTest` ·
+**Code:** `P4kStarmapReconciler`, `P4kStarmapFacts`, `P4kMirroredFacts`, `P4kReducedStarmap`,
+`P4kReducedJumpPoints`, `StarmapObject` (V352, V546, V550) · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) · **Issues:** #2896, #3044, #4182, #4185
 
 ### REQ-P4K-083 — a starmap object carries the player storage the game registers for it
 

@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapTravel;
+import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -91,7 +92,7 @@ class P4kReducedStarmapTest {
     assertThat(travel.arrivalRadius()).isEqualTo(P4kSourced.absent());
     assertThat(travel.adoptionRadius()).isEqualTo(stated(5.0));
     assertThat(travel.destination()).isEqualTo(P4kSourced.absent());
-    assertThat(starmap.build(new P4kReducedTexts(), new P4kReducedStorage()).getLast().travel())
+    assertThat(objects().getLast().travel())
         .isEqualTo(
             new P4kStarmapTravel(
                 P4kSourced.absent(),
@@ -145,7 +146,13 @@ class P4kReducedStarmapTest {
 
   @NotNull
   private P4kStarmapObjectDto build() {
-    return starmap.build(new P4kReducedTexts(), new P4kReducedStorage()).getFirst();
+    return objects().getFirst();
+  }
+
+  @NotNull
+  private List<P4kStarmapObjectDto> objects() {
+    return starmap.build(
+        new P4kReducedTexts(), new P4kReducedStorage(), new P4kReducedJumpPoints());
   }
 
   @NotNull

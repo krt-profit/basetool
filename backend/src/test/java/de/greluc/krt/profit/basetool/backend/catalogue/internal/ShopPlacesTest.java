@@ -73,6 +73,7 @@ class ShopPlacesTest {
             P4kSourced.absent(),
             P4kSourced.absent()),
         P4kSourced.absent(),
+        P4kSourced.absent(),
         P4kSourced.absent());
   }
 
