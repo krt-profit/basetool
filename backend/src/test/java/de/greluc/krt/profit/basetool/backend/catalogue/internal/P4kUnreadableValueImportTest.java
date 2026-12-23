@@ -107,8 +107,6 @@ class P4kUnreadableValueImportTest {
         + " reputationContextPropertiesUi, faction_reputation, context_id",
     "definitions.reputationScopes, d1eb915e-95c8-43a7-b5c7-a612bb7a16c9, scopeName,"
         + " reputation_scope, scope_name",
-    "definitions.reputationContexts, 72566f62-dff6-41d7-9267-974c0498abe8, primaryScopeContext,"
-        + " reputation_context, primary_scope_id",
     "definitions.reputationStandings, 177eb8d1-729a-4867-a164-a083153b30af, minReputation,"
         + " reputation_standing, min_reputation"
   })
@@ -126,6 +124,26 @@ class P4kUnreadableValueImportTest {
     setState(P4kReducedRecords.row(root, dataset, GUID, guid.toString()), cell, UNREADABLE);
 
     assertReported(root, guid, column);
+
+    assertThat(stored.value()).isNotNull().isEqualTo(before);
+    assertThat(stored.isAttested()).isFalse();
+  }
+
+  @Test
+  void aContextsPrimaryScopeStaysUnattested_andIsReported_whenItsCellCannotBeRead() {
+    UUID bountyHunters = UUID.fromString("72566f62-dff6-41d7-9267-974c0498abe8");
+    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode row =
+        P4kReducedRecords.row(
+            root, "definitions.reputationContexts", GUID, bountyHunters.toString());
+    row.set("primaryScopeContext", row.at("/scopeContextList/value/0").deepCopy());
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+    Column stored = new Column("reputation_context", "primary_scope_id", bountyHunters);
+    final String before = stored.value();
+    assertThat(stored.isAttested()).isTrue();
+    setState(row, "primaryScopeContext", UNREADABLE);
+
+    assertReported(root, bountyHunters, "primary_scope_id");
 
     assertThat(stored.value()).isNotNull().isEqualTo(before);
     assertThat(stored.isAttested()).isFalse();

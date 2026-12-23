@@ -192,13 +192,18 @@ class P4kShopImportTest {
   @Test
   void anUnknownKind_readsAsNull_andIsCounted() {
     ObjectNode root = P4kTestCatalogues.tree();
+    final int unreadable = unknownValues(runs.preview(P4kTestCatalogues.bytes(root)));
     P4kShopFixtures.shop(root, P4kShopFixtures.TDD).put("kind", "spaceport_kiosk");
 
     P4kImportResultDto result = runs.apply(P4kTestCatalogues.bytes(root), false);
 
     assertThat(shop(P4kShopFixtures.guid(root, P4kShopFixtures.TDD)).getKind()).isNull();
+    assertThat(unknownValues(result)).isEqualTo(unreadable + 1);
+  }
+
+  private static int unknownValues(@NotNull P4kImportResultDto result) {
     assertThat(result.shops()).isNotNull();
-    assertThat(result.shops().unknownValues()).isEqualTo(1);
+    return result.shops().unknownValues();
   }
 
   @Test

@@ -193,20 +193,21 @@ final class P4kReducedShips {
    *
    * @param node the cell, or {@code null} for a catalogue without it
    * @return the tags in catalogue order without repeats, with the cell's origin; empty for an
-   *     omitted attribute; the absent value for a cell the catalogue cannot read and for no cell
+   *     omitted attribute; the cell's gap when it holds no list or one with a tag the catalogue
+   *     cannot read
    */
   @NotNull
   static P4kSourced<List<String>> vehicleTags(@Nullable JsonNode node) {
     if (P4kReducedCells.isAbsentCell(node)) {
       return P4kSourced.of(List.of(), P4kReducedCells.origin(node));
     }
-    List<String> tags = P4kReducedCells.texts(node);
-    if (tags == null) {
-      return P4kSourced.absent();
-    }
-    List<String> distinct =
-        tags.stream().filter(Objects::nonNull).filter(tag -> !tag.isBlank()).distinct().toList();
-    return P4kSourced.of(distinct, P4kReducedCells.origin(node));
+    return P4kReducedCells.sourcedList(node, P4kReducedCells::text)
+        .map(tags ->
+            tags.stream()
+                .filter(Objects::nonNull)
+                .filter(tag -> !tag.isBlank())
+                .distinct()
+                .toList());
   }
 
   /**

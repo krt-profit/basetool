@@ -490,7 +490,8 @@ class P4kReducedCatalogueReaderTest {
     assertThat(reputation.scopes()).hasSize(2);
     assertThat(reputation.contexts()).hasSize(2);
     assertThat(reputation.factionReputations())
-        .extracting(P4kFactionReputationDto::className, P4kFactionReputationDto::earnedScopeGuids)
+        .extracting(
+            P4kFactionReputationDto::className, faction -> faction.earnedScopeGuids().value())
         .containsExactlyInAnyOrder(
             tuple("FactionReputation_Lawful_BountyHuntersGuild", List.of()),
             tuple("FactionReputation_CDF", List.of()),
