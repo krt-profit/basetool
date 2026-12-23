@@ -124,7 +124,13 @@ public enum P4kKind {
    * {@code resourceTypes}, the resource types with their default cargo containers, imported into
    * {@code resource_type} (REQ-P4K-113).
    */
-  RESOURCE_TYPE("resourceTypes");
+  RESOURCE_TYPE("resourceTypes"),
+
+  /**
+   * {@code cargoLoadingRules}, the global records of the cargo loading times and fees, imported
+   * into {@code cargo_loading_rule} (REQ-P4K-120).
+   */
+  CARGO_LOADING_RULE("cargoLoadingRules");
 
   /** The top-level field of the catalogue that holds this kind, also its completeness key. */
   @Getter @NotNull private final String catalogueField;

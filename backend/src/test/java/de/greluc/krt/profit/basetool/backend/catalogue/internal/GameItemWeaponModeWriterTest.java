@@ -377,7 +377,8 @@ class GameItemWeaponModeWriterTest {
 
   @Test
   void changedDetails_areUpdatedInPlace() {
-    WeaponModeDetails details = new WeaponModeDetails(null, new WeaponBurst(3, 0.3), null);
+    WeaponModeDetails details =
+        new WeaponModeDetails(null, new WeaponBurst(3, 0.3), null, null, null, null);
     FireMode burst =
         new FireMode(0, WeaponFireModeKind.BURST, null, 1, 40.0, 900.0, null, null, null, details);
     GameItemWeaponMode row = stored(0, burst);

@@ -283,8 +283,8 @@ states:
   another brand's name (REQ-P4K-058) attests only `abbreviation` and withdraws the other four.
 - **A ship type** attests `class_name`, `name`, `name_de`, `manufacturer_id`, `crew_max`, `role`,
   `career`, `mass`, `health`, `size_class`, `vehicle_kind`, `item_port_tags`,
-  `required_item_tags`, `cargo_container_scu`, `power_pools`, the five insurance facts,
-  `fuel_hydrogen`, `fuel_quantum`, `description_en`, `description_de`, `name_key` and `scu`. Its
+  `required_item_tags`, `cargo_container_scu`, `freight_scu`, `freight_complete`, `power_pools`, the
+  five insurance facts, `fuel_hydrogen`, `fuel_quantum`, `description_en`, `description_de`, `name_key` and `scu`. Its
   manufacturer (REQ-P4K-059) takes
   the stricter origin of the ship's name, which decides between brand and GUID, and of the value
   that names the manufacturer: the GUID, or every manufacturer name, code and class name that
@@ -2318,6 +2318,8 @@ REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-
   tanks left out; an unresolved tank port, an unnamed occupant of one or an unreadable tank
   capacity leaves the fuel unstated, and the stored value stays.
 - [x] A UEX sync leaves a ship's fuel as it is.
+- [x] A ship takes its freight capacity while the catalogue states it complete; one that turns
+  incomplete is marked so, and its stored capacity no longer counts (REQ-TRADE-018).
 
 The columns: `crewSize` → `crew_max` (the game has no minimum crew, so `crew_min` stays with UEX;
 the UEX sync and an APPLY lower a `crew_min` above `crew_max` to it), `role` and `career` → `role` and `career` (the English label), `mass` → `mass`, `hullHealth` →
@@ -2326,7 +2328,8 @@ the UEX sync and an APPLY lower a `crew_min` above `crew_max` to it), `role` and
 `requiredItemTags` → `item_port_tags` and `required_item_tags` (REQ-P4K-102), the container sizes
 its cargo grids take → `cargo_container_scu` (REQ-P4K-104), its power pools → `power_pools`
 (REQ-P4K-119), `insurance` → `insurance_*`,
-`cargoScu` → `scu` (`projections.shipBaseFacts[].cargo.scu`), the fuel sums → `fuel_hydrogen` and
+`cargoScu` → `scu` (`projections.shipBaseFacts[].cargo.scu`), `cargo.freight` → `freight_scu` and
+`freight_complete` (`V549`), the fuel sums → `fuel_hydrogen` and
 `fuel_quantum`; `name_de` comes with REQ-P4K-023. On a matched row the import writes a non-null
 catalogue value over a different stored one and logs it as `CHANGED`; a `null` never clears. A
 name another ship type already holds is not taken (`name` is unique) and is reported instead. The
@@ -3060,10 +3063,15 @@ UEX row linked to it stays usable.
 
 - [x] An object whose parent is imported in the same run gets its parent link, whatever the order.
 - [x] A jump point without a UEX counterpart is imported and is no trade place.
-- [ ] An APPLY stores `navIcon`, the amenities in the catalogue's order, affiliation, jurisdiction and
-  the description of an object, and a changed one is a `CHANGED` row.
+- [ ] An APPLY stores the `navIcon` of an object and the name of its jurisdiction, and a changed one
+  is a `CHANGED` row. *The reduced catalogue of p4kx 0.5.6 holds neither.*
+- [x] An APPLY stores the amenities in the catalogue's order, the records of the affiliation and the
+  jurisdiction, the body radius and the description of an object, and a changed one is a `CHANGED`
+  row.
 - [x] An APPLY stores an object's quantum travel radii, the routing rules of its type and its travel
   block with their origins; an absent radius stays unstated, an explicit zero stays zero.
+- [x] A jump gate stores the largest ship its configuration admits; a catalogue that states none
+  keeps the stored size, and an unknown code is reported.
 
 For routing (REQ-TRADE-012) an object stores `obstruction_radius`, `arrival_radius` and
 `adoption_radius` in metres (`quantumTravelData`), `block_travel` (`blockTravel`) and from its type
@@ -3071,16 +3079,35 @@ For routing (REQ-TRADE-012) an object stores `obstruction_radius`, `arrival_radi
 (`ignoreAsRoutingObstacle`). A radius counts only when present and finite. Each carries its origin
 (REQ-P4K-085), a value of the type the stricter one of the value and the link.
 
+For the starmap (REQ-MAP-003, REQ-MAP-016) an object stores:
+
+- `amenities`, the names of the `definitions.starmapAmenities` it links to in the catalogue's order,
+  repeats included. An object without any holds an empty list; when a link leads to no name, the list
+  counts as unstated and the stored one stays without its attestation;
+- `affiliation` and `jurisdiction`, the linked record (the last segment of its path, e.g.
+  `headhunters`), which is no name to show. The catalogue names no affiliation, so the starmap takes
+  the faction's name from UEX (REQ-MAP-016);
+- `body_radius`, the surface radius of a celestial body in metres (`planetRadius` of its placement);
+- `description` and `description_de`, game texts like the name.
+
+A jump gate stores `largest_ship_size` (`XS` to `XL`, REQ-TRADE-031): the `largestShipSizeCode` of
+the `configurations.jumpPointConfigurations` its gate entities operate, joined through
+`placements.jumpEndpoints`. An object without a joined configuration, or with several that disagree,
+states no size; the stored size then stays without its attestation, because the catalogue can fail
+to read a placement. A code outside `XS` to `XL` is an unknown value (REQ-P4K-003).
+
 Every record with a GUID is matched by that GUID or added (`ADDED`); the P4K writes every column
 but the admin's visibility override, a `null` included, and a changed column is a `CHANGED` report
 row. The parent is set once the whole kind is read; a `parentGuid` the catalogue does not list
-leaves the parent `null`. A GUID the catalogue repeats is read once. `name` and `name_de` are game
-texts (`@GameText`): a report row names the object by its class name only. A catalogue without
+leaves the parent `null`. A GUID the catalogue repeats is read once. `name`, `name_de` and the
+descriptions are game texts (`@GameText`): a report row names the object by its class name only. A catalogue without
 starmap objects leaves the tree and the links as they are. The result's `starmapObjects` counts the
 objects (`matched`, `enriched`, `created`) and the UEX rows left unlinked (`unmatched`, `review`).
 
-**Enforced by:** `P4kStarmapImportTest`, `P4kReducedStarmapTest`, `GameTextClassificationTest` ·
-**Code:** `P4kStarmapReconciler`, `P4kStarmapFacts`, `P4kMirroredFacts`, `P4kReducedStarmap`, `StarmapObject` (V352, V546) · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) · **Issues:** #2896, #3044, #4182
+**Enforced by:** `P4kStarmapImportTest`, `P4kReducedStarmapTest`, `P4kReducedJumpPointsTest`,
+ `GameTextClassificationTest` ·
+**Code:** `P4kStarmapReconciler`, `P4kStarmapFacts`, `P4kMirroredFacts`, `P4kReducedStarmap`,
+`P4kReducedJumpPoints`, `P4kReducedStarmapAmenities`, `StarmapObject` (V352, V546, V550, V551) · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) · **Issues:** #2896, #3044, #4182, #4185, #4387
 
 ### REQ-P4K-083 — a starmap object carries the player storage the game registers for it
 
@@ -3694,7 +3721,7 @@ catalogue's GUID, kept for an entity without a row, a docked vehicle included), 
 are `null` when the export omits them, an item port's (REQ-P4K-101) the same. A word in
 `unknownWords` is never interpreted: each is one `UNKNOWN_VALUE` row per run and kind (field
 `mountFlags.unknownWords`, `new_value` the word, `old_value` the ports that carry it) on the first
-ship or item with such a port. An unknown `editability` or `visibility` reads as `null` and counts
+listed ship or item with such a port, whether the Basetool holds its row or not. An unknown `editability` or `visibility` reads as `null` and counts
 like an unknown `source`. An unknown `source` reads as `null` and counts as an `UNKNOWN_VALUE` (REQ-P4K-003); a negative
 `minSize` or `maxSize`, which the contract declares unsigned, is stored as `null`. A ship loadout
 with `issues` or unresolved ports is one `LOADOUT_ISSUES` report row (`old_value` the issue codes,
@@ -5037,6 +5064,36 @@ the selection `all`), keyed by the type's GUID, in `resource_type` (`V536`).
 `P4kResourceTypeCargoContainer`, `P4kResourceTypeReconciler`, `ResourceType`,
 `ResourceTypeCargoContainer`, V536 · **Issues:** #3102
 
+### REQ-P4K-120 — the game's cargo loading times and fees are imported
+
+The game keeps the times and fees of loading cargo in two global records: `cargoLoadingGlobals` and
+`shopCommodityGlobals`. The import stores each as the kind `CARGO_LOADING_RULE` (completeness key
+`cargoLoadingRules`, complete while both datasets are listed with the selection `all`), keyed by its
+GUID, in `cargo_loading_rule` (`V548`), for the loading time and the auto-load fee of a trade route
+(REQ-TRADE-015).
+
+- **Times**, in seconds: `base_loading_seconds` and `base_unloading_seconds` of a job, the seconds
+  each box adds (`box_loading_seconds`, `box_unloading_seconds`) and `deck_seconds_per_scu` at a
+  cargo deck.
+- **Fee**, in aUEC: `base_fee` of a job and what each box adds (`box_fees`).
+- **Per box size.** Such a column holds one entry per size the record states, by ascending size,
+  from 0.125 to 32 SCU. A stated zero is a value; a size without a value has no entry.
+- **One record, its own columns.** The columns of the other record stay `NULL`. Each mirrors the
+  record, an unstated value as `NULL`, and carries its origin in `p4k_value_origins` (REQ-P4K-085).
+- **Runs.** A record is matched by its GUID, reported, stamped and swept like the other kinds
+  (REQ-P4K-011), opens no review case and can be corrected (REQ-P4K-108).
+
+**Acceptance**
+
+- [x] An APPLY stores the times and the fee per box size in order, an explicit zero included, and
+  leaves what a record does not state `NULL`.
+- [x] Each column is attested with the origin of its cells.
+- [x] A second APPLY changes nothing, and a changed time is one `CHANGED` row.
+
+**Enforced by:** `P4kCargoLoadingImportTest`, `P4kEnumCheckConstraintTest` · **Code:**
+`P4kReducedCargoLoading`, `P4kCargoLoadingRuleDto`, `P4kCargoLoadingReconciler`,
+`CargoLoadingRule`, `CargoBoxValue`, V548 · **Issues:** #4183
+
 ### REQ-P4K-114 — the reputation records, the perk lists and the game factions keep their origins
 
 The records of REQ-P4K-089 and REQ-P4K-090 keep, beside their values, whether each value comes
@@ -5098,6 +5155,7 @@ shows on its own. The import stores each kind in a table of its own, written by 
 | Generated power and coolant | `game_item_resource_output` (`V543`) | `configurations.resourceComponents` | `resourceOutput` |
 | Signature | `game_item_signature` (`V544`) | `configurations.resourceComponents` | `signatures` |
 | Flight controller | `game_item_flight_controller` (`V545`) | `configurations.ifcs` | `flightControllers` |
+| Pilot control | `game_item_pilot_control` (`V547`) | `configurations.turretHealth` | `pilotControl` |
 | Power pools of a ship | `ship_type.power_pools` (`V544`, JSON) | `declarations.resourceNetworkLinks` | the ships' |
 | Fire mode | `game_item_weapon_mode.details` (`V543`, JSON) | the stat sources of REQ-P4K-030 | the items' |
 
@@ -5110,7 +5168,8 @@ shows on its own. The import stores each kind in a table of its own, written by 
   mining flag, no limits or no container shape.
 - **Missile and torpedo.** The damage of one explosion in damage points, one column per damage type,
   and its radii in metres, from the `missile` configuration's `explosionParams`. The selection
-  `missileItems` lists every one. A damage payload other than `info` is unreadable.
+  `missileItems` lists every one. A damage payload other than `info` is unreadable. The reduced
+  catalogue of p4kx 0.5.6 holds no damage of the three bombs, so a bomb has no row.
 - **Generated power and coolant.** The first generation flow of each, the one the blueprint stat
   reads (REQ-P4K-030), with the unit it is stated in: power segments, or standard, hundredth or
   millionth resource units per second. Amounts of different units are never converted. An unknown
@@ -5120,9 +5179,13 @@ shows on its own. The import stores each kind in a table of its own, written by 
   decay rate is not stored, since no value is calculated from it.
 - **Flight controller.** Its speed limits in metres per second (`scmSpeed`, `maxSpeed`,
   `boostSpeedForward`, `boostSpeedBackward`) and its highest rotation rate per axis
-  (`maxAngularVelocity`), whose unit and assignment to pitch, yaw and roll the game does not state.
+  (`maxAngularVelocity`) in degrees per second: `x` is pitch, `y` roll and `z` yaw (evidence below).
   A ship's values are those of the controller its loadout mounts. The two afterburner blocks are not
-  stored: the catalogue states both and not which one the game uses.
+  stored: REQ-LCALC-003 shows the plain rotation, and the catalogue does not state which block the
+  game uses.
+- **Pilot control.** Whether a turret or mount lets the vehicle's pilot fire it
+  (`allowVehiclePilot`), the mark the preset of the weapon groups reads (REQ-LCALC-006). A turret
+  whose mark is `null` or absent has no row, which differs from `false`.
 - **Power pools of a ship.** Whether the ship distributes power at most by default and its pools in
   slot order: the kind (`FixedPowerPool`, `DynamicPowerPool`), the item type it feeds, a fixed
   pool's size and a dynamic pool's most items, negative for no limit. An empty slot has no pool; the
@@ -5133,7 +5196,11 @@ shows on its own. The import stores each kind in a table of its own, written by 
   projectile per damage type, with the launcher's multiplier; of a burst the discharges and the
   cooldown in seconds; of a charged mode the charge time and cooldown in seconds, whether a partial
   charge counts, whether it fires at full charge only and the damage multiplier. A charged entry's
-  damage is the one at full charge. The details carry the entry's origin, follow its writes and
+  damage is the one at full charge. From the action that fires it states the heat of a discharge and
+  a rapid mode's spin-up, spin-down and whether it fires meanwhile; from the ammunition's record the
+  penetration (`penetrationParams`, `maxPenetrationThickness`) and the damage falloff per damage type
+  (`damageDropParams`), as the ammunition states it and before any multiplier. Heat and times are in
+  the game's own units. Of several rows of one entry the first counts. The details carry the entry's origin, follow its writes and
   never decide which entries a weapon lists.
 - **Unreadable.** Every run, a preview too, reports each value it cannot read as an
   `UNKNOWN_VALUE` row of the item (field `<key>.<path>`, such as `cargoGrids.capacity.scu`,
@@ -5143,6 +5210,20 @@ shows on its own. The import stores each kind in a table of its own, written by 
   kind also removes the rows of items it no longer lists. An item merge moves a row onto a survivor
   that has none.
 - **Not on the exchange.** The exchange's `stats` do not carry these values.
+
+**Evidence for the axes and the unit of the rotation.** Neither the game records nor the p4kx
+documentation name them. The publisher's ship matrix
+(`https://robertsspaceindustries.com/ship-matrix`) lists pitch, yaw and roll per ship in `deg/s`. Of
+its 258 ships 195 state speeds and rotation. For each of them a flight controller of the LIVE export
+(`sc-alpha-5.0.0`, change 13468618) with the same `scmSpeed` and `maxSpeed` holds exactly those
+numbers under `x` = pitch, `y` = roll and `z` = yaw. For the 112 ships whose three rates differ no
+other assignment fits, for example:
+
+| Ship | Pitch, roll, yaw in the ship matrix | `x`, `y`, `z` in the export |
+| --- | --- | --- |
+| Gladius | 68, 200, 52 | 68, 200, 52 |
+| Avenger Titan | 53, 190, 48 | 53, 190, 48 |
+| Cutlass Black | 39, 110, 35 | 39, 110, 35 |
 
 **Acceptance**
 
@@ -5159,6 +5240,10 @@ shows on its own. The import stores each kind in a table of its own, written by 
   and keeps the stored pools.
 - [x] A burst's and a charge's timing and the damage per type are stored with the fire mode, at full
   charge for a charged one; a changed detail updates the entry.
+- [x] A mode's heat and spin-up are those of its action, its penetration and falloff those of its
+  ammunition; a projectile without a falloff has none, and rows differing in these values alone stay
+  one entry.
+- [x] A turret's mark is stored with `true` and `false`; one without a mark has no row.
 - [x] A second APPLY updates a changed value and removes the row of an item without the component; a
   partial dataset and a preview change nothing.
 - [x] An item merge moves a row onto a survivor without one and keeps a survivor's own.
@@ -5169,8 +5254,8 @@ shows on its own. The import stores each kind in a table of its own, written by 
 `GameItemWeaponModeWriterTest` · **Code:** `P4kItemLoadoutValues`, `P4kReducedLoadoutValues`,
 `P4kReducedFields`, `P4kReducedComponents`, `P4kItemValueReconciler`, `P4kLoadoutValueReconciler`,
 `P4kReducedPowerPools`, `GameItemCargoGrid`, `GameItemMissile`, `GameItemResourceOutput`,
-`GameItemSignature`, `GameItemFlightController`, `ShipPowerPools`, `WeaponModeDetails`, V542–V545 ·
-**Issues:** #4447, #4448, #4449, #4450
+`GameItemSignature`, `GameItemFlightController`, `GameItemPilotControl`, `ShipPowerPools`,
+`WeaponModeDetails`, V542–V545, V547 · **Issues:** #4447, #4448, #4449, #4450, #4451
 
 ## Out of scope
 

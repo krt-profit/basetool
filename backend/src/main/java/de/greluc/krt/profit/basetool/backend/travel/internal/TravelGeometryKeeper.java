@@ -24,7 +24,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChan
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometrySource;
 import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.StarmapGeometry;
+import de.greluc.krt.profit.basetool.backend.travel.internal.time.TravelTimes;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
@@ -55,10 +57,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 class TravelGeometryKeeper implements TravelGeometrySource {
 
+  private static final double MILLIS_PER_SECOND = 1000;
+
   private final TravelCatalogueReader catalogue;
   private final TravelProperties properties;
   private final Clock clock;
   private final TransactionTemplate ownSnapshot;
+  private final TravelTimes times;
 
   /** Counts the announced changes. */
   private final AtomicLong changes = new AtomicLong();
@@ -88,6 +93,9 @@ class TravelGeometryKeeper implements TravelGeometrySource {
     this.ownSnapshot.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     this.ownSnapshot.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
     this.ownSnapshot.setReadOnly(true);
+    this.times =
+        new TravelTimes(
+            seconds(properties.time().alignment()), seconds(properties.time().crossing()));
   }
 
   @NotNull
@@ -132,7 +140,7 @@ class TravelGeometryKeeper implements TravelGeometrySource {
       long change = changes.get();
       StarmapGeometry geometry =
           StarmapGeometry.of(
-              Objects.requireNonNull(ownSnapshot.execute(_ -> catalogue.read()), "facts"));
+              Objects.requireNonNull(ownSnapshot.execute(_ -> catalogue.read()), "facts"), times);
       if (previous != null && previous.geometry().version().equals(geometry.version())) {
         geometry = previous.geometry();
       } else {
@@ -143,6 +151,10 @@ class TravelGeometryKeeper implements TravelGeometrySource {
     } finally {
       building.unlock();
     }
+  }
+
+  private static double seconds(@NotNull Duration duration) {
+    return duration.toMillis() / MILLIS_PER_SECOND;
   }
 
   private boolean isCurrent(@NotNull Kept candidate) {

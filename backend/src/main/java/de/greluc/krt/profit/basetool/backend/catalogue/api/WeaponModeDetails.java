@@ -29,12 +29,19 @@ import org.jetbrains.annotations.Nullable;
  *     full charge's multiplier
  * @param burst the timing of the burst the mode fires
  * @param charge the charge of a charged mode
+ * @param heat the heat and spin-up of the action that fires, a charged mode's shot included
+ * @param penetration the penetration of the projectile
+ * @param falloff the damage falloff of the projectile, {@code null} for one that keeps its damage
  */
 public record WeaponModeDetails(
     @Nullable DamageByType damagePerPellet,
     @Nullable WeaponBurst burst,
-    @Nullable WeaponCharge charge) {
+    @Nullable WeaponCharge charge,
+    @Nullable WeaponHeat heat,
+    @Nullable WeaponPenetration penetration,
+    @Nullable WeaponFalloff falloff) {
 
   /** The details of an entry that states none. */
-  public static final WeaponModeDetails NONE = new WeaponModeDetails(null, null, null);
+  public static final WeaponModeDetails NONE =
+      new WeaponModeDetails(null, null, null, null, null, null);
 }

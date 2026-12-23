@@ -22,12 +22,13 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.AcceptedItemTypes;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDrivePort;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveSupport;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
@@ -39,12 +40,14 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-/** What is known of a ship type's quantum drive, and which items are one (REQ-TRADE-017). */
+/** What is known of a ship type's quantum drive and its port (REQ-TRADE-017). */
 @ExtendWith(MockitoExtension.class)
 class StoredQuantumDriveCatalogueTest {
 
+  private static final AcceptedItemTypes DRIVES = new AcceptedItemTypes(List.of("QuantumDrive"));
+
   @Mock private ShipTypeLoadoutPortRepository ports;
-  @Mock private GameItemRepository gameItems;
+  @Mock private QuantumDriveRepository drives;
   @InjectMocks private StoredQuantumDriveCatalogue catalogue;
 
   @Test
@@ -76,25 +79,52 @@ class StoredQuantumDriveCatalogueTest {
     assertThat(catalogue.supportOf(shipType)).isEqualTo(expected);
   }
 
-  @ParameterizedTest
-  @CsvSource({"QuantumDrive, true", "JumpDrive, false", ", false"})
-  @DisplayName("only an item of the drive type is a quantum drive")
-  void onlyADriveIsADrive(@Nullable String type, boolean expected) {
-    GameItem item = new GameItem();
-    item.setWikiType(type);
-    UUID id = UUID.randomUUID();
-    when(gameItems.findById(id)).thenReturn(Optional.of(item));
+  @Test
+  @DisplayName("the drive port is the one with an item, then the ship's own")
+  void theDrivePortIsFound() {
+    UUID typeId = UUID.randomUUID();
+    ShipTypeLoadoutPort nested = drivePort(typeId, "a_nested");
+    nested.setParentId(UUID.randomUUID());
+    ShipTypeLoadoutPort empty = drivePort(typeId, "b_empty");
+    ShipTypeLoadoutPort filled = drivePort(typeId, "c_filled");
+    filled.setMinSize(1);
+    filled.setMaxSize(2);
+    filled.setGameItemId(UUID.randomUUID());
+    ShipTypeLoadoutPort cooler = port("Cooler");
+    cooler.setShipTypeId(typeId);
+    cooler.setGameItemId(UUID.randomUUID());
 
-    assertThat(catalogue.isQuantumDrive(id)).isEqualTo(expected);
+    when(ports.findByShipTypeIdIn(Set.of(typeId)))
+        .thenReturn(List.of(nested, empty, filled, cooler));
+    assertThat(catalogue.portsOf(Set.of(typeId)))
+        .isEqualTo(Map.of(typeId, new QuantumDrivePort(DRIVES, 1, 2, filled.getGameItemId())));
+
+    empty.setMaxSize(3);
+    when(ports.findByShipTypeIdIn(Set.of(typeId))).thenReturn(List.of(nested, empty));
+    assertThat(catalogue.portsOf(Set.of(typeId)))
+        .isEqualTo(Map.of(typeId, new QuantumDrivePort(DRIVES, null, 3, null)));
   }
 
   @Test
-  @DisplayName("an unknown item is no quantum drive")
-  void anUnknownItemIsNoDrive() {
-    UUID id = UUID.randomUUID();
-    when(gameItems.findById(id)).thenReturn(Optional.empty());
+  @DisplayName("a tree without a drive port has none, a type without a tree is absent")
+  void aTreeWithoutADrivePortHasNone() {
+    UUID withTree = UUID.randomUUID();
+    UUID withoutTree = UUID.randomUUID();
+    ShipTypeLoadoutPort cooler = port("Cooler");
+    cooler.setShipTypeId(withTree);
+    when(ports.findByShipTypeIdIn(Set.of(withTree, withoutTree))).thenReturn(List.of(cooler));
 
-    assertThat(catalogue.isQuantumDrive(id)).isFalse();
+    assertThat(catalogue.portsOf(Set.of(withTree, withoutTree)))
+        .isEqualTo(Map.of(withTree, QuantumDrivePort.NONE));
+    assertThat(catalogue.portsOf(Set.of())).isEmpty();
+  }
+
+  private static ShipTypeLoadoutPort drivePort(UUID shipTypeId, String name) {
+    ShipTypeLoadoutPort port = port(DRIVES.entries().getFirst());
+    port.setId(UUID.randomUUID());
+    port.setShipTypeId(shipTypeId);
+    port.setName(name);
+    return port;
   }
 
   private static ShipType shipType(@Nullable Boolean quantumCapable) {

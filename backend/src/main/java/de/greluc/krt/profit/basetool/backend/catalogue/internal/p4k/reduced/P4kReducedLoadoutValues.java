@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.FlightValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MissileValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.PilotControlValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SignatureValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
@@ -48,8 +49,11 @@ final class P4kReducedLoadoutValues {
   /** The flight control components. */
   static final String FLIGHT_CONTROL = "configurations.ifcs";
 
+  /** The turret components. */
+  static final String TURRETS = "configurations.turretHealth";
+
   /** The datasets only this part reads. */
-  @Unmodifiable static final Set<String> PATHS = Set.of(EXPLOSIVES, FLIGHT_CONTROL);
+  @Unmodifiable static final Set<String> PATHS = Set.of(EXPLOSIVES, FLIGHT_CONTROL, TURRETS);
 
   /** The explosive configuration of a missile or torpedo. */
   private static final String MISSILE = "missile";
@@ -99,6 +103,9 @@ final class P4kReducedLoadoutValues {
   private final P4kReducedComponents<P4kComponentValue<FlightValues>> flight =
       new P4kReducedComponents<>();
 
+  private final P4kReducedComponents<P4kComponentValue<PilotControlValues>> pilotControls =
+      new P4kReducedComponents<>();
+
   /**
    * Takes one component row.
    *
@@ -109,6 +116,7 @@ final class P4kReducedLoadoutValues {
   void accept(@NotNull String path, @NotNull JsonNode row) {
     switch (path) {
       case EXPLOSIVES -> missiles.accept(row, missile(row));
+      case TURRETS -> pilotControls.accept(row, pilotControl(row));
       case FLIGHT_CONTROL -> flight.accept(row, flight(row));
       case P4kReducedItemStats.Paths.RESOURCE_COMPONENTS -> {
         outputs.accept(row, output(row));
@@ -129,7 +137,12 @@ final class P4kReducedLoadoutValues {
   P4kItemLoadoutValues of(
       @NotNull String guid, @Nullable P4kComponentValue<CargoGridValues> cargoGrid) {
     return new P4kItemLoadoutValues(
-        cargoGrid, missiles.of(guid), outputs.of(guid), signatures.of(guid), flight.of(guid));
+        cargoGrid,
+        missiles.of(guid),
+        outputs.of(guid),
+        signatures.of(guid),
+        flight.of(guid),
+        pilotControls.of(guid));
   }
 
   /**
@@ -228,6 +241,19 @@ final class P4kReducedLoadoutValues {
             fields.number(ANGULAR_VELOCITY, "y"),
             fields.number(ANGULAR_VELOCITY, "z"));
     return fields.reading(NO_LIMITS.equals(limits) ? null : limits);
+  }
+
+  /**
+   * Reads who fires a turret.
+   *
+   * @param row the {@code configurations.turretHealth} row
+   * @return whether the pilot can fire it, no value for a turret that does not say
+   */
+  @NotNull
+  private static P4kComponentValue<PilotControlValues> pilotControl(@NotNull JsonNode row) {
+    P4kReducedFields fields = new P4kReducedFields(row);
+    Boolean vehiclePilot = fields.flag("allowVehiclePilot");
+    return fields.reading(vehiclePilot == null ? null : new PilotControlValues(vehiclePilot));
   }
 
   /**

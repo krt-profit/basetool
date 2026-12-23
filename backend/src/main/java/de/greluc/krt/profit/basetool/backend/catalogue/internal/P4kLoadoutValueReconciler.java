@@ -25,6 +25,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFlightControl
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFlightControllerRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemMissile;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemMissileRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemPilotControl;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemPilotControlRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemResourceOutput;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemResourceOutputRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSignature;
@@ -55,6 +57,7 @@ class P4kLoadoutValueReconciler {
    * @param outputs the power and coolant the items generate
    * @param signatures the items' signatures
    * @param controllers the speed and rotation limits
+   * @param pilotControls whether the pilot can fire the turrets
    * @param entityManager the run's entity manager
    */
   P4kLoadoutValueReconciler(
@@ -63,6 +66,7 @@ class P4kLoadoutValueReconciler {
       @NotNull GameItemResourceOutputRepository outputs,
       @NotNull GameItemSignatureRepository signatures,
       @NotNull GameItemFlightControllerRepository controllers,
+      @NotNull GameItemPilotControlRepository pilotControls,
       @NotNull EntityManager entityManager) {
     tables =
         List.of(
@@ -95,7 +99,13 @@ class P4kLoadoutValueReconciler {
                 entityManager,
                 P4kCatalogue.FLIGHT_CONTROLLERS,
                 P4kItemLoadoutValues::flight,
-                GameItemFlightController::new));
+                GameItemFlightController::new),
+            new P4kItemValueReconciler<>(
+                pilotControls,
+                entityManager,
+                P4kCatalogue.PILOT_CONTROL,
+                P4kItemLoadoutValues::pilotControl,
+                GameItemPilotControl::new));
   }
 
   /**

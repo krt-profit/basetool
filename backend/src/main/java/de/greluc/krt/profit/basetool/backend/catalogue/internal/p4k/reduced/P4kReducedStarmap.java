@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapProfile;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapTravel;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -35,10 +36,10 @@ import tools.jackson.databind.JsonNode;
 /**
  * Builds the starmap objects: {@code definitions.starmapObjects} with the name of their linked
  * {@code definitions.starmapTypes} row, their placement from {@code placements.starmapPlacements}
- * and their storage registration from {@link P4kReducedStorage}. Of several type or placement rows
- * for one GUID, the first counts; a type row without a name leaves the name to a later row. Each
- * value keeps its origin (REQ-P4K-085); the type takes the stricter of the link and the type's
- * name.
+ * and their storage registration from {@link P4kReducedStorage}, and the largest ship of a jump
+ * gate from {@link P4kReducedJumpPoints}. Of several type or placement rows for one GUID, the first
+ * counts; a type row without a name leaves the name to a later row. Each value keeps its origin
+ * (REQ-P4K-085); the type takes the stricter of the link and the type's name.
  */
 final class P4kReducedStarmap {
 
@@ -72,6 +73,10 @@ final class P4kReducedStarmap {
    * @param hideInStarmap whether the starmap hides the object
    * @param travelData the cell of the quantum travel radii, or {@code null}
    * @param blockTravel whether the object is closed to quantum travel
+   * @param amenities the cell of the amenity links, or {@code null}
+   * @param affiliation the record name of the faction
+   * @param jurisdiction the record name of the jurisdiction
+   * @param descriptionId the text id of the description
    */
   private record StarmapObject(
       @Nullable String guid,
@@ -83,7 +88,11 @@ final class P4kReducedStarmap {
       @NotNull P4kSourced<String> parentGuid,
       @NotNull P4kSourced<Boolean> hideInStarmap,
       @Nullable JsonNode travelData,
-      @NotNull P4kSourced<Boolean> blockTravel) {}
+      @NotNull P4kSourced<Boolean> blockTravel,
+      @Nullable JsonNode amenities,
+      @NotNull P4kSourced<String> affiliation,
+      @NotNull P4kSourced<String> jurisdiction,
+      @NotNull P4kSourced<String> descriptionId) {}
 
   /**
    * The quantum travel rules of a starmap object type.
@@ -104,11 +113,18 @@ final class P4kReducedStarmap {
    * @param system the star system
    * @param entityName the placed entity's name
    * @param position the position in metres
+   * @param bodyRadius the radius of a celestial body's surface in metres
    */
   private record Placement(
       @NotNull P4kSourced<String> system,
       @Nullable String entityName,
-      @NotNull P4kSourced<List<Double>> position) {}
+      @NotNull P4kSourced<List<Double>> position,
+      @NotNull P4kSourced<Double> bodyRadius) {
+
+    /** The placement of an object the catalogue does not place. */
+    private static final Placement NONE =
+        new Placement(P4kSourced.absent(), null, P4kSourced.absent(), P4kSourced.absent());
+  }
 
   /**
    * Takes one row.
@@ -130,7 +146,11 @@ final class P4kReducedStarmap {
                   P4kReducedCells.sourcedLink(row.get("parent")),
                   P4kReducedCells.sourcedBool(row.get("hideInStarmap")),
                   row.get("quantumTravelData"),
-                  P4kReducedCells.sourcedBool(row.get("blockTravel"))));
+                  P4kReducedCells.sourcedBool(row.get("blockTravel")),
+                  row.get("amenities"),
+                  P4kReducedCells.sourcedLinkName(row.get("affiliation")),
+                  P4kReducedCells.sourcedLinkName(row.get("jurisdiction")),
+                  P4kReducedCells.sourcedText(row.get("description"))));
       case TYPES -> {
         String guid = P4kReducedCells.text(row.get("guid"));
         P4kSourced<String> name = P4kReducedCells.sourcedText(row.get("name"));
@@ -154,7 +174,8 @@ final class P4kReducedStarmap {
                   new Placement(
                       P4kReducedCells.sourcedText(row.get("system")),
                       P4kReducedCells.text(row.get("entityName")),
-                      position(row.get("position"))));
+                      position(row.get("position")),
+                      P4kReducedCells.sourcedNumber(row.get("planetRadius"))));
         }
       }
       default -> throw new IllegalArgumentException("Not a starmap dataset: " + path);
@@ -166,16 +187,22 @@ final class P4kReducedStarmap {
    *
    * @param texts the text tables
    * @param storage the storage registrations
+   * @param jumpPoints the jump gates
+   * @param amenities the names of the amenities
    * @return the starmap objects
    */
   @NotNull
   List<P4kStarmapObjectDto> build(
-      @NotNull P4kReducedTexts texts, @NotNull P4kReducedStorage storage) {
-    Placement none = new Placement(P4kSourced.absent(), null, P4kSourced.absent());
+      @NotNull P4kReducedTexts texts,
+      @NotNull P4kReducedStorage storage,
+      @NotNull P4kReducedJumpPoints jumpPoints,
+      @NotNull P4kReducedStarmapAmenities amenities) {
     List<P4kStarmapObjectDto> out = new ArrayList<>(objects.size());
     for (StarmapObject object : objects) {
       Placement placement =
-          object.guid() == null ? none : placements.getOrDefault(object.guid(), none);
+          object.guid() == null
+              ? Placement.NONE
+              : placements.getOrDefault(object.guid(), Placement.NONE);
       out.add(
           new P4kStarmapObjectDto(
               object.guid(),
@@ -190,6 +217,13 @@ final class P4kReducedStarmap {
               placement.position(),
               placement.entityName(),
               travel(object),
+              jumpPoints.largestShipSize(object.guid()),
+              new P4kStarmapProfile(
+                  amenities.resolve(object.amenities()),
+                  object.affiliation(),
+                  object.jurisdiction(),
+                  placement.bodyRadius(),
+                  texts.resolve(object.descriptionId())),
               storage.registration(object.guid()),
               storage.inventoryOf(object.guid())));
     }

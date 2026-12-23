@@ -466,15 +466,17 @@ These canonical Spring properties set them:
 | `traderoute.limits.search` | `10` | Most stops a search plans; at least 2 and at most the route limit. |
 | `traderoute.limits.route` | `10` | Most stops any route holds, through editing, stored or flown; at least 2. |
 
-### Travel geometry
+### Travel model
 
 Each backend replica keeps the positions, obstructions and system graph of the starmap in memory
-([REQ-TRADE-043](docs/specs/trade-routes.md#req-trade-043--the-engine-computes-on-an-in-memory-snapshot-per-data-version)).
-This canonical Spring property bounds its age:
+([REQ-TRADE-043](docs/specs/trade-routes.md#req-trade-043--the-engine-computes-on-an-in-memory-snapshot-per-data-version))
+and computes distances and flight times on it. These canonical Spring properties set it up:
 
 | Property | Default | Contract |
 | --- | --- | --- |
 | `travel.geometry.max-age` | `PT15M` | How long a replica uses a geometry before it reads the data again without an announced change; at least one second. |
+| `travel.time.alignment` | `PT10S` | Allowance per quantum jump for alignment and calibration ([REQ-TRADE-011](docs/specs/trade-routes.md#req-trade-011--quantum-travel-follows-the-two-stage-model-of-the-effective-drive)); not negative. |
+| `travel.time.crossing` | `PT5M` | What one jump tunnel costs from approach to exit ([REQ-TRADE-013](docs/specs/trade-routes.md#req-trade-013--a-jump-tunnel-crossing-costs-one-global-constant)); not negative. |
 
 ### Loaner matrix read
 

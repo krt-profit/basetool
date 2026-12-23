@@ -286,6 +286,7 @@ final class P4kReducedItemStats {
       Long index = P4kReducedCells.whole(row.get("recordIndex"));
       if (index != null) {
         ammoDefinitions.computeIfAbsent(index, _ -> ammo(row));
+        weaponModes.acceptAmmunition(index, row);
         ammoOrigins.merge(index, P4kReducedCells.strictest(row), P4kValueOrigin::and);
       }
       return;
@@ -402,6 +403,12 @@ final class P4kReducedItemStats {
         origins.put(
             P4kStatSource.AMMUNITION,
             ammoOrigins.getOrDefault(ammoIndex, P4kValueOrigin.ENCRYPTED));
+      }
+      for (Long index : weaponModes.ammunition(guid)) {
+        origins.merge(
+            P4kStatSource.AMMUNITION,
+            ammoOrigins.getOrDefault(index, P4kValueOrigin.ENCRYPTED),
+            P4kValueOrigin::and);
       }
       weapon =
           new P4kItemStats.Weapon(

@@ -49,7 +49,10 @@ record P4kStarmapFixtures(
   static final String SYSTEM = "Krtstanton";
 
   /** The fields of a record a test may add to an object. */
-  private static final List<String> STATED_FIELDS = List.of("quantumTravelData", "blockTravel");
+  private static final int GATE_OWNER = 990_185;
+
+  private static final List<String> STATED_FIELDS =
+      List.of("quantumTravelData", "blockTravel", "amenities", "affiliation", "jurisdiction");
 
   /**
    * The fixture catalogue with exactly the given starmap objects: each object's record, its type
@@ -93,7 +96,48 @@ record P4kStarmapFixtures(
               .put("system", object.get("system").asString())
               .put("entityName", P4kReducedRecords.text(object, "entityName"));
       placement.set("position", object.get("position"));
+      if (object.has("planetRadius")) {
+        placement.set("planetRadius", object.get("planetRadius"));
+      }
+      if (object.has("description")) {
+        JsonNode description = object.get("description");
+        record.put(
+            "description",
+            P4kReducedRecords.text(
+                root,
+                description.get("key").asString(),
+                P4kReducedRecords.text(description, "en"),
+                P4kReducedRecords.text(description, "de")));
+      }
     }
+    return root;
+  }
+
+  /**
+   * Builds the catalogue of one object that is a jump gate.
+   *
+   * @param object the object
+   * @param shipSizeCode the size code of the largest ship its gate admits
+   * @return the catalogue tree
+   */
+  @NotNull
+  static ObjectNode withGate(@NotNull ObjectNode object, @NotNull String shipSizeCode) {
+    ObjectNode root = catalogue(object);
+    P4kReducedRecords.rows(root, "configurations.jumpPointConfigurations")
+        .addObject()
+        .put("ownerRecordIndex", GATE_OWNER)
+        .put("componentOrdinal", 0)
+        .put("largestShipSizeCode", shipSizeCode);
+    P4kReducedRecords.rows(root, "placements.jumpEndpoints")
+        .addObject()
+        .put("starmapRecordGuid", object.get("guid").asString())
+        .putObject("gate")
+        .putArray("entities")
+        .addObject()
+        .putArray("operatingConfigurations")
+        .addObject()
+        .put("ownerRecordIndex", GATE_OWNER)
+        .put("componentOrdinal", 0);
     return root;
   }
 

@@ -4835,7 +4835,8 @@ alerts never carry `source="P4K"`.
   `"FACTION_REPUTATION"` (REQ-P4K-089), `"REPUTATION_PERK_LIST"` and `"GAME_FACTION"`
   (REQ-P4K-090); the blueprint pools are `kind="BLUEPRINT_POOL"` (REQ-P4K-106); the contracts and contract
   scenarios are `kind="CONTRACT"` and `kind="CONTRACT_SCENARIO"` (REQ-P4K-109); the resource types
-  are `kind="RESOURCE_TYPE"` (REQ-P4K-113). None of them opens a review case, so their
+  are `kind="RESOURCE_TYPE"` (REQ-P4K-113), the cargo loading records
+  `kind="CARGO_LOADING_RULE"` (REQ-P4K-120). None of them opens a review case, so their
   `basetool_p4k_review_cases_open` reads 0. The pledge dataset is `kind="SHIP_PLEDGE"`
   (REQ-P4K-087): its rows count the dataset's entries, `basetool_p4k_review_cases_open` its open
   review cases (`PLEDGE_AMBIGUOUS`, `PLEDGE_NOT_CREATABLE`, `PLEDGE_PLAYABLE_SHIP`,

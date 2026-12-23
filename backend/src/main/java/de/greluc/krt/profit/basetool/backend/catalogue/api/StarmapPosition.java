@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
+import org.jetbrains.annotations.NotNull;
+
 /**
  * A place in a star system's own frame, whose origin is the system's star.
  *
@@ -26,4 +28,18 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
  * @param y the y coordinate in metres
  * @param z the z coordinate in metres
  */
-public record StarmapPosition(double x, double y, double z) {}
+public record StarmapPosition(double x, double y, double z) {
+
+  /**
+   * Measures the straight line to another place of the same star system.
+   *
+   * @param other the other place
+   * @return the distance in metres
+   */
+  public double distanceTo(@NotNull StarmapPosition other) {
+    double dx = other.x - x;
+    double dy = other.y - y;
+    double dz = other.z - z;
+    return Math.sqrt(dx * dx + dy * dy + dz * dz);
+  }
+}

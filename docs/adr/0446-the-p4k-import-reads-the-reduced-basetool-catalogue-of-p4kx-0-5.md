@@ -196,6 +196,6 @@ falloff, heat and spin-up. Its loadouts list every root, items included.
    values empty, and an APPLY of a complete kind would then remove stored ones. The scope check of
    Amendment 1 stays.
 2. **The held limit rises to 512,000,000 bytes.** The held datasets of the reduced LIVE export of
-   change 13468618 span about 311 MB of JSON, more than the 256,000,000 bytes of decision 6, so the gate
+   change 13468618 span about 324 MB of JSON, more than the 256,000,000 bytes of decision 6, so the gate
    would have refused every LIVE export as `too_large`. The reader keeps about 150 MB of heap of it and
    reads it with a heap of 260 MB.

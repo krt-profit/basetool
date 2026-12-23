@@ -176,11 +176,13 @@ shown as an estimate ("≈") with its breakdown.
   is the leg's distance, for its length and its time. The time is marked estimated, since jumps
   around a body are not modelled. A surface place is an object of the types outpost, landing zone or
   point of interest whose position lies at a body; the arc's radius is the mean distance of its two
-  ends from the body's centre.
+  ends from the body's centre. A place lies at the nearest planet or moon of its system whose
+  `arrivalRadius` (else `obstructionRadius`) holds its position, whichever body the starmap tree
+  names; a place inside a station lies at none.
 - **Fallback:** UEX `/orbits_distances`, synced by a daily job of one call per ordered pair of
   systems. It serves a leg whose end has no position: one jump over the orbit-to-orbit distance in
   whole Gm, no obstruction check, marked estimated. Two stops in one orbit (0 Gm) get no quantum
-  time, only their overheads. `/terminals_distances` is not used.
+  time, only their overheads, the one of the jump included. `/terminals_distances` is not used.
 - **The job** (`UexTravelDataScheduler.syncOrbitDistances`) asks for every ordered pair of the systems
   that are open in the live game, a system with itself included, and stores the answers in
   `orbit_distance` in one transaction. A pair that could not be read, and a run without a single
@@ -192,11 +194,12 @@ shown as an estimate ("≈") with its breakdown.
 
 **Acceptance**
 
-- [ ] A leg uses the position chain, else the orbit distance marked estimated, else stays unknown.
-- [ ] Two outposts on opposite sides of a moon are half its circumference apart, not its diameter,
+- [x] A leg uses the position chain, else the orbit distance marked estimated, else stays unknown.
+- [x] Two outposts on opposite sides of a moon are half its circumference apart, not its diameter,
   and the time is marked estimated.
 
-**Enforced by (the job):** `UexOrbitDistanceSyncServiceTest`, `UexTravelDataSchedulerTest`
+**Enforced by:** `LegWithinSystemTest`, `StoredTravelCatalogueIntegrationTest`; the job by
+`UexOrbitDistanceSyncServiceTest`, `UexTravelDataSchedulerTest`
 
 #### REQ-TRADE-011 — Quantum travel follows the two-stage model of the effective drive
 
@@ -205,14 +208,16 @@ shown as an estimate ("≈") with its breakdown.
   `driveSpeed`, cruise, and a mirrored deceleration; a jump too short to reach cruise turns at half
   distance (bisection). Accelerations are m/s² and speeds m/s by p4kx's convention.
 - The first jump of a leg adds `spoolUpTime` plus the alignment and calibration allowance
-  (`travel.time.alignment`); each further jump adds `max(cooldownTime, spoolUpTime)` plus the
+  (`travel.time.alignment`, 10 s); each further jump adds `max(cooldownTime, spoolUpTime)` plus the
   allowance.
 - The drive values come from the P4K import of the drive's item.
 
 **Acceptance**
 
-- [ ] The model reproduces reference times for a short, a medium and a long jump.
-- [ ] A leg of two jumps adds both overheads.
+- [x] The model reproduces reference times for a short, a medium and a long jump.
+- [x] A leg of two jumps adds both overheads.
+
+**Enforced by:** `QuantumTravelModelTest`, `TravelTimesTest`
 
 #### REQ-TRADE-012 — A jump line avoids obstruction spheres over quantum-travel waypoints
 
@@ -225,17 +230,25 @@ shown as an estimate ("≈") with its breakdown.
   a body without a stated obstruction radius is no obstacle and its legs carry no detour.
 - An object flagged `ignoreAsRoutingObstacle` never obstructs; one flagged `blockTravel` is never a
   waypoint.
-- A surface stop's own body does not obstruct its legs; ascent and descent belong to the stop
-  overhead. Orbital (spline) jumps are not modelled.
+- A surface stop's own body does not obstruct its legs, nor does a sphere that holds an end of the
+  leg; ascent and descent belong to the stop overhead. Orbital (spline) jumps are not modelled.
+- A waypoint is a visible object with a position outside every obstruction sphere. The shortest path
+  is the one with the least distance, whatever the drive; of two equal ones the one with fewer jumps.
+  A leg no waypoint leads past the bodies in its way is unknown.
 
 **Acceptance**
 
-- [ ] A leg through a planet takes a waypoint; a leg past a body without a radius goes straight.
+- [x] A leg through a planet takes a waypoint; a leg past a body without a radius goes straight.
+
+**Enforced by:** `DetourTest`, `SphereTest`, `StoredTravelCatalogueIntegrationTest`
 
 #### REQ-TRADE-013 — A jump-tunnel crossing costs one global constant
 
 A crossing costs `travel.time.crossing` (5 min: approach, tuning, tunnel, exit). There is no
-per-connection value; queues at a jump point are not modelled.
+per-connection value; queues at a jump point are not modelled. A crossing adds no distance and is no
+quantum jump: the first jump after it counts as a further one when the leg has jumped before.
+
+**Enforced by:** `TravelTimesTest`, `TravelPropertiesTest`, `CrossSystemLegTest`
 
 #### REQ-TRADE-014 — A stop costs an overhead per stop kind, which a member may override
 
@@ -277,7 +290,7 @@ a row cost their loading only, no second overhead.
   without a readable capacity.
 - A drive missing one of the model fields, or failing the plausibility check (`engageSpeed ≥
   driveSpeed`, an acceleration of 0), is replaced by the **median of the complete drives of the same
-  size**.
+  size**, each value by its own median. Only a drive a new reference may take counts for it.
 - Loading values not imported fall back to configured defaults with the 4.10.0 values.
 - A route with an unknown leg has an unknown duration: the time objectives skip it, maximum profit
   without a time limit shows it with "time unknown". Estimated routes compete normally.
@@ -286,6 +299,8 @@ a row cost their loading only, no second overhead.
 **Acceptance**
 
 - [ ] Each gap reason sets the marker; an implausible drive is replaced by the size median.
+
+**Enforced by (the median):** `DriveTableTest`, `QuantumDriveFactsIntegrationTest`
 
 ### Ships
 
@@ -334,7 +349,7 @@ a row cost their loading only, no second overhead.
 
 **Acceptance**
 
-- [ ] A complete freight total wins; an incomplete one falls back with the mining exclusion.
+- [x] A complete freight total wins; an incomplete one falls back with the mining exclusion.
 - [ ] The reserve lowers the planned capacity and cannot exceed it.
 - [ ] A loadout that changes no cargo grid leaves the type's value, its fallback included.
 
@@ -351,13 +366,18 @@ a row cost their loading only, no second overhead.
   minimum and maximum (item size 0 is not held against it, a maximum of 0 means none); tags are not
   checked. The type's default drive always fits.
 - A known port whose default item is missing or lacks a model field takes the size median of
-  REQ-TRADE-016, marked estimated. A type without a port tree has an unknown duration until the
+  REQ-TRADE-016, marked estimated; without a default item the size is the port's largest. Of several
+  drive ports the one with a default item counts. A type without a port tree has an unknown duration
+  until the
   member picks a drive; the picker then offers every size without a fit check, with a note.
 
 **Acceptance**
 
-- [ ] The precedence holds; a non-fitting drive is refused; a missing default takes the median.
-- [ ] A stale entry and an empty slot each use the factory drive and name their reason.
+- [x] The precedence holds; a non-fitting drive is refused; a missing default takes the median.
+- [x] A stale entry and an empty slot each use the factory drive and name their reason.
+
+**Enforced by:** `EffectiveShipDrivesTest`, `DrivePortFitTest`, `RouteShipResolverTest`,
+`StoredQuantumDriveCatalogueTest`
 
 ### Route request
 
@@ -540,6 +560,9 @@ far. One ship's money never funds another ship's purchase. No member balance pre
   ships over the graph without avoided connections, avoided systems and connections closed by ship
   size. Without a known drive it takes the fewest crossings, then the shortest distance. A leg
   between two stops in one system never leaves it.
+- A path with an unknown part (REQ-TRADE-010) is taken for none; when no other one is left, the leg
+  is unknown. A leg to a system the open connections do not lead to is **unreachable** and says what
+  is closed; when no known connection leads there at all, it is unknown.
 - An **avoided jump connection** closes its tunnel in both directions and takes both gateways out
   of every route: no terminal of a gateway station is a stop and no gateway is a waypoint. Their
   terminals count as excluded terminals.
@@ -572,15 +595,18 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 #### REQ-TRADE-031 — Gateways are positioned by the distance chain; large ships may find a tunnel closed
 
 - A gateway's position is, in order: the P4K position of the jump-point starmap object linked to
-  the gateway orbit; else the gateway station's position; else UEX `/orbits_distances` with the
-  gateway orbit as an end, marked estimated; else the leg is unknown.
+  the gateway orbit; else the gateway station's position (a space station in that orbit linked to a
+  placed object); else UEX `/orbits_distances` with the gateway orbit as an end, marked estimated;
+  else the leg is unknown.
 - When both are known, a jump point's `largestShipSizeCode` is compared with each ship's `pad_type`
   (XS < S < M < L < XL). A larger ship closes the tunnel, not the gateway stations, for the request;
   in a convoy the largest ship decides. A missing value leaves the tunnel open.
 
 **Acceptance**
 
-- [ ] Each step of the chain is taken in order; an XL ship at an L gate gets the closure marker.
+- [x] Each step of the chain is taken in order; an XL ship at an L gate gets the closure marker.
+
+**Enforced by:** `CrossSystemLegTest`, `StoredTravelCatalogueIntegrationTest`
 
 ### Engine
 
@@ -866,7 +892,7 @@ Each value keeps its provenance (REQ-P4K-085).
 
 **Acceptance**
 
-- [ ] An import stores each value; an absent radius stays unknown, an explicit zero stays zero.
+- [x] An import stores each value; an absent radius stays unknown, an explicit zero stays zero.
 
 #### REQ-TRADE-047 — The trading lists filter and group commodities by their category
 

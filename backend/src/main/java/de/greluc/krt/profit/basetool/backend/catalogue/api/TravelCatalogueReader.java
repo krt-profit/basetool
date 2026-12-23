@@ -27,7 +27,7 @@ public interface TravelCatalogueReader {
   /**
    * Reads the data as the caller's transaction sees it.
    *
-   * @return the starmap objects and the system graph
+   * @return the starmap objects, the terminals, the orbit distances and the system graph
    */
   @NotNull
   TravelCatalogueFacts read();

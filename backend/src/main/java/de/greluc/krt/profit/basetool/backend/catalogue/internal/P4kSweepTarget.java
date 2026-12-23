@@ -129,7 +129,11 @@ enum P4kSweepTarget {
       P4kKind.CONTRACT_SCENARIO, "GameContractScenario", "e.className", "e.className", "1 = 0"),
 
   /** {@code resource_type}: no other source lists a resource type. */
-  RESOURCE_TYPE(P4kKind.RESOURCE_TYPE, "ResourceType", "e.className", "e.className", "1 = 0");
+  RESOURCE_TYPE(P4kKind.RESOURCE_TYPE, "ResourceType", "e.className", "e.className", "1 = 0"),
+
+  /** {@code cargo_loading_rule}: no other source lists a cargo loading record. */
+  CARGO_LOADING_RULE(
+      P4kKind.CARGO_LOADING_RULE, "CargoLoadingRule", "e.className", "e.className", "1 = 0");
 
   /** The kind. */
   @NotNull private final P4kKind kind;
@@ -174,6 +178,7 @@ enum P4kSweepTarget {
       case CONTRACT -> CONTRACT;
       case CONTRACT_SCENARIO -> CONTRACT_SCENARIO;
       case RESOURCE_TYPE -> RESOURCE_TYPE;
+      case CARGO_LOADING_RULE -> CARGO_LOADING_RULE;
     };
   }
 

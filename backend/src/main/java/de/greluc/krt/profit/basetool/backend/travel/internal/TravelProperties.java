@@ -31,10 +31,12 @@ import org.springframework.validation.annotation.Validated;
  * Settings of the travel module, bound from {@code travel.*} and checked at startup.
  *
  * @param geometry how the geometry is kept
+ * @param time the constants of the travel-time model
  */
 @Validated
 @ConfigurationProperties(prefix = "travel")
-public record TravelProperties(@DefaultValue @NotNull @Valid Geometry geometry) {
+public record TravelProperties(
+    @DefaultValue @NotNull @Valid Geometry geometry, @DefaultValue @NotNull @Valid Time time) {
 
   /**
    * How the geometry is kept in memory (REQ-TRADE-043).
@@ -44,4 +46,14 @@ public record TravelProperties(@DefaultValue @NotNull @Valid Geometry geometry) 
    */
   public record Geometry(
       @DefaultValue("PT15M") @NotNull @DurationMin(seconds = 1) Duration maxAge) {}
+
+  /**
+   * What the game states no value for (ADR-0471).
+   *
+   * @param alignment the allowance per quantum jump for alignment and calibration (REQ-TRADE-011)
+   * @param crossing what one jump tunnel costs: approach, tuning, tunnel and exit (REQ-TRADE-013)
+   */
+  public record Time(
+      @DefaultValue("PT10S") @NotNull @DurationMin(seconds = 0) Duration alignment,
+      @DefaultValue("PT5M") @NotNull @DurationMin(seconds = 0) Duration crossing) {}
 }
