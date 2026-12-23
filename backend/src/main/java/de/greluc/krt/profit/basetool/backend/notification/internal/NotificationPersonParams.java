@@ -92,6 +92,7 @@ final class NotificationPersonParams {
           "orgUnit",
           "outputs",
           "paid",
+          "patch",
           "pending",
           "rankCode",
           "reason",
