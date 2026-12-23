@@ -61,6 +61,9 @@ bump stored the same browsers again.
 
 ## Alternatives considered
 
+- **A third backend test JVM in the backend job.** Each may take a 4 GB heap; with the Gradle daemon and
+  the database containers that exceeds the runner's 16 GB, and the one run that tried it lost its
+  runner during the tests.
 - **No build on a push to `main`.** Nothing would write the caches pull requests read.
 - **Splitting the backend's tests into shards now.** Each shard compiles the backend and starts its
   own contexts (REQ-OPS-041). Worth it only once the two-job split is measured.
