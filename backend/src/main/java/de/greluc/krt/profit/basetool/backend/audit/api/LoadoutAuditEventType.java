@@ -1,0 +1,59 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.audit.api;
+
+import org.jetbrains.annotations.NotNull;
+
+/**
+ * The audit event types of the loadouts of hangar ships ({@link AuditDomain#LOADOUT},
+ * REQ-AUDIT-001, REQ-LOADOUT-045); each is stored under its constant name.
+ *
+ * <p>The details never carry a loadout's name, its Erkul link or anything it holds.
+ */
+public enum LoadoutAuditEventType implements AuditEventType {
+  /**
+   * A loadout was created; the subject is the loadout labelled by its ship type, the target user
+   * its owner, the details say whether it was created empty or copied.
+   */
+  LOADOUT_CREATED,
+  /** A loadout was deleted. */
+  LOADOUT_DELETED,
+  /** A loadout's name or Erkul link changed; the details say which of the two. */
+  LOADOUT_LABEL_CHANGED,
+  /**
+   * An account's deletion removed the member's loadouts with their ships; one summary, the details
+   * carry the number.
+   */
+  LOADOUTS_PURGED_ON_USER_DELETION,
+  /** The loadout audit log was exported (REQ-AUDIT-003). */
+  LOADOUT_AUDIT_EXPORTED,
+  /** The loadout audit log was purged (REQ-AUDIT-004). */
+  LOADOUT_AUDIT_PURGED;
+
+  /**
+   * Returns {@link AuditDomain#LOADOUT}, the area every type of this enum belongs to.
+   *
+   * @return {@link AuditDomain#LOADOUT}
+   */
+  @Override
+  public @NotNull AuditDomain domain() {
+    return AuditDomain.LOADOUT;
+  }
+}

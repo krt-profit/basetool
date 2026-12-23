@@ -45,11 +45,18 @@ import org.junit.jupiter.api.Test;
  *
  * <p>The owning module of a section is the owner, in {@code architecture/table-ownership.txt}, of
  * the table its {@code :userId} condition filters; the module of a participant is the one the
- * domain map assigns its class to.
+ * domain map assigns its class to. A section listed in {@link #PARENT_KEYS} filters the listed
+ * parent table instead.
  */
 class PersonalDataExportOwnershipTest {
 
   private static final String OWNERSHIP_RESOURCE = "/architecture/table-ownership.txt";
+
+  /**
+   * Sections of a table without a member column, each with the foreign parent table through which
+   * its rows reach the member (REQ-DATA-020). A ship's loadouts follow the ship's owner.
+   */
+  private static final Map<String, String> PARENT_KEYS = Map.of("loadouts", "ship");
 
   private static final String PLANTED_CLASS =
       "de.greluc.krt.profit.basetool.backend.mission.internal.PlantedExportSections";
@@ -96,6 +103,21 @@ class PersonalDataExportOwnershipTest {
   }
 
   @Test
+  @DisplayName("proof: a listed section is reported once it filters another foreign table")
+  void aListedSectionThatFiltersAnotherForeignTableIsReported() {
+    Section strayed =
+        new Section(
+            9002,
+            "loadouts",
+            Right.ART_15,
+            "A planted section that filters a table it is not listed for.",
+            "SELECT b.note FROM bank_booking_request b WHERE b.requested_by = :userId");
+
+    assertThat(mismatches(ownership(), DomainMap.load(), Map.of(PLANTED_CLASS, List.of(strayed))))
+        .hasSize(1);
+  }
+
+  @Test
   @DisplayName("proof: a section with no :userId key condition is reported")
   void aSectionWithoutAKeyConditionIsReported() {
     Section keyless =
@@ -123,7 +145,7 @@ class PersonalDataExportOwnershipTest {
         for (String key : keys) {
           String table = key.substring(0, key.indexOf('.'));
           String owner = owners.get(table);
-          if (!module.equals(owner)) {
+          if (!module.equals(owner) && !table.equals(PARENT_KEYS.get(section.key()))) {
             out.add(
                 section.key()
                     + " filters "

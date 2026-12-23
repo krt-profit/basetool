@@ -1,0 +1,56 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.loadout.internal;
+
+import static de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection.Right.ART_15_20;
+
+import de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection;
+import java.util.List;
+import org.jetbrains.annotations.NotNull;
+import org.springframework.stereotype.Component;
+
+/**
+ * The loadout module's part of the Art. 15 / Art. 20 data export: the loadouts of the member's
+ * ships (REQ-SEC-058, REQ-LOADOUT-050).
+ */
+@Component
+public class LoadoutExportSections implements PersonalDataExportSection {
+
+  @Override
+  public @NotNull List<Section> sections() {
+    return List.of(
+        new Section(
+                113,
+                "loadouts",
+                ART_15_20,
+                "Entered by the member for a ship of their hangar.",
+                """
+                SELECT t.name AS ship_type, s.name AS ship_name, l.name, l.erkul_url,
+                       l.created_at, l.updated_at
+                FROM ship_loadout l
+                  JOIN ship s ON s.id = l.ship_id
+                  JOIN ship_type t ON t.id = s.ship_type_id
+                WHERE s.owner_id = :userId ORDER BY l.created_at, l.id
+                """)
+            .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER)
+            .scrubbing("ship_name", "name", "erkul_url")
+            .keeping("ship_type", "ship_type.name: a hull from the synced catalogue."));
+  }
+}

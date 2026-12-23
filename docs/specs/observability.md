@@ -2544,6 +2544,8 @@ reports.
 - The `REPUTATION` audit domain ([REQ-REP-004](member-reputation.md#req-rep-004--the-audit-area-ruf))
   is excluded from `AuditDomainSilenceAnomaly`: members record a standing when they choose to, so a
   quiet month is normal (`audit_domain_silence_alerts_quiet_month_test.yml`).
+- The `LOADOUT` audit domain (REQ-LOADOUT-045) is excluded from `AuditDomainSilenceAnomaly` for the
+  same reason: members change loadouts when they choose to.
 - `basetool_reputation_standings` gauge, sampled by the reputation module's `BusinessGaugeSource`
   (`ReputationBusinessGauges`): the faction standings stored across all members
   ([REQ-REP-005](member-reputation.md#req-rep-005--privacy-erasure-and-monitoring)). A count only,
@@ -5474,7 +5476,9 @@ split by length and channel, the refusals, the snapshot and price age, the switc
 
 ### REQ-OBS-030 — Loadouts, their calculator and share codes are measured and alerted
 
-> [!note] Specified, not implemented. The rules are in [`hangar-loadouts.md`](hangar-loadouts.md)
+> [!note] In progress. `basetool_loadouts{state="total"}` is sampled by `LoadoutBusinessGauges` and
+> shown on the operations dashboard; the other metrics, the alerts and the dashboard of their own are
+> specified, not implemented. The rules are in [`hangar-loadouts.md`](hangar-loadouts.md)
 > (REQ-LOADOUT-053, REQ-LOADOUT-054); this entry is the map the monitoring plane reads them from.
 
 Every label is a fixed enumeration (REQ-OBS-006).

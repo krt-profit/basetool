@@ -15,6 +15,7 @@
       "joborder::api",
       "kernel",
       "livesync::api",
+      "loadout::api",
       "materialexchange::api",
       "mission::api",
       "notification::api",

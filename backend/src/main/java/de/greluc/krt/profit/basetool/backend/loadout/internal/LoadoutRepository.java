@@ -1,0 +1,99 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.loadout.internal;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+/** Spring Data repository for the loadouts of hangar ships (REQ-LOADOUT-001). */
+@Repository
+public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
+
+  /**
+   * Lists a ship's loadouts.
+   *
+   * @param shipId the ship
+   * @return its loadouts, oldest first
+   */
+  List<Loadout> findByShipIdOrderByCreatedAtAscIdAsc(UUID shipId);
+
+  /**
+   * Finds the ship a loadout belongs to.
+   *
+   * @param id the loadout
+   * @return the ship's id
+   */
+  @Query("SELECT l.shipId FROM Loadout l WHERE l.id = :id")
+  Optional<UUID> findShipIdById(@Param("id") UUID id);
+
+  /**
+   * Finds a loadout of a ship whose name differs from the given one at most in case, by the
+   * database's own lower case, which the unique index uses as well.
+   *
+   * @param shipId the ship
+   * @param name the name
+   * @return the id of the loadout with that name
+   */
+  @Query("SELECT l.id FROM Loadout l WHERE l.shipId = :shipId AND LOWER(l.name) = LOWER(:name)")
+  Optional<UUID> findIdByShipIdAndName(@Param("shipId") UUID shipId, @Param("name") String name);
+
+  /**
+   * Changes a loadout's name and Erkul link and raises their counter, when the counter is the one
+   * the caller last saw. Clears the persistence context.
+   *
+   * @param id the loadout
+   * @param name the new name
+   * @param erkulUrl the new link, or {@code null} for none
+   * @param expectedVersion the counter the caller last saw
+   * @param now the time of the change
+   * @return {@code 1} when the label was changed, {@code 0} when the counter did not match
+   */
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Query(
+      """
+      UPDATE Loadout l SET l.name = :name, l.erkulUrl = :erkulUrl,
+        l.labelVersion = l.labelVersion + 1, l.updatedAt = :now
+      WHERE l.id = :id AND l.labelVersion = :expectedVersion
+      """)
+  int changeLabelIfVersionMatches(
+      @Param("id") UUID id,
+      @Param("name") String name,
+      @Param("erkulUrl") @Nullable String erkulUrl,
+      @Param("expectedVersion") long expectedVersion,
+      @Param("now") Instant now);
+
+  /**
+   * Counts the loadouts of every ship of a member, loaners included.
+   *
+   * @param ownerId the member's {@code app_user.id}
+   * @return the number of loadouts
+   */
+  @Query(
+      "SELECT COUNT(l) FROM Loadout l JOIN Ship s ON s.id = l.shipId WHERE s.owner.id = :ownerId")
+  long countByOwnerId(@Param("ownerId") UUID ownerId);
+}

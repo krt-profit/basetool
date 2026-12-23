@@ -256,6 +256,9 @@ class PersonalDataExportColumnCoverageTest {
           Map.entry(
               "personal_inventory_item.location_id",
               "A catalogue link whose name snapshot the section exports."),
+          Map.entry(
+              "ship_loadout.place",
+              "Which of the ship's ten places the loadout takes; no statement about the member."),
           Map.entry("purchasing_deal.mission_id", INTERNAL_LINK),
           Map.entry("purchasing_deal.need_id", INTERNAL_LINK),
           Map.entry(

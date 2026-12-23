@@ -1,0 +1,114 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.loadout.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import jakarta.validation.ValidatorFactory;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/** Covers the checks on a loadout's name and Erkul link (REQ-LOADOUT-001, REQ-LOADOUT-012). */
+class LoadoutRequestValidationTest {
+
+  private static ValidatorFactory factory;
+  private static Validator validator;
+
+  @BeforeAll
+  static void open() {
+    factory = Validation.buildDefaultValidatorFactory();
+    validator = factory.getValidator();
+  }
+
+  @AfterAll
+  static void close() {
+    factory.close();
+  }
+
+  @ParameterizedTest
+  @NullAndEmptySource
+  @ValueSource(strings = {"   ", "\t"})
+  void aMissingName_isRefusedByEveryRequest(String name) {
+    assertThat(validator.validate(new LoadoutCreateRequest(name, null))).hasSize(1);
+    assertThat(validator.validate(new LoadoutCopyRequest(name))).hasSize(1);
+    assertThat(validator.validate(new LoadoutLabelRequest(name, null, 0L))).hasSize(1);
+  }
+
+  @Test
+  void aNameOverSixtyCharacters_isRefused_andOneOfSixtyIsNot() {
+    String sixty = "x".repeat(60);
+
+    assertThat(validator.validate(new LoadoutCreateRequest(" " + sixty + " ", null))).isEmpty();
+    assertThat(validator.validate(new LoadoutCreateRequest(sixty + "x", null))).hasSize(1);
+    assertThat(validator.validate(new LoadoutCopyRequest(sixty + "x"))).hasSize(1);
+    assertThat(validator.validate(new LoadoutLabelRequest(sixty + "x", null, 0L))).hasSize(1);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "https://erkul.games",
+        "https://www.erkul.games/loadout/abc",
+        "HTTPS://WWW.Erkul.Games/live/calculator?ship=1#x",
+        "https://erkul.games?loadout=abc"
+      })
+  void anAddressOnErkul_isTaken(String link) {
+    assertThat(validator.validate(new LoadoutCreateRequest("Escort", link))).isEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "http://www.erkul.games/loadout/abc",
+        "javascript:alert(1)//https://erkul.games",
+        "https://erkul.games.example.org/loadout",
+        "https://example.org/erkul.games",
+        "https://sub.erkul.games/loadout",
+        "https://user@erkul.games/loadout",
+        "https://erkul.games@example.org/",
+        "https://erkul.games:443/loadout",
+        "https://erkul.games\\@example.org",
+        "https://erkul.games/a b",
+        "https://erkul.games/a\nb",
+        "erkul.games/loadout"
+      })
+  void anyOtherAddress_isRefused(String link) {
+    assertThat(validator.validate(new LoadoutCreateRequest("Escort", link))).hasSize(1);
+    assertThat(validator.validate(new LoadoutLabelRequest("Escort", link, 0L))).hasSize(1);
+  }
+
+  @Test
+  void aLinkOverFiveHundredCharacters_isRefused() {
+    String link = "https://erkul.games/" + "x".repeat(ErkulLink.MAX_LENGTH);
+
+    assertThat(validator.validate(new LoadoutCreateRequest("Escort", link))).hasSize(1);
+  }
+
+  @Test
+  void aLabelChangeWithoutACounter_isRefused() {
+    assertThat(validator.validate(new LoadoutLabelRequest("Escort", null, null))).hasSize(1);
+  }
+}

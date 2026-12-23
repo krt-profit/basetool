@@ -1,0 +1,84 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.loadout.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutCopyRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutLabelRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutService;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.ShipLoadoutsDto;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+/** Every loadout endpoint acts for the caller from the token (REQ-LOADOUT-001). */
+@ExtendWith(MockitoExtension.class)
+class LoadoutControllerTest {
+
+  private static final UUID CALLER = UUID.fromString("7e5b0000-0000-4000-8000-0000000000c1");
+  private static final UUID SHIP = UUID.fromString("7e5b0000-0000-4000-8000-0000000000c2");
+  private static final UUID LOADOUT = UUID.fromString("7e5b0000-0000-4000-8000-0000000000c3");
+  private static final LoadoutDto STORED =
+      new LoadoutDto(LOADOUT, "Escort", null, 1L, Instant.EPOCH);
+
+  @Mock private LoadoutService service;
+
+  private LoadoutController controller;
+
+  @BeforeEach
+  void setUp() {
+    controller = new LoadoutController(service);
+  }
+
+  @Test
+  void readAndCreate_actOnTheCallersShip() {
+    ShipLoadoutsDto view = new ShipLoadoutsDto(SHIP, true, List.of(STORED));
+    LoadoutCreateRequest request = new LoadoutCreateRequest("Escort", null);
+    when(service.view(CALLER, SHIP)).thenReturn(view);
+    when(service.create(CALLER, SHIP, request)).thenReturn(STORED);
+
+    assertThat(controller.listShipLoadouts(SHIP, CALLER)).isSameAs(view);
+    assertThat(controller.createLoadout(SHIP, request, CALLER)).isSameAs(STORED);
+  }
+
+  @Test
+  void copyLabelAndDelete_actOnTheCallersLoadout() {
+    LoadoutCopyRequest copy = new LoadoutCopyRequest("Escort 2");
+    LoadoutLabelRequest label = new LoadoutLabelRequest("Racing", null, 0L);
+    when(service.copy(CALLER, LOADOUT, copy)).thenReturn(STORED);
+    when(service.changeLabel(CALLER, LOADOUT, label)).thenReturn(STORED);
+
+    assertThat(controller.copyLoadout(LOADOUT, copy, CALLER)).isSameAs(STORED);
+    assertThat(controller.changeLoadoutLabel(LOADOUT, label, CALLER)).isSameAs(STORED);
+    controller.deleteLoadout(LOADOUT, CALLER);
+
+    verify(service).delete(CALLER, LOADOUT);
+  }
+}

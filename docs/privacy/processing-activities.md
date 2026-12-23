@@ -1,6 +1,6 @@
 # Record of processing activities (Art. 30 GDPR)
 
-> **Doc type:** Living document — kept in sync with `main`. Last reviewed: 2026-11-22.
+> **Doc type:** Living document — kept in sync with `main`. Last reviewed: 2026-12-23.
 
 Art. 30 GDPR requires a controller to maintain a record of its processing activities. The small-
 organisation exemption in **Art. 30(5) does not apply**: it is available only where processing is
@@ -53,7 +53,8 @@ requires it and duplicating it into further files spreads personal data for no g
 
 - **Purpose:** plan and settle missions, operations, warehouse stock, job orders, refinery orders,
   the hangar, with the loaners the system keeps from a member's own ships and the applied loaner
-  matrix (REQ-HANGAR-034) and the loaner types a member hid (REQ-HANGAR-044), and the personal
+  matrix (REQ-HANGAR-034), the loaner types a member hid (REQ-HANGAR-044) and the loadouts of the
+  ships, and the personal
   inventory and the members' faction standings; run the material exchange; keep the
   organisation chart; publish announcements.
 - **Data:** everything a member creates or that is attributed to them, including **free-text fields**
@@ -62,6 +63,9 @@ requires it and duplicating it into further files spreads personal data for no g
 - **Legal basis:** Art. 6(1)(b) and Art. 6(1)(f).
 - **Where:** the operational tables — `inventory_item*`, `ship`, `hangar_loaner_hidden`, `mission*`, `operation*`,
   `job_order*`, `refinery_order`, `personal_inventory_item`, `personal_blueprint`,
+  `ship_loadout` (the loadouts a member keeps for a ship: the name the member gave, free text, and an
+  optional link to a build on erkul.games, which the Basetool never calls; read by the member alone and
+  found by the admin name search; exported, erased with the ship or the account, REQ-LOADOUT-050),
   `member_reputation` (the member's standing per game faction and scope as catalogue ids, no free
   text; the members and leaders of the member's org units see it with the member's name, the
   organisation's leadership every member's, REQ-REP-007; exported, erased with the account,
@@ -449,6 +453,7 @@ The single table every other statement about retention must agree with.
 |                  What                   |                                     Window                                     |                                Enforced by                                 |                      Configuration                      |
 |-----------------------------------------|--------------------------------------------------------------------------------|----------------------------------------------------------------------------|---------------------------------------------------------|
 | Account and its owned data              | Life of the account                                                            | Deletion purges, reassigns or unlinks per REQ-DATA-008                     | —                                                       |
+| Loadouts of a hangar ship               | Life of the ship, at most of the account                                       | `ON DELETE CASCADE` from `ship` (REQ-LOADOUT-021)                          | —                                                       |
 | Refused registration                    | **90 days** after the refusal                                                  | `RejectedRegistrationRetentionTask` (REQ-SEC-057)                          | `app.registrations.rejected-retention.max-age`          |
 | Read notifications                      | **90 days** after being read                                                   | `NotificationRetentionTask` (REQ-NOTIF-009)                                | `app.notifications.retention.max-age`                   |
 | Unread notifications                    | **180 days** after being raised                                                | `NotificationRetentionTask` (REQ-NOTIF-009)                                | `app.notifications.retention.unread-max-age`            |

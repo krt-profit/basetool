@@ -35,6 +35,7 @@
       "inventory::api",
       "joborder::api",
       "livesync::api",
+      "loadout::api",
       "materialexchange::api",
       "mission::api",
       "notification::api",

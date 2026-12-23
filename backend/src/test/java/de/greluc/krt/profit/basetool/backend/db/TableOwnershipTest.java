@@ -100,6 +100,7 @@ class TableOwnershipTest {
           "reputation",
           "hangar",
           "blueprint",
+          "loadout",
           "inventory",
           "mission",
           "refinery",

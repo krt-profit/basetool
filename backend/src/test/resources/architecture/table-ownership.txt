@@ -233,6 +233,7 @@ resource_type_cargo_container catalogue
 role identity
 role_permissions identity
 ship hangar
+ship_loadout loadout
 ship_type catalogue
 ship_type_loadout_digest catalogue
 ship_type_loadout_port catalogue

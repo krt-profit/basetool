@@ -5552,6 +5552,55 @@
         }
       ],
       "description": "Members who show their faction standings to every org unit (REQ-REP-008). Follows what members choose on their profile; not an alert."
+    },
+    {
+      "id": 117,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 392
+      },
+      "type": "timeseries",
+      "title": "Loadouts of hangar ships",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "max by (state) (basetool_loadouts)",
+          "refId": "A",
+          "legendFormat": "{{state}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "description": "Loadouts members keep for their hangar ships, by state (REQ-LOADOUT-053). Follows what members choose to store; not an alert."
     }
   ]
 }

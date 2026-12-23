@@ -1310,9 +1310,12 @@ show it. ² Also the `Catalogue Curator`, as today (REQ-SEC-095).
 
 ### 3.17 Loadouts of hangar ships (REQ-LOADOUT-\*, REQ-LCALC-\*)
 
-> **Specified, not implemented** ([`hangar-loadouts.md`](docs/specs/hangar-loadouts.md),
-> [`loadout-calculator.md`](docs/specs/loadout-calculator.md)). The rows below are the target the
-> implementing slices pin in the authorization golden (`authorization-matrix.txt`, REQ-SEC-074).
+> **In progress** ([`hangar-loadouts.md`](docs/specs/hangar-loadouts.md),
+> [`loadout-calculator.md`](docs/specs/loadout-calculator.md)). Built: the owner creates, reads, copies,
+> renames, links and deletes the loadouts of an own ship (`/api/v1/loadouts/**`, `isAuthenticated()`,
+> the caller from the token); another member's ship or loadout answers `404`. The other rows are the
+> target the implementing slices pin in the authorization golden (`authorization-matrix.txt`,
+> REQ-SEC-074).
 
 There is no role of its own. „Mission circle" is a manager or registered participant of a mission the ship
 is assigned to, until the mission ends; „Officer reach" is REQ-SEC-015 in the ship's owning unit.

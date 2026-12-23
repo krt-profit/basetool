@@ -526,9 +526,9 @@ removed with the `/v1` routes on 2026-09-28.)*
 
 ## 8.8 Audit
 
-Seventeen audited areas (Bank, Lager, Aufträge, Raffinerie, Mein Inventar, Missionen, Operationen,
+Eighteen audited areas (Bank, Lager, Aufträge, Raffinerie, Mein Inventar, Missionen, Operationen,
 Rollen, Materialbörse, Hangar, Blueprints, Verbundene Anwendungen, Bedarf & Spenden, Ankauf,
-Katalog, Patchwechsel, Ruf) log **every** state-mutating activity to an append-only trail. Adding a
+Katalog, Patchwechsel, Ruf, Loadouts) log **every** state-mutating activity to an append-only trail. Adding a
 mutation to an audited area without its audit event is an incomplete change — including the event
 type, the recording call, the viewer's per-area filter, the DE/EN labels and the coverage list. No
 user free text and no personal data in the details payload.
@@ -540,8 +540,8 @@ transaction as `MANDATORY` (`REQ-AUDIT-007`).
 
 The specified route tool adds the area Handelsrouten (`TRADE_ROUTE`) and five documented exceptions
 — route jobs, reading, personal settings, single rating reports and personal flights
-([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-170…175). The specified loadouts add the area
-Loadouts (`LOADOUT`) with three exceptions: writes of private notes, making a report, and reading
+([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-170…175). The area Loadouts (`LOADOUT`) has
+three exceptions: writes of private notes, making a report, and reading
 ([`hangar-loadouts.md`](../specs/hangar-loadouts.md), REQ-LOADOUT-045, REQ-LOADOUT-046).
 
 Authority: [`audit.md`](../specs/audit.md) (`REQ-AUDIT-001`, `REQ-AUDIT-007`).
@@ -746,7 +746,7 @@ third-party view is published from `docs/exchange/`.
 
 The backend is cut into domain modules inside its one Gradle module (plan
 [`DOMAIN_MODULARISATION_PLAN.md`](../archive/DOMAIN_MODULARISATION_PLAN.md)); every domain class lies
-in a module package, and the domain map declares 30 modules
+in a module package, and the domain map declares 31 modules
 ([`module-boundaries.md`](../specs/module-boundaries.md)). Five rules hold for every module:
 
 - **One package per domain, with a rank.** A module depends only on lower ranks or on what its

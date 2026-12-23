@@ -17,6 +17,7 @@ GAUGE|basetool.job.order.invalid.responsibility|{}|null
 GAUGE|basetool.job.order.open.count|{status=IN_PROGRESS}|null
 GAUGE|basetool.job.order.open.count|{status=OPEN}|null
 GAUGE|basetool.job.order.open.oldest.age|{}|seconds
+GAUGE|basetool.loadouts|{state=total}|null
 GAUGE|basetool.loaner.matrix.flags|{kind=mapping_resting}|null
 GAUGE|basetool.loaner.matrix.flags|{kind=override_covered}|null
 GAUGE|basetool.loaner.matrix.flags|{kind=override_no_longer_applies}|null

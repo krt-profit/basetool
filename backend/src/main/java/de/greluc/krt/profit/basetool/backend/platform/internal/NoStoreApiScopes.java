@@ -65,6 +65,7 @@ public final class NoStoreApiScopes {
           "/api/v1/hangar/**",
           "/api/v1/inventory/**",
           "/api/v1/leadership/**",
+          "/api/v1/loadouts/**",
           "/api/v1/material-exchange/**",
           "/api/v1/me/**",
           "/api/v1/mission-templates/**",

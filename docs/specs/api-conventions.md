@@ -297,12 +297,14 @@ hierarchy (a sealed kernel of kinds plus one `ProblemCode` enum per module) land
   `CATALOGUE_LOANER_TEXT_MAPPING_REFUSED`, REQ-HANGAR-027; `CATALOGUE_LOANER_PAIR_OVERRIDE_REFUSED`,
   REQ-HANGAR-038),
   `hangar.api.HangarProblemCode` (`HANGAR_LOANER_WRITE_REFUSED`, REQ-HANGAR-035;
-  `HANGAR_LOANERS_BUSY`, `409`, REQ-HANGAR-036) and
+  `HANGAR_LOANERS_BUSY`, `409`, REQ-HANGAR-036),
+  `loadout.api.LoadoutProblemCode` (`LOADOUT_LIMIT_REACHED`, `LOADOUT_NAME_TAKEN`, REQ-LOADOUT-001;
+  `LOADOUT_SHIP_TYPE_CARRIES_NONE`, REQ-LOADOUT-014) and
   `patchchange.api.PatchChangeProblemCode` (`HOME_LOCATION_REQUIRED`, REQ-PATCH-020;
   `RELOCATION_PENDING`, REQ-PATCH-023; `HOME_LOCATION_NOT_ASKED`, `HOME_LOCATION_ALREADY_CHOSEN`,
   `HOME_LOCATION_NOT_OFFERED`, REQ-PATCH-052; `HOME_LOCATION_PHASE_CHANGED`, REQ-PATCH-062). Names
-  and wire values did not change when they left `CoreProblemCode`; the registry holds 103 codes
-  across the fifteen enums. Two are
+  and wire values did not change when they left `CoreProblemCode`; the registry holds 106 codes
+  across the sixteen enums. Two are
   **reserved**, registered but not emitted: `BANK_HOLDER_OVERDRAFT` (ADR-0039) and
   `BANK_CARTEL_APPROVAL_REQUIRED` (ADR-0109). `APP_UPDATE_REQUIRED` left the registry with the app
   floor (REQ-API-020, superseded). Every producer references the enum; no code is a literal any
@@ -504,14 +506,14 @@ own.
 - **One tag per domain.** `OpenApiDomainConfig.domainTagCustomizer` (an `OperationCustomizer`)
   replaces every operation's tags with exactly one, its controller's domain, and mirrors it as
   `x-domain`; the document's `tags` list holds those domains and nothing else, and springdoc's
-  class-name tags are off (`springdoc.auto-tag-classes: false`). The domains are 24 (`admin-system`,
+  class-name tags are off (`springdoc.auto-tag-classes: false`). The domains are 25 (`admin-system`,
   `audit`, `bank`, `blueprint`, `catalogue`, `dashboard`, `exchange`, `hangar`, `identity`,
-  `inventory`, `joborder`, `leadership`, `materialexchange`, `mission`, `navigation`,
+  `inventory`, `joborder`, `leadership`, `loadout`, `materialexchange`, `mission`, `navigation`,
   `notification`, `operation`, `orgunit`, `patchchange`, `personalinventory`, `purchasing`,
   `refinery`, `reputation`, `supply`). The controller-to-domain table is explicit in main
   code, `platform/internal/ApiDomains`: the backend domain map of plan guard G-09
   (`backend/src/test/resources/architecture/domain-map.txt`, REQ-MOD-001) lives in test scope, where
-  the running application cannot read it, and these 22 domains are not the map's 28 modules.
+  the running application cannot read it, and these 25 domains are not the map's 31 modules.
   `ApiDomainsMatchTheDomainMapTest` therefore holds the table to the map: a controller's tag is its
   module, or the API domain a reviewed entry names — two module renames (the `privacy` module's
   endpoints are tagged `identity`, the `admin` module's `admin-system`) and eight controllers the

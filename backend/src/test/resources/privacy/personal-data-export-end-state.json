@@ -322,6 +322,21 @@
     } ],
     "truncated" : false
   }, {
+    "key" : "loadouts",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "ship_type" : "Zzz Export Hull",
+      "ship_name" : "Schiff von ZzzExportSubjectZzz und #OTHER_MEMBER#",
+      "name" : "Loadout von #OTHER_MEMBER#",
+      "erkul_url" : "https://www.erkul.games/loadout/#OTHER_MEMBER#",
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
     "key" : "homeLocationChoices",
     "right" : "ART_15",
     "activity" : "OPERATIONS",

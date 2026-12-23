@@ -1,0 +1,38 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.loadout.internal;
+
+/**
+ * Backend {@code basetool_*} metric names of the loadout module (REQ-OBS-030, REQ-LOADOUT-053). The
+ * names are part of the dashboards under {@code monitoring/}.
+ */
+public final class LoadoutMetricNames {
+
+  /** Gauge {@code basetool_loadouts{state}} — the stored loadouts in one state. */
+  public static final String LOADOUTS = "basetool.loadouts";
+
+  /** Tag key of {@link #LOADOUTS}: a bounded enumeration of states. */
+  public static final String TAG_STATE = "state";
+
+  /** The state label that counts every stored loadout. */
+  public static final String STATE_TOTAL = "total";
+
+  private LoadoutMetricNames() {}
+}

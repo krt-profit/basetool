@@ -160,6 +160,7 @@ class DataExportEndStateTest {
     seedAudit();
     seedImportNamesAndPayouts();
     seedReputation();
+    seedLoadout();
     entityManager.flush();
     entityManager.clear();
 
@@ -405,6 +406,17 @@ class DataExportEndStateTest {
           "INSERT INTO member_reputation_sharing (user_id, share_globally) VALUES (?, TRUE)",
           owner.getId());
     }
+  }
+
+  /** Seeds one loadout of the subject's ship whose texts name another person. */
+  private void seedLoadout() {
+    entityManager.flush();
+    jdbc.update(
+        "INSERT INTO ship_loadout (id, ship_id, place, name, erkul_url) VALUES (?, ?, 1, ?, ?)",
+        UUID.randomUUID(),
+        ship.getId(),
+        "Loadout von " + OTHER,
+        "https://www.erkul.games/loadout/" + OTHER);
   }
 
   private void seedHoldings() {

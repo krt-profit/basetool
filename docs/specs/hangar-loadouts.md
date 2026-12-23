@@ -4,9 +4,10 @@
 > [ADR-0492](../adr/0492-erkul-is-linked-and-never-read.md),
 > [ADR-0494](../adr/0494-shared-loadouts-are-live-and-one-module-owns-every-share-code.md),
 > [ADR-0458](../adr/0458-a-loadout-fit-rule-judges-conservatively-and-trusts-the-factory-occupant.md)
-> **Status:** Specified, not implemented. The decisions come from the wayfinder map
-> [#4316](https://github.com/krt-profit/basetool/issues/4316); building them belongs to the roadmap
-> item [#2820](https://github.com/krt-profit/basetool/issues/2820).
+> **Status:** In progress: a ticked box is built and tested, an open one is specified only. The
+> decisions come from the wayfinder map [#4316](https://github.com/krt-profit/basetool/issues/4316);
+> building them belongs to the roadmap item
+> [#2820](https://github.com/krt-profit/basetool/issues/2820).
 
 # Loadouts of hangar ships
 
@@ -37,9 +38,16 @@ required, has 1 to 60 characters and is unique per ship, ignoring case.
 
 **Acceptance**
 
-- [ ] The eleventh loadout of a ship is refused.
-- [ ] A missing name, one over 60 characters and one that differs from another of the ship only in
+- [x] The eleventh loadout of a ship is refused.
+- [x] A missing name, one over 60 characters and one that differs from another of the ship only in
   case are refused.
+
+Both rules are constraints of the table `ship_loadout` (V600): a loadout holds one of the ship's
+places 1 to 10, unique per ship, and a unique index covers the lower-cased name. A write locks the
+ship first, so racing creations wait and the loser gets `LOADOUT_LIMIT_REACHED` or
+`LOADOUT_NAME_TAKEN` (`409`).
+
+**Tests:** `LoadoutServiceTest`, `LoadoutConcurrencyTest`, `LoadoutRequestValidationTest`
 
 #### REQ-LOADOUT-002 — None or one loadout is active, and only the member says so
 
@@ -202,8 +210,10 @@ shows as an external link with `rel="noopener noreferrer"`.
 
 **Acceptance**
 
-- [ ] Another host, another scheme, an address with user info and one with a port are refused.
-- [ ] No code path requests the link.
+- [x] Another host, another scheme, an address with user info and one with a port are refused.
+- [x] No code path requests the link: the backend checks it as text (`@ErkulLink`) and stores it.
+
+**Tests:** `LoadoutRequestValidationTest`
 
 #### REQ-LOADOUT-013 — The server stamps the Build
 
@@ -225,8 +235,10 @@ nothing else, and it counts nowhere.
 
 **Acceptance**
 
-- [ ] A loadout for a concept ship and for a type without a tree is refused.
+- [x] A loadout for a concept ship and for a type without a tree is refused.
 - [ ] A dormant loadout refuses every write but its deletion, and no calculation uses it.
+
+**Tests:** `LoadoutServiceTest`
 
 #### REQ-LOADOUT-015 — Independent parts lock independently
 
@@ -245,7 +257,9 @@ swap changes the slots below it. A stale counter answers `409`.
 - [ ] Renaming a loadout while another tab saves its slots, notes or active mark conflicts with
   none of them.
 - [ ] Two edits of slots on one version: the second is refused.
-- [ ] Editing the ship's location while a loadout is saved conflicts with nothing.
+- [x] Editing the ship's location while a loadout is saved conflicts with nothing.
+
+**Tests:** `LoadoutServiceTest`
 
 ### When something around it changes
 
@@ -391,7 +405,9 @@ It depends on `hangar`, `blueprint`, `catalogue` and lower-ranked modules. `miss
 
 **Acceptance**
 
-- [ ] The domain map declares the module, and the module rules hold without a frozen violation.
+- [x] The domain map declares the module, and the module rules hold without a frozen violation.
+
+**Tests:** `DomainMapTest`, `ModuleBaselineTest`, `ModularityTest`
 
 #### REQ-LOADOUT-026 — The hangar reports ship changes through observer SPIs
 
@@ -403,7 +419,9 @@ ships in a second request to the module, one request per page.
 **Acceptance**
 
 - [ ] A ship write whose loadout effect fails is rolled back as a whole.
-- [ ] No class of `hangar` names a type of `loadout`.
+- [x] No class of `hangar` names a type of `loadout`.
+
+**Tests:** `ModuleBaselineTest`, `ModularityTest`
 
 #### REQ-LOADOUT-044 — One batched read gives drive and cargo of up to ten ships
 

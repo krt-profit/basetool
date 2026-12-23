@@ -29,6 +29,7 @@
       "inventory::api",
       "kernel",
       "livesync::api",
+      "loadout::api",
       "notification::api",
       "orgunit::api",
       "platform::api",

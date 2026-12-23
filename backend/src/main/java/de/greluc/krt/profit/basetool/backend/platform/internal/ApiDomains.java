@@ -140,6 +140,7 @@ public final class ApiDomains {
           Map.entry("JobTypeController", "catalogue"),
           Map.entry("KommandoGroupController", "orgunit"),
           Map.entry("LeitungController", "leadership"),
+          Map.entry("LoadoutController", "loadout"),
           Map.entry("LocationController", "catalogue"),
           Map.entry("ManufacturerController", "catalogue"),
           Map.entry("ManufacturerWikiIdentityController", "catalogue"),

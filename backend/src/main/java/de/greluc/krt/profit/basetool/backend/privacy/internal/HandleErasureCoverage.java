@@ -188,6 +188,8 @@ public final class HandleErasureCoverage {
           removed("personal_inventory_item.note", "See personal_inventory_item.name."),
           removed("personal_blueprint.note", "See personal_inventory_item.name."),
           removed("ship.name", "The member's hangar is purged with the account."),
+          removed("ship_loadout.name", "A loadout goes with its ship, purged with the account."),
+          removed("ship_loadout.erkul_url", "See ship_loadout.name."),
           removed(
               "exchange_installation.label",
               "The member's exchange installations cascade away with the account."),

@@ -595,7 +595,16 @@ public class AdminAuditLogPageController {
                   "REPUTATION_SHARING_CHANGED",
                   "REPUTATION_STANDINGS_RESET_BY_PATCH",
                   "REPUTATION_AUDIT_EXPORTED",
-                  "REPUTATION_AUDIT_PURGED")));
+                  "REPUTATION_AUDIT_PURGED")),
+          Map.entry(
+              "LOADOUT",
+              List.of(
+                  "LOADOUT_CREATED",
+                  "LOADOUT_DELETED",
+                  "LOADOUT_LABEL_CHANGED",
+                  "LOADOUTS_PURGED_ON_USER_DELETION",
+                  "LOADOUT_AUDIT_EXPORTED",
+                  "LOADOUT_AUDIT_PURGED")));
 
   /** Reads the audit trails and the exchange registry. */
   private final AuditBackendClient auditClient;

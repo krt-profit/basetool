@@ -53,6 +53,7 @@ class UserErasureOrderTest {
       List.of(
           "DELETE:MaterialExchangeOfferErasure",
           "DELETE:InventoryUserErasure",
+          "DELETE:LoadoutUserErasure",
           "DELETE:HangarUserErasure",
           "DELETE:PersonalInventoryErasureService",
           "DELETE:PersonalBlueprintUserErasure",
