@@ -91,14 +91,17 @@ The guiding rules:
   counts, also `exchange.loadouts.read` (REQ-LXCH-010). The backend checks the second scope where the body decides it, with the
   same `403 SCOPE_MISSING`.
 - No client is granted a trade-route scope before its approval amendment in
-  `docs/legal/approved-clients.md` (REQ-TXCH-019).
+  `docs/legal/approved-clients.md` (REQ-TXCH-019). The one exception is `sandbox-client` of the
+  sandbox realm: it is nobody's approved client, runs only on a developer's own machine and holds
+  every capability of the registry from the start (REQ-XCH-029).
 
 **Acceptance**
 
 - [x] The six scopes exist in the registry, the realm, the consent screen (DE/EN), the admin client
-  page and the application form; no client is granted them. *`ExchangeCapabilitySurfacesTest`,
-  `AdminExchangeRegistryControllerTest`, `provision-keycloak-realm.test.sh`,
-  `build-sandbox-realm.py --check`; `SandboxSeedCapabilitiesTest` holds the sandbox seed to it.*
+  page and the application form; no client but the sandbox's `sandbox-client` is granted them.
+  *`ExchangeCapabilitySurfacesTest`, `AdminExchangeRegistryControllerTest`,
+  `provision-keycloak-realm.test.sh`, `build-sandbox-realm.py --check`;
+  `SandboxSeedCapabilitiesTest` holds the sandbox seed to the whole registry.*
 - [x] A grant of a write scope without its read scope is refused.
   *`AdminExchangeRegistryControllerTest`.*
 - [ ] Opening a saved route without `.read`, a flight base without `.fly` and a hangar ship without

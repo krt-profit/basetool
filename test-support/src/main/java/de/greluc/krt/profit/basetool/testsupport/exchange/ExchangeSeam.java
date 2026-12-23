@@ -707,7 +707,7 @@ public final class ExchangeSeam {
   public static final @Unmodifiable Set<String> ADDITIVE_SCOPES =
       Set.of("exchange.orgstock.details", "exchange.demand.details");
 
-  /** The capability scopes no route demands and no client is granted (REQ-TXCH-002). */
+  /** The capability scopes no route demands (REQ-TXCH-002). */
   public static final @Unmodifiable Set<String> UNROUTED_SCOPES =
       Set.of(
           "exchange.traderoutes.plan",
