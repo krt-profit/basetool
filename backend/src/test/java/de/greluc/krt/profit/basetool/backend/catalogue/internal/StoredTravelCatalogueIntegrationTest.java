@@ -227,7 +227,7 @@ class StoredTravelCatalogueIntegrationTest {
   }
 
   @Test
-  @DisplayName("a terminal names its own object, then those of its places, and never the star")
+  @DisplayName("a terminal names its place, then what the place lies at, and never the star")
   void aTerminalNamesItsObjectsNearestFirst() {
     StarmapObject star = stored(object -> object.setType("Star"));
     StarmapObject planet = stored(object -> object.setType("Planet"));
@@ -244,7 +244,8 @@ class StoredTravelCatalogueIntegrationTest {
         .isEqualTo(
             new TravelTerminalFacts(
                 terminal.getId(),
-                List.of(desk.getId(), station.getId(), planet.getId()),
+                List.of(desk.getId(), station.getId()),
+                List.of(planet.getId()),
                 system.getId(),
                 orbit.getId()));
     assertThat(read(station).orbitId()).isEqualTo(orbit.getId());
@@ -257,7 +258,8 @@ class StoredTravelCatalogueIntegrationTest {
     Orbit orbit = orbit("Travel-Orbit");
     Terminal terminal = terminal("Travel-Nowhere", orbit);
 
-    assertThat(read(terminal).objectIds()).isEmpty();
+    assertThat(read(terminal).placeObjectIds()).isEmpty();
+    assertThat(read(terminal).surroundingObjectIds()).isEmpty();
     assertThat(read(terminal).orbitId()).isEqualTo(orbit.getId());
   }
 

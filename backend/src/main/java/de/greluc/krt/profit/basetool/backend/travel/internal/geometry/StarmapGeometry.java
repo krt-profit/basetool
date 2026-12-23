@@ -270,7 +270,10 @@ public final class StarmapGeometry implements TravelGeometry {
 
   @Nullable
   private static Double straightMetres(@NotNull LegEnd from, @NotNull LegEnd to) {
-    return from.position() == null || to.position() == null || areInDifferentSystems(from, to)
+    return from.position() == null
+            || to.position() == null
+            || from.sharesStandInWith(to)
+            || areInDifferentSystems(from, to)
         ? null
         : from.position().distanceTo(to.position());
   }

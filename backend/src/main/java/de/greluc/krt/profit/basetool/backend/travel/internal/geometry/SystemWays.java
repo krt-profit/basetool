@@ -56,7 +56,10 @@ final class SystemWays {
     if (from.point().equals(to.point())) {
       return WaySearch.Found.of(LegPath.at(from.point()));
     }
-    if (from.position() == null || to.position() == null || from.starSystemId() == null) {
+    if (from.position() == null
+        || to.position() == null
+        || from.starSystemId() == null
+        || from.sharesStandInWith(to)) {
       Double metres = orbitDistances.metresBetween(from.orbitId(), to.orbitId());
       return metres == null
           ? new WaySearch.Blocked(TravelGap.NO_DISTANCE)
@@ -72,6 +75,10 @@ final class SystemWays {
               new PathSection.Arc(from.ground().arcMetres(from.position(), to.position())),
               Set.of(TravelEstimate.SURFACE_ARC)));
     }
+    Set<TravelEstimate> estimates =
+        from.positionedBy() == null && to.positionedBy() == null
+            ? Set.of()
+            : Set.of(TravelEstimate.SURROUNDING_POSITION);
     List<List<Waypoint>> ways =
         JumpRoute.between(
             spaceOf(from.starSystemId()),
@@ -86,7 +93,8 @@ final class SystemWays {
         : new WaySearch.Found(
             ways.stream()
                 .map(over ->
-                    LegPath.over(from.point(), from.position(), over, to.point(), to.position()))
+                    LegPath.over(
+                        from.point(), from.position(), over, to.point(), to.position(), estimates))
                 .toList());
   }
 

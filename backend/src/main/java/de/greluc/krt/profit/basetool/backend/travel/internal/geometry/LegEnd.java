@@ -33,10 +33,50 @@ import org.jetbrains.annotations.Nullable;
  * @param orbitId the UEX orbit, or {@code null} when unknown
  * @param position the position in the star system's frame, or {@code null} when unknown
  * @param ground the body whose surface the end stands on, or {@code null} when it stands on none
+ * @param positionedBy the object around the end whose position stands in for its unknown one, or
+ *     {@code null} when the position is its own or unknown
  */
 record LegEnd(
     @NotNull PathPoint point,
     @Nullable UUID starSystemId,
     @Nullable UUID orbitId,
     @Nullable StarmapPosition position,
-    @Nullable Body ground) {}
+    @Nullable Body ground,
+    @Nullable UUID positionedBy) {
+
+  /**
+   * Builds an end whose place nothing gives a position for.
+   *
+   * @param point what stands for the end in the leg's path
+   * @param starSystemId the UEX star system, or {@code null} when unknown
+   * @param orbitId the UEX orbit, or {@code null} when unknown
+   * @return the end
+   */
+  @NotNull
+  static LegEnd unplaced(
+      @NotNull PathPoint point, @Nullable UUID starSystemId, @Nullable UUID orbitId) {
+    return new LegEnd(point, starSystemId, orbitId, null, null, null);
+  }
+
+  /**
+   * Whether another end has the same position only because the same object gives both.
+   *
+   * @param other the other end
+   * @return {@code true} when the positions say nothing about the way between the ends
+   */
+  boolean sharesStandInWith(@NotNull LegEnd other) {
+    if (positionedBy == null && other.positionedBy == null) {
+      return false;
+    }
+    UUID anchor = anchor();
+    return anchor != null && anchor.equals(other.anchor());
+  }
+
+  @Nullable
+  private UUID anchor() {
+    if (positionedBy != null) {
+      return positionedBy;
+    }
+    return point instanceof PathPoint.MapObject(UUID objectId) ? objectId : null;
+  }
+}

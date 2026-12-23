@@ -24,13 +24,13 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraph;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelTerminalFacts;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -38,6 +38,14 @@ import org.jetbrains.annotations.Unmodifiable;
 
 /** Tells where the UEX places lie for the travel model (REQ-TRADE-010). */
 final class TravelPlaces {
+
+  /** The parents a terminal stands in. */
+  private static final Set<StarmapPlaceKind> PLACES =
+      Set.of(StarmapPlaceKind.CITY, StarmapPlaceKind.SPACE_STATION, StarmapPlaceKind.OUTPOST);
+
+  /** The parents a terminal's place lies at. */
+  private static final Set<StarmapPlaceKind> SURROUNDINGS =
+      Set.of(StarmapPlaceKind.MOON, StarmapPlaceKind.PLANET, StarmapPlaceKind.ORBIT);
 
   private final LinkedPlaces places;
 
@@ -108,15 +116,15 @@ final class TravelPlaces {
   @NotNull
   @Unmodifiable
   List<TravelTerminalFacts> terminals() {
-    Map<StarmapPlaceKind, Map<String, UUID>> belowTheStar = new EnumMap<>(StarmapPlaceKind.class);
-    belowTheStar.putAll(places.links());
-    belowTheStar.remove(StarmapPlaceKind.STAR_SYSTEM);
+    Map<StarmapPlaceKind, Map<String, UUID>> placeLinks = linksOf(PLACES);
+    Map<StarmapPlaceKind, Map<String, UUID>> surroundingLinks = linksOf(SURROUNDINGS);
     return places.of(StarmapPlaceKind.TERMINAL).stream()
         .sorted(Comparator.comparing(StarmapPlaceRow::id))
         .map(row ->
             new TravelTerminalFacts(
                 row.id(),
-                objectsOf(row, belowTheStar),
+                placeObjectsOf(row, placeLinks),
+                row.linkedParents(surroundingLinks),
                 starSystems.idOf(row.starSystem()),
                 orbitId(row)))
         .toList();
@@ -157,16 +165,19 @@ final class TravelPlaces {
   }
 
   @NotNull
-  private static List<UUID> objectsOf(
+  private Map<StarmapPlaceKind, Map<String, UUID>> linksOf(@NotNull Set<StarmapPlaceKind> kinds) {
+    return places.links().entrySet().stream()
+        .filter(entry -> kinds.contains(entry.getKey()))
+        .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+  }
+
+  @NotNull
+  private static List<UUID> placeObjectsOf(
       @NotNull StarmapPlaceRow terminal, @NotNull Map<StarmapPlaceKind, Map<String, UUID>> links) {
-    List<UUID> objects = new ArrayList<>();
-    if (terminal.starmapObjectId() != null) {
-      objects.add(terminal.starmapObjectId());
-    }
-    terminal.linkedParents(links).stream()
-        .filter(object -> !objects.contains(object))
-        .forEach(objects::add);
-    return objects;
+    return Stream.concat(
+            Stream.ofNullable(terminal.starmapObjectId()), terminal.linkedParents(links).stream())
+        .distinct()
+        .toList();
   }
 
   @Nullable

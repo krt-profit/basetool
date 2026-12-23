@@ -269,14 +269,29 @@ public final class TravelFactsBuilder {
    *
    * @param name the terminal's name
    * @param orbit the name of its orbit, or {@code null}
-   * @param objects the names of the objects that can give its position, the nearest first
+   * @param objects the names of the objects that are its place, the nearest first
    * @return this builder
    */
   public TravelFactsBuilder terminal(String name, @Nullable String orbit, String... objects) {
+    return terminal(name, orbit, List.of(objects), List.of());
+  }
+
+  /**
+   * Adds a terminal whose place lies at something.
+   *
+   * @param name the terminal's name
+   * @param orbit the name of its orbit, or {@code null}
+   * @param objects the names of the objects that are its place, the nearest first
+   * @param surroundings the names of the objects its place lies at, the nearest first
+   * @return this builder
+   */
+  public TravelFactsBuilder terminal(
+      String name, @Nullable String orbit, List<String> objects, List<String> surroundings) {
     terminals.add(
         new TravelTerminalFacts(
             id(name),
-            Arrays.stream(objects).map(TravelFactsBuilder::id).toList(),
+            objects.stream().map(TravelFactsBuilder::id).toList(),
+            surroundings.stream().map(TravelFactsBuilder::id).toList(),
             system,
             orbit == null ? null : id(orbit)));
     return this;

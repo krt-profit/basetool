@@ -109,6 +109,7 @@ record LegPath(
    * @param over the waypoints in flying order
    * @param to the point it leads to
    * @param destination the destination's position
+   * @param estimates why the way is an estimate
    * @return the way
    */
   @NotNull
@@ -117,7 +118,8 @@ record LegPath(
       @NotNull StarmapPosition start,
       @NotNull List<Waypoint> over,
       @NotNull PathPoint to,
-      @NotNull StarmapPosition destination) {
+      @NotNull StarmapPosition destination,
+      @NotNull Set<TravelEstimate> estimates) {
     List<PathPoint> points = new ArrayList<>();
     List<PathSection> sections = new ArrayList<>();
     points.add(from);
@@ -129,6 +131,6 @@ record LegPath(
     }
     points.add(to);
     sections.add(new PathSection.Jump(here.distanceTo(destination)));
-    return new LegPath(points, sections, Set.of());
+    return new LegPath(points, sections, estimates);
   }
 }

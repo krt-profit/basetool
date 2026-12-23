@@ -158,6 +158,9 @@ shown as an estimate ("≈") with its breakdown.
 - A leg's distance is the straight line between **P4K starmap positions** (`starmap_object`, metres
   in the system frame). A place's position is that of its nearest linked ancestor: terminal → space
   station / city / outpost → moon / planet (REQ-P4K-035).
+- **A position taken from the moon, planet or orbit around a place** is not the place's own: the leg
+  is marked estimated with a reason of its own. Two ends are the same place only when they share
+  the same real place; two places known only by the same body take the fallback below.
 - **Two places on the surface of the same body** are joined by the **arc over its surface**; that arc
   is the leg's distance, for its length and its time. The time is marked estimated, since jumps
   around a body are not modelled. A surface place is an object of the types outpost, landing zone or
@@ -175,7 +178,8 @@ shown as an estimate ("≈") with its breakdown.
   distance between known orbits, keep every stored distance and fail the run; a pair answered with
   an empty list keeps its own. A row with an unknown orbit or without a distance is skipped and
   counted.
-- With neither source the leg, and the route's duration, are **unknown**. The review case for an
+- With neither source the leg, and the route's duration, are **unknown**; that holds as well for two
+  places known only by the same body in an unknown orbit. The review case for an
   unlinked place (REQ-P4K-035) closes the gap.
 
 **Acceptance**
@@ -183,6 +187,7 @@ shown as an estimate ("≈") with its breakdown.
 - [x] A leg uses the position chain, else the orbit distance marked estimated, else stays unknown.
 - [x] Two outposts on opposite sides of a moon are half its circumference apart, not its diameter,
   and the time is marked estimated.
+- [x] Two unplaced outposts of one moon are never 0 m and 0 s apart without a mark.
 
 **Enforced by:** `LegWithinSystemTest`, `StoredTravelCatalogueIntegrationTest`; the job by
 `UexOrbitDistanceSyncServiceTest`, `UexTravelDataSchedulerTest`
@@ -279,7 +284,7 @@ a row cost their loading only, no second overhead.
 #### REQ-TRADE-016 — A gap is estimated and marked; a missing distance stays unknown
 
 - One marker, **estimated**, on the route and on the affected leg or stop, with its reason: UEX
-  orbit distance, substitute drive, default loading values, missing box-size list, a factory part
+  orbit distance, the position of the body around a place, the arc over a surface, substitute drive, default loading values, missing box-size list, a factory part
   standing in for a stale loadout entry (names the slot), no drive in the loadout, a cargo grid
   without a readable capacity.
 - A drive missing one of the model fields, or failing the plausibility check (`engageSpeed ≥
