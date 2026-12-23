@@ -27,6 +27,7 @@ import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpTunnelSize;
@@ -44,6 +45,7 @@ import de.greluc.krt.profit.basetool.backend.travel.api.AvoidedConnection;
 import de.greluc.krt.profit.basetool.backend.travel.api.ClosureReason;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
+import de.greluc.krt.profit.basetool.backend.travel.api.PathPoint;
 import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
@@ -58,6 +60,7 @@ import de.greluc.krt.profit.basetool.backend.travel.internal.time.TravelTimes;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -74,7 +77,7 @@ class MeasurementServiceTest {
   private static final double MM = 1_000_000;
 
   /** The objects of the geometry the map does not show. */
-  private static final Set<UUID> HIDDEN = Set.of(id("hidden station"), id("hidden sun"));
+  private final Set<UUID> hidden = new HashSet<>(Set.of(id("hidden station"), id("hidden sun")));
 
   private static final MeasuringShip SHIP = new MeasuringShip(id("ship"), null);
 
@@ -248,6 +251,32 @@ class MeasurementServiceTest {
     assertThat(measured()).isZero();
   }
 
+  @Test
+  @DisplayName("a refused ship answers alike for a hidden and an unknown point")
+  void aRefusedShipTellsNothingOfAHiddenPoint() {
+    BadRequestException refusal = new BadRequestException("error.starmap.measure.ship.notOffered");
+    when(ships.resolve(any())).thenThrow(refusal);
+
+    for (String point : List.of("hidden station", "nowhere")) {
+      MeasurementRequest request = new MeasurementRequest(ids("west", point), SHIP, null);
+      assertThatThrownBy(() -> service.measure(request)).isSameAs(refusal);
+    }
+  }
+
+  @Test
+  @DisplayName("a waypoint hidden since the geometry was built is not named, its way stays")
+  void aWaypointHiddenSinceIsNotNamed() {
+    hidden.add(id("north"));
+
+    MeasuredSectionDto section = measure("west", "east").sections().getFirst();
+
+    assertThat(section.path())
+        .extracting(MeasuredPathPointDto::starmapObjectId)
+        .containsExactly(id("west"), null, id("east"));
+    assertThat(section.metres()).isCloseTo(22.36068 * MM, within(10.0));
+    verify(shownObjects).among(anySet());
+  }
+
   @ParameterizedTest
   @CsvSource({"west, ruin", "outpost, ruin", "outpost, west", "shop, west"})
   @DisplayName("a section equals the trade-route leg between terminals at the same places")
@@ -261,7 +290,7 @@ class MeasurementServiceTest {
             new TravelPlace.Terminal(id(from + " desk")),
             new TravelPlace.Terminal(id(to + " desk")),
             TravelConditions.with(List.of(TestDrives.BEACON)));
-    assertThat(answer.sections()).containsExactly(MeasuredSectionDto.of(leg));
+    assertThat(answer.sections()).containsExactly(MeasuredSectionDto.of(leg, objectsOf(leg)));
     assertThat(leg)
         .isInstanceOfSatisfying(
             TravelLeg.Known.class,
@@ -284,14 +313,13 @@ class MeasurementServiceTest {
     MeasurementResponse answer =
         service.measure(new MeasurementRequest(ids("west", "ruin"), SHIP, avoidances));
 
-    assertThat(answer.sections())
-        .containsExactly(
-            MeasuredSectionDto.of(
-                geometry.leg(
-                    new TravelPlace.Terminal(id("west desk")),
-                    new TravelPlace.Terminal(id("ruin desk")),
-                    TravelConditions.with(List.of(TestDrives.BEACON))
-                        .withAvoided(avoidances.in(geometry.systemGraph())))));
+    TravelLeg leg =
+        geometry.leg(
+            new TravelPlace.Terminal(id("west desk")),
+            new TravelPlace.Terminal(id("ruin desk")),
+            TravelConditions.with(List.of(TestDrives.BEACON))
+                .withAvoided(avoidances.in(geometry.systemGraph())));
+    assertThat(answer.sections()).containsExactly(MeasuredSectionDto.of(leg, objectsOf(leg)));
     assertThat(answer.sections().getFirst().detour()).isNotNull();
   }
 
@@ -404,7 +432,7 @@ class MeasurementServiceTest {
     when(shownObjects.among(anySet()))
         .thenAnswer(call ->
             call.<Set<UUID>>getArgument(0).stream()
-                .filter(point -> !HIDDEN.contains(point))
+                .filter(point -> !hidden.contains(point))
                 .collect(Collectors.toSet()));
     return new MeasurementService(
         shownObjects,
@@ -447,6 +475,14 @@ class MeasurementServiceTest {
   private static ShipDrive.Known known(Set<DriveEstimate> estimates) {
     return new ShipDrive.Known(
         TestDrives.BEACON, id("beacon"), DriveSource.FACTORY, false, estimates);
+  }
+
+  private static Set<UUID> objectsOf(TravelLeg leg) {
+    return ((TravelLeg.Known) leg)
+        .path().stream()
+            .map(PathPoint.MapObject.class::cast)
+            .map(PathPoint.MapObject::starmapObjectId)
+            .collect(Collectors.toSet());
   }
 
   private static List<UUID> ids(String... names) {

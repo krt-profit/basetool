@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.starmap.internal.measure;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpConnection;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpGateway;
 import de.greluc.krt.profit.basetool.backend.travel.api.PathPoint;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -38,12 +39,14 @@ public record MeasuredPathPointDto(@Nullable UUID starmapObjectId, @Nullable Str
    * Takes a point of a path.
    *
    * @param point the point
+   * @param shown the objects the map shows
    * @return the point the map draws
    */
   @NotNull
-  static MeasuredPathPointDto of(@NotNull PathPoint point) {
+  static MeasuredPathPointDto of(@NotNull PathPoint point, @NotNull Set<UUID> shown) {
     return switch (point) {
-      case PathPoint.MapObject(UUID objectId) -> new MeasuredPathPointDto(objectId, null);
+      case PathPoint.MapObject(UUID objectId) ->
+          new MeasuredPathPointDto(shown.contains(objectId) ? objectId : null, null);
       case PathPoint.UnlinkedGateway(JumpConnection connection, UUID orbitId) ->
           new MeasuredPathPointDto(null, gatewayAt(connection, orbitId).orbitName());
       case PathPoint.UnlinkedTerminal _ -> new MeasuredPathPointDto(null, null);

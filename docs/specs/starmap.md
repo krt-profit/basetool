@@ -631,7 +631,9 @@ accepted this.
 
 - The backend computes a measurement in the request, without a route job, on the geometry `travel`
   keeps ready (REQ-TRADE-043), also while `traderoutes.enabled` is off. Only whether the map shows the
-  points is read from the database each time, so an admin's change counts at once on every replica.
+  points and the objects on the path is read from the database each time, so an admin's change counts
+  at once on every replica: a point the map no longer shows is refused, an object on the path is no
+  longer named.
 - Every signed-in member may measure. A member has a budget of 60 measurements per minute
   (`starmap.measure.budget`, REQ-SEC-033), beyond it `429` with `Retry-After`; the last result stays
   visible with a note, and the page tries again after that time.
