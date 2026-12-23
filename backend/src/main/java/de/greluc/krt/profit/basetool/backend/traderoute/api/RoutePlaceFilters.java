@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
+import de.greluc.krt.profit.basetool.backend.kernel.DtoConstraints;
+import de.greluc.krt.profit.basetool.backend.kernel.RequestSets;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -37,7 +39,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param monitoring which stops count by their monitoring
  */
 public record RoutePlaceFilters(
-    @Unmodifiable @Size(max = RouteRequestLimits.MAX_LISTED) Set<@NotNull UUID> starSystemIds,
+    @Unmodifiable @Size(max = DtoConstraints.MAX_LISTED) Set<@NotNull UUID> starSystemIds,
     @Unmodifiable @NotEmpty Set<@NotNull LocationKind> locationKinds,
     @Unmodifiable @NotEmpty Set<@NotNull LoadingMode> loadingModes,
     boolean refuellingOnly,
@@ -53,9 +55,9 @@ public record RoutePlaceFilters(
 
   /** Copies the lists and fills in what the request leaves out. */
   public RoutePlaceFilters {
-    starSystemIds = RouteRequest.copyOr(starSystemIds, Set.of());
-    locationKinds = RouteRequest.copyOr(locationKinds, ALL_KINDS);
-    loadingModes = RouteRequest.copyOr(loadingModes, ALL_MODES);
+    starSystemIds = RequestSets.copyOr(starSystemIds, Set.of());
+    locationKinds = RequestSets.copyOr(locationKinds, ALL_KINDS);
+    loadingModes = RequestSets.copyOr(loadingModes, ALL_MODES);
     monitoring = monitoring == null ? MonitoringFilter.ANY : monitoring;
   }
 }
