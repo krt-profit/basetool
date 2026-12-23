@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.blueprint.internal.quality;
+package de.greluc.krt.profit.basetool.backend.blueprint.api;
 
 /** Why the chosen qualities yield no crafted values at all (p4kx formula version 1). */
 public enum QualityRejection {

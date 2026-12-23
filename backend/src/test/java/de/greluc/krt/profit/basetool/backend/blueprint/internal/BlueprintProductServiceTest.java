@@ -49,6 +49,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintWeaponModeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemMiningLaser;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemMiningLaserRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
@@ -57,6 +58,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepositor
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatSource;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ValueAssumption;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import java.util.List;
@@ -93,8 +95,8 @@ class BlueprintProductServiceTest {
             personalBlueprintRepository,
             new ProductKeys(new BlueprintNameNormalizer()),
             blueprintMapper,
-            gameItemStatRepository,
-            gameItemWeaponModeRepository,
+            new CraftedItemValueService(
+                blueprintRepository, gameItemStatRepository, gameItemWeaponModeRepository),
             gameItemMiningLaserRepository,
             gameItemRepository);
   }
@@ -455,6 +457,7 @@ class BlueprintProductServiceTest {
 
     PersonalBlueprintRecipeResponse result = service.resolveRecipe("prism shotgun").orElseThrow();
 
+    assertEquals(List.of(), result.fireRateAssumptions());
     assertEquals(
         List.of(
             new BlueprintWeaponModeDto(
@@ -594,6 +597,23 @@ class BlueprintProductServiceTest {
     stat.setBaseValue(value);
     stat.setSource(source);
     return stat;
+  }
+
+  @Test
+  void resolveRecipe_marksTheEffectOfQualityOnAShipWeaponsFireRateAsAssumed() {
+    UUID id = UUID.randomUUID();
+    when(blueprintRepository.findActiveIdNameRows())
+        .thenReturn(List.of(new BlueprintIdNameRow(id, "Omnisky III Cannon", null, false)));
+    GameItem weapon = new GameItem();
+    weapon.setId(UUID.randomUUID());
+    weapon.setKind(GameItemKind.VEHICLE_WEAPON);
+    Blueprint recipe = new Blueprint();
+    recipe.setOutputItem(weapon);
+    when(blueprintRepository.findById(id)).thenReturn(Optional.of(recipe));
+
+    assertEquals(
+        List.of(ValueAssumption.SHIP_WEAPON_FIRE_RATE),
+        service.resolveRecipe("omnisky iii cannon").orElseThrow().fireRateAssumptions());
   }
 
   @Test

@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * A value of an item component the P4K catalogue states beside the blueprint stats (REQ-P4K-111).
@@ -43,53 +44,77 @@ public enum GameItemFact {
   /** Resistance of the shield against electrical charge damage. */
   SHIELD_ELECTRICAL_CHARGE_DAMAGE_RESISTANCE(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
   /** Lowest physical damage resistance. */
-  SHIELD_RESISTANCE_PHYSICAL_MIN(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
+  SHIELD_RESISTANCE_PHYSICAL_MIN(
+      GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD, ValueAssumption.SHIELD_DAMAGE_TYPES),
   /** Highest physical damage resistance. */
-  SHIELD_RESISTANCE_PHYSICAL_MAX(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
+  SHIELD_RESISTANCE_PHYSICAL_MAX(
+      GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD, ValueAssumption.SHIELD_DAMAGE_TYPES),
   /** Lowest energy damage resistance. */
-  SHIELD_RESISTANCE_ENERGY_MIN(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
+  SHIELD_RESISTANCE_ENERGY_MIN(
+      GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD, ValueAssumption.SHIELD_DAMAGE_TYPES),
   /** Highest energy damage resistance. */
-  SHIELD_RESISTANCE_ENERGY_MAX(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
+  SHIELD_RESISTANCE_ENERGY_MAX(
+      GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD, ValueAssumption.SHIELD_DAMAGE_TYPES),
   /** Lowest distortion damage resistance. */
-  SHIELD_RESISTANCE_DISTORTION_MIN(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
+  SHIELD_RESISTANCE_DISTORTION_MIN(
+      GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD, ValueAssumption.SHIELD_DAMAGE_TYPES),
   /** Highest distortion damage resistance. */
-  SHIELD_RESISTANCE_DISTORTION_MAX(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
+  SHIELD_RESISTANCE_DISTORTION_MAX(
+      GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD, ValueAssumption.SHIELD_DAMAGE_TYPES),
   /** Lowest thermal damage resistance. */
-  SHIELD_RESISTANCE_THERMAL_MIN(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
+  SHIELD_RESISTANCE_THERMAL_MIN(
+      GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD, ValueAssumption.SHIELD_DAMAGE_TYPES),
   /** Highest thermal damage resistance. */
-  SHIELD_RESISTANCE_THERMAL_MAX(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
+  SHIELD_RESISTANCE_THERMAL_MAX(
+      GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD, ValueAssumption.SHIELD_DAMAGE_TYPES),
   /** Lowest biochemical damage resistance. */
-  SHIELD_RESISTANCE_BIOCHEMICAL_MIN(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
+  SHIELD_RESISTANCE_BIOCHEMICAL_MIN(
+      GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD, ValueAssumption.SHIELD_DAMAGE_TYPES),
   /** Highest biochemical damage resistance. */
-  SHIELD_RESISTANCE_BIOCHEMICAL_MAX(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
+  SHIELD_RESISTANCE_BIOCHEMICAL_MAX(
+      GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD, ValueAssumption.SHIELD_DAMAGE_TYPES),
   /** Lowest stun damage resistance. */
-  SHIELD_RESISTANCE_STUN_MIN(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
+  SHIELD_RESISTANCE_STUN_MIN(
+      GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD, ValueAssumption.SHIELD_DAMAGE_TYPES),
   /** Highest stun damage resistance. */
-  SHIELD_RESISTANCE_STUN_MAX(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
+  SHIELD_RESISTANCE_STUN_MAX(
+      GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD, ValueAssumption.SHIELD_DAMAGE_TYPES),
   /** Lowest physical damage absorption. */
-  SHIELD_ABSORPTION_PHYSICAL_MIN(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
+  SHIELD_ABSORPTION_PHYSICAL_MIN(
+      GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD, ValueAssumption.SHIELD_DAMAGE_TYPES),
   /** Highest physical damage absorption. */
-  SHIELD_ABSORPTION_PHYSICAL_MAX(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
+  SHIELD_ABSORPTION_PHYSICAL_MAX(
+      GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD, ValueAssumption.SHIELD_DAMAGE_TYPES),
   /** Lowest energy damage absorption. */
-  SHIELD_ABSORPTION_ENERGY_MIN(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
+  SHIELD_ABSORPTION_ENERGY_MIN(
+      GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD, ValueAssumption.SHIELD_DAMAGE_TYPES),
   /** Highest energy damage absorption. */
-  SHIELD_ABSORPTION_ENERGY_MAX(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
+  SHIELD_ABSORPTION_ENERGY_MAX(
+      GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD, ValueAssumption.SHIELD_DAMAGE_TYPES),
   /** Lowest distortion damage absorption. */
-  SHIELD_ABSORPTION_DISTORTION_MIN(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
+  SHIELD_ABSORPTION_DISTORTION_MIN(
+      GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD, ValueAssumption.SHIELD_DAMAGE_TYPES),
   /** Highest distortion damage absorption. */
-  SHIELD_ABSORPTION_DISTORTION_MAX(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
+  SHIELD_ABSORPTION_DISTORTION_MAX(
+      GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD, ValueAssumption.SHIELD_DAMAGE_TYPES),
   /** Lowest thermal damage absorption. */
-  SHIELD_ABSORPTION_THERMAL_MIN(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
+  SHIELD_ABSORPTION_THERMAL_MIN(
+      GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD, ValueAssumption.SHIELD_DAMAGE_TYPES),
   /** Highest thermal damage absorption. */
-  SHIELD_ABSORPTION_THERMAL_MAX(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
+  SHIELD_ABSORPTION_THERMAL_MAX(
+      GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD, ValueAssumption.SHIELD_DAMAGE_TYPES),
   /** Lowest biochemical damage absorption. */
-  SHIELD_ABSORPTION_BIOCHEMICAL_MIN(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
+  SHIELD_ABSORPTION_BIOCHEMICAL_MIN(
+      GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD, ValueAssumption.SHIELD_DAMAGE_TYPES),
   /** Highest biochemical damage absorption. */
-  SHIELD_ABSORPTION_BIOCHEMICAL_MAX(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
+  SHIELD_ABSORPTION_BIOCHEMICAL_MAX(
+      GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD, ValueAssumption.SHIELD_DAMAGE_TYPES),
   /** Lowest stun damage absorption. */
-  SHIELD_ABSORPTION_STUN_MIN(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
+  SHIELD_ABSORPTION_STUN_MIN(
+      GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD, ValueAssumption.SHIELD_DAMAGE_TYPES),
   /** Highest stun damage absorption. */
-  SHIELD_ABSORPTION_STUN_MAX(GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD),
+  SHIELD_ABSORPTION_STUN_MAX(
+      GameItemFactUnit.FRACTION, GameItemFactGroup.SHIELD, ValueAssumption.SHIELD_DAMAGE_TYPES),
   /** Lowest share of a hit's alpha damage that stuns the shield. */
   SHIELD_STUN_MIN_ALPHA_DAMAGE_RATIO(GameItemFactUnit.RATIO, GameItemFactGroup.SHIELD),
   /** Highest share of a hit's alpha damage that stuns the shield. */
@@ -339,4 +364,19 @@ public enum GameItemFact {
 
   /** The item component the value describes. */
   @NotNull private final GameItemFactGroup group;
+
+  /**
+   * The assumption the fact's name rests on, or {@code null} when it is evidenced (REQ-LCALC-001).
+   */
+  @Nullable private final ValueAssumption assumption;
+
+  /**
+   * Creates a fact whose name is evidenced.
+   *
+   * @param unit the unit the value is stored in
+   * @param group the item component the value describes
+   */
+  GameItemFact(@NotNull GameItemFactUnit unit, @NotNull GameItemFactGroup group) {
+    this(unit, group, null);
+  }
 }

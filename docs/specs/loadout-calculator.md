@@ -2,7 +2,9 @@
 > **Owner area:** LCALC · **Related ADRs:** [ADR-0493](../adr/0493-the-calculator-shows-evidenced-values-and-p4kx-owns-every-formula.md),
 > [ADR-0464](../adr/0464-values-by-crafting-quality-follow-the-p4kx-formula-contract.md),
 > [ADR-0491](../adr/0491-a-loadout-stores-only-what-the-member-set.md)
-> **Status:** Specified, not implemented. The decisions come from the wayfinder map
+> **Status:** In progress: the levels of evidence of a single part's values are built
+> (REQ-LCALC-001), everything else is specified and not implemented. The decisions come from the
+> wayfinder map
 > [#4316](https://github.com/krt-profit/basetool/issues/4316); building it belongs to the roadmap
 > item [#2820](https://github.com/krt-profit/basetool/issues/2820). The first release needs p4kx's
 > formula version 2, which is requested and not published
@@ -41,12 +43,20 @@ the page is in REQ-LOADOUT-028 and REQ-LOADOUT-035.
   **damage-type names of the six shield ranges** (REQ-P4K-111).
 - Any other estimate appears only once measurements on at least three ships stand in p4kx's contract
   as cases with their Build.
+- `ValueAssumption` (`catalogue.api`) names the two assumptions. A value that rests on none is
+  evidenced; a sum rests on the assumptions of everything it adds. A crafted part's values bring
+  theirs from `blueprint.api.CraftedItemValues`, a shield range from `GameItemFact`.
 
 **Acceptance**
 
 - [ ] A crafted ship weapon whose fire rate a quality changes shows its DPS as estimated, with the
   assumption, and so does each sum that holds it; its alpha stays evidenced.
 - [ ] A value without a rule is absent from the answer, not empty or zero.
+
+The mark on one crafted ship weapon is built, here and in the recipe view (REQ-INV-075); the first box
+closes with the sums of the calculator.
+
+**Tests:** `RecipeQualitiesTest`, `CraftedItemValueServiceTest`, `GameItemFactTest`
 
 #### REQ-LCALC-002 — Every formula is p4kx's
 

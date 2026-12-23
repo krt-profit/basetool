@@ -12,6 +12,10 @@ import {
     indexBaseStats,
     isAdditive,
 } from '/js/personalinventory/personal-inventory-blueprint-stats.js';
+import {
+    assumptionNote,
+    estimatedMark,
+} from '/js/personalinventory/personal-inventory-blueprint-evidence.js';
 import { createQualityView } from '/js/personalinventory/personal-inventory-blueprint-quality.js';
 import {
     modeStatOf,
@@ -84,6 +88,8 @@ let activeRow = null;
  * @property {ApiDto<'BlueprintWeaponModeDto'>[]} modes the crafted weapon's fire-mode entries
  * @property {ApiDto<'BlueprintMiningLaserDto'> | null} laser the crafted mining laser's values,
  *     null for an item without them
+ * @property {BpRecipe['fireRateAssumptions']} fireRateAssumptions the assumptions the effect of
+ *     quality on the fire rate rests on, empty when it is evidenced
  * @property {ReturnType<typeof createQualityView>} quality the block of values combined over every
  *     recipe position,
  *     null for a recipe without a P4K recipe position
@@ -487,12 +493,20 @@ function renderRecipe(recipe, id) {
             byKey: indexBaseStats(recipe.baseStats),
             modes: recipe.weaponModes || [],
             laser: recipe.miningLaser ?? null,
+            fireRateAssumptions: recipe.fireRateAssumptions,
             quality,
         };
+        const recipeModifiers = recipe.recipeModifiers || [];
+        const changesFireRate = recipeModifiers
+            .concat(...groups.map((g) => g.modifiers || []))
+            .some((m) => modeStatOf(m.propertyKey) === 'fireRate');
+        const note = changesFireRate ? assumptionNote(basis.fireRateAssumptions, i18n()) : null;
+        if (note) {
+            pane.appendChild(note);
+        }
         if (quality) {
             pane.appendChild(quality.element);
         }
-        const recipeModifiers = recipe.recipeModifiers || [];
         if (recipeModifiers.length > 0) {
             pane.appendChild(renderRecipeWideBlock(recipeModifiers, basis));
         }
@@ -654,6 +668,11 @@ function appendModifierAffects(block, mods, quality, ariaLabel, basis) {
             factorOut = el('small', 'krt-bp-stat-factor', '');
             chip.appendChild(factorOut);
         }
+        const mark = stat === 'fireRate' ? estimatedMark(basis.fireRateAssumptions, i18n()) : null;
+        if (mark) {
+            chip.appendChild(document.createTextNode(' '));
+            chip.appendChild(mark);
+        }
         const titleParts = [];
         if (base) {
             titleParts.push(
@@ -690,6 +709,7 @@ function appendModifierAffects(block, mods, quality, ariaLabel, basis) {
                   document.documentElement.lang,
                   statUnitLabels().ROUNDS_PER_MINUTE,
                   basis.laser,
+                  basis.fireRateAssumptions,
               )
             : null;
     /**

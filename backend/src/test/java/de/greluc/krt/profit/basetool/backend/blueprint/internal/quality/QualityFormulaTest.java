@@ -22,6 +22,8 @@ package de.greluc.krt.profit.basetool.backend.blueprint.internal.quality;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
+import de.greluc.krt.profit.basetool.backend.blueprint.api.QualityRejection;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.QualityState;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintCostRoot;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintModifierValueKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRecipePosition;

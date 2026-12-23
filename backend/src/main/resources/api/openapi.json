@@ -115048,6 +115048,13 @@
               "$ref" : "#/components/schemas/BlueprintStatBaseDto"
             }
           },
+          "fireRateAssumptions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SHIELD_DAMAGE_TYPES" ]
+            }
+          },
           "ingredients" : {
             "type" : "array",
             "items" : {
@@ -116063,6 +116070,13 @@
       "RecipeQualityStat" : {
         "type" : "object",
         "properties" : {
+          "assumptions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SHIELD_DAMAGE_TYPES" ]
+            }
+          },
           "base" : {
             "type" : "number",
             "format" : "double"
@@ -116106,6 +116120,13 @@
           "fireRate" : {
             "type" : "number",
             "format" : "double"
+          },
+          "fireRateAssumptions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SHIELD_DAMAGE_TYPES" ]
+            }
           },
           "fireRateState" : {
             "type" : "string",

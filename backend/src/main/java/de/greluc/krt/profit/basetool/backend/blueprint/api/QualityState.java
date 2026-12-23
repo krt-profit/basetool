@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.blueprint.internal.quality;
+package de.greluc.krt.profit.basetool.backend.blueprint.api;
 
 /** The outcome of one target value at the chosen qualities (p4kx formula version 1). */
 public enum QualityState {

@@ -554,6 +554,17 @@
         font-style: italic;
     }
 
+    .krt-bp-estimated {
+        color: var(--color-warning-text);
+        font-weight: 400;
+    }
+
+    .krt-bp-estimated-note {
+        margin: 0 0 0.6rem;
+        color: var(--color-gray-2-text);
+        font-size: 0.8rem;
+    }
+
     .krt-bp-recipe-dash {
         color: var(--color-gray-2-text);
     }

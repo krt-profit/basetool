@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.blueprint.internal.quality;
 
+import de.greluc.krt.profit.basetool.backend.blueprint.api.QualityState;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintModifierSegment;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRecipePosition;

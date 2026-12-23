@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.blueprint.internal.quality;
 
+import de.greluc.krt.profit.basetool.backend.blueprint.api.QualityRejection;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.QualityState;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRecipePosition;
 import java.math.BigDecimal;
 import java.math.BigInteger;

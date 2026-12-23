@@ -33,6 +33,9 @@ class GameItemFactTest {
   /** The pattern the exchange schema requires of a stat's {@code property}. */
   private static final Pattern EXCHANGE_PROPERTY = Pattern.compile("^[A-Z][A-Z0-9_]{0,63}$");
 
+  private static final Pattern SHIELD_RANGE =
+      Pattern.compile("SHIELD_(RESISTANCE|ABSORPTION)_[A-Z]+_(MIN|MAX)");
+
   @Test
   void theFactNames_areDisjointFromTheBlueprintStatNames() {
     Set<String> stats =
@@ -45,6 +48,18 @@ class GameItemFactTest {
   void everyFactName_fitsTheExchangePropertyPattern() {
     assertThat(GameItemFact.values())
         .allMatch(fact -> EXCHANGE_PROPERTY.matcher(fact.name()).matches());
+  }
+
+  @Test
+  void onlyTheRangesPerDamageTypeOfAShield_restOnAnAssumption() {
+    assertThat(GameItemFact.values())
+        .filteredOn(fact -> fact.getAssumption() != null)
+        .hasSize(24)
+        .allMatch(fact -> SHIELD_RANGE.matcher(fact.name()).matches())
+        .allMatch(fact -> fact.getAssumption() == ValueAssumption.SHIELD_DAMAGE_TYPES);
+    assertThat(GameItemFact.values())
+        .filteredOn(fact -> SHIELD_RANGE.matcher(fact.name()).matches())
+        .hasSize(24);
   }
 
   @Test

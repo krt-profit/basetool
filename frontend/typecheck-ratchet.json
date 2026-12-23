@@ -320,6 +320,7 @@
     ],
     "personalinventory": [
       "personalinventory/admin-personal-blueprints-purge.js",
+      "personalinventory/personal-inventory-blueprint-evidence.js",
       "personalinventory/personal-inventory-blueprint-stats.js",
       "personalinventory/personal-inventory-blueprint-metadata.js",
       "personalinventory/personal-inventory-blueprint-quality-request.js",

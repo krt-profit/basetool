@@ -1,5 +1,6 @@
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
+import { estimatedMark } from '/js/personalinventory/personal-inventory-blueprint-evidence.js';
 import {
     formatModifierChange,
     formatStatNumber,
@@ -133,6 +134,21 @@ export function createQualityView(recipe, url, dict, lang, units) {
     list.setAttribute('aria-live', 'polite');
     element.appendChild(list);
 
+    /**
+     * Appends the mark of an estimated value to it.
+     *
+     * @param {HTMLElement} out the value
+     * @param {QStat['assumptions']} assumptions the assumptions the value rests on
+     * @returns {void}
+     */
+    function appendEstimatedMark(out, assumptions) {
+        const mark = estimatedMark(assumptions, dict);
+        if (mark) {
+            out.appendChild(document.createTextNode(' '));
+            out.appendChild(mark);
+        }
+    }
+
     let sequence = 0;
     /** @type {number | undefined} */
     let timer;
@@ -167,6 +183,7 @@ export function createQualityView(recipe, url, dict, lang, units) {
         } else if (stat.change != null) {
             out.textContent = formatModifierChange(stat.change, additive, null, lang, units);
         }
+        appendEstimatedMark(out, stat.assumptions);
         line.appendChild(out);
         return line;
     }
@@ -201,6 +218,9 @@ export function createQualityView(recipe, url, dict, lang, units) {
         }
         const out = document.createElement('output');
         out.textContent = parts.join(' · ');
+        if (values.nominalDps != null) {
+            appendEstimatedMark(out, values.fireRateAssumptions);
+        }
         line.appendChild(out);
         return line;
     }

@@ -17,10 +17,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.blueprint.internal;
+package de.greluc.krt.profit.basetool.backend.blueprint.api;
 
-import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityRejection;
-import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityState;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ValueAssumption;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -64,13 +63,16 @@ public record RecipeQualityResponse(
    *     unless the state is {@code ADJUSTED}
    * @param base the crafted item's base value, {@code null} when not stored
    * @param value the value at the qualities, {@code null} without a base value or a change
+   * @param assumptions the assumptions the change and the value rest on, empty when they are
+   *     evidenced
    */
   public record RecipeQualityStat(
       @NotNull String propertyKey,
       @NotNull QualityState state,
       @Nullable Double change,
       @Nullable Double base,
-      @Nullable Double value) {}
+      @Nullable Double value,
+      @NotNull @Unmodifiable List<ValueAssumption> assumptions) {}
 
   /**
    * One fire mode's inputs and nominal values at the qualities.
@@ -83,6 +85,9 @@ public record RecipeQualityResponse(
    * @param fireRate the discharges per minute at the qualities, or {@code null}
    * @param alpha the damage of one discharge at the qualities, or {@code null}
    * @param nominalDps the theoretical damage per second at the qualities, or {@code null}
+   * @param fireRateAssumptions the assumptions the fire rate and the nominal damage per second
+   *     computed from it rest on, empty when they are evidenced; the damage and the alpha rest on
+   *     none
    */
   public record RecipeQualityWeaponMode(
       int modeIndex,
@@ -92,5 +97,6 @@ public record RecipeQualityResponse(
       @NotNull QualityState fireRateState,
       @Nullable Double fireRate,
       @Nullable Double alpha,
-      @Nullable Double nominalDps) {}
+      @Nullable Double nominalDps,
+      @NotNull @Unmodifiable List<ValueAssumption> fireRateAssumptions) {}
 }

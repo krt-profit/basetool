@@ -912,6 +912,9 @@ it and VerseKit show the same numbers.
     `invalidTargetValue`;
   - a fire-rate error leaves alpha and the flight distance available.
 - **Arithmetic.** Plain binary64, without fused multiply-add or display rounding.
+- **Other modules** ask `blueprint.api.CraftedItemValues` for the values of the item a blueprint
+  crafts, at a branch and qualities per recipe position. The answer is that of the recipe view
+  (REQ-INV-075), with the assumptions of every value.
 
 **Acceptance**
 
@@ -925,7 +928,11 @@ it and VerseKit show the same numbers.
 - [x] Each rejection and each unavailable outcome is returned for its case, and a value no
   modifier names keeps its base beside an adjusted one. *`QualityFormulaTest`.*
 
-**Enforced by:** `QualityFormulaParityTest`, `QualityFormulaTest` · **Code:** `QualityFormula`,
+- [x] Another module gets an item's values at given qualities from the stored base values; a blueprint
+  that does not exist gives none. *`CraftedItemValueServiceTest`.*
+
+**Enforced by:** `QualityFormulaParityTest`, `QualityFormulaTest`, `CraftedItemValueServiceTest` ·
+**Code:** `CraftedItemValues` (`blueprint.api`), `QualityFormula`,
 `QualityCurve`, `CurveSegment` (`blueprint.internal.quality`), `NominalProjectile`
 (`catalogue.api`, also the base alpha and DPS of REQ-P4K-030) · **Decision:** ADR-0464 ·
 **Issues:** #4127
@@ -954,9 +961,12 @@ recipe, at the view's branch and slider qualities
   change without a stored base, or its outcome text (REQ-INV-074) when no value is available.
 - **Fire modes.** Each projectile mode shows its alpha and nominal DPS computed from the damage and
   fire rate at the qualities (REQ-P4K-030).
-- **Estimated** (specified, not implemented). For a ship weapon, a fire rate that a quality changes
-  and the DPS computed from it carry the mark „geschätzt" with the assumption (REQ-LCALC-001), since
-  the contract shows the effect for personal weapons only.
+- **Estimated.** For a ship weapon, a fire rate that a quality changes and the DPS computed from it
+  carry the mark „geschätzt" with the assumption (REQ-LCALC-001), since the contract shows the effect
+  for personal weapons only. The mark also stands on the fire rate of the per-group chips and
+  fire-mode lines (REQ-INV-069); a note above the values states the assumption without a tooltip. The
+  backend names the assumptions (`ValueAssumption`): an item counts as a ship weapon by its kind
+  `VEHICLE_WEAPON` or its type `WeaponGun`.
 - **Live update.** A slider or toggle recomputes in place after 150 ms of rest; a response a later
   request overtook is dropped (REQ-FE-001). The per-group chips keep showing that group's own
   change.
@@ -970,14 +980,15 @@ recipe, at the view's branch and slider qualities
   a quality of an unchosen option or a malformed slot path is `unknownSlot`.
   *`RecipeQualitiesTest`.*
 - [x] The view sends a quality only for the positions of its branch. *`blueprint-quality-request.test.mjs`.*
-- [ ] The changed fire rate and DPS of a ship weapon carry the mark; its alpha and a personal weapon do
-  not.
+- [x] The changed fire rate and DPS of a ship weapon carry the mark; its alpha and a personal weapon do
+  not. *`RecipeQualitiesTest`, `blueprint-evidence.test.mjs`.*
 - [x] Only the owner reaches the endpoint, which records no audit event.
   *`BlueprintModuleContractTest`.*
 
 **Enforced by:** `RecipeQualitiesTest`, `BlueprintRecipePositionDtoTest`,
 `BlueprintModuleContractTest`, `PersonalBlueprintRecipeQualityControllerTest`,
-`blueprint-quality-request.test.mjs` · **Code:** `RecipeQualities`, `QualityRecipes`,
+`blueprint-quality-request.test.mjs`, `blueprint-evidence.test.mjs` · **Code:** `RecipeQualities`,
+`QualityAssumptions`, `QualityRecipes`,
 `PersonalBlueprintController#recipeQuality`, `PersonalBlueprintRecipeQualityController`,
 `personal-inventory-blueprint-quality.js`,
 `personal-inventory-blueprint-quality-request.js` · **Decision:** ADR-0464 · **Issues:** #4128
