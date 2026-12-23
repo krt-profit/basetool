@@ -73,6 +73,12 @@ class P4kCorrectedStatImportTest {
   /** The combat bases of weapons, keyed by owner GUID. */
   private static final String COMBAT_BASES = "projections.weaponCombatBases";
 
+  /** The ammunition records. */
+  private static final String AMMUNITION = "definitions.ammoDefinitions";
+
+  /** The class name of the bullet the SMG fires. */
+  private static final String SMG_BULLET = "ksar_smg_energy_01_ammo_laser";
+
   /** The key field of the stat datasets. */
   private static final String OWNER = "ownerGuid";
 
@@ -148,6 +154,33 @@ class P4kCorrectedStatImportTest {
   }
 
   @Test
+  void aCorrectionOfOneInputOfADamage_whoseOtherInputCannotBeRead_storesNothing() {
+    GameItem smg = item(SMG, "Karna SMG");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    final double before = stats(smg).get(BlueprintStatProperty.WEAPON_DAMAGE);
+    P4kCorrection correction = correct(SMG, "stats.weapon.ammo.damage.energy", "20");
+
+    runs.apply(P4kTestCatalogues.bytes(withUnreadablePhysicalDamage()), false);
+
+    assertThat(stats(smg)).contains(entry(BlueprintStatProperty.WEAPON_DAMAGE, before));
+    assertThat(caseRepository.findByReasonIn(P4kReviewReason.CORRECTION_REASONS))
+        .filteredOn(reviewCase -> correction.getId().equals(reviewCase.getCorrectionId()))
+        .extracting(P4kReviewCase::getReason)
+        .containsExactly(P4kReviewReason.CORRECTION_TARGET_MISSING);
+  }
+
+  @Test
+  void aCorrectionOfAWholeDamage_isStored_whicheverInputCannotBeRead() {
+    GameItem smg = item(SMG, "Karna SMG");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    correct(SMG, "stats.weapon.ammo.damage", "{\"physical\":2.0,\"energy\":20.0}");
+
+    runs.apply(P4kTestCatalogues.bytes(withUnreadablePhysicalDamage()), false);
+
+    assertThat(stats(smg)).contains(entry(BlueprintStatProperty.WEAPON_DAMAGE, 22.0));
+  }
+
+  @Test
   void aCorrectionOfAModeBesideAnUnreadableOne_isStored_andTheUnreadableModeStays() {
     GameItem smg = item(SMG, "Karna SMG");
     runs.apply(P4kTestCatalogues.fixtureBytes(), false);
@@ -188,6 +221,20 @@ class P4kCorrectedStatImportTest {
     ObjectNode root = P4kTestCatalogues.tree();
     P4kReducedRecords.row(root, SHIELDS, OWNER, P4kTestCatalogues.SHIELD.toString())
         .set("maxHealth", P4kCells.withState(UNREADABLE));
+    return root;
+  }
+
+  /**
+   * Returns the fixture without a readable physical damage of the SMG's bullet.
+   *
+   * @return the tree
+   */
+  @NotNull
+  private static ObjectNode withUnreadablePhysicalDamage() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    JsonNode bullet = P4kReducedRecords.row(root, AMMUNITION, "className", SMG_BULLET);
+    ((ObjectNode) bullet.at("/projectileParams/value/kind/value/damage/value/value"))
+        .set("physical", P4kCells.withState(UNREADABLE));
     return root;
   }
 

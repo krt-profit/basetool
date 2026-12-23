@@ -41,10 +41,14 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponBurst;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponCharge;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponModeDetails;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrection;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.UUID;
+import org.assertj.core.groups.Tuple;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -159,6 +163,8 @@ class P4kWeaponModeImportTest {
   @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private GameItemRepository gameItemRepository;
   @Autowired private GameItemWeaponModeRepository modeRepository;
+  @Autowired private P4kCorrectionRepository correctionRepository;
+  @Autowired private P4kReviewCaseRepository caseRepository;
   @Autowired private EntityManager entityManager;
 
   private P4kImportRuns runs;
@@ -335,8 +341,11 @@ class P4kWeaponModeImportTest {
     runs.apply(nextBuild(unstated), false);
 
     assertThat(modes(smg))
-        .extracting(GameItemWeaponMode::getId, GameItemWeaponMode::getP4kValueOrigin)
-        .containsExactlyElementsOf(stored.stream().map(mode -> tuple(mode.getId(), null)).toList());
+        .usingRecursiveFieldByFieldElementComparatorIgnoringFields(
+            "id", "gameItem", "p4kValueOrigin", "createdAt", "updatedAt", "version")
+        .containsExactlyElementsOf(stored)
+        .extracting(GameItemWeaponMode::getP4kValueOrigin)
+        .containsOnlyNulls();
   }
 
   @Test
@@ -454,6 +463,108 @@ class P4kWeaponModeImportTest {
         .forEach(row -> ((ObjectNode) row).put(OWNER, UUID.randomUUID().toString()));
     runs.apply(buildAfterNext(complete), false, true);
     assertThat(modes(smg)).isEmpty();
+  }
+
+  @Test
+  void aRepeatedEntry_isStoredBesideItsTwin_andTheOneTheExportDrops_countsAsVanished() {
+    GameItem smg = item();
+    runs.apply(P4kTestCatalogues.bytes(withRapidRates(700, 600)), false);
+    assertThat(modes(smg))
+        .extracting(GameItemWeaponMode::getModeIndex, GameItemWeaponMode::getFireRate)
+        .containsExactly(tuple(0, 800.0), tuple(0, 700.0), tuple(0, 600.0), tuple(1, null));
+
+    UUID runId = runs.apply(nextBuild(withRapidRates(600)), false).runId();
+
+    assertThat(heldModes(runId)).containsExactly("1");
+    List<Tuple> held =
+        List.of(
+            tuple(0, 0, 800.0, UNENCRYPTED),
+            tuple(1, 0, 600.0, UNENCRYPTED),
+            tuple(2, 0, 700.0, null),
+            tuple(3, 1, null, UNENCRYPTED));
+    assertThat(modes(smg)).extracting(P4kWeaponModeImportTest::placed).isEqualTo(held);
+
+    UUID again = runs.apply(nextBuild(withRapidRates(600)), false).runId();
+
+    assertThat(heldModes(again)).containsExactly("1");
+    assertThat(modes(smg)).extracting(P4kWeaponModeImportTest::placed).isEqualTo(held);
+
+    runs.apply(nextBuild(withRapidRates(600)), false, true);
+
+    assertThat(modes(smg))
+        .extracting(GameItemWeaponMode::getFireRate)
+        .containsExactly(800.0, 600.0, null);
+  }
+
+  @Test
+  void aCorrectionOfARepeatedEntry_isStoredInAReadList_andOpensACaseInOneThatStays() {
+    GameItem smg = item();
+    runs.apply(P4kTestCatalogues.bytes(withRapidRates(600)), false);
+    P4kCorrection correction =
+        correctionRepository.saveAndFlush(
+            P4kTestCorrections.curators(
+                P4kKind.ITEM, SMG, "stats.weapon.fireModes[1].fireRate", null, "650"));
+    ObjectNode unread = withRapidRates(600);
+    chargeOf(unread).set("chargeTime", P4kCells.withState("unreadable"));
+
+    runs.apply(nextBuild(unread), false);
+
+    assertThat(modes(smg))
+        .extracting(GameItemWeaponMode::getFireRate)
+        .containsExactly(800.0, 600.0, null);
+    assertThat(caseRepository.findByReasonIn(P4kReviewReason.CORRECTION_REASONS))
+        .filteredOn(reviewCase -> correction.getId().equals(reviewCase.getCorrectionId()))
+        .singleElement()
+        .extracting(P4kReviewCase::getReason)
+        .isEqualTo(P4kReviewReason.CORRECTION_TARGET_MISSING);
+
+    runs.apply(nextBuild(withRapidRates(600)), false);
+
+    assertThat(modes(smg))
+        .extracting(GameItemWeaponMode::getFireRate)
+        .containsExactly(800.0, 650.0, null);
+  }
+
+  /**
+   * Returns the fixture with further combat bases of the SMG's rapid mode for the same bullet, the
+   * shape of a repeater whose mode states one bullet at several rates.
+   *
+   * @param rates the discharges per minute of each further row
+   * @return the tree
+   */
+  @NotNull
+  private static ObjectNode withRapidRates(int... rates) {
+    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode rapid = P4kReducedRecords.row(root, COMBAT_BASES, OWNER, SMG.toString());
+    for (int rate : rates) {
+      ObjectNode further = rapid.deepCopy();
+      JsonNode model = P4kReducedRecords.value(further.get("model"));
+      ((ObjectNode) P4kReducedRecords.value(model.get("values")))
+          .set("fireRateRpm", MAPPER.readTree(P4kCells.cell(String.valueOf(rate))));
+      P4kReducedRecords.rows(root, COMBAT_BASES).add(further);
+    }
+    return root;
+  }
+
+  @NotNull
+  private static Tuple placed(@NotNull GameItemWeaponMode mode) {
+    return tuple(
+        mode.getPosition(), mode.getModeIndex(), mode.getFireRate(), mode.getP4kValueOrigin());
+  }
+
+  /**
+   * Lists how many fire modes a run held back at the mass guard.
+   *
+   * @param runId the run
+   * @return the count of each report row
+   */
+  @NotNull
+  private List<String> heldModes(@NotNull UUID runId) {
+    return P4kImportRuns.report(changeRepository, runId).stream()
+        .filter(change -> change.getChangeType() == P4kChangeType.SWEEP_SKIPPED)
+        .filter(change -> "weaponModes".equals(change.getClassName()))
+        .map(P4kImportChange::getNewValue)
+        .toList();
   }
 
   @Test

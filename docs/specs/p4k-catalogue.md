@@ -179,6 +179,15 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   and is one `UNKNOWN_VALUE` row with the new value `unreadable`, in a preview too. An item's P4K
   attributes (type, subtype, size, grade, class, mass, manufacturer) and a resource group's parent
   keep the stored value as well and are reported.
+- **An item's list is written as a whole or not at all.** The fire modes, default mounts and
+  declared ports of an item are lists. An APPLY writes such a list when the catalogue gives every
+  row, key and value of it and the list's dataset is complete. Otherwise the stored list stays as it
+  is and the report says so; only a correction can still change a value in it (REQ-P4K-092). What an
+  item's list needs is every cell that feeds an entry or places it: a fire mode's slot and model, the
+  role of its ammunition, a mount's vehicle, a port's ordinals and name.
+- **A repeated key does not hold a list back.** The catalogue may state one key several times, as
+  some repeaters state one slot and ammunition at several rates. A list the import can read is
+  written with all of them, in the catalogue's order.
 - **A kept value is no confirmed value.** Whatever keeps a stored value the catalogue does not
   confirm — an unreadable cell, an unstated value, a dataset that is not complete or the mass guard
   — it loses its attestation (REQ-P4K-085) until an APPLY confirms it again.
@@ -212,7 +221,7 @@ the one the import tests share, validate against `p4k/basetool-catalog-reduced.s
 output of `p4kx catalog schema --profile basetool` of p4kx 0.5.6.
 
 **Enforced by:** `P4kCatalogueContractTest`, `P4kImportServiceSeedingTest`, `P4kReducedCellsTest`,
-`P4kReducedRowKeysTest`, `P4kUnreadableKeyImportTest`, `P4kReducedLiveCatalogueTest`, `P4kReducedFixtureSchemaTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) · **Issues:** #2885,
+`P4kReducedRowKeysTest`, `P4kUnreadableKeyImportTest`, `P4kUnreadableCellImportTest`, `P4kReducedLiveCatalogueTest`, `P4kReducedFixtureSchemaTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) · **Issues:** #2885,
 #2887
 
 ### REQ-P4K-082 — the reduced Basetool catalogue fills the import's model
@@ -365,7 +374,7 @@ states:
   every stat, fire mode, item fact, default mount, declared port and row of a value table
   (REQ-P4K-012) it keeps without the catalogue stating it alike: its cell cannot be read or leaves
   the value unstated, its dataset is not complete, the catalogue does not list its item, or the mass
-  guard holds its removal back. A list a correction completes (REQ-P4K-092) has none either. The
+  guard holds its removal back. A kept list a correction changes (REQ-P4K-092) has none either. The
   value stays in the Basetool, counts as `ENCRYPTED` and so leaves the public exchange until an
   APPLY confirms it. A row of a dataset that is not complete keeps its origin while the catalogue
   states the same values with the same origin.
@@ -470,7 +479,7 @@ pledge facts built from them (REQ-P4K-087) have no origin to keep.
 
 **Enforced by:** `P4kValueOriginsTest`, `P4kReducedCellsTest`, `P4kValueOriginReaderTest`,
 `P4kValueOriginImportTest`, `GameItemStatWriterTest`, `P4kWeaponModeImportTest`,
-`GameItemWeaponModeWriterTest`, `P4kShipValueOriginImportTest`, `P4kLoadoutImportTest`,
+`P4kFireModeReconcilerTest`, `P4kShipValueOriginImportTest`, `P4kLoadoutImportTest`,
 `LoadoutTreeDigestTest`, `P4kPlaceValueOriginReaderTest`, `P4kPlaceValueOriginImportTest`,
 `P4kLinkValueOriginReaderTest`, `P4kLinkValueOriginImportTest`, `P4kResourceGroupNamesTest`,
 `P4kResourceValueOriginReaderTest`, `P4kResourceValueOriginImportTest`,
@@ -480,7 +489,7 @@ pledge facts built from them (REQ-P4K-087) have no origin to keep.
 **Code:** `P4kItemAttestations`, `P4kItemListReconciler`, V554, `P4kValueOrigin`, `P4kValueOrigins`, `P4kSourced`, `P4kReducedCells`, `P4kReducedShips`,
 `P4kReducedLoadouts`, `P4kReducedStarmap`, `P4kReducedStorage`, `P4kReducedListings`,
 `P4kReducedResources`, `P4kReducedBlueprints`, `P4kItemReconciler`, `P4kManufacturerReconciler`,
-`GameItemStatWriter`, `GameItemWeaponModeWriter`, `P4kShipBaseData`, `P4kShipReconciler`,
+`GameItemStatWriter`, `P4kFireModeReconciler`, `P4kShipBaseData`, `P4kShipReconciler`,
 `P4kShipBrands`, `P4kLoadoutReconciler`, `P4kStarmapReconciler`, `P4kShopReconciler`,
 `P4kPaintReconciler`, `P4kDefaultMountReconciler`, `P4kShipVariants`, `P4kCommodityReconciler`,
 `P4kMaterialTypeGroups`, `P4kResourceTypes`, `P4kResourceGroupReconciler`,
@@ -850,16 +859,20 @@ table with the share of that table's rows, and the result lists each table besid
 | Table | Name in the report | Counted |
 | --- | --- | --- |
 | Blueprint stat base values (REQ-P4K-030) | `itemStats` | the P4K values |
-| Fire modes (REQ-P4K-030) | `weaponModes` | the entries; a weapon that would lose one keeps its whole list |
+| Fire modes (REQ-P4K-030) | `weaponModes` | the entries |
 | Item facts (REQ-P4K-111) | `itemFacts` | the facts but the vehicle armour's |
 | Vehicle armour facts (REQ-P4K-111) | `vehicleArmor` | the facts of that group |
 | Default mounts (REQ-P4K-084) | `defaultMounts` | the rows per item and vehicle |
 | Declared ports (REQ-P4K-112) | `itemPorts` | the ports |
 | Values of REQ-P4K-100, 102, 105 and 119 | their completeness key | one row per item |
 
-A value, entry or row that a correction removes is neither counted nor held back (REQ-P4K-092). A
-table the guard holds still takes changed and new values, and the rows it keeps lose their
-attestation (REQ-P4K-085).
+Every stored row the catalogue no longer lists counts, whatever else changes in its list; only the
+value, entry or row that a correction itself removes is neither counted nor held back (REQ-P4K-092).
+The rows of a list are compared by key, and rows of one key by their number: of two stored entries
+with one key, a catalogue that lists one leaves one vanished row. A table the guard holds still takes
+changed and new values. The rows it keeps stand in their list behind the written ones of the same
+key, lose their attestation (REQ-P4K-085), and a second APPLY of the same catalogue changes nothing
+and reports the same.
 
 The box is the APPLY parameter `overrideMassGuard`, stored on the job (`override_mass_guard`); the
 audit event's subject is the run, its details `kind`, for a table also `dataset`, `count` and
@@ -2284,9 +2297,10 @@ column (`P4K`, `SCWIKI`):
   (`healing_dose_rate`) and a gathering beam's `collectionRate` (`collection_rate`); a value that
   is absent or not positive is unstated, and a weapon whose modes state tool values only lists
   them. A tractor beam's values stay the item's stats. A charged mode without a charge, a multiplier or a linked shot, and a mode of another
-  model, list one entry without values; a weapon none of whose modes states a value lists none. A weapon whose ammunition is unstated keeps its stored
-  entries, and entries the weapon no longer carries are removed while `items` are `complete` and the
-  mass guard (REQ-P4K-012) allows it.
+  model, list one entry without values; a weapon none of whose modes states a value lists none. A weapon whose ammunition is unstated or whose
+  entries the import cannot all read and place keeps its stored list (REQ-P4K-003), and entries the
+  weapon no longer carries are removed while `items` are `complete` and the mass guard
+  (REQ-P4K-012) allows it.
   `GPP_Weapon_Damage` and `GPP_Weapon_FireRate` stay the single value beside it, the one the SC Wiki
   is compared with; a duplicate merge moves the retired item's entries to a survivor without any
   and archives both lists. The recipe response carries the list as `weaponModes`;
@@ -2344,11 +2358,11 @@ column (`P4K`, `SCWIKI`):
 `GameItemStatWriterTest`, `ScWikiItemStatExtractorTest`, `ItemReconciliationIntegrationTest`,
 `P4kReducedImportTest`, `P4kReducedWeaponModesTest`, `P4kReducedWeaponActionsTest`,
 `P4kReducedLiveCatalogueTest`,
-`GameItemWeaponModeWriterTest`, `P4kWeaponModeImportTest`, `BlueprintProductServiceTest`,
+`P4kFireModeReconcilerTest`, `P4kWeaponModeImportTest`, `BlueprintProductServiceTest`,
 `BlueprintWeaponModeDtoTest`, `P4kWeaponProjectionParityTest`, `CatalogueStatBusinessGaugesTest` ·
 **Code:** `GameItemStatSource`, `P4kItemStatExtractor`, `P4kItemStatReconciler`,
 `GameItemStatWriter`, `P4kReducedWeaponModes`, `P4kReducedWeaponActions`,
-`GameItemWeaponModeWriter`, `GameItemWeaponMode`, `BlueprintWeaponModeDto`, V356, V490, V507, V508, V515,
+`P4kReducedWeaponPlaces`, `P4kFireModeReconciler`, `GameItemWeaponMode`, `BlueprintWeaponModeDto`, V356, V490, V507, V508, V515,
 V522 · **ADR:** [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md) (supersedes [ADR-0309](../adr/0309-blueprint-stat-base-values-come-from-the-sc-wiki-item-payload.md)'s source decision; replaces
 REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-per-fire-mode-and-ammunition.md) · **Issues:** #2927, #3040, #4005, #4129
 
@@ -3865,7 +3879,8 @@ The reduced catalogue's `items[].defaultMountEditability` (p4kx 0.5.1) counts an
 the default loadouts of the surveyed vehicles by flag state, per vehicle in `byVehicle[]`. The
 import stores it in `game_item_default_mount` (`V488`): one row per item and vehicle GUID with the
 mounts on a port flagged `editable` and on a port flagged `uneditable` (the fixed mounts); the
-counts of several rows of one GUID are summed, and a vehicle with neither stores no row.
+counts of several rows of one GUID are summed, and a vehicle with neither stores no row. A row
+without a readable vehicle GUID or count makes the whole cell unreadable.
 `presentUnmarked`, `absentFlags`, `nullFlags`, `conflicting`, `unreadableFlags`, `swapOnly` and a
 cell that holds no value prove no editable port and add nothing. The vehicle GUID is the P4K GUID
 of a ship type where the Basetool holds one, and carries no reference, so a mount on a vehicle the
@@ -3878,7 +3893,7 @@ then replaces the rows of every listed item whose mounts changed, an item whose 
 losing its rows and one whose cell cannot be read keeping them (REQ-P4K-003), and a complete item
 kind also removes the rows of items it no longer lists; removing more than the mass guard allows
 needs the admin's box (REQ-P4K-012). A partial survey and a preview keep the stored rows, so a
-correction of a mount waits for a complete survey.
+correction of a mount waits for a complete survey (REQ-P4K-092).
 An item merge moves the rows onto the survivor; a vehicle the survivor already has mounts on keeps
 the survivor's row. A count field p4kx 0.5.1 does not define that counts a mount is an
 `UNKNOWN_VALUE` row of the item (field `defaultMountEditability`, REQ-P4K-003), in a preview too.
@@ -4251,7 +4266,8 @@ the one entry whose plain component holds a value (`optional[slot=second].count`
 255 characters, never names the record's GUID or a value's origin, and ends at a plain value, a
 record, or, with an index, one list entry. Every kind but the pledge dataset is correctable. A
 value is stored as the canonical JSON of the field's type, so two equal values have equal text; a
-dangling reference is a valid value.
+dangling reference is a valid value. A `null` removes a list entry only by its index; a path that
+itself ends at an entry (`fireModes[0]`) does not take one.
 
 A correction stores the corrected value, the raw value it stands against (set by the first run
 that applies it), the raw value the last run saw, its source (`CURATOR` or `SCMDB`), the reason in
@@ -4275,7 +4291,10 @@ Personensuche and reviewed by hand on an erasure. The live corrections per sourc
   or list entry through to its value; a replaced value lands in a copy of the record and keeps its
   origin.
 - [x] A path to the GUID, to an origin, to a missing component, a list without an index, an index
-  on a plain value and a selector on a record value are refused.
+  on a plain value, a selector on a record value and a `null` at a path that ends at a list entry
+  are refused.
+- [x] One count of an item's mounts on a vehicle is corrected alone
+  (`defaultMounts.vehicles[vehicleGuid=…].editable`); a count below zero or a `null` changes nothing.
 - [x] A second live correction on the same address and source is refused; a lifted one does not
   block a new one.
 
@@ -4296,14 +4315,26 @@ A list entry is replaced, or removed by a corrected value of `null`; nothing is 
 correction changes only the record it names; what other rows derive from it follows through the
 reconcilers.
 
-A correction always reaches the store. A stat it corrects is stored even while the stat's source
-holds a cell the catalogue cannot read, the corrected one included (REQ-P4K-003). Of the lists the
-import keeps as they are stored because it cannot read them — a weapon's fire modes, an item's
-default mounts and its declared ports — a correction of an entry changes that entry of the stored
-list, or adds or removes it, and a correction of the whole list replaces it. Such a list has no
-attestation (REQ-P4K-085). Default mounts, declared ports and the value tables are written only while
-their dataset is complete, so a correction of them waits for such a catalogue. What a correction
-removes goes whatever the mass guard says (REQ-P4K-012).
+A correction is stored, or opens the case `CORRECTION_TARGET_MISSING` (REQ-P4K-094) and changes
+nothing:
+
+- **A stat** is stored even while its source holds a cell the catalogue cannot read, the corrected
+  one included (REQ-P4K-003), as long as the correction settles its value. A stat built from several
+  values, as a weapon's damage from its damage types, is computed only when each other one can be
+  read; a correction of the whole object (`stats.weapon.ammo.damage`) settles all of them.
+- **A list the import writes** (REQ-P4K-003) takes a correction at its place in the catalogue's list,
+  a repeated key included. An entry the correction removes goes whatever the mass guard says
+  (REQ-P4K-012).
+- **A list that stays as stored** takes a correction of a value inside one entry only, and only in the
+  stored entry with the same key. That key must occur exactly once in the catalogue's list and once
+  in the stored one, and the correction must not change it. A position never stands in for a key. When
+  a row of the list cannot be placed or the list's dataset is not complete, no entry is certain. A
+  correction of a whole entry or of the whole list waits for a catalogue the import can read. The
+  list has no attestation (REQ-P4K-085).
+- **A value table** (REQ-P4K-119) is written only while its dataset is complete, so a correction of it
+  waits for such a catalogue.
+- **A `null` at a path that ends at a list entry**, which a stored correction may hold, reaches
+  nothing.
 
 Each replaced value is a `CORRECTED` row of the run's change report with the field path and index,
 the raw and the corrected value; a game text's row carries neither value. A preview applies and
@@ -4317,10 +4348,19 @@ reports the corrections and stores nothing of them.
 - [x] A preview reports the corrected value and writes neither the row nor the correction.
 - [x] A corrected stat, fire mode, default mount and port is stored while another cell of its source,
   or its own, cannot be read; what no correction reaches stays as it is stored.
+- [x] Whichever single cell of an item's rows the catalogue cannot read, with and without
+  corrections, no stored value of its lists, stats, facts and resource values is lost or moved.
+- [x] A correction in a kept list whose entry is missing or whose key repeats changes nothing and
+  opens `CORRECTION_TARGET_MISSING`; in a list the import reads it changes the entry at its place.
+- [x] A correction of one damage type beside an unreadable one stores nothing and opens the case; one
+  of the whole damage is stored.
+- [x] A stored `null` at the place of a list entry opens the case, and the run goes on.
 
 **Enforced by:** `P4kCorrectionImportTest`, `P4kCorrectedStatImportTest`,
-`P4kDefaultMountImportTest`, `P4kItemPortImportTest`, `P4kRecordPathsTest` · **Code:**
-`P4kCorrectionOverlay`, `P4kRecordCorrections`, `P4kImportService`, `P4kImportReport` · **ADR:**
+`P4kUnreadableCellImportTest`, `P4kWeaponModeImportTest`, `P4kDefaultMountImportTest`,
+`P4kItemPortImportTest`, `P4kRecordPathsTest` · **Code:** `P4kCorrectionOverlay`,
+`P4kRecordCorrections`, `P4kKeptEntries`, `P4kKeptLists`, `P4kUnreadStats`, `P4kItemListReconciler`,
+`P4kImportService`, `P4kImportReport` · **ADR:**
 [ADR-0454](../adr/0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md) · **Issues:** #3092
 
 ### REQ-P4K-093 — curators make, change and lift corrections through the API, audited
@@ -4361,7 +4401,7 @@ An APPLY opens a review case (REQ-P4K-016) about a correction, of the corrected 
 naming the correction, when the export carries the corrected value (`CORRECTION_SOURCE_FIXED`; the
 correction changes nothing), when the raw value differs from the one the correction stands against
 (`CORRECTION_RAW_CHANGED`; the correction still applies) or when the path reaches nothing in the
-record (`CORRECTION_TARGET_MISSING`). One case stands per correction, reason and raw value, so a raw
+record or no value the run can store for sure (`CORRECTION_TARGET_MISSING`, REQ-P4K-092). One case stands per correction, reason and raw value, so a raw
 value that moves again opens a case anew. A correction whose record the export does not list
 rests: it opens no case and its cases stay as they are. The run records the raw value it saw on
 every correction it reaches and itself on every correction it applied.
@@ -5140,12 +5180,13 @@ their leading `$`, the port's tags and its required tags as the catalogue spells
   of a ship sharing an item's GUID) are not stored here.
 - **Values.** An absent size, type list, flag or tag text states none: no limit, an empty list. A
   type entry without a type is skipped.
-- **Unreadable.** A port container or a port whose ordinal, name, size, type, flag or tag cell the
-  import cannot read, or two ports on one place, make the item's reading unknown: every run reports
+- **Unreadable.** A port container or a port whose ordinal, name, display name, size, type, flag or
+  tag cell the import cannot read, or two ports on one place, make the item's reading unknown: every run reports
   it as an `UNKNOWN_VALUE` row of the item with the field `itemPorts` and the unreadable value, and
   an APPLY keeps the item's stored ports. No unknown reading is ever stored as empty. A port keeps
   its index for a correction (REQ-P4K-092) while its place and name can be read; without one of them
-  no index of the item is certain, so a correction by index rests and the run reports it.
+  no index of the item is certain, so a correction by index changes nothing and opens a case
+  (REQ-P4K-092).
 - **Origins.** A port's origin is the strictest of every cell read for it, its container's and the
   port list's included; a resolved display name joins its text's origin, as REQ-P4K-101 does
   (REQ-P4K-085). A display name id without a text stores no name and keeps the port's origin.
@@ -5371,7 +5412,8 @@ shows on its own. The import stores each kind in a table of its own, written by 
   uses, the mining mark and the limits included. The stat sources report `<dataset>.<path>`, such as
   `weaponActions.actionNodes.kind.value.heatPerShot`; one unreadable cell in a row keeps everything
   that source feeds: the stats (REQ-P4K-030), the facts of its group (REQ-P4K-111) and, for the
-  actions, the ammunition and its choice and the charge, all fire modes of the weapon.
+  actions, the ammunition and its choice and the charge, all fire modes of the weapon. A state list or
+  the name of a state a resource component cannot give keeps its signature and its output.
 - **Writes.** An APPLY writes a table only while the catalogue lists its dataset completely, which an
   absent, unavailable or empty dataset does not (REQ-P4K-011). It stores changed values, removes the
   row of a listed item that states none, and a complete item kind also removes the rows of items it
@@ -5433,7 +5475,7 @@ other assignment fits, for example:
 `P4kMiningLaserImportTest`, `P4kItemTagImportTest`, `P4kReducedCargoGridsTest`,
 `P4kReducedLoadoutValuesTest`, `P4kReducedPowerPoolsTest`, `P4kPowerPoolImportTest`,
 `P4kReducedWeaponModesTest`, `P4kWeaponModeImportTest`,
-`GameItemWeaponModeWriterTest` · **Code:** `P4kItemLoadoutValues`, `P4kReducedLoadoutValues`,
+`P4kUnreadableCellImportTest`, `P4kFireModeReconcilerTest` · **Code:** `P4kItemLoadoutValues`, `P4kReducedLoadoutValues`,
 `P4kReducedFields`, `P4kReducedComponents`, `P4kItemValueReconciler`, `P4kLoadoutValueReconciler`,
 `P4kReducedPowerPools`, `GameItemCargoGrid`, `GameItemMissile`, `GameItemResourceOutput`,
 `GameItemSignature`, `GameItemFlightController`, `GameItemPilotControl`, `ShipPowerPools`,

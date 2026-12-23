@@ -1,6 +1,7 @@
 # ADR-0454 — P4K corrections are an overlay on the parsed export
 
-- **Status:** Accepted
+- **Status:** Accepted. Amendment 1 (2026-12-23): in a list the import cannot read, a correction
+  changes one identified entry or nothing.
 - **Date:** 2026-12-14
 - **Deciders:** Repository owner (@greluc), by merging the change that brings it
 - **Related:** [ADR-0336](0336-a-complete-p4k-kind-sweeps-vanished-rows-behind-a-mass-guard-and-every-run-keeps-a-change-report.md)
@@ -64,3 +65,24 @@ and notices when CIG fixes the file or the value moves under it.
   not carry needs the catalogue to carry it first (ADR-0446).
 - The corrected value is JSON a curator writes. This slice has no editing UI; the API validates the
   path and the value against the record's type.
+
+## Amendment 1 (2026-12-23) — in a list the import cannot read, a correction changes one entry or nothing
+
+**Context.** The import keeps the stored fire modes, default mounts and declared ports of an item
+whose rows it cannot read completely (REQ-P4K-003). The reconcilers then read no corrected list, so a
+correction needs a way to the stored one. Its address names an entry by its position in the export,
+and a dropped row, an unreadable role or a repeated key makes that position point at a neighbour.
+
+**Decision.** A list of an item is written as a whole or stays as a whole. In one that stays, a
+correction changes a value of the one stored entry whose key the export and the store each hold
+exactly once, never the key, the whole entry or the list. Anything less certain changes nothing and
+opens `CORRECTION_TARGET_MISSING`. The same case opens when a stat needs another value the export
+cannot give beside the corrected one. In a list the import reads, a correction still goes by its
+position, because the whole list is written from the export.
+
+**Rejected.** Matching by position or by the first entry with the key: it changes a neighbour without
+anyone noticing. Holding back every list with a repeated key: three weapons of the LIVE export state
+one, and their lists would never be written.
+
+**Consequences.** A correction can rest while the export cannot be read, and the review case says so.
+`P4kKeptLists` names the kept lists to the overlay, so the overlay still changes records only.

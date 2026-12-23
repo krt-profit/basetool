@@ -109,9 +109,9 @@ empty such a table, and nothing in the preview or the report would show it.
 than 5 % of its rows needs the box "apply marking anyway", the result lists the table with its rows
 and the rows to remove, and a table whose rows were kept is a `SWEEP_SKIPPED` row, in a preview as
 in an APPLY (REQ-P4K-012). The vehicle armour facts are a table of their own, because they come from
-a dataset with its own completeness. A weapon that would lose a fire mode keeps its whole list while
-the guard holds, since its entries are read together. What a correction removes is an admin's
-decision already: it is neither counted nor held.
+a dataset with its own completeness. In a list of an item, a weapon's fire modes included, the rows
+the guard holds back stay beside the written ones; they are counted per key, because the catalogue may
+repeat one. What a correction removes is an admin's decision already: it is neither counted nor held.
 
 **Consequences.** A change in the game that removes many values at once needs the box once. The rows
 a guard keeps lose their attestation (ADR-0448 Amendment 7).

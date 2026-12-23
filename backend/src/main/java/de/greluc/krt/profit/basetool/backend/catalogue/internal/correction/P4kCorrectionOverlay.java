@@ -20,9 +20,10 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.correction;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportReport;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kKeptLists;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kReviewReason;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kRunResolvedCases;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kUnreadPlaces;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kUnreadStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
@@ -58,6 +59,7 @@ public class P4kCorrectionOverlay {
 
   private final P4kCorrectionRepository repository;
   private final P4kCorrectionValues values;
+  private final P4kKeptLists keptLists;
 
   /**
    * What one correction did in a run.
@@ -238,11 +240,14 @@ public class P4kCorrectionOverlay {
                   return record;
                 }
                 differing(kind, record, corrections, beaten, report, caseCorrections);
+                P4kKeptEntries kept =
+                    new P4kKeptEntries((Record) record, keptLists.of(record, raw.head()));
                 List<P4kRecordCorrections.Step> steps = new ArrayList<>();
-                P4kRecord corrected = apply(kind, record, corrections, outcomes, report, steps);
+                P4kRecord corrected =
+                    apply(kind, record, corrections, kept, outcomes, report, steps);
                 applied
                     .computeIfAbsent(kind, _ -> new HashMap<>())
-                    .put(guid, new P4kRecordCorrections(steps));
+                    .put(guid, new P4kRecordCorrections(record, steps, kept.corrected()));
                 return corrected;
               });
       pending.values().forEach(resting::addAll);
@@ -322,13 +327,15 @@ public class P4kCorrectionOverlay {
 
   /**
    * Applies the corrections of one record: replacements in the order they were made, then removals
-   * from the highest list index down, so a removal never shifts another's entry. The source counts
-   * as fixed only when it states the corrected value: a value the catalogue cannot read is replaced
-   * even by an equal one.
+   * from the highest list index down, so a removal never shifts another's entry. One whose target
+   * the record lacks, or whose value the run could not store for sure, changes nothing. The source
+   * counts as fixed only when it states the corrected value: a value the catalogue cannot read is
+   * replaced even by an equal one.
    *
    * @param kind the kind
    * @param record the record as the export lists it
    * @param corrections its corrections
+   * @param kept receives the corrections of the lists the run keeps as stored
    * @param outcomes receives what each correction did
    * @param report receives the report rows
    * @param steps receives the applied corrections
@@ -339,6 +346,7 @@ public class P4kCorrectionOverlay {
       @NotNull P4kKind kind,
       @NotNull P4kRecord record,
       @NotNull List<P4kCorrection> corrections,
+      @NotNull P4kKeptEntries kept,
       @NotNull List<Outcome> outcomes,
       @NotNull List<ReportRow> report,
       @NotNull List<P4kRecordCorrections.Step> steps) {
@@ -352,7 +360,12 @@ public class P4kCorrectionOverlay {
     Record corrected = (Record) record;
     for (Planned step : planned) {
       P4kCorrection correction = step.correction();
-      if (step.target() == null) {
+      Record next = step.applyTo(corrected);
+      P4kRecordCorrections.Step applied =
+          new P4kRecordCorrections.Step(step.path().place(), step.value() == null);
+      if (next == null
+          || !settles(record, next, steps, applied)
+          || !kept.correct(step.path(), step.index(), step.value())) {
         outcomes.add(
             found(
                 kind,
@@ -365,13 +378,10 @@ public class P4kCorrectionOverlay {
         continue;
       }
       String seenRaw = values.write(step.raw());
-      Record next =
-          step.removal()
-              ? P4kRecordPaths.remove(corrected, step.path(), Objects.requireNonNull(step.index()))
-              : P4kRecordPaths.replace(corrected, step.path(), step.index(), step.value());
       if (Objects.equals(step.raw(), step.value())
           && (step.removal() || next.equals(corrected))
-          && !P4kUnreadPlaces.cover(record, step.path().place())) {
+          && !kept.reachedBy(step.path())
+          && !P4kUnreadStats.cover(record, step.path().place())) {
         outcomes.add(
             found(
                 kind,
@@ -383,13 +393,9 @@ public class P4kCorrectionOverlay {
                 report));
         continue;
       }
-      steps.add(
-          new P4kRecordCorrections.Step(
-              step.path().place(),
-              step.value() == null,
-              P4kRecordPaths.entry(corrected, next, step.path(), step.index(), step.value())));
+      steps.add(applied);
       corrected = next;
-      boolean gameText = step.target().gameText();
+      boolean gameText = step.gameText();
       report.add(
           new ReportRow(
               kind,
@@ -416,12 +422,34 @@ public class P4kCorrectionOverlay {
   }
 
   /**
+   * Tells whether every value a correction changes can be computed from what the catalogue states
+   * and the corrections give.
+   *
+   * @param record the record as the export lists it
+   * @param next the record with the correction and those before it
+   * @param steps the corrections before it
+   * @param applied the correction
+   * @return {@code false} when a further source of such a value cannot be read
+   */
+  private static boolean settles(
+      @NotNull P4kRecord record,
+      @NotNull Record next,
+      @NotNull List<P4kRecordCorrections.Step> steps,
+      @NotNull P4kRecordCorrections.Step applied) {
+    List<P4kRecordCorrections.Step> all = new ArrayList<>(steps);
+    all.add(applied);
+    return P4kUnreadStats.settled(
+        (P4kRecord) next, new P4kRecordCorrections(record, all, Map.of()), applied.place());
+  }
+
+  /**
    * Resolves what a correction reaches in its record as the export lists it.
    *
    * @param kind the kind
    * @param record the record
    * @param correction the correction
-   * @return the plan; its target is {@code null} when the correction reaches nothing
+   * @return the plan; its target is {@code null} when the correction reaches nothing or empties a
+   *     list entry, which only a removal by its index does
    */
   @NotNull
   private Planned plan(
@@ -432,7 +460,7 @@ public class P4kCorrectionOverlay {
       P4kRecordPaths.Target target = values.target(kind, path, index);
       P4kRecordPaths.Located located = P4kRecordPaths.read((Record) record, path, index);
       Object value = values.read(correction.getCorrectedValue(), target.type());
-      return located == null
+      return located == null || (value == null && index == null && path.endsAtEntry())
           ? Planned.missing(correction, path, index)
           : new Planned(correction, path, index, target, located.value(), value);
     } catch (IllegalArgumentException _) {
@@ -572,6 +600,36 @@ public class P4kCorrectionOverlay {
      */
     boolean removal() {
       return target != null && index != null && value == null;
+    }
+
+    /**
+     * Tells whether the correction is about an internal game text, which no report shows.
+     *
+     * @return {@code true} for a game text other than a display name
+     */
+    boolean gameText() {
+      return target != null && target.gameText();
+    }
+
+    /**
+     * Applies the correction to its record.
+     *
+     * @param record the record with the corrections before this one
+     * @return the corrected record, or {@code null} when the correction reaches nothing in it or
+     *     the record cannot hold the value
+     */
+    @Nullable
+    Record applyTo(@NotNull Record record) {
+      if (target == null || P4kRecordPaths.read(record, path, index) == null) {
+        return null;
+      }
+      try {
+        return removal()
+            ? P4kRecordPaths.remove(record, path, Objects.requireNonNull(index))
+            : P4kRecordPaths.replace(record, path, index, value);
+      } catch (IllegalArgumentException _) {
+        return null;
+      }
     }
   }
 }
