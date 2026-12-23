@@ -449,7 +449,7 @@ These canonical Spring properties bound it and time the travel-data jobs:
 | --- | --- | --- |
 | `krt.uex.max-attempts` | `3` | Total attempts per read, the first one included (`1`–`5`). |
 | `krt.uex.retry-delay-millis` | `2000` | Pause before the first repetition; doubles before each further one (`1`–`10000` ms). |
-| `krt.uex.travel-data-initial-delay` | `600000` | Wait after the boot before the first run of the daily travel-data jobs (the jump points), so the UEX sweep has stored the orbits they bind to (ms). |
+| `krt.uex.travel-data-initial-delay` | `600000` | Wait after the boot before the first run of the daily travel-data jobs (the jump points and the orbit distances), so the UEX sweep has stored the orbits they bind to (ms). |
 
 ### Loaner matrix read
 

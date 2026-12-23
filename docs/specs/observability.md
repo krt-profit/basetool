@@ -1680,9 +1680,9 @@ reports.
   `basetool_scheduled_job_last_success_timestamp_seconds{task}` gauge,
   `basetool_scheduled_job_enabled{task}` gauge and — for the jobs that
   process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the
-  twenty-one wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
+  twenty-two wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
   `rejected_registration_retention`, `audit_retention`,
-  `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `uex_jump_point_sync`, `scwiki_sync`, `loaner_matrix_sync`,
+  `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `uex_jump_point_sync`, `uex_distance_sync`, `scwiki_sync`, `loaner_matrix_sync`,
   `loaner_reconcile`, `business_metrics`,
   `exchange_registry_reconcile`, `exchange_change_retention`, `exchange_connection_retention`, `name_retention`,
   `erasure_register`, `job_order_exchange_fingerprint`, `job_order_exchange_window`) via `TaskMetrics` (`record`
@@ -1712,7 +1712,7 @@ reports.
   `rejected_registration_retention` / `audit_retention` / `exchange_change_retention` /
   `exchange_connection_retention` / `name_retention` / `erasure_register` /
   `job_order_exchange_window` / `loaner_reconcile` / `exchange_catalog_snapshot_build` /
-  `exchange_catalog_snapshot_retention` / `uex_jump_point_sync`, > 26 h),
+  `exchange_catalog_snapshot_retention` / `uex_jump_point_sync` / `uex_distance_sync`, > 26 h),
   `BankLedgerIntegritySweepStale` (`bank_ledger_integrity`, > 6 h, **critical** — while stale the
   violations gauge freezes and `BankLedgerIntegrityViolation` cannot fire),
   `JobOrderIntegritySweepStale` (`job_order_integrity`, > 6 h — same frozen-gauge trap for
@@ -5401,8 +5401,8 @@ REQ-OBS-011, REQ-OBS-012 · **Issues:** #3109
 
 ### REQ-OBS-028 — The route tool is measured and alerted
 
-> [!note] Built so far: the job `uex_jump_point_sync` with its leg in `ScheduledJobStale`; everything
-> else is specified only. The route tool's own spec holds the rules
+> [!note] Built so far: the jobs `uex_jump_point_sync` and `uex_distance_sync` with their legs in
+> `ScheduledJobStale`; everything else is specified only. The route tool's own spec holds the rules
 > ([`trade-routes.md`](trade-routes.md), REQ-TRADE-177…182); this entry is the map the monitoring
 > plane reads them from.
 

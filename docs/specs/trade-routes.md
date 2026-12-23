@@ -165,6 +165,12 @@ shown as an estimate ("≈") with its breakdown.
   systems. It serves a leg whose end has no position: one jump over the orbit-to-orbit distance in
   whole Gm, no obstruction check, marked estimated. Two stops in one orbit (0 Gm) get no quantum
   time, only their overheads. `/terminals_distances` is not used.
+- **The job** (`UexTravelDataScheduler.syncOrbitDistances`) asks for every ordered pair of the systems
+  that are open in the live game, a system with itself included, and stores the answers in
+  `orbit_distance` in one transaction. A pair that could not be read, and a run without a single
+  distance between known orbits, keep every stored distance and fail the run; a pair answered with
+  an empty list keeps its own. A row with an unknown orbit or without a distance is skipped and
+  counted.
 - With neither source the leg, and the route's duration, are **unknown**. The review case for an
   unlinked place (REQ-P4K-035) closes the gap.
 
@@ -173,6 +179,8 @@ shown as an estimate ("≈") with its breakdown.
 - [ ] A leg uses the position chain, else the orbit distance marked estimated, else stays unknown.
 - [ ] Two outposts on opposite sides of a moon are half its circumference apart, not its diameter,
   and the time is marked estimated.
+
+**Enforced by (the job):** `UexOrbitDistanceSyncServiceTest`, `UexTravelDataSchedulerTest`
 
 #### REQ-TRADE-011 — Quantum travel follows the two-stage model of the effective drive
 

@@ -183,6 +183,7 @@ notification_rule_selector notification
 operation operation
 operation_payout_status operation
 orbit catalogue
+orbit_distance catalogue
 org_unit orgunit
 org_unit_membership orgunit
 outpost catalogue

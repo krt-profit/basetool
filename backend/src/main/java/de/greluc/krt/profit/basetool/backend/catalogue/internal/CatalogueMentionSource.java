@@ -189,6 +189,7 @@ public class CatalogueMentionSource implements PersonMentionSource {
         "material",
         "moon",
         "orbit",
+        "orbit_distance",
         "outpost",
         "p4k_import_change",
         "p4k_import_run",
