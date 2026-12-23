@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.LikePatterns;
 import de.greluc.krt.profit.basetool.backend.kernel.ListPages;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
 import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
+import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -65,6 +66,9 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class StarmapAdminService {
+
+  /** How long a link write waits for the lock: long enough for another admin's change to end. */
+  private static final Duration LOCK_WAIT = Duration.ofSeconds(5);
 
   /** The label the shared sync lock logs while a link changes. */
   private static final String LINK_LOCK_LABEL = "starmap link change";
@@ -210,20 +214,23 @@ public class StarmapAdminService {
 
   /**
    * Runs a link write, its transaction included, under the lock the imports and syncs share, so it
-   * never waits for a starmap object an import holds while the import waits for one of its own.
+   * never waits for a starmap object an import holds while the import waits for one of its own. It
+   * waits {@link #LOCK_WAIT} for the lock.
    *
    * @param label the name the lock logs
    * @param write the write
    * @return the row after the write
-   * @throws BusinessConflictException when an import or sync is running
+   * @throws BusinessConflictException when the lock stays held, by an import, a sync or another
+   *     admin's change
    */
   @NotNull
   private StarmapPlaceLinkDto whileNoSyncRuns(
       @NotNull String label, @NotNull Supplier<StarmapPlaceLinkDto> write) {
     AtomicReference<StarmapPlaceLinkDto> written = new AtomicReference<>();
-    if (!syncCoordinator.tryRunExclusively(label, () -> written.set(write.get()))) {
+    if (!syncCoordinator.tryRunExclusively(label, LOCK_WAIT, () -> written.set(write.get()))) {
       throw new BusinessConflictException(
-          "A P4K import or a Wiki or UEX sync is running; change the link once it has finished.");
+          "A P4K import, a Wiki or UEX sync or another admin's change is running; change the link"
+              + " once it has finished.");
     }
     return Objects.requireNonNull(written.get());
   }
