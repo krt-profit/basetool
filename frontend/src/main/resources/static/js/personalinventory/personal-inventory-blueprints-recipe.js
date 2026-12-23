@@ -15,6 +15,7 @@ import {
 import {
     assumptionNote,
     estimatedMark,
+    showMark,
 } from '/js/personalinventory/personal-inventory-blueprint-evidence.js';
 import { createQualityView } from '/js/personalinventory/personal-inventory-blueprint-quality.js';
 import {
@@ -80,6 +81,7 @@ let activeRow = null;
  * @property {HTMLElement} out the value output
  * @property {BpStatBase | null} base the crafted item's base value of the stat, null when unknown
  * @property {HTMLElement | null} factorOut the factor beside the value, null without a base value
+ * @property {HTMLElement | null} mark the mark of an estimated change, null for an evidenced one
  */
 
 /**
@@ -694,7 +696,7 @@ function appendModifierAffects(block, mods, quality, ariaLabel, basis) {
         if (titleParts.length > 0) {
             chip.title = titleParts.join(' · ');
         }
-        chips.push({ modifier: m, out: valueOut, base, factorOut });
+        chips.push({ modifier: m, out: valueOut, base, factorOut, mark });
         affects.appendChild(chip);
     });
 
@@ -837,6 +839,7 @@ function showChipValue(chip, factor, missing) {
     const lang = document.documentElement.lang;
     const additive = isAdditive(chip.modifier);
     const units = statUnitLabels();
+    showMark(chip.mark, factor, additive);
     const factorText =
         factor == null ? missing : formatModifierChange(factor, additive, chip.base, lang, units);
     if (chip.base && chip.factorOut) {

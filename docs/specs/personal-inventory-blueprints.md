@@ -964,7 +964,8 @@ recipe, at the view's branch and slider qualities
 - **Estimated.** For a ship weapon, a fire rate that a quality changes and the DPS computed from it
   carry the mark „geschätzt" with the assumption (REQ-LCALC-001), since the contract shows the effect
   for personal weapons only. The mark also stands on the fire rate of the per-group chips and
-  fire-mode lines (REQ-INV-069); a note above the values states the assumption without a tooltip. The
+  fire-mode lines (REQ-INV-069); a note above the values states the assumption without a tooltip. A
+  value the qualities leave as it is, by a factor of 1.0 for example, carries no mark. The
   backend names the assumptions (`ValueAssumption`): an item counts as a ship weapon by its kind
   `VEHICLE_WEAPON` or its type `WeaponGun`.
 - **Live update.** A slider or toggle recomputes in place after 150 ms of rest; a response a later

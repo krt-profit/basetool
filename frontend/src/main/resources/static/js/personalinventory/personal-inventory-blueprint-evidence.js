@@ -45,6 +45,24 @@ export function estimatedMark(assumptions, dict) {
     return mark;
 }
 
+/** How far a factor may lie from 1, or a summand from 0, and still change nothing. */
+const CHANGE_TOLERANCE = 1e-9;
+
+/**
+ * Shows the mark of an estimated change only while there is a change.
+ *
+ * @param {HTMLElement | null} mark the mark, null for an evidenced value
+ * @param {number | null | undefined} factor the modifier value, null when unknown
+ * @param {boolean} additive whether the modifier value is a summand
+ * @returns {void}
+ */
+export function showMark(mark, factor, additive) {
+    if (mark) {
+        const neutral = additive ? 0 : 1;
+        mark.hidden = factor == null || Math.abs(factor - neutral) <= CHANGE_TOLERANCE;
+    }
+}
+
 /**
  * Renders the note that explains the mark without a tooltip.
  *

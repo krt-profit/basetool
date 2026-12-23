@@ -1,5 +1,8 @@
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
-import { estimatedMark } from '/js/personalinventory/personal-inventory-blueprint-evidence.js';
+import {
+    estimatedMark,
+    showMark,
+} from '/js/personalinventory/personal-inventory-blueprint-evidence.js';
 import {
     formatFactorPercent,
     formatStatNumber,
@@ -20,6 +23,7 @@ import {
  * @property {number} pellets the projectiles per discharge, 1 for a fire rate
  * @property {HTMLElement} out the value output, per projectile for a damage
  * @property {HTMLElement | null} perShotOut the damage per discharge, null for one projectile
+ * @property {HTMLElement | null} mark the mark of an estimated change, null for an evidenced one
  */
 
 /**
@@ -396,17 +400,19 @@ export function renderWeaponModeLines(
             if (pellets > 1) {
                 const out = appendChip(line, label(dict, 'modeDamagePerPellet'), title);
                 const perShotOut = appendChip(line, label(dict, 'modeDamagePerShot'), title);
-                cells.push({ stat, base, pellets, out, perShotOut });
+                cells.push({ stat, base, pellets, out, perShotOut, mark: null });
                 return;
             }
             const name = label(dict, singleChipKey(mode, stat));
             const mark = stat === 'fireRate' ? estimatedMark(fireRateAssumptions, dict) : null;
+            showMark(mark, null, false);
             cells.push({
                 stat,
                 base,
                 pellets,
                 out: appendChip(line, name, title, mark),
                 perShotOut: null,
+                mark,
             });
             if (stat === 'damage') {
                 appendDamageRanges(line, mode, dict, lang);
@@ -433,6 +439,7 @@ export function renderWeaponModeLines(
                 if (cell.stat !== stat) {
                     return;
                 }
+                showMark(cell.mark, factor, additive);
                 const value = formatModeRange(cell.base, factor, additive, 1, lang);
                 cell.out.textContent = stat === 'fireRate' ? `${value} ${rateUnit}` : value;
                 if (cell.perShotOut) {

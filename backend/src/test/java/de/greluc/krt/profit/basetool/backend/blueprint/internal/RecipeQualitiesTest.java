@@ -101,7 +101,7 @@ class RecipeQualitiesTest {
     GameItem shipWeapon = new GameItem();
     shipWeapon.setKind(GameItemKind.VEHICLE_WEAPON);
 
-    RecipeQualityResponse response = weaponAtQualities(shipWeapon);
+    RecipeQualityResponse response = weaponAtFireRateQuality(shipWeapon, 1000);
 
     assertThat(stat(response, RecipeQualities.WEAPON_FIRE_RATE_KEY).assumptions())
         .containsExactly(ValueAssumption.SHIP_WEAPON_FIRE_RATE);
@@ -109,7 +109,22 @@ class RecipeQualitiesTest {
     RecipeQualityResponse.RecipeQualityWeaponMode mode = response.weaponModes().getFirst();
     assertThat(mode.fireRateAssumptions()).containsExactly(ValueAssumption.SHIP_WEAPON_FIRE_RATE);
     assertThat(mode.alpha()).isCloseTo(24.0, within(TOLERANCE));
-    assertThat(mode.nominalDps()).isCloseTo(240.0, within(TOLERANCE));
+    assertThat(mode.nominalDps()).isCloseTo(288.0, within(TOLERANCE));
+  }
+
+  @Test
+  void aShipWeaponsFireRateThatAQualityLeavesAsItIs_isEvidenced() {
+    GameItem shipWeapon = new GameItem();
+    shipWeapon.setKind(GameItemKind.VEHICLE_WEAPON);
+
+    RecipeQualityResponse response = weaponAtFireRateQuality(shipWeapon, 0);
+
+    RecipeQualityResponse.RecipeQualityStat fireRate =
+        stat(response, RecipeQualities.WEAPON_FIRE_RATE_KEY);
+    assertThat(fireRate.state()).isEqualTo(QualityState.ADJUSTED);
+    assertThat(fireRate.change()).isEqualTo(1.0);
+    assertThat(fireRate.assumptions()).isEmpty();
+    assertThat(response.weaponModes().getFirst().fireRateAssumptions()).isEmpty();
   }
 
   @Test
@@ -117,7 +132,8 @@ class RecipeQualitiesTest {
     GameItem shipGun = new GameItem();
     shipGun.setWikiType("WeaponGun");
 
-    assertThat(weaponAtQualities(shipGun).weaponModes().getFirst().fireRateAssumptions())
+    assertThat(
+            weaponAtFireRateQuality(shipGun, 1000).weaponModes().getFirst().fireRateAssumptions())
         .containsExactly(ValueAssumption.SHIP_WEAPON_FIRE_RATE);
   }
 
@@ -127,7 +143,7 @@ class RecipeQualitiesTest {
     personalWeapon.setKind(GameItemKind.WEAPON);
     personalWeapon.setWikiType("WeaponPersonal");
 
-    RecipeQualityResponse response = weaponAtQualities(personalWeapon);
+    RecipeQualityResponse response = weaponAtFireRateQuality(personalWeapon, 1000);
 
     assertThat(stat(response, RecipeQualities.WEAPON_FIRE_RATE_KEY).assumptions()).isEmpty();
     assertThat(response.weaponModes().getFirst().fireRateAssumptions()).isEmpty();
@@ -204,15 +220,17 @@ class RecipeQualitiesTest {
     assertThat(response.rejection()).isEqualTo(QualityRejection.INVALID_QUALITY);
   }
 
-  /** The weapon with ×1.2 damage at Q1000 and a fire rate that Q0 leaves at ×1.0. */
-  private static RecipeQualityResponse weaponAtQualities(@NotNull GameItem weapon) {
+  /** The weapon with ×1.2 damage at Q1000 and a fire rate from ×1.0 at Q0 to ×1.2 at Q1000. */
+  private static RecipeQualityResponse weaponAtFireRateQuality(
+      @NotNull GameItem weapon, int quality) {
     Blueprint recipe =
         recipe(
             null,
             mandatory(0, RecipeQualities.WEAPON_DAMAGE_KEY),
             mandatory(1, RecipeQualities.WEAPON_FIRE_RATE_KEY));
     recipe.setOutputItem(weapon);
-    return evaluate(recipe, List.of(), List.of(entry(position(0), 1000), entry(position(1), 0)));
+    return evaluate(
+        recipe, List.of(), List.of(entry(position(0), 1000), entry(position(1), quality)));
   }
 
   private static RecipeQualityResponse evaluate(

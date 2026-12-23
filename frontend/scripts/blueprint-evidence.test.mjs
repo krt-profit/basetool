@@ -105,6 +105,7 @@ vm.runInContext(
 const fn = (name) => vm.runInContext(name, context);
 const estimatedMark = fn('estimatedMark');
 const assumptionNote = fn('assumptionNote');
+const showMark = fn('showMark');
 const renderWeaponModeLines = fn('renderWeaponModeLines');
 const createQualityView = fn('createQualityView');
 
@@ -114,7 +115,8 @@ const createQualityView = fn('createQualityView');
  * @param {FakeElement} element the element
  * @returns {FakeElement[]} the marks
  */
-const marksOf = (element) => element.all().filter((e) => e.className === 'krt-bp-estimated');
+const marksOf = (element) =>
+    element.all().filter((e) => e.className === 'krt-bp-estimated' && !e.hidden);
 
 const mark = estimatedMark(ASSUMED, DICT);
 assert.equal(mark.textContent, 'geschätzt');
@@ -137,7 +139,7 @@ const rapid = {
     alpha: 10,
     nominalDps: 100,
 };
-const shipLines = renderWeaponModeLines(
+const { element: shipLines, show } = renderWeaponModeLines(
     [rapid],
     ['damage', 'fireRate'],
     DICT,
@@ -145,7 +147,15 @@ const shipLines = renderWeaponModeLines(
     'rpm',
     null,
     ASSUMED,
-).element;
+);
+assert.equal(marksOf(shipLines).length, 0, 'no quality is shown yet');
+show('fireRate', 1, false);
+assert.equal(marksOf(shipLines).length, 0, 'a factor of 1 changes nothing');
+show('fireRate', 0, true);
+assert.equal(marksOf(shipLines).length, 0, 'a summand of 0 changes nothing');
+show('damage', 1.2, false);
+assert.equal(marksOf(shipLines).length, 0, 'a changed damage is evidenced');
+show('fireRate', 1.2, false);
 const markedChips = shipLines
     .all()
     .filter((e) => e.className === 'chip chip--data' && marksOf(e).length > 0);
@@ -158,6 +168,17 @@ assert.equal(
     0,
     'a personal weapon has no mark',
 );
+
+const chipMark = estimatedMark(ASSUMED, DICT);
+showMark(chipMark, 1, false);
+assert.equal(chipMark.hidden, true, 'a chip without a change has no mark');
+showMark(chipMark, null, false);
+assert.equal(chipMark.hidden, true, 'an unknown change has no mark');
+showMark(chipMark, 0.9, false);
+assert.equal(chipMark.hidden, false, 'a chip with a change has the mark');
+showMark(chipMark, 1, true);
+assert.equal(chipMark.hidden, false, 'a summand of 1 is a change');
+showMark(null, 0.9, false);
 
 const modifier = (propertyKey, index) => ({
     propertyKey,

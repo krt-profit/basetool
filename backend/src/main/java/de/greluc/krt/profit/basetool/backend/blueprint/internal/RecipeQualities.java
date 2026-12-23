@@ -62,6 +62,9 @@ final class RecipeQualities {
   /** The property key of the modifier that scales a fire mode's fire rate. */
   static final String WEAPON_FIRE_RATE_KEY = "weapon_firerate";
 
+  /** How far a value may lie from its base, relative to it, and still count as unchanged. */
+  private static final double CHANGE_TOLERANCE = 1e-9;
+
   /**
    * The position a malformed slot path reads as; no recipe has it, so the formula rejects it as
    * {@code unknownSlot} in entry order.
@@ -148,7 +151,7 @@ final class RecipeQualities {
         QualityState state = stateOf(adjustment);
         stats.add(
             new RecipeQualityResponse.RecipeQualityStat(
-                target, state, change, null, null, whenAdjusted(state, assumptions)));
+                target, state, change, null, null, whenChanged(adjustment, assumptions)));
       } else {
         TargetValue value = evaluated.valueOf(target, base);
         stats.add(
@@ -158,23 +161,46 @@ final class RecipeQualities {
                 value.state() == QualityState.ADJUSTED ? change : null,
                 base,
                 value.value(),
-                whenAdjusted(value.state(), assumptions)));
+                whenChanged(base, value.value(), assumptions)));
       }
     }
     return stats;
   }
 
   /**
-   * Keeps the assumptions behind a change only where a quality made one.
+   * Keeps the assumptions behind a change of a stat without a stored base value only where the
+   * qualities make one.
    *
-   * @param state the outcome of the change
+   * @param adjustment the combined change
    * @param assumptions the assumptions behind the change
-   * @return the assumptions, empty unless the state is {@code ADJUSTED}
+   * @return the assumptions, empty for a factor of 1, a summand of 0 and no change at all
    */
   @NotNull
-  private static List<ValueAssumption> whenAdjusted(
-      @NotNull QualityState state, @NotNull List<ValueAssumption> assumptions) {
-    return state == QualityState.ADJUSTED ? assumptions : List.of();
+  private static List<ValueAssumption> whenChanged(
+      @NotNull QualityAdjustment adjustment, @NotNull List<ValueAssumption> assumptions) {
+    return switch (adjustment) {
+      case QualityAdjustment.Factor factor -> whenChanged(1.0, factor.factor(), assumptions);
+      case QualityAdjustment.Summand summand -> whenChanged(0.0, summand.sum(), assumptions);
+      case QualityAdjustment.Unavailable _ -> List.of();
+    };
+  }
+
+  /**
+   * Keeps the assumptions behind a change only where the value differs from the one before it.
+   *
+   * @param before the value before the change, or {@code null}
+   * @param after the value after the change, or {@code null}
+   * @param assumptions the assumptions behind the change
+   * @return the assumptions, empty when either value is missing or both are equal
+   */
+  @NotNull
+  private static List<ValueAssumption> whenChanged(
+      @Nullable Double before, @Nullable Double after, @NotNull List<ValueAssumption> assumptions) {
+    if (before == null || after == null) {
+      return List.of();
+    }
+    double tolerance = CHANGE_TOLERANCE * Math.max(1.0, Math.abs(before));
+    return Math.abs(after - before) <= tolerance ? List.of() : assumptions;
   }
 
   /**
@@ -207,7 +233,7 @@ final class RecipeQualities {
         fireRate.value(),
         projection == null ? null : NominalProjectile.total(projection.alpha()),
         projection == null ? null : NominalProjectile.total(projection.nominalDps()),
-        whenAdjusted(fireRate.state(), fireRateAssumptions));
+        whenChanged(mode.fireRate(), fireRate.value(), fireRateAssumptions));
   }
 
   /**
