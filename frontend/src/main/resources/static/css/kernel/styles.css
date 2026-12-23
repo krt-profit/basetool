@@ -291,6 +291,10 @@
             --krt-tabbar-height: calc(64px + env(safe-area-inset-bottom));
         }
     }
+
+    [hidden]:not([hidden='until-found']) {
+        display: none !important;
+    }
 }
 
 @layer components {
@@ -6100,10 +6104,6 @@
         min-height: var(--touch-target);
     }
 
-    .krt-loading-indicator[hidden] {
-        display: none !important;
-    }
-
     .krt-spinner {
         width: 20px;
         height: 20px;
@@ -7360,7 +7360,7 @@
         justify-content: center;
         width: var(--touch-target-dense);
         height: var(--touch-target-dense);
-        margin-block: calc(-1 * var(--space-1));
+        margin-block: calc((1lh - var(--touch-target-dense)) / 2);
         border-radius: var(--radius-control);
         color: var(--color-gray-2-text);
         transition:
@@ -7379,6 +7379,7 @@
         .place-map {
             width: var(--touch-target);
             height: var(--touch-target);
+            margin-block: calc((1lh - var(--touch-target)) / 2);
             margin-inline-start: calc(-1 * var(--space-2));
         }
 

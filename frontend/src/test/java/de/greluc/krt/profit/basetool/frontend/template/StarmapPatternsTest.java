@@ -26,7 +26,6 @@ import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
-import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
@@ -71,8 +70,7 @@ class StarmapPatternsTest {
 
   private static final Pattern PAINT = Pattern.compile("(?:fill|stroke)=\"([^\"]+)\"");
 
-  private static final Pattern CONTAINER_WIDTH =
-      Pattern.compile("@container map-page \\(width (>=|<) (\\d+)px\\)");
+  private static final Pattern ARRANGEMENT = Pattern.compile("@container map-page ([^{]+?) \\{");
 
   /** The rule that hides the star field, inside a block for forced colours. */
   private static final Pattern NO_STARS_UNDER_FORCED_COLOURS =
@@ -133,9 +131,23 @@ class StarmapPatternsTest {
     String css = resource(STARMAP_CSS);
 
     assertThat(css).contains("container: map-page / size;");
-    assertThat(CONTAINER_WIDTH.matcher(css).results().map(MatchResult::group))
-        .containsExactly(
-            "@container map-page (width >= 1200px)", "@container map-page (width < 768px)");
+    assertThat(ARRANGEMENT.matcher(css).results().map(match -> match.group(1)).distinct())
+        .containsExactlyInAnyOrder(
+            "(width >= 1200px)",
+            "(width < 768px)",
+            "(width < 768px) and (height < 520px)",
+            "(568px <= width < 768px) and (height < 520px)");
+  }
+
+  @Test
+  void aSheetAtFullHeightHidesWhatStandsOnTheMap() throws IOException, URISyntaxException {
+    assertThat(CssRules.read(STARMAP_CSS))
+        .anySatisfy(rule -> {
+          assertThat(rule.selector())
+              .contains("[data-sheet='full']")
+              .endsWith("> .map-page__stage > :is(.map-top, .map-controls, .map-bottom)");
+          assertThat(CssRules.declares(rule.body(), "display", "none")).isTrue();
+        });
   }
 
   private static @NotNull String sprite() throws IOException, URISyntaxException {

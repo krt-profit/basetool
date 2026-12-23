@@ -119,15 +119,15 @@ components in `krt-components.css`.
   A literal `z-index` is allowed only below 50, where it orders the parts of one component (sticky
   table cells, a lifted overflow menu); a new layer that competes across the page is a new token in
   its place in the scale. `ZIndexScaleTest` pins the order and fails on a literal of 50 or more.
-- [ ] **A component that sets its own `display` honours the `hidden` attribute** through a
-  `[hidden]` rule of its own (`.btn[hidden]`, `.chip[hidden]`, `.card[hidden]`, `.alert[hidden]`,
-  the layout primitives `.stack`, `.cluster`, `.split` and `.grid-auto`, and the other entries of
-  the kernel's hidden list), so a script or template hides it with `hidden` alone and a page adds
-  no rule for it.
+- [x] **The `hidden` attribute hides every element**, whatever `display` its class sets, through one
+  important rule in the base layer of `styles.css` (all but `hidden="until-found"`). A script or
+  template shows and hides an element by the attribute alone, never by an inline `display`, and
+  neither a component nor a page adds a rule for it. *`HiddenAttributeTest`,
+  `krt-fetch-swap-press.test.mjs`.*
 
-**Enforced by:** design review, `CustomPropertyExistenceTest`, `ColourTokenCopyTest`,
-`ZIndexScaleTest` (each proven against a planted fixture), plus one lint rule:
-`declaration-property-value-disallowed-list` in `frontend/.stylelintrc.json` and
+**Enforced by:** design review, `HiddenAttributeTest`, `CustomPropertyExistenceTest`,
+`ColourTokenCopyTest`, `ZIndexScaleTest` (the last three proven against a planted fixture), plus
+one lint rule: `declaration-property-value-disallowed-list` in `frontend/.stylelintrc.json` and
 `.stylelintrc.templates.json` fails `:frontend:lintCss` / `:frontend:lintCssInline` on a hex fallback
 inside `var()` (2026-09-22), and an override applies `color-no-hex` to `materials-overview.css`
 (2026-09-23). No gate checks that a colour which is not yet a token should become one.

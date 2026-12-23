@@ -19,7 +19,7 @@
 
 /**
  * Regression tests for the write of krtFetch.swap — the press guard (REQ-FE-038, ADR-0405) and the
- * scroll position it keeps (REQ-FE-039): the transport and krt-press.js run in a vm context over one
+ * scroll position it keeps (REQ-FE-039), and for the loading bar it shows while the fragment loads: the transport and krt-press.js run in a vm context over one
  * fake container, with scripted pointer events, a scripted fetch, a scriptable window scroll and
  * manual timers, so the moment of each fragment write is observable.
  */
@@ -54,8 +54,10 @@ function idle() {
 /**
  * Builds a fresh script context with one swappable container, `#section`, holding `inside`.
  * Each fragment request answers with the body `fragment <n>`, n counting the requests from 1.
+ *
+ * @param {number} [status] the status every request answers with
  */
-function harness() {
+function harness(status = 200) {
     class FakeNode {}
     const inside = new FakeNode();
     const outside = new FakeNode();
@@ -65,6 +67,7 @@ function harness() {
     const timers = [];
     const listeners = new Map();
     let requests = 0;
+    const indicator = { hidden: true, style: {} };
     const container = {
         id: 'section',
         set innerHTML(markup) {
@@ -119,8 +122,8 @@ function harness() {
             requests += 1;
             const body = `fragment ${requests}`;
             return Promise.resolve({
-                ok: true,
-                status: 200,
+                ok: status < 400,
+                status,
                 redirected: false,
                 headers: new Headers(),
                 text: () => Promise.resolve(body),
@@ -163,7 +166,8 @@ function harness() {
             due.forEach((timer) => timer.fn());
             await idle();
         },
-        swap: () => context.krtFetch.swap({ url: '/page', container: '#section' }),
+        swap: () => context.krtFetch.swap({ url: '/page', container: '#section', indicator }),
+        indicator,
         press: (target = inside, extra = {}) =>
             fire('pointerdown', { isPrimary: true, button: 0, target, ...extra }),
         release: () => fire('pointerup', { isPrimary: true }),
@@ -308,6 +312,32 @@ await test('a swap held by a press keeps the scroll position found at its write'
     await h.runTimers();
     assert.equal(await swap, true);
     assert.deepEqual(h.scrolls, [[0, 640]]);
+});
+
+await test('the loading bar shows while the fragment loads and hides with the write', async () => {
+    const h = harness();
+    const swap = h.swap();
+    assert.equal(h.indicator.hidden, false);
+    assert.equal(await swap, true);
+    assert.equal(h.indicator.hidden, true);
+    assert.deepEqual(h.indicator.style, {}, 'the attribute alone shows and hides it');
+});
+
+await test('the loading bar hides after a refused fragment too', async () => {
+    const h = harness(500);
+    const swap = h.swap();
+    assert.equal(h.indicator.hidden, false);
+    assert.equal(await swap, false);
+    assert.equal(h.indicator.hidden, true);
+});
+
+await test('a superseded swap leaves the loading bar to the newer one', async () => {
+    const h = harness();
+    const older = h.swap();
+    const newer = h.swap();
+    assert.equal(await older, false);
+    assert.equal(await newer, true);
+    assert.equal(h.indicator.hidden, true);
 });
 
 if (failures > 0) {
