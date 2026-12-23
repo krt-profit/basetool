@@ -19,6 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.blueprint.internal;
 
+import de.greluc.krt.profit.basetool.backend.blueprint.api.QualityState;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.RecipeQualityRequest;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.RecipeQualityResponse;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityAdjustment;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityContribution;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityEntry;
@@ -26,7 +29,6 @@ import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityE
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityFormula;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityRecipe;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityRecipes;
-import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityState;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.TargetValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintCostRoot;
@@ -35,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRecipePositi
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatBaseDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintWeaponModeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.NominalProjectile;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ValueAssumption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -58,6 +61,9 @@ final class RecipeQualities {
 
   /** The property key of the modifier that scales a fire mode's fire rate. */
   static final String WEAPON_FIRE_RATE_KEY = "weapon_firerate";
+
+  /** How far a value may lie from its base, relative to it, and still count as unchanged. */
+  private static final double CHANGE_TOLERANCE = 1e-9;
 
   /**
    * The position a malformed slot path reads as; no recipe has it, so the formula rejects it as
@@ -89,6 +95,8 @@ final class RecipeQualities {
             .filter(Objects::nonNull)
             .collect(Collectors.toSet());
     QualityRecipe qualityRecipe = QualityRecipes.of(recipe, chosen);
+    List<ValueAssumption> fireRateAssumptions =
+        QualityAssumptions.ofFireRate(recipe.getOutputItem());
     List<QualityEntry> entries = new ArrayList<>(request.qualities().size());
     for (RecipeQualityRequest.RecipeQualityEntry entry : request.qualities()) {
       BlueprintRecipePosition position = entry.position().toPosition();
@@ -103,8 +111,10 @@ final class RecipeQualities {
           new RecipeQualityResponse(
               QualityFormula.FORMULA_VERSION,
               null,
-              stats(qualityRecipe, evaluated, baseStats),
-              modes.stream().map(mode -> weaponMode(evaluated, mode)).toList());
+              stats(qualityRecipe, evaluated, baseStats, fireRateAssumptions),
+              modes.stream()
+                  .map(mode -> weaponMode(evaluated, mode, fireRateAssumptions))
+                  .toList());
     };
   }
 
@@ -115,13 +125,15 @@ final class RecipeQualities {
    * @param recipe the evaluable recipe
    * @param evaluated the formula's result
    * @param baseStats the stored base values
+   * @param fireRateAssumptions the assumptions behind a changed fire rate
    * @return one entry per stat
    */
   @NotNull
   private static List<RecipeQualityResponse.RecipeQualityStat> stats(
       @NotNull QualityRecipe recipe,
       @NotNull QualityEvaluation.Evaluated evaluated,
-      @NotNull List<BlueprintStatBaseDto> baseStats) {
+      @NotNull List<BlueprintStatBaseDto> baseStats,
+      @NotNull List<ValueAssumption> fireRateAssumptions) {
     Map<String, Double> bases = new HashMap<>();
     baseStats.forEach(stat -> bases.put(stat.propertyKey(), stat.baseValue()));
     Set<String> targets = new LinkedHashSet<>();
@@ -133,10 +145,13 @@ final class RecipeQualities {
           Objects.requireNonNull(evaluated.adjustments().get(target), target);
       Double base = bases.get(target);
       Double change = change(adjustment);
+      List<ValueAssumption> assumptions =
+          WEAPON_FIRE_RATE_KEY.equals(target) ? fireRateAssumptions : List.of();
       if (base == null) {
+        QualityState state = stateOf(adjustment);
         stats.add(
             new RecipeQualityResponse.RecipeQualityStat(
-                target, stateOf(adjustment), change, null, null));
+                target, state, change, null, null, whenChanged(adjustment, assumptions)));
       } else {
         TargetValue value = evaluated.valueOf(target, base);
         stats.add(
@@ -145,10 +160,47 @@ final class RecipeQualities {
                 value.state(),
                 value.state() == QualityState.ADJUSTED ? change : null,
                 base,
-                value.value()));
+                value.value(),
+                whenChanged(base, value.value(), assumptions)));
       }
     }
     return stats;
+  }
+
+  /**
+   * Keeps the assumptions behind a change of a stat without a stored base value only where the
+   * qualities make one.
+   *
+   * @param adjustment the combined change
+   * @param assumptions the assumptions behind the change
+   * @return the assumptions, empty for a factor of 1, a summand of 0 and no change at all
+   */
+  @NotNull
+  private static List<ValueAssumption> whenChanged(
+      @NotNull QualityAdjustment adjustment, @NotNull List<ValueAssumption> assumptions) {
+    return switch (adjustment) {
+      case QualityAdjustment.Factor factor -> whenChanged(1.0, factor.factor(), assumptions);
+      case QualityAdjustment.Summand summand -> whenChanged(0.0, summand.sum(), assumptions);
+      case QualityAdjustment.Unavailable _ -> List.of();
+    };
+  }
+
+  /**
+   * Keeps the assumptions behind a change only where the value differs from the one before it.
+   *
+   * @param before the value before the change, or {@code null}
+   * @param after the value after the change, or {@code null}
+   * @param assumptions the assumptions behind the change
+   * @return the assumptions, empty when either value is missing or both are equal
+   */
+  @NotNull
+  static List<ValueAssumption> whenChanged(
+      @Nullable Double before, @Nullable Double after, @NotNull List<ValueAssumption> assumptions) {
+    if (before == null || after == null) {
+      return List.of();
+    }
+    double tolerance = CHANGE_TOLERANCE * Math.max(1.0, Math.abs(before));
+    return Math.abs(after - before) <= tolerance ? List.of() : assumptions;
   }
 
   /**
@@ -156,11 +208,14 @@ final class RecipeQualities {
    *
    * @param evaluated the formula's result
    * @param mode the stored fire mode
+   * @param fireRateAssumptions the assumptions behind a changed fire rate
    * @return the mode's values
    */
   @NotNull
   private static RecipeQualityResponse.RecipeQualityWeaponMode weaponMode(
-      @NotNull QualityEvaluation.Evaluated evaluated, @NotNull BlueprintWeaponModeDto mode) {
+      @NotNull QualityEvaluation.Evaluated evaluated,
+      @NotNull BlueprintWeaponModeDto mode,
+      @NotNull List<ValueAssumption> fireRateAssumptions) {
     Double damageBase =
         mode.damagePerPellet() != null ? mode.damagePerPellet() : mode.damagePerSecond();
     TargetValue damage = evaluated.valueOf(WEAPON_DAMAGE_KEY, damageBase);
@@ -177,7 +232,8 @@ final class RecipeQualities {
         fireRate.state(),
         fireRate.value(),
         projection == null ? null : NominalProjectile.total(projection.alpha()),
-        projection == null ? null : NominalProjectile.total(projection.nominalDps()));
+        projection == null ? null : NominalProjectile.total(projection.nominalDps()),
+        whenChanged(mode.fireRate(), fireRate.value(), fireRateAssumptions));
   }
 
   /**

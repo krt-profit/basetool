@@ -1,0 +1,112 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.loadout.internal;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPort;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
+import java.util.List;
+import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
+
+/**
+ * One port of a ship as a loadout equips it, with the part that counts (REQ-LOADOUT-024). It holds
+ * hidden ports and ports without equipment as well, which no surface lists.
+ *
+ * @param path the port names from the ship down, joined with {@code /}
+ * @param port the port, of the ship's tree or of the part mounted above
+ * @param kind the equipment it takes, or {@code null} when it is no slot
+ * @param listed whether it is a slot a member sees (REQ-LOADOUT-029)
+ * @param origin where the part comes from
+ * @param itemId the part that counts, or {@code null} when the slot is empty or holds a factory
+ *     part the catalogue does not know
+ * @param item the facts of that part, or {@code null}
+ * @param entry the member's entry, a stale one included, or {@code null} without one
+ * @param slots the ports below, those of the part that counts
+ */
+record ResolvedSlot(
+    @NotNull String path,
+    @NotNull LoadoutPort port,
+    @Nullable LoadoutSlotKind kind,
+    boolean listed,
+    @NotNull PartOrigin origin,
+    @Nullable UUID itemId,
+    @Nullable LoadoutItem item,
+    @Nullable JudgedEntry entry,
+    @NotNull @Unmodifiable List<ResolvedSlot> slots) {
+
+  /**
+   * Copies the ports below.
+   *
+   * @param path the port's path
+   * @param port the port
+   * @param kind the equipment it takes
+   * @param listed whether a member sees it
+   * @param origin where the part comes from
+   * @param itemId the part that counts
+   * @param item the facts of that part
+   * @param entry the member's entry
+   * @param slots the ports below
+   */
+  ResolvedSlot {
+    slots = List.copyOf(slots);
+  }
+
+  /**
+   * Tells whether a member can set something on the port.
+   *
+   * @return {@code true} for a listed slot whose path no other port shares
+   */
+  boolean settable() {
+    return listed && !port.pathShared();
+  }
+
+  /**
+   * Tells whether the port holds a part of an item type.
+   *
+   * @param type the item type as the game files spell it
+   * @return whether its part has the type; when no item type is known, whether the port takes it
+   */
+  boolean holds(@NotNull String type) {
+    String itemType = item == null ? null : item.type();
+    return itemType == null ? takes(type) : type.equals(itemType);
+  }
+
+  /**
+   * Tells whether the port takes parts of an item type.
+   *
+   * @param type the item type as the game files spell it
+   * @return {@code true} when one of its entries names the type
+   */
+  boolean takes(@NotNull String type) {
+    return port.types().stream().map(LoadoutSlotKind::withoutSubType).anyMatch(type::equals);
+  }
+
+  /**
+   * Tells whether the port holds a factory part the catalogue does not know.
+   *
+   * @return {@code true} when a part is mounted that has no catalogue item
+   */
+  boolean unknownPart() {
+    return origin != PartOrigin.ENTRY && port.itemGuid() != null && item == null;
+  }
+}

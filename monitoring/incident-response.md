@@ -664,7 +664,7 @@ An audited area has gone unexpectedly quiet. Verify the audit pipeline is record
 
 ### AuditDomainSilenceAnomaly
 
-One audit domain recorded nothing for 30d while others stay active — it may have lost its audit wiring (REQ-AUDIT-001). Check the domain's `auditRecorder.record` calls. `ROLE`/`PERSONAL_INVENTORY`/`MARKET`/`HANGAR`/`BLUEPRINT`/`CONNECTED_APPS`/`SUPPLY`/`PURCHASING`/`CATALOGUE`/`PATCH_CHANGE`/`REPUTATION`/`TRADE_ROUTE` are excluded; review their volume on the `07` per-domain tables. Same `keep_firing_for: 15m` hold.
+One audit domain recorded nothing for 30d while others stay active — it may have lost its audit wiring (REQ-AUDIT-001). Check the domain's `auditRecorder.record` calls. `ROLE`/`PERSONAL_INVENTORY`/`MARKET`/`HANGAR`/`BLUEPRINT`/`CONNECTED_APPS`/`SUPPLY`/`PURCHASING`/`CATALOGUE`/`PATCH_CHANGE`/`REPUTATION`/`TRADE_ROUTE`/`LOADOUT` are excluded; review their volume on the `07` per-domain tables. Same `keep_firing_for: 15m` hold.
 
 ### BankAuditSilenceAnomaly
 

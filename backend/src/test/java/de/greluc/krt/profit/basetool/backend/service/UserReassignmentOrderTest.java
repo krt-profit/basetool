@@ -124,7 +124,8 @@ class UserReassignmentOrderTest {
               + "purchasing_unit_pause.paused_by|",
           "210:NavigationUserReassignment|navigation_preferences.user_id|",
           "220:PatchChangeUserReassignment||patch_change_relocation.user_id",
-          "230:StopOverheadsUserReassignment||trade_route_stop_overheads.user_id");
+          "230:SharingUserReassignment|share_code.owner_id|",
+          "240:StopOverheadsUserReassignment||trade_route_stop_overheads.user_id");
 
   @Autowired private UserAccountMergeService mergeService;
 

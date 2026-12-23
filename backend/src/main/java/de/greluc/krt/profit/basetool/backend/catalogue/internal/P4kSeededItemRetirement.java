@@ -22,9 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemReferenceParticipant;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemPlayability;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -38,10 +36,9 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /**
- * Retires the items an earlier seeding created whose record the seeding rule would now only count —
- * not playable and neither sold in a shop nor produced by a blueprint — and that no member row
- * references (REQ-P4K-056): each is hidden as an admin's hide would. A referenced one stays a
- * {@code SEEDED_NOT_CREATABLE} case.
+ * Retires the items an earlier seeding created whose record the seeding rule would now only count
+ * ({@link P4kItemSeeding#onlyCounted}) and that no member row references (REQ-P4K-056): each is
+ * hidden as an admin's hide would. A referenced one stays a {@code SEEDED_NOT_CREATABLE} case.
  */
 @Component
 @RequiredArgsConstructor
@@ -54,13 +51,13 @@ class P4kSeededItemRetirement {
    *
    * @param stored the stored items
    * @param items the catalogue's items
-   * @param obtainable the GUIDs of the items a shop sells or a blueprint produces
+   * @param seeding the seeding rules of the catalogue's items
    * @param context the run
    */
   void retire(
       @NotNull List<GameItem> stored,
       @NotNull List<P4kItemDto> items,
-      @NotNull Set<UUID> obtainable,
+      @NotNull P4kItemSeeding seeding,
       @NotNull P4kImportContext context) {
     Map<UUID, P4kItemDto> records = new HashMap<>();
     items.forEach(item -> {
@@ -76,10 +73,7 @@ class P4kSeededItemRetirement {
       if (record != null
           && row.getSourceSystems() == GameItemSourceSystem.P4K
           && !row.isP4kRetired()
-          && P4kSeeding.forItem(
-                  P4kClosedSet.parse(P4kItemPlayability.class, record.playability()),
-                  obtainable.contains(guid))
-              == P4kSeeding.COUNT_ONLY) {
+          && seeding.onlyCounted(record)) {
         candidates.put(Objects.requireNonNull(row.getId()), new Candidate(row, record));
       }
     }

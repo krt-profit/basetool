@@ -387,9 +387,46 @@ public interface GameItemRepository
    * @param ids non-empty set of actual row ids
    * @return rows protected against concurrent foreign-key inserts and catalogue edits
    */
+  default List<GameItem> lockReconciliationRows(Collection<UUID> ids) {
+    fenceReferences(ids);
+    return lockRows(ids);
+  }
+
+  /**
+   * Keeps every new row that would name one of some items waiting until the caller's transaction
+   * ends. The lock Hibernate takes for {@link LockModeType#PESSIMISTIC_WRITE}, {@code FOR NO KEY
+   * UPDATE}, lets the foreign-key check of such a row pass.
+   *
+   * @param ids the items; never empty
+   * @return the items, locked in ascending order
+   */
+  @Query(
+      value = "SELECT id FROM game_item WHERE id IN (:ids) ORDER BY id FOR UPDATE",
+      nativeQuery = true)
+  List<UUID> fenceReferences(@Param("ids") Collection<UUID> ids);
+
+  /**
+   * Reads items for a write and locks them in id order.
+   *
+   * @param ids the items; never empty
+   * @return the managed items
+   */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("SELECT g FROM GameItem g WHERE g.id IN :ids ORDER BY g.id")
-  List<GameItem> lockReconciliationRows(@Param("ids") Collection<UUID> ids);
+  List<GameItem> lockRows(@Param("ids") Collection<UUID> ids);
+
+  /**
+   * Holds items against a merge until the caller's transaction ends, in ascending order, as the
+   * foreign-key check of a row that names them does. A merge under way is waited for. Call it
+   * before locking rows a merge moves, because a merge locks its items first.
+   *
+   * @param ids the items about to be named; never empty
+   * @return the ones that still exist
+   */
+  @Query(
+      value = "SELECT id FROM game_item WHERE id IN (:ids) ORDER BY id FOR KEY SHARE",
+      nativeQuery = true)
+  List<UUID> holdAgainstMerge(@Param("ids") Collection<UUID> ids);
 
   /**
    * Lists all UEX-owned identities for both-side name and slug ambiguity checks.

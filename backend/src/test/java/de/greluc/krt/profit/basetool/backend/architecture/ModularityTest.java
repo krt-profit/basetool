@@ -72,6 +72,7 @@ class ModularityTest {
           "kernel",
           "leadership",
           "livesync",
+          "loadout",
           "materialexchange",
           "mission",
           "navigation",
@@ -86,12 +87,13 @@ class ModularityTest {
           "refinery",
           "reputation",
           "scope",
+          "sharing",
           "starmap",
           "supply",
           "traderoute",
           "travel");
 
-  private static final int DECLARED_MODULE_FLOOR = 33;
+  private static final int DECLARED_MODULE_FLOOR = 35;
 
   /**
    * Modules without an {@code api} package: their types lie in the base package, which is their

@@ -1879,11 +1879,16 @@ shared routes and shared loadouts alike ([ADR-0494](../adr/0494-shared-loadouts-
 
 **Acceptance**
 
-- [ ] Codes are unique, ten characters long and from the Crockford alphabet.
-- [ ] A code typed in lower case, with hyphens or spaces, or with I, L or O opens the same route.
+- [x] Codes are unique, ten characters long and from the Crockford alphabet.
+- [x] A code typed in lower case, with hyphens or spaces, or with I, L or O opens the same route.
 - [ ] A signed-out visitor of a link reaches the route after sign-in.
 - [ ] A loadout's code entered on the planner opens the loadout, and a route's code in „Meine Schiffe"
   the route.
+
+`issued_share_code` keeps every code ever handed out, without a member or a target, so an ended code
+never comes back. The code is stored as it is, because its owner sees it again.
+
+**Tests:** `ShareCodeTest`, `ShareCodeGeneratorTest`, `ShareCodeServiceTest`, `ShareCodeConcurrencyTest`
 
 #### REQ-TRADE-089 — A share code reaches no log, trace or audit detail
 
@@ -1894,15 +1899,22 @@ shared routes and shared loadouts alike ([ADR-0494](../adr/0494-shared-loadouts-
 
 **Acceptance**
 
-- [ ] Opening a link leaves no code in the edge log, the frontend's access log or its span.
+- [x] Opening a link leaves no code in the edge log, the frontend's access log or its span.
+
+The edge masks in `00-maps.conf` and `redact-error-log.awk`; every log line and MDC value of the three
+applications passes `PiiMasker`, every URL attribute `ObservationPrivacy`.
+
+**Tests:** `check-edge-nginx.sh`, `PiiMaskerTest`, `PiiMaskingLogstashEncoderTest`,
+`RequestLoggingFilterTest`, `ObservationPrivacyFilterTest`, `TechnicalContractsTest`
 
 #### REQ-TRADE-090 — Any signed-in member opens a shared route under a lookup budget
 
 - Any member who may use the route tool opens a shared route by its code, across all org units; a shared
   loadout opens for every signed-in member (REQ-LOADOUT-037).
-- Every lookup, found or not, costs one token of a Bucket4j budget per member: 30 a minute
-  (`sharing.lookup-budget`), shared by both kinds of share, the web and the exchange. Beyond it the
-  answer is `429` with `Retry-After`.
+- Every lookup, found or not, spends one call of a budget per member: at most 30 within any 60
+  seconds (`app.sharing.lookup-budget`), shared by both kinds of share, the web and the exchange. A
+  call comes back exactly one period after it was made. Beyond the budget the answer is `429` with
+  `Retry-After`; a refused lookup spends nothing.
 - An unknown and a revoked code answer alike: `404`, and the page "Signal verloren – Dieser Code
   wurde widerrufen oder ist unbekannt." with a code field and "Zum Routenplaner". The page is titled
   "Code öffnen", since an unknown code does not say what it was for.
@@ -1911,7 +1923,12 @@ shared routes and shared loadouts alike ([ADR-0494](../adr/0494-shared-loadouts-
 
 - [ ] The 31st lookup within a minute answers `429`, both kinds and web and exchange lookups counted
   together.
-- [ ] A revoked and an unknown code give the same answer.
+- [x] A revoked and an unknown code give the same answer.
+
+The budget holds for the web's lookup of both kinds; the exchange's lookup joins with its resource and
+calls the same `sharing.api.ShareLookup`. A malformed code spends a call and answers as an unknown one.
+
+**Tests:** `ShareLookupServiceTest`, `ShareCodeControllerTest`, `KeyedWindowBudgetTest`
 
 #### REQ-TRADE-091 — A recipient re-plans a shared route and writes nothing back
 

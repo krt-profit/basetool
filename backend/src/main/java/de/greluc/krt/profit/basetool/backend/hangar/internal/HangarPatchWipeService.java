@@ -28,12 +28,14 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipPatchWipe;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipWipeCount;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -66,6 +68,18 @@ public class HangarPatchWipeService implements ShipPatchWipe {
   }
 
   @Override
+  @Transactional(readOnly = true)
+  public @NotNull @Unmodifiable Set<UUID> endingWithWipe(@NotNull Instant liveAt) {
+    Set<UUID> ending = new HashSet<>(shipRepository.findPatchWipeableIds(liveAt));
+    if (!ending.isEmpty()) {
+      ending.addAll(
+          loanerHoldings.endingWithout(
+              shipRepository.findPatchWipeableOwnerIds(liveAt), Set.copyOf(ending)));
+    }
+    return Set.copyOf(ending);
+  }
+
+  @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public @NotNull ShipWipeCount wipe(
       @NotNull Instant liveAt, @NotNull UUID patchChangeId, @NotNull String patchLabel) {
@@ -82,7 +96,7 @@ public class HangarPatchWipeService implements ShipPatchWipe {
       }
       owners.add(owner);
     }
-    int detached = shipRemoval.remove(ships, ShipLeaveCause.DELETED);
+    RemovedShips removed = shipRemoval.remove(ships, ShipLeaveCause.DELETED);
     if (!owners.isEmpty()) {
       loanerHoldings.reconcile(owners, LoanerTrigger.PATCH_CHANGE);
     }
@@ -91,10 +105,12 @@ public class HangarPatchWipeService implements ShipPatchWipe {
         patchChangeId,
         patchLabel,
         null,
-        AuditDetails.of("ships", ships.size())
-            .with("owners", owners.size())
-            .with("detachedUnits", detached)
-            .with("patchChange", patchChangeId));
+        LoadoutAuditMarks.of(
+            removed.loadouts(),
+            AuditDetails.of("ships", ships.size())
+                .with("owners", owners.size())
+                .with("detachedUnits", removed.detachedUnits())
+                .with("patchChange", patchChangeId)));
     owners.forEach(ownLiveSync::shipsChanged);
     return new ShipWipeCount(ships.size(), owners.size());
   }

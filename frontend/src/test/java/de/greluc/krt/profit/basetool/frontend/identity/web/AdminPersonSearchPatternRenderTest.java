@@ -85,9 +85,11 @@ class AdminPersonSearchPatternRenderTest {
         new PersonSearchResultDto(
             List.of(
                 new PersonSearchHitDto(
-                    "MEMBER", "app_user", "username", "abc-1", "Rufzeichen Alpha", "MEMBER"),
-                new PersonSearchHitDto("BANK", "bank_tx", "memo", null, "Buchung Alpha", "BANK"),
-                new PersonSearchHitDto("HANGAR", "ship", "custom_name", "x", "Schiff Alpha", null)),
+                    "MEMBER", "app_user", "username", "abc-1", "Rufzeichen Alpha", "MEMBER", null),
+                new PersonSearchHitDto(
+                    "BANK", "bank_tx", "memo", null, "Buchung Alpha", "BANK", null),
+                new PersonSearchHitDto(
+                    "HANGAR", "ship", "custom_name", "x", "Schiff Alpha", null, null)),
             true,
             List.of("mission_participant.comment"));
 
@@ -113,6 +115,28 @@ class AdminPersonSearchPatternRenderTest {
             "class=\"alert alert-warning\"[^>]*data-testid=\"person-search-truncated\"");
     assertThat(html.split("data-testid=\"person-search-row\"", -1)).hasSize(4);
     assertThat(html.split("class=\"row-link\"", -1)).hasSize(3);
+  }
+
+  /** A hit in a private note names its owner and links to them; no text of the note is there. */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void aWithheldText_isReplacedByItsMember() throws Exception {
+    PersonSearchResultDto result =
+        new PersonSearchResultDto(
+            List.of(
+                new PersonSearchHitDto(
+                    "LOADOUT", "ship_loadout_note", "note", "abc-2", null, "MEMBER", "Beispiel"),
+                new PersonSearchHitDto(
+                    "LOADOUT", "ship_loadout_note", "note", "x", null, null, null)),
+            false,
+            List.of());
+
+    String html = render(result, "q=Alpha");
+
+    assertThat(html)
+        .contains(">Private Notiz von Beispiel, Text nicht angezeigt<")
+        .contains(">Private Notiz, Text nicht angezeigt<")
+        .containsPattern("class=\"row-link\"[^>]*href=\"/members/abc-2/edit\"");
   }
 
   /** A search without hits renders the empty state instead of a bare paragraph. */

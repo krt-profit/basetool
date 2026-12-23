@@ -20,8 +20,10 @@
 package de.greluc.krt.profit.basetool.backend.hangar.api;
 
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * Removes the ships a game patch wiped (REQ-PATCH-015): every member's ships bought in-game,
@@ -38,6 +40,17 @@ public interface ShipPatchWipe {
    */
   @NotNull
   ShipWipeCount countWipeable(@NotNull Instant liveAt);
+
+  /**
+   * Lists every hangar entry {@link #wipe} would end now, without writing: the ships it removes and
+   * the loaners only they grant.
+   *
+   * @param liveAt the patch's live time
+   * @return the ids of the ships and loaners
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> endingWithWipe(@NotNull Instant liveAt);
 
   /**
    * Deletes the ships through the ordinary deletion path inside the caller's transaction, so a

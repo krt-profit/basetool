@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoadoutCount;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipWipeCount;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -85,13 +86,37 @@ class HangarPatchWipeServiceTest {
   }
 
   @Test
+  void theEntriesThatWouldEnd_areTheWipedShipsAndTheLoanersOnlyTheyGrant() {
+    UUID owner = UUID.randomUUID();
+    UUID ship = UUID.randomUUID();
+    UUID loaner = UUID.randomUUID();
+    when(shipRepository.findPatchWipeableIds(LIVE_AT)).thenReturn(Set.of(ship));
+    when(shipRepository.findPatchWipeableOwnerIds(LIVE_AT)).thenReturn(List.of(owner));
+    when(loanerHoldings.endingWithout(List.of(owner), Set.of(ship))).thenReturn(Set.of(loaner));
+
+    assertThat(service.endingWithWipe(LIVE_AT)).containsExactlyInAnyOrder(ship, loaner);
+
+    verifyNoInteractions(shipRemoval, auditRecorder, liveSyncPublisher, loanerLocks);
+  }
+
+  @Test
+  void withoutAShipToWipe_noLoanerEnds() {
+    when(shipRepository.findPatchWipeableIds(LIVE_AT)).thenReturn(Set.of());
+
+    assertThat(service.endingWithWipe(LIVE_AT)).isEmpty();
+
+    verifyNoInteractions(loanerHoldings);
+  }
+
+  @Test
   void theShipsGoThroughTheOrdinaryRemovalWithOneSummaryAndTheirOwnersRooms() {
     User owner = new User();
     owner.setId(UUID.randomUUID());
     List<Ship> ships = List.of(ship(owner), ship(owner));
     when(shipRepository.findPatchWipeableOwnerIds(LIVE_AT)).thenReturn(List.of(owner.getId()));
     when(shipRepository.lockPatchWipeable(LIVE_AT)).thenReturn(ships);
-    when(shipRemoval.remove(ships, ShipLeaveCause.DELETED)).thenReturn(1);
+    when(shipRemoval.remove(ships, ShipLeaveCause.DELETED))
+        .thenReturn(new RemovedShips(1, new ShipLoadoutCount(3, 2)));
 
     ShipWipeCount wiped = service.wipe(LIVE_AT, PATCH_CHANGE, "4.4");
 
@@ -110,7 +135,8 @@ class HangarPatchWipeServiceTest {
             argThat(details ->
                 details.toString().contains("ships=2")
                     && details.toString().contains("owners=1")
-                    && details.toString().contains("detachedUnits=1")));
+                    && details.toString().contains("detachedUnits=1")
+                    && details.toString().endsWith("loadouts=3 activeMarks=2")));
     verify(liveSyncPublisher)
         .publishAfterCommit(
             LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_OWN, owner.getId()), List.of("ships"));
@@ -120,6 +146,7 @@ class HangarPatchWipeServiceTest {
   void withoutShipsOnlyTheSummaryIsRecorded() {
     when(shipRepository.findPatchWipeableOwnerIds(LIVE_AT)).thenReturn(List.of());
     when(shipRepository.lockPatchWipeable(LIVE_AT)).thenReturn(List.of());
+    when(shipRemoval.remove(List.of(), ShipLeaveCause.DELETED)).thenReturn(RemovedShips.NONE);
 
     assertThat(service.wipe(LIVE_AT, PATCH_CHANGE, "4.4")).isEqualTo(new ShipWipeCount(0, 0));
 

@@ -22,7 +22,7 @@ package de.greluc.krt.profit.basetool.backend.patchchange.internal;
 /**
  * The order in which the patch-change effects run and lock (REQ-PATCH-065): stock lots and rows
  * before loaner grants, member loaners and ships, as the backend's lock order puts them, then the
- * refinery orders, the money, the reputation and the home-location phase.
+ * refinery orders, the money, the reputation, the active loadouts and the home-location phase.
  */
 final class PatchEffectOrder {
 
@@ -41,8 +41,11 @@ final class PatchEffectOrder {
   /** The reputation reset: the members' standings. */
   static final int REPUTATION = 500;
 
+  /** The reset of the active loadouts: the marks of the ships the ship wipe left. */
+  static final int LOADOUTS = 600;
+
   /** The home-location prompt: the phase, which locks nothing. */
-  static final int HOME_LOCATION = 600;
+  static final int HOME_LOCATION = 700;
 
   private PatchEffectOrder() {}
 }

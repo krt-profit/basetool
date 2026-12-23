@@ -44,7 +44,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 class StoredQuantumDriveCatalogue implements QuantumDriveCatalogue {
 
-  /** The type of a quantum drive the way {@link LoadoutFitRule#takenTypes()} spells it. */
+  /** The type of a quantum drive the way {@link AcceptedItemTypes#names()} spells it. */
   private static final String DRIVE_TYPE =
       ShipComponentType.QUANTUM_DRIVE.getWikiType().toLowerCase(Locale.ROOT);
 
@@ -107,6 +107,6 @@ class StoredQuantumDriveCatalogue implements QuantumDriveCatalogue {
   }
 
   private static boolean takesDrive(@NotNull ShipTypeLoadoutPort port) {
-    return LoadoutFitRule.of(port, null).takenTypes().contains(DRIVE_TYPE);
+    return new AcceptedItemTypes(port.getTypes()).names().contains(DRIVE_TYPE);
   }
 }

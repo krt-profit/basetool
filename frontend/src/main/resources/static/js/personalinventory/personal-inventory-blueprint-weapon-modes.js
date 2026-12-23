@@ -1,5 +1,9 @@
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
 import {
+    estimatedMark,
+    showMark,
+} from '/js/personalinventory/personal-inventory-blueprint-evidence.js';
+import {
     formatFactorPercent,
     formatStatNumber,
     statValueAt,
@@ -19,6 +23,7 @@ import {
  * @property {number} pellets the projectiles per discharge, 1 for a fire rate
  * @property {HTMLElement} out the value output, per projectile for a damage
  * @property {HTMLElement | null} perShotOut the damage per discharge, null for one projectile
+ * @property {HTMLElement | null} mark the mark of an estimated change, null for an evidenced one
  */
 
 /**
@@ -320,9 +325,10 @@ export function renderMiningLaserLine(laser, dict, lang) {
  * @param {HTMLElement} line the line
  * @param {string} name the chip's label
  * @param {string} title the chip's tooltip
+ * @param {HTMLElement | null} [mark] the mark behind the value, none when left out
  * @returns {HTMLElement} the chip's value output
  */
-function appendChip(line, name, title) {
+function appendChip(line, name, title, mark = null) {
     const chip = document.createElement('span');
     chip.className = 'chip chip--data';
     chip.title = title;
@@ -333,6 +339,10 @@ function appendChip(line, name, title) {
     const out = document.createElement('output');
     out.textContent = '?';
     chip.appendChild(out);
+    if (mark) {
+        chip.appendChild(document.createTextNode(' '));
+        chip.appendChild(mark);
+    }
     line.appendChild(chip);
     return out;
 }
@@ -350,9 +360,20 @@ function appendChip(line, name, title) {
  * @param {string} rateUnit the label of the fire rate's unit
  * @param {BpMiningLaser | null | undefined} laser the crafted mining laser's values, null for an
  *     item without them
+ * @param {ApiDto<'PersonalBlueprintRecipeResponse'>['fireRateAssumptions']} [fireRateAssumptions]
+ *     the assumptions the effect of quality on the fire rate rests on, empty or left out when it is
+ *     evidenced
  * @returns {WeaponModeLines} the lines and the writer of their values
  */
-export function renderWeaponModeLines(modes, stats, dict, lang, rateUnit, laser) {
+export function renderWeaponModeLines(
+    modes,
+    stats,
+    dict,
+    lang,
+    rateUnit,
+    laser,
+    fireRateAssumptions,
+) {
     const element = document.createElement('div');
     element.className = 'krt-bp-mode-lines';
     element.setAttribute('role', 'group');
@@ -379,16 +400,19 @@ export function renderWeaponModeLines(modes, stats, dict, lang, rateUnit, laser)
             if (pellets > 1) {
                 const out = appendChip(line, label(dict, 'modeDamagePerPellet'), title);
                 const perShotOut = appendChip(line, label(dict, 'modeDamagePerShot'), title);
-                cells.push({ stat, base, pellets, out, perShotOut });
+                cells.push({ stat, base, pellets, out, perShotOut, mark: null });
                 return;
             }
             const name = label(dict, singleChipKey(mode, stat));
+            const mark = stat === 'fireRate' ? estimatedMark(fireRateAssumptions, dict) : null;
+            showMark(mark, null, false);
             cells.push({
                 stat,
                 base,
                 pellets,
-                out: appendChip(line, name, title),
+                out: appendChip(line, name, title, mark),
                 perShotOut: null,
+                mark,
             });
             if (stat === 'damage') {
                 appendDamageRanges(line, mode, dict, lang);
@@ -415,6 +439,7 @@ export function renderWeaponModeLines(modes, stats, dict, lang, rateUnit, laser)
                 if (cell.stat !== stat) {
                     return;
                 }
+                showMark(cell.mark, factor, additive);
                 const value = formatModeRange(cell.base, factor, additive, 1, lang);
                 cell.out.textContent = stat === 'fireRate' ? `${value} ${rateUnit}` : value;
                 if (cell.perShotOut) {

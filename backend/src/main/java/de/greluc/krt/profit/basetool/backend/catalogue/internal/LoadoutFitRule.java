@@ -20,8 +20,11 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.AcceptedItemTypes;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFitReason;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFitVerdict;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItemTags;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPort;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import java.util.Collection;
 import java.util.EnumSet;
@@ -36,13 +39,13 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * Judges whether an item fits one loadout port (REQ-P4K-103, ADR-0458): the port must take the
- * item's type and subtype and its size, the item must carry the tags the port requires, and the
- * port must offer the tags the item requires. At a vehicle's own (top-level) port the vehicle's
- * tags add to the port's; at a port of a mounted item their reach is undecided, so they can only
- * leave the fit unverified. Types and tags compare ignoring ASCII case, tags without a leading
- * {@code $}. The port's factory occupant always fits, since the game files place some occupants
- * outside their port's stated constraints.
+ * Judges whether an item fits one loadout port (REQ-P4K-103, ADR-0458): the port must be one a
+ * member can set and take the item's type and subtype and its size, the item must carry the tags
+ * the port requires, and the port must offer the tags the item requires. At a vehicle's own
+ * (top-level) port the vehicle's tags add to the port's; at a port of a mounted item their reach is
+ * undecided, so they can only leave the fit unverified. Types and tags compare ignoring ASCII case,
+ * tags without a leading {@code $}. The port's factory occupant always fits, since the game files
+ * place some occupants outside their port's stated constraints.
  */
 final class LoadoutFitRule {
 
@@ -52,8 +55,14 @@ final class LoadoutFitRule {
   /** The port's factory occupant, or {@code null} when it holds none the catalogue knows. */
   @Nullable private final UUID factoryOccupant;
 
-  /** Whether the game marks the port {@code uneditable}. */
+  /** Whether the game keeps a player from swapping the port's item. */
   private final boolean fixed;
+
+  /** Whether a member sees the port, a hidden one of the shown equipment included. */
+  private final boolean shown;
+
+  /** Whether another port has the same path. */
+  private final boolean pathShared;
 
   /** The item types the port takes. */
   @NotNull private final AcceptedItemTypes types;
@@ -85,20 +94,22 @@ final class LoadoutFitRule {
   /**
    * Reads the constraints of a port.
    *
-   * @param port the stored port
+   * @param port the port
    * @param vehicle the tags of the port's vehicle, or {@code null} when the catalogue has not
    *     stated them
    */
-  private LoadoutFitRule(@NotNull LoadoutPortColumns port, @Nullable VehicleTags vehicle) {
-    factoryOccupant = port.getGameItemId();
-    fixed = port.getFlags().contains(LoadoutPortForest.UNEDITABLE);
-    types = new AcceptedItemTypes(port.getTypes());
-    minSize = port.getMinSize();
-    maxSize = port.getMaxSize();
-    requiredTags = normalized(port.getRequiredTags());
+  private LoadoutFitRule(@NotNull LoadoutPort port, @Nullable VehicleTags vehicle) {
+    factoryOccupant = port.itemId();
+    fixed = port.fixed();
+    shown = port.shown();
+    pathShared = port.pathShared();
+    types = new AcceptedItemTypes(port.types());
+    minSize = port.minSize();
+    maxSize = port.maxSize();
+    requiredTags = normalized(port.requiredTags());
     vehicleRequiredTags = vehicle == null ? null : normalized(vehicle.requiredItemTags());
-    vehiclePort = port.getParentId() == null;
-    Set<String> own = normalized(port.getPortTags());
+    vehiclePort = port.vehiclePort();
+    Set<String> own = normalized(port.portTags());
     if (vehiclePort && vehicle != null) {
       offeredComplete = true;
       offeredTags = union(own, normalized(vehicle.itemPortTags()));
@@ -111,13 +122,13 @@ final class LoadoutFitRule {
   /**
    * Builds the rule of one port.
    *
-   * @param port the stored port
+   * @param port the port
    * @param vehicle the tags of the port's vehicle, or {@code null} when the catalogue has not
    *     stated them
    * @return the rule that judges items against it
    */
   @NotNull
-  static LoadoutFitRule of(@NotNull LoadoutPortColumns port, @Nullable VehicleTags vehicle) {
+  static LoadoutFitRule of(@NotNull LoadoutPort port, @Nullable VehicleTags vehicle) {
     return new LoadoutFitRule(port, vehicle);
   }
 
@@ -135,17 +146,22 @@ final class LoadoutFitRule {
    * Judges one item against the port.
    *
    * @param item the item's facts
-   * @param tags the item's stored tags, or {@code null} when the catalogue states none
    * @return the verdict with every reason that holds
    */
   @NotNull
-  Fit judge(@NotNull LoadoutCandidate item, @Nullable GameItemTags tags) {
+  LoadoutFit judge(@NotNull LoadoutItem item) {
     if (item.id().equals(factoryOccupant)) {
-      return Fit.FACTORY;
+      return LoadoutFit.FITS;
     }
     Set<LoadoutFitReason> reasons = EnumSet.noneOf(LoadoutFitReason.class);
     if (fixed) {
       reasons.add(LoadoutFitReason.FIXED_PORT);
+    }
+    if (!shown) {
+      reasons.add(LoadoutFitReason.HIDDEN_PORT);
+    }
+    if (pathShared) {
+      reasons.add(LoadoutFitReason.PATH_SHARED);
     }
     LoadoutFitReason type = type(item);
     if (type != null) {
@@ -155,17 +171,17 @@ final class LoadoutFitRule {
     if (size != null) {
       reasons.add(size);
     }
-    tags(tags, reasons);
-    return Fit.of(reasons);
+    tags(item.tags(), reasons);
+    return LoadoutFit.of(reasons);
   }
 
   /**
    * Checks the tags each side requires of the other.
    *
-   * @param tags the item's stored tags, or {@code null} when the catalogue states none
+   * @param tags the item's tags, or {@code null} when the catalogue states none
    * @param reasons takes the reasons the tags give
    */
-  private void tags(@Nullable GameItemTags tags, @NotNull Set<LoadoutFitReason> reasons) {
+  private void tags(@Nullable LoadoutItemTags tags, @NotNull Set<LoadoutFitReason> reasons) {
     if (vehicleRequiredTags == null) {
       reasons.add(LoadoutFitReason.VEHICLE_TAGS_UNKNOWN);
     }
@@ -173,7 +189,7 @@ final class LoadoutFitRule {
       reasons.add(LoadoutFitReason.ITEM_TAGS_UNKNOWN);
       return;
     }
-    Set<String> carried = normalized(tags.getTags());
+    Set<String> carried = normalized(tags.tags());
     if (!carried.containsAll(requiredTags)) {
       reasons.add(LoadoutFitReason.MISSING_REQUIRED_TAG);
     }
@@ -181,7 +197,7 @@ final class LoadoutFitRule {
       reasons.add(
           vehiclePort ? LoadoutFitReason.MISSING_REQUIRED_TAG : LoadoutFitReason.LACKS_VEHICLE_TAG);
     }
-    if (!offeredTags.containsAll(normalized(tags.getRequiredTags()))) {
+    if (!offeredTags.containsAll(normalized(tags.requiredTags()))) {
       reasons.add(
           offeredComplete
               ? LoadoutFitReason.PORT_LACKS_TAG
@@ -196,7 +212,7 @@ final class LoadoutFitRule {
    * @return the reason the type gives, or {@code null} when the port takes it
    */
   @Nullable
-  private LoadoutFitReason type(@NotNull LoadoutCandidate item) {
+  private LoadoutFitReason type(@NotNull LoadoutItem item) {
     if (types.entries().isEmpty()) {
       return LoadoutFitReason.TYPE_MISMATCH;
     }
@@ -284,45 +300,6 @@ final class LoadoutFitRule {
       List<String> offered = ship.getItemPortTags();
       List<String> required = ship.getRequiredItemTags();
       return offered == null || required == null ? null : new VehicleTags(offered, required);
-    }
-  }
-
-  /**
-   * The verdict of one item against one port.
-   *
-   * @param verdict the worst verdict among the reasons, {@code FITS} without any
-   * @param reasons every reason that holds, in declaration order
-   */
-  record Fit(
-      @NotNull LoadoutFitVerdict verdict, @NotNull @Unmodifiable List<LoadoutFitReason> reasons) {
-
-    /** The verdict of the port's factory occupant. */
-    static final Fit FACTORY = new Fit(LoadoutFitVerdict.FITS, List.of());
-
-    /**
-     * Copies the reasons.
-     *
-     * @param verdict the verdict
-     * @param reasons the reasons
-     */
-    Fit {
-      reasons = List.copyOf(reasons);
-    }
-
-    /**
-     * Builds the verdict of some reasons.
-     *
-     * @param reasons the reasons that hold
-     * @return the worst verdict among them with the reasons in declaration order
-     */
-    @NotNull
-    static Fit of(@NotNull Set<LoadoutFitReason> reasons) {
-      LoadoutFitVerdict verdict =
-          reasons.stream()
-              .map(LoadoutFitReason::getVerdict)
-              .max(Enum::compareTo)
-              .orElse(LoadoutFitVerdict.FITS);
-      return new Fit(verdict, reasons.stream().sorted().toList());
     }
   }
 }

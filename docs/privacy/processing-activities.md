@@ -1,6 +1,6 @@
 # Record of processing activities (Art. 30 GDPR)
 
-> **Doc type:** Living document — kept in sync with `main`. Last reviewed: 2026-11-22.
+> **Doc type:** Living document — kept in sync with `main`. Last reviewed: 2026-12-23.
 
 Art. 30 GDPR requires a controller to maintain a record of its processing activities. The small-
 organisation exemption in **Art. 30(5) does not apply**: it is available only where processing is
@@ -53,7 +53,8 @@ requires it and duplicating it into further files spreads personal data for no g
 
 - **Purpose:** plan and settle missions, operations, warehouse stock, job orders, refinery orders,
   the hangar, with the loaners the system keeps from a member's own ships and the applied loaner
-  matrix (REQ-HANGAR-034) and the loaner types a member hid (REQ-HANGAR-044), and the personal
+  matrix (REQ-HANGAR-034), the loaner types a member hid (REQ-HANGAR-044) and the loadouts of the
+  ships, and the personal
   inventory and the members' faction standings; run the material exchange; keep the
   organisation chart; publish announcements.
 - **Data:** everything a member creates or that is attributed to them, including **free-text fields**
@@ -62,6 +63,24 @@ requires it and duplicating it into further files spreads personal data for no g
 - **Legal basis:** Art. 6(1)(b) and Art. 6(1)(f).
 - **Where:** the operational tables — `inventory_item*`, `ship`, `hangar_loaner_hidden`, `mission*`, `operation*`,
   `job_order*`, `refinery_order`, `personal_inventory_item`, `personal_blueprint`,
+  `ship_loadout` (the loadouts a member keeps for a ship: the name the member gave, free text, and an
+  optional link to a build on erkul.games, which the Basetool never calls; read by the member alone and
+  found by the admin name search; exported, erased with the ship or the account, except the copy the write
+  journal of A11 keeps for the undo of a ship a connected application deleted,
+  REQ-LOADOUT-019, REQ-LOADOUT-050),
+  `ship_loadout_entry` (the parts the member set on the ship's slots, how the member got each and the
+  qualities of a crafted one, no free text; read, exported and erased like the loadout, whose row names
+  the paint),
+  `ship_loadout_weapon_assignment` (whether the pilot fires a weapon mount, no free text; read, exported
+  and erased like the loadout),
+  `ship_loadout_note` (a member's private notes on slots, free text; read by the member alone, exported and
+  erased like the loadout; the admin name search names the member of a hit and never shows the text,
+  REQ-LOADOUT-051),
+  `ship_active_loadout` (which of them the member marked active, and when; read, exported and erased
+  like the loadout),
+  `share_code` (the code that opens a loadout or route the member shares, and since when; exported,
+  deleted when the member ends the share or with the account), beside `issued_share_code` (every code
+  ever handed out, without a member or a target, so that none is used twice),
   `member_reputation` (the member's standing per game faction and scope as catalogue ids, no free
   text; the members and leaders of the member's org units see it with the member's name, the
   organisation's leadership every member's, REQ-REP-007; exported, erased with the account,
@@ -158,7 +177,8 @@ and a granted erasure request clears matching names (REQ-SEC-062).
   logging layer** (`PiiMaskingPatternLayout` / `PiiMaskingLogstashEncoder`), and no application line
   carries a client IP (REQ-OBS-004). IP addresses and usernames are kept, deliberately, in the edge
   access log (native nginx, ADR-0162; the `krt_no_query` format logs path and referrer without their
-  query string, REQ-OBS-010), the host authentication log and the host
+  query string and without the code of a share link, REQ-OBS-010, REQ-TRADE-089), the host
+  authentication log and the host
   security logs (auditd file integrity, fail2ban bans). rsyslog copies the journal, edge lines
   included, into `/var/log/messages`, held by logrotate to at most 28 days. Keycloak's
   own log output is shipped with its `username=` and `ipAddress=` fields masked by the log shipper
@@ -257,7 +277,7 @@ and a granted erasure request clears matching names (REQ-SEC-062).
   synced data (resource, key, channel, client, installation) with its tombstones, the member's
   loaners and hide marks included (resource `LOANER`); the write journal
   (client, installation, resource, key, action and the entry before and after — which can carry a
-  blueprint note or a ship name); the entries an admin bulk undo left alone; audit rows in the
+  blueprint note or a ship name, and for a deleted ship its loadouts without their notes); the entries an admin bulk undo left alone; audit rows in the
   Blueprints, Lager, Hangar and „Verbundene Anwendungen" areas naming the client; the notifications
   `EXCHANGE_INSTALLATION_CONNECTED` and `EXCHANGE_BULK_UNDO_APPLIED`; transient entries (idempotency
   results 1 h, a staged mass change 30 min, the Redis revocation and deny-list mirror 90 days); in
@@ -452,6 +472,8 @@ The single table every other statement about retention must agree with.
 |                  What                   |                                     Window                                     |                                Enforced by                                 |                      Configuration                      |
 |-----------------------------------------|--------------------------------------------------------------------------------|----------------------------------------------------------------------------|---------------------------------------------------------|
 | Account and its owned data              | Life of the account                                                            | Deletion purges, reassigns or unlinks per REQ-DATA-008                     | —                                                       |
+| Loadouts of a hangar ship               | Life of the ship, at most of the account; when a connected application deletes the ship, a copy without the notes stays in the write journal for its **90 days**, at most the life of the account | `ON DELETE CASCADE` from `ship` (REQ-LOADOUT-021)                          | —                                                       |
+| Share codes of a member                 | Until the member ends the share, at most the life of the account               | Deleted with the share, `ON DELETE CASCADE` from `app_user`                | —                                                       |
 | Refused registration                    | **90 days** after the refusal                                                  | `RejectedRegistrationRetentionTask` (REQ-SEC-057)                          | `app.registrations.rejected-retention.max-age`          |
 | Read notifications                      | **90 days** after being read                                                   | `NotificationRetentionTask` (REQ-NOTIF-009)                                | `app.notifications.retention.max-age`                   |
 | Unread notifications                    | **180 days** after being raised                                                | `NotificationRetentionTask` (REQ-NOTIF-009)                                | `app.notifications.retention.unread-max-age`            |

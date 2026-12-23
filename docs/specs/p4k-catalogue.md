@@ -694,16 +694,16 @@ its `playability` is `player`:
   when the catalogue shows a player can obtain it — a shop's item list names it, or a blueprint
   produces it; any other unclear item is only counted (ADR-0393);
 - an item without a usable name — none, an unresolved key, or a placeholder such as
-  `PH - hdh_boots_01_01_13` or `PLACEHOLDER - …` — is never created and only counted.
+  `PH - hdh_boots_01_01_13` or `PLACEHOLDER - …` — is never created and only counted;
+- an item of type `Module` whose `playability` is `null` or `special` is created as well, without a
+  review case, when it has a usable name and fits an exchangeable slot of a ship whose
+  `playability` is `player` (ADR-0393, last amendment). A slot is exchangeable when it is shown and
+  not fixed (REQ-P4K-103), and an item fits it when the fit rule does not refuse it. A module with
+  any other value, `ai` and `mission` among them, stays uncreated. A run that does not state every
+  loadout neither hides nor reviews such a module as one no rule would create (REQ-P4K-010,
+  REQ-P4K-056).
 
 A created row is visible to members at once; items and ships carry no review flag of their own.
-
-> [!note] Specified, not implemented
-> For the loadouts of hangar ships ([#4316](https://github.com/krt-profit/basetool/issues/4316)), an item of type `Module`
-> whose `playability` is not `player` is created as well, without a review case, when it has a usable
-> name and fits an exchangeable slot of a ship type whose `playability` is `player` (ADR-0393,
-> last amendment). A slot is exchangeable when it is not fixed (REQ-P4K-103), and an item fits it when
-> the fit rule does not refuse it. `ai` and `mission` modules stay uncreated.
 
 **Acceptance**
 
@@ -712,13 +712,14 @@ A created row is visible to members at once; items and ships carry no review fla
 - [x] An unclear item opens a review case only once a blueprint or a shop makes it obtainable; an
   item without a usable name, placeholders included, is neither created nor reviewed.
 - [x] Without the box, nothing is created and the preview still shows the would-be count.
-- [ ] A named `Module` without `playability` that fits a slot of a player ship is created without a
+- [x] A named `Module` without `playability` that fits a slot of a player ship is created without a
   case; one that fits no such slot is only counted.
 
 The box is the APPLY parameter `createItemsAndShips`; a preview counts as if it were ticked. A
 created row has `source_systems = P4K`, and a created ship needs a name no ship holds yet.
 
-**Enforced by:** `P4kImportServiceSeedingTest`, `P4kItemCaseRulesImportTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md),
+**Enforced by:** `P4kImportServiceSeedingTest`, `P4kItemCaseRulesImportTest`,
+`P4kModuleSeedingImportTest` · **Code:** `P4kItemSeeding`, `P4kFittingModules` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md),
 [ADR-0393](../adr/0393-p4k-item-cases-open-only-where-an-admin-can-decide.md) · **Issues:** #2886, #2897
 
 ### REQ-P4K-010 — rows an earlier seeding created are kept, and those no rule would create are reviewed
@@ -2863,7 +2864,10 @@ line with the mark (above); the exchange brings every ship of the type into the 
 so a client's `typeStatus` is never stale ([REQ-XCH-017](external-exchange.md)). Queries of
 other modules read the mark through `ConceptShipJpql.CONCEPT_SHIP_TYPE_IDS`, the subquery form of
 `ConceptShips.isConceptShip`; the unit overview leaves concept types out of its type rows and counts
-them in the box „Nicht flugbereit" ([REQ-HANGAR-001](hangar-squadron-overview.md)).
+them in the box „Nicht flugbereit" ([REQ-HANGAR-001](hangar-squadron-overview.md)). A module that
+compares the catalogue before and after an APPLY run implements `catalogue.api.CatalogueApplyObserver`:
+it is called before the first write and again after the last one, in the run's transaction. The loadouts
+find the entries a Build made stale that way ([REQ-LOADOUT-022](hangar-loadouts.md)).
 
 **Acceptance**
 
@@ -4682,7 +4686,18 @@ reason decides the verdict (`FITS`, `UNVERIFIED`, `DOES_NOT_FIT`):
 
 - **Factory occupant:** the item the port holds from the factory always fits, whatever the other
   rules say; the game files hold default occupants that break their port's stated size or type.
-- **Fixed port:** a port flagged `uneditable` takes no other item (`FIXED_PORT`, does not fit).
+- **Fixed port:** takes no other item (`FIXED_PORT`, does not fit). A port is fixed when its
+  `mountFlags.editability` is `uneditable` or `conflicting`; without `mountFlags` the raw `uneditable`
+  flag decides, ignoring case.
+- **Hidden port:** takes no other item (`HIDDEN_PORT`, does not fit), except an unfixed one that is
+  shown nevertheless. A port is hidden when its `visibility` is `invisible`; without `visibility` the
+  raw `invisible` flag decides, ignoring case. **Six hidden types are shown** while they are not fixed,
+  with the visible ports below them: a port that takes a shield, a cooler, a power plant, a radar, a
+  quantum drive or a flight controller (`FlightController`, the flight blade). Every other hidden port
+  stays out. Whether a player can refit such a port in the game is undecided; p4kx states that the
+  files do not settle it.
+- **Repeated names:** a path that several ports share takes no other item than each port's factory
+  occupant (`PATH_SHARED`, does not fit).
 - **Type:** the item's type must equal an entry of the port's types, ignoring case: an entry
   `Type` takes every subtype, an entry `Type.SubType` that subtype; a subtype that is absent, blank
   or `UNDEFINED` on either side matches any. A port without types takes no other item
@@ -4711,36 +4726,26 @@ Two member reads (`ADMIN`, `LOGISTICIAN`, `KRT_MEMBER`) serve the hangar loadout
 
 - `GET /api/v1/ship-types/{id}/loadout` returns the vehicle's tags (`itemPortTags`,
   `requiredItemTags`, `null` while the catalogue has not stated them) and the ship type's shown
-  ports in game order (as on the item page, REQ-P4K-101: a port flagged `invisible` or taking no
-  item type is left out with its nested ports), each with its `path`, name, display names
-  (`displayName`, `displayNameDe`), sizes, types, fixed flag, `portTags`, `requiredTags`, factory
-  occupant and nested ports. A port's `path` is the port names from the ship down, joined with `/`;
-  it names the port in the second read and in a stored loadout.
-- `GET /api/v1/ship-types/{id}/loadout/fitting-items?path=…` finds the port by path, ignoring case
-  and including hidden ports, and judges every catalogue item a new reference may take whose type
-  the port names, plus the port's factory occupant. It lists the items that fit and those the rule
-  cannot verify, each with its verdict and reasons, the factory occupant first, then by verdict and
-  name; items that do not fit are left out. The list is paged (REQ-API-005).
+  ports in game order (a hidden port that is not shown, or one taking no item type, is left out with
+  its nested ports; the item page, REQ-P4K-101, leaves out every hidden one), each with its `path`,
+  name, display names (`displayName`, `displayNameDe`), sizes, types, fixed flag, whether another port
+  shares its path (`pathShared`), `portTags`, `requiredTags`, factory occupant and nested ports. A
+  port's `path` is the port names from the ship down, joined with `/`; it names the port in the second
+  read and in a stored loadout.
+- `GET /api/v1/ship-types/{id}/loadout/fitting-items?path=…&mountedItemId=…` finds the port by path,
+  ignoring case and including hidden ports, and judges every catalogue item a new reference may take
+  whose type the port names, plus the port's factory occupant. `mountedItemId` names the item mounted
+  at the port above: a part that is not that port's factory occupant is read by its own port tree
+  (REQ-P4K-101), whose top-level ports are ports of a mounted item, never the vehicle's own. The path
+  must start at a top-level port of the ship. It lists the items that fit and those the rule cannot
+  verify, each with its verdict and reasons, the factory occupant first, then by verdict and name;
+  items that do not fit are left out. The list is paged (REQ-API-005).
 
 An unknown ship type or path is `404`. A ship type without a stored tree returns no ports.
 
-> [!note] Specified, not implemented
-> The loadouts of hangar ships ([#4316](https://github.com/krt-profit/basetool/issues/4316),
-> [`hangar-loadouts.md`](hangar-loadouts.md)) change the rule and its reads:
->
-> - **Fixed port.** A port is fixed when its `mountFlags.editability` is `uneditable` or
->   `conflicting`; without `mountFlags` the raw `uneditable` flag decides, ignoring case.
-> - **Hidden port.** A port is hidden when its `visibility` is `invisible`; without `visibility` the raw
->   `invisible` flag decides, ignoring case.
-> - **Six hidden types are shown.** A hidden port that is not fixed is shown, with the visible ports
->   below it, when it takes a shield, a cooler, a power plant, a radar, a quantum drive or a flight
->   controller (`FlightController`, the flight blade). Every other hidden port stays out. Whether a
->   player can refit such a port in the game is undecided; p4kx states that the files do not settle it.
-> - **The mounted part above.** The fitting-items read takes the item mounted above a nested port and
->   judges against that item's own port tree (REQ-P4K-101). A top-level port of an item's tree is a port
->   of a mounted item, never the vehicle's own port.
-> - **Repeated names.** A path that several ports share is reported as such and takes no other item than
->   each port's factory occupant.
+Other modules, the hangar loadouts first ([`hangar-loadouts.md`](hangar-loadouts.md)), call the rule
+through `catalogue.api.LoadoutCatalogueReader`: it reads the port trees of some ship types and items
+and the facts of their parts with a fixed number of queries, and judges on that snapshot.
 
 **Acceptance**
 
@@ -4759,15 +4764,16 @@ An unknown ship type or path is `404`. A ship type without a stored tree returns
   fitting-items read lists the occupant first, then the items that fit, then the unverified ones,
   paged, and leaves out the items that do not fit and those a new reference may not take.
 - [x] An unknown ship type or path is `404`; a signed-in user without a member role is refused.
-- [ ] A hidden, unfixed port of the six types is shown and takes a fitting item; another hidden port and a
+- [x] A hidden, unfixed port of the six types is shown and takes a fitting item; another hidden port and a
   fixed one of the six types do not.
-- [ ] The fitting items of a slot below a swapped part follow that part's ports, and the vehicle's tags
+- [x] The fitting items of a slot below a swapped part follow that part's ports, and the vehicle's tags
   only leave them unverified.
+- [x] A path two ports share is reported and lists only their factory occupants.
 
-**Enforced by:** `LoadoutFitRuleTest`, `LoadoutPortForestTest`, `ShipLoadoutControllerMvcTest`,
-`ListPagesTest`, `AuthorizationMatrixTest` · **Code:** `LoadoutFitRule`, `LoadoutPortForest`,
-`ShipLoadoutService`, `LoadoutItemRepository`, `ShipLoadoutController`, `LoadoutFitReason`,
-`LoadoutFitVerdict` · **ADR:**
+**Enforced by:** `LoadoutFitRuleTest`, `LoadoutPortForestTest`, `LoadoutCatalogueReaderTest`,
+`ShipLoadoutControllerMvcTest`, `ListPagesTest`, `AuthorizationMatrixTest` · **Code:**
+`LoadoutFitRule`, `LoadoutPortForest`, `LoadoutPort`, `LoadoutCatalogueReader`, `ShipLoadoutService`,
+`LoadoutItemRepository`, `ShipLoadoutController`, `LoadoutFitReason`, `LoadoutFitVerdict` · **ADR:**
 [ADR-0458](../adr/0458-a-loadout-fit-rule-judges-conservatively-and-trusts-the-factory-occupant.md)
 · **Issues:** #2822, #2820
 
@@ -4999,7 +5005,8 @@ stat's.
   biochemical, stun (`SHIELD_RESISTANCE_<TYPE>_{MIN,MAX}`, `SHIELD_ABSORPTION_<TYPE>_{MIN,MAX}`);
   a list of another length gives no values and leaves its facts unstated. `maxHealth` stays the
   blueprint stat `SHIELD_MAX_HEALTH`. The order of the damage types is an inference: p4kx states
-  that its evidence leaves the labels unresolved.
+  that its evidence leaves the labels unresolved. These facts therefore carry the assumption
+  `SHIELD_DAMAGE_TYPES` (REQ-LCALC-001).
 - **Quantum drive** (`configurations.quantumDrives`): `jumpRange` (metres; a range at or above
   10^38, the game's mark of a drive without a limit, gives no value); every `standard` value but
   `driveSpeed`, which stays `QUANTUM_SPEED`; every `spline` value with its `driveSpeed`; the five
@@ -5066,8 +5073,9 @@ stat's.
   catalogue keeps them, and a partial `vehicleArmor` keeps the vehicle armour facts.
 - [x] An item merge moves the facts the survivor lacks and archives both items' facts.
 - [x] The exchange catalogue's item stats carry the facts in property order.
+- [x] Every fact that names the damage type of a shield range, and no other, carries the assumption.
 - [ ] A page that names the damage types of the shield ranges marks them as estimated
-  (REQ-LCALC-001; specified, not implemented).
+  (REQ-LCALC-001). No page names them yet.
 
 **Enforced by:** `P4kReducedItemFactsTest`, `GameItemFactTest`, `GameItemFactWriterTest`,
 `P4kItemStatReconcilerFactGroupsTest`, `P4kReducedLiveCatalogueTest`,

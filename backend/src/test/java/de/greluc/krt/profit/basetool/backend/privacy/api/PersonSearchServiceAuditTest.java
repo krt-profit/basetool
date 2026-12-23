@@ -26,6 +26,7 @@ import static org.mockito.Mockito.verify;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
 import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
+import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -45,12 +46,13 @@ class PersonSearchServiceAuditTest {
 
   @Mock private AuditService auditService;
 
+  @Mock private UserRepository users;
+
   @Mock private EntityManager entityManager;
 
   @Test
   void recordSearch_recordsTheLengthAndNeverTheTerm() {
-    PersonSearchService service =
-        new PersonSearchService(auditService, new PersonMentionRegistry(List.of()), entityManager);
+    PersonSearchService service = service();
 
     service.recordSearch(
         TERM, new PersonSearchService.PersonSearchResult(List.of(hit(), hit()), true, List.of()));
@@ -68,8 +70,7 @@ class PersonSearchServiceAuditTest {
 
   @Test
   void recordSearch_measuresTheTrimmedTerm() {
-    PersonSearchService service =
-        new PersonSearchService(auditService, new PersonMentionRegistry(List.of()), entityManager);
+    PersonSearchService service = service();
 
     service.recordSearch(
         "  " + TERM + "  ",
@@ -84,11 +85,24 @@ class PersonSearchServiceAuditTest {
   }
 
   /**
+   * Builds the search over no table.
+   *
+   * @return the service with the mocked audit log
+   */
+  private PersonSearchService service() {
+    return new PersonSearchService(
+        auditService,
+        new PersonMentionRegistry(List.of()),
+        new WithheldMentions(List.of(), users),
+        entityManager);
+  }
+
+  /**
    * One arbitrary hit, since only the number of them reaches the payload.
    *
    * @return the hit
    */
   private static PersonSearchHitDto hit() {
-    return new PersonSearchHitDto("MEMBER", "app_user", "username", null, "snippet", "label");
+    return new PersonSearchHitDto("MEMBER", "app_user", "username", null, "snippet", "label", null);
   }
 }

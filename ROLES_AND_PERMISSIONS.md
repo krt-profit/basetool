@@ -546,7 +546,7 @@ linked specifications.
 | Correct recorded material provision quantity, attribution or original quality (current contribution authority; current Inventory rights and row versions for physical changes) | ❌ | ✅³ | ❌ | ✅³ | ✅ |
 | **Delete** job order (`hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
 | Wipe the whole Lager (`DELETE /api/v1/inventory/all`, `hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
-| Record a **patch change** for every org unit, preview it, read its history and correct its label (`/api/v1/patch-changes/admin/**`, `hasRole('ADMIN')`, also when pinned to one unit; REQ-PATCH-001); its effects reach every member's data, the running refinery orders started before the live time and the faction standings stored before it included (REQ-PATCH-019) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Record a **patch change** for every org unit, preview it, read its history and correct its label (`/api/v1/patch-changes/admin/**`, `hasRole('ADMIN')`, also when pinned to one unit; REQ-PATCH-001); its effects reach every member's data, the running refinery orders started before the live time and the faction standings stored and the active loadouts marked before it included (REQ-PATCH-019, REQ-LOADOUT-023) | ❌ | ❌ | ❌ | ❌ | ✅ |
 | End a patch change's open **home-location phase** early, and choose a member's new home location **on the member's behalf**, which relocates the member (`/api/v1/patch-changes/admin/{id}/phase-end`, `/api/v1/patch-changes/admin/members/{userId}/home-location`, the member tab `/admin/members/{id}/home-location`; `hasRole('ADMIN')`; REQ-PATCH-022, REQ-PATCH-024). While the home-location gate holds the admin, the patch-change page with the phase end and the location curation stay open to them, and only to an admin (REQ-PATCH-063) | ❌ | ❌ | ❌ | ❌ | ✅ |
 | Choose the **own** new home location after a patch change, once per phase, and read the own prompt (`/home-location`, `/api/v1/patch-changes/me/home-location`; any member whose account is older than the live time; until then the home-location gate holds the member's web session, REQ-PATCH-020…022) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Change another member's stock rows or ships from before the live time while that member's relocation is pending (`409 RELOCATION_PENDING` for everyone but the holder and admins on the web, and for every exchange client; REQ-PATCH-023) | ❌ | ❌ | ❌ | ❌ | ✅ |
@@ -1313,9 +1313,15 @@ show it. ² Also the `Catalogue Curator`, as today (REQ-SEC-095).
 
 ### 3.17 Loadouts of hangar ships (REQ-LOADOUT-\*, REQ-LCALC-\*)
 
-> **Specified, not implemented** ([`hangar-loadouts.md`](docs/specs/hangar-loadouts.md),
-> [`loadout-calculator.md`](docs/specs/loadout-calculator.md)). The rows below are the target the
-> implementing slices pin in the authorization golden (`authorization-matrix.txt`, REQ-SEC-074).
+> **In progress** ([`hangar-loadouts.md`](docs/specs/hangar-loadouts.md),
+> [`loadout-calculator.md`](docs/specs/loadout-calculator.md)). Built: the owner creates, reads, equips,
+> copies, renames, links, activates, calculates and deletes the loadouts of an own ship, moves its parts between slots and writes private notes on them
+> (`/api/v1/loadouts/**`, `isAuthenticated()`,
+> the caller from the token); another member's ship or loadout answers `404`. Every signed-in member looks
+> up a share code (`/api/v1/share-codes/lookup`, `isAuthenticated()`, 30 a minute per member,
+> REQ-TRADE-090). The other rows are the
+> target the implementing slices pin in the authorization golden (`authorization-matrix.txt`,
+> REQ-SEC-074).
 
 There is no role of its own. „Mission circle" is a manager or registered participant of a mission the ship
 is assigned to, until the mission ends; „Officer reach" is REQ-SEC-015 in the ship's owning unit.

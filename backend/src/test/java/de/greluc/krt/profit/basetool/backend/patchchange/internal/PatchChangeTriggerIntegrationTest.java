@@ -130,6 +130,7 @@ class PatchChangeTriggerIntegrationTest {
             RefineryCancellationEffect.class,
             CurrencyWipeEffect.class,
             ReputationResetEffect.class,
+            LoadoutResetEffect.class,
             HomeLocationPromptEffect.class);
   }
 
@@ -229,7 +230,7 @@ class PatchChangeTriggerIntegrationTest {
       assertThat(statusOf(openBefore)).isEqualTo(RefineryOrderStatus.OPEN);
 
       PatchChangeOptions withoutPrompt =
-          new PatchChangeOptions(Set.of(), true, false, false, false);
+          new PatchChangeOptions(Set.of(), true, false, false, false, false);
       trigger.trigger(
           new TriggerPatchChangeRequest("0.1", PatchKind.REBUILD, LIVE_AT, withoutPrompt, "0.1"));
       assertThat(history.history()).extracting(PatchChangeDto::label).containsExactly("0.1");
@@ -256,7 +257,7 @@ class PatchChangeTriggerIntegrationTest {
   void anOptionSwitchedOffLeavesItsAreaAlone() {
     UUID openBefore = persistOrder(RefineryOrderStatus.OPEN, BEFORE);
     PatchChangeOptions withoutRefinery =
-        new PatchChangeOptions(Set.of(), false, false, true, false);
+        new PatchChangeOptions(Set.of(), false, false, true, false, false);
 
     PatchChangeDto recorded =
         trigger.trigger(
@@ -269,11 +270,33 @@ class PatchChangeTriggerIntegrationTest {
     assertThat(recorded.options()).isEqualTo(withoutRefinery);
     assertThat(statusOf(openBefore)).isEqualTo(RefineryOrderStatus.OPEN);
     assertThat(auditCount("REPUTATION_STANDINGS_RESET_BY_PATCH", recorded.id())).isZero();
+    assertThat(auditCount("LOADOUT_ACTIVE_CLEARED_BY_PATCH", recorded.id())).isZero();
+  }
+
+  @Test
+  void theLoadoutOptionRunsTheResetAndKeepsTheOptionWithTheRecord() {
+    PatchChangeOptions withLoadouts =
+        new PatchChangeOptions(Set.of(), false, false, true, false, true);
+
+    PatchChangeDto recorded =
+        trigger.trigger(
+            new TriggerPatchChangeRequest(
+                "0.1", PatchKind.FULL_WIPE, LIVE_AT, withLoadouts, "0.1"));
+
+    assertThat(recorded.counts())
+        .extracting(PatchCountDto::kind)
+        .containsExactly(
+            PatchCount.MEMBERS_ASKED,
+            PatchCount.ACTIVE_LOADOUTS_CLEARED,
+            PatchCount.ACTIVE_LOADOUT_MEMBERS_AFFECTED);
+    assertThat(history.history()).extracting(PatchChangeDto::options).containsExactly(withLoadouts);
+    assertThat(auditCount("LOADOUT_ACTIVE_CLEARED_BY_PATCH", recorded.id())).isEqualTo(1L);
   }
 
   @Test
   void theReputationOptionRunsTheResetAndKeepsTheOptionWithTheRecord() {
-    PatchChangeOptions withReputation = new PatchChangeOptions(Set.of(), false, false, true, true);
+    PatchChangeOptions withReputation =
+        new PatchChangeOptions(Set.of(), false, false, true, true, false);
 
     PatchChangeDto recorded =
         trigger.trigger(
@@ -340,7 +363,9 @@ class PatchChangeTriggerIntegrationTest {
         .contains(
             PatchCount.MEMBERS_ASKED,
             PatchCount.REPUTATION_STANDINGS_CLEARED,
-            PatchCount.REPUTATION_MEMBERS_AFFECTED);
+            PatchCount.REPUTATION_MEMBERS_AFFECTED,
+            PatchCount.ACTIVE_LOADOUTS_CLEARED,
+            PatchCount.ACTIVE_LOADOUT_MEMBERS_AFFECTED);
     assertThat(statusOf(openBefore)).isEqualTo(RefineryOrderStatus.OPEN);
     assertThat(history.history()).isEmpty();
   }

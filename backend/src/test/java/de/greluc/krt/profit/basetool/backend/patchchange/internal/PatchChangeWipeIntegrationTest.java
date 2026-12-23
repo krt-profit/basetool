@@ -187,7 +187,7 @@ class PatchChangeWipeIntegrationTest {
         new WipeException(WipeExceptionTarget.MATERIAL, gold, WipeExceptionMode.KEEP);
     PatchChangeOptions options =
         new PatchChangeOptions(
-            EnumSet.allOf(WipeGroup.class), Set.of(keepGold), true, false, true, false);
+            EnumSet.allOf(WipeGroup.class), Set.of(keepGold), true, false, true, false, false);
     double lagerFrames = frames("inventory_all");
     double orderFrames = frames("order_detail");
     double queueFrames = frames("orders_queue");
@@ -284,7 +284,13 @@ class PatchChangeWipeIntegrationTest {
                 PatchKind.REBUILD,
                 LIVE_AT,
                 new PatchChangeOptions(
-                    Set.of(WipeGroup.MATERIALS_REFINED), Set.of(), false, false, false, false),
+                    Set.of(WipeGroup.MATERIALS_REFINED),
+                    Set.of(),
+                    false,
+                    false,
+                    false,
+                    false,
+                    false),
                 "0.1"));
 
     assertThat(exists(WipedTable.INVENTORY_ITEM, goldBefore)).isFalse();
@@ -317,7 +323,8 @@ class PatchChangeWipeIntegrationTest {
             preset.cancelRefineryOrders(),
             preset.currencyWipe(),
             preset.homeLocationPrompt(),
-            preset.resetReputation());
+            preset.resetReputation(),
+            false);
 
     trigger.trigger(
         new TriggerPatchChangeRequest("0.1", PatchKind.REBUILD, LIVE_AT, options, "0.1"));
@@ -338,7 +345,7 @@ class PatchChangeWipeIntegrationTest {
     UUID onKeptRow = pledge(foldedSource, carrierAfter);
     PatchChangeOptions options =
         new PatchChangeOptions(
-            Set.of(WipeGroup.MATERIALS_RAW), Set.of(), false, false, false, false);
+            Set.of(WipeGroup.MATERIALS_RAW), Set.of(), false, false, false, false, false);
 
     trigger.trigger(
         new TriggerPatchChangeRequest("0.1", PatchKind.REBUILD, LIVE_AT, options, "0.1"));
@@ -370,6 +377,7 @@ class PatchChangeWipeIntegrationTest {
                 new PatchChangeOptions(
                     Set.of(WipeGroup.MATERIALS_REFINED),
                     Set.of(keepGold, wipeRifle),
+                    false,
                     false,
                     false,
                     false,
@@ -417,7 +425,13 @@ class PatchChangeWipeIntegrationTest {
             new PatchChangePreviewRequest(
                 LIVE_AT,
                 new PatchChangeOptions(
-                    Set.of(WipeGroup.MATERIALS_REFINED), Set.of(), false, false, false, false)));
+                    Set.of(WipeGroup.MATERIALS_REFINED),
+                    Set.of(),
+                    false,
+                    false,
+                    false,
+                    false,
+                    false)));
 
     assertThat(preview.wipe().writtenAfterLiveTime()).isEqualTo(1);
   }
@@ -447,7 +461,7 @@ class PatchChangeWipeIntegrationTest {
    */
   private static PatchChangePreviewRequest previewOf(@NotNull Set<WipeException> exceptions) {
     return new PatchChangePreviewRequest(
-        LIVE_AT, new PatchChangeOptions(Set.of(), exceptions, false, false, false, false));
+        LIVE_AT, new PatchChangeOptions(Set.of(), exceptions, false, false, false, false, false));
   }
 
   private @NotNull UUID user(@NotNull String prefix) {

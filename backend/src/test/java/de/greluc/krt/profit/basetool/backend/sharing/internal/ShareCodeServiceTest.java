@@ -1,0 +1,120 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.sharing.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCode;
+import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCodes;
+import de.greluc.krt.profit.basetool.backend.sharing.api.ShareKind;
+import de.greluc.krt.profit.basetool.backend.sharing.api.ShareTarget;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Covers handing out and ending share codes (REQ-TRADE-088, REQ-LOADOUT-037, REQ-LOADOUT-040). */
+@SpringBootTest
+@Transactional
+class ShareCodeServiceTest {
+
+  @Autowired private ShareCodes shareCodes;
+  @Autowired private ShareRepository shares;
+  @Autowired private ApplicationContext context;
+  @Autowired private JdbcTemplate jdbc;
+
+  private UUID owner;
+  private ShareTarget loadout;
+
+  @BeforeEach
+  void seed() {
+    owner = HangarFixtures.of(context).withTag("ShareCode").user("owner").getId();
+    loadout = new ShareTarget(ShareKind.LOADOUT, UUID.randomUUID());
+  }
+
+  @Test
+  void sharingASharedTargetAgain_givesTheSameCode() {
+    ShareCode code = shareCodes.share(loadout, owner);
+
+    assertThat(shareCodes.share(loadout, owner)).isEqualTo(code);
+    assertThat(shareCodes.codeOf(loadout)).contains(code);
+  }
+
+  @Test
+  void anEndedShare_hasNoCode_andANewShareGetsANewOne() {
+    ShareCode first = shareCodes.share(loadout, owner);
+
+    assertThat(shareCodes.end(loadout)).isTrue();
+
+    assertThat(shareCodes.codeOf(loadout)).isEmpty();
+    assertThat(shareCodes.end(loadout)).isFalse();
+    assertThat(shareCodes.share(loadout, owner)).isNotEqualTo(first);
+  }
+
+  @Test
+  void aCodeThatWasEverIssued_isDrawnAgainWithoutBeingUsed() {
+    ShareCode ended = shareCodes.share(loadout, owner);
+    shareCodes.end(loadout);
+    ShareCode running =
+        shareCodes.share(new ShareTarget(ShareKind.ROUTE, UUID.randomUUID()), owner);
+    ShareCode unused = new ShareCodeGenerator().draw();
+    ShareCodeGenerator generator = mock(ShareCodeGenerator.class);
+    when(generator.draw()).thenReturn(ended, running, unused);
+
+    assertThat(new ShareCodeService(shares, generator).share(loadout, owner)).isEqualTo(unused);
+  }
+
+  @Test
+  void aSourceThatOnlyRepeatsItself_isGivenUp() {
+    ShareCode running =
+        shareCodes.share(new ShareTarget(ShareKind.ROUTE, UUID.randomUUID()), owner);
+    ShareCodeGenerator generator = mock(ShareCodeGenerator.class);
+    when(generator.draw()).thenReturn(running);
+    ShareCodeService service = new ShareCodeService(shares, generator);
+
+    assertThatThrownBy(() -> service.share(loadout, owner))
+        .isInstanceOf(IllegalStateException.class)
+        .message()
+        .doesNotContain(running.value());
+  }
+
+  @Test
+  void deletingTheAccount_endsItsShares_andKeepsTheCodeUsed() {
+    ShareCode code = shareCodes.share(loadout, owner);
+
+    jdbc.update("DELETE FROM app_user WHERE id = ?", owner);
+
+    assertThat(count("share_code", code)).isZero();
+    assertThat(count("issued_share_code", code)).isEqualTo(1);
+  }
+
+  private long count(String table, ShareCode code) {
+    return jdbc.queryForObject(
+        "SELECT COUNT(*) FROM " + table + " WHERE code = ?", Long.class, code.value());
+  }
+}

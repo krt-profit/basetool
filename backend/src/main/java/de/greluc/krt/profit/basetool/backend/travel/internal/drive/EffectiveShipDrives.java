@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDrivePort;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveRefusal;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
+import de.greluc.krt.profit.basetool.backend.travel.api.EquippedShip;
 import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDriveQuery;
@@ -73,6 +74,17 @@ class EffectiveShipDrives implements ShipDrives {
               ? own(storedDriveOf(ship, stored), port, drives)
               : chosen(ship.chosenDriveId(), port, drives);
         })
+        .toList();
+  }
+
+  @NotNull
+  @Override
+  public List<ShipDrive> flownWith(@NotNull List<EquippedShip> ships) {
+    DriveTable drives = new DriveTable(catalogue.drives());
+    Map<UUID, QuantumDrivePort> ports =
+        catalogue.portsOf(ships.stream().map(EquippedShip::shipTypeId).collect(Collectors.toSet()));
+    return ships.stream()
+        .map(ship -> own(ship.drive(), ports.get(ship.shipTypeId()), drives))
         .toList();
   }
 

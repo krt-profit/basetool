@@ -23,10 +23,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import de.greluc.krt.profit.basetool.logging.PiiMaskingPatternLayout;
 import jakarta.servlet.ServletException;
 import java.io.IOException;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -90,6 +93,26 @@ class RequestLoggingFilterTest {
     ILoggingEvent event = appender.list.get(0);
     assertThat(event.getLevel()).isEqualTo(Level.INFO);
     assertThat(event.getFormattedMessage()).contains("GET", "/missions", "-> 200");
+  }
+
+  @Test
+  void shareLinkRequest_ShouldLeaveNoCodeInTheRenderedLine() throws ServletException, IOException {
+    RequestLoggingFilter filter = new RequestLoggingFilter(propsWithThreshold(10_000L));
+    LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
+    PiiMaskingPatternLayout layout = new PiiMaskingPatternLayout();
+    layout.setPattern("%msg");
+    layout.setContext(context);
+    layout.start();
+
+    for (String path : List.of("/loadouts/code/R1KQ2M9X0D", "/trade-routes/code/r1kq-2m9x-0d")) {
+      filter.doFilter(
+          new MockHttpServletRequest("GET", path), new MockHttpServletResponse(), (_, _) -> {});
+    }
+
+    assertThat(appender.list.stream().map(layout::doLayout))
+        .hasSize(2)
+        .anySatisfy(line -> assertThat(line).startsWith("GET /loadouts/code/*** -> 200"))
+        .anySatisfy(line -> assertThat(line).startsWith("GET /trade-routes/code/*** -> 200"));
   }
 
   @Test

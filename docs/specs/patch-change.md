@@ -3,7 +3,8 @@
 > **Status:** The record, the options, the trigger with the refinery effect, the admin page with
 > its history, the audit area, the `patch` change source and the no-mixing rule are implemented
 > (REQ-PATCH-001…009), the wipe by group and exception with its dependents, preview and audit
-> (REQ-PATCH-010…018), the reputation reset (REQ-PATCH-019), the home-location phase with its gate, lock and in-place relocation
+> (REQ-PATCH-010…018), the reputation reset (REQ-PATCH-019), the reset of the active loadouts
+> (REQ-LOADOUT-023), the home-location phase with its gate, lock and in-place relocation
 > (REQ-PATCH-020…029), the profile setting „Meine Home Location“ as form default
 > (REQ-PATCH-030…033), the currency wipe (REQ-PATCH-040…046) and the exchange resource with the
 > home-location choice through a client and the patch change named in stale pushes
@@ -77,11 +78,10 @@ The patch kind presets the options, and the admin may change each before the tri
 | Currency wipe (Bank reset, aUEC orders) | off | off, offered |
 | Home-location prompt | on | on |
 | Reset faction standings | off | on |
+| Reset active loadouts | off | on |
 
-> [!note] Specified, not implemented
-> A sixth option for the loadouts of hangar ships ([#4316](https://github.com/krt-profit/basetool/issues/4316)): „Aktive
-> Loadouts zurücksetzen", off for a rebuild and on for a full wipe. It clears the active mark of every
-> loadout marked before the live time and keeps the loadouts (REQ-LOADOUT-023).
+„Aktive Loadouts zurücksetzen" clears the active mark of every loadout of a hangar ship marked before
+the live time and keeps the loadouts ([REQ-LOADOUT-023](hangar-loadouts.md)).
 
 The wipe groups are fixed: consumables, FPS equipment, ship components and vehicle weapons, raw
 materials, refined materials, materials that cannot be refined, other items and in-game ships
@@ -89,14 +89,14 @@ materials, refined materials, materials that cannot be refined, other items and 
 record stores every option as triggered (`patch_change_wipe_group`, `patch_change_wipe_exception`
 and the option columns of `patch_change`). The trigger runs the effect of every option: the
 refinery effect (REQ-PATCH-006), the wipe (REQ-PATCH-012, REQ-PATCH-015), the reputation reset
-(REQ-PATCH-019), the home-location phase (REQ-PATCH-020…029) and the currency wipe
-(REQ-PATCH-040).
+(REQ-PATCH-019), the reset of the active loadouts (REQ-LOADOUT-023), the home-location phase
+(REQ-PATCH-020…029) and the currency wipe (REQ-PATCH-040).
 
 **Acceptance**
 
 - [x] Each kind's preset matches the table; an option switched off leaves its area untouched and
   is stored as off.
-- [ ] „Aktive Loadouts zurücksetzen" is preset off for a rebuild and on for a full wipe.
+- [x] „Aktive Loadouts zurücksetzen" is preset off for a rebuild and on for a full wipe.
 
 **Enforced by:** `PatchChangeTriggerIntegrationTest`, `PatchChangeOptionsTest` · **Code:**
 `PatchChangeOptions`, `PatchKind`, `WipeGroup`
@@ -297,8 +297,9 @@ The audit domain `PATCH_CHANGE` keeps the patch-change trail (REQ-AUDIT-001):
 Each affected area records **one** summary event per trigger in its own trail, with counts and the
 patch change id: the refinery `REFINERY_ORDERS_CANCELED_BY_PATCH` with the number of orders
 cancelled, the wipe's areas as REQ-PATCH-017 lists them, the currency wipe's two events
-(REQ-PATCH-046) and the reputation's `REPUTATION_STANDINGS_RESET_BY_PATCH` (REQ-PATCH-019). Single orders are not audited one by one. No free text and no personal data go
-into any details. The area has its own filter and DE/EN labels in the admin viewer.
+(REQ-PATCH-046), the reputation's `REPUTATION_STANDINGS_RESET_BY_PATCH` (REQ-PATCH-019) and the
+loadouts' `LOADOUT_ACTIVE_CLEARED_BY_PATCH` (REQ-LOADOUT-023). Single orders are not audited one by
+one. No free text and no personal data go into any details. The area has its own filter and DE/EN labels in the admin viewer.
 
 The existing `basetool_audit_events_total{domain}` counts the area by itself; `AuditDomainSilenceAnomaly`
 exempts `PATCH_CHANGE`, because patch changes are rare (REQ-OBS-011).
@@ -468,8 +469,8 @@ The preview counts, from what the live time selects:
   them, shown in the group table;
 - per exception, the rows of its entry, shown on its chip;
 - the selected stock rows written after the live time, shown as a warning (REQ-PATCH-003);
-- the ships whose active loadout mark would go, while the option of REQ-LOADOUT-023 is on (specified,
-  not implemented).
+- the ships whose active loadout mark would go and their owners, while the option of REQ-LOADOUT-023
+  is on; ships the same patch change wipes are left out.
 
 One survey per transaction and plan serves the tiles and the breakdown, so they agree
 (`WipeSurvey`). There is no list of removed rows for members and no undo; the preview and the typed
@@ -1529,12 +1530,13 @@ Lager's lots, and the rows it planned stay as they were until it locks them.
 Every write that locks a row the trigger also locks takes the hierarchy lock before that row: the
 web and exchange refinery-order writes, the decisions on a supply pledge, a purchasing deal's lock,
 the job-order money notice guard, the account erasure and the account merge. The effects run in one
-fixed order: stock, ships, refinery orders, money, reputation, home-location phase.
+fixed order: stock, ships, refinery orders, money, reputation, active loadouts, home-location phase.
 
 **Acceptance**
 
 - [x] The trigger takes the history, then the hierarchy exclusively, before any effect runs.
-- [x] The effects run stock, ships, refinery orders, currency, reputation, home location.
+- [x] The effects run stock, ships, refinery orders, currency, reputation, active loadouts, home
+  location.
 - [x] A stock write under the exclusive hold takes no lot lock; any other takes one per lot.
 - [x] The refinery-order, exchange refinery-order, supply-pledge, purchasing-deal, money-notice,
   erasure and merge paths take the hierarchy lock before their row locks.

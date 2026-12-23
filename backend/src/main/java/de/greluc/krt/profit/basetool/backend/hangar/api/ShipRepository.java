@@ -29,6 +29,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -114,6 +115,28 @@ public interface ShipRepository
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("SELECT s FROM Ship s WHERE s.id = :id AND s.owner.id = :owner AND" + NOT_LOANER)
   Optional<Ship> lockOwnedById(@Param("id") UUID id, @Param("owner") UUID owner);
+
+  /**
+   * Finds an entry of a member's hangar, own ship or loaner; another member's is not returned.
+   *
+   * @param id the ship's id
+   * @param owner the member
+   * @return the ship, if it exists and the member holds it
+   */
+  @Query("SELECT s FROM Ship s WHERE s.id = :id AND s.owner.id = :owner")
+  Optional<Ship> findHeldBy(@Param("id") UUID id, @Param("owner") UUID owner);
+
+  /**
+   * Locks an entry of a member's hangar, own ship or loaner, so that writes of what belongs to the
+   * ship queue; another member's is neither returned nor locked.
+   *
+   * @param id the ship's id
+   * @param owner the member
+   * @return the ship, locked for this transaction, if it exists and the member holds it
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT s FROM Ship s WHERE s.id = :id AND s.owner.id = :owner")
+  Optional<Ship> lockHeldBy(@Param("id") UUID id, @Param("owner") UUID owner);
 
   /**
    * Whether an id names one of a member's loaners, for the exchange's refusal {@code IS_LOANER}
@@ -209,6 +232,15 @@ public interface ShipRepository
    */
   @Query("SELECT COUNT(DISTINCT s.owner.id) FROM Ship s WHERE " + PATCH_WIPEABLE)
   long countPatchWipeableOwners(@Param("cutoff") Instant cutoff);
+
+  /**
+   * Lists the ships a patch wipe with the given live time removes, without locking them.
+   *
+   * @param cutoff the patch's live time
+   * @return the ship ids
+   */
+  @Query("SELECT s.id FROM Ship s WHERE " + PATCH_WIPEABLE)
+  Set<UUID> findPatchWipeableIds(@Param("cutoff") Instant cutoff);
 
   /**
    * Lists the members who own a ship a patch wipe with the given live time removes, without locking

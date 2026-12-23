@@ -1453,6 +1453,20 @@ val testBlueprintQualityRequestJs =
       ),
     )
   }
+val testBlueprintEvidenceJs =
+  registerNodeScriptTest(
+    "testBlueprintEvidenceJs",
+    "Regression tests for the mark of an estimated value in the blueprint recipe: which values carry it and its assumption.",
+    "scripts/blueprint-evidence.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(
+      fileTree("src/main/resources/static/js/personalinventory") {
+        include("personal-inventory-blueprint-*.js")
+      },
+    )
+  }
 val testCatalogueAdminJs =
   registerNodeScriptTest(
     "testCatalogueAdminJs",
@@ -1897,6 +1911,7 @@ tasks.named("check").configure {
     testBlueprintStatsJs,
     testBlueprintWeaponModesJs,
     testBlueprintQualityRequestJs,
+    testBlueprintEvidenceJs,
     testCatalogueAdminJs,
     testShipTypePickerJs,
     testListFilterJs,

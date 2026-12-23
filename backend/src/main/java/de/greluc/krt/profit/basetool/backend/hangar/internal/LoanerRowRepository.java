@@ -79,7 +79,7 @@ interface LoanerRowRepository extends Repository<Ship, UUID> {
   String changeLockTimeout(@Param("timeout") String timeout);
 
   /**
-   * Lists the members' own ships as the grant rule reads them: owner, type and unit.
+   * Lists the members' own ships as the grant rule reads them: id, owner, type and unit.
    *
    * @param owners the members, not empty
    * @return one row per ship that is no loaner
@@ -87,7 +87,7 @@ interface LoanerRowRepository extends Repository<Ship, UUID> {
   @Query(
       "SELECT new"
           + " de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerRowRepository$HeldShip("
-          + "s.owner.id, s.shipType.id, o.id) FROM Ship s LEFT JOIN s.owningOrgUnit o"
+          + "s.id, s.owner.id, s.shipType.id, o.id) FROM Ship s LEFT JOIN s.owningOrgUnit o"
           + " WHERE s.owner.id IN :owners AND"
           + ShipRepository.NOT_LOANER)
   List<HeldShip> findHeldShips(@Param("owners") Collection<UUID> owners);
@@ -252,11 +252,16 @@ interface LoanerRowRepository extends Repository<Ship, UUID> {
   /**
    * One ship of a member as the grant rule reads it.
    *
+   * @param shipId the ship
    * @param ownerId the member
    * @param shipTypeId the ship's type
    * @param orgUnitId the ship's org unit, or {@code null} for none
    */
-  record HeldShip(@NotNull UUID ownerId, @NotNull UUID shipTypeId, @Nullable UUID orgUnitId) {}
+  record HeldShip(
+      @NotNull UUID shipId,
+      @NotNull UUID ownerId,
+      @NotNull UUID shipTypeId,
+      @Nullable UUID orgUnitId) {}
 
   /**
    * One loaner row of a member.

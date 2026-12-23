@@ -42,7 +42,7 @@ scan decides.
    lock, the job-order money notice guard, the account erasure and the account merge. Their order
    then matches the trigger's: hierarchy before rows.
 4. **The effects run in one fixed order**, set by `@Order` from `PatchEffectOrder`: stock, ships,
-   refinery orders, money, reputation, home-location phase. It follows the backend's lock order of
+   refinery orders, money, reputation, active loadouts, home-location phase. It follows the backend's lock order of
    lots and rows before loaner grants, member loaners and ships.
 
 ## Consequences

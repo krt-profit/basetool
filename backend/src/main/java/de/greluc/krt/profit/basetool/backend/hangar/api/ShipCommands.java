@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.hangar.api;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import tools.jackson.databind.JsonNode;
 
 /**
  * The hangar's ship writes for other modules (plan §5.3): each joins the caller's transaction and
@@ -137,4 +138,29 @@ public interface ShipCommands {
    *     the ship
    */
   int deleteShip(@NotNull UUID member, @NotNull UUID shipId);
+
+  /**
+   * Captures the loadouts of one of the member's ships before {@link #deleteShip(UUID, UUID)}, for
+   * the undo of the deletion (REQ-LOADOUT-019).
+   *
+   * @param member the owning member
+   * @param shipId the ship
+   * @return the loadouts in a form only {@link #restoreLoadouts(UUID, UUID, JsonNode)} reads, or
+   *     {@code null} for a ship without any
+   * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the member has no
+   *     such ship
+   */
+  @Nullable
+  JsonNode captureLoadouts(@NotNull UUID member, @NotNull UUID shipId);
+
+  /**
+   * Gives a ship the undo of a deletion added the loadouts of the deleted one (REQ-LOADOUT-019).
+   *
+   * @param member the owning member
+   * @param shipId the new ship
+   * @param captured what {@link #captureLoadouts(UUID, UUID)} returned for the deleted ship
+   * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the member has no
+   *     such ship
+   */
+  void restoreLoadouts(@NotNull UUID member, @NotNull UUID shipId, @NotNull JsonNode captured);
 }

@@ -59,6 +59,8 @@ class NoStoreApiScopesTest {
         "/api/v1/refinery-orders/all",
         "/api/v1/users/admin/person-search",
         "/api/v1/patch-changes/admin",
+        "/api/v1/loadouts/ships/00000000-0000-4000-8000-000000000000",
+        "/api/v1/share-codes/lookup",
         "/api/v1/reputation/me",
         "/api/v1/reputation/admin/users/00000000-0000-0000-0000-000000000001",
         "/api/v1/audit/MISSION",
@@ -200,7 +202,7 @@ class NoStoreApiScopesTest {
         .as(
             "the number of no-store families. Raise it here when you add one, and add the path to"
                 + " sensitiveFamiliesMatch in the same change")
-        .isEqualTo(40);
+        .isEqualTo(42);
     assertThat(NoStoreApiScopes.revalidateFamilies()).hasSize(29);
   }
 }

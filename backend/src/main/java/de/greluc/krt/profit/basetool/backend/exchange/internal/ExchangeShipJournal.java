@@ -54,6 +54,7 @@ import tools.jackson.databind.ObjectMapper;
 public class ExchangeShipJournal implements ExchangeEntryRestorer {
 
   private static final String EXTERNAL_ID = "externalId";
+  private static final String LOADOUTS = "loadouts";
 
   private final ShipRepository shipRepository;
   private final ShipTypeRepository shipTypeRepository;
@@ -93,7 +94,7 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
       }
       String before = data.getLast().getBeforeState();
       if ((before != null && State.unreadable(objectMapper.readTree(before)))
-          || !restoreShip(scope, newest.getEntityKey(), read(before))) {
+          || !restoreShip(scope, newest.getEntityKey(), read(before), loadoutsOf(newest))) {
         return ExchangeUndoService.GONE;
       }
     }
@@ -110,6 +111,35 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
   @Nullable
   State read(@Nullable String json) {
     return json == null ? null : State.read(objectMapper.readTree(json));
+  }
+
+  /**
+   * Builds the journal state of a ship a client deletes.
+   *
+   * @param ship the ship's state
+   * @param loadouts the loadouts the deletion takes along, or {@code null} for none
+   * @return the state as the journal stores it
+   */
+  static @NotNull Map<String, Object> deletedState(
+      @NotNull State ship, @Nullable JsonNode loadouts) {
+    Map<String, Object> state = ship.toJournal();
+    if (loadouts != null) {
+      state.put(LOADOUTS, loadouts);
+    }
+    return state;
+  }
+
+  /**
+   * Reads the loadouts a client's deletion took along.
+   *
+   * @param newest the client's newest write to the ship
+   * @return the loadouts, or {@code null} when it was no deletion or took none
+   */
+  private @Nullable JsonNode loadoutsOf(@NotNull ExchangeJournalEntry newest) {
+    return newest.getAction() == ExchangeJournalAction.SHIP_REMOVE
+            && newest.getBeforeState() != null
+        ? objectMapper.readTree(newest.getBeforeState()).get(LOADOUTS)
+        : null;
   }
 
   /**
@@ -135,23 +165,27 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
 
   /**
    * Removes, updates or recreates a ship to match its earlier state, including its earlier org unit
-   * while it is one of the member's stampable units; a recreated ship gets a new id and does not
-   * rejoin mission units, and one whose unit is not restored is stamped like a client's create. The
-   * earlier origin is restored unless an import has since locked the ship; a ship restored with a
-   * concept type reads {@code PLEDGE} whatever its earlier origin was (REQ-P4K-080). The undo takes
-   * the member's loaner locks first and brings the loaners in line after a restore
-   * (REQ-HANGAR-036).
+   * while it is one of the member's stampable units; a recreated ship gets a new id and the
+   * loadouts the deletion took along, does not rejoin mission units, and one whose unit is not
+   * restored is stamped like a client's create. The earlier origin is restored unless an import has
+   * since locked the ship; a ship restored with a concept type reads {@code PLEDGE} whatever its
+   * earlier origin was (REQ-P4K-080). The undo takes the member's loaner locks first and brings the
+   * loaners in line after a restore (REQ-HANGAR-036).
    *
    * @param scope the member and the member's stampable units
    * @param rawId the ship's id
    * @param before the state before the client's first write, or {@code null} when it was absent
+   * @param loadouts the loadouts the client's deletion took along, or {@code null} for none
    * @return whether the ship could be restored
    */
   private boolean restoreShip(
-      @NotNull UndoScope scope, @NotNull String rawId, @Nullable State before) {
+      @NotNull UndoScope scope,
+      @NotNull String rawId,
+      @Nullable State before,
+      @Nullable JsonNode loadouts) {
     UUID member = scope.member();
     shipCommands.lockLoaners(member);
-    boolean restored = restoreShipOf(scope, rawId, before);
+    boolean restored = restoreShipOf(scope, rawId, before, loadouts);
     if (restored) {
       shipCommands.settleLoaners(member);
     }
@@ -164,10 +198,14 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
    * @param scope the member and the member's stampable units
    * @param rawId the ship's id
    * @param before the state before the client's first write, or {@code null} when it was absent
+   * @param loadouts the loadouts the client's deletion took along, or {@code null} for none
    * @return whether the ship could be restored
    */
   private boolean restoreShipOf(
-      @NotNull UndoScope scope, @NotNull String rawId, @Nullable State before) {
+      @NotNull UndoScope scope,
+      @NotNull String rawId,
+      @Nullable State before,
+      @Nullable JsonNode loadouts) {
     UUID member = scope.member();
     UUID shipId = UUID.fromString(rawId);
     Optional<Ship> ship = shipRepository.lockOwnedById(shipId, member);
@@ -204,10 +242,12 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
       unit = null;
     }
     if (ship.isEmpty()) {
-      if (unit == null) {
-        shipCommands.addShipForClient(member, dto);
-      } else {
-        shipCommands.addShipForClientInOrgUnit(member, dto, unit.id());
+      Ship added =
+          unit == null
+              ? shipCommands.addShipForClient(member, dto)
+              : shipCommands.addShipForClientInOrgUnit(member, dto, unit.id());
+      if (loadouts != null) {
+        shipCommands.restoreLoadouts(member, added.getId(), loadouts);
       }
       return true;
     }

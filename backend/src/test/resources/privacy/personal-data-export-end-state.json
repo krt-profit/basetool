@@ -322,6 +322,36 @@
     } ],
     "truncated" : false
   }, {
+    "key" : "loadouts",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "ship_type" : "Zzz Export Hull",
+      "ship_name" : "Schiff von ZzzExportSubjectZzz und #OTHER_MEMBER#",
+      "name" : "Loadout von #OTHER_MEMBER#",
+      "erkul_url" : "https://www.erkul.games/loadout/#OTHER_MEMBER#",
+      "paint" : null,
+      "build_version" : null,
+      "active_since" : "<instant>",
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "shares",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER", "SYSTEM" ],
+    "rows" : [ {
+      "kind" : "LOADOUT",
+      "code" : "R1KQ2M9X0D",
+      "created_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
     "key" : "homeLocationChoices",
     "right" : "ART_15",
     "activity" : "OPERATIONS",
@@ -334,6 +364,47 @@
       "relocated_at" : "<instant>",
       "rows_moved" : 3,
       "ships_moved" : 1
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "loadoutSlots",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "loadout" : "Loadout von #OTHER_MEMBER#",
+      "slot_path" : "hardpoint_shield",
+      "part" : null,
+      "acquisition" : null,
+      "blueprint_guid" : null,
+      "qualities" : "[]"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "loadoutNotes",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "loadout" : "Loadout von #OTHER_MEMBER#",
+      "slot_path" : "hardpoint_shield",
+      "note" : "Gekauft von #OTHER_MEMBER#",
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "loadoutWeaponAssignments",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "loadout" : "Loadout von #OTHER_MEMBER#",
+      "slot_path" : "hardpoint_nose",
+      "assignment" : "PILOT"
     } ],
     "truncated" : false
   }, {
@@ -1946,6 +2017,7 @@
       "currency_wipe" : false,
       "home_location_prompt" : true,
       "reset_reputation" : false,
+      "reset_active_loadouts" : false,
       "triggered_by_member" : true,
       "phase_ended_by_member" : false
     } ],

@@ -47,6 +47,9 @@ target|JOB_ORDER|job_order_money_operation|selected_accountless_name|order_id|JO
 target|JOB_ORDER|job_order_money_recipient|accountless_name|order_id|JOB_ORDER
 target|JOB_ORDER|job_order|comment|id|JOB_ORDER
 target|JOB_ORDER|job_order|handle|id|JOB_ORDER
+target|LOADOUT|ship_loadout_note|note|id|null|withheld
+target|LOADOUT|ship_loadout|erkul_url|id|null
+target|LOADOUT|ship_loadout|name|id|null
 target|LOCATION|location|description|id|null
 target|LOCATION|location|name|id|null
 target|MARKET|material_exchange_offer|remark|id|MARKET
@@ -328,6 +331,8 @@ exempt-column|ship.insurance
 exempt-column|ship.origin
 exempt-column|ship.pledge_cost_currency
 exempt-column|ship.pledge_id
+exempt-column|ship_loadout.build_version
+exempt-column|ship_loadout_note.slot_path
 exempt-column|supply_donation.decline_reason
 exempt-column|supply_donation.status
 exempt-column|supply_need.priority
@@ -387,6 +392,7 @@ exempt-table|game_item_signature
 exempt-table|game_item_stat
 exempt-table|game_item_tags
 exempt-table|game_item_weapon_mode
+exempt-table|issued_share_code
 exempt-table|jump_point_edge
 exempt-table|jurisdiction
 exempt-table|loaner_matrix_application
@@ -425,6 +431,9 @@ exempt-table|reputation_scope_standing
 exempt-table|reputation_standing
 exempt-table|resource_type
 exempt-table|resource_type_cargo_container
+exempt-table|share_code
+exempt-table|ship_loadout_entry
+exempt-table|ship_loadout_weapon_assignment
 exempt-table|ship_type
 exempt-table|ship_type_loadout_digest
 exempt-table|ship_type_loadout_port

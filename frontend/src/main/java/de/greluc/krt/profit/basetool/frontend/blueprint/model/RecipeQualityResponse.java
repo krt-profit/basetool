@@ -49,13 +49,16 @@ public record RecipeQualityResponse(
    * @param change the combined factor or summand, {@code null} unless adjusted
    * @param base the crafted item's base value, or {@code null}
    * @param value the value at the qualities, or {@code null}
+   * @param assumptions the assumptions the change and the value rest on, e.g. {@code
+   *     "SHIP_WEAPON_FIRE_RATE"}; empty when they are evidenced
    */
   public record RecipeQualityStat(
       String propertyKey,
       @BackendEnumAsString String state,
       @Nullable Double change,
       @Nullable Double base,
-      @Nullable Double value) {}
+      @Nullable Double value,
+      List<String> assumptions) {}
 
   /**
    * One fire mode's inputs and nominal values at the qualities.
@@ -68,6 +71,8 @@ public record RecipeQualityResponse(
    * @param fireRate the discharges per minute, or {@code null}
    * @param alpha the damage of one discharge, or {@code null}
    * @param nominalDps the theoretical damage per second, or {@code null}
+   * @param fireRateAssumptions the assumptions the fire rate and the nominal damage per second rest
+   *     on, empty when they are evidenced
    */
   public record RecipeQualityWeaponMode(
       int modeIndex,
@@ -77,5 +82,6 @@ public record RecipeQualityResponse(
       @BackendEnumAsString String fireRateState,
       @Nullable Double fireRate,
       @Nullable Double alpha,
-      @Nullable Double nominalDps) {}
+      @Nullable Double nominalDps,
+      List<String> fireRateAssumptions) {}
 }

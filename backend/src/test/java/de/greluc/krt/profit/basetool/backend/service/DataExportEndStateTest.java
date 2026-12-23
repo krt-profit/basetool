@@ -78,6 +78,7 @@ import java.nio.file.Path;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -158,6 +159,8 @@ class DataExportEndStateTest {
     seedAudit();
     seedImportNamesAndPayouts();
     seedReputation();
+    seedLoadout();
+    seedShare();
     entityManager.flush();
     entityManager.clear();
 
@@ -409,6 +412,55 @@ class DataExportEndStateTest {
           "INSERT INTO member_reputation_sharing (user_id, share_globally) VALUES (?, TRUE)",
           owner.getId());
     }
+  }
+
+  /** Seeds one active loadout of the subject's ship whose texts name another person. */
+  private void seedLoadout() {
+    entityManager.flush();
+    UUID loadout = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO ship_loadout (id, ship_id, place, name, erkul_url) VALUES (?, ?, 1, ?, ?)",
+        loadout,
+        ship.getId(),
+        "Loadout von " + OTHER,
+        "https://www.erkul.games/loadout/" + OTHER);
+    jdbc.update(
+        "INSERT INTO ship_loadout_entry (id, loadout_id, slot_path) VALUES (?, ?, ?)",
+        UUID.randomUUID(),
+        loadout,
+        "hardpoint_shield");
+    jdbc.update(
+        "INSERT INTO ship_loadout_note (id, loadout_id, slot_path, note) VALUES (?, ?, ?, ?)",
+        UUID.randomUUID(),
+        loadout,
+        "hardpoint_shield",
+        "Gekauft von " + OTHER);
+    jdbc.update(
+        "INSERT INTO ship_loadout_weapon_assignment (id, loadout_id, slot_path, assignment)"
+            + " VALUES (?, ?, ?, ?)",
+        UUID.randomUUID(),
+        loadout,
+        "hardpoint_nose",
+        "PILOT");
+    jdbc.update(
+        "INSERT INTO ship_active_loadout (ship_id, loadout_id, marked_at) VALUES (?, ?, now())",
+        ship.getId(),
+        loadout);
+  }
+
+  /** Seeds one running share of the subject and one of the other member. */
+  private void seedShare() {
+    Map.of("R1KQ2M9X0D", subject.getId(), "7ZZZZZZZZZ", other.getId())
+        .forEach((code, owner) -> {
+          jdbc.update("INSERT INTO issued_share_code (code) VALUES (?)", code);
+          jdbc.update(
+              "INSERT INTO share_code (id, code, kind, target_id, owner_id)"
+                  + " VALUES (?, ?, 'LOADOUT', ?, ?)",
+              UUID.randomUUID(),
+              code,
+              UUID.randomUUID(),
+              owner);
+        });
   }
 
   private void seedHoldings() {

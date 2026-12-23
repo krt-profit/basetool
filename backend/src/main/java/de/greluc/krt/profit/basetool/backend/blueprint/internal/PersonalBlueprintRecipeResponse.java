@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRequirementI
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRequirementModifierDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatBaseDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintWeaponModeDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ValueAssumption;
 import java.util.List;
 import org.jetbrains.annotations.Nullable;
 
@@ -46,6 +47,8 @@ import org.jetbrains.annotations.Nullable;
  *     none is stored
  * @param weaponModes the crafted weapon's base values per fire mode and ammunition in list order
  *     (REQ-P4K-030); empty when none is stored
+ * @param fireRateAssumptions the assumptions the effect of quality on the weapon's fire rate rests
+ *     on (REQ-LCALC-001), empty when it is evidenced
  * @param miningLaser the crafted mining laser's values (REQ-P4K-105), or {@code null} when none is
  *     stored
  * @param wikiMetadata source unlock conditions and complete tier evidence
@@ -60,6 +63,7 @@ public record PersonalBlueprintRecipeResponse(
     List<BlueprintRequirementIngredientDto> ingredients,
     List<BlueprintStatBaseDto> baseStats,
     List<BlueprintWeaponModeDto> weaponModes,
+    List<ValueAssumption> fireRateAssumptions,
     @Nullable BlueprintMiningLaserDto miningLaser,
     @Nullable BlueprintCatalogueMetadata wikiMetadata,
     @Nullable Integer requiredGroupCount) {}

@@ -20,103 +20,124 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ItemLoadoutOccupantDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPort;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortEditability;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortVisibility;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Walks the stored ports of one loadout tree, an item's or a ship type's (REQ-P4K-101,
- * REQ-P4K-103): siblings in game order, each port with its path, the port names from the tree's
- * owner down joined with {@code /}. The member view leaves out a port the game flags {@code
- * invisible} and one that takes no item type, nested ports included, since neither can be fitted.
+ * Turns the stored ports of one loadout tree, an item's or a ship type's, into {@link LoadoutPort}s
+ * and walks them (REQ-P4K-101, REQ-P4K-103): siblings in game order, each port with its path, the
+ * port names from the tree's owner down joined with {@code /}.
  */
 final class LoadoutPortForest {
 
   /** The flag of a port the game does not show. */
-  static final String INVISIBLE = "invisible";
+  private static final String INVISIBLE = "invisible";
 
   /** The flag of a port whose item cannot be swapped. */
-  static final String UNEDITABLE = "uneditable";
-
-  /** What joins the port names of a path. */
-  private static final String PATH_SEPARATOR = "/";
+  private static final String UNEDITABLE = "uneditable";
 
   private LoadoutPortForest() {}
 
   /**
    * Builds the view of one port from its nested ports' views.
    *
-   * @param <P> the stored port type
    * @param <V> the view type
    */
   @FunctionalInterface
-  interface PortView<P extends LoadoutPortColumns, V> {
+  interface PortView<V> {
 
     /**
      * Builds the view of one port.
      *
-     * @param port the stored port
+     * @param port the port
      * @param path its path from the tree's owner
      * @param nested the views of its shown nested ports in game order
      * @return the port's view
      */
     @NotNull
-    V of(@NotNull P port, @NotNull String path, @NotNull List<V> nested);
+    V of(@NotNull LoadoutPort port, @NotNull String path, @NotNull List<V> nested);
   }
 
   /**
-   * Builds the member view of a tree.
+   * Builds a ship type's tree, whose top-level ports are the vehicle's own.
    *
-   * @param ports the stored ports of one tree, in any order
+   * @param ports the stored ports of one ship type, in any order
+   * @return the top-level ports in game order
+   */
+  @NotNull
+  static List<LoadoutPort> ofShip(@NotNull Collection<ShipTypeLoadoutPort> ports) {
+    return Levels.of(ports, true).tree();
+  }
+
+  /**
+   * Builds an item's tree, whose top-level ports are ports of a mounted item.
+   *
+   * @param ports the stored ports of one item, in any order
+   * @return the top-level ports in game order
+   */
+  @NotNull
+  static List<LoadoutPort> ofItem(@NotNull Collection<GameItemLoadoutPort> ports) {
+    return Levels.of(ports, false).tree();
+  }
+
+  /**
+   * Builds the view of a tree; a port that is left out takes its nested ports with it.
+   *
+   * @param ports the top-level ports
+   * @param shown tells which ports the view shows
    * @param view builds one port's view
-   * @param <P> the stored port type
    * @param <V> the view type
    * @return the shown top-level ports with their shown nested ports, in game order
    */
   @NotNull
-  static <P extends LoadoutPortColumns, V> List<V> shown(
-      @NotNull Collection<P> ports, @NotNull PortView<P, V> view) {
-    Levels<P> levels = Levels.of(ports);
-    return level(levels.roots(), null, levels, view);
+  static <V> List<V> view(
+      @NotNull List<LoadoutPort> ports,
+      @NotNull Predicate<LoadoutPort> shown,
+      @NotNull PortView<V> view) {
+    return level(ports, null, shown, view);
   }
 
   /**
-   * Finds a port by its path, comparing the names ignoring case; a hidden port is found as well.
+   * Finds the ports of a path, comparing the names ignoring case; hidden ports are found as well.
    *
-   * @param ports the stored ports of one tree, in any order
+   * @param ports the top-level ports
    * @param path the port names from the tree's owner down, joined with {@code /}
-   * @param <P> the stored port type
-   * @return the first port in game order with that path, if any
+   * @return the ports with that path in game order, more than one when they share it
    */
   @NotNull
-  static <P extends LoadoutPortColumns> Optional<P> find(
-      @NotNull Collection<P> ports, @NotNull String path) {
-    Levels<P> levels = Levels.of(ports);
-    return findAmong(levels.roots(), null, levels, path);
+  static List<LoadoutPort> at(@NotNull List<LoadoutPort> ports, @NotNull String path) {
+    List<LoadoutPort> found = new ArrayList<>();
+    collect(ports, null, path, found);
+    return found;
   }
 
   /**
    * Returns the item a port holds from the factory.
    *
-   * @param port the stored port
+   * @param port the port
    * @param occupantNames the names of the catalogue items the tree's ports hold, by item id
    * @return the occupant, or {@code null} when the port holds none
    */
   @Nullable
   static ItemLoadoutOccupantDto occupant(
-      @NotNull LoadoutPortColumns port, @NotNull Map<UUID, String> occupantNames) {
-    UUID gameUuid = port.getItemGuid();
+      @NotNull LoadoutPort port, @NotNull Map<UUID, String> occupantNames) {
+    UUID gameUuid = port.itemGuid();
     if (gameUuid == null) {
       return null;
     }
-    UUID itemId = port.getGameItemId();
+    UUID itemId = port.itemId();
     String name = itemId == null ? null : occupantNames.get(itemId);
     return name == null
         ? new ItemLoadoutOccupantDto(gameUuid, null, null)
@@ -124,120 +145,123 @@ final class LoadoutPortForest {
   }
 
   /**
-   * Tells whether the game marks a port {@code uneditable}.
-   *
-   * @param port the stored port
-   * @return {@code true} when its item cannot be swapped
-   */
-  static boolean fixed(@NotNull LoadoutPortColumns port) {
-    return port.getFlags().contains(UNEDITABLE);
-  }
-
-  /**
    * Builds the views of the shown ports among siblings.
    *
-   * @param siblings the stored siblings
+   * @param siblings the siblings in game order
    * @param parentPath the parent's path, or {@code null} for the top level
-   * @param levels the tree's ports by parent
+   * @param shown tells which ports the view shows
    * @param view builds one port's view
-   * @param <P> the stored port type
    * @param <V> the view type
    * @return the shown siblings' views in game order
    */
   @NotNull
-  private static <P extends LoadoutPortColumns, V> List<V> level(
-      @NotNull List<P> siblings,
+  private static <V> List<V> level(
+      @NotNull List<LoadoutPort> siblings,
       @Nullable String parentPath,
-      @NotNull Levels<P> levels,
-      @NotNull PortView<P, V> view) {
+      @NotNull Predicate<LoadoutPort> shown,
+      @NotNull PortView<V> view) {
     List<V> views = new ArrayList<>();
-    for (P port : ordered(siblings)) {
-      if (port.getFlags().contains(INVISIBLE) || port.getTypes().isEmpty()) {
-        continue;
+    for (LoadoutPort port : siblings) {
+      if (shown.test(port)) {
+        String path = port.path(parentPath);
+        views.add(view.of(port, path, level(port.ports(), path, shown, view)));
       }
-      String path = path(parentPath, port);
-      views.add(view.of(port, path, level(levels.children(port), path, levels, view)));
     }
     return views;
   }
 
   /**
-   * Finds a port by its path among siblings and their nested ports.
+   * Collects the ports of a path among siblings and their nested ports.
    *
-   * @param siblings the stored siblings
+   * @param siblings the siblings in game order
    * @param parentPath the parent's path, or {@code null} for the top level
-   * @param levels the tree's ports by parent
    * @param path the path sought
-   * @param <P> the stored port type
-   * @return the first port in game order with that path, if any
+   * @param found takes the ports with that path
    */
-  @NotNull
-  private static <P extends LoadoutPortColumns> Optional<P> findAmong(
-      @NotNull List<P> siblings,
+  private static void collect(
+      @NotNull List<LoadoutPort> siblings,
       @Nullable String parentPath,
-      @NotNull Levels<P> levels,
-      @NotNull String path) {
-    for (P port : ordered(siblings)) {
-      String own = path(parentPath, port);
+      @NotNull String path,
+      @NotNull List<LoadoutPort> found) {
+    for (LoadoutPort port : siblings) {
+      String own = port.path(parentPath);
       if (own.equalsIgnoreCase(path)) {
-        return Optional.of(port);
+        found.add(port);
       }
-      Optional<P> nested = findAmong(levels.children(port), own, levels, path);
-      if (nested.isPresent()) {
-        return nested;
-      }
+      collect(port.ports(), own, path, found);
     }
-    return Optional.empty();
   }
 
   /**
-   * Orders siblings as the game lists them.
+   * Tells whether the game keeps a player from swapping a port's item.
    *
-   * @param siblings the stored siblings
-   * @param <P> the stored port type
-   * @return the siblings by position
-   */
-  @NotNull
-  private static <P extends LoadoutPortColumns> List<P> ordered(@NotNull List<P> siblings) {
-    return siblings.stream()
-        .sorted(Comparator.comparingInt(LoadoutPortColumns::getPosition))
-        .toList();
-  }
-
-  /**
-   * Builds a port's path.
-   *
-   * @param parentPath the parent's path, or {@code null} for a top-level port
    * @param port the stored port
-   * @return the parent's path and the port's name joined with {@code /}
+   * @return {@code true} when its item cannot be swapped
    */
-  @NotNull
-  private static String path(@Nullable String parentPath, @NotNull LoadoutPortColumns port) {
-    return parentPath == null ? port.getName() : parentPath + PATH_SEPARATOR + port.getName();
+  private static boolean fixed(@NotNull LoadoutPortColumns port) {
+    P4kPortEditability stated = port.getMountEditability();
+    return stated == null
+        ? flagged(port, UNEDITABLE)
+        : stated == P4kPortEditability.UNEDITABLE || stated == P4kPortEditability.CONFLICTING;
   }
 
   /**
-   * The ports of one tree by parent.
+   * Tells whether the game does not show a port.
+   *
+   * @param port the stored port
+   * @return {@code true} when the port is hidden
+   */
+  private static boolean hidden(@NotNull LoadoutPortColumns port) {
+    P4kPortVisibility stated = port.getVisibility();
+    return stated == null ? flagged(port, INVISIBLE) : stated == P4kPortVisibility.INVISIBLE;
+  }
+
+  /**
+   * Tells whether a port carries a flag, ignoring case.
+   *
+   * @param port the stored port
+   * @param flag the flag
+   * @return {@code true} when it does
+   */
+  private static boolean flagged(@NotNull LoadoutPortColumns port, @NotNull String flag) {
+    return port.getFlags().stream().anyMatch(flag::equalsIgnoreCase);
+  }
+
+  /**
+   * Turns a path into the form two spellings of the same path share.
+   *
+   * @param path the path
+   * @return the path in lower case
+   */
+  @NotNull
+  private static String key(@NotNull String path) {
+    return path.toLowerCase(Locale.ROOT);
+  }
+
+  /**
+   * The stored ports of one tree by parent.
    *
    * @param roots the top-level ports
    * @param children the nested ports by parent id
-   * @param <P> the stored port type
+   * @param shipTree whether the tree is a ship type's
    */
-  private record Levels<P extends LoadoutPortColumns>(
-      @NotNull List<P> roots, @NotNull Map<UUID, List<P>> children) {
+  private record Levels(
+      @NotNull List<LoadoutPortColumns> roots,
+      @NotNull Map<UUID, List<LoadoutPortColumns>> children,
+      boolean shipTree) {
 
     /**
      * Groups the ports of a tree by parent.
      *
      * @param ports the stored ports, in any order
-     * @param <P> the stored port type
+     * @param shipTree whether the tree is a ship type's
      * @return the ports by parent
      */
     @NotNull
-    static <P extends LoadoutPortColumns> Levels<P> of(@NotNull Collection<P> ports) {
-      List<P> roots = new ArrayList<>();
-      Map<UUID, List<P>> children = new HashMap<>();
-      for (P port : ports) {
+    static Levels of(@NotNull Collection<? extends LoadoutPortColumns> ports, boolean shipTree) {
+      List<LoadoutPortColumns> roots = new ArrayList<>();
+      Map<UUID, List<LoadoutPortColumns>> children = new HashMap<>();
+      for (LoadoutPortColumns port : ports) {
         UUID parentId = port.getParentId();
         if (parentId == null) {
           roots.add(port);
@@ -245,18 +269,88 @@ final class LoadoutPortForest {
           children.computeIfAbsent(parentId, _ -> new ArrayList<>()).add(port);
         }
       }
-      return new Levels<>(roots, children);
+      return new Levels(roots, children, shipTree);
     }
 
     /**
-     * Returns a port's nested ports.
+     * Builds the tree.
      *
-     * @param port the stored port
-     * @return its nested ports in any order, empty when it has none
+     * @return the top-level ports in game order
      */
     @NotNull
-    List<P> children(@NotNull P port) {
-      return children.getOrDefault(port.getId(), List.of());
+    List<LoadoutPort> tree() {
+      Map<String, Integer> uses = new HashMap<>();
+      countPaths(roots, null, uses);
+      return siblings(roots, null, uses);
+    }
+
+    /**
+     * Counts how many ports have each path.
+     *
+     * @param siblings the stored siblings
+     * @param parentPath the parent's path, or {@code null} for the top level
+     * @param uses takes the number of ports by path in lower case
+     */
+    private void countPaths(
+        @NotNull List<LoadoutPortColumns> siblings,
+        @Nullable String parentPath,
+        @NotNull Map<String, Integer> uses) {
+      for (LoadoutPortColumns port : siblings) {
+        String path = LoadoutPort.joined(parentPath, port.getName());
+        uses.merge(key(path), 1, Integer::sum);
+        countPaths(children.getOrDefault(port.getId(), List.of()), path, uses);
+      }
+    }
+
+    /**
+     * Builds some siblings with their nested ports.
+     *
+     * @param siblings the stored siblings, in any order
+     * @param parentPath the parent's path, or {@code null} for the top level
+     * @param uses the number of ports by path in lower case
+     * @return the siblings in game order
+     */
+    @NotNull
+    private List<LoadoutPort> siblings(
+        @NotNull List<LoadoutPortColumns> siblings,
+        @Nullable String parentPath,
+        @NotNull Map<String, Integer> uses) {
+      return siblings.stream()
+          .sorted(Comparator.comparingInt(LoadoutPortColumns::getPosition))
+          .map(port -> port(port, parentPath, uses))
+          .toList();
+    }
+
+    /**
+     * Builds one port with its nested ports.
+     *
+     * @param port the stored port
+     * @param parentPath the parent's path, or {@code null} for a top-level port
+     * @param uses the number of ports by path in lower case
+     * @return the port
+     */
+    @NotNull
+    private LoadoutPort port(
+        @NotNull LoadoutPortColumns port,
+        @Nullable String parentPath,
+        @NotNull Map<String, Integer> uses) {
+      String path = LoadoutPort.joined(parentPath, port.getName());
+      return new LoadoutPort(
+          port.getName(),
+          port.getDisplayNameEn(),
+          port.getDisplayNameDe(),
+          port.getMinSize(),
+          port.getMaxSize(),
+          port.getTypes(),
+          port.getPortTags(),
+          port.getRequiredTags(),
+          fixed(port),
+          hidden(port),
+          shipTree && parentPath == null,
+          uses.getOrDefault(key(path), 0) > 1,
+          port.getItemGuid(),
+          port.getGameItemId(),
+          siblings(children.getOrDefault(port.getId(), List.of()), path, uses));
     }
   }
 }

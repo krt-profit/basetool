@@ -87,7 +87,8 @@ class AdminAuditLogPageControllerTest {
           "CATALOGUE",
           "PATCH_CHANGE",
           "REPUTATION",
-          "TRADE_ROUTE");
+          "TRADE_ROUTE",
+          "LOADOUT");
 
   private BackendApiClient backendApiClient;
   private AdminAuditLogPageController controller;
@@ -196,6 +197,33 @@ class AdminAuditLogPageControllerTest {
     assertTrue(
         labels.containsKey("admin.audit.event.MEMBER_RANK_CHANGED"),
         "Missing i18n label admin.audit.event.MEMBER_RANK_CHANGED");
+  }
+
+  /** The loadout area is its own tab right after the reputation (REQ-LOADOUT-045). */
+  @Test
+  void loadoutTab_followsTheReputationAndOffersItsEventTypes() throws Exception {
+    stubEveryTrailRead(new PageResponse<>(List.of(), 0, 50, 0, 0, List.of()));
+    Model model = new ConcurrentModel();
+
+    controller.auditLog("LOADOUT", null, null, null, null, null, 0, null, model);
+
+    assertEquals("LOADOUT", model.getAttribute("activeDomain"));
+    assertEquals("/api/proxy/audit/LOADOUT/export", model.getAttribute("exportEndpoint"));
+    List<String> domains = (List<String>) model.getAttribute("domains");
+    assertNotNull(domains);
+    assertEquals(domains.indexOf("REPUTATION") + 1, domains.indexOf("LOADOUT"));
+    assertEquals(
+        List.of(
+            "LOADOUT_CREATED",
+            "LOADOUT_DELETED",
+            "LOADOUT_LABEL_CHANGED",
+            "LOADOUT_EQUIPMENT_CHANGED",
+            "LOADOUT_ACTIVE_CHANGED",
+            "LOADOUT_ACTIVE_CLEARED_BY_PATCH",
+            "LOADOUTS_PURGED_ON_USER_DELETION",
+            "LOADOUT_AUDIT_EXPORTED",
+            "LOADOUT_AUDIT_PURGED"),
+        model.getAttribute("eventTypes"));
   }
 
   /** The reputation area is its own tab right after the patch change (REQ-REP-004). */

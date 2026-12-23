@@ -2471,6 +2471,8 @@ family decides, so a sub-family can differ from its parent.
 | `/api/v1/audit/**` | **new** — who did what, by actor |
 | `/api/v1/supply/**`, `/api/v1/purchasing/**` | the needs' purchase fields, donors, deals, partners and the delegates' limits |
 | `/api/v1/patch-changes/**` | the administration of patch changes (REQ-PATCH-008): the history with the triggering admins' names |
+| `/api/v1/loadouts/**` | a member's own loadouts (REQ-LOADOUT-001) |
+| `/api/v1/share-codes/**` | what a share code opens for the caller (REQ-TRADE-090) |
 | `/api/v1/reputation/**` | a member's own faction standings and an admin's view of a member's (REQ-REP-002, REQ-REP-003) |
 | `/api/v1/announcements/**` (the public banner `/api/v1/announcements/current` excepted, the admin read `/api/v1/announcements/current/admin` included) | the read marker is the caller's own state; the admin read is an administration tree |
 | `/api/v1/connected-apps/**` | **new** — the member's installations and their activity |
@@ -5296,7 +5298,12 @@ Beyond the sections above, the export therefore carries:
 |---|---|---|
 | `hangarLoaners` | the member's loaners (REQ-HANGAR-034), which `hangar` leaves out | loaner type, location, fitted mark, unit, the member's own ship types that grant it under the applied loaner matrix, when added and last changed |
 | `hangarLoanerHideMarks` | the loaner types the member hid (REQ-HANGAR-044), held or not | loaner type, when hidden |
-| loadout sections (specified, not implemented) | REQ-LOADOUT-050 | loadouts with notes, shares, choices for missions, own reports, reports about the member without reporter and text, a sharing ban |
+| `loadouts` | the loadouts of the member's ships (REQ-LOADOUT-050) | ship type, the ship's and the loadout's name, Erkul link, paint, the Build it was last equipped with, since when it is active, when created and last changed |
+| `loadoutSlots` | the slots the member set in their loadouts (REQ-LOADOUT-050) | loadout, slot, part |
+| `shares` | the member's running shares of loadouts and routes (REQ-LOADOUT-050) | kind, code, since when |
+| `loadoutNotes` | the member's private notes on slots of their loadouts (REQ-LOADOUT-050) | loadout, slot, note, when written and last changed |
+| `loadoutWeaponAssignments` | who fires which weapon mount of the member's loadouts (REQ-LOADOUT-050) | loadout, slot, pilot or own group |
+| further loadout sections (specified, not implemented) | REQ-LOADOUT-050 | choices for missions, own reports, reports about the member without reporter and text, a sharing ban |
 | `refineryOrderGoods` | ores of the member's refinery orders | ore and yield material, quantities, quality |
 | `warehouseReservations` | reservations of the member's warehouse rows | kind, material or item, order number or mission (scrubbed), amount, delivered |
 | `missionCrewAssignments` | crew places of the member's participations | mission and unit (scrubbed), ship type, crew functions |
@@ -5834,7 +5841,8 @@ is likewise kept out of every log line.
 
 **Hits are listed, not edited.** Each carries its area, the `table.column` it came from, the matched
 text clipped to 200 characters, and a link where the row has a page of its own. A hit in a private
-loadout note names the member instead of the text (REQ-LOADOUT-051; specified, not implemented).
+loadout note names and links the member instead of the text (REQ-LOADOUT-051): its source declares the
+column with the text withheld, so the search never reads the text out of the database.
 Rectification
 happens on the record's own screen; an edit-in-place here would be a second write path to a dozen
 aggregates.

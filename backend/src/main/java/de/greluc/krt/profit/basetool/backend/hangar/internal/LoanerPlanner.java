@@ -99,10 +99,29 @@ class LoanerPlanner {
    */
   @NotNull
   LoanerPlan plan(@NotNull Collection<UUID> members, @NotNull LoanerGrants grants) {
+    return planWithout(members, grants, Set.of());
+  }
+
+  /**
+   * Compares the loaners the members' ships would grant once some of these ships are gone with the
+   * loaners they hold.
+   *
+   * @param members the members whose loaners are compared
+   * @param grants the reading
+   * @param leaving the ships that go, which grant nothing
+   * @return what a reconcile would add and remove then, and the kept loaners whose granting types
+   *     would change
+   */
+  @NotNull
+  LoanerPlan planWithout(
+      @NotNull Collection<UUID> members, @NotNull LoanerGrants grants, @NotNull Set<UUID> leaving) {
     if (members.isEmpty()) {
       return LoanerPlan.NONE;
     }
-    List<HeldShip> held = rows.findHeldShips(members);
+    List<HeldShip> held =
+        rows.findHeldShips(members).stream()
+            .filter(ship -> !leaving.contains(ship.shipId()))
+            .toList();
     Map<UUID, Set<UUID>> loanersByGrantingType = new HashMap<>();
     if (!held.isEmpty()) {
       Set<UUID> types = held.stream().map(HeldShip::shipTypeId).collect(Collectors.toSet());

@@ -179,7 +179,8 @@ public class PatchChangeTrigger {
             .with("refinery", options.cancelRefineryOrders())
             .with("currency", options.currencyWipe())
             .with("homeLocation", options.homeLocationPrompt())
-            .with("reputation", options.resetReputation());
+            .with("reputation", options.resetReputation())
+            .with("activeLoadouts", options.resetActiveLoadouts());
     counts.asMap().forEach((kind, value) -> details.with(kind.name(), value));
     return details;
   }

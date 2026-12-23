@@ -58,6 +58,34 @@ class PiiMaskerTest {
   }
 
   @Nested
+  class ShareLinkMaskingTests {
+
+    @Test
+    void codeOfBothLinks_isReplaced() {
+      assertEquals(
+          "GET /loadouts/code/*** -> 200 in 5 ms",
+          PiiMasker.mask("GET /loadouts/code/R1KQ2M9X0D -> 200 in 5 ms"));
+      assertEquals(
+          "GET /trade-routes/code/***/copy?a=1",
+          PiiMasker.mask("GET /trade-routes/code/r1kq-2m9x-0d/copy?a=1"));
+    }
+
+    @Test
+    void codeInAnEncodedOrDifferentlyCasedLink_isReplaced() {
+      assertEquals(
+          "continue=%2Floadouts%2Fcode%2F***&x=1",
+          PiiMasker.mask("continue=%2Floadouts%2Fcode%2FR1KQ2M9X0D&x=1"));
+      assertEquals("/Loadouts/CODE/***", PiiMasker.mask("/Loadouts/CODE/R1KQ%202M9X0D"));
+    }
+
+    @Test
+    void otherPaths_areLeftAlone() {
+      String path = "/loadouts/codes /trade-routes/code/ /login/oauth2/code/keycloak";
+      assertSame(path, PiiMasker.mask(path));
+    }
+  }
+
+  @Nested
   class JwtMaskingTests {
 
     @Test

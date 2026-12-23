@@ -49,7 +49,9 @@ class AdminPersonSearchPageControllerTest {
 
   private static final PersonSearchResultDto ONE_HIT =
       new PersonSearchResultDto(
-          List.of(new PersonSearchHitDto("MEMBER", "app_user", "username", "id", "Snippet", null)),
+          List.of(
+              new PersonSearchHitDto(
+                  "MEMBER", "app_user", "username", "id", "Snippet", null, null)),
           false,
           List.of());
 
@@ -130,7 +132,7 @@ class AdminPersonSearchPageControllerTest {
             new PersonSearchResultDto(
                 List.of(
                     new PersonSearchHitDto(
-                        "MEMBER", "app_user", "username", "id", "Snippet", "MEMBER")),
+                        "MEMBER", "app_user", "username", "id", "Snippet", "MEMBER", null)),
                 true,
                 List.of("mission_participant.comment")));
     AdminPersonSearchPageController controller =

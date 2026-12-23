@@ -1,17 +1,30 @@
 # Masks the query values an nginx error line quotes: the request line, the upstream URL and the
 # referrer keep their path and the "?", the rest of the query becomes "***", the shape the Alloy
-# edge masks produce. Lines without such a field pass unchanged; every line is flushed at once.
+# edge masks produce. The code in a link to a shared route or loadout becomes "***" wherever the line
+# quotes it (REQ-TRADE-089). Other lines pass unchanged; every line is flushed at once.
 
 BEGIN {
   nfollow = split("subrequest upstream host referrer", follow, " ")
 }
 
 {
-  line = mask($0, "request", 1)
+  line = mask(mask_share_code($0), "request", 1)
   line = mask(line, "upstream", 0)
   line = mask(line, "referrer", 0)
   print line
   fflush()
+}
+
+# Masks the segment after /trade-routes/code/ and /loadouts/code/ at every place in s.
+function mask_share_code(s,    out, link, prefix) {
+  out = ""
+  while (match(tolower(s), /\/(trade-routes|loadouts)\/code\/[^\/?# "]+/)) {
+    link = substr(s, RSTART, RLENGTH)
+    prefix = index(tolower(link), "/code/") + length("/code/") - 1
+    out = out substr(s, 1, RSTART - 1) substr(link, 1, prefix) "***"
+    s = substr(s, RSTART + RLENGTH)
+  }
+  return out s
 }
 
 # Masks the query of the quoted field `key`; keep_protocol keeps a request line's trailing " HTTP/x".

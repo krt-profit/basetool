@@ -29,11 +29,13 @@
       "inventory::api",
       "kernel",
       "livesync::api",
+      "loadout::api",
       "notification::api",
       "orgunit::api",
       "platform::api",
       "reputation::api",
       "scope::api",
+      "sharing::api",
       "travel::api"
     })
 package de.greluc.krt.profit.basetool.backend.mission;

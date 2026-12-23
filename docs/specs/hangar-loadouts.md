@@ -4,9 +4,10 @@
 > [ADR-0492](../adr/0492-erkul-is-linked-and-never-read.md),
 > [ADR-0494](../adr/0494-shared-loadouts-are-live-and-one-module-owns-every-share-code.md),
 > [ADR-0458](../adr/0458-a-loadout-fit-rule-judges-conservatively-and-trusts-the-factory-occupant.md)
-> **Status:** Specified, not implemented. The decisions come from the wayfinder map
-> [#4316](https://github.com/krt-profit/basetool/issues/4316); building them belongs to the roadmap
-> item [#2820](https://github.com/krt-profit/basetool/issues/2820).
+> **Status:** In progress: a ticked box is built and tested, an open one is specified only. The
+> decisions come from the wayfinder map [#4316](https://github.com/krt-profit/basetool/issues/4316);
+> building them belongs to the roadmap item
+> [#2820](https://github.com/krt-profit/basetool/issues/2820).
 
 # Loadouts of hangar ships
 
@@ -37,9 +38,20 @@ required, has 1 to 60 characters and is unique per ship, ignoring case.
 
 **Acceptance**
 
-- [ ] The eleventh loadout of a ship is refused.
-- [ ] A missing name, one over 60 characters and one that differs from another of the ship only in
+- [x] The eleventh loadout of a ship is refused.
+- [x] A missing name, one over 60 characters and one that differs from another of the ship only in
   case are refused.
+
+Both rules are constraints of the table `ship_loadout` (V600): a loadout holds one of the ship's
+places 1 to 10, unique per ship, and a unique index covers the lower-cased name. A write locks the
+ship first, so racing creations wait and the loser gets `LOADOUT_LIMIT_REACHED` or
+`LOADOUT_NAME_TAKEN` (`409`).
+
+A member reaches only their own ships and loadouts. Another member's ship or loadout answers `404`
+with the same body as an id that does not exist, so no answer tells that an id is taken.
+
+**Tests:** `LoadoutServiceTest`, `LoadoutConcurrencyTest`, `LoadoutRequestValidationTest`,
+`LoadoutAccessMvcTest`
 
 #### REQ-LOADOUT-002 — None or one loadout is active, and only the member says so
 
@@ -55,9 +67,15 @@ is active. With none active, the default loadout counts as the active one.
 
 **Acceptance**
 
-- [ ] Marking a second loadout active takes the mark from the first; clearing it leaves none.
-- [ ] Creating, copying and editing leave the mark as it is.
-- [ ] Setting `fitted`, and its reset, leave the active loadout as it is, and the other way round.
+- [x] Marking a second loadout active takes the mark from the first; clearing it leaves none.
+- [x] Creating, copying and editing leave the mark as it is.
+- [x] Setting `fitted`, and its reset, leave the active loadout as it is, and the other way round.
+
+The mark is one row per ship (`ship_active_loadout`, V601), tied by its foreign key to a loadout of
+the same ship. Every change raises the ship's counter, also the deletion of the active loadout and the
+reset of a patch change. Marking the active loadout again changes nothing, its time included.
+
+**Tests:** `ActiveLoadoutServiceTest`, `LoadoutConcurrencyTest`
 
 #### REQ-LOADOUT-003 — A loadout stores a slot entry only where the member set one
 
@@ -68,9 +86,11 @@ member swapped in, it follows that part's own default loadout (REQ-P4K-101), els
 
 **Acceptance**
 
-- [ ] A loadout without entries reads as the default loadout.
-- [ ] An entry with the factory part is stored and stays when a new Build changes the factory part.
-- [ ] An explicitly empty slot reads as empty, not as the default.
+- [x] A loadout without entries reads as the default loadout.
+- [x] An entry with the factory part is stored and stays when a new Build changes the factory part.
+- [x] An explicitly empty slot reads as empty, not as the default.
+
+**Tests:** `LoadoutViewServiceTest`
 
 #### REQ-LOADOUT-004 — A slot is named by its path
 
@@ -85,8 +105,10 @@ them.
 
 **Acceptance**
 
-- [ ] Paths that differ only in case name the same slot.
-- [ ] An entry on a path that two ports share is refused, and both show their factory part.
+- [x] Paths that differ only in case name the same slot.
+- [x] An entry on a path that two ports share is refused, and both show their factory part.
+
+**Tests:** `LoadoutEquipmentServiceTest`, `LoadoutViewServiceTest`
 
 #### REQ-LOADOUT-005 — Saving is judged by the fit rule, for new and changed entries only
 
@@ -95,12 +117,18 @@ them.
 - A nested slot is judged against the part that is mounted above it.
 - An unchanged entry is not judged again: one that went stale blocks no other change.
 - An entry on a paint port is refused; the paint has its own field (REQ-LOADOUT-011).
+- A save carries every slot the member sets, at most 500; a slot it does not name follows the default
+  loadout again. It is all or nothing: the refusal names the slots, and nothing is stored.
+- A new or changed entry with an item the catalogue retired is refused, the slot's own factory part
+  apart. A fixed slot takes no entry but its factory part.
 
 **Acceptance**
 
-- [ ] An entry the rule refuses is not saved; an unverified one is saved and marked.
-- [ ] A loadout with a stale entry takes a change to another slot.
-- [ ] A part below a swapped part is judged by the swapped part's ports.
+- [x] An entry the rule refuses is not saved; an unverified one is saved and marked.
+- [x] A loadout with a stale entry takes a change to another slot.
+- [x] A part below a swapped part is judged by the swapped part's ports.
+
+**Tests:** `LoadoutEquipmentServiceTest`, `LoadoutViewServiceTest`, `LoadoutRequestValidationTest`
 
 #### REQ-LOADOUT-006 — Swapping a part carries over what still fits below it
 
@@ -109,11 +137,20 @@ port exists by name on the new part and accepts it, and saves each as an entry w
 and qualities. What does not fit is dropped from the slots and named to the member. A slot below the
 new part that takes nothing over follows REQ-LOADOUT-003.
 
+The server works this out on the slots as the editor holds them, unsaved changes included
+(`POST /api/v1/loadouts/{id}/swap-plan`), and stores nothing. A factory part is carried over with the
+acquisition `unknown`. A slot the member emptied holds no part to carry over, and an entry that had no slot
+before the swap stays as it is.
+
 **Acceptance**
 
-- [ ] After a turret is swapped for one with the same port names, its guns are entries of the new
+- [x] After a turret is swapped for one with the same port names, its guns are entries of the new
   one, with acquisition and qualities.
 - [ ] A gun the new turret refuses is not carried over, and the member sees which.
+
+The answer names the dropped parts; the second box closes with the editor that shows them.
+
+**Tests:** `LoadoutSwapServiceTest`
 
 #### REQ-LOADOUT-007 — An entry records how the member got the part, and the qualities of a crafted one
 
@@ -132,10 +169,12 @@ new part that takes nothing over follows REQ-LOADOUT-003.
 
 **Acceptance**
 
-- [ ] A quality without `crafted`, one outside 0 to 1000 and one on an unknown position are refused.
-- [ ] A blueprint that does not produce the item is refused; without one the server fills it in.
-- [ ] An acquisition on an empty entry is refused.
-- [ ] A sent 500 reads back as a missing quality.
+- [x] A quality without `crafted`, one outside 0 to 1000 and one on an unknown position are refused.
+- [x] A blueprint that does not produce the item is refused; without one the server fills it in.
+- [x] An acquisition on an empty entry is refused.
+- [x] A sent 500 reads back as a missing quality.
+
+**Tests:** `LoadoutAcquisitionTest`, `LoadoutRequestValidationTest`
 
 #### REQ-LOADOUT-008 — A loadout books nothing
 
@@ -145,8 +184,10 @@ an entry's item.
 
 **Acceptance**
 
-- [ ] Saving, activating and deleting a loadout change no stock and no blueprint.
-- [ ] The blueprint hint follows a blueprint added or removed later.
+- [x] Saving, activating and deleting a loadout change no stock and no blueprint.
+- [x] The blueprint hint follows a blueprint added or removed later.
+
+**Tests:** `LoadoutAcquisitionTest`
 
 #### REQ-LOADOUT-009 — Each slot can carry a private note
 
@@ -160,12 +201,18 @@ at most 2000 characters. A slot without an entry and an explicitly empty one can
 - A note whose slot is gone stays, listed under „Notizen ohne Slot", until the member deletes or
   moves it. If the slot returns, it shows there again.
 - Notes are part of the data export and of the erasure.
+- Each note has a counter of its own (REQ-LOADOUT-015). A second note for a slot that has one is refused
+  as stale, since its writer did not see the first. A path that is no slot a member can set takes no
+  note (REQ-LOADOUT-004).
 
 **Acceptance**
 
-- [ ] A note stays through a swap of the part and through a Build that removes the slot.
+- [x] A note stays through a swap of the part and through a Build that removes the slot.
 - [ ] No read for anyone but the owner and the owner's applications returns a note.
-- [ ] A note over 2000 characters is refused.
+- [x] A note over 2000 characters is refused.
+
+**Code:** `LoadoutNoteService`, `/api/v1/loadouts/{loadoutId}/notes` · **Tests:**
+`LoadoutNoteServiceTest`, `LoadoutConcurrencyTest`, `LoadoutAccessMvcTest`, `LoadoutRequestValidationTest`
 
 #### REQ-LOADOUT-010 — A loadout stores who fires a weapon mount
 
@@ -176,14 +223,19 @@ included. Only what the member set is stored; without it the preset of the calcu
 - Point defence always forms groups of its own and takes no assignment.
 - It is keyed by the slot's path and belongs to the slot, not to the part. While the slot is gone or
   holds no weapon it stays stored, does not count and is not reported.
+- Weapons and weapon mounts are the parts of the types `WeaponGun`, `Turret` and `TurretBase`; point
+  defence is the subtype `PDCTurret`. A factory part the catalogue does not know is judged by the types
+  of its port.
 - Copying a loadout copies it. Moving an entry to another slot does not move it.
 - **No other calculator setting is stored:** no power distribution, no fire mode, no gimbal mode and
   no `SCM`/`NAV` switch (ADR-0491).
 
 **Acceptance**
 
-- [ ] An assignment stays through a swap of the weapon and is removed by „Vorgabe".
-- [ ] An assignment on a slot below a top mount, and one on point defence, are refused.
+- [x] An assignment stays through a swap of the weapon and is removed by „Vorgabe".
+- [x] An assignment on a slot below a top mount, and one on point defence, are refused.
+
+**Tests:** `LoadoutWeaponAssignmentTest`
 
 #### REQ-LOADOUT-011 — The paint is a field of the loadout
 
@@ -192,7 +244,9 @@ the factory paint.
 
 **Acceptance**
 
-- [ ] A paint that does not belong to the ship type is refused.
+- [x] A paint that does not belong to the ship type is refused.
+
+**Tests:** `LoadoutEquipmentServiceTest`
 
 #### REQ-LOADOUT-012 — A loadout can link to an Erkul build
 
@@ -202,8 +256,11 @@ shows as an external link with `rel="noopener noreferrer"`.
 
 **Acceptance**
 
-- [ ] Another host, another scheme, an address with user info and one with a port are refused.
-- [ ] No code path requests the link.
+- [x] Another host, another scheme, an address with user info and one with a port are refused.
+- [x] No code path requests the link: the backend checks it as text (`@ErkulLink`) and stores it. The
+  loadout module uses no HTTP client and no other module reads a loadout's link.
+
+**Tests:** `LoadoutRequestValidationTest`, `ErkulLinkIsNeverRequestedTest`
 
 #### REQ-LOADOUT-013 — The server stamps the Build
 
@@ -213,7 +270,9 @@ loadout shows it as the Build it was last saved with.
 
 **Acceptance**
 
-- [ ] Saving an entry stamps the current Build; renaming and activating keep the old stamp.
+- [x] Saving an entry stamps the current Build; renaming and activating keep the old stamp.
+
+**Tests:** `LoadoutEquipmentServiceTest`
 
 #### REQ-LOADOUT-014 — Every flight-ready ship type with a port tree carries loadouts
 
@@ -225,8 +284,10 @@ nothing else, and it counts nowhere.
 
 **Acceptance**
 
-- [ ] A loadout for a concept ship and for a type without a tree is refused.
-- [ ] A dormant loadout refuses every write but its deletion, and no calculation uses it.
+- [x] A loadout for a concept ship and for a type without a tree is refused.
+- [x] A dormant loadout refuses every write but its deletion, and no calculation uses it.
+
+**Tests:** `LoadoutServiceTest`, `ShipLoadoutEffectsTest`, `LoadoutCalculationServiceTest`
 
 #### REQ-LOADOUT-015 — Independent parts lock independently
 
@@ -242,10 +303,12 @@ swap changes the slots below it. A stale counter answers `409`.
 
 **Acceptance**
 
-- [ ] Renaming a loadout while another tab saves its slots, notes or active mark conflicts with
+- [x] Renaming a loadout while another tab saves its slots, notes or active mark conflicts with
   none of them.
-- [ ] Two edits of slots on one version: the second is refused.
-- [ ] Editing the ship's location while a loadout is saved conflicts with nothing.
+- [x] Two edits of slots on one version: the second is refused.
+- [x] Editing the ship's location while a loadout is saved conflicts with nothing.
+
+**Tests:** `LoadoutServiceTest`, `LoadoutEquipmentServiceTest`, `LoadoutConcurrencyTest`
 
 ### When something around it changes
 
@@ -267,10 +330,12 @@ the current Build, not stored.
 
 **Acceptance**
 
-- [ ] After a Build that removes a slot, its entry is listed without a slot and counts nowhere; after
+- [x] After a Build that removes a slot, its entry is listed without a slot and counts nowhere; after
   a Build that brings the slot back, it counts.
-- [ ] An item that stopped fitting is flagged, and reads give the factory part with the place named.
-- [ ] A new Build writes no loadout.
+- [x] An item that stopped fitting is flagged, and reads give the factory part with the place named.
+- [x] A new Build writes no loadout.
+
+**Tests:** `LoadoutViewServiceTest`
 
 #### REQ-LOADOUT-017 — Qualities of a moved recipe wait until the next save
 
@@ -280,8 +345,10 @@ entry drops them. If the position returns first, they count again.
 
 **Acceptance**
 
-- [ ] A quality on a removed position is flagged and has no effect on a value.
-- [ ] Saving another slot keeps it; saving its own entry drops it.
+- [x] A quality on a removed position is flagged and has no effect on a value.
+- [x] Saving another slot keeps it; saving its own entry drops it.
+
+**Tests:** `LoadoutAcquisitionTest`, `LoadoutCalculationServiceTest`
 
 #### REQ-LOADOUT-018 — An entry can be moved to another slot
 
@@ -290,15 +357,23 @@ qualities, its note and everything below it to another slot of the same loadout.
 
 - The fit rule judges each part at the target. What does not fit or finds no slot there stays where
   it was.
-- An entry at the target is replaced after a confirmation.
+- An entry at the target is replaced after a confirmation, and so is every entry below it. The
+  confirmation names the entry and each entry below it that goes.
 - A note at the target stays, and the moved entry's note then stays at its old slot. A note without a
   slot can be moved alone.
 - The Basetool proposes no target.
+- A target that refuses the entry itself refuses the move. A note on a slot below moves with its slot's
+  entry; where the slot has none, it moves when the target has such a slot without a note.
+- A move works on the saved loadout, raises its equipment counter and leaves one
+  `LOADOUT_EQUIPMENT_CHANGED` row, like a save.
 
 **Acceptance**
 
-- [ ] Moving a turret moves its guns; a gun that does not fit stays and is named.
-- [ ] Moving onto a slot with a note keeps both notes.
+- [x] Moving a turret moves its guns; a gun that does not fit stays and is named.
+- [x] Moving onto a slot with a note keeps both notes.
+- [ ] The confirmation names the entry at the target and every entry below it that goes with it.
+
+**Tests:** `LoadoutMoveServiceTest`, `LoadoutConcurrencyTest`
 
 #### REQ-LOADOUT-019 — What a change of the ship does to its loadouts
 
@@ -316,21 +391,38 @@ qualities, its note and everything below it to another slot of the same loadout.
 - The confirmation before a member deletes a ship or empties the hangar names the number of loadouts
   that go with it.
 - The undo of a ship deletion by a connected application restores the ship's loadouts and its active
-  mark, but not the notes.
+  mark, but not the notes. The exchange's journal keeps them with the ship's state for its 90 days,
+  without the notes; the mark keeps its time, so a later patch change treats it like any other
+  (REQ-LOADOUT-023). An item the catalogue no longer holds is left out,
+  and the answer of the undo says which.
 
 **Acceptance**
 
-- [ ] Each row of the table holds, for loadouts, entries and notes.
+- [x] Each row of the table holds, for loadouts, entries and notes.
 - [ ] The confirmation shows the number, and none when there is none.
+- [ ] The undo of a ship deletion names, per loadout, the parts that were left out.
+
+The number of a ship's loadouts and the number of all loadouts of a member come with the marks of
+REQ-LOADOUT-026; the second box closes with the confirmation that shows them.
+
+**Tests:** `ShipLoadoutEffectsTest`, `ShipTypeMergeLoanersIntegrationTest`, `ExchangeUndoControllerTest`,
+`HangarServiceTest`
 
 #### REQ-LOADOUT-020 — Catalogue merges move entries
 
-An item merge moves slot entries and paints onto the surviving item. A ship-type merge follows
-REQ-LOADOUT-019.
+An item merge moves slot entries and paints onto the surviving item and raises the equipment counter of
+each loadout it touches, so an open editor's save that still names the retired item answers `409`. A
+ship-type merge follows REQ-LOADOUT-019.
 
 **Acceptance**
 
-- [ ] After an item merge every entry of the retired item names the survivor.
+- [x] After an item merge every entry of the retired item names the survivor.
+- [x] A save that meets a merge waits for it, the merge finishes, and a save that names the retired item
+  answers `409`.
+
+A save holds the items it names before it locks its loadout, in the order in which a merge locks both.
+
+**Tests:** `LoadoutItemReassignmentTest`, `LoadoutItemMergeRaceTest`
 
 #### REQ-LOADOUT-021 — Account merge and erasure
 
@@ -339,8 +431,10 @@ takes its loadouts with it. An erasure removes every loadout and note of the mem
 
 **Acceptance**
 
-- [ ] After a merge the target account holds the moved ships' loadouts with notes and active marks.
-- [ ] After an erasure no loadout, entry or note of the member is left.
+- [x] After a merge the target account holds the moved ships' loadouts with notes and active marks.
+- [x] After an erasure no loadout, entry or note of the member is left.
+
+**Tests:** `LoadoutAccountLifecycleTest`
 
 #### REQ-LOADOUT-022 — A loadout that needs attention is flagged, and its owner hears once
 
@@ -354,8 +448,15 @@ takes its loadouts with it. An erasure removes every loadout and note of the mem
 
 **Acceptance**
 
-- [ ] An import that makes three loadouts of one member stale sends that member one notice.
-- [ ] The next import, which changes nothing about them, sends none.
+- [x] An import that makes three loadouts of one member stale sends that member one notice.
+- [x] The next import, which changes nothing about them, sends none.
+- [x] A stale loadout that went dormant and awakes is not announced again.
+
+A dormant loadout carries no flag. The import compares the loadouts before and after its writes, so an
+admin's hide of an item shows the flag at once and sends no notice. A loadout that was dormant before an
+import is not announced by it either, since its owner may have heard of it before; its flag shows.
+
+**Tests:** `LoadoutConditionsTest`, `P4kLoadoutStalenessImportTest`
 
 #### REQ-LOADOUT-023 — A patch change can clear the active marks
 
@@ -366,20 +467,33 @@ whether the game returns them fitted is not evidenced. `fitted` is not touched.
 
 **Acceptance**
 
-- [ ] A mark set before the live time is cleared, one set after it stays.
-- [ ] The preview counts the ships whose mark would go.
+- [x] A mark set before the live time is cleared, one set after it stays.
+- [x] The preview counts the ships whose mark would go.
+
+The effect runs after the ship wipe, so a mark that went with its ship is not counted, in the preview
+either. The same holds for the mark of a loaner that ends because the wipe takes the ships granting
+it. The reset takes the marks' locks and no ship's; a member's write that waited for one is refused as
+stale. `patchchange` reaches it through `loadout.api.LoadoutPatchReset`.
+
+**Tests:** `LoadoutPatchResetServiceTest`, `LoadoutFullWipeIntegrationTest`, `PatchChangeOptionsTest`,
+`PatchChangeTriggerIntegrationTest`, `AdminPatchChangePageControllerMvcTest`
 
 #### REQ-LOADOUT-024 — Reads resolve a loadout in one place
 
 Every surface reads a loadout **resolved**: each slot with the part that counts, where it comes from
 (entry, default loadout, or a factory part standing in for a stale entry) and its verdict. The
 resolution exists once, in the `loadout` module, and works on the stored port trees without a query
-per slot.
+per slot. The owner reads it from `GET /api/v1/loadouts/{id}/resolved`: the slots of REQ-LOADOUT-029 in
+game order, each with the path of the next listed slot above it. A slot whose factory part the
+catalogue does not know says so instead of reading as empty. A dormant loadout
+reads without slots, with every entry listed as one without a slot.
 
 **Acceptance**
 
 - [ ] The editor's read, the calculator and the trade-route read agree on the part of every slot.
-- [ ] The number of queries does not grow with the number of slots.
+- [x] The number of queries does not grow with the number of slots.
+
+**Tests:** `LoadoutViewServiceTest`
 
 ### The module
 
@@ -391,7 +505,9 @@ It depends on `hangar`, `blueprint`, `catalogue` and lower-ranked modules. `miss
 
 **Acceptance**
 
-- [ ] The domain map declares the module, and the module rules hold without a frozen violation.
+- [x] The domain map declares the module, and the module rules hold without a frozen violation.
+
+**Tests:** `DomainMapTest`, `ModuleBaselineTest`, `ModularityTest`
 
 #### REQ-LOADOUT-026 — The hangar reports ship changes through observer SPIs
 
@@ -400,10 +516,17 @@ type becomes or stops being a concept ship, or a ship is deleted, restored, merg
 `loadout` implements it and applies REQ-LOADOUT-019. „Meine Schiffe" reads the loadout marks of its
 ships in a second request to the module, one request per page.
 
+The SPI is `ShipLoadoutObserver`. A type that stops being a concept ship changes nothing stored: a
+loadout is dormant by its ship's type at the time it is read. Neither does a merge of ship types. The
+second request is `GET /api/v1/loadouts/marks`.
+
 **Acceptance**
 
-- [ ] A ship write whose loadout effect fails is rolled back as a whole.
-- [ ] No class of `hangar` names a type of `loadout`.
+- [x] A ship write whose loadout effect fails is rolled back as a whole.
+- [x] No class of `hangar` names a type of `loadout`.
+
+**Tests:** `ShipLoadoutRollbackTest`, `LoadoutMarksControllerTest`, `ModuleBaselineTest`,
+`ModularityTest`
 
 #### REQ-LOADOUT-044 — One batched read gives drive and cargo of up to ten ships
 
@@ -421,8 +544,13 @@ ships in a second request to the module, one request per page.
 - The **effective cargo capacity** is the sum over the cargo grids mounted in the loadout, without
   grids for mined ore. When the loadout changes no part that carries a grid, the answer is "as the
   type". The container sizes come from the same grids (REQ-P4K-104).
+- A grid whose capacity the catalogue does not state, or that it does not know, makes the answer
+  "unknown". A loadout that mounts no grid answers with 0 SCU.
+- The reason of a part standing in is one of: the loadout's part is retired, it does not fit, or the
+  drive slot is empty.
 - An explicitly empty drive slot answers with the factory drive, named as standing in. In the
   calculator the slot stays empty.
+- One read takes at most ten ships. A ship the hangar does not hold has no answer.
 - The answer has no loadout name, note, acquisition or link.
 - The caller checks access. The module does not know what a route or a mission is.
 - `loadout` implements the SPI through which `travel` reads a stored ship's drive, in place of the
@@ -431,10 +559,15 @@ ships in a second request to the module, one request per page.
 
 **Acceptance**
 
-- [ ] Ten ships cost no more queries than one.
-- [ ] A Retaliator with cargo modules answers with their sum, one without a changed grid "as the type".
-- [ ] A dormant loadout, chosen or active, answers like the default one.
+- [x] Ten ships cost no more queries than one.
+- [x] A Retaliator with cargo modules answers with their sum, one without a changed grid "as the type".
+- [x] A dormant loadout, chosen or active, answers like the default one.
 - [ ] The starmap and a trade route give the same flight time for a ship with an active loadout.
+
+The read is `loadout.api.ShipOutfitReader`. The flight values come from `travel.api.ShipDrives`, which the
+starmap and the trade routes ask as well, so an active loadout has one drive for all three.
+
+**Tests:** `ShipOutfitServiceTest`, `EffectiveShipDrivesTest`
 
 ### The editor
 
@@ -514,7 +647,7 @@ A slot is listed when one of its port types is equipment:
 
 **Acceptance**
 
-- [ ] A display port and a battery port are not listed and take no entry.
+- [x] A display port and a battery port are not listed and take no entry.
 - [x] An import with a type on neither list reports it by name.
 
 #### REQ-LOADOUT-030 — A slot's name is derived, in German and English
@@ -772,10 +905,10 @@ A new `AuditDomain` `LOADOUT` („Loadouts"), `ADMIN` only like every area, with
 
 | Event type | When | Details beyond the subject |
 | --- | --- | --- |
-| `LOADOUT_CREATED` | a loadout is created, copied or taken over from a share | which of the three; number of entries |
+| `LOADOUT_CREATED` | a loadout is created, copied, taken over from a share or restored by an undo | which of the four; number of entries |
 | `LOADOUT_DELETED` | the owner or an admin deletes it | number of entries |
 | `LOADOUT_LABEL_CHANGED` | name or Erkul link changed | which of the two, never the value |
-| `LOADOUT_EQUIPMENT_CHANGED` | a save changed slots, paint or weapon assignment, one row per save | slots set, emptied and reset; whether paint or assignment changed; the version written |
+| `LOADOUT_EQUIPMENT_CHANGED` | a save changed slots, paint or weapon assignment, or an entry was moved, one row each | slots set, emptied and reset; whether paint or assignment changed; the version written |
 | `LOADOUT_ACTIVE_CHANGED` | the member sets or clears the active mark | set or cleared |
 | `LOADOUT_SHARED`, `LOADOUT_SHARE_ENDED` | a share starts, ends | who ended it: owner, admin, ban or an undo |
 | `LOADOUT_REPORTS_CLOSED` | an admin closes reports | kind, `confirmed` or `rejected`, number of reports |
@@ -794,14 +927,14 @@ A new `AuditDomain` `LOADOUT` („Loadouts"), `ADMIN` only like every area, with
 - **In other areas:** the owner's choice for a mission is `MISSION_UNIT_LOADOUT_CHOSEN` in `MISSION`. A
   route share ended by a ban is `SHARED_ROUTE_REVOKED` in `TRADE_ROUTE` with the ban as cause. Where a
   ship or loaner changes, is deleted or ends, the hangar's event gains the numbers of loadouts, active
-  marks and shares concerned.
+  marks and shares concerned (`loadouts`, `activeMarks`), when it concerns a loadout.
 - The area is exempt from `AuditDomainSilenceAnomaly`.
 
 **Acceptance**
 
 - [ ] Each write of the table records exactly one event of its type, in the transaction of the write.
 - [ ] A test with a name, a link, a code, a part and a note in the request finds none of them in a row.
-- [ ] Deleting a ship with loadouts records the hangar's event with the numbers and no event per loadout.
+- [x] Deleting a ship with loadouts records the hangar's event with the numbers and no event per loadout.
 
 #### REQ-LOADOUT-046 — Notes, reports and reads leave no audit row
 
@@ -812,6 +945,9 @@ Documented exceptions of REQ-AUDIT-001:
 - **Making a report:** a row would keep the reporter's name far longer than the report. The disputed mark
   that reports set belongs to them.
 - **Calculating, reading, and opening a code.**
+- **An item merge in the catalogue,** which moves entries and paints onto the surviving item
+  (REQ-LOADOUT-020): the member's choice stays the same part, and the merge leaves its own record in the
+  sync report.
 
 Loadouts that an import makes stale are measured (REQ-LOADOUT-053), not audited.
 
@@ -831,6 +967,11 @@ Loadouts that an import makes stale are measured (REQ-LOADOUT-053), not audited.
 | a value became disputed (REQ-LCALC-011) | the admins | yes |
 
 No notice carries a loadout's name, a code, a report's text or the reporter.
+
+> Built: the notice of a patch change, `LOADOUT_ACTIVE_CLEARED_BY_PATCH`, with the patch label and the
+> number of ships, and the notice of an import, `LOADOUT_STALE_AFTER_IMPORT`, with the numbers of ships
+> and loadouts (`LoadoutPatchResetServiceTest`, `LoadoutConditionsTest`,
+> `SeededNotificationRulesIntegrationTest`). The other four come with what they report.
 
 **Acceptance**
 
@@ -905,7 +1046,9 @@ the one exception to REQ-LOADOUT-036 and accepted.
 
 **Acceptance**
 
-- [ ] A hit in a note carries no excerpt, not in the page's source either.
+- [x] A hit in a note carries no excerpt, not in the page's source either.
+
+**Tests:** `LoadoutNoteMentionTest`, `AdminPersonSearchPatternRenderTest`
 
 #### REQ-LOADOUT-052 — The privacy documents change with the first slice that stores loadouts
 

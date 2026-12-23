@@ -629,7 +629,8 @@ correlate a user relies on the `userId` MDC field. **Enforced by:** `BackendRole
 **A value object that holds a credential redacts it in `toString()`.** The scrape credentials
 (`MonitoringScrapeProperties` in all three apps) print the password as `<redacted>`, and the
 Keycloak SPI's `Brokered` record prints presence flags only, because the Keycloak JVM has no masker.
-`PiiMasker` additionally masks the value after `password`, `passwd` or `secret` followed by `:` or `=`.
+`PiiMasker` additionally masks the value after `password`, `passwd` or `secret` followed by `:` or `=`,
+and the code in a share link, `/trade-routes/code/…` or `/loadouts/code/…` (REQ-TRADE-089).
 **Enforced by:** `MonitoringScrapePropertiesTest` (each app), `BrokeredToStringTest`, `PiiMaskerTest`, and a ratchet
 (`CredentialFieldRatchetTest` in backend, frontend, ingest and keycloak-spi, rule in `CredentialFieldRule`): a type with a
 `password` / `secret` / `token` / `apiKey`-named `String` or byte field must be on a reviewed list, and a listed class
@@ -971,8 +972,8 @@ not silent — so the only detector was a human reading a log export.
 match lacks `identity_provider_identity=`, the `edge` match lacks the stages that cut the query
 string from an nginx error line's `request:`, `upstream:` and `referrer:` fields, or the
 `host_credential_mask` block lacks its `password` stage (`REQUIRED_MASKS`).
-The edge access log needs no mask: its `krt_no_query` format never writes a query string
-(REQ-OBS-010). The error log is not formattable in nginx, and every warn line it writes — an upstream
+The edge access log needs no mask: its `krt_no_query` format never writes a query string or the code
+of a share link (REQ-OBS-010, REQ-TRADE-089). The error log is not formattable in nginx, and every warn line it writes — an upstream
 timeout, a buffered body, a rate-limit refusal — quotes the full request. The edge masks those three
 fields itself before the first durable write (REQ-OBS-010, ADR-0426); the `edge` stages here are
 the second line of defence and produce the same `?***`, so a line passes them unchanged.
@@ -1270,7 +1271,8 @@ Tracing on the OTel SDK) behind a hard master gate:
   attribute: query strings (user search text!) are always cut, and UUID/numeric path segments
   are collapsed to `{id}` on both the metric-facing `uri` tag (cardinality guard for
   hand-assembled client URIs) and the `http.url` span attribute, because a raw path can name an
-  account (`/admin/members/{id}`). Attributes must never carry usernames, e-mails, `sub`
+  account (`/admin/members/{id}`). The code of a share link becomes `{code}` (REQ-TRADE-089).
+  Attributes must never carry usernames, e-mails, `sub`
   UUIDs, entity ids, IPs or tokens (mirror of REQ-OBS-006); the privacy policy's tracing
   paragraph states exactly this (`ObservationPrivacy`, `TechnicalContractsTest`,
   `ObservationPrivacyFilterTest` in each module).
@@ -2549,6 +2551,8 @@ reports.
 - The `TRADE_ROUTE` audit domain ([REQ-TRADE-170](trade-routes.md#req-trade-170--saved-shared-and-unit-routes-the-switch-and-the-rating-admin-are-audited-in-trade_route))
   is excluded from `AuditDomainSilenceAnomaly`: the route tool's switch is off by default, so a quiet
   month is normal (`audit_domain_silence_alerts_quiet_month_test.yml`).
+- The `LOADOUT` audit domain (REQ-LOADOUT-045) is excluded from `AuditDomainSilenceAnomaly` for the
+  same reason: members change loadouts when they choose to.
 - `basetool_reputation_standings` gauge, sampled by the reputation module's `BusinessGaugeSource`
   (`ReputationBusinessGauges`): the faction standings stored across all members
   ([REQ-REP-005](member-reputation.md#req-rep-005--privacy-erasure-and-monitoring)). A count only,
@@ -5489,12 +5493,19 @@ split by length and channel, the refusals, the snapshot and price age, the switc
 
 ### REQ-OBS-030 — Loadouts, their calculator and share codes are measured and alerted
 
-> [!note] Specified, not implemented. The rules are in [`hangar-loadouts.md`](hangar-loadouts.md)
+> [!note] In progress. `basetool_loadouts` with the states `total`, `active`, `stale` and `dormant` is
+> sampled by `LoadoutBusinessGauges`, the last two counted anew every 15 minutes at most;
+> `basetool_loadout_calculation_seconds` is timed by `LoadoutCalculationMetrics`, and
+> `basetool_share_code_lookups_total` is counted by `ShareLookupMetrics`. The operations dashboard
+> shows the loadouts and the lookups. The other states and metrics, the alerts and the dashboard of their
+> own are specified, not implemented. The rules are in
+> [`hangar-loadouts.md`](hangar-loadouts.md)
 > (REQ-LOADOUT-053, REQ-LOADOUT-054); this entry is the map the monitoring plane reads them from.
 
 Every label is a fixed enumeration (REQ-OBS-006).
 
-- `basetool_loadout_calculation_seconds{outcome}`, a histogram with a bucket at 300 ms.
+- `basetool_loadout_calculation_seconds{outcome}`, a histogram with a bucket at 300 ms. The outcomes
+  are `succeeded`, `refused` (the request named a ship, item or slot it may not) and `failed`.
 - `basetool_loadouts{state}` with `total`, `active`, `shared`, `stale`, `dormant`.
 - `basetool_loadout_reports{kind,state}`, `basetool_loadout_report_oldest_open_seconds` and
   `basetool_loadout_disputed_values`.

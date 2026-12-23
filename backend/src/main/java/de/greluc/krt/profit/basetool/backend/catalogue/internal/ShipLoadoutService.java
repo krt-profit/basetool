@@ -19,8 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFitDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFitVerdict;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPort;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipLoadoutPortDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
@@ -28,14 +31,14 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.ListPages;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -66,8 +69,8 @@ public class ShipLoadoutService {
 
   private final ShipTypeRepository shipTypes;
   private final ShipTypeLoadoutPortRepository portRepository;
+  private final GameItemLoadoutPortRepository itemPortRepository;
   private final LoadoutItemRepository items;
-  private final GameItemTagsRepository tagsRepository;
 
   /**
    * Builds the shown ports of a ship type's default loadout with their constraints and factory
@@ -87,20 +90,22 @@ public class ShipLoadoutService {
         shipTypeId,
         ship.getItemPortTags(),
         ship.getRequiredItemTags(),
-        LoadoutPortForest.shown(
-            ports,
+        LoadoutPortForest.view(
+            LoadoutPortForest.ofShip(ports),
+            port -> port.shown() && !port.types().isEmpty(),
             (port, path, nested) ->
                 new ShipLoadoutPortDto(
                     path,
-                    port.getName(),
-                    port.getDisplayNameEn(),
-                    port.getDisplayNameDe(),
-                    port.getMinSize(),
-                    port.getMaxSize(),
-                    port.getTypes(),
-                    LoadoutPortForest.fixed(port),
-                    port.getPortTags(),
-                    port.getRequiredTags(),
+                    port.name(),
+                    port.displayName(),
+                    port.displayNameDe(),
+                    port.minSize(),
+                    port.maxSize(),
+                    port.types(),
+                    port.fixed(),
+                    port.pathShared(),
+                    port.portTags(),
+                    port.requiredTags(),
                     LoadoutPortForest.occupant(port, names),
                     nested)));
   }
@@ -112,38 +117,99 @@ public class ShipLoadoutService {
    * @param shipTypeId the ship type
    * @param path the port's path, the port names from the ship down joined with {@code /}, compared
    *     ignoring case
+   * @param mountedItemId the item mounted at the port above, whose own ports count, or {@code null}
+   *     for the factory one
    * @param pageable the page asked for
    * @return the items that fit and those the rule cannot verify, the factory occupant first
    * @throws NotFoundException when the ship type or the port does not exist
    */
   @NotNull
   public Page<LoadoutFitDto> fittingItems(
-      @NotNull UUID shipTypeId, @NotNull String path, @NotNull Pageable pageable) {
+      @NotNull UUID shipTypeId,
+      @NotNull String path,
+      @Nullable UUID mountedItemId,
+      @NotNull Pageable pageable) {
     ShipType ship = ship(shipTypeId);
-    ShipTypeLoadoutPort port =
-        Entities.require(
-            LoadoutPortForest.find(portRepository.findByShipTypeId(shipTypeId), path),
-            "Loadout port not found");
-    LoadoutFitRule rule = LoadoutFitRule.of(port, LoadoutFitRule.VehicleTags.of(ship));
-    Map<UUID, LoadoutCandidate> candidates = new LinkedHashMap<>();
+    LoadoutFitRule.VehicleTags vehicleTags = LoadoutFitRule.VehicleTags.of(ship);
+    List<LoadoutPort> ports = portsAt(shipTypeId, path, mountedItemId);
+    if (ports.isEmpty()) {
+      throw new NotFoundException("Loadout port not found");
+    }
+    Map<UUID, LoadoutFitDto> judged = new HashMap<>();
+    for (LoadoutPort port : ports) {
+      LoadoutFitRule rule = LoadoutFitRule.of(port, vehicleTags);
+      for (LoadoutItem item : candidates(port, rule)) {
+        LoadoutFit fit = rule.judge(item);
+        if (fit.verdict() != LoadoutFitVerdict.DOES_NOT_FIT) {
+          judged.putIfAbsent(item.id(), judged(item, fit, port.itemId()));
+        }
+      }
+    }
+    return ListPages.page(judged.values().stream().sorted(ORDER).toList(), pageable);
+  }
+
+  /**
+   * Finds the ports of a path: in the ship type's tree while the port above holds its factory
+   * occupant, else in the tree of the item mounted there.
+   *
+   * @param shipTypeId the ship type
+   * @param path the port's path from the ship
+   * @param mountedItemId the item mounted at the port above, or {@code null} for the factory one
+   * @return the ports with that path, none when there is no such port
+   */
+  @NotNull
+  private List<LoadoutPort> portsAt(
+      @NotNull UUID shipTypeId, @NotNull String path, @Nullable UUID mountedItemId) {
+    List<LoadoutPort> tree = LoadoutPortForest.ofShip(portRepository.findByShipTypeId(shipTypeId));
+    if (mountedItemId == null) {
+      return LoadoutPortForest.at(tree, path);
+    }
+    int end = path.lastIndexOf(LoadoutPort.PATH_SEPARATOR);
+    if (end < 0 || !hasTopLevelPortOf(tree, path)) {
+      return List.of();
+    }
+    List<LoadoutPort> above = LoadoutPortForest.at(tree, path.substring(0, end));
+    if (above.stream().anyMatch(port -> mountedItemId.equals(port.itemId()))) {
+      return LoadoutPortForest.at(tree, path);
+    }
+    return LoadoutPortForest.at(
+        LoadoutPortForest.ofItem(itemPortRepository.findByOwnerItemId(mountedItemId)),
+        path.substring(end + 1));
+  }
+
+  /**
+   * Tells whether a ship has the top-level port a path starts at. The ports further down can belong
+   * to swapped parts, which the ship type's tree does not know.
+   *
+   * @param tree the ship type's top-level ports
+   * @param path the path
+   * @return {@code true} when the ship has it
+   */
+  private static boolean hasTopLevelPortOf(@NotNull List<LoadoutPort> tree, @NotNull String path) {
+    String name = path.substring(0, path.indexOf(LoadoutPort.PATH_SEPARATOR));
+    return tree.stream().anyMatch(port -> port.name().equalsIgnoreCase(name));
+  }
+
+  /**
+   * Reads the items a port might take.
+   *
+   * @param port the port
+   * @param rule the port's rule
+   * @return the selectable items of the types it names and its factory occupant
+   */
+  @NotNull
+  private Collection<LoadoutItem> candidates(
+      @NotNull LoadoutPort port, @NotNull LoadoutFitRule rule) {
+    Map<UUID, LoadoutItem> candidates = new LinkedHashMap<>();
     Set<String> types = rule.takenTypes();
     if (!types.isEmpty()) {
-      items.findSelectableOfTypes(types).forEach(item -> candidates.put(item.id(), item));
+      items.findSelectableOfTypes(types).forEach(row -> candidates.put(row.id(), row.item()));
     }
-    UUID occupant = port.getGameItemId();
+    UUID occupant = port.itemId();
     if (occupant != null && !candidates.containsKey(occupant)) {
-      items.findCandidate(occupant).ifPresent(item -> candidates.put(item.id(), item));
+      items.findItems(Set.of(occupant)).forEach(row -> candidates.put(row.id(), row.item()));
     }
-    Map<UUID, GameItemTags> tags =
-        tagsRepository.findAllById(candidates.keySet()).stream()
-            .collect(Collectors.toMap(GameItemTags::getGameItemId, Function.identity()));
-    List<LoadoutFitDto> judged =
-        candidates.values().stream()
-            .map(item -> judged(item, rule.judge(item, tags.get(item.id())), occupant))
-            .filter(item -> item.verdict() != LoadoutFitVerdict.DOES_NOT_FIT)
-            .sorted(ORDER)
-            .toList();
-    return ListPages.page(judged, pageable);
+    return candidates.values();
   }
 
   /**
@@ -168,7 +234,7 @@ public class ShipLoadoutService {
    */
   @NotNull
   private static LoadoutFitDto judged(
-      @NotNull LoadoutCandidate item, @NotNull LoadoutFitRule.Fit fit, @Nullable UUID occupant) {
+      @NotNull LoadoutItem item, @NotNull LoadoutFit fit, @Nullable UUID occupant) {
     return new LoadoutFitDto(
         item.id(),
         item.name(),

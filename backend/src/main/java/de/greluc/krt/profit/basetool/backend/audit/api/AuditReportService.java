@@ -190,6 +190,7 @@ public class AuditReportService {
       case PATCH_CHANGE -> PatchChangeAuditEventType.PATCH_CHANGE_AUDIT_EXPORTED;
       case REPUTATION -> ReputationAuditEventType.REPUTATION_AUDIT_EXPORTED;
       case TRADE_ROUTE -> TradeRouteAuditEventType.TRADE_ROUTE_AUDIT_EXPORTED;
+      case LOADOUT -> LoadoutAuditEventType.LOADOUT_AUDIT_EXPORTED;
     };
   }
 

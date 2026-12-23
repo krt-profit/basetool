@@ -34,6 +34,7 @@
       "joborder::api",
       "kernel",
       "livesync::api",
+      "loadout::api",
       "materialexchange::api",
       "mission::api",
       "notification::api",
@@ -43,6 +44,7 @@
       "refinery::api",
       "reputation::api",
       "scope::api",
+      "sharing::api",
       "supply::api",
       "traderoute::api",
       "travel::api"

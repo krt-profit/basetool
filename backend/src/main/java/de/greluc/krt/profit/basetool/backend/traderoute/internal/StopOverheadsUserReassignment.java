@@ -32,7 +32,7 @@ import org.springframework.stereotype.Component;
 @Component
 class StopOverheadsUserReassignment extends OwnedRowsReassignment {
 
-  private static final int POSITION = 230;
+  private static final int POSITION = 240;
 
   /**
    * Declares the module's columns.

@@ -1,0 +1,84 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.loadout.api.events;
+
+import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
+import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
+
+/**
+ * The notices about loadouts (REQ-LOADOUT-047), built from scalars so they can be delivered after
+ * the commit. None names a loadout.
+ */
+public final class LoadoutNotices {
+
+  /** Loose entity-type tag of a member's loadouts; the entity id is the member. */
+  public static final String LOADOUTS_ENTITY_TYPE = "LOADOUTS";
+
+  private LoadoutNotices() {}
+
+  /**
+   * A patch change cleared the active marks of a member's ships.
+   *
+   * @param memberId the ships' owner, the single recipient
+   * @param patchLabel the label of the patch change
+   * @param ships how many of their ships lost their mark
+   * @return the event
+   */
+  @NotNull
+  public static NoticeEvent activeClearedByPatch(
+      @NotNull UUID memberId, @NotNull String patchLabel, long ships) {
+    Map<String, String> params = new LinkedHashMap<>();
+    params.put("patch", patchLabel);
+    params.put("count", Long.toString(ships));
+    return NoticeEvent.builder()
+        .eventType(NotificationEventType.LOADOUT_ACTIVE_CLEARED_BY_PATCH)
+        .entityType(LOADOUTS_ENTITY_TYPE)
+        .entityId(memberId)
+        .contextRecipientUserId(memberId)
+        .renderParams(params)
+        .build();
+  }
+
+  /**
+   * A P4K import made loadouts of a member stale that were not stale before.
+   *
+   * @param memberId the ships' owner, the single recipient
+   * @param ships how many of their ships have such a loadout
+   * @param loadouts how many loadouts it made stale
+   * @return the event
+   */
+  @NotNull
+  public static NoticeEvent staleAfterImport(@NotNull UUID memberId, long ships, long loadouts) {
+    Map<String, String> params = new LinkedHashMap<>();
+    params.put("ships", Long.toString(ships));
+    params.put("loadouts", Long.toString(loadouts));
+    return NoticeEvent.builder()
+        .eventType(NotificationEventType.LOADOUT_STALE_AFTER_IMPORT)
+        .entityType(LOADOUTS_ENTITY_TYPE)
+        .entityId(memberId)
+        .contextRecipientUserId(memberId)
+        .renderParams(params)
+        .build();
+  }
+}
