@@ -20,7 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 /** How old UEX's report of a commodity price is (REQ-TRADE-004). */
-public enum MapPriceAge {
+public enum TradePriceAge {
 
   /** Recent enough to be used as it is. */
   FRESH,

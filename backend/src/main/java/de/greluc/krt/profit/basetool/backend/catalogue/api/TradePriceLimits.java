@@ -17,9 +17,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.MapPriceAge;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Min;
 import java.time.Duration;
@@ -32,7 +31,7 @@ import org.springframework.validation.annotation.Validated;
 
 /**
  * The age limits of a commodity price in days (REQ-TRADE-004), bound from {@code
- * traderoute.prices.*} and checked at startup.
+ * traderoute.prices.*} and checked at startup. Starmap and trade routes judge by the same limits.
  *
  * @param freshDays up to which age a price is fresh
  * @param expireDays up to which age a price counts
@@ -61,12 +60,12 @@ public record TradePriceLimits(
    * @return the band; an unknown report time is expired
    */
   @NotNull
-  MapPriceAge ageOf(@Nullable Instant reportedAt, @NotNull Instant now) {
+  public TradePriceAge ageOf(@Nullable Instant reportedAt, @NotNull Instant now) {
     if (reportedAt == null || reportedAt.isBefore(now.minus(Duration.ofDays(expireDays)))) {
-      return MapPriceAge.EXPIRED;
+      return TradePriceAge.EXPIRED;
     }
     return reportedAt.isBefore(now.minus(Duration.ofDays(freshDays)))
-        ? MapPriceAge.STALE
-        : MapPriceAge.FRESH;
+        ? TradePriceAge.STALE
+        : TradePriceAge.FRESH;
   }
 }

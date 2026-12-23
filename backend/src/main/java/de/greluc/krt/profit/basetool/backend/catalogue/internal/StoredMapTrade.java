@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTerminalKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTradeReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTradeTerminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MapTradeRepository.OfferRow;
 import java.math.BigDecimal;
 import java.time.Clock;

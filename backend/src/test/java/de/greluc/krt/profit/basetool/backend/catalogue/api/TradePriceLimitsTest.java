@@ -17,11 +17,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.MapPriceAge;
 import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;
@@ -37,12 +36,12 @@ class TradePriceLimitsTest {
   @Test
   @DisplayName("each limit still belongs to the younger band")
   void theLimitsBelongToTheYoungerBand() {
-    assertThat(after(Duration.ZERO)).isEqualTo(MapPriceAge.FRESH);
-    assertThat(after(Duration.ofDays(7))).isEqualTo(MapPriceAge.FRESH);
-    assertThat(after(Duration.ofDays(7).plusSeconds(1))).isEqualTo(MapPriceAge.STALE);
-    assertThat(after(Duration.ofDays(15))).isEqualTo(MapPriceAge.STALE);
-    assertThat(after(Duration.ofDays(15).plusSeconds(1))).isEqualTo(MapPriceAge.EXPIRED);
-    assertThat(limits.ageOf(null, NOW)).isEqualTo(MapPriceAge.EXPIRED);
+    assertThat(after(Duration.ZERO)).isEqualTo(TradePriceAge.FRESH);
+    assertThat(after(Duration.ofDays(7))).isEqualTo(TradePriceAge.FRESH);
+    assertThat(after(Duration.ofDays(7).plusSeconds(1))).isEqualTo(TradePriceAge.STALE);
+    assertThat(after(Duration.ofDays(15))).isEqualTo(TradePriceAge.STALE);
+    assertThat(after(Duration.ofDays(15).plusSeconds(1))).isEqualTo(TradePriceAge.EXPIRED);
+    assertThat(limits.ageOf(null, NOW)).isEqualTo(TradePriceAge.EXPIRED);
   }
 
   @Test
@@ -52,7 +51,7 @@ class TradePriceLimitsTest {
     assertThat(new TradePriceLimits(16, 15).isFreshBeforeExpiry()).isFalse();
   }
 
-  private MapPriceAge after(Duration age) {
+  private TradePriceAge after(Duration age) {
     return limits.ageOf(NOW.minus(age), NOW);
   }
 }

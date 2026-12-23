@@ -47,4 +47,4 @@ public record MapCommodityOffer(
     @Nullable BigDecimal sellPrice,
     @Nullable Long demand,
     @Nullable Instant reportedAt,
-    @NotNull MapPriceAge age) {}
+    @NotNull TradePriceAge age) {}

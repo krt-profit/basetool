@@ -461,6 +461,14 @@ The starmap groups places by celestial body
 | `starmap.grouping.max-distance` | `100000` | How far a place may lie from the centre of a planet or moon to belong to it, in kilometres; above zero. |
 | `starmap.shops.old-after-days` | `30` | Age in days from which on an item price is marked as old at a shop; above zero. |
 
+The starmap and the trade routes judge the age of a commodity price by the same two limits
+([REQ-TRADE-004](docs/specs/trade-routes.md#req-trade-004--a-price-is-fresh-stale-or-expired-by-its-uex-report-time)):
+
+| Property | Default | Contract |
+| --- | --- | --- |
+| `traderoute.prices.fresh-days` | `7` | Up to which age in days a price is fresh; at least one, and not above `expire-days`. |
+| `traderoute.prices.expire-days` | `15` | Up to which age in days a price counts; an older one shows muted and never counts as a best price. |
+
 ### Loaner matrix read
 
 The backend reads the RSI Knowledge Base article "Loaner Ship Matrix" through the anonymous Zendesk

@@ -23,13 +23,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapCommodityOffer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapPlaceReader;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.MapPriceAge;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTradeReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTradeTerminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialPrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -111,11 +111,11 @@ class StoredMapTradeIntegrationTest {
     assertThat(sold.stock()).isEqualTo(40);
     assertThat(sold.sellPrice()).isNull();
     assertThat(sold.demand()).isNull();
-    assertThat(sold.age()).isEqualTo(MapPriceAge.FRESH);
+    assertThat(sold.age()).isEqualTo(TradePriceAge.FRESH);
     MapCommodityOffer bought = terminal.offers().getFirst();
     assertThat(bought.sellPrice()).isEqualByComparingTo("90");
     assertThat(bought.demand()).isNull();
-    assertThat(bought.age()).isEqualTo(MapPriceAge.EXPIRED);
+    assertThat(bought.age()).isEqualTo(TradePriceAge.EXPIRED);
   }
 
   @Test
