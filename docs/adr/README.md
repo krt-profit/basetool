@@ -558,5 +558,6 @@ either end.
 | [0494](0494-shared-loadouts-are-live-and-one-module-owns-every-share-code.md) | Shared loadouts are live and one module owns every share code | Accepted |
 | [0495](0495-loadouts-are-a-resource-of-their-own-on-the-exchange.md) | Loadouts are a resource of their own on the exchange | Accepted |
 | [0496](0496-backups-go-to-an-append-only-store-one-repository-per-month.md) | Backups go to an append-only store, one repository per month | Accepted |
+| [0497](0497-the-fan-kit-band-shows-one-trademark-attribution.md) | The Fan Kit band shows one trademark attribution | Accepted |
 | [0498](0498-pull-requests-run-the-whole-e2e-suite-on-chromium-and-the-browser-sensitive-part-on-the-others.md) | Pull requests run the whole E2E suite on Chromium and only its browser-sensitive part on Firefox and WebKit | Accepted |
 | [0499](0499-the-build-runs-in-two-jobs-and-only-ci-on-main-writes-the-gradle-caches.md) | The build runs in two jobs, and only CI on `main` writes the Gradle caches | Accepted |
