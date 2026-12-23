@@ -210,10 +210,13 @@ whole aUEC via the frontend `MoneyFormat` bean. Amount inputs use
 **Acceptance**
 
 - [x] `500.00` accepted, `500.5` rejected (400) on every booking endpoint.
+- [x] An amount with a very large positive or negative exponent is rejected (400) at once: the
+  wholeness check never writes the number out (`OrgUnitBankControllerTest`).
 - [x] `0` and negative request amounts are rejected (sign is determined by the
   transaction type, not by the caller).
 
-**Enforced by:** `BankControllerSecurityTest` (fractional amount rejected with 400) · **Code:** `@WholeNumber` on `model/dto/request/Bank*Request` · **Issues:** #556
+**Enforced by:** `BankControllerSecurityTest` (fractional amount rejected with 400),
+`OrgUnitBankControllerTest` (amounts outside the rules), `WholeNumberValidatorTest` · **Code:** `@WholeNumber` on `model/dto/request/Bank*Request` · **Issues:** #556
 
 ### REQ-BANK-006 — No account overdraft (holders may go negative)
 
@@ -1672,7 +1675,9 @@ superseding the carve-out model of ADR-0041):
   fee plus the amount that arrived (`|leg| − fee`).
 - **Rate:** the same runtime-editable setting the operation payout uses
   (`operation.transfer_fee_rate`, default 0.5%, editable at `/admin/settings`) — one rate for the
-  whole org.
+  whole org. The settings page takes a percentage from 0 to below 100 with at most four decimals,
+  the six decimals of the stored fraction, and refuses any other before it writes
+  (`AdminSettingsPageControllerTest`).
 - **Overdraft (REQ-BANK-006):** the source-account no-overdraft guard runs against the **gross**
   (`amount + fee`) — a booking whose account cannot cover the amount **plus** its fee is refused
   (`BANK_OVERDRAFT`), so the fee can never drive an account negative. The holder dimension may
