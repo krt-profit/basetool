@@ -48,6 +48,7 @@ dependencies {
   implementation(libs.flyway.core)
   implementation(libs.flyway.postgresql)
 
+  implementation(libs.ojalgo.core)
   implementation(libs.openpdf.core)
   implementation(libs.zstd.jni)
   implementation(libs.guava)

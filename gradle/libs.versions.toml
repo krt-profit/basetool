@@ -34,6 +34,7 @@ playwright = "1.66.1"
 axeCorePlaywright = "4.14.1"
 jetbrainsAnnotations = "26.1.0"
 lombokMapstructBinding = "0.2.0"
+ojalgo = "58.2.0"
 openpdf = "4.0.1"
 verapdf = "1.30.4"
 zstdJni = "1.6.0-2"
@@ -97,6 +98,7 @@ playwright = { module = "com.microsoft.playwright:playwright", version.ref = "pl
 axe-core-playwright = { module = "com.deque.html.axe-core:playwright", version.ref = "axeCorePlaywright" }
 jetbrains-annotations = { module = "org.jetbrains:annotations", version.ref = "jetbrainsAnnotations" }
 lombok-mapstruct-binding = { module = "org.projectlombok:lombok-mapstruct-binding", version.ref = "lombokMapstructBinding" }
+ojalgo-core = { module = "org.ojalgo:ojalgo", version.ref = "ojalgo" }
 openpdf-core = { module = "com.github.librepdf:openpdf", version.ref = "openpdf" }
 verapdf-validation-model = { module = "org.verapdf:validation-model-jakarta", version.ref = "verapdf" }
 zstd-jni = { module = "com.github.luben:zstd-jni", version.ref = "zstdJni" }
