@@ -110,9 +110,7 @@ public class StarmapAdminService {
         objectRepository.search(
             lower(starSystem),
             lower(type),
-            query == null
-                ? null
-                : LikePatterns.contains(query.toLowerCase(Locale.ROOT).replace(" ", "")),
+            query == null ? null : LikePatterns.contains(nameKey(query)),
             pageable);
     Set<String> liveSystems = visibility.liveSystems();
     Map<UUID, String> places = storagePlaces(page.getContent());
@@ -162,7 +160,7 @@ public class StarmapAdminService {
    * Pages the rows of one UEX location table with their links, ordered by name.
    *
    * @param kind the table
-   * @param query a fragment of the row's name, or {@code null}
+   * @param query a fragment of the row's name, compared without blanks, or {@code null}
    * @param unlinkedOnly whether only unlinked rows are listed
    * @param pageable the page
    * @return the page of rows
@@ -173,13 +171,12 @@ public class StarmapAdminService {
       @Nullable String query,
       boolean unlinkedOnly,
       @NotNull Pageable pageable) {
-    String fragment = lower(query);
+    String fragment = query == null ? "" : nameKey(query);
     List<StarmapPlaceRow> rows =
         placeRows.rows(kind).stream()
             .filter(r -> !unlinkedOnly || r.starmapObjectId() == null)
             .filter(r ->
-                fragment == null
-                    || (r.name() != null && r.name().toLowerCase(Locale.ROOT).contains(fragment)))
+                fragment.isEmpty() || (r.name() != null && nameKey(r.name()).contains(fragment)))
             .sorted(
                 Comparator.comparing(
                     StarmapPlaceRow::name, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
@@ -390,6 +387,17 @@ public class StarmapAdminService {
         row.starmapObjectId() == null ? null : objects.get(row.starmapObjectId()),
         storagePlace,
         storagePlace == null ? null : objects.get(storagePlace.getLocationId()));
+  }
+
+  /**
+   * Folds a name or a search text to what the searches compare.
+   *
+   * @param text the name or the search text
+   * @return the text in lower case and without blanks
+   */
+  @NotNull
+  private static String nameKey(@NotNull String text) {
+    return text.toLowerCase(Locale.ROOT).replace(" ", "");
   }
 
   /**

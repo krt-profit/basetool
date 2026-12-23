@@ -3548,7 +3548,7 @@ The link columns are not mapped on the UEX entities, so a UEX sync never writes 
 manual flag the admin saw and is a `409` when either changed meanwhile, so it never collides with an
 edit of the row's UEX data. The row names its storage place, and the page offers no `CLEAR` for
 such a row. The search for the object to link compares class names and names without case and blanks,
-so `Area 18` finds `Area18`. `SET` and `CLEAR` mark the link manual (`starmap_link_manual`), which
+so `Area 18` finds `Area18`; the search of the UEX rows compares their names the same way. `SET` and `CLEAR` mark the link manual (`starmap_link_manual`), which
 every APPLY leaves alone.
 
 **Enforced by:** `P4kStarmapLinkTest`, `StarmapCandidatesTest`, `StarmapNameKeysTest`,

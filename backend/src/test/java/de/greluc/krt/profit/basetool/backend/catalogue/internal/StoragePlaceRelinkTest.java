@@ -618,6 +618,24 @@ class StoragePlaceRelinkTest {
     assertThat(found("krtlorville")).containsExactlyInAnyOrder(placeId, targetId);
   }
 
+  @Test
+  void theLinkSearch_ignoresBlanks_onBothSides() {
+    UUID spaced = station("Krt Area 18", targetId).getId();
+    UUID joined = station("KrtArea18 Port", targetId).getId();
+
+    assertThat(stationsFound("krtarea18")).containsExactlyInAnyOrder(spaced, joined);
+    assertThat(stationsFound(" Krt Area 18 ")).containsExactlyInAnyOrder(spaced, joined);
+  }
+
+  private List<UUID> stationsFound(String query) {
+    return adminService
+        .places(StarmapPlaceKind.SPACE_STATION, query, false, PageRequest.of(0, 50))
+        .getContent()
+        .stream()
+        .map(StarmapPlaceLinkDto::id)
+        .toList();
+  }
+
   private List<UUID> found(String query) {
     return adminService.objects(null, null, query, PageRequest.of(0, 50)).getContent().stream()
         .map(StarmapObjectAdminDto::id)
