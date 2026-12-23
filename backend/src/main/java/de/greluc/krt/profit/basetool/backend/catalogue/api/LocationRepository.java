@@ -41,22 +41,6 @@ import org.springframework.stereotype.Repository;
 public interface LocationRepository extends LookupTableRepository<Location, UUID> {
 
   /**
-   * Reads the links and potential name collisions used by one UEX storage-place chunk.
-   *
-   * @param cityIds local cities in the chunk
-   * @param stationIds local stations in the chunk
-   * @param names incoming names and deterministic fallback names
-   * @return matching locations, including reference-only rows
-   */
-  @Query(
-      "SELECT l FROM Location l LEFT JOIN l.city c LEFT JOIN l.spaceStation s "
-          + "WHERE c.id IN :cityIds OR s.id IN :stationIds OR l.name IN :names")
-  List<Location> findForUexChunk(
-      @Param("cityIds") Collection<UUID> cityIds,
-      @Param("stationIds") Collection<UUID> stationIds,
-      @Param("names") Collection<String> names);
-
-  /**
    * A native SQL scalar subquery for the P4K starmap GUID of the {@code location} row aliased
    * {@code l}: its own starmap object's, else its city's, else its space station's, else {@code
    * NULL}; an object the sweep stamped or an admin hid carries none (REQ-P4K-037, REQ-XCH-018).
@@ -184,14 +168,6 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
   Optional<Location> findByCityId(UUID cityId);
 
   /**
-   * Whether a storage place sits on a starmap object (REQ-P4K-036).
-   *
-   * @param starmapObjectId the starmap object
-   * @return {@code true} when a location names it
-   */
-  boolean existsByStarmapObjectId(UUID starmapObjectId);
-
-  /**
    * Lists the starmap objects storage places sit on (REQ-P4K-036).
    *
    * @return the ids of the starmap objects, each once
@@ -206,14 +182,16 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
   String PLACE_STARMAP_OBJECT =
       "COALESCE(l.starmap_object_id, c.starmap_object_id, s.starmap_object_id)";
 
+  /** A native SQL {@code FROM} clause of the storage places with their city and space station. */
+  String PLACES =
+      " FROM location l LEFT JOIN city c ON c.id = l.city_id"
+          + " LEFT JOIN space_station s ON s.id = l.space_station_id";
+
   /**
    * A native SQL {@code FROM} clause of the offered storage places, neither hidden nor kept for
    * reference only, with their city and space station joined.
    */
-  String OFFERED_PLACES =
-      " FROM location l LEFT JOIN city c ON c.id = l.city_id"
-          + " LEFT JOIN space_station s ON s.id = l.space_station_id"
-          + " WHERE l.hidden = false AND l.reference_only = false";
+  String OFFERED_PLACES = PLACES + " WHERE l.hidden = false AND l.reference_only = false";
 
   /**
    * Lists the offered storage places that sit on a starmap object, directly or through their city
@@ -251,12 +229,24 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
   List<Location> findOfferedOnStarmapObject(@Param("starmapObjectId") UUID starmapObjectId);
 
   /**
-   * Finds the storage places on a set of starmap objects.
+   * Finds the storage places that sit on a set of starmap objects, directly or through their city
+   * or space station, hidden ones included (REQ-P4K-036).
    *
-   * @param starmapObjectIds the starmap objects
-   * @return the locations on them
+   * @param starmapObjectIds the starmap objects; never empty
+   * @return one row per such place
    */
-  List<Location> findByStarmapObjectIdIn(Collection<UUID> starmapObjectIds);
+  @Query(
+      value =
+          "SELECT l.id AS locationId, l.name AS name, "
+              + PLACE_STARMAP_OBJECT
+              + " AS starmapObjectId"
+              + PLACES
+              + " WHERE "
+              + PLACE_STARMAP_OBJECT
+              + " IN (:starmapObjectIds) ORDER BY l.name",
+      nativeQuery = true)
+  List<StoragePlaceObjectRow> findOnStarmapObjects(
+      @Param("starmapObjectIds") Collection<UUID> starmapObjectIds);
 
   /** Derived Spring-Data query - returns entities matching {@code SpaceStationId}. */
   Optional<Location> findBySpaceStationId(UUID spaceStationId);
@@ -402,8 +392,8 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
   }
 
   /**
-   * One offered storage place and its starmap object, as {@link #findOfferedStoragePlaces()} reads
-   * it.
+   * One storage place and its starmap object, as {@link #findOfferedStoragePlaces()} and {@link
+   * #findOnStarmapObjects(Collection)} read it.
    */
   interface StoragePlaceObjectRow {
 

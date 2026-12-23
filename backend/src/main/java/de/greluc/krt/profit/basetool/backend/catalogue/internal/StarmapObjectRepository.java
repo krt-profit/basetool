@@ -35,29 +35,39 @@ import org.springframework.data.repository.query.Param;
 public interface StarmapObjectRepository extends JpaRepository<StarmapObject, UUID> {
 
   /**
-   * The objects a storage place could be proposed on (REQ-P4K-086), placed or not: a registration
-   * of their own that players see and that holds no impounded goods, no other object's storage in
-   * use, no ancestor with a registration of its own, no storage place, no city or space station
-   * linked to them, and no dismissal.
+   * The objects a storage place could be proposed on (REQ-P4K-086), placed or not, without those
+   * that carry a storage place, directly or through a city or space station, and those with a
+   * dismissed proposal: an object a live city or space station links to, or one no city or space
+   * station links to with a registration of its own that players see and that holds no impounded
+   * goods, no other object's storage in use and no ancestor with a registration of its own.
    */
   String STORAGE_PROPOSAL_CANDIDATES =
       """
       SELECT o.* FROM starmap_object o
-      WHERE o.storage_slots IS NOT NULL
-        AND o.storage_inventory_id IS NULL
-        AND o.storage_visible_to_player IS NOT FALSE
-        AND o.storage_impound_location IS NOT TRUE
+      WHERE (EXISTS (
+              SELECT 1 FROM city c WHERE c.starmap_object_id = o.id AND c.is_available_live)
+          OR EXISTS (
+              SELECT 1 FROM space_station s
+              WHERE s.starmap_object_id = o.id AND s.is_available_live)
+          OR (o.storage_slots IS NOT NULL
+            AND o.storage_inventory_id IS NULL
+            AND o.storage_visible_to_player IS NOT FALSE
+            AND o.storage_impound_location IS NOT TRUE
+            AND NOT EXISTS (
+              WITH RECURSIVE ancestor (id, parent_id, storage_slots) AS (
+                SELECT p.id, p.parent_id, p.storage_slots FROM starmap_object p
+                WHERE p.id = o.parent_id
+                UNION
+                SELECT p.id, p.parent_id, p.storage_slots FROM starmap_object p
+                JOIN ancestor a ON p.id = a.parent_id)
+              SELECT 1 FROM ancestor WHERE ancestor.storage_slots IS NOT NULL)
+            AND NOT EXISTS (SELECT 1 FROM city c WHERE c.starmap_object_id = o.id)
+            AND NOT EXISTS (SELECT 1 FROM space_station s WHERE s.starmap_object_id = o.id)))
         AND NOT EXISTS (
-          WITH RECURSIVE ancestor (id, parent_id, storage_slots) AS (
-            SELECT p.id, p.parent_id, p.storage_slots FROM starmap_object p
-            WHERE p.id = o.parent_id
-            UNION
-            SELECT p.id, p.parent_id, p.storage_slots FROM starmap_object p
-            JOIN ancestor a ON p.id = a.parent_id)
-          SELECT 1 FROM ancestor WHERE ancestor.storage_slots IS NOT NULL)
-        AND NOT EXISTS (SELECT 1 FROM location l WHERE l.starmap_object_id = o.id)
-        AND NOT EXISTS (SELECT 1 FROM city c WHERE c.starmap_object_id = o.id)
-        AND NOT EXISTS (SELECT 1 FROM space_station s WHERE s.starmap_object_id = o.id)
+          SELECT 1 FROM location l
+          LEFT JOIN city lc ON lc.id = l.city_id
+          LEFT JOIN space_station ls ON ls.id = l.space_station_id
+          WHERE COALESCE(l.starmap_object_id, lc.starmap_object_id, ls.starmap_object_id) = o.id)
         AND NOT EXISTS (
           SELECT 1 FROM starmap_storage_proposal_dismissal d WHERE d.starmap_object_id = o.id)
       """;
@@ -123,24 +133,25 @@ public interface StarmapObjectRepository extends JpaRepository<StarmapObject, UU
   List<StarmapObject> findByStorageInventoryIdIn(Collection<UUID> inventoryIds);
 
   /**
-   * Reads the P4K names of the starmap objects a set of locations is linked to: the place's own
-   * node, else its city's object, else its space station's (REQ-P4K-037).
+   * Reads the source names of a set of locations: the P4K names of the starmap object a place is
+   * linked to, its own node, else its city's object, else its space station's, and the UEX name of
+   * its city, else its space station (REQ-P4K-037).
    *
    * @param ids the locations
-   * @return {@code [locationId, name, nameDe]} tuples for the linked locations
+   * @return {@code [locationId, name, nameDe, uexName]} tuples, one per location
    */
   @Query(
       value =
           """
-          SELECT l.id, so.name, so.name_de FROM location l
+          SELECT l.id, so.name, so.name_de, COALESCE(c.name, s.name) FROM location l
           LEFT JOIN city c ON c.id = l.city_id
           LEFT JOIN space_station s ON s.id = l.space_station_id
-          JOIN starmap_object so
+          LEFT JOIN starmap_object so
             ON so.id = COALESCE(l.starmap_object_id, c.starmap_object_id, s.starmap_object_id)
           WHERE l.id IN (:ids)
           """,
       nativeQuery = true)
-  List<Object[]> findP4kNamesOfLocations(@Param("ids") Collection<UUID> ids);
+  List<Object[]> findSourceNamesOfLocations(@Param("ids") Collection<UUID> ids);
 
   /**
    * Pages the objects for the admin list, filtered by star system folder, type and a fragment of

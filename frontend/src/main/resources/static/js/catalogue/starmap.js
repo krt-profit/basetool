@@ -265,8 +265,9 @@ function onOverrideChange(select) {
 }
 
 /**
- * Opens the storage-place dialog for an object with an empty name: the P4K name is game text
- * (REQ-P4K-033) and `location.name` reaches the exchange, so the admin types the curated name.
+ * Opens the storage-place dialog for an object. The curated name starts with the UEX name of the
+ * city or space station a proposal stands for, else empty: the P4K name is game text
+ * (REQ-P4K-033) and `location.name` reaches the exchange.
  *
  * @param {StarmapObject | ApiDto<'StarmapStorageProposalDto'>} o the object, or the proposal on it
  */
@@ -277,7 +278,8 @@ function openStorageDialog(o) {
     const objectLabel = $('starmap-storage-object');
     if (objectLabel) objectLabel.textContent = objectName(o);
     const name = $('starmap-storage-name');
-    if (name instanceof HTMLInputElement) name.value = '';
+    const uexPlace = 'uexPlaces' in o ? o.uexPlaces?.[0] : null;
+    if (name instanceof HTMLInputElement) name.value = uexPlace?.name || '';
     krtModal.open('starmap-storage-modal', { focus: name });
 }
 

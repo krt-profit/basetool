@@ -415,7 +415,6 @@ class ArchitectureTest {
       Set.of(
           ActingMemberAuthorities.class,
           de.greluc.krt.profit.basetool.backend.catalogue.internal.UexChunkIndex.class,
-          de.greluc.krt.profit.basetool.backend.catalogue.internal.UexStoragePlaceIndex.class,
           de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryStackIdentity.class,
           de.greluc.krt.profit.basetool.backend.blueprint.api.ResolvedProduct.class,
           de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintSource.class,

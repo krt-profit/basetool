@@ -146,7 +146,7 @@ class StarmapBackendClientTest {
     backend.answerJson("{}");
 
     client.createStoragePlace(
-        new LocationDto(null, "Lager Lorville", null, false, true, null, OBJECT, null, null));
+        new LocationDto(null, "Lager Lorville", null, false, true, null, OBJECT, null, null, null));
 
     String body =
         backend.expect("POST", "/api/v1/locations").getBody().readString(StandardCharsets.UTF_8);

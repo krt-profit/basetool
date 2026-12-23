@@ -22,8 +22,8 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository.StoragePlaceObjectRow;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.LikePatterns;
@@ -268,9 +268,13 @@ public class StarmapAdminService {
       return Map.of();
     }
     return locationRepository
-        .findByStarmapObjectIdIn(objects.stream().map(StarmapObject::getId).toList())
+        .findOnStarmapObjects(objects.stream().map(StarmapObject::getId).toList())
         .stream()
-        .collect(Collectors.toMap(Location::getStarmapObjectId, Location::getId));
+        .collect(
+            Collectors.toMap(
+                StoragePlaceObjectRow::getStarmapObjectId,
+                StoragePlaceObjectRow::getLocationId,
+                (kept, _) -> kept));
   }
 
   /**
@@ -344,7 +348,6 @@ public class StarmapAdminService {
       @NotNull Set<String> liveSystems,
       @Nullable UUID storagePlaceId,
       @Nullable StarmapObject inventory) {
-    Integer slots = o.getStorageSlots();
     return new StarmapObjectAdminDto(
         o.getId(),
         Objects.requireNonNullElse(o.getVersion(), 0L),
@@ -361,13 +364,7 @@ public class StarmapAdminService {
         StarmapVisibility.isVisible(o, liveSystems),
         o.isP4kRetired(),
         storagePlaceId,
-        slots == null
-            ? null
-            : new StarmapStorageDto(
-                slots,
-                o.getStorageVisibleToPlayer(),
-                o.getStorageLawful(),
-                o.getStorageImpoundLocation()),
+        StarmapStorageDto.of(o),
         inventory == null
             ? null
             : new StarmapObjectRefDto(

@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapObjectRefDt
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapPlaceLinkDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapStorageDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapStorageProposalDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapUexPlaceDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapVisibilityRequest;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
@@ -236,13 +237,13 @@ class AdminStarmapControllerMvcTest {
   void aStoragePlace_isCreatedOnItsObject_andADuplicateIsAConflict() throws Exception {
     UUID created = UUID.randomUUID();
     LocationDto expected =
-        new LocationDto(null, "Lager Daymar", null, false, true, null, OBJECT, null, null);
+        new LocationDto(null, "Lager Daymar", null, false, true, null, OBJECT, null, null, null);
     when(backendApiClient.post("/api/v1/locations", expected, LocationDto.class))
         .thenReturn(
             new LocationDto(
-                created, "Lager Daymar", null, false, true, 0L, OBJECT, "Daymar", "Daymar"));
+                created, "Lager Daymar", null, false, true, 0L, OBJECT, "Daymar", "Daymar", null));
     LocationDto duplicate =
-        new LocationDto(null, "Zweitlager", null, false, false, null, OBJECT, null, null);
+        new LocationDto(null, "Zweitlager", null, false, false, null, OBJECT, null, null, null);
     when(backendApiClient.post("/api/v1/locations", duplicate, LocationDto.class))
         .thenThrow(new BackendServiceException("duplicate", null, 409));
 
@@ -363,6 +364,7 @@ class AdminStarmapControllerMvcTest {
             "Rastplatz",
             true,
             new StarmapStorageDto(2, true, true, false),
+            List.of(new StarmapUexPlaceDto("CITY", ROW, "Rest Stop City", "Stanton")),
             List.of(new StarmapObjectRefDto(ROW, "Apron_Daymar", "Apron", null)));
     when(backendApiClient.get(
             eq(BASE + "/storage-proposals" + PAGING), anyTypeRef(), eq(1), eq(25)))
@@ -374,6 +376,7 @@ class AdminStarmapControllerMvcTest {
         .andExpect(jsonPath("$.content[0].className").value("RestStop_Daymar"))
         .andExpect(jsonPath("$.content[0].hiddenInStarmap").value(true))
         .andExpect(jsonPath("$.content[0].storage.slots").value(2))
+        .andExpect(jsonPath("$.content[0].uexPlaces[0].name").value("Rest Stop City"))
         .andExpect(jsonPath("$.content[0].sharedBy[0].name").value("Apron"));
   }
 

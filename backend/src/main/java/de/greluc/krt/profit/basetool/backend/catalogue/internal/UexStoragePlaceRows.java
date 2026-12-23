@@ -1,0 +1,113 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.springframework.stereotype.Component;
+
+/**
+ * The UEX cities and space stations a storage place can stand for, read by their starmap links
+ * (REQ-P4K-036, REQ-P4K-086).
+ */
+@Component
+@RequiredArgsConstructor
+public class UexStoragePlaceRows {
+
+  /** Cities before space stations, live rows first, then by UEX id. */
+  private static final Comparator<StarmapPlaceRow> ORDER =
+      Comparator.comparing(StarmapPlaceRow::kind)
+          .thenComparing(row -> !isLive(row))
+          .thenComparing(
+              StarmapPlaceRow::uexId, Comparator.nullsLast(Comparator.<Integer>naturalOrder()))
+          .thenComparing(StarmapPlaceRow::id);
+
+  private final StarmapPlaceRows placeRows;
+  private final CityRepository cityRepository;
+  private final SpaceStationRepository spaceStationRepository;
+
+  /**
+   * Reads the live cities and space stations that link to a starmap object.
+   *
+   * @return the rows by the object they link to, a city before a space station
+   */
+  @NotNull
+  public Map<UUID, List<StarmapPlaceRow>> liveByObject() {
+    return rows()
+        .filter(row -> isLive(row) && row.starmapObjectId() != null)
+        .collect(
+            Collectors.groupingBy(
+                StarmapPlaceRow::starmapObjectId, Collectors.toUnmodifiableList()));
+  }
+
+  /**
+   * Gives a new storage place the city and the space station that link to its starmap object; of
+   * several of one table a live one wins, then the lowest UEX id.
+   *
+   * @param place the unsaved place
+   * @param objectId its starmap object
+   */
+  public void reference(@NotNull Location place, @NotNull UUID objectId) {
+    Map<StarmapPlaceKind, UUID> first =
+        rows()
+            .filter(row -> objectId.equals(row.starmapObjectId()))
+            .collect(
+                Collectors.toMap(StarmapPlaceRow::kind, StarmapPlaceRow::id, (kept, _) -> kept));
+    UUID city = first.get(StarmapPlaceKind.CITY);
+    if (city != null) {
+      place.setCity(cityRepository.getReferenceById(city));
+    }
+    UUID station = first.get(StarmapPlaceKind.SPACE_STATION);
+    if (station != null) {
+      place.setSpaceStation(spaceStationRepository.getReferenceById(station));
+    }
+  }
+
+  /**
+   * Reads every city and space station in the order that decides between several on one object.
+   *
+   * @return the rows
+   */
+  @NotNull
+  private Stream<StarmapPlaceRow> rows() {
+    return Stream.of(StarmapPlaceKind.CITY, StarmapPlaceKind.SPACE_STATION)
+        .flatMap(kind -> placeRows.rows(kind).stream())
+        .sorted(ORDER);
+  }
+
+  /**
+   * Whether UEX reports a row available live.
+   *
+   * @param row the row
+   * @return {@code true} when it is live
+   */
+  private static boolean isLive(@NotNull StarmapPlaceRow row) {
+    return Boolean.TRUE.equals(row.live());
+  }
+}

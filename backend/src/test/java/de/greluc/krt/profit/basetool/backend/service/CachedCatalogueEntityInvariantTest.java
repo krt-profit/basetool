@@ -531,6 +531,7 @@ class CachedCatalogueEntityInvariantTest {
                           locationService.getLocation(id).version(),
                           null,
                           null,
+                          null,
                           null)));
         });
     cases.put(

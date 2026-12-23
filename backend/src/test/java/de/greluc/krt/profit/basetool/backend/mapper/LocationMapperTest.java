@@ -58,7 +58,7 @@ class LocationMapperTest {
   void toEntity_shouldMapExposedFields() {
     UUID id = UUID.randomUUID();
     LocationDto dto =
-        new LocationDto(id, "Lorville", "Hurston city", true, true, 1L, null, null, null);
+        new LocationDto(id, "Lorville", "Hurston city", true, true, 1L, null, null, null, null);
 
     Location entity = mapper.toEntity(dto);
 

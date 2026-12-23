@@ -247,8 +247,10 @@ with the player storage the game registers for each object (`P4kReducedStorage`,
 `P4kStarmapLinker` links the nine UEX location tables to it through `StarmapPlaceRows`, each row as
 `StarmapLinkRun` and `StarmapCandidates` decide (REQ-P4K-060 names the rows that open no case), and
 `StarmapAdminService` serves the admin's visibility overrides and manual links (REQ-P4K-034…038).
-`StarmapStorageProposals` lists the storage places those registrations propose and records an
-admin's final dismissal; an admin confirms one by creating the place (REQ-P4K-086, ADR-0450).
+`StarmapStorageProposals` lists the storage places those registrations and the live UEX cities and
+stations (`UexStoragePlaceRows`) propose and records an admin's final dismissal; an admin confirms
+one by creating the place, and neither the UEX sync nor the import writes one (REQ-P4K-086,
+REQ-P4K-036, ADR-0450, ADR-0480).
 `P4kStoragePlaceReview` opens a review case for a storage place whose player storage the game no
 longer offers, and its hide hides the places through `LocationService` (REQ-P4K-088).
 `catalogue.internal.correction` holds the corrections of single P4K values: `P4kCorrectionOverlay`

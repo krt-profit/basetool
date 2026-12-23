@@ -106531,6 +106531,9 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "uexName" : {
+            "type" : "string"
+          },
           "version" : {
             "type" : "integer",
             "format" : "int64"
@@ -117840,6 +117843,31 @@
             "$ref" : "#/components/schemas/StarmapStorageDto"
           },
           "type" : {
+            "type" : "string"
+          },
+          "uexPlaces" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StarmapUexPlaceDto"
+            }
+          }
+        }
+      },
+      "StarmapUexPlaceDto" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "STAR_SYSTEM", "PLANET", "ORBIT", "MOON", "CITY", "SPACE_STATION", "OUTPOST", "POI", "TERMINAL" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "starSystem" : {
             "type" : "string"
           }
         }

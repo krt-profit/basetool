@@ -14973,6 +14973,9 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "uexName" : {
+            "type" : "string"
+          },
           "version" : {
             "type" : "integer",
             "format" : "int64"

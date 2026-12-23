@@ -31,8 +31,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.DuplicateEntityException;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,9 +46,9 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * A storage place sits on a city, a space station, a visible starmap node an admin picks or a
- * hidden one through its open proposal, and a linked place carries the P4K names of its object
- * (REQ-P4K-036, REQ-P4K-037, REQ-P4K-086).
+ * A storage place sits on a visible starmap object an admin picks or on a hidden one through its
+ * open proposal, takes over the city and the space station that link to the object, and carries the
+ * P4K names of its object and the UEX name of its city (REQ-P4K-036, REQ-P4K-037, REQ-P4K-086).
  */
 @SpringBootTest
 @Transactional
@@ -63,6 +66,8 @@ class LocationStarmapNodeTest {
   @Autowired private StarSystemRepository starSystemRepository;
   @Autowired private PlanetRepository planetRepository;
   @Autowired private CityRepository cityRepository;
+  @Autowired private SpaceStationRepository spaceStationRepository;
+  @Autowired private StarmapPlaceRows placeRows;
   @Autowired private LocationService locationService;
   @Autowired private LocationRepository locationRepository;
   @Autowired private AuditService auditService;
@@ -148,6 +153,37 @@ class LocationStarmapNodeTest {
 
     assertThatThrownBy(() -> locationService.createLocation(onNode(OUTPOST, "Krt Mine Depot 2")))
         .isInstanceOf(DuplicateEntityException.class);
+  }
+
+  @Test
+  void aPlaceOnACitysObject_takesOverTheCityAndItsStation_soItsRefineryIsOffered() {
+    StarmapObject object = objectRepository.findByP4kUuid(CITY).orElseThrow();
+    City offline = fixtures.city("Krt Old City", P4kStarmapFixtures.SYSTEM, "Krt Daymar");
+    offline.setIdCity(1);
+    City live = fixtures.city("Krt New City", P4kStarmapFixtures.SYSTEM, "Krt Daymar");
+    live.setIdCity(2);
+    live.setIsAvailableLive(true);
+    live.setHasRefineryTerminal(true);
+    cityRepository.saveAllAndFlush(List.of(offline, live));
+    SpaceStation station = new SpaceStation();
+    station.setName("Krt New City Port");
+    spaceStationRepository.saveAndFlush(station);
+    link(StarmapPlaceKind.CITY, offline.getId(), object);
+    link(StarmapPlaceKind.CITY, live.getId(), object);
+    link(StarmapPlaceKind.SPACE_STATION, station.getId(), object);
+
+    Location saved = locationService.createLocation(onNode(CITY, "Krt City Depot"));
+
+    assertThat(saved.getCity().getId()).isEqualTo(live.getId());
+    assertThat(saved.getSpaceStation().getId()).isEqualTo(station.getId());
+    assertThat(locationRepository.findLocationsWithRefinery())
+        .extracting(Location::getId)
+        .contains(saved.getId());
+    assertThat(locationService.getLocation(saved.getId()).uexName()).isEqualTo("Krt New City");
+  }
+
+  private void link(StarmapPlaceKind kind, UUID row, StarmapObject object) {
+    assertThat(placeRows.manualLink(kind, row, object.getId(), true, null, false)).isTrue();
   }
 
   @Test

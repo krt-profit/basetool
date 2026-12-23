@@ -3114,6 +3114,8 @@ lies inside no object with a registration of its own (its parent, its parent's p
 carries no storage place, is linked by no city or space station and was not dismissed. Every live
 UEX city or space station that is linked to an object (REQ-P4K-035) without a storage place is
 proposed as well, also when the game registers no player storage there; its proposal then says so.
+Such a proposal names its UEX places and needs no position and no live star system; only a retired
+object, one an admin set hidden and a dismissed proposal are left out.
 A city and a station linked to one object share one proposal. An object
 the game hides in the starmap (`hideInStarmap` not `false`) is proposed under the same conditions
 when it has a position in a live star system, is not retired and carries no admin override; its
@@ -3157,7 +3159,7 @@ the open proposals.
 - [x] A redirect's target is proposed and names the objects that use it; the redirected object is
   not.
 - [x] An object with a storage place is not proposed.
-- [ ] A live city or station linked to an object without a place is proposed, one without player
+- [x] A live city or station linked to an object without a place is proposed, one without player
   storage included; its dialog opens with the UEX name.
 - [ ] A live city or station without a link is listed as waiting, and becomes a proposal once linked.
 - [ ] The alert fires for a live city without a place after seven days, and not for a dismissed one.
@@ -3169,8 +3171,8 @@ the open proposals.
 `P4kStorageRegistrationImportTest`, `StorageProposalBusinessGaugesTest`,
 `AdminStarmapControllerMvcTest`, `StarmapBackendClientTest`, `LocationStarmapNodeTest`,
 `catalogue-admin.test.mjs` · **Code:** `StarmapStorageProposals`, `StarmapObjectRepository`,
-`StarmapVisibility`, `StorageProposalBusinessGauges`, `AdminStarmapController`,
-`starmap-proposals.js` (V491) · **ADR:**
+`StarmapVisibility`, `UexStoragePlaceRows`, `StorageProposalBusinessGauges`,
+`AdminStarmapController`, `starmap-proposals.js` (V491) · **ADR:**
 [ADR-0450](../adr/0450-the-p4k-import-proposes-storage-places-and-an-admin-confirms-or-dismisses-them.md)
 amendment 2 · **Issues:** #4020
 
@@ -3420,13 +3422,14 @@ once an admin created it on a visible object (REQ-P4K-038) or on a hidden one wi
 (REQ-P4K-086), as an audit event. That holds for cities and space stations too: neither the UEX sync
 nor the import creates one. The import proposes places (REQ-P4K-086) and puts one whose player
 storage is gone up for review (REQ-P4K-088). A new place on an object a city or space station links
-to takes over both references, and a city and a station on one object share the place. The refinery
+to takes over both references, and a city and a station on one object share the place; of several
+cities or several stations on one object a live one wins, then the lowest UEX id. The refinery
 rule (REQ-REFINERY-020) and the exchange `uex` reference keep running through city and station.
 
 **Acceptance**
 
-- [ ] The UEX sync creates no `location` row for a new live city or station.
-- [ ] A place confirmed for a city's object carries the city, and a refinery there is offered.
+- [x] The UEX sync creates no `location` row for a new live city or station.
+- [x] A place confirmed for a city's object carries the city, and a refinery there is offered.
 - [x] An admin creates a storage place on a visible outpost; a hidden object is refused.
 - [x] An admin creates a storage place on a hidden object with an open proposal; the object stays
   hidden, and a second place on it is refused.
@@ -3438,8 +3441,8 @@ yet (`409`), audited `CATALOGUE_STORAGE_PLACE_CREATED`. The object is set on cre
 id lets one object carry at most one place. A fresh installation has no storage places before its
 first P4K import; demo and E2E data create their own starmap objects.
 
-**Enforced by:** `LocationStarmapNodeTest`, `LocationServiceTest`, `P4kStarmapImportTest` · **Code:**
-`LocationService` · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md),
+**Enforced by:** `LocationStarmapNodeTest`, `LocationServiceTest`, `P4kStarmapImportTest`,
+`UexSyncStoragePlacesTest` · **Code:** `LocationService`, `UexStoragePlaceRows` · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md),
 [ADR-0450](../adr/0450-the-p4k-import-proposes-storage-places-and-an-admin-confirms-or-dismisses-them.md),
 [ADR-0480](../adr/0480-a-storage-place-and-its-starmap-object-share-one-id.md) · **Issues:** #2896, #3044, #4020, #4361
 
@@ -3539,17 +3542,19 @@ write resolver tries `guid`, then `uex`, then the exact name (specified in
 
 - [x] A German page shows the English P4K name of a linked city; the exchange serves its
   `location.name`.
-- [ ] A UEX sync that renames a city leaves the curated name, and the admin page shows both names.
+- [x] A UEX sync that renames a city leaves the curated name, and the admin page shows both names.
 
 A place reads its starmap object through its own id; an object the sweep stamped or an admin hid
 gives no `guid`.
-`LocationDto` carries the object's `p4kName` and `p4kNameDe` (read-only); the admin locations page
-shows the English P4K name under the curated name. The storage-place dialog of
-`/admin/starmap` names the object by its P4K name but opens with an empty name field: the admin
-types the curated name, and no P4K text is copied into `location.name`.
+`LocationDto` carries the object's `p4kName` and `p4kNameDe` and the `uexName` of the place's city,
+else its space station (all read-only); the admin locations page shows the English P4K name under the
+curated name, and the UEX name where it differs. The storage-place dialog of
+`/admin/starmap` names the object by its P4K name. Its name field opens empty, or with the UEX name
+on the proposal of a city or space station (REQ-P4K-086): the admin decides the curated name, and no
+P4K text is copied into `location.name`.
 
 **Enforced by:** `LocationNameDisplayTest`, `LocationStarmapNodeTest`,
-`ExchangeLocationGuidIntegrationTest`, `ExchangeCatalogControllerTest`,
+`ExchangeLocationGuidIntegrationTest`, `ExchangeCatalogControllerTest`, `UexSyncStoragePlacesTest`,
 `frontend/scripts/catalogue-admin.test.mjs` · **ADR:**
 [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) · **Issues:** #2896, #3044
 

@@ -243,6 +243,17 @@ await test('the storage-place dialog starts with an empty name, never the game-t
         'the dialog shows the English game name of the object the place goes on',
     );
     assert.deepEqual(page.ui.opened, ['starmap-storage-modal']);
+
+    page.fn('openStorageDialog')({
+        id: 'o-2',
+        name: 'Area18',
+        className: 'Stanton3_Area18',
+        uexPlaces: [
+            { kind: 'CITY', id: 'c-1', name: 'Area 18' },
+            { kind: 'SPACE_STATION', id: 's-1', name: 'Area 18 Port' },
+        ],
+    });
+    assert.equal(name.value, 'Area 18', 'a UEX place gives the curated name its first value');
 });
 
 /**
@@ -395,6 +406,27 @@ await test('a proposal on an object the game hides in the starmap says so', asyn
         row,
         /chip chip--muted" data-testid="starmap-proposal-hidden">proposalHiddenInStarmap</,
     );
+});
+
+await test('a proposal of a UEX place names it and says that the game registers no player storage', async () => {
+    const { page } = proposalPage();
+    const row = rendered(
+        page.fn('proposalRow')({
+            ...PROPOSAL,
+            storage: null,
+            sharedBy: [],
+            uexPlaces: [
+                { kind: 'CITY', id: 'c-1', name: 'Area 18' },
+                { kind: 'SPACE_STATION', id: 's-1', name: 'Area 18 Port' },
+            ],
+        }),
+    );
+    assert.match(row, /data-testid="starmap-proposal-uex">proposalUex: Area 18, Area 18 Port</);
+    assert.match(row, /chip--muted" data-testid="starmap-proposal-no-storage">proposalNoStorage</);
+    assert.doesNotMatch(row, /storageRegistered/);
+
+    const plain = rendered(page.fn('proposalRow')(PROPOSAL));
+    assert.doesNotMatch(plain, /proposalUex|proposalNoStorage/);
 });
 
 await test('the proposal list renders its page and shows the empty state only without proposals', async () => {

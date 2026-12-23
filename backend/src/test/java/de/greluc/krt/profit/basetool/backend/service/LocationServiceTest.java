@@ -34,9 +34,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueAdminLi
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.LocationService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObject;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObjectRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapPlaceRows;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapStorageProposals;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapVisibility;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.UexStoragePlaceRows;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.DuplicateEntityException;
 import de.greluc.krt.profit.basetool.backend.kernel.EntityInUseException;
@@ -70,7 +70,7 @@ class LocationServiceTest {
 
   @Mock private StarmapVisibility starmapVisibility;
 
-  @Mock private StarmapPlaceRows starmapPlaceRows;
+  @Mock private UexStoragePlaceRows uexStoragePlaceRows;
   @Mock private StarmapStorageProposals storageProposals;
   @Mock private CatalogueAdminLiveSync adminLiveSync;
 
@@ -86,7 +86,7 @@ class LocationServiceTest {
             auditRecorder,
             starmapObjectRepository,
             starmapVisibility,
-            starmapPlaceRows,
+            uexStoragePlaceRows,
             storageProposals,
             adminLiveSync);
   }
@@ -264,9 +264,10 @@ class LocationServiceTest {
     Location lorville = new Location();
     lorville.setName("Lorville");
     LocationDto orisonDto =
-        new LocationDto(UUID.randomUUID(), "Orison", null, false, true, 0L, null, null, null);
+        new LocationDto(UUID.randomUUID(), "Orison", null, false, true, 0L, null, null, null, null);
     LocationDto lorvilleDto =
-        new LocationDto(UUID.randomUUID(), "Lorville", null, false, true, 0L, null, null, null);
+        new LocationDto(
+            UUID.randomUUID(), "Lorville", null, false, true, 0L, null, null, null, null);
     when(locationRepository
             .findByHomeLocationTrueAndHiddenFalseAndReferenceOnlyFalseOrderByNameDesc())
         .thenReturn(List.of(orison, lorville));
@@ -292,7 +293,8 @@ class LocationServiceTest {
     when(locationRepository.save(any(Location.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
 
-    LocationDto dto = new LocationDto(id, "Lorville", "Hurston", false, true, 1L, null, null, null);
+    LocationDto dto =
+        new LocationDto(id, "Lorville", "Hurston", false, true, 1L, null, null, null, null);
     Location result = locationService.updateLocation(id, dto);
 
     assertTrue(result.getHomeLocation(), "updateLocation must copy the homeLocation flag from DTO");

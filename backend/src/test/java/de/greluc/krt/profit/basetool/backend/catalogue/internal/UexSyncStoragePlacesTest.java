@@ -1,0 +1,120 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCityDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexSpaceStationDto;
+import de.greluc.krt.profit.basetool.backend.testcontext.LeafServiceMockTest;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/**
+ * The UEX sync neither creates nor renames a storage place (REQ-P4K-036, REQ-P4K-037, REQ-P4K-115).
+ */
+@LeafServiceMockTest
+class UexSyncStoragePlacesTest {
+
+  /** A UEX id no other test uses. */
+  private static final int UEX_ID = 1400050001;
+
+  @Autowired private UexClient uexClient;
+  @Autowired private UexUniverseSyncService service;
+  @Autowired private LocationService locationService;
+  @Autowired private JdbcTemplate jdbc;
+
+  /** Removes the rows the sync committed in its own transactions. */
+  @AfterEach
+  void cleanUp() {
+    jdbc.update(
+        "DELETE FROM location WHERE city_id IN (SELECT id FROM city WHERE id_city = ?)", UEX_ID);
+    jdbc.update("DELETE FROM city WHERE id_city = ?", UEX_ID);
+    jdbc.update("DELETE FROM space_station WHERE id_space_station = ?", UEX_ID);
+  }
+
+  @Test
+  void aNewLiveCityAndStation_getNoStoragePlace() {
+    String name = "Krt Sync " + UUID.randomUUID();
+    when(uexClient.getCities()).thenReturn(new UexClient.FetchResult<>(List.of(city(name)), true));
+    when(uexClient.getSpaceStations())
+        .thenReturn(
+            new UexClient.FetchResult<>(
+                List.of(
+                    UexSpaceStationDto.builder().id(UEX_ID).name(name).isAvailableLive(1).build()),
+                true));
+    int before = locations();
+
+    service.syncCities();
+    service.syncSpaceStations();
+
+    assertThat(count("SELECT count(*) FROM city WHERE id_city = ?", UEX_ID)).isEqualTo(1);
+    assertThat(count("SELECT count(*) FROM space_station WHERE id_space_station = ?", UEX_ID))
+        .isEqualTo(1);
+    assertThat(locations()).isEqualTo(before);
+  }
+
+  @Test
+  void aRenamedCity_leavesTheCuratedNameOfItsPlace_whichCarriesBothNames() {
+    String uexName = "Krt Sync " + UUID.randomUUID();
+    String curated = "Krt Depot " + UUID.randomUUID();
+    UUID cityId = UUID.randomUUID();
+    UUID placeId = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO city (id, version, created_at, updated_at, name, id_city, is_available_live)"
+            + " VALUES (?, 0, now(), now(), ?, ?, true)",
+        cityId,
+        "Krt Old " + cityId,
+        UEX_ID);
+    jdbc.update(
+        "INSERT INTO location (id, name, hidden, city_id) VALUES (?, ?, false, ?)",
+        placeId,
+        curated,
+        cityId);
+    when(uexClient.getCities())
+        .thenReturn(new UexClient.FetchResult<>(List.of(city(uexName)), true));
+
+    service.syncCities();
+
+    assertThat(locationService.getLocation(placeId))
+        .satisfies(place -> {
+          assertThat(place.name()).isEqualTo(curated);
+          assertThat(place.uexName()).isEqualTo(uexName);
+        });
+  }
+
+  private static UexCityDto city(String name) {
+    return UexCityDto.builder().id(UEX_ID).name(name).isAvailableLive(1).build();
+  }
+
+  private int locations() {
+    return count("SELECT count(*) FROM location");
+  }
+
+  private int count(String sql, Object... args) {
+    Integer rows = jdbc.queryForObject(sql, Integer.class, args);
+    return rows == null ? 0 : rows;
+  }
+}

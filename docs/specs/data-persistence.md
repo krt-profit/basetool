@@ -273,8 +273,6 @@ child FKs and carries cross-source links onto the surviving canonical row.
 ### REQ-DATA-005 — the UEX syncs isolate each row (or chunk) in its own transaction
 
 Each universe-catalogue chunk batch-reads existing UEX identities and name fallbacks once.
-City and space-station chunks additionally batch-read their linked storage places and source
-or fallback name collisions once, keeping a transaction-local reservation index as rows change.
 Lookup count scales with chunks rather than DTOs. Terminal name fallback still adopts only an
 unclaimed row in stable local-id order. A failed chunk rebuilds every index in each isolated
 row-recovery transaction; no managed entity crosses transaction boundaries.

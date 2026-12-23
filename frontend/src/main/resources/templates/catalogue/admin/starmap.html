@@ -16,7 +16,7 @@
 
     <section class="starmap-section" aria-labelledby="starmap-proposals-title" data-testid="starmap-proposals">
         <h2 id="starmap-proposals-title" class="starmap-section-title" th:text="#{admin.starmap.proposals.title}">Lagerort-Vorschläge</h2>
-        <p class="form-hint" th:text="#{admin.starmap.proposals.hint}">Die Objekte mit einem Spielerlager und ohne Lagerort.</p>
+        <p class="form-hint" th:text="#{admin.starmap.proposals.hint}">Die Objekte mit einem Spielerlager oder einem UEX-Ort und ohne Lagerort.</p>
         <div class="card card--flush">
             <div class="table-responsive">
                 <table class="data-table data-table--stack">
@@ -209,6 +209,8 @@
         'storageUnlawful': /*[[#{admin.starmap.storage.unlawful}]]*/ 'unlawful',
         'storageInventory': /*[[#{admin.starmap.storage.inventory}]]*/ 'Storage at',
         'proposalSharedBy': /*[[#{admin.starmap.proposals.sharedBy}]]*/ 'Also used by',
+        'proposalUex': /*[[#{admin.starmap.proposals.uex}]]*/ 'UEX',
+        'proposalNoStorage': /*[[#{admin.starmap.proposals.noStorage}]]*/ 'no player storage',
         'proposalHiddenInStarmap': /*[[#{admin.starmap.proposals.hiddenInStarmap}]]*/ 'hidden in the starmap',
         'proposalDismiss': /*[[#{admin.starmap.proposals.dismiss}]]*/ 'Dismiss',
         'proposalDismissTitle': /*[[#{admin.starmap.proposals.dismiss.title}]]*/ 'Dismiss the proposal for good?',

@@ -564,6 +564,7 @@ class CatalogueCachedReadsTest {
                         0L,
                         null,
                         null,
+                        null,
                         null)),
             node ->
                 pinFields(
