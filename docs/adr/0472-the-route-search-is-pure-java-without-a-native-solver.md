@@ -22,7 +22,7 @@ pure Java, MIT-licensed and without dependencies. The owner wants searches of up
 1. The route search is **our own pure-Java code** in the `traderoute` module's framework-free core.
 2. **2 stops:** exhaustive over all ordered terminal pairs, exact.
 3. **3 to 10 stops:** beam search, then local search (insert, remove, relocate, swap, replace) up to
-   a local optimum, deterministic. The beam scores a prefix **independently of n**, so a longer
+   a local optimum, deterministic. The beam scores a stop order **independently of n**, so a longer
    search never returns a worse route.
 4. **Exact cargo plan per stop order:** our own min-cost flow, and an **ojAlgo** LP when cash binds
    or for a convoy's per-ship plan. ojAlgo would load a system BLAS library where it finds one and

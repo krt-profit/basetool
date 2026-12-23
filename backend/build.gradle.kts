@@ -214,6 +214,19 @@ tasks.named<Test>("test") {
   )
 }
 
+tasks.register<JavaExec>("measureRouteSearch") {
+  group = "verification"
+  description =
+    "Reports the run times of the trade route search; -ProuteMarket=<folder> takes stored UEX answers."
+  dependsOn(tasks.named("testClasses"))
+  classpath = sourceSets["test"].runtimeClasspath
+  mainClass.set(
+    "de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.RouteSearchMeasurement",
+  )
+  args(providers.gradleProperty("routeMarket").getOrElse(""))
+  maxHeapSize = "1g"
+}
+
 tasks.register<JavaExec>("characterizeCacheBudgets") {
   group = "verification"
   description = "Measures synthetic cache value shapes and a fixed mixed-locality request trace."

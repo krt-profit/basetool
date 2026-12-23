@@ -927,13 +927,17 @@ exactly, the best 10 shown.
 - Up to 4 stops an exhaustive search on a reduced instance is the reference: the heuristic reaches
   at least 99 % of the optimum on every instance and the optimum on at least 90 %.
 - **Monotonicity:** for every instance, up to n stops is never worse than up to n − 1, n = 3…10.
-- A benchmark task on a locally fetched live snapshot reports n = 2…10 and every building block on a
+- A benchmark task (`:backend:measureRouteSearch`, `-ProuteMarket=<folder>` with the stored UEX
+  answers `terminals.json` and `commodities_prices_all.json`, a seeded market of the same size without
+  it) on a locally fetched live snapshot reports n = 2…10 and every building block on a
   10-stop route, with one ship and with a 10-ship convoy, the build start and the onward estimate. It
   reports and does not gate CI.
 
 **Acceptance**
 
-- [ ] The quality and monotonicity gates run in `./gradlew check`.
+- [x] The quality and monotonicity gates run in `./gradlew check`.
+
+**Enforced by:** `SearchQualityTest`
 
 ### Inputs and trading lists
 
