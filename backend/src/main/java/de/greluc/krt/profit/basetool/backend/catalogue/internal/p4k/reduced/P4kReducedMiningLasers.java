@@ -21,9 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kMiningLaser;
-import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Map;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -56,8 +54,8 @@ final class P4kReducedMiningLasers {
   /** The field holding the share of full power the laser can be throttled down to. */
   private static final String THROTTLE_MINIMUM = "throttleMinimum";
 
-  /** The first component of each owner, by owner GUID. */
-  private final Map<String, Component> components = new HashMap<>();
+  /** The lasers by their item. */
+  private final P4kReducedComponents<P4kMiningLaser> components = new P4kReducedComponents<>();
 
   /**
    * Takes one laser row; of several rows of one owner, the lowest component ordinal is kept and the
@@ -66,14 +64,7 @@ final class P4kReducedMiningLasers {
    * @param row the row
    */
   void accept(@NotNull JsonNode row) {
-    String owner = P4kReducedCells.text(row.get("ownerGuid"));
-    if (owner == null) {
-      return;
-    }
-    Integer ordinal = P4kReducedCells.integer(row.get("componentOrdinal"));
-    Component next = new Component(ordinal == null ? Integer.MAX_VALUE : ordinal, read(row));
-    components.merge(
-        owner, next, (kept, offered) -> offered.ordinal() < kept.ordinal() ? offered : kept);
+    components.accept(row, read(row));
   }
 
   /**
@@ -85,8 +76,7 @@ final class P4kReducedMiningLasers {
    */
   @Nullable
   P4kMiningLaser laser(@NotNull String guid) {
-    Component component = components.get(guid);
-    return component == null ? null : component.laser();
+    return components.of(guid);
   }
 
   /**
@@ -120,14 +110,6 @@ final class P4kReducedMiningLasers {
         fields.origin,
         Set.copyOf(fields.unreadable));
   }
-
-  /**
-   * The component of an owner that stands for it.
-   *
-   * @param ordinal the component's ordinal, {@link Integer#MAX_VALUE} when unreadable
-   * @param laser the component's values
-   */
-  private record Component(int ordinal, @NotNull P4kMiningLaser laser) {}
 
   /** Reads the fields of one row, gathering their origin and the fields it cannot read. */
   private static final class Fields {

@@ -31,7 +31,7 @@ import org.springframework.validation.annotation.Validated;
  *     contract's {@code DECOMPRESSED_LIMIT}, 1,000,000,000 by default, also the guard against
  *     decompression bombs
  * @param heldLimitBytes the most bytes of catalogue JSON the kinds the reader holds in memory may
- *     span together, 256,000,000 by default; it bounds the heap of a preview or APPLY where the
+ *     span together, 512,000,000 by default; it bounds the heap of a preview or APPLY where the
  *     decompressed limit alone would not
  * @param loadoutRowLimitBytes the most bytes of catalogue JSON one streamed loadout row of a
  *     reduced catalogue may span, 16,000,000 by default; it bounds the heap an APPLY takes to build
@@ -41,5 +41,5 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "krt.p4k-import")
 public record P4kImportProperties(
     @DefaultValue("1000000000") @Min(1) long decompressedLimitBytes,
-    @DefaultValue("256000000") @Min(1) long heldLimitBytes,
+    @DefaultValue("512000000") @Min(1) long heldLimitBytes,
     @DefaultValue("16000000") @Min(1) long loadoutRowLimitBytes) {}

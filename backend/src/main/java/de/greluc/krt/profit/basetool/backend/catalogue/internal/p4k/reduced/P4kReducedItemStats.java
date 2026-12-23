@@ -286,6 +286,7 @@ final class P4kReducedItemStats {
       Long index = P4kReducedCells.whole(row.get("recordIndex"));
       if (index != null) {
         ammoDefinitions.computeIfAbsent(index, _ -> ammo(row));
+        weaponModes.acceptAmmunition(index, row);
         ammoOrigins.merge(index, P4kReducedCells.strictest(row), P4kValueOrigin::and);
       }
       return;
@@ -328,7 +329,7 @@ final class P4kReducedItemStats {
       }
       case RESOURCE_FLOWS -> {
         flows.computeIfAbsent(
-            owner, _ -> new Flows(firstFlow(row, "Power"), firstFlow(row, "Coolant")));
+            owner, _ -> new Flows(generated(row, "Power"), generated(row, "Coolant")));
         itemFacts.acceptFlows(owner, row);
       }
       case VEHICLE_ARMOR -> itemFacts.acceptVehicleArmor(owner, row);
@@ -402,6 +403,12 @@ final class P4kReducedItemStats {
         origins.put(
             P4kStatSource.AMMUNITION,
             ammoOrigins.getOrDefault(ammoIndex, P4kValueOrigin.ENCRYPTED));
+      }
+      for (Long index : weaponModes.ammunition(guid)) {
+        origins.merge(
+            P4kStatSource.AMMUNITION,
+            ammoOrigins.getOrDefault(index, P4kValueOrigin.ENCRYPTED),
+            P4kValueOrigin::and);
       }
       weapon =
           new P4kItemStats.Weapon(
@@ -761,22 +768,13 @@ final class P4kReducedItemStats {
    * Reads the amount of the first generation flow of one resource.
    *
    * @param row the resource component row
-   * @param resource the resource, e.g. {@code Power}
+   * @param resource the resource
    * @return the amount per second, or {@code null} when the first such flow states none or there is
    *     none
    */
   @Nullable
-  private static Double firstFlow(@NotNull JsonNode row, @NotNull String resource) {
-    for (JsonNode state : P4kReducedCells.list(row.get("states"))) {
-      for (JsonNode delta : P4kReducedCells.list(state.get("deltas"))) {
-        JsonNode generation = P4kReducedCells.field(delta, "generation");
-        if (generation.isObject()
-            && resource.equals(P4kReducedCells.text(generation.get("resource")))) {
-          return amount(P4kReducedCells.field(generation, "resourceAmountPerSecond"));
-        }
-      }
-    }
-    return null;
+  private static Double generated(@NotNull JsonNode row, @NotNull String resource) {
+    return amount(P4kReducedCells.value(P4kReducedFlowFacts.generated(row, resource)));
   }
 
   /**

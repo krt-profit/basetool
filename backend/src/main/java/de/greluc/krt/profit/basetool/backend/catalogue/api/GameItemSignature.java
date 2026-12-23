@@ -1,0 +1,61 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.api;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.ToString;
+
+/** The signature of an item (REQ-P4K-119), written by the P4K import only. */
+@Entity
+@Table(name = "game_item_signature")
+@Getter
+@ToString
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@AllArgsConstructor
+public class GameItemSignature implements GameItemValueRow<SignatureValues> {
+
+  /** The item with the signature. */
+  @Getter(onMethod_ = @__(@Override))
+  @Id
+  @Column(name = "game_item_id", nullable = false)
+  private UUID gameItemId;
+
+  /** The values the catalogue states. */
+  @Getter(onMethod_ = @__(@Override))
+  @Embedded
+  private SignatureValues values;
+
+  /** The strictest origin of the values (REQ-P4K-085). */
+  @Getter(onMethod_ = @__(@Override))
+  @Enumerated(EnumType.STRING)
+  @Column(name = "p4k_value_origin", nullable = false, length = 16)
+  private P4kValueOrigin p4kValueOrigin;
+}

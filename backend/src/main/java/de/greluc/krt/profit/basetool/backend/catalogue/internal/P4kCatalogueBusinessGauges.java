@@ -42,10 +42,10 @@ import org.springframework.stereotype.Component;
 
 /**
  * The P4K catalogue's business gauges (REQ-OBS-022): whether an import is due, what the last APPLY
- * run did per kind and outcome, its unknown grade and class values, its {@code itemClass} null
- * share and that share's change against the previous run, whether its mass guard held the pledge
- * dataset (REQ-P4K-087), the stamped rows and the open review cases. Tags are the bounded {@code
- * kind} and {@code outcome} only; the orphan sweep's mass guard has no gauge.
+ * run did per kind and outcome, its unknown grade and class values and port types, its {@code
+ * itemClass} null share and that share's change against the previous run, whether its mass guard
+ * held the pledge dataset (REQ-P4K-087), the stamped rows and the open review cases. Tags are the
+ * bounded {@code kind} and {@code outcome} only; the orphan sweep's mass guard has no gauge.
  */
 @Component
 @RequiredArgsConstructor
@@ -74,6 +74,7 @@ public class P4kCatalogueBusinessGauges implements BusinessGaugeSource {
   private final List<KindGauges> kindGauges = new ArrayList<>();
   private final AtomicLong unknownGrades = new AtomicLong();
   private final AtomicLong unknownClasses = new AtomicLong();
+  private final AtomicLong unknownPortTypes = new AtomicLong();
   private final AtomicReference<Double> classNullRatio = new AtomicReference<>(Double.NaN);
   private final AtomicReference<Double> classNullRatioChange = new AtomicReference<>(0.0d);
   private final AtomicLong pledgeDatasetHeld = new AtomicLong();
@@ -104,6 +105,8 @@ public class P4kCatalogueBusinessGauges implements BusinessGaugeSource {
         registry, CatalogueMetricNames.P4K_IMPORT_LAST_RUN_UNKNOWN_GRADES, unknownGrades);
     BusinessGauges.countGauge(
         registry, CatalogueMetricNames.P4K_IMPORT_LAST_RUN_UNKNOWN_CLASSES, unknownClasses);
+    BusinessGauges.countGauge(
+        registry, CatalogueMetricNames.CATALOGUE_PORT_TYPES_UNKNOWN, unknownPortTypes);
     Gauge.builder(
             CatalogueMetricNames.P4K_IMPORT_LAST_RUN_ITEM_CLASS_NULL_RATIO,
             classNullRatio,
@@ -164,13 +167,18 @@ public class P4kCatalogueBusinessGauges implements BusinessGaugeSource {
   }
 
   /**
-   * Writes the last run's unknown grade and class values.
+   * Writes the last run's unknown grade and class values and port types.
    *
    * @param last the last run, or {@code null} before the first
    */
   private void sampleUnknownValues(@Nullable P4kImportRun last) {
     unknownGrades.set(last == null ? 0L : unknownItemValues(last, P4kItemReconciler.GRADE));
     unknownClasses.set(last == null ? 0L : unknownItemValues(last, P4kItemReconciler.ITEM_CLASS));
+    unknownPortTypes.set(
+        last == null
+            ? 0L
+            : changeRepository.countDistinctNewValues(
+                last.getId(), P4kChangeType.UNKNOWN_VALUE, P4kImportReport.PORT_TYPE_FIELD));
   }
 
   private long unknownItemValues(@NotNull P4kImportRun run, @NotNull String field) {

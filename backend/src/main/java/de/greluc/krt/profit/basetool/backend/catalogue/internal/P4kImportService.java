@@ -464,6 +464,7 @@ public class P4kImportService {
         report.counts(P4kKind.CONTRACT, completeness(head, P4kKind.CONTRACT)),
         report.counts(P4kKind.CONTRACT_SCENARIO, completeness(head, P4kKind.CONTRACT_SCENARIO)),
         report.counts(P4kKind.RESOURCE_TYPE, completeness(head, P4kKind.RESOURCE_TYPE)),
+        report.counts(P4kKind.CARGO_LOADING_RULE, completeness(head, P4kKind.CARGO_LOADING_RULE)),
         ingredientsResolved,
         context.getRunId(),
         Arrays.stream(P4kKind.values()).map(report::sweepResult).toList(),
@@ -548,7 +549,8 @@ public class P4kImportService {
                 "blueprintPools" + counts(Objects.requireNonNull(result.blueprintPools())),
                 "contracts" + counts(Objects.requireNonNull(result.contracts())),
                 "contractScenarios" + counts(Objects.requireNonNull(result.contractScenarios())),
-                "resourceTypes" + counts(Objects.requireNonNull(result.resourceTypes())))
+                "resourceTypes" + counts(Objects.requireNonNull(result.resourceTypes())),
+                "cargoLoadingRules" + counts(Objects.requireNonNull(result.cargoLoadingRules())))
             .collect(Collectors.joining(" ", "P4K catalogue import — ", ""))
         + "; ingredientsResolved="
         + result.ingredientsResolved()
@@ -598,6 +600,7 @@ public class P4kImportService {
         .with("contracts", counts(Objects.requireNonNull(result.contracts())))
         .with("contractScenarios", counts(Objects.requireNonNull(result.contractScenarios())))
         .with("resourceTypes", counts(Objects.requireNonNull(result.resourceTypes())))
+        .with("cargoLoadingRules", counts(Objects.requireNonNull(result.cargoLoadingRules())))
         .with("ingredientsResolved", result.ingredientsResolved());
   }
 

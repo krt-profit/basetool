@@ -507,6 +507,7 @@ function createdTotal(result) {
         result.contracts,
         result.contractScenarios,
         result.resourceTypes,
+        result.cargoLoadingRules,
     ];
     let sum = 0;
     blocks.forEach((c) => {
@@ -749,6 +750,10 @@ function renderResult(result) {
         [
             krtI18nText(i18n().rowResourceTypes, 'krtP4kImportI18n.rowResourceTypes'),
             result.resourceTypes || undefined,
+        ],
+        [
+            krtI18nText(i18n().rowCargoLoadingRules, 'krtP4kImportI18n.rowCargoLoadingRules'),
+            result.cargoLoadingRules || undefined,
         ],
     ];
     const body = $('krt-p4k-rows');

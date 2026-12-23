@@ -32,13 +32,13 @@ class P4kToolVersionTest {
 
   @Test
   void aVersion_isReadWithItsNumbersAndPreRelease() {
-    assertThat(P4kToolVersion.parse("0.5.2")).isEqualTo(new P4kToolVersion(0, 5, 2, false));
+    assertThat(P4kToolVersion.parse("0.5.6")).isEqualTo(new P4kToolVersion(0, 5, 6, false));
     assertThat(P4kToolVersion.parse("1.10.0-rc.1+build.3"))
         .isEqualTo(new P4kToolVersion(1, 10, 0, true));
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"", "0.5", "0.5.2.1", "v0.5.2", "0.5.x", "0.5.2-"})
+  @ValueSource(strings = {"", "0.5", "0.5.6.1", "v0.5.6", "0.5.x", "0.5.6-"})
   void aTextThatIsNoSemanticVersion_isNoVersion(String text) {
     assertThat(P4kToolVersion.parse(text)).isNull();
     assertThat(P4kToolVersion.isRead(text)).isFalse();
@@ -64,14 +64,14 @@ class P4kToolVersionTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"0.5.2", "0.5.10", "0.6.0", "1.0.0", "0.5.3-rc.1", "0.5.2+local"})
-  void aVersionFrom052On_isRead(String text) {
+  @ValueSource(strings = {"0.5.6", "0.5.10", "0.6.0", "1.0.0", "0.5.7-rc.1", "0.5.6+local"})
+  void aVersionFrom056On_isRead(String text) {
     assertThat(P4kToolVersion.isRead(text)).isTrue();
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"0.5.1", "0.5.2-rc.2", "0.4.99", "0.0.0"})
-  void aVersionBefore052_isNotRead(String text) {
+  @ValueSource(strings = {"0.5.5", "0.5.6-rc.2", "0.4.99", "0.0.0"})
+  void aVersionBefore056_isNotRead(String text) {
     assertThat(P4kToolVersion.isRead(text)).isFalse();
   }
 }

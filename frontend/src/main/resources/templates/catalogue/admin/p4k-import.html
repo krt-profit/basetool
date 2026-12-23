@@ -23,7 +23,7 @@
             <h2 id="krt-p4k-upload-title" class="card-title" th:text="#{admin.p4kImport.upload.title}">Katalog hochladen</h2>
         </div>
         <p th:text="#{admin.p4kImport.intro}">Der Katalog wird im Hintergrund analysiert.</p>
-        <p class="form-hint" th:text="#{admin.p4kImport.upload.hint}">Nur reduzierte LIVE-Kataloge von p4kx 0.5.2 oder neuer.</p>
+        <p class="form-hint" th:text="#{admin.p4kImport.upload.hint}">Nur reduzierte LIVE-Kataloge von p4kx 0.5.6 oder neuer.</p>
 
         <div class="cluster">
             <input type="file" id="krt-p4k-file" accept=".json,.gz,.zst,application/json,application/gzip,application/zstd" hidden>
@@ -390,6 +390,7 @@
         rowContracts: /*[[#{admin.p4kImport.row.contracts}]]*/ 'Contracts',
         rowContractScenarios: /*[[#{admin.p4kImport.row.contractScenarios}]]*/ 'Contract scenarios',
         rowResourceTypes: /*[[#{admin.p4kImport.row.resourceTypes}]]*/ 'Resource types',
+        rowCargoLoadingRules: /*[[#{admin.p4kImport.row.cargoLoadingRules}]]*/ 'Cargo loading rules',
         toastUploaded:    /*[[#{admin.p4kImport.toast.uploaded}]]*/ 'Uploaded.',
         toastApplyStarted:/*[[#{admin.p4kImport.toast.applyStarted}]]*/ 'Apply started.',
         error:            /*[[#{admin.p4kImport.toast.error}]]*/ 'Import failed.',
@@ -536,6 +537,7 @@
         'kind.CONTRACT': /*[[#{admin.p4kImport.kind.CONTRACT}]]*/ 'CONTRACT',
         'kind.CONTRACT_SCENARIO': /*[[#{admin.p4kImport.kind.CONTRACT_SCENARIO}]]*/ 'CONTRACT_SCENARIO',
         'kind.RESOURCE_TYPE': /*[[#{admin.p4kImport.kind.RESOURCE_TYPE}]]*/ 'RESOURCE_TYPE',
+        'kind.CARGO_LOADING_RULE': /*[[#{admin.p4kImport.kind.CARGO_LOADING_RULE}]]*/ 'CARGO_LOADING_RULE',
         'type.ADDED': /*[[#{admin.p4kImport.change.ADDED}]]*/ 'ADDED',
         'type.CHANGED': /*[[#{admin.p4kImport.change.CHANGED}]]*/ 'CHANGED',
         'type.VANISHED': /*[[#{admin.p4kImport.change.VANISHED}]]*/ 'VANISHED',

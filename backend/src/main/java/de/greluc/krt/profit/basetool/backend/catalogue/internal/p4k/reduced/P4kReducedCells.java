@@ -129,6 +129,19 @@ final class P4kReducedCells {
   }
 
   /**
+   * Reads a number in a sourced container with the stricter origin of the number and the container.
+   *
+   * @param container the container's cell, or {@code null}
+   * @param name the number's field
+   * @return the number, the absent value when the container or the number is not stated or finite
+   */
+  @NotNull
+  static P4kSourced<Double> sourcedNumberIn(@Nullable JsonNode container, @NotNull String name) {
+    P4kSourced<Double> number = sourcedNumber(child(container, name));
+    return P4kSourced.of(number.value(), number.origin().and(origin(container)));
+  }
+
+  /**
    * Returns the origin of a value: the marker of the innermost sourced cell that holds it
    * (REQ-P4K-085).
    *
@@ -147,6 +160,18 @@ final class P4kReducedCells {
       innermost = innermost.path(VALUE);
     }
     return P4kValueOrigin.ofMarker(marker(innermost));
+  }
+
+  /**
+   * Returns the origin a plain object states for its own values.
+   *
+   * @param node the object
+   * @return {@link P4kValueOrigin#UNENCRYPTED} when it states {@code containsEncryptedSource:
+   *     false}, else {@link P4kValueOrigin#ENCRYPTED}
+   */
+  @NotNull
+  static P4kValueOrigin markedOrigin(@NotNull JsonNode node) {
+    return P4kValueOrigin.ofMarker(marker(node));
   }
 
   /**
@@ -307,6 +332,23 @@ final class P4kReducedCells {
   }
 
   /**
+   * Reads the name of a linked record, the last segment of its path, with the stricter origin of
+   * the path and the link.
+   *
+   * @param node the link, or {@code null}
+   * @return the record name; the absent value for no link and a dangling link
+   */
+  @NotNull
+  static P4kSourced<String> sourcedLinkName(@Nullable JsonNode node) {
+    P4kSourced<String> path = sourcedText(child(node, "recordPath"));
+    if (path.value() == null || link(node) == null) {
+      return P4kSourced.absent();
+    }
+    return new P4kSourced<>(
+        path.value().substring(path.value().lastIndexOf('/') + 1), path.origin().and(origin(node)));
+  }
+
+  /**
    * Pairs a value with the origin of the node it was read from.
    *
    * @param value the value, or {@code null}
@@ -320,9 +362,9 @@ final class P4kReducedCells {
   }
 
   /**
-   * Reads the {@code containsEncryptedSource} marker of a sourced cell.
+   * Reads the {@code containsEncryptedSource} marker of an object.
    *
-   * @param cell the cell
+   * @param cell the sourced cell or marked object
    * @return the marker, or {@code null} when it is {@code null} or not a boolean
    */
   @Nullable
@@ -593,7 +635,7 @@ final class P4kReducedCells {
    * @return {@code true} for an object with a text {@code state} and a {@code
    *     containsEncryptedSource} field
    */
-  private static boolean isCell(@NotNull JsonNode node) {
+  static boolean isCell(@NotNull JsonNode node) {
     return node.isObject() && node.path(STATE).isString() && node.has(ENCRYPTED);
   }
 }

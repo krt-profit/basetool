@@ -266,7 +266,8 @@ class AdminP4kImportPageControllerMvcTest {
             "rowBlueprintPools: \"Blueprint-Pools\"",
             "'kind.BLUEPRINT_POOL': \"Blueprint-Pool\"",
             "rowResourceTypes: \"Ressourcentypen\"",
-            "'kind.RESOURCE_TYPE': \"Ressourcentyp\"");
+            "'kind.RESOURCE_TYPE': \"Ressourcentyp\"",
+            "'kind.CARGO_LOADING_RULE': \"Frachtverladung\"");
   }
 
   @Test

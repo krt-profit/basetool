@@ -1,12 +1,14 @@
 # ADR-0446 — The P4K import reads the reduced Basetool catalogue of p4kx 0.5
 
 - **Status:** Accepted — Amendment 1 reads the profile of p4kx 0.5.1 only; Amendment 2 removes
-  the version-2 import; Amendment 3 reads p4kx 0.5.2 or later only
+  the version-2 import; Amendment 3 reads p4kx 0.5.2 or later only; Amendment 5 reads p4kx 0.5.6
+  or later only and raises the held limit to 512,000,000 bytes
 - **Date:** 2026-12-13
 - **Deciders:** Repository owner (@greluc) — asked for the import of the reduced catalogue of
   p4kx 0.5.0, with the version-2 import kept working; asked to remove the version-2 import once
   the reduced catalogue of p4kx 0.5.1 imports without error (Amendment 2); asked to adapt the
-  import to p4kx 0.5.2 and chose to refuse the exports of older versions (Amendment 3)
+  import to p4kx 0.5.2 and chose to refuse the exports of older versions (Amendment 3); asked to
+  move the import to the Basetool catalogue of p4kx 0.5.6 (Amendment 5)
 - **Related:** REQ-P4K-001 · REQ-P4K-002 · REQ-P4K-003 · REQ-P4K-006 · REQ-P4K-030 · REQ-P4K-031 ·
   REQ-P4K-040 · REQ-P4K-082 · REQ-OBS-022 · ADR-0335 · ADR-0342 · ADR-0344
   ([`p4k-catalogue.md`](../specs/p4k-catalogue.md))
@@ -180,3 +182,20 @@ a port and an entity the game does not have.
    On the LIVE Build the salvage-repair multitool now takes the ammunition of its primary
    magazine, and three weapons keep the gap: the grapple multitool, the weapon with conflicting
    magazine alternatives and the one whose ammunition is missing.
+
+## Amendment 5 (2026-12-23) — the import reads p4kx 0.5.6 or later only
+
+p4kx 0.5.6 keeps `formatVersion` 1 and `schemaVersion` 3 and adds what the loadouts, the trade
+routes and the starmap need: `mountFlags` and `visibility` of every loadout port, the radius of a
+placed planet or moon, the cargo a ship carries without its mining grids, power pools, flight
+controllers, thrusters, turret access, missile payloads, signatures, projectile penetration and
+falloff, heat and spin-up. Its loadouts list every root, items included.
+
+1. **The gate requires p4kx 0.5.6 or later.** `source.toolVersion` must be a semantic version not
+   older than `0.5.6`; a pre-release of 0.5.6 is older. An export of an older p4kx would leave the new
+   values empty, and an APPLY of a complete kind would then remove stored ones. The scope check of
+   Amendment 1 stays.
+2. **The held limit rises to 512,000,000 bytes.** The held datasets of the reduced LIVE export of
+   change 13468618 span about 324 MB of JSON, more than the 256,000,000 bytes of decision 6, so the gate
+   would have refused every LIVE export as `too_large`. The reader keeps about 150 MB of heap of it and
+   reads it with a heap of 260 MB.

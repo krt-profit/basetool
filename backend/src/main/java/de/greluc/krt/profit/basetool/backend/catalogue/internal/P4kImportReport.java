@@ -47,6 +47,12 @@ public final class P4kImportReport {
   /** The longest short name or class name a report row stores. */
   private static final int MAX_SHORT_TEXT = 255;
 
+  /** The {@code field_name} of the row of a port flag p4kx does not interpret (REQ-P4K-040). */
+  static final String PORT_FLAG_FIELD = "mountFlags.unknownWords";
+
+  /** The {@code field_name} of the row of a port type on neither list of REQ-LOADOUT-029. */
+  static final String PORT_TYPE_FIELD = "types";
+
   /** The {@code field_name} of a {@link P4kChangeType#LOADOUT_ISSUES} row. */
   private static final String LOADOUT_FIELD = "loadout";
 
@@ -327,6 +333,30 @@ public final class P4kImportReport {
     tally(kind).unknownValues++;
     P4kImportChange change = row(kind, record, P4kChangeType.UNKNOWN_VALUE);
     change.setFieldName(field);
+    change.setNewValue(shorten(value));
+    add(change);
+  }
+
+  /**
+   * Records a value of a loadout port nobody interprets, once per run and kind (REQ-P4K-040);
+   * {@code old_value} holds how many ports of the kind carry it.
+   *
+   * @param kind the kind of the ports' owners, {@link P4kKind#SHIP} or {@link P4kKind#ITEM}
+   * @param owner the first owner of a port that carries it
+   * @param field the catalogue field, {@link #PORT_FLAG_FIELD} or {@link #PORT_TYPE_FIELD}
+   * @param value the value
+   * @param ports the ports that carry it
+   */
+  public void unknownPortValue(
+      @NotNull P4kKind kind,
+      @NotNull P4kRecord owner,
+      @NotNull String field,
+      @NotNull String value,
+      int ports) {
+    tally(kind).unknownValues++;
+    P4kImportChange change = row(kind, owner, P4kChangeType.UNKNOWN_VALUE);
+    change.setFieldName(field);
+    change.setOldValue(Integer.toString(ports));
     change.setNewValue(shorten(value));
     add(change);
   }

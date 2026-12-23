@@ -127,6 +127,7 @@ public class GameItemWeaponModeWriter {
             && Objects.equals(row.getMaterialEfficiency(), tool.materialEfficiency())
             && Objects.equals(row.getHealingDoseRate(), tool.healingDoseRate())
             && Objects.equals(row.getCollectionRate(), tool.collectionRate())
+            && Objects.equals(row.getDetails(), mode.details())
             && row.getP4kValueOrigin() == origin;
     if (same) {
       return false;
@@ -147,6 +148,7 @@ public class GameItemWeaponModeWriter {
     row.setMaterialEfficiency(tool.materialEfficiency());
     row.setHealingDoseRate(tool.healingDoseRate());
     row.setCollectionRate(tool.collectionRate());
+    row.setDetails(mode.details());
     row.setP4kValueOrigin(origin);
     return true;
   }

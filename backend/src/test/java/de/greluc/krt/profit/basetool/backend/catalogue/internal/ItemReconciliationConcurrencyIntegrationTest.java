@@ -63,6 +63,7 @@ class ItemReconciliationConcurrencyIntegrationTest {
   @Autowired private LocationRepository locations;
   @Autowired private GameItemRedirectRepository redirects;
   @Autowired private CatalogueItemReassignmentRepository recipes;
+  @Autowired private P4kLoadoutValueReconciler loadoutValues;
   @Autowired private GameItemPriceRepository prices;
   @Autowired private GameItemStatRepository stats;
   @Autowired private GameItemWeaponModeRepository weaponModes;
@@ -94,6 +95,7 @@ class ItemReconciliationConcurrencyIntegrationTest {
             items,
             redirects,
             recipes,
+            loadoutValues,
             prices,
             stats,
             weaponModes,

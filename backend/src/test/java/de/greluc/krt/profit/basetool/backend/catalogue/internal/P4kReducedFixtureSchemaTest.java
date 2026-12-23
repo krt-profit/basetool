@@ -32,7 +32,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * Every reduced test fixture is a document of the vendored schema of p4kx 0.5.2 (REQ-P4K-003), so
+ * Every reduced test fixture is a document of the vendored schema of p4kx 0.5.6 (REQ-P4K-003), so
  * the tests read what a real export can hold.
  */
 class P4kReducedFixtureSchemaTest {

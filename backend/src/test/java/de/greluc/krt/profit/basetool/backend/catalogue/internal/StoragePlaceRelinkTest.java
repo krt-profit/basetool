@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.City;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
@@ -160,6 +161,43 @@ class StoragePlaceRelinkTest {
           assertThat(moved.getVisibilityOverride()).isEqualTo(StarmapVisibilityOverride.HIDDEN);
         });
     assertThat(objectRepository.findById(targetId).orElseThrow().getVisibilityOverride()).isNull();
+  }
+
+  @Test
+  void theFactsAndTheDismissalOfAnObject_followItsGuid() {
+    StarmapObject facts = objectRepository.findById(targetId).orElseThrow();
+    facts.setAmenities(List.of("Refinery"));
+    facts.setDescription("Krt description");
+    facts.setLargestShipSize(LandingPadSize.L);
+    facts.setBodyRadius(1000.0);
+    objectRepository.saveAndFlush(facts);
+    jdbc.update(
+        "INSERT INTO starmap_storage_proposal_dismissal (starmap_object_id) VALUES (?)", targetId);
+
+    relink();
+
+    assertThat(objectRepository.findById(placeId).orElseThrow())
+        .satisfies(moved -> {
+          assertThat(moved.getAmenities()).containsExactly("Refinery");
+          assertThat(moved.getDescription()).isEqualTo("Krt description");
+          assertThat(moved.getLargestShipSize()).isEqualTo(LandingPadSize.L);
+          assertThat(moved.getBodyRadius()).isEqualTo(1000.0);
+        });
+    assertThat(objectRepository.findById(targetId).orElseThrow())
+        .satisfies(left -> {
+          assertThat(left.getAmenities()).isNull();
+          assertThat(left.getDescription()).isNull();
+          assertThat(left.getLargestShipSize()).isNull();
+          assertThat(left.getBodyRadius()).isNull();
+        });
+    assertThat(
+            jdbc.queryForList(
+                "SELECT starmap_object_id FROM starmap_storage_proposal_dismissal"
+                    + " WHERE starmap_object_id IN (?, ?)",
+                UUID.class,
+                placeId,
+                targetId))
+        .containsExactly(placeId);
   }
 
   @Test
