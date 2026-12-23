@@ -44,6 +44,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * (REQ-UI-033), the administration mode on admin pages and the phone tab bar with its menu sheet.
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class NavigationE2eTest {
 
   /** Provisions (or, in staging mode, targets) the stack for the whole run. */

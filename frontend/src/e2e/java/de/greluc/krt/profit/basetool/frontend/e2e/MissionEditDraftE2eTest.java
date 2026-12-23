@@ -46,6 +46,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * a peer's save to the same section refuses the restored save instead of overwriting it.
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class MissionEditDraftE2eTest {
 
   /** Provisions the shared stack for the whole run. */

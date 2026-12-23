@@ -45,6 +45,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * swap, the long-press picker, the reset, the touch floor and the administration bar.
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class NavigationTabBarE2eTest {
 
   /** Provisions (or, in staging mode, targets) the stack for the whole run. */

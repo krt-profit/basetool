@@ -26,10 +26,7 @@ import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -78,8 +75,12 @@ class AdminDashboardE2eTest {
     if (STACK.managesStack()) {
       new BackendSeeder().ensureIridiumMembership("test-admin", "test-admin-pw");
     }
-    adminState = captureState("test-admin", "admin");
-    memberState = captureState("test-member", "member");
+    adminState =
+        E2eSupport.authenticatedStorageState(
+            browser, STACK.baseUrl(), "test-admin", "test-admin-pw");
+    memberState =
+        E2eSupport.authenticatedStorageState(
+            browser, STACK.baseUrl(), "test-member", "test-member-pw");
   }
 
   /** Releases the browser and the Playwright driver process. */
@@ -221,19 +222,6 @@ class AdminDashboardE2eTest {
                   """);
           assertEquals(403, ((Number) status).intValue());
         });
-  }
-
-  /** Logs in and keeps the session in a file of its own, as the shared one is overwritten. */
-  private static Path captureState(String username, String name) {
-    try {
-      Path shared =
-          E2eSupport.authenticatedStorageState(
-              browser, STACK.baseUrl(), username, username + "-pw");
-      return Files.copy(
-          shared, shared.resolveSibling(name + "-state.json"), StandardCopyOption.REPLACE_EXISTING);
-    } catch (IOException e) {
-      throw new IllegalStateException("Could not keep the session of " + username, e);
-    }
   }
 
   /**

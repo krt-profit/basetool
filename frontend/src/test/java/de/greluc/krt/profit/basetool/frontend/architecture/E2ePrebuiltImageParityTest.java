@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.mock.env.MockEnvironment;
@@ -45,6 +46,10 @@ class E2ePrebuiltImageParityTest {
 
   /** The E2E workflow, relative to the {@code frontend} module the test runs in. */
   private static final Path WORKFLOW = Path.of("..", ".github", "workflows", "e2e.yml");
+
+  /** The workflow that refreshes the image build's layer cache on {@code main}. */
+  private static final Path CACHE_WORKFLOW =
+      Path.of("..", ".github", "workflows", "e2e-image-cache.yml");
 
   /** The compose override that names the built application images. */
   private static final Path BUILD_OVERRIDE = Path.of("..", "docker-compose.build.yml");
@@ -90,13 +95,59 @@ class E2ePrebuiltImageParityTest {
     assertThat(expected)
         .as("the compose overrides name a backend, frontend, ingest and sandbox Keycloak image")
         .hasSize(4);
-    assertThat(workflowImages())
+    assertThat(images(WORKFLOW))
         .as(
             "e2e.yml's build-stack job must build the images compose looks for with"
                 + " BASETOOL_VERSION=%s; a drift makes every matrix cell try to pull :%s from"
                 + " GHCR",
             tag, tag)
         .containsExactlyInAnyOrderElementsOf(expected);
+  }
+
+  /**
+   * The cache refresh builds the images under the names the E2E run builds them under.
+   *
+   * @throws IOException if one of the workflows cannot be read
+   */
+  @Test
+  void theCacheRefreshBuildsTheImagesOfTheE2eRun() throws IOException {
+    assertThat(images(CACHE_WORKFLOW)).containsExactlyInAnyOrderElementsOf(images(WORKFLOW));
+  }
+
+  /**
+   * Only a pull request's E2E run builds the application images without their AOT cache; every
+   * image that ships goes through the training run (ADR-0209).
+   *
+   * @throws IOException if a build definition cannot be read
+   */
+  @Test
+  void onlyAPullRequestsE2eRunSkipsTheAotTraining() throws IOException {
+    assertThat(Files.readString(WORKFLOW, StandardCharsets.UTF_8))
+        .contains("aot-training: ${{ github.event_name != 'pull_request' }}");
+    assertThat(
+            Files.readString(Path.of("..", "docker", "app", "Dockerfile"), StandardCharsets.UTF_8))
+        .contains("ARG AOT_TRAINING=true");
+
+    List<String> switches = filesNaming(Path.of("..", ".github"), "AOT_TRAINING");
+    try (Stream<Path> compose = Files.list(Path.of(".."))) {
+      for (Path file :
+          compose.filter(p -> p.getFileName().toString().startsWith("docker-compose")).toList()) {
+        switches.addAll(filesNaming(file, "AOT_TRAINING"));
+      }
+    }
+    assertThat(switches).containsExactlyInAnyOrder("action.yml", "build_e2e_images.sh");
+  }
+
+  private static List<String> filesNaming(Path root, String text) throws IOException {
+    List<String> names = new ArrayList<>();
+    try (Stream<Path> tree = Files.walk(root)) {
+      for (Path file : tree.filter(Files::isRegularFile).toList()) {
+        if (Files.readString(file, StandardCharsets.ISO_8859_1).contains(text)) {
+          names.add(file.getFileName().toString());
+        }
+      }
+    }
+    return names;
   }
 
   /**
@@ -186,13 +237,14 @@ class E2ePrebuiltImageParityTest {
   }
 
   /**
-   * Reads the image names the workflow's {@code build-stack} job builds.
+   * Reads the image names a workflow builds.
    *
+   * @param workflow the workflow file
    * @return the {@code *_IMAGE} values, in file order
    * @throws IOException if the workflow cannot be read
    */
-  private static List<String> workflowImages() throws IOException {
-    Matcher m = WORKFLOW_IMAGE.matcher(Files.readString(WORKFLOW, StandardCharsets.UTF_8));
+  private static List<String> images(Path workflow) throws IOException {
+    Matcher m = WORKFLOW_IMAGE.matcher(Files.readString(workflow, StandardCharsets.UTF_8));
     List<String> images = new ArrayList<>();
     while (m.find()) {
       images.add(m.group(2));

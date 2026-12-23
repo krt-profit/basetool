@@ -48,6 +48,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -103,7 +104,26 @@ final class E2eSupport {
           "err_http2_protocol_error",
           "interrupted");
 
+  /**
+   * The Keycloak sign-in of each account, keyed by {@link #accountKey}. A later login of the same
+   * account reuses it and skips the credential form; the application session is new every time.
+   */
+  private static final Map<String, KeycloakSignIn> SIGN_INS = new ConcurrentHashMap<>();
+
+  /**
+   * File name of a saved session; {@code e2e-smoke.yml} keeps files of this name out of artifacts.
+   */
+  private static final String SESSION_FILE = "auth-state.json";
+
   private E2eSupport() {}
+
+  /**
+   * One account's Keycloak browser session.
+   *
+   * @param url a Keycloak URL the cookies are sent to
+   * @param cookies the Keycloak cookies
+   */
+  private record KeycloakSignIn(String url, List<Cookie> cookies) {}
 
   /**
    * Launches a headless browser of the engine named by the {@code e2e.browser} system property
@@ -237,8 +257,9 @@ final class E2eSupport {
   }
 
   /**
-   * Performs one login attempt: opens the authorization endpoint, submits the credentials and waits
-   * up to 30 s for the redirect back.
+   * Performs one login attempt: opens the authorization endpoint and, unless Keycloak still knows
+   * the account from an earlier login, submits the credentials and waits up to 30 s for the
+   * redirect back. A failed attempt drops the remembered sign-in, so the next one uses the form.
    *
    * @param page the page to drive
    * @param baseUrl the frontend origin
@@ -248,11 +269,32 @@ final class E2eSupport {
    *     #submitKeycloakLogin}), or the redirect back to {@code baseUrl} does not arrive within 30 s
    */
   private static void attemptLogin(Page page, String baseUrl, String username, String password) {
+    BrowserContext context = page.context();
+    String account = accountKey(baseUrl, username);
+    KeycloakSignIn remembered = SIGN_INS.remove(account);
+    if (remembered != null) {
+      context.addCookies(remembered.cookies());
+    }
     page.navigate(baseUrl + "/oauth2/authorization/keycloak");
-    submitKeycloakLogin(page, username, password);
-    page.waitForURL(
-        url -> url.startsWith(baseUrl), new Page.WaitForURLOptions().setTimeout(30_000));
+    String keycloakUrl = remembered == null ? page.url() : remembered.url();
+    if (!page.url().startsWith(baseUrl)) {
+      submitKeycloakLogin(page, username, password);
+      page.waitForURL(
+          url -> url.startsWith(baseUrl), new Page.WaitForURLOptions().setTimeout(30_000));
+    }
     acceptTermsIfPrompted(page, baseUrl);
+    SIGN_INS.put(account, new KeycloakSignIn(keycloakUrl, context.cookies(keycloakUrl)));
+  }
+
+  /**
+   * Names an account of one deployment.
+   *
+   * @param baseUrl the frontend origin
+   * @param username Keycloak username
+   * @return the key of {@link #SIGN_INS}
+   */
+  private static String accountKey(String baseUrl, String username) {
+    return username + '@' + baseUrl;
   }
 
   /**
@@ -340,7 +382,7 @@ final class E2eSupport {
   }
 
   /**
-   * Logs in freshly and saves the session as a Playwright storageState file.
+   * Starts a new application session and saves it as the account's Playwright storageState file.
    *
    * @param browser the test class's browser
    * @param baseUrl the frontend origin
@@ -354,7 +396,8 @@ final class E2eSupport {
         browser.newContext(new Browser.NewContextOptions().setIgnoreHTTPSErrors(true))) {
       Page page = context.newPage();
       login(page, baseUrl, username, password);
-      Path path = Path.of("build", "e2e", "auth-state.json");
+      String account = username.replaceAll("[^A-Za-z0-9_-]", "_");
+      Path path = Path.of("build", "e2e", "sessions", account, SESSION_FILE);
       Files.createDirectories(path.getParent());
       context.storageState(new BrowserContext.StorageStateOptions().setPath(path));
       return path;
