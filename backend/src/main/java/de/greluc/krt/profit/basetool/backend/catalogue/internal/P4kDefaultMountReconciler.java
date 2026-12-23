@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kRecordCorrections;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDefaultMounts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
@@ -44,14 +45,17 @@ import org.springframework.stereotype.Component;
  * items[].defaultMountEditability} (REQ-P4K-084). An APPLY writes only while the counts cover every
  * vehicle loadout ({@link P4kCatalogue#DEFAULT_MOUNTS}): it replaces the rows of each listed item
  * whose mounts changed, an item without a value losing its rows and one with an unreadable value
- * keeping them, and a complete item kind also removes the rows of items it no longer lists. Any
- * other run keeps the stored rows. Every run reports the count fields the import does not know and
- * the values it cannot read.
+ * keeping them but for the vehicles a correction changes, and a complete item kind also removes the
+ * rows of items it no longer lists. Any other run keeps the stored rows. Every run reports the
+ * count fields the import does not know and the values it cannot read.
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 class P4kDefaultMountReconciler {
+
+  /** The place a correction of an item's mounts reaches. */
+  static final String VEHICLES = "defaultMounts.vehicles";
 
   private final GameItemDefaultMountRepository mountRepository;
   private final EntityManager entityManager;
@@ -78,7 +82,10 @@ class P4kDefaultMountReconciler {
         listed.put(
             itemId,
             mounts != null && mounts.unreadable()
-                ? stored.getOrDefault(itemId, Map.of())
+                ? kept(
+                    mounts,
+                    stored.getOrDefault(itemId, Map.of()),
+                    context.corrections(P4kKind.ITEM, item.guid()))
                 : mountsByVehicle(mounts));
       }
     }
@@ -130,6 +137,44 @@ class P4kDefaultMountReconciler {
   }
 
   /**
+   * Returns the mounts an item with an unreadable value keeps: the stored ones, corrected where a
+   * correction reaches them.
+   *
+   * @param mounts the item's corrected value
+   * @param stored the stored mounts per vehicle GUID
+   * @param corrections the corrections the run laid over the item
+   * @return the mounts per vehicle GUID; an unchanged vehicle keeps its stored origin
+   */
+  @NotNull
+  private static Map<UUID, Mounts> kept(
+      @NotNull P4kDefaultMounts mounts,
+      @NotNull Map<UUID, Mounts> stored,
+      @NotNull P4kRecordCorrections corrections) {
+    if (!corrections.reach(VEHICLES)) {
+      return stored;
+    }
+    List<P4kVehicleMounts> vehicles =
+        corrections.settle(
+            VEHICLES,
+            mounts.vehicles(),
+            stored.entrySet().stream()
+                .map(entry ->
+                    new P4kVehicleMounts(
+                        entry.getKey().toString(),
+                        entry.getValue().editable(),
+                        entry.getValue().fixed()))
+                .toList(),
+            P4kVehicleMounts.class,
+            vehicle -> P4kGuids.parse(vehicle.vehicleGuid()));
+    Map<UUID, Mounts> corrected = mountsByVehicle(vehicles, mounts.origin());
+    corrected.replaceAll((vehicle, counts) -> {
+      Mounts before = stored.get(vehicle);
+      return before != null && counts.sameCounts(before) ? before : counts;
+    });
+    return corrected;
+  }
+
+  /**
    * Sums an item's mounts per vehicle GUID, keeping only the vehicles with an editable or a fixed
    * mount.
    *
@@ -138,15 +183,18 @@ class P4kDefaultMountReconciler {
    */
   @NotNull
   private static Map<UUID, Mounts> mountsByVehicle(@Nullable P4kDefaultMounts mounts) {
+    return mounts == null ? Map.of() : mountsByVehicle(mounts.vehicles(), mounts.origin());
+  }
+
+  @NotNull
+  private static Map<UUID, Mounts> mountsByVehicle(
+      @NotNull List<P4kVehicleMounts> vehicles, @NotNull P4kValueOrigin origin) {
     Map<UUID, Mounts> byVehicle = new HashMap<>();
-    if (mounts == null) {
-      return byVehicle;
-    }
-    for (P4kVehicleMounts vehicle : mounts.vehicles()) {
+    for (P4kVehicleMounts vehicle : vehicles) {
       UUID guid = P4kGuids.parse(vehicle.vehicleGuid());
       if (guid != null && (vehicle.editable() > 0 || vehicle.fixed() > 0)) {
         byVehicle.merge(
-            guid, new Mounts(vehicle.editable(), vehicle.fixed(), mounts.origin()), Mounts::plus);
+            guid, new Mounts(vehicle.editable(), vehicle.fixed(), origin), Mounts::plus);
       }
     }
     return byVehicle;
@@ -179,6 +227,16 @@ class P4kDefaultMountReconciler {
    * @param origin the origin of the item's mounts value, {@code null} for a row no APPLY attested
    */
   private record Mounts(int editable, int fixed, @Nullable P4kValueOrigin origin) {
+
+    /**
+     * Whether another row holds the same counts, whatever its origin.
+     *
+     * @param other the other row's mounts
+     * @return {@code true} when both counts are equal
+     */
+    private boolean sameCounts(@NotNull Mounts other) {
+      return editable == other.editable && fixed == other.fixed;
+    }
 
     /**
      * Adds the mounts of another breakdown row of the same vehicle GUID, which comes from the same

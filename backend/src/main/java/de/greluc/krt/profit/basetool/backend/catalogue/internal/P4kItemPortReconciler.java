@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kEntryCorrection;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kRecordCorrections;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemPort;
@@ -46,14 +48,17 @@ import org.springframework.stereotype.Component;
  * Keeps {@code game_item_port} in step with the catalogue's {@code configurations.itemPorts}
  * (REQ-P4K-112). An APPLY writes only while the catalogue lists the port containers of every item
  * ({@link P4kCatalogue#ITEM_PORTS}): it replaces the ports of each listed item whose ports changed,
- * an item without a container losing its ports, keeps the ports of an item whose reading is
- * unknown, and a complete item kind also removes the ports of items it no longer lists. Every run
- * reports the fields of an unknown reading; a preview writes nothing.
+ * an item without a container losing its ports, keeps the ports of an item whose reading is unknown
+ * but for those a correction changes, and a complete item kind also removes the ports of items it
+ * no longer lists. Every run reports the fields of an unknown reading; a preview writes nothing.
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 class P4kItemPortReconciler {
+
+  /** The place a correction of an item's ports reaches. */
+  static final String PORTS = "ports.ports";
 
   /** Orders stored ports by container, then ordinal, the order a reading lists them in. */
   private static final Comparator<Port> ORDER =
@@ -81,12 +86,12 @@ class P4kItemPortReconciler {
     for (P4kItemDto item : catalogue.items()) {
       UUID itemId = items.id(item.guid());
       P4kItemPorts reading = item.ports();
-      if (itemId == null || !listed.add(itemId) || (reading != null && !reading.isKnown())) {
+      if (itemId == null || !listed.add(itemId)) {
         continue;
       }
-      List<Port> declared =
-          reading == null ? List.of() : reading.ports().stream().map(Port::of).toList();
       List<Port> current = stored.getOrDefault(itemId, List.of());
+      List<Port> declared =
+          declared(reading, current, context.corrections(P4kKind.ITEM, item.guid()));
       if (declared.equals(current)) {
         continue;
       }
@@ -104,6 +109,37 @@ class P4kItemPortReconciler {
         "P4K item ports stored: ports of {} items deleted, {} ports written",
         outdated.size(),
         fresh.size());
+  }
+
+  /**
+   * Returns the ports an item should hold: those of its reading, or the stored ones of an unknown
+   * reading, corrected where a correction reaches them.
+   *
+   * @param reading the item's corrected reading, or {@code null} without a port container
+   * @param current the stored ports
+   * @param corrections the corrections the run laid over the item
+   * @return the ports in the order of container and ordinal
+   */
+  @NotNull
+  private static List<Port> declared(
+      @Nullable P4kItemPorts reading,
+      @NotNull List<Port> current,
+      @NotNull P4kRecordCorrections corrections) {
+    if (reading == null) {
+      return List.of();
+    }
+    if (reading.isKnown() || corrections.replace(PORTS)) {
+      return reading.ports().stream().map(Port::of).toList();
+    }
+    List<P4kEntryCorrection<Port>> corrected =
+        corrections.entries(PORTS, P4kItemPort.class).stream()
+            .map(correction -> correction.as(Port::of))
+            .toList();
+    return P4kEntryCorrection.over(
+            current, corrected, port -> List.of(port.container(), port.ordinal()))
+        .stream()
+        .sorted(ORDER)
+        .toList();
   }
 
   /**

@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kRecordCorrections;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.FireAction;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.FireMode;
@@ -61,6 +62,49 @@ final class P4kItemStatExtractor {
 
   /** Non-instantiable holder of static helpers. */
   private P4kItemStatExtractor() {}
+
+  /**
+   * What the stats of an item say about its base values.
+   *
+   * @param values property to base value
+   * @param origins property to the origin of its value
+   * @param unstated the properties whose stored value stays
+   */
+  record Reading(
+      @NotNull Map<BlueprintStatProperty, Double> values,
+      @NotNull Map<BlueprintStatProperty, P4kValueOrigin> origins,
+      @NotNull Set<BlueprintStatProperty> unstated) {}
+
+  /**
+   * Reads the base values of an item. A property a correction reaches is stated by it, whatever the
+   * catalogue cannot give beside it (REQ-P4K-092).
+   *
+   * @param stats the item's corrected {@code stats}, may be {@code null}
+   * @param corrections the corrections the run laid over the item
+   * @return the reading
+   */
+  @NotNull
+  static Reading read(@Nullable P4kItemStats stats, @NotNull P4kRecordCorrections corrections) {
+    Reading reading = new Reading(extract(stats), origins(stats), unstated(stats));
+    if (stats == null) {
+      return reading;
+    }
+    for (BlueprintStatProperty property : List.copyOf(reading.unstated())) {
+      Set<String> places = P4kItemStatPlaces.of(property);
+      if (places.stream().noneMatch(corrections::reach)) {
+        continue;
+      }
+      Double value = valueOf(property, stats);
+      if (value != null || places.stream().anyMatch(corrections::clear)) {
+        reading.unstated().remove(property);
+      }
+      if (BlueprintStatValues.isStored(value)) {
+        reading.values().put(property, value);
+        reading.origins().put(property, originOf(property, stats));
+      }
+    }
+    return reading;
+  }
 
   /**
    * Extracts the base values the stats carry.

@@ -4236,6 +4236,12 @@ A list entry is replaced, or removed by a corrected value of `null`; nothing is 
 correction changes only the record it names; what other rows derive from it follows through the
 reconcilers.
 
+A correction always reaches the store. A stat it corrects is stored even while the stat's source
+holds a cell the catalogue cannot read, the corrected one included (REQ-P4K-003). Of the lists the
+import keeps as they are stored because it cannot read them — a weapon's fire modes, an item's
+default mounts and its declared ports — a correction of an entry changes that entry of the stored
+list, or adds or removes it, and a correction of the whole list replaces it.
+
 Each replaced value is a `CORRECTED` row of the run's change report with the field path and index,
 the raw and the corrected value; a game text's row carries neither value. A preview applies and
 reports the corrections and stores nothing of them.
@@ -4246,9 +4252,12 @@ reports the corrections and stores nothing of them.
 - [x] A curator's correction wins over an scmdb one on the same address.
 - [x] A list entry is replaced or removed.
 - [x] A preview reports the corrected value and writes neither the row nor the correction.
+- [x] A corrected stat, fire mode, default mount and port is stored while another cell of its source,
+  or its own, cannot be read; what no correction reaches stays as it is stored.
 
-**Enforced by:** `P4kCorrectionImportTest`, `P4kRecordPathsTest` · **Code:**
-`P4kCorrectionOverlay`, `P4kImportService`, `P4kImportReport` · **ADR:**
+**Enforced by:** `P4kCorrectionImportTest`, `P4kCorrectedStatImportTest`,
+`P4kDefaultMountImportTest`, `P4kItemPortImportTest`, `P4kRecordPathsTest` · **Code:**
+`P4kCorrectionOverlay`, `P4kRecordCorrections`, `P4kImportService`, `P4kImportReport` · **ADR:**
 [ADR-0454](../adr/0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md) · **Issues:** #3092
 
 ### REQ-P4K-093 — curators make, change and lift corrections through the API, audited

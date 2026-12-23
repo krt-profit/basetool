@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kRecordCorrections;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
@@ -131,6 +132,9 @@ public final class P4kImportContext {
    */
   private final P4kPreviewKeys previewKeys = new P4kPreviewKeys();
 
+  /** The corrections the run laid over its catalogue, by kind and P4K GUID. */
+  private Map<P4kKind, Map<UUID, P4kRecordCorrections>> corrections = Map.of();
+
   /** The row ids by P4K GUID the cross-kind references of the run read, per kind. */
   private final Map<P4kKind, P4kRowIds> rowIds = new EnumMap<>(P4kKind.class);
 
@@ -214,6 +218,30 @@ public final class P4kImportContext {
     indexRepeated(P4kKind.BLUEPRINT, catalogue.blueprints());
     indexRepeated(P4kKind.RESOURCE_GROUP, catalogue.resourceGroups());
     indexRepeated(P4kKind.BLUEPRINT_CATEGORY, catalogue.blueprintCategories());
+  }
+
+  /**
+   * Keeps the corrections laid over the catalogue for the run's reconcilers.
+   *
+   * @param applied the corrections by kind and P4K GUID
+   */
+  void indexCorrections(@NotNull Map<P4kKind, Map<UUID, P4kRecordCorrections>> applied) {
+    corrections = Map.copyOf(applied);
+  }
+
+  /**
+   * Returns the corrections laid over a record.
+   *
+   * @param kind the kind
+   * @param guid the record's GUID text, or {@code null}
+   * @return its corrections, {@link P4kRecordCorrections#NONE} without any
+   */
+  @NotNull
+  P4kRecordCorrections corrections(@NotNull P4kKind kind, @Nullable String guid) {
+    UUID parsed = P4kGuids.parse(guid);
+    return parsed == null
+        ? P4kRecordCorrections.NONE
+        : corrections.getOrDefault(kind, Map.of()).getOrDefault(parsed, P4kRecordCorrections.NONE);
   }
 
   /**

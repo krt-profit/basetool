@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFactGroup;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStat;
@@ -28,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kRecordCorrections;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -44,6 +45,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -57,7 +59,9 @@ import org.springframework.stereotype.Component;
  * reports the cells of an item's rows the catalogue cannot read (REQ-P4K-003). A GUID the catalogue
  * repeats is written from its first record. A stored P4K value the item no longer carries is
  * removed only when the catalogue's items are complete and the item's stats or facts do not leave
- * it unstated; a weapon whose ammunition the catalogue lacks keeps its stored fire modes.
+ * it unstated; a weapon whose ammunition the catalogue lacks keeps its stored fire modes, as does
+ * one an incomplete catalogue states fewer modes of. A corrected value is stored either way
+ * (REQ-P4K-092).
  */
 @Component
 @RequiredArgsConstructor
@@ -113,15 +117,14 @@ public class P4kItemStatReconciler {
         continue;
       }
       P4kItemStats stats = item.stats();
-      Map<BlueprintStatProperty, Double> values = P4kItemStatExtractor.extract(stats);
-      Set<BlueprintStatProperty> unstated = P4kItemStatExtractor.unstated(stats);
+      P4kRecordCorrections corrections = context.corrections(P4kKind.ITEM, item.guid());
+      P4kItemStatExtractor.Reading reading = P4kItemStatExtractor.read(stats, corrections);
       List<GameItemStat> current = storedOf(stored, row);
-      if (!values.isEmpty() || !current.isEmpty()) {
+      if (!reading.values().isEmpty() || !current.isEmpty()) {
         statWriter.writeP4k(
-            row, values, P4kItemStatExtractor.origins(stats), unstated, current, removeMissing);
+            row, reading.values(), reading.origins(), reading.unstated(), current, removeMissing);
       }
-      P4kValueOrigin origin = stats == null ? P4kValueOrigin.ENCRYPTED : stats.origin();
-      writeFireModes(row, stats, origin, storedOf(storedModes, row), removeMissing);
+      writeFireModes(row, stats, corrections, storedOf(storedModes, row), removeMissing);
       List<GameItemFactValue> currentFacts = storedOf(storedFacts, row);
       if (item.facts() != null || !currentFacts.isEmpty()) {
         factWriter.write(row, item.facts(), currentFacts, completeFacts);
@@ -167,28 +170,68 @@ public class P4kItemStatReconciler {
   }
 
   /**
-   * Writes a weapon's fire modes with the strictest origin of its stats, unless the stats leave
-   * them unstated.
+   * Writes a weapon's fire modes with the strictest origin of its stats. Modes the stats leave
+   * unstated stay as they are stored but for what a correction changes, which marks the list as
+   * encrypted.
    *
    * @param row the item's row
    * @param stats the item's stats, or {@code null} when the catalogue states none
-   * @param origin the strictest origin of every stat source of the item (REQ-P4K-085)
+   * @param corrections the corrections the run laid over the item
    * @param current the row's stored fire modes
    * @param removeMissing whether the catalogue's items are complete
    */
   private void writeFireModes(
       @NotNull GameItem row,
       @Nullable P4kItemStats stats,
-      @NotNull P4kValueOrigin origin,
+      @NotNull P4kRecordCorrections corrections,
       @NotNull List<GameItemWeaponMode> current,
       boolean removeMissing) {
+    List<P4kItemStats.FireMode> modes = P4kItemStatExtractor.fireModes(stats);
+    P4kValueOrigin origin = stats == null ? P4kValueOrigin.ENCRYPTED : stats.origin();
     if (P4kItemStatExtractor.fireModesUnstated(stats)) {
+      if (!corrections.reach(P4kItemStatPlaces.FIRE_MODES)) {
+        return;
+      }
+      origin = P4kValueOrigin.ENCRYPTED;
+      modes =
+          corrections.settle(
+              P4kItemStatPlaces.FIRE_MODES,
+              modes,
+              GameItemWeaponModeWriter.modes(current),
+              P4kItemStats.FireMode.class,
+              P4kItemStatReconciler::modeKey);
+    }
+    if (!removeMissing && lacksMode(modes, GameItemWeaponModeWriter.modes(current))) {
       return;
     }
-    List<P4kItemStats.FireMode> modes = P4kItemStatExtractor.fireModes(stats);
     if (!modes.isEmpty() || !current.isEmpty()) {
       weaponModeWriter.write(row, modes, origin, current, removeMissing);
     }
+  }
+
+  /**
+   * Whether a list lacks a mode another one has.
+   *
+   * @param modes the list
+   * @param stored the other list
+   * @return {@code true} when a mode of a fire mode index and ammunition role is missing
+   */
+  private static boolean lacksMode(
+      @NotNull List<P4kItemStats.FireMode> modes, @NotNull List<P4kItemStats.FireMode> stored) {
+    Set<List<Object>> listed =
+        modes.stream().map(P4kItemStatReconciler::modeKey).collect(Collectors.toSet());
+    return !stored.stream().allMatch(mode -> listed.contains(modeKey(mode)));
+  }
+
+  /**
+   * Returns what tells the entries of a fire-mode list apart.
+   *
+   * @param mode the entry
+   * @return its fire mode index and ammunition role
+   */
+  @NotNull
+  private static List<Object> modeKey(@NotNull P4kItemStats.FireMode mode) {
+    return Arrays.asList(mode.modeIndex(), mode.ammunitionRole());
   }
 
   /**

@@ -26,9 +26,11 @@ import static org.assertj.core.api.Assertions.tuple;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDefaultMounts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -73,6 +75,7 @@ class P4kDefaultMountImportTest {
   @Autowired private P4kImportJobRepository jobRepository;
   @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private GameItemRepository gameItemRepository;
+  @Autowired private P4kCorrectionRepository correctionRepository;
   @Autowired private GameItemDefaultMountRepository mountRepository;
   @Autowired private CatalogueItemReassignmentRepository reassignments;
 
@@ -166,6 +169,34 @@ class P4kDefaultMountImportTest {
     runs.apply(P4kTestCatalogues.bytes(root), true);
 
     assertThat(stored(LASER)).isEqualTo(before);
+  }
+
+  @Test
+  void aCorrectionOfAVehiclesMounts_isStored_besideAnUnreadableCount() {
+    runs.apply(P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE), true);
+    Map<UUID, List<Integer>> expected = new HashMap<>(stored(LASER));
+    expected.put(RELIANT, List.of(2, 0));
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    mounts(
+        root,
+        LASER,
+        "{'byVehicle':["
+            + vehicle(
+                RELIANT,
+                "'editable':{'state':'invalid','value':null,'containsEncryptedSource':false},"
+                    + "'uneditable':0")
+            + "]}");
+    correctionRepository.saveAndFlush(
+        P4kTestCorrections.curators(
+            P4kKind.ITEM,
+            LASER,
+            "defaultMounts.vehicles",
+            0,
+            "{\"vehicleGuid\":\"" + RELIANT + "\",\"editable\":2,\"fixed\":0}"));
+
+    runs.apply(P4kTestCatalogues.bytes(root), true);
+
+    assertThat(stored(LASER)).isEqualTo(expected);
   }
 
   @Test

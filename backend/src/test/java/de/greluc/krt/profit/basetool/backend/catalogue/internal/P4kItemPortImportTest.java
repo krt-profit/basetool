@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemPorts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.io.IOException;
@@ -71,6 +72,7 @@ class P4kItemPortImportTest {
   @Autowired private P4kImportJobRepository jobRepository;
   @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private GameItemRepository gameItemRepository;
+  @Autowired private P4kCorrectionRepository correctionRepository;
   @Autowired private GameItemPortRepository portRepository;
   @Autowired private CatalogueItemReassignmentRepository reassignments;
 
@@ -182,6 +184,23 @@ class P4kItemPortImportTest {
         .containsExactly(
             tuple(P4kKind.ITEM, P4kChangeType.UNKNOWN_VALUE, "VNCL_LaserCannon_S1", "minSize"));
     assertThat(stored(LASER)).extracting(GameItemPort::getMinSize).containsExactly(1, 2);
+  }
+
+  @Test
+  void aCorrectionOfAPort_isStored_besideAnUnreadableSize() throws IOException {
+    runs.apply(P4kTestCatalogues.bytes(withPorts()), true);
+    ObjectNode broken = withPortsTable();
+    ObjectNode row = addRow(broken, LASER, LASER_RECORD);
+    ((ObjectNode) row.at("/ports/value/0/value/restrictions"))
+        .set("minSize", json(cell("{'sourceText':'big'}")));
+    correctionRepository.saveAndFlush(
+        P4kTestCorrections.curators(P4kKind.ITEM, LASER, "ports.ports[1].maxSize", null, "4"));
+
+    runs.apply(P4kTestCatalogues.bytes(broken), true);
+
+    assertThat(stored(LASER))
+        .extracting(GameItemPort::getOrdinal, GameItemPort::getMinSize, GameItemPort::getMaxSize)
+        .containsExactly(tuple(0, 1, 3), tuple(1, 2, 4));
   }
 
   @Test

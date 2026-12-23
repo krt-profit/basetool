@@ -95,6 +95,45 @@ public class GameItemWeaponModeWriter {
   }
 
   /**
+   * Reads stored entries back as the catalogue states them.
+   *
+   * @param stored the entries of one item
+   * @return the values in list order
+   */
+  @NotNull
+  static List<P4kItemStats.FireMode> modes(@NotNull List<GameItemWeaponMode> stored) {
+    return stored.stream()
+        .sorted(Comparator.comparingInt(GameItemWeaponMode::getPosition))
+        .map(GameItemWeaponModeWriter::mode)
+        .toList();
+  }
+
+  @NotNull
+  private static P4kItemStats.FireMode mode(@NotNull GameItemWeaponMode row) {
+    P4kItemStats.Beam beam =
+        new P4kItemStats.Beam(
+            row.getDamagePerSecond(), row.getFullDamageRange(), row.getZeroDamageRange());
+    P4kItemStats.Tool tool =
+        new P4kItemStats.Tool(
+            row.getHealthRepairRate(),
+            row.getDamageMapRepairRate(),
+            row.getMaterialEfficiency(),
+            row.getHealingDoseRate(),
+            row.getCollectionRate());
+    return new P4kItemStats.FireMode(
+        row.getModeIndex(),
+        row.getModeKind(),
+        row.getAmmunitionRole(),
+        row.getPellets(),
+        row.getDamagePerPellet(),
+        row.getFireRate(),
+        NO_BEAM.equals(beam) ? null : beam,
+        NO_TOOL.equals(tool) ? null : tool,
+        row.getFlightDistance(),
+        row.getDetails());
+  }
+
+  /**
    * Sets an entry's fields to the catalogue's values and their origin.
    *
    * @param row the entry
