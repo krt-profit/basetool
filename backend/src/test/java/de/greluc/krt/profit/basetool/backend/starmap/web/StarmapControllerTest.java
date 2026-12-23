@@ -74,6 +74,9 @@ class StarmapControllerTest {
     mockMvc
         .perform(get(ITEMS, UUID.randomUUID(), UUID.randomUUID()).with(jwt()))
         .andExpect(status().isNotFound());
+    mockMvc
+        .perform(get(PLACE + "/stock", UUID.randomUUID()).with(jwt()))
+        .andExpect(status().isNotFound());
   }
 
   @Test
@@ -86,5 +89,6 @@ class StarmapControllerTest {
     mockMvc
         .perform(get(ITEMS, UUID.randomUUID(), UUID.randomUUID()))
         .andExpect(status().isUnauthorized());
+    mockMvc.perform(get(PLACE + "/stock", UUID.randomUUID())).andExpect(status().isUnauthorized());
   }
 }

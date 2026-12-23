@@ -23,11 +23,15 @@ import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import de.greluc.krt.profit.basetool.backend.platform.api.PaginationUtil;
+import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockSection;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapPlaceDto;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapPlaceService;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapShopItemDto;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapShopService;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapShopsDto;
+import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapStockDto;
+import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapStockSectionDto;
+import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapStockService;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapTradeDto;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapTradeService;
 import java.util.Optional;
@@ -52,6 +56,7 @@ public class StarmapPlaceController {
   private final StarmapPlaceService places;
   private final StarmapTradeService trade;
   private final StarmapShopService shops;
+  private final StarmapStockService stock;
 
   /**
    * Returns a place's head and overview.
@@ -112,6 +117,34 @@ public class StarmapPlaceController {
                 shopId,
                 StringNormalization.trimToNull(query),
                 PaginationUtil.createUnsortedPageRequest(page, size))));
+  }
+
+  /**
+   * Returns what the caller finds at a place in stock, each section with its first rows.
+   *
+   * @param id the starmap object
+   * @return the stock, without sections when there is none for the caller; {@code 404} for an
+   *     object the starmap neither shows nor lists
+   */
+  @GetMapping("/{id}/stock")
+  public StarmapStockDto getStock(@PathVariable UUID id) {
+    return found(stock.read(id));
+  }
+
+  /**
+   * Returns one page of a stock section.
+   *
+   * @param id the starmap object
+   * @param section the section
+   * @param page zero-based page index
+   * @return the section with that page's rows; {@code 404} when it has no entry for the caller
+   */
+  @GetMapping("/{id}/stock/{section}")
+  public StarmapStockSectionDto getStockSection(
+      @PathVariable UUID id,
+      @PathVariable MapStockSection section,
+      @RequestParam(defaultValue = "0") int page) {
+    return found(stock.page(id, section, Math.max(0, page)));
   }
 
   /**

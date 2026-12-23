@@ -23,11 +23,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapPlaceReader;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
-/** Finds the places whose trade and shops a member may open on the starmap. */
+/** Finds the places whose details a member may open on the starmap. */
 @Component
 @RequiredArgsConstructor
 class StarmapPlaces {
@@ -42,12 +43,29 @@ class StarmapPlaces {
    */
   @NotNull
   Optional<MapObjectFacts> inGame(@NotNull UUID id) {
+    return withStanding(id, standing -> standing.mark() != MapObjectMark.NOT_IN_GAME);
+  }
+
+  /**
+   * Finds a place that the starmap shows or lists, whether or not it is still in the game.
+   *
+   * @param id the starmap object
+   * @return the place, or empty for any other object
+   */
+  @NotNull
+  Optional<MapObjectFacts> onMap(@NotNull UUID id) {
+    return withStanding(id, _ -> true);
+  }
+
+  @NotNull
+  private Optional<MapObjectFacts> withStanding(
+      @NotNull UUID id, @NotNull Predicate<MapObjectStanding> wanted) {
     return places
         .facts(id)
         .filter(facts -> facts.systemId() != null)
         .filter(facts -> {
           MapObjectStanding standing = MapObjectStanding.of(facts);
-          return standing != null && standing.mark() != MapObjectMark.NOT_IN_GAME;
+          return standing != null && wanted.test(standing);
         });
   }
 }

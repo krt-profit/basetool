@@ -258,7 +258,7 @@ A module without an `api` package keeps all its types in its base package, which
 interface: `kernel` today. A module that publishes nothing keeps every type below its base
 package and outside an `api` package, so it exposes no type at all; no declaration allows it,
 and Spring Modulith reports any module that reaches into it: `dashboard`, `leadership`,
-`navigation`, `personalinventory` and `starmap` today, which no other module uses. Such a leaf
+`navigation` and `personalinventory` today, which no other module uses. Such a leaf
 module is laid out in `internal` and `web` only and consumes the `api` of other modules alone;
 `navigation` is leaf by design, since the frontend reaches it over REST. For a module that
 keeps its types in the base package, its dependents allow it by bare name (`"kernel"`, not
@@ -346,9 +346,10 @@ The navigation preference store is the module `navigation`:
   travel time between map objects, and an SPI that gives a stored ship's drive. The hangar
   implements it until the module `loadout` exists, which then implements it in the hangar's place
   (REQ-LOADOUT-044).
-- `starmap` depends on `travel`, `catalogue` and lower ranks only, and publishes nothing until its
-  first consumer. Its `starmap.api` then holds the stock-source SPI that `inventory`,
-  `personalinventory`, `hangar` and `refinery` implement ([`starmap.md`](starmap.md)).
+- `starmap` depends on `travel`, `catalogue` and lower ranks only. It publishes `starmap.api`: the
+  stock-source SPI (`MapStockSource`) that `inventory`, `personalinventory`, `hangar` and `refinery`
+  implement ([`starmap.md`](starmap.md)). A source applies the rights of its own page; `starmap` puts
+  the sections together and decides no right.
   `personalinventory` keeps publishing nothing.
 - `traderoute` consumes `travel.api` ([`trade-routes.md`](trade-routes.md), REQ-TRADE-032).
 

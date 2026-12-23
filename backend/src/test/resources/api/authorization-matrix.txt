@@ -789,6 +789,8 @@ GET /api/v1/starmap | StarmapController#getStarmap | pre=isAuthenticated() | url
 GET /api/v1/starmap/places/{id} | StarmapPlaceController#getPlace | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/starmap/places/{id}/shops | StarmapPlaceController#getShops | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/starmap/places/{id}/shops/{shopId}/items | StarmapPlaceController#getShopItems | pre=isAuthenticated() | url=anyRequest -> authenticated
+GET /api/v1/starmap/places/{id}/stock | StarmapPlaceController#getStock | pre=isAuthenticated() | url=anyRequest -> authenticated
+GET /api/v1/starmap/places/{id}/stock/{section} | StarmapPlaceController#getStockSection | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/starmap/places/{id}/trade | StarmapPlaceController#getTrade | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/supply/admin/settings | SupplyAdminController#settings | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 PUT /api/v1/supply/admin/settings | SupplyAdminController#updateSettings | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
