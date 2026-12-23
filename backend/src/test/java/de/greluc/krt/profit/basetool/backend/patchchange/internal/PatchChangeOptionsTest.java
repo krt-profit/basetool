@@ -50,13 +50,20 @@ class PatchChangeOptionsTest {
             PatchChangeOptions.class);
 
     assertThat(options)
-        .isEqualTo(new PatchChangeOptions(Set.of(WipeGroup.CONSUMABLES), true, false, true, false));
+        .isEqualTo(
+            new PatchChangeOptions(Set.of(WipeGroup.CONSUMABLES), true, false, true, false, false));
   }
 
   @Test
   void onlyAFullWipePresetsTheReputationReset() {
     assertThat(PatchChangeOptions.presetFor(PatchKind.REBUILD).resetReputation()).isFalse();
     assertThat(PatchChangeOptions.presetFor(PatchKind.FULL_WIPE).resetReputation()).isTrue();
+  }
+
+  @Test
+  void onlyAFullWipePresetsTheResetOfTheActiveLoadouts() {
+    assertThat(PatchChangeOptions.presetFor(PatchKind.REBUILD).resetActiveLoadouts()).isFalse();
+    assertThat(PatchChangeOptions.presetFor(PatchKind.FULL_WIPE).resetActiveLoadouts()).isTrue();
   }
 
   @Test
@@ -86,12 +93,16 @@ class PatchChangeOptionsTest {
         new WipeException(WipeExceptionTarget.GAME_ITEM, item, WipeExceptionMode.WIPE);
 
     assertThat(
-            new PatchChangeOptions(Set.of(WipeGroup.IN_GAME_SHIPS), true, true, true, true)
+            new PatchChangeOptions(Set.of(WipeGroup.IN_GAME_SHIPS), true, true, true, true, false)
                 .wipesStock())
         .isFalse();
-    assertThat(new PatchChangeOptions(Set.of(), Set.of(keep), true, true, true, true).wipesStock())
+    assertThat(
+            new PatchChangeOptions(Set.of(), Set.of(keep), true, true, true, true, false)
+                .wipesStock())
         .isFalse();
-    assertThat(new PatchChangeOptions(Set.of(), Set.of(wipe), true, true, true, true).wipesStock())
+    assertThat(
+            new PatchChangeOptions(Set.of(), Set.of(wipe), true, true, true, true, false)
+                .wipesStock())
         .isTrue();
     assertThat(PatchChangeOptions.presetFor(PatchKind.REBUILD).wipesStock()).isTrue();
   }

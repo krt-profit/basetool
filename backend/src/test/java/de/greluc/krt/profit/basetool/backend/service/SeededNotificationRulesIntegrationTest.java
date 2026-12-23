@@ -277,6 +277,11 @@ class SeededNotificationRulesIntegrationTest {
             false,
             SelectorKind.EVENT_RECIPIENT),
         rule(
+            NotificationEventType.LOADOUT_ACTIVE_CLEARED_BY_PATCH,
+            NotificationType.LOADOUT_ACTIVE_CLEARED_BY_PATCH,
+            false,
+            SelectorKind.EVENT_RECIPIENT),
+        rule(
             NotificationEventType.LOANER_MATRIX_REVISION_WAITING,
             NotificationType.LOANER_MATRIX_REVISION_WAITING,
             true,

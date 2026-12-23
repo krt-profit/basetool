@@ -387,8 +387,15 @@ whether the game returns them fitted is not evidenced. `fitted` is not touched.
 
 **Acceptance**
 
-- [ ] A mark set before the live time is cleared, one set after it stays.
-- [ ] The preview counts the ships whose mark would go.
+- [x] A mark set before the live time is cleared, one set after it stays.
+- [x] The preview counts the ships whose mark would go.
+
+The effect runs after the ship wipe, so a mark that went with its ship is not counted, in the preview
+either. It takes the marks' locks and no ship's; a member's write that waited for one is refused as
+stale. `patchchange` reaches it through `loadout.api.LoadoutPatchReset`.
+
+**Tests:** `LoadoutPatchResetServiceTest`, `PatchChangeOptionsTest`,
+`PatchChangeTriggerIntegrationTest`, `AdminPatchChangePageControllerMvcTest`
 
 #### REQ-LOADOUT-024 — Reads resolve a loadout in one place
 
@@ -852,6 +859,10 @@ Loadouts that an import makes stale are measured (REQ-LOADOUT-053), not audited.
 | a value became disputed (REQ-LCALC-011) | the admins | yes |
 
 No notice carries a loadout's name, a code, a report's text or the reporter.
+
+> Built: the notice of a patch change, `LOADOUT_ACTIVE_CLEARED_BY_PATCH`, with the patch label and the
+> number of ships (`LoadoutPatchResetServiceTest`, `SeededNotificationRulesIntegrationTest`). The other
+> five come with what they report.
 
 **Acceptance**
 

@@ -67,7 +67,7 @@ class PatchChangeTriggerLockOrderTest {
                     "5.0.0",
                     PatchKind.REBUILD,
                     null,
-                    new PatchChangeOptions(Set.of(), false, false, false, false),
+                    new PatchChangeOptions(Set.of(), false, false, false, false, false),
                     "5.0.0")))
         .hasMessage("effects reached");
 

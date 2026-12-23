@@ -200,6 +200,7 @@ final class NotificationTargets {
           Map.entry("HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN", page(HANGAR)),
           Map.entry("HANGAR_CHANGED_BY_CATALOGUE", page(HANGAR)),
           Map.entry("HANGAR_POSSIBLE_FORMER_LOANERS", page(HANGAR)),
+          Map.entry("LOADOUT_ACTIVE_CLEARED_BY_PATCH", page(HANGAR)),
           Map.entry(
               "LOANER_MATRIX_REVISION_WAITING",
               forViewer(Viewer::admin, page(ADMIN_LOANER_MATRIX))),

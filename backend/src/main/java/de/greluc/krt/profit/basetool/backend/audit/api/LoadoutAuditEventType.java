@@ -43,6 +43,11 @@ public enum LoadoutAuditEventType implements AuditEventType {
    */
   LOADOUT_ACTIVE_CHANGED,
   /**
+   * A patch change cleared the active marks set before its live time (REQ-LOADOUT-023); one summary
+   * whose subject is the patch change, with the ships and members affected.
+   */
+  LOADOUT_ACTIVE_CLEARED_BY_PATCH,
+  /**
    * An account's deletion removed the member's loadouts with their ships; one summary, the details
    * carry the number.
    */

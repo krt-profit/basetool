@@ -1943,6 +1943,7 @@
       "currency_wipe" : false,
       "home_location_prompt" : true,
       "reset_reputation" : false,
+      "reset_active_loadouts" : false,
       "triggered_by_member" : true,
       "phase_ended_by_member" : false
     } ],
