@@ -21,11 +21,14 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * A damage in damage points, one amount per damage type; {@code null} for a type that is not
@@ -59,6 +62,31 @@ public record DamageByType(
             .filter(Objects::nonNull)
             .toList();
     return amounts.isEmpty() ? null : amounts.stream().mapToDouble(Double::doubleValue).sum();
+  }
+
+  /**
+   * Lists the stated damage types.
+   *
+   * @return the damage by the name of its type, without a type that is not stated
+   */
+  @NotNull
+  @Unmodifiable
+  public Map<String, Double> channels() {
+    Map<String, Double> stated = new HashMap<>();
+    state(stated, "physical", physical);
+    state(stated, "energy", energy);
+    state(stated, "distortion", distortion);
+    state(stated, "thermal", thermal);
+    state(stated, "biochemical", biochemical);
+    state(stated, "stun", stun);
+    return Map.copyOf(stated);
+  }
+
+  private static void state(
+      @NotNull Map<String, Double> stated, @NotNull String type, @Nullable Double amount) {
+    if (amount != null) {
+      stated.put(type, amount);
+    }
   }
 
   /**

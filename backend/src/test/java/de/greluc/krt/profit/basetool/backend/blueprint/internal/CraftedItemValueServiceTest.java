@@ -21,9 +21,13 @@ package de.greluc.krt.profit.basetool.backend.blueprint.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftedItemValues;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftedPartQualities;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftedValue;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.QualityEffect;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.RecipeQualityRequest;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.RecipeQualityResponse;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
@@ -45,7 +49,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRep
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ValueAssumption;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
@@ -60,6 +66,7 @@ class CraftedItemValueServiceTest {
 
   private static final UUID BLUEPRINT = UUID.fromString("0e000001-0000-4000-8000-000000000063");
   private static final double TOLERANCE = 1e-3;
+  private static final String SHIELD_KEY = BlueprintStatProperty.SHIELD_MAX_HEALTH.getPropertyKey();
 
   @Mock private BlueprintRepository blueprints;
   @Mock private GameItemStatRepository stats;
@@ -98,6 +105,105 @@ class CraftedItemValueServiceTest {
 
     assertThat(values.atQualities(BLUEPRINT, new RecipeQualityRequest(List.of(), List.of())))
         .isEmpty();
+  }
+
+  @Test
+  void aCraftedPart_changesOnlyWhatItsRecipeNames_atItsQualities() {
+    GameItem shield = item();
+    Blueprint recipe = recipe(shield, group(0, SHIELD_KEY));
+    when(blueprints.findListedByOutputItemIdIn(Set.of(shield.getId()))).thenReturn(List.of(recipe));
+    CraftedPartQualities part =
+        new CraftedPartQualities(shield.getId(), null, Map.of(position(0), 1000));
+
+    QualityEffect effect = values.effectsOf(List.of(part)).get(part);
+
+    assertThat(effect.valueOf(BlueprintStatProperty.SHIELD_MAX_HEALTH, 100.0).value())
+        .isCloseTo(120.0, within(TOLERANCE));
+    assertThat(effect.valueOf(BlueprintStatProperty.QUANTUM_SPEED, 7.0))
+        .isEqualTo(new CraftedValue(7.0, List.of()));
+    assertThat(effect.valueOf(BlueprintStatProperty.SHIELD_MAX_HEALTH, null).value()).isNull();
+  }
+
+  @Test
+  void aQualityOnAPositionTheRecipeLacks_doesNotCount() {
+    GameItem shield = item();
+    Blueprint recipe = recipe(shield, group(0, SHIELD_KEY));
+    when(blueprints.findListedByOutputItemIdIn(Set.of(shield.getId()))).thenReturn(List.of(recipe));
+    CraftedPartQualities part =
+        new CraftedPartQualities(shield.getId(), null, Map.of(position(3), 1000));
+
+    assertThat(
+            values
+                .effectsOf(List.of(part))
+                .get(part)
+                .valueOf(BlueprintStatProperty.SHIELD_MAX_HEALTH, 100.0)
+                .value())
+        .isCloseTo(110.0, within(TOLERANCE));
+  }
+
+  @Test
+  void onlyTheNamedOneOfSeveralRecipes_counts() {
+    GameItem shield = item();
+    Blueprint plain = recipe(shield, group(0, "health_maxhealth"));
+    Blueprint strong = recipe(shield, group(0, SHIELD_KEY));
+    when(blueprints.findListedByOutputItemIdIn(Set.of(shield.getId())))
+        .thenReturn(List.of(plain, strong));
+    CraftedPartQualities named =
+        new CraftedPartQualities(shield.getId(), strong.getP4kUuid(), Map.of(position(0), 0));
+    CraftedPartQualities unnamed = new CraftedPartQualities(shield.getId(), null, Map.of());
+    CraftedPartQualities gone =
+        new CraftedPartQualities(shield.getId(), UUID.randomUUID(), Map.of());
+
+    Map<CraftedPartQualities, QualityEffect> effects =
+        values.effectsOf(List.of(named, unnamed, gone));
+
+    assertThat(effects).containsOnlyKeys(named);
+    assertThat(effects.get(named).valueOf(BlueprintStatProperty.SHIELD_MAX_HEALTH, 100.0).value())
+        .isCloseTo(100.0, within(TOLERANCE));
+  }
+
+  @Test
+  void aShipWeaponsChangedFireRate_isMarked_andItsDamageIsNot() {
+    GameItem weapon = item();
+    weapon.setKind(GameItemKind.VEHICLE_WEAPON);
+    Blueprint recipe =
+        recipe(
+            weapon,
+            group(0, BlueprintStatProperty.WEAPON_FIRE_RATE.getPropertyKey()),
+            group(1, BlueprintStatProperty.WEAPON_DAMAGE.getPropertyKey()));
+    when(blueprints.findListedByOutputItemIdIn(Set.of(weapon.getId()))).thenReturn(List.of(recipe));
+    CraftedPartQualities part =
+        new CraftedPartQualities(
+            weapon.getId(), null, Map.of(position(0), 1000, position(1), 1000));
+
+    QualityEffect effect = values.effectsOf(List.of(part)).get(part);
+
+    assertThat(effect.valueOf(BlueprintStatProperty.WEAPON_FIRE_RATE, 600.0).assumptions())
+        .containsExactly(ValueAssumption.SHIP_WEAPON_FIRE_RATE);
+    assertThat(effect.valueOf(BlueprintStatProperty.WEAPON_DAMAGE, 10.0).assumptions()).isEmpty();
+  }
+
+  @Test
+  void noPart_readsNothing() {
+    assertThat(values.effectsOf(List.of())).isEmpty();
+    verifyNoInteractions(blueprints);
+  }
+
+  private static @NotNull GameItem item() {
+    GameItem item = new GameItem();
+    item.setId(UUID.randomUUID());
+    return item;
+  }
+
+  private static @NotNull Blueprint recipe(
+      @NotNull GameItem output, BlueprintRequirementGroup... groups) {
+    Blueprint recipe = new Blueprint();
+    recipe.setP4kUuid(UUID.randomUUID());
+    recipe.setOutputItem(output);
+    for (BlueprintRequirementGroup group : groups) {
+      recipe.addRequirementGroup(group);
+    }
+    return recipe;
   }
 
   /** A ship weapon whose first position raises its health, its second its fire rate. */

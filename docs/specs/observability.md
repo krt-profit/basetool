@@ -5480,15 +5480,18 @@ split by length and channel, the refusals, the snapshot and price age, the switc
 ### REQ-OBS-030 — Loadouts, their calculator and share codes are measured and alerted
 
 > [!note] In progress. `basetool_loadouts` with the states `total`, `active`, `stale` and `dormant` is
-> sampled by `LoadoutBusinessGauges`, the last two counted anew every 15 minutes at most, and `basetool_share_code_lookups_total` is counted by `ShareLookupMetrics`; the
-> operations dashboard shows both. The other states and metrics, the alerts and the dashboard of their
+> sampled by `LoadoutBusinessGauges`, the last two counted anew every 15 minutes at most;
+> `basetool_loadout_calculation_seconds` is timed by `LoadoutCalculationMetrics`, and
+> `basetool_share_code_lookups_total` is counted by `ShareLookupMetrics`. The operations dashboard
+> shows the loadouts and the lookups. The other states and metrics, the alerts and the dashboard of their
 > own are specified, not implemented. The rules are in
 > [`hangar-loadouts.md`](hangar-loadouts.md)
 > (REQ-LOADOUT-053, REQ-LOADOUT-054); this entry is the map the monitoring plane reads them from.
 
 Every label is a fixed enumeration (REQ-OBS-006).
 
-- `basetool_loadout_calculation_seconds{outcome}`, a histogram with a bucket at 300 ms.
+- `basetool_loadout_calculation_seconds{outcome}`, a histogram with a bucket at 300 ms. The outcomes
+  are `succeeded`, `refused` (the request named a ship, item or slot it may not) and `failed`.
 - `basetool_loadouts{state}` with `total`, `active`, `shared`, `stale`, `dormant`.
 - `basetool_loadout_reports{kind,state}`, `basetool_loadout_report_oldest_open_seconds` and
   `basetool_loadout_disputed_values`.

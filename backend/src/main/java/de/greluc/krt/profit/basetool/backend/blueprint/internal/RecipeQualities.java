@@ -194,7 +194,7 @@ final class RecipeQualities {
    * @return the assumptions, empty when either value is missing or both are equal
    */
   @NotNull
-  private static List<ValueAssumption> whenChanged(
+  static List<ValueAssumption> whenChanged(
       @Nullable Double before, @Nullable Double after, @NotNull List<ValueAssumption> assumptions) {
     if (before == null || after == null) {
       return List.of();

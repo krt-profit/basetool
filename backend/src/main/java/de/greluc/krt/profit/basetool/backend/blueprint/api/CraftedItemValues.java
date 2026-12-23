@@ -19,9 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.blueprint.api;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 
 /** The values of a crafted item at given qualities, for other modules (REQ-INV-074). */
 public interface CraftedItemValues {
@@ -38,4 +41,18 @@ public interface CraftedItemValues {
   @NotNull
   Optional<RecipeQualityResponse> atQualities(
       @NotNull UUID blueprintId, @NotNull RecipeQualityRequest request);
+
+  /**
+   * Evaluates the recipes of some crafted parts at their qualities, with a number of queries that
+   * does not depend on how many there are. A quality on a position the recipe lacks does not count
+   * (REQ-LOADOUT-017).
+   *
+   * @param parts the crafted parts
+   * @return the effect by part; a part whose recipe the catalogue does not hold, or whose recipe is
+   *     not named among several, is absent
+   */
+  @NotNull
+  @Unmodifiable
+  Map<CraftedPartQualities, QualityEffect> effectsOf(
+      @NotNull Collection<CraftedPartQualities> parts);
 }

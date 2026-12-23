@@ -34660,6 +34660,133 @@
         "x-domain" : "loadout"
       }
     },
+    "/api/v1/loadouts/ships/{shipId}/calculation" : {
+      "post" : {
+        "description" : "Writes nothing. A part the fit rule refuses counts as the factory part and is named.",
+        "operationId" : "calculateLoadout",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "shipId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LoadoutCalculationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LoadoutCalculationDto"
+                }
+              }
+            },
+            "description" : "The values; none for a dormant loadout."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Compute what the slots of an own ship add up to.",
+        "tags" : [ "loadout" ],
+        "x-domain" : "loadout"
+      }
+    },
     "/api/v1/loadouts/{loadoutId}" : {
       "delete" : {
         "operationId" : "deleteLoadout",
@@ -101737,6 +101864,22 @@
           }
         }
       },
+      "Channels" : {
+        "type" : "object",
+        "properties" : {
+          "channels" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "number",
+              "format" : "double"
+            }
+          },
+          "total" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
       "ChooseHomeLocationRequest" : {
         "type" : "object",
         "properties" : {
@@ -102974,6 +103117,35 @@
           }
         },
         "required" : [ "name" ]
+      },
+      "DamageByType" : {
+        "type" : "object",
+        "properties" : {
+          "biochemical" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "distortion" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "energy" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "physical" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "stun" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "thermal" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
       },
       "DashboardCatalogueResponse" : {
         "type" : "object",
@@ -108073,6 +108245,87 @@
           }
         }
       },
+      "LoadoutArmourDto" : {
+        "type" : "object",
+        "properties" : {
+          "facts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LoadoutFactDto"
+            }
+          },
+          "health" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "part" : {
+            "$ref" : "#/components/schemas/SlotPartDto"
+          }
+        }
+      },
+      "LoadoutBeamDto" : {
+        "type" : "object",
+        "properties" : {
+          "damagePerSecond" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "fullDamageRange" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "zeroDamageRange" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "LoadoutCalculationDto" : {
+        "type" : "object",
+        "properties" : {
+          "buildVersion" : {
+            "type" : "string"
+          },
+          "dormant" : {
+            "type" : "boolean"
+          },
+          "formulaVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "shipId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "shipTypeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "standIns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SlotPartDto"
+            }
+          },
+          "values" : {
+            "$ref" : "#/components/schemas/LoadoutValuesDto"
+          }
+        }
+      },
+      "LoadoutCalculationRequest" : {
+        "type" : "object",
+        "properties" : {
+          "entries" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SlotEntryRequest"
+            },
+            "maxItems" : 500,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "entries" ]
+      },
       "LoadoutCopyRequest" : {
         "type" : "object",
         "properties" : {
@@ -108100,6 +108353,53 @@
           }
         },
         "required" : [ "name" ]
+      },
+      "LoadoutDamageDto" : {
+        "type" : "object",
+        "properties" : {
+          "alpha" : {
+            "$ref" : "#/components/schemas/LoadoutSumDtoChannels"
+          },
+          "beamDps" : {
+            "$ref" : "#/components/schemas/LoadoutSumDtoDouble"
+          },
+          "missiles" : {
+            "$ref" : "#/components/schemas/LoadoutSumDtoChannels"
+          },
+          "nominalDps" : {
+            "$ref" : "#/components/schemas/LoadoutSumDtoChannels"
+          },
+          "weapons" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LoadoutWeaponDto"
+            }
+          }
+        }
+      },
+      "LoadoutDefenceDto" : {
+        "type" : "object",
+        "properties" : {
+          "armour" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LoadoutArmourDto"
+            }
+          },
+          "hullHealth" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "shieldCapacity" : {
+            "$ref" : "#/components/schemas/LoadoutSumDtoDouble"
+          },
+          "shields" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LoadoutShieldDto"
+            }
+          }
+        }
       },
       "LoadoutDto" : {
         "type" : "object",
@@ -108191,6 +108491,27 @@
         },
         "required" : [ "assignments", "entries", "equipmentVersion" ]
       },
+      "LoadoutFactDto" : {
+        "type" : "object",
+        "properties" : {
+          "assumption" : {
+            "type" : "string",
+            "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SHIELD_DAMAGE_TYPES" ]
+          },
+          "fact" : {
+            "type" : "string",
+            "enum" : [ "SHIELD_MAX_REGEN", "SHIELD_DAMAGED_REGEN_DELAY", "SHIELD_DOWNED_REGEN_DELAY", "SHIELD_DECAY_RATIO", "SHIELD_ELECTRICAL_CHARGE_DAMAGE_RESISTANCE", "SHIELD_RESISTANCE_PHYSICAL_MIN", "SHIELD_RESISTANCE_PHYSICAL_MAX", "SHIELD_RESISTANCE_ENERGY_MIN", "SHIELD_RESISTANCE_ENERGY_MAX", "SHIELD_RESISTANCE_DISTORTION_MIN", "SHIELD_RESISTANCE_DISTORTION_MAX", "SHIELD_RESISTANCE_THERMAL_MIN", "SHIELD_RESISTANCE_THERMAL_MAX", "SHIELD_RESISTANCE_BIOCHEMICAL_MIN", "SHIELD_RESISTANCE_BIOCHEMICAL_MAX", "SHIELD_RESISTANCE_STUN_MIN", "SHIELD_RESISTANCE_STUN_MAX", "SHIELD_ABSORPTION_PHYSICAL_MIN", "SHIELD_ABSORPTION_PHYSICAL_MAX", "SHIELD_ABSORPTION_ENERGY_MIN", "SHIELD_ABSORPTION_ENERGY_MAX", "SHIELD_ABSORPTION_DISTORTION_MIN", "SHIELD_ABSORPTION_DISTORTION_MAX", "SHIELD_ABSORPTION_THERMAL_MIN", "SHIELD_ABSORPTION_THERMAL_MAX", "SHIELD_ABSORPTION_BIOCHEMICAL_MIN", "SHIELD_ABSORPTION_BIOCHEMICAL_MAX", "SHIELD_ABSORPTION_STUN_MIN", "SHIELD_ABSORPTION_STUN_MAX", "SHIELD_STUN_MIN_ALPHA_DAMAGE_RATIO", "SHIELD_STUN_MAX_ALPHA_DAMAGE_RATIO", "SHIELD_STUN_MIN_TIME", "SHIELD_STUN_MAX_TIME", "SHIELD_RESERVE_POOL_INITIAL_HEALTH_RATIO", "SHIELD_RESERVE_POOL_MAX_HEALTH_RATIO", "SHIELD_RESERVE_POOL_REGEN_RATE_RATIO", "SHIELD_RESERVE_POOL_DRAIN_RATE_RATIO", "QUANTUM_JUMP_RANGE", "QUANTUM_COOLDOWN_TIME", "QUANTUM_SPOOL_UP_TIME", "QUANTUM_STAGE_ONE_ACCEL_RATE", "QUANTUM_STAGE_TWO_ACCEL_RATE", "QUANTUM_ENGAGE_SPEED", "QUANTUM_CALIBRATION_RATE", "QUANTUM_MIN_CALIBRATION_REQUIREMENT", "QUANTUM_MAX_CALIBRATION_REQUIREMENT", "QUANTUM_CALIBRATION_PROCESS_ANGLE_LIMIT", "QUANTUM_CALIBRATION_WARNING_ANGLE_LIMIT", "QUANTUM_CALIBRATION_DELAY", "QUANTUM_SPLINE_DRIVE_SPEED", "QUANTUM_SPLINE_COOLDOWN_TIME", "QUANTUM_SPLINE_SPOOL_UP_TIME", "QUANTUM_SPLINE_STAGE_ONE_ACCEL_RATE", "QUANTUM_SPLINE_STAGE_TWO_ACCEL_RATE", "QUANTUM_SPLINE_ENGAGE_SPEED", "QUANTUM_SPLINE_CALIBRATION_RATE", "QUANTUM_SPLINE_MIN_CALIBRATION_REQUIREMENT", "QUANTUM_SPLINE_MAX_CALIBRATION_REQUIREMENT", "QUANTUM_SPLINE_CALIBRATION_PROCESS_ANGLE_LIMIT", "QUANTUM_SPLINE_CALIBRATION_WARNING_ANGLE_LIMIT", "QUANTUM_SPLINE_CALIBRATION_DELAY", "QUANTUM_PRE_RAMP_UP_THERMAL_ENERGY_DRAW", "QUANTUM_RAMP_UP_THERMAL_ENERGY_DRAW", "QUANTUM_IN_FLIGHT_THERMAL_ENERGY_DRAW", "QUANTUM_RAMP_DOWN_THERMAL_ENERGY_DRAW", "QUANTUM_POST_RAMP_DOWN_THERMAL_ENERGY_DRAW", "QUANTUM_BOOST_MAX_SPEED", "QUANTUM_BOOST_TIME_TO_MAX_SPEED", "QUANTUM_BOOST_USE_TIME", "QUANTUM_BOOST_RECHARGE_TIME", "QUANTUM_BOOST_STOP_TIME", "QUANTUM_BOOST_IFCS_HANDOVER_DOWN_TIME", "QUANTUM_BOOST_IFCS_HANDOVER_RESPOOL_TIME", "QUANTUM_BOOST_MIN_JUMP_DISTANCE", "ARMOR_MITIGATION_ENERGY", "ARMOR_MITIGATION_DISTORTION", "ARMOR_MITIGATION_THERMAL", "ARMOR_MITIGATION_BIOCHEMICAL", "ARMOR_MITIGATION_STUN", "ARMOR_PHYSICAL_THRESHOLD", "ARMOR_PHYSICAL_DAMAGE_CAP", "ARMOR_PHYSICAL_DAMAGE_CAP_LIMIT", "ARMOR_ENERGY_THRESHOLD", "ARMOR_ENERGY_DAMAGE_CAP", "ARMOR_ENERGY_DAMAGE_CAP_LIMIT", "ARMOR_DISTORTION_THRESHOLD", "ARMOR_DISTORTION_DAMAGE_CAP", "ARMOR_DISTORTION_DAMAGE_CAP_LIMIT", "ARMOR_THERMAL_THRESHOLD", "ARMOR_THERMAL_DAMAGE_CAP", "ARMOR_THERMAL_DAMAGE_CAP_LIMIT", "ARMOR_BIOCHEMICAL_THRESHOLD", "ARMOR_BIOCHEMICAL_DAMAGE_CAP", "ARMOR_BIOCHEMICAL_DAMAGE_CAP_LIMIT", "ARMOR_STUN_THRESHOLD", "ARMOR_STUN_DAMAGE_CAP", "ARMOR_STUN_DAMAGE_CAP_LIMIT", "POWER_CONSUMPTION_SEGMENTS", "POWER_CONSUMPTION_SRU", "POWER_MIN_CONSUMPTION_FRACTION", "POWER_CONSUMPTION_TRAVELLING_SEGMENTS", "POWER_CONSUMPTION_TRAVELLING_SRU", "COOLANT_CONSUMPTION", "FUEL_CONSUMPTION", "FUEL_CONSUMPTION_CENTI_SRU", "QUANTUM_FUEL_CONSUMPTION", "QUANTUM_FUEL_CONSUMPTION_MICRO_SRU", "POWER_RANGE_LOW_START", "POWER_RANGE_LOW_MODIFIER", "POWER_RANGE_MEDIUM_START", "POWER_RANGE_MEDIUM_MODIFIER", "POWER_RANGE_HIGH_START", "POWER_RANGE_HIGH_MODIFIER", "ARMOR_SIGNAL_INFRARED", "ARMOR_SIGNAL_ELECTROMAGNETIC", "ARMOR_SIGNAL_CROSS_SECTION", "VEHICLE_ARMOR_DAMAGE_MULTIPLIER_PHYSICAL", "VEHICLE_ARMOR_DAMAGE_MULTIPLIER_ENERGY", "VEHICLE_ARMOR_DAMAGE_MULTIPLIER_DISTORTION", "VEHICLE_ARMOR_DAMAGE_MULTIPLIER_THERMAL", "VEHICLE_ARMOR_DAMAGE_MULTIPLIER_BIOCHEMICAL", "VEHICLE_ARMOR_DAMAGE_MULTIPLIER_STUN", "VEHICLE_ARMOR_DAMAGE_TOTAL", "VEHICLE_ARMOR_PENETRATION_BASE_REDUCTION", "VEHICLE_ARMOR_PENETRATION_ABSORPTION_PHYSICAL", "VEHICLE_ARMOR_PENETRATION_ABSORPTION_ENERGY", "VEHICLE_ARMOR_PENETRATION_ABSORPTION_DISTORTION", "VEHICLE_ARMOR_PENETRATION_ABSORPTION_THERMAL", "VEHICLE_ARMOR_PENETRATION_ABSORPTION_BIOCHEMICAL", "VEHICLE_ARMOR_PENETRATION_ABSORPTION_STUN", "VEHICLE_ARMOR_DEFLECTION_PHYSICAL", "VEHICLE_ARMOR_DEFLECTION_ENERGY", "VEHICLE_ARMOR_DEFLECTION_DISTORTION", "VEHICLE_ARMOR_DEFLECTION_THERMAL", "VEHICLE_ARMOR_DEFLECTION_BIOCHEMICAL", "VEHICLE_ARMOR_DEFLECTION_STUN" ]
+          },
+          "unit" : {
+            "type" : "string",
+            "enum" : [ "NONE", "FRACTION", "PERCENT", "RATIO", "SECOND", "METER", "METER_PER_SECOND", "METER_PER_SECOND_SQUARED", "DEGREE", "HEALTH_PER_SECOND", "MULTIPLIER", "POWER_SEGMENT", "SRU_PER_SECOND", "CENTI_SRU_PER_SECOND", "MICRO_SRU_PER_SECOND" ]
+          },
+          "value" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
       "LoadoutFitDto" : {
         "type" : "object",
         "properties" : {
@@ -108227,6 +108548,53 @@
           "verdict" : {
             "type" : "string",
             "enum" : [ "FITS", "UNVERIFIED", "DOES_NOT_FIT" ]
+          }
+        }
+      },
+      "LoadoutFlightDto" : {
+        "type" : "object",
+        "properties" : {
+          "boostSpeedBackward" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "boostSpeedForward" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "navSpeed" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "part" : {
+            "$ref" : "#/components/schemas/SlotPartDto"
+          },
+          "pitch" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "roll" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "scmSpeed" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "yaw" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "LoadoutFlowsDto" : {
+        "type" : "object",
+        "properties" : {
+          "drawn" : {
+            "$ref" : "#/components/schemas/LoadoutSumDtoMapResourceFlowUnitDouble"
+          },
+          "generated" : {
+            "$ref" : "#/components/schemas/LoadoutSumDtoMapResourceFlowUnitDouble"
           }
         }
       },
@@ -108429,6 +108797,152 @@
           }
         }
       },
+      "LoadoutQuantumDriveDto" : {
+        "type" : "object",
+        "properties" : {
+          "cooldownTime" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "part" : {
+            "$ref" : "#/components/schemas/SlotPartDto"
+          },
+          "speed" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "spoolUpTime" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "LoadoutResourcesDto" : {
+        "type" : "object",
+        "properties" : {
+          "cargo" : {
+            "$ref" : "#/components/schemas/LoadoutSumDtoDouble"
+          },
+          "cooling" : {
+            "$ref" : "#/components/schemas/LoadoutFlowsDto"
+          },
+          "power" : {
+            "$ref" : "#/components/schemas/LoadoutFlowsDto"
+          },
+          "powerPools" : {
+            "$ref" : "#/components/schemas/ShipPowerPools"
+          }
+        }
+      },
+      "LoadoutShieldDto" : {
+        "type" : "object",
+        "properties" : {
+          "capacity" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "facts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LoadoutFactDto"
+            }
+          },
+          "part" : {
+            "$ref" : "#/components/schemas/SlotPartDto"
+          }
+        }
+      },
+      "LoadoutSignatureDto" : {
+        "type" : "object",
+        "properties" : {
+          "part" : {
+            "$ref" : "#/components/schemas/SlotPartDto"
+          },
+          "signature" : {
+            "$ref" : "#/components/schemas/SignatureValues"
+          }
+        }
+      },
+      "LoadoutSumDtoChannels" : {
+        "type" : "object",
+        "properties" : {
+          "assumptions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SHIELD_DAMAGE_TYPES" ]
+            }
+          },
+          "missing" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SlotPartDto"
+            }
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "COMPLETE", "PARTIAL", "UNAVAILABLE" ]
+          },
+          "value" : {
+            "$ref" : "#/components/schemas/Channels"
+          }
+        }
+      },
+      "LoadoutSumDtoDouble" : {
+        "type" : "object",
+        "properties" : {
+          "assumptions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SHIELD_DAMAGE_TYPES" ]
+            }
+          },
+          "missing" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SlotPartDto"
+            }
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "COMPLETE", "PARTIAL", "UNAVAILABLE" ]
+          },
+          "value" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "LoadoutSumDtoMapResourceFlowUnitDouble" : {
+        "type" : "object",
+        "properties" : {
+          "assumptions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SHIELD_DAMAGE_TYPES" ]
+            }
+          },
+          "missing" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SlotPartDto"
+            }
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "COMPLETE", "PARTIAL", "UNAVAILABLE" ]
+          },
+          "value" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "number",
+              "format" : "double"
+            }
+          }
+        }
+      },
       "LoadoutSwapDto" : {
         "type" : "object",
         "properties" : {
@@ -108462,6 +108976,46 @@
           }
         },
         "required" : [ "entries", "swap" ]
+      },
+      "LoadoutTravelDto" : {
+        "type" : "object",
+        "properties" : {
+          "flight" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LoadoutFlightDto"
+            }
+          },
+          "quantumDrives" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LoadoutQuantumDriveDto"
+            }
+          },
+          "signatures" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LoadoutSignatureDto"
+            }
+          }
+        }
+      },
+      "LoadoutValuesDto" : {
+        "type" : "object",
+        "properties" : {
+          "damage" : {
+            "$ref" : "#/components/schemas/LoadoutDamageDto"
+          },
+          "defence" : {
+            "$ref" : "#/components/schemas/LoadoutDefenceDto"
+          },
+          "resources" : {
+            "$ref" : "#/components/schemas/LoadoutResourcesDto"
+          },
+          "travel" : {
+            "$ref" : "#/components/schemas/LoadoutTravelDto"
+          }
+        }
       },
       "LoadoutViewDto" : {
         "type" : "object",
@@ -108502,6 +109056,64 @@
             "items" : {
               "$ref" : "#/components/schemas/SlotPartDto"
             }
+          }
+        }
+      },
+      "LoadoutWeaponDto" : {
+        "type" : "object",
+        "properties" : {
+          "alpha" : {
+            "$ref" : "#/components/schemas/Channels"
+          },
+          "beam" : {
+            "$ref" : "#/components/schemas/LoadoutBeamDto"
+          },
+          "burst" : {
+            "$ref" : "#/components/schemas/WeaponBurst"
+          },
+          "charge" : {
+            "$ref" : "#/components/schemas/WeaponCharge"
+          },
+          "damagePerBurst" : {
+            "$ref" : "#/components/schemas/Channels"
+          },
+          "falloff" : {
+            "$ref" : "#/components/schemas/WeaponFalloff"
+          },
+          "fireMode" : {
+            "type" : "string",
+            "enum" : [ "SINGLE", "RAPID", "BURST", "CHARGED", "BEAM", "SEQUENCE", "PARALLEL", "CONDITIONAL", "SALVAGE_REPAIR", "HEALING", "GATHERING", "TRACTOR", "OTHER" ]
+          },
+          "fireModes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "fireRate" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "fireRateAssumptions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SHIELD_DAMAGE_TYPES" ]
+            }
+          },
+          "flightDistance" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "heat" : {
+            "$ref" : "#/components/schemas/WeaponHeat"
+          },
+          "nominalDps" : {
+            "$ref" : "#/components/schemas/Channels"
+          },
+          "part" : {
+            "$ref" : "#/components/schemas/SlotPartDto"
+          },
+          "penetration" : {
+            "$ref" : "#/components/schemas/WeaponPenetration"
           }
         }
       },
@@ -117197,6 +117809,30 @@
           }
         }
       },
+      "PowerPool" : {
+        "type" : "object",
+        "properties" : {
+          "itemType" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "FIXED", "DYNAMIC" ]
+          },
+          "maxItemCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "poolSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "slot" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "Preset" : {
         "type" : "object",
         "properties" : {
@@ -120038,6 +120674,20 @@
           }
         }
       },
+      "ShipPowerPools" : {
+        "type" : "object",
+        "properties" : {
+          "maxDefaultDistribution" : {
+            "type" : "boolean"
+          },
+          "pools" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PowerPool"
+            }
+          }
+        }
+      },
       "ShipReadinessDto" : {
         "type" : "object",
         "properties" : {
@@ -120271,6 +120921,27 @@
           },
           "starSystem" : {
             "type" : "string"
+          }
+        }
+      },
+      "SignatureValues" : {
+        "type" : "object",
+        "properties" : {
+          "onlineEm" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "onlineIr" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "travellingEm" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "travellingIr" : {
+            "type" : "number",
+            "format" : "double"
           }
         }
       },
@@ -122668,6 +123339,97 @@
           }
         },
         "required" : [ "version" ]
+      },
+      "WeaponBurst" : {
+        "type" : "object",
+        "properties" : {
+          "cooldown" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "shotCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "WeaponCharge" : {
+        "type" : "object",
+        "properties" : {
+          "chargeTime" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "cooldown" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "damageMultiplier" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "fullChargeOnly" : {
+            "type" : "boolean"
+          },
+          "interpolated" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "WeaponFalloff" : {
+        "type" : "object",
+        "properties" : {
+          "minDamage" : {
+            "$ref" : "#/components/schemas/DamageByType"
+          },
+          "minDistance" : {
+            "$ref" : "#/components/schemas/DamageByType"
+          },
+          "perMeter" : {
+            "$ref" : "#/components/schemas/DamageByType"
+          }
+        }
+      },
+      "WeaponHeat" : {
+        "type" : "object",
+        "properties" : {
+          "fireDuringSpinUp" : {
+            "type" : "boolean"
+          },
+          "heatPerShot" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "spinDownTime" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "spinUpTime" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "WeaponPenetration" : {
+        "type" : "object",
+        "properties" : {
+          "baseDistance" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "farRadius" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "maxThickness" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "nearRadius" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
       },
       "WipeException" : {
         "type" : "object",

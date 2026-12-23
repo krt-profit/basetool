@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.blueprint.internal;
 
 import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftedItemValues;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftedPartQualities;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.QualityEffect;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.RecipeQualityRequest;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.RecipeQualityResponse;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
@@ -29,10 +31,17 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintWeaponModeDt
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -53,6 +62,50 @@ public class CraftedItemValueService implements CraftedItemValues {
   public @NotNull Optional<RecipeQualityResponse> atQualities(
       @NotNull UUID blueprintId, @NotNull RecipeQualityRequest request) {
     return blueprintRepository.findById(blueprintId).map(recipe -> valuesOf(recipe, request));
+  }
+
+  @Override
+  public @NotNull Map<CraftedPartQualities, QualityEffect> effectsOf(
+      @NotNull Collection<CraftedPartQualities> parts) {
+    if (parts.isEmpty()) {
+      return Map.of();
+    }
+    Map<UUID, List<Blueprint>> recipes = new HashMap<>();
+    Set<UUID> items = parts.stream().map(CraftedPartQualities::itemId).collect(Collectors.toSet());
+    for (Blueprint recipe : blueprintRepository.findListedByOutputItemIdIn(items)) {
+      GameItem item = recipe.getOutputItem();
+      if (item != null && recipe.getP4kUuid() != null) {
+        recipes.computeIfAbsent(item.getId(), _ -> new ArrayList<>()).add(recipe);
+      }
+    }
+    Map<CraftedPartQualities, QualityEffect> effects = new HashMap<>();
+    for (CraftedPartQualities part : parts) {
+      Blueprint recipe = recipeOf(part, recipes.getOrDefault(part.itemId(), List.of()));
+      if (recipe != null) {
+        effects.put(part, RecipeQualityEffect.of(recipe, part.qualities()));
+      }
+    }
+    return Collections.unmodifiableMap(effects);
+  }
+
+  /**
+   * Picks the recipe a part was crafted by.
+   *
+   * @param part the part
+   * @param options the recipes that craft its item
+   * @return the named one, the only one when none is named, or {@code null}
+   */
+  @Nullable
+  private static Blueprint recipeOf(
+      @NotNull CraftedPartQualities part, @NotNull List<Blueprint> options) {
+    UUID named = part.blueprintGuid();
+    if (named == null) {
+      return options.size() == 1 ? options.getFirst() : null;
+    }
+    return options.stream()
+        .filter(option -> named.equals(option.getP4kUuid()))
+        .findFirst()
+        .orElse(null);
   }
 
   /**

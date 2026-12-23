@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintRepo
 import de.greluc.krt.profit.basetool.backend.blueprint.api.ProductKeys;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityRecipes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRecipePosition;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import java.util.ArrayList;
@@ -121,12 +122,19 @@ class CraftingRecipeService implements CraftingRecipeReader {
    * @return the recipe with the positions that take a quality
    */
   private static @NotNull CraftingRecipe recipe(@NotNull Blueprint recipe) {
-    return new CraftingRecipe(
-        recipe.getId(),
-        recipe.getP4kUuid(),
-        QualityRecipes.hasChoice(recipe)
-            ? Set.of()
-            : QualityRecipes.of(recipe, Set.of()).activePositions());
+    return new CraftingRecipe(recipe.getId(), recipe.getP4kUuid(), qualityPositions(recipe));
+  }
+
+  /**
+   * Lists the positions of a recipe a quality can be stated for.
+   *
+   * @param recipe the recipe
+   * @return the positions, none for a recipe with a real choice between ingredients
+   */
+  static @NotNull Set<BlueprintRecipePosition> qualityPositions(@NotNull Blueprint recipe) {
+    return QualityRecipes.hasChoice(recipe)
+        ? Set.of()
+        : QualityRecipes.of(recipe, Set.of()).activePositions();
   }
 
   /**

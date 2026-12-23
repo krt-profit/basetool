@@ -914,7 +914,8 @@ it and VerseKit show the same numbers.
 - **Arithmetic.** Plain binary64, without fused multiply-add or display rounding.
 - **Other modules** ask `blueprint.api.CraftedItemValues` for the values of the item a blueprint
   crafts, at a branch and qualities per recipe position. The answer is that of the recipe view
-  (REQ-INV-075), with the assumptions of every value.
+  (REQ-INV-075), with the assumptions of every value. They can also ask for the effects themselves
+  and apply them to values of their own, as the loadout calculator does (REQ-LCALC-003).
 
 **Acceptance**
 

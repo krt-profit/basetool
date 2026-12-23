@@ -285,9 +285,9 @@ nothing else, and it counts nowhere.
 **Acceptance**
 
 - [x] A loadout for a concept ship and for a type without a tree is refused.
-- [ ] A dormant loadout refuses every write but its deletion, and no calculation uses it.
+- [x] A dormant loadout refuses every write but its deletion, and no calculation uses it.
 
-**Tests:** `LoadoutServiceTest`, `ShipLoadoutEffectsTest`
+**Tests:** `LoadoutServiceTest`, `ShipLoadoutEffectsTest`, `LoadoutCalculationServiceTest`
 
 #### REQ-LOADOUT-015 — Independent parts lock independently
 
@@ -345,10 +345,10 @@ entry drops them. If the position returns first, they count again.
 
 **Acceptance**
 
-- [ ] A quality on a removed position is flagged and has no effect on a value.
+- [x] A quality on a removed position is flagged and has no effect on a value.
 - [x] Saving another slot keeps it; saving its own entry drops it.
 
-**Tests:** `LoadoutAcquisitionTest`
+**Tests:** `LoadoutAcquisitionTest`, `LoadoutCalculationServiceTest`
 
 #### REQ-LOADOUT-018 — An entry can be moved to another slot
 

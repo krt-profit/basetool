@@ -28,6 +28,12 @@ public final class LoadoutMetricNames {
   /** Gauge {@code basetool_loadouts{state}} — the stored loadouts in one state. */
   public static final String LOADOUTS = "basetool.loadouts";
 
+  /**
+   * Histogram {@code basetool_loadout_calculation_seconds{outcome}} — how long a calculation takes,
+   * by {@link LoadoutCalculationOutcome}.
+   */
+  public static final String CALCULATION = "basetool.loadout.calculation";
+
   /** Tag key of {@link #LOADOUTS}: a bounded enumeration of states. */
   public static final String TAG_STATE = "state";
 

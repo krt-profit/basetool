@@ -166,7 +166,7 @@ public enum LoadoutSlotKind {
    * @return the type alone
    */
   @NotNull
-  private static String withoutSubType(@NotNull String type) {
+  public static String withoutSubType(@NotNull String type) {
     int separator = type.indexOf(SUB_TYPE_SEPARATOR);
     return separator < 0 ? type : type.substring(0, separator);
   }

@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.Objects;
@@ -57,6 +58,35 @@ public final class NominalProjectile {
      */
     public Channels {
       channels = Collections.unmodifiableNavigableMap(new TreeMap<>(channels));
+    }
+
+    /**
+     * Sums some channels in channel-name order.
+     *
+     * @param channels the value per channel name
+     * @return the channels with their total
+     */
+    @NotNull
+    public static Channels of(@NotNull Map<String, Double> channels) {
+      NavigableMap<String, Double> ordered = new TreeMap<>(channels);
+      double total = 0.0d;
+      for (double value : ordered.values()) {
+        total += value;
+      }
+      return new Channels(ordered, total);
+    }
+
+    /**
+     * Adds other channels channel by channel.
+     *
+     * @param other the other channels
+     * @return the sums; a channel only one of the two states keeps its value
+     */
+    @NotNull
+    public Channels plus(@NotNull Channels other) {
+      NavigableMap<String, Double> sums = new TreeMap<>(channels);
+      other.channels.forEach((channel, value) -> sums.merge(channel, value, Double::sum));
+      return of(sums);
     }
   }
 
@@ -103,6 +133,31 @@ public final class NominalProjectile {
       @Nullable Double lifetime) {
     Metric<Channels> alpha = alpha(damagePerProjectile, projectiles, launcherMultiplier);
     return new Values(alpha, nominalDps(alpha, rpm), flightDistance(speed, lifetime));
+  }
+
+  /**
+   * Derives the damage of one burst as p4kx formula version 2 does: alpha times the discharges of a
+   * burst per channel. The cooldown between two bursts takes no part.
+   *
+   * @param alpha the damage of one discharge with its outcome
+   * @param shotCount the discharges of one burst, positive
+   * @return the damage per burst with its outcome
+   */
+  @NotNull
+  public static Metric<Channels> perBurst(
+      @NotNull Metric<Channels> alpha, @Nullable Integer shotCount) {
+    Channels channels = alpha.value();
+    if (channels == null) {
+      return new Metric<>(alpha.state(), null);
+    }
+    if (shotCount == null) {
+      return new Metric<>(MetricState.MISSING_INPUT, null);
+    }
+    if (shotCount <= 0) {
+      return new Metric<>(MetricState.INVALID_INPUT, null);
+    }
+    int shots = shotCount;
+    return perChannel(channels.channels(), a -> a * shots);
   }
 
   /**
@@ -200,15 +255,11 @@ public final class NominalProjectile {
   @NotNull
   private static Metric<Channels> perChannel(
       @NotNull Map<String, Double> inputs, @NotNull DoubleUnaryOperator operation) {
-    NavigableMap<String, Double> out = new TreeMap<>();
-    double total = 0.0d;
-    for (Map.Entry<String, Double> entry : new TreeMap<>(inputs).entrySet()) {
-      double value = operation.applyAsDouble(entry.getValue());
-      out.put(entry.getKey(), value);
-      total += value;
-    }
-    return out.values().stream().allMatch(Double::isFinite) && Double.isFinite(total)
-        ? new Metric<>(MetricState.COMPLETE, new Channels(out, total))
+    Map<String, Double> out = new HashMap<>();
+    inputs.forEach((channel, input) -> out.put(channel, operation.applyAsDouble(input)));
+    Channels channels = Channels.of(out);
+    return out.values().stream().allMatch(Double::isFinite) && Double.isFinite(channels.total())
+        ? new Metric<>(MetricState.COMPLETE, channels)
         : new Metric<>(MetricState.INVALID_TARGET_VALUE, null);
   }
 
