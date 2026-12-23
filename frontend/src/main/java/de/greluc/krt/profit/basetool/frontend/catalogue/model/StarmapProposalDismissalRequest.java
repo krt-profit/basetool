@@ -20,7 +20,6 @@
 package de.greluc.krt.profit.basetool.frontend.catalogue.model;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
-import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
 
 /**
@@ -29,4 +28,4 @@ import java.util.UUID;
  * @param starmapObjectGuid the P4K GUID of the proposal's object the admin saw
  */
 @DtoMirror
-public record StarmapProposalDismissalRequest(@NotNull UUID starmapObjectGuid) {}
+public record StarmapProposalDismissalRequest(UUID starmapObjectGuid) {}

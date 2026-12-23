@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.CacheDomain;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CatalogueCacheEviction;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.Roles;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.OutdatedPageException;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.StringNormalization;
 import jakarta.validation.Valid;
 import java.util.UUID;
@@ -59,6 +60,9 @@ import org.springframework.web.bind.annotation.RestController;
  * lists and swaps every changed row in place through {@code krtFetch}. A backend refusal of a
  * write, a stale version or link included, is relayed as {@code application/problem+json} with its
  * status.
+ *
+ * <p>A write that names a starmap object carries the GUID the admin saw; without it the page is
+ * asked to reload ({@link OutdatedPageException}).
  *
  * <p>Every successful write that can change a location evicts {@link CacheDomain#LOCATION}, whose
  * rows carry the P4K names and storage places; a dismissed proposal changes none.
@@ -141,6 +145,7 @@ public class AdminStarmapController {
   public ResponseEntity<Object> createStoragePlace(
       @PathVariable("id") @NotNull UUID id,
       @RequestBody @Valid @NotNull StarmapStoragePlaceRequest request) {
+    requireSeenGuid(request.starmapObjectGuid());
     StoragePlaceCreateRequest place =
         new StoragePlaceCreateRequest(
             request.name().trim(),
@@ -195,6 +200,9 @@ public class AdminStarmapController {
       @PathVariable("kind") @NotNull String kind,
       @PathVariable("id") @NotNull UUID id,
       @RequestBody @Valid @NotNull StarmapLinkRequest request) {
+    if (request.starmapObjectId() != null) {
+      requireSeenGuid(request.starmapObjectGuid());
+    }
     return relay(
         log,
         "starmap link change",
@@ -231,6 +239,7 @@ public class AdminStarmapController {
   public ResponseEntity<Object> dismissStorageProposal(
       @PathVariable("id") @NotNull UUID id,
       @RequestBody @Valid @NotNull StarmapProposalDismissalRequest request) {
+    requireSeenGuid(request.starmapObjectGuid());
     return relay(
         log,
         "starmap storage proposal dismissal",
@@ -251,5 +260,17 @@ public class AdminStarmapController {
   public PageResponse<StarmapUexPlaceDto> waitingPlaces(
       @RequestParam(defaultValue = "0") int page) {
     return withBackendStatus(() -> starmapClient.waitingPlaces(page, PAGE_SIZE));
+  }
+
+  /**
+   * Refuses a write that names a starmap object without the GUID the admin saw.
+   *
+   * @param guid the GUID the request carries
+   * @throws OutdatedPageException when it carries none
+   */
+  private static void requireSeenGuid(@Nullable UUID guid) {
+    if (guid == null) {
+      throw new OutdatedPageException("starmapObjectGuid");
+    }
   }
 }

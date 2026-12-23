@@ -21,8 +21,10 @@ package de.greluc.krt.profit.basetool.frontend.catalogue.web;
 
 import static de.greluc.krt.profit.basetool.frontend.support.ResponseTypeMatchers.anyTypeRef;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -47,6 +49,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceExcep
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -123,13 +126,14 @@ class AdminStarmapControllerMvcTest {
         !"HIDDEN".equals(override),
         false,
         storagePlaceId,
+        storagePlaceId == null ? null : "Lager Daymar",
         null,
         null);
   }
 
   @Test
   @WithMockUser(roles = "ADMIN")
-  void thePage_carriesEveryListBothDialogsAndTheScript() throws Exception {
+  void thePage_carriesEveryListEveryDialogAndTheScript() throws Exception {
     String html =
         mockMvc
             .perform(get("/admin/starmap").locale(Locale.GERMAN))
@@ -154,6 +158,13 @@ class AdminStarmapControllerMvcTest {
             "id=\"starmap-links-unlinked\"",
             "id=\"starmap-storage-modal\"",
             "id=\"starmap-link-modal\"",
+            "id=\"starmap-relink-modal\"",
+            "id=\"starmap-relink-text\"",
+            "data-relink-choice=\"MOVE\"",
+            "data-relink-choice=\"LEAVE\"",
+            "'joinText'",
+            "'leaveText'",
+            "'toastLeft'",
             "/js/catalogue/starmap.js",
             "window.krtStarmapI18n",
             "UEX-Verknüpfungen",
@@ -288,14 +299,28 @@ class AdminStarmapControllerMvcTest {
 
   @Test
   @WithMockUser(roles = "ADMIN")
-  void aStoragePlaceWithoutTheGuidTheAdminSaw_isRefusedBeforeTheBackend() throws Exception {
-    mockMvc
-        .perform(
-            post("/admin/starmap/objects/" + OBJECT + "/storage-place")
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"Lager\",\"hidden\":false,\"homeLocation\":false}"))
-        .andExpect(status().isBadRequest());
+  void aWriteWithoutTheGuidTheAdminSaw_asksToReloadThePageBeforeTheBackend() throws Exception {
+    Map<String, String> writes =
+        Map.of(
+            "/objects/" + OBJECT + "/storage-place",
+            "{\"name\":\"Lager\",\"hidden\":false,\"homeLocation\":false}",
+            "/places/CITY/" + ROW + "/link",
+            "{\"action\":\"SET\",\"starmapObjectId\":\"" + OBJECT + "\",\"expectedManual\":false}",
+            "/storage-proposals/" + OBJECT + "/dismissal",
+            "{}");
+    for (Map.Entry<String, String> write : writes.entrySet()) {
+      mockMvc
+          .perform(
+              post("/admin/starmap" + write.getKey())
+                  .with(csrf())
+                  .locale(Locale.GERMAN)
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(write.getValue()))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("OUTDATED_PAGE"))
+          .andExpect(jsonPath("$.detail").value(containsString("Lade sie neu")));
+    }
+    verifyNoInteractions(backendApiClient);
   }
 
   @Test
@@ -347,7 +372,8 @@ class AdminStarmapControllerMvcTest {
     String link = BASE + "/places/{kind}/{id}/link";
     when(backendApiClient.put(
             link,
-            new StarmapLinkRequest("SET", OBJECT, GUID, null, false, PLACE, PLACE_GUID),
+            new StarmapLinkRequest(
+                "SET", OBJECT, GUID, null, false, PLACE, PLACE_GUID, "LEAVE", true),
             StarmapPlaceLinkDto.class,
             "CITY",
             ROW))
@@ -366,7 +392,7 @@ class AdminStarmapControllerMvcTest {
                 new StarmapObjectRefDto(OBJECT, GUID, "Stanton1_Lorville", "Lorville", null)));
     when(backendApiClient.put(
             link,
-            new StarmapLinkRequest("RELEASE", null, null, OBJECT, true, null, null),
+            new StarmapLinkRequest("RELEASE", null, null, OBJECT, true, null, null, null, null),
             StarmapPlaceLinkDto.class,
             "CITY",
             ROW))
@@ -387,7 +413,7 @@ class AdminStarmapControllerMvcTest {
                         + PLACE
                         + "\",\"expectedStoragePlaceGuid\":\""
                         + PLACE_GUID
-                        + "\"}"))
+                        + "\",\"storagePlaceChange\":\"LEAVE\",\"joinsStoragePlace\":true}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.storagePlaceObject.name").value("Lorville"))
         .andExpect(jsonPath("$.manual").value(true))

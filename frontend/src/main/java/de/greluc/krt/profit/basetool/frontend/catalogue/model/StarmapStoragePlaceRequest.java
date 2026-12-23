@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.frontend.catalogue.model;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
 
 /**
@@ -40,4 +39,4 @@ public record StarmapStoragePlaceRequest(
     String description,
     boolean hidden,
     boolean homeLocation,
-    @NotNull UUID starmapObjectGuid) {}
+    UUID starmapObjectGuid) {}
