@@ -27,7 +27,8 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * The terminals for one more stop, the best first under each key (REQ-TRADE-053, REQ-TRADE-054).
  *
- * @param now the figures of the route without the stop
+ * @param now the figures of the base, or of the given stops when there is no base; {@code null} for
+ *     a single stop, which is no route yet
  * @param upToHere the ranking by the route with the stop
  * @param withOnwardFlight the ranking that adds the best hop after it, or {@code null} where the
  *     next leg is part of the route already or no further stop fits
