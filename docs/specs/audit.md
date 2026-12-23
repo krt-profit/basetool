@@ -927,6 +927,8 @@ exhaustive domain switches carry the case. The area is exempt from `AuditDomainS
 #### The trade-route area (REQ-TRADE-170)
 
 > **Status: specified, not implemented** ([`trade-routes.md`](trade-routes.md), REQ-TRADE-170…175).
+> The types of the **Missionen** entry exist, with their filter entries and labels; no write records
+> them yet.
 > The counts of areas and tabs in this spec and in §8.8 of arc42 rise by one with the slice that adds
 > the domain.
 

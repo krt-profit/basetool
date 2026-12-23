@@ -100,6 +100,36 @@ public enum MissionAuditEventType implements AuditEventType {
   MISSION_OBJECTIVE_REMOVED,
   /** A mission's goals were reordered (one event per reorder action). */
   MISSION_OBJECTIVE_REORDERED,
+  /** A trade route was pulled into a mission (REQ-TRADE-172). */
+  MISSION_ROUTE_ADDED,
+  /** A mission route's name or note was edited. */
+  MISSION_ROUTE_LABEL_CHANGED,
+  /** A mission route's stored plan changed (details name the cause). */
+  MISSION_ROUTE_PLAN_UPDATED,
+  /** A mission route's fleet or one of its fleet entries changed. */
+  MISSION_ROUTE_FLEET_CHANGED,
+  /** A mission's routes were reordered (one event per reorder action). */
+  MISSION_ROUTES_REORDERED,
+  /** A route was removed from a mission. */
+  MISSION_ROUTE_REMOVED,
+  /** A mission flight started (REQ-TRADE-173). */
+  MISSION_FLIGHT_STARTED,
+  /** A mission flight's position moved. */
+  MISSION_FLIGHT_POSITION_STEPPED,
+  /** A loading job of a mission flight was ticked, changed or unticked. */
+  MISSION_FLIGHT_LOADING_JOB_CHANGED,
+  /** A sold-out or no-demand mark was set in a mission flight. */
+  MISSION_FLIGHT_MARK_SET,
+  /** A sold-out or no-demand mark was cleared in a mission flight. */
+  MISSION_FLIGHT_MARK_CLEARED,
+  /** An edit was applied to a mission flight's remaining route. */
+  MISSION_FLIGHT_EDIT_APPLIED,
+  /** An edit of a mission flight was undone. */
+  MISSION_FLIGHT_EDIT_UNDONE,
+  /** An undone edit of a mission flight was applied again. */
+  MISSION_FLIGHT_EDIT_REDONE,
+  /** A mission flight ended (details name the outcome). */
+  MISSION_FLIGHT_ENDED,
   /** The mission audit log was exported as a PDF or JSON for a period. */
   MISSION_AUDIT_EXPORTED,
   /** Mission audit rows older than an admin-chosen cutoff were purged (retention). */
