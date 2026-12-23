@@ -133,6 +133,22 @@ export class TopView {
     }
 
     /**
+     * Measures the unit of what is on screen. The overview fills the map area, so its axes have a unit
+     * each; a level keeps its proportions.
+     *
+     * @param {string | null} focus the level, or null for the overview
+     * @param {MapSize} size the map area
+     * @returns {{ x: number, y: number }} how many pixels 1 has along each axis at the current zoom
+     */
+    units(focus, size) {
+        if (focus === null) {
+            return { x: (size.width / 2) * this.scale, y: (size.height / 2) * this.scale };
+        }
+        const unit = this.unit(size) * this.scale;
+        return { x: unit, y: unit };
+    }
+
+    /**
      * Places a level.
      *
      * @param {StarmapModel} model the loaded objects
@@ -142,19 +158,14 @@ export class TopView {
      */
     frame(model, focus, size) {
         const { x: cx, y: cy } = this.centre;
-        const middle = { x: size.width / 2, y: size.height / 2 };
-        if (focus === null) {
-            const reach = { x: middle.x * this.scale, y: middle.y * this.scale };
-            return overviewFrame(
-                model,
-                ([x, y]) => [middle.x + (x - cx) * reach.x, middle.y + (y - cy) * reach.y],
-                size,
-                this.scale,
-            );
-        }
-        const unit = this.unit(size) * this.scale;
+        const units = this.units(focus, size);
         const place = (/** @type {ScreenPoint} */ [x, y]) =>
-            /** @type {ScreenPoint} */ ([middle.x + (x - cx) * unit, middle.y + (y - cy) * unit]);
+            /** @type {ScreenPoint} */ ([
+                size.width / 2 + (x - cx) * units.x,
+                size.height / 2 + (y - cy) * units.y,
+            ]);
+        if (focus === null) return overviewFrame(model, place, size, this.scale);
+        const unit = units.x;
         const laid = layOutLevel(model, focus);
         const [ox, oy] = place([0, 0]);
         const zoom = Math.min(MAX_GROWTH, Math.sqrt(this.scale));
@@ -184,12 +195,13 @@ export class TopView {
      * @param {number} dx to the right in pixels
      * @param {number} dy down in pixels
      * @param {MapSize} size the map area
+     * @param {string | null} focus the level, or null for the overview
      */
-    pan(dx, dy, size) {
-        const unit = this.unit(size) * this.scale;
+    pan(dx, dy, size, focus) {
+        const units = this.units(focus, size);
         this.centre = {
-            x: clamp(this.centre.x - dx / unit, -PAN_LIMIT, PAN_LIMIT),
-            y: clamp(this.centre.y - dy / unit, -PAN_LIMIT, PAN_LIMIT),
+            x: clamp(this.centre.x - dx / units.x, -PAN_LIMIT, PAN_LIMIT),
+            y: clamp(this.centre.y - dy / units.y, -PAN_LIMIT, PAN_LIMIT),
         };
     }
 
@@ -199,27 +211,31 @@ export class TopView {
      * @param {number} factor how much nearer, below 1 for farther
      * @param {ScreenPoint} about the point on screen
      * @param {MapSize} size the map area
+     * @param {string | null} focus the level, or null for the overview
      * @returns {boolean} whether the zoom changed; false at either end
      */
-    zoom(factor, [x, y], size) {
+    zoom(factor, [x, y], size, focus) {
         const scale = clamp(this.scale * factor, 1, MAX_ZOOM);
         if (scale === this.scale) return false;
-        const unit = this.unit(size);
-        const shift = 1 / (unit * this.scale) - 1 / (unit * scale);
-        this.centre =
-            scale === 1
-                ? { x: 0, y: 0 }
-                : {
-                      x: this.centre.x + (x - size.width / 2) * shift,
-                      y: this.centre.y + (y - size.height / 2) * shift,
-                  };
+        if (scale === 1) {
+            this.reset();
+            return true;
+        }
+        const offset = [x - size.width / 2, y - size.height / 2];
+        const before = this.units(focus, size);
         this.scale = scale;
-        this.pan(0, 0, size);
+        const after = this.units(focus, size);
+        this.centre = {
+            x: this.centre.x + offset[0] / before.x - offset[0] / after.x,
+            y: this.centre.y + offset[1] / before.y - offset[1] / after.y,
+        };
+        this.pan(0, 0, size, focus);
         return true;
     }
 
     /**
-     * Brings an object to the middle of the screen, at least three times zoomed.
+     * Brings an object to the middle of the screen, at least three times zoomed. An object that is
+     * not on the level changes nothing.
      *
      * @param {string} id the object
      * @param {StarmapModel} model the loaded objects
@@ -227,8 +243,11 @@ export class TopView {
      * @param {MapSize} size the map area
      */
     bringIntoView(id, model, focus, size) {
-        this.scale = Math.max(this.scale, CENTRED_ZOOM);
         const node = this.frame(model, focus, size).nodes.find((one) => one.id === id);
-        if (node) this.pan(size.width / 2 - node.x, size.height / 2 - node.y, size);
+        if (!node) return;
+        const growth = Math.max(1, CENTRED_ZOOM / this.scale);
+        this.scale *= growth;
+        const [dx, dy] = [size.width / 2 - node.x, size.height / 2 - node.y];
+        this.pan(dx * growth, dy * growth, size, focus);
     }
 }

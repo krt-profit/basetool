@@ -95,9 +95,10 @@ import { isEnterable, isPlace } from '/js/starmap/starmap-model.js';
  * @property {() => void} reset shows the level as it opens
  * @property {(model: StarmapModel, focus: string | null, size: MapSize) => MapFrame} frame places a
  *     level, or the overview for null
- * @property {(dx: number, dy: number, size: MapSize) => void} pan moves the level in pixels
- * @property {(factor: number, about: ScreenPoint, size: MapSize) => boolean} zoom zooms about a point
- *     and tells whether the zoom changed
+ * @property {(dx: number, dy: number, size: MapSize, focus: string | null) => void} pan moves the
+ *     level, or the overview for null, in pixels
+ * @property {(factor: number, about: ScreenPoint, size: MapSize, focus: string | null) => boolean
+ *     } zoom zooms the level, or the overview for null, about a point and tells whether the zoom changed
  * @property {(id: string, model: StarmapModel, focus: string | null, size: MapSize) => void
  *     } bringIntoView brings an object of the level into view
  */

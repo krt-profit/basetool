@@ -94,7 +94,7 @@ function model(objects, connections = []) {
         systems: ['nyx', 'pyro', 'stanton'].map((id) => ({
             id,
             name: id,
-            counts: [{ kind: 'OUTPOST', count: 2 }],
+            counts: [{ kind: 'OUTPOST', count: 2, shownAtFirst: 2 }],
         })),
         connections,
     });
@@ -295,23 +295,59 @@ for (const size of [PHONE, MOUSE]) {
     const find = (id) => view.frame(under, 'stanton', MOUSE).nodes.find((node) => node.id === id);
     assert.ok(find('stray').y < 400, 'north lies up');
     const before = find('hurston');
-    assert.equal(view.zoom(2, [before.x, before.y], MOUSE), true);
+    assert.equal(view.zoom(2, [before.x, before.y], MOUSE, 'stanton'), true);
     near(find('hurston').x, before.x, 'the point under the pointer stays');
     near(find('hurston').y, before.y);
-    assert.equal(view.zoom(100, [500, 400], MOUSE), true);
+    assert.equal(view.zoom(100, [500, 400], MOUSE, 'stanton'), true);
     assert.equal(view.scale, 24);
-    assert.equal(view.zoom(2, [500, 400], MOUSE), false, 'the view ends at 24 times');
-    view.pan(-1e6, 0, MOUSE);
+    assert.equal(view.zoom(2, [500, 400], MOUSE, 'stanton'), false, 'the view ends at 24 times');
+    view.pan(-1e6, 0, MOUSE, 'stanton');
     near(view.centre.x, 1.05, 'the level cannot be lost');
     const shown = shownIn(compose(view.frame(under, 'stanton', MOUSE), MOUSE, NOTHING));
     assert.equal(shown.has('far'), false, 'what lies outside the map area is not on screen');
-    assert.equal(view.zoom(0.0001, [0, 0], MOUSE), true);
+    assert.equal(view.zoom(0.0001, [0, 0], MOUSE, 'stanton'), true);
     assert.deepEqual([view.scale, view.centre], [1, { x: 0, y: 0 }]);
-    assert.equal(view.zoom(0.5, [0, 0], MOUSE), false);
+    assert.equal(view.zoom(0.5, [0, 0], MOUSE, 'stanton'), false);
     view.bringIntoView('hurston', under, 'stanton', MOUSE);
     near(find('hurston').x, 500);
     near(find('hurston').y, 400);
     assert.equal(view.scale, 3);
+    view.reset();
+    const whole = view.look();
+    view.bringIntoView('nowhere', under, 'stanton', MOUSE);
+    assert.deepEqual(view.look(), whole, 'an object that is not on the level moves nothing');
+}
+
+/** A wide and a tall map area, where the overview scales both axes apart. */
+const STRETCHED = [
+    { width: 1600, height: 500, touch: false },
+    { width: 360, height: 640, touch: true },
+];
+
+for (const size of STRETCHED) {
+    const under = model([HURSTON, object('far', 'OUTPOST', [0, -30_000_000, 0])]);
+    for (const [focus, ids] of [
+        [null, ['nyx', 'pyro', 'stanton']],
+        ['stanton', ['hurston', 'far']],
+    ]) {
+        for (const id of ids) {
+            const view = new TopView();
+            const find = () => view.frame(under, focus, size).nodes.find((node) => node.id === id);
+            const { x, y } = find();
+            while (view.zoom(1.3, [x, y], size, focus)) {
+                near(find().x, x, `${id} stays under the pointer`);
+                near(find().y, y, `${id} stays under the pointer`);
+            }
+            const held = find();
+            view.pan(-40, 25, size, focus);
+            near(find().x, held.x - 40, 'the level follows the finger');
+            near(find().y, held.y + 25, 'the level follows the finger');
+            view.reset();
+            view.bringIntoView(id, under, focus, size);
+            near(find().x, size.width / 2);
+            near(find().y, size.height / 2);
+        }
+    }
 }
 
 {

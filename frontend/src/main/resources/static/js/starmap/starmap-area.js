@@ -235,7 +235,7 @@ export class MapArea {
             },
             onPan: (dx, dy) => {
                 this.glide.finish();
-                this.navigator.view.pan(dx, dy, this.stage.size());
+                this.navigator.view.pan(dx, dy, this.stage.size(), this.place.focus);
                 this.stage.redraw();
             },
             onZoom: (factor, about) => this.zoomBy(factor, about),

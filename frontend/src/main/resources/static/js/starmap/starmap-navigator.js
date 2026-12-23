@@ -125,7 +125,7 @@ export class MapNavigator {
             this.place = { ...this.place, selected: null, cursor: null, listed: null };
         } else if (node.type === 'group') {
             const nearer = this.view.scale * STEP.group <= this.view.maxZoom;
-            if (nearer) this.view.zoom(STEP.group, [node.x, node.y], size);
+            if (nearer) this.view.zoom(STEP.group, [node.x, node.y], size, this.place.focus);
             this.place = {
                 ...this.place,
                 cursor: node.id,
@@ -158,7 +158,7 @@ export class MapNavigator {
             this.pausedAt = now;
             return;
         }
-        if (this.view.zoom(factor, about, size)) this.pulled = 0;
+        if (this.view.zoom(factor, about, size, this.place.focus)) this.pulled = 0;
         this.place = { ...this.place, listed: null };
     }
 
@@ -177,7 +177,7 @@ export class MapNavigator {
         const about = node ? [node.x, node.y] : [size.width / 2, size.height / 2];
         const factor = direction === 'in' ? STEP.button : 1 / STEP.button;
         if (!held && direction === 'in' && this.enterNear(nodes, about)) return;
-        const zoomed = this.view.zoom(factor, about, size);
+        const zoomed = this.view.zoom(factor, about, size, this.place.focus);
         if (zoomed) this.place = { ...this.place, listed: null };
         else if (direction === 'out' && !held) this.up();
     }
@@ -242,7 +242,8 @@ export class MapNavigator {
         if (best.length > 0) {
             this.place = { ...this.place, cursor: best[0].id };
         } else if (this.view.movable) {
-            this.view.pan(-dx * size.width * PAN_STEP, -dy * size.height * PAN_STEP, size);
+            const [x, y] = [-dx * size.width * PAN_STEP, -dy * size.height * PAN_STEP];
+            this.view.pan(x, y, size, this.place.focus);
         }
     }
 
