@@ -27,7 +27,10 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
-/** Repoints the item references of the loadouts during an atomic item merge (REQ-LOADOUT-020). */
+/**
+ * Repoints the item references of the loadouts during an atomic item merge (REQ-LOADOUT-020). The
+ * updates leave the persistence context alone: the merge keeps working with its managed items.
+ */
 interface LoadoutItemReassignmentRepository extends Repository<Loadout, UUID> {
 
   /**
@@ -53,8 +56,13 @@ interface LoadoutItemReassignmentRepository extends Repository<Loadout, UUID> {
    *
    * @param ids the locked loadouts; never empty
    */
-  @Modifying(flushAutomatically = true, clearAutomatically = true)
-  @Query("UPDATE Loadout l SET l.equipmentVersion = l.equipmentVersion + 1 WHERE l.id IN :ids")
+  @Modifying(flushAutomatically = true)
+  @Query(
+      value =
+          """
+          UPDATE ship_loadout SET equipment_version = equipment_version + 1 WHERE id IN (:ids)
+          """,
+      nativeQuery = true)
   void raiseVersions(@Param("ids") Collection<UUID> ids);
 
   /**
@@ -64,8 +72,10 @@ interface LoadoutItemReassignmentRepository extends Repository<Loadout, UUID> {
    * @param survivorId the item that stays
    * @return the entries moved
    */
-  @Modifying(flushAutomatically = true, clearAutomatically = true)
-  @Query("UPDATE LoadoutEntry e SET e.itemId = :survivorId WHERE e.itemId = :retiredId")
+  @Modifying(flushAutomatically = true)
+  @Query(
+      value = "UPDATE ship_loadout_entry SET item_id = :survivorId WHERE item_id = :retiredId",
+      nativeQuery = true)
   int moveEntries(@Param("retiredId") UUID retiredId, @Param("survivorId") UUID survivorId);
 
   /**
@@ -75,8 +85,11 @@ interface LoadoutItemReassignmentRepository extends Repository<Loadout, UUID> {
    * @param survivorId the paint that stays
    * @return the loadouts repainted
    */
-  @Modifying(flushAutomatically = true, clearAutomatically = true)
-  @Query("UPDATE Loadout l SET l.paintItemId = :survivorId WHERE l.paintItemId = :retiredId")
+  @Modifying(flushAutomatically = true)
+  @Query(
+      value =
+          "UPDATE ship_loadout SET paint_item_id = :survivorId WHERE paint_item_id = :retiredId",
+      nativeQuery = true)
   int movePaints(@Param("retiredId") UUID retiredId, @Param("survivorId") UUID survivorId);
 
   /**

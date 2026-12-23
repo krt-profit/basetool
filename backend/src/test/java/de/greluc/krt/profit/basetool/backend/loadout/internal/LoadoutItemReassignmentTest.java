@@ -22,8 +22,13 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.ItemReconciliationService;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
+import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -43,6 +48,9 @@ class LoadoutItemReassignmentTest {
   @Autowired private LoadoutItemReassignment participant;
   @Autowired private LoadoutEquipmentService service;
   @Autowired private LoadoutService loadouts;
+  @Autowired private ItemReconciliationService reconciliation;
+  @Autowired private GameItemRepository items;
+  @Autowired private EntityManager entityManager;
   @Autowired private ApplicationContext context;
 
   private EquipmentFixtures parts;
@@ -71,6 +79,7 @@ class LoadoutItemReassignmentTest {
         .containsExactlyInAnyOrder(parts.otherShield, parts.paint);
     assertThat(participant.reassignGameItem(parts.otherShield, survivor)).isEqualTo(1);
     assertThat(participant.reassignGameItem(parts.paint, survivingPaint)).isEqualTo(1);
+    entityManager.clear();
 
     LoadoutEquipmentDto moved = service.view(member.getId(), loadout.id());
     assertThat(moved.entries())
@@ -90,6 +99,45 @@ class LoadoutItemReassignmentTest {
     assertThat(participant.referencedGameItems(Set.of())).isEmpty();
 
     assertThat(service.view(member.getId(), loadout.id()).equipmentVersion()).isEqualTo(1);
+  }
+
+  @Test
+  void aMergeOfTheCatalogue_movesThePartAndThePaint_andKeepsTheSurvivorManaged() {
+    save(0, parts.paint, parts.otherShield);
+    UUID survivor = parts.item("Survivor", "Shield", 1);
+    UUID survivingPaint = parts.item("Surviving paint", "Paints", 1);
+
+    assertThat(isMergedItemManaged(parts.otherShield, survivor)).isTrue();
+    assertThat(isMergedItemManaged(parts.paint, survivingPaint)).isTrue();
+
+    entityManager.clear();
+    LoadoutEquipmentDto moved = service.view(member.getId(), loadout.id());
+    assertThat(moved.entries())
+        .containsExactly(EquipmentFixtures.stored(EquipmentFixtures.SHIELD, survivor));
+    assertThat(moved.paintItemId()).isEqualTo(survivingPaint);
+    assertThat(moved.equipmentVersion()).isEqualTo(3);
+    assertThat(items.existsById(parts.otherShield)).isFalse();
+    assertThat(items.existsById(parts.paint)).isFalse();
+  }
+
+  /**
+   * Merges two items as the item sync does.
+   *
+   * @param retired the item that goes
+   * @param survivor the item that stays
+   * @return whether the item the merge hands back to the sync is still managed
+   */
+  private boolean isMergedItemManaged(UUID retired, UUID survivor) {
+    entityManager.flush();
+    String name = parts.twins(retired, survivor);
+    entityManager.clear();
+    GameItem merged =
+        reconciliation.mergeExisting(
+            items.findById(survivor).orElseThrow(),
+            retired,
+            UUID.randomUUID(),
+            new ItemReconciliationService.WikiIdentity(name, GameItemKind.GENERIC, null, null));
+    return entityManager.contains(merged);
   }
 
   private void save(long version, UUID paint, UUID shield) {
