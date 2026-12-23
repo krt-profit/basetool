@@ -237,9 +237,9 @@ class CatalogueFactionReaderService implements CatalogueFactionReader {
   }
 
   /**
-   * Reads a ladder, without the standings a review hid.
+   * Reads a ladder, lowest standing first, without the standings a review hid.
    *
-   * @param ids the standings' ids, lowest first
+   * @param ids the standings' ids, in the game files' order
    * @param lookup the rows they refer to
    * @return the standings' facts
    */
@@ -249,6 +249,7 @@ class CatalogueFactionReaderService implements CatalogueFactionReader {
     return ids.stream()
         .map(lookup.standings()::get)
         .filter(standing -> standing != null && standing.getP4kHiddenAt() == null)
+        .sorted(ReputationStanding.LOWEST_FIRST)
         .map(CatalogueFactionReaderService::standing)
         .toList();
   }

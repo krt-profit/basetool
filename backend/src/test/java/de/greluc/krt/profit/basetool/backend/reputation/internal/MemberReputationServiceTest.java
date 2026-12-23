@@ -107,6 +107,24 @@ class MemberReputationServiceTest {
   }
 
   @Test
+  void view_listsALadderLowestFirst_whenTheGameListsItHighestFirst() {
+    ReputationStanding best = fixtures.standing("Very Best Customer", 999);
+    ReputationStanding good = fixtures.standing("Very Good Customer", 340);
+    ReputationStanding fresh = fixtures.standing("New Customer", 0);
+    ReputationScope barter = fixtures.scope("Rep Test Barter", best, good, fresh);
+    FactionReputation emporium =
+        fixtures.faction("Rep Test Emporium", fixtures.context(List.of(barter.getId())), List.of());
+    entityManager.flush();
+
+    MemberReputationScopeDto scope =
+        shown(service.view(MEMBER), emporium.getId()).scopes().getFirst();
+
+    assertThat(scope.standings())
+        .extracting(MemberReputationStandingDto::name)
+        .containsExactly("New Customer", "Very Good Customer", "Very Best Customer");
+  }
+
+  @Test
   void set_storesTheStanding_whichTheMembersViewShowsWithItsVersionAndTime() {
     MemberReputationEntryDto stored = set(MEMBER, primary, friendly, null);
 

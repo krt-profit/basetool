@@ -30,7 +30,8 @@ covers only the first pointer event.
 inside the container is in progress, and writes as soon as the press has ended.**
 
 - The kernel module `krt-press.js` tracks that press with capture listeners on `window` —
-  `pointerdown` starts it, `pointerup` and `pointercancel` end it, and so does `blur` of the window
+  `pointerdown` starts it, `pointerup` and `pointercancel` end it, and so do `blur` of the window
+  and a `change` of the pressed native `<select>`, whose dropdown can consume the `pointerup`
   — and offers `pressSettled(element)`, which `swap` awaits before it writes.
 - An ended press settles in the macrotask after its `click`, so the pressed control's click
   handlers run before the markup is replaced. A press that produces no `click` (a drag, a
