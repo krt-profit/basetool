@@ -20,16 +20,22 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
+import java.lang.reflect.RecordComponent;
+import java.time.Duration;
+import java.util.Arrays;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** The shape a route request must have, read from the wire (REQ-TRADE-017 to REQ-TRADE-027). */
@@ -157,6 +163,70 @@ class RouteRequestValidationTest {
   @DisplayName("no ship, more than ten, or an entry that names no single source is refused")
   void anInvalidShipListIsRefused(String ships) {
     assertThat(violations(readShips(ships))).isNotEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "\"offers\":{\"maxDanger\":%s}",
+        "\"offers\":{\"maxBugs\":%s}",
+        "\"offers\":{\"minAvailabilityPercent\":%s}",
+        "\"maxStops\":%s",
+        "\"objective\":\"MAX_PROFIT\",\"timeLimitMinutes\":%s",
+        "\"objective\":\"FASTEST\",\"minimumProfit\":%s",
+        "\"ships\":[{\"shipTypeId\":\"" + ID + "\",\"count\":%s}]",
+        "\"ships\":[{\"shipTypeId\":\"" + ID + "\",\"reservedScu\":%s}]",
+        "\"ships\":[{\"shipTypeId\":\"" + ID + "\",\"startingCapital\":%s}]"
+      })
+  @DisplayName("a number with a huge exponent is refused at once, whichever field holds it")
+  void aHugeExponentIsRefusedAtOnce(String field) {
+    assertThat(violations(read(""))).isEmpty();
+
+    assertThat(
+            assertTimeoutPreemptively(
+                Duration.ofSeconds(5), () -> isRefused(field.formatted("1e100000000"))))
+        .isTrue();
+    assertThat(
+            assertTimeoutPreemptively(
+                Duration.ofSeconds(5), () -> isRefused(field.formatted("-1e100000000"))))
+        .isTrue();
+  }
+
+  @Test
+  @DisplayName("a request is written with its own fields only and reads back equal")
+  void aRequestSurvivesARoundTrip() {
+    RouteRequest request =
+        readShips(
+            "[{\"shipTypeId\":\"%1$s\",\"count\":2,\"quantumDriveId\":\"%2$s\",\"reservedScu\":4},{\"hangarShipId\":\"%2$s\",\"startingCapital\":7}],\"maxStops\":4,\"startTerminalId\":\"%1$s\",\"endTerminalId\":\"%2$s\",\"objective\":\"FASTEST\",\"minimumProfit\":9,\"forcedTerminalIds\":[\"%1$s\"],\"excludedTerminalIds\":[\"%2$s\"],\"offers\":{\"maxDanger\":2.5,\"minAvailabilityPercent\":40}"
+                .formatted(ID, OTHER));
+
+    String written = json.writeValueAsString(request);
+
+    assertThat(json.readValue(written, RouteRequest.class)).isEqualTo(request);
+    JsonNode tree = json.readTree(written);
+    hasOnlyTheFieldsOf(RouteRequest.class, tree);
+    hasOnlyTheFieldsOf(RouteShipEntry.class, tree.get("ships").get(0));
+    hasOnlyTheFieldsOf(RoutePlaceFilters.class, tree.get("places"));
+    hasOnlyTheFieldsOf(RouteCommodityFilters.class, tree.get("commodities"));
+    hasOnlyTheFieldsOf(RouteOfferFilters.class, tree.get("offers"));
+  }
+
+  private static void hasOnlyTheFieldsOf(Class<? extends Record> type, JsonNode written) {
+    assertThat(written.propertyNames())
+        .containsExactlyInAnyOrderElementsOf(
+            Arrays.stream(type.getRecordComponents()).map(RecordComponent::getName).toList());
+  }
+
+  private boolean isRefused(String field) {
+    try {
+      return !violations(
+              field.startsWith("\"ships\"")
+                  ? json.readValue("{" + field + "}", RouteRequest.class)
+                  : read(field))
+          .isEmpty();
+    } catch (JacksonException _) {
+      return true;
+    }
   }
 
   private Set<ConstraintViolation<RouteRequest>> violations(RouteRequest request) {

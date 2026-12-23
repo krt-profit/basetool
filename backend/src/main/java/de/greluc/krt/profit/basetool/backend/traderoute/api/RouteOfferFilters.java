@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMax;
@@ -54,6 +55,8 @@ public record RouteOfferFilters(
   /** The filters of a fresh form: no limit. */
   public static final RouteOfferFilters DEFAULT = new RouteOfferFilters(false, null, null, null);
 
+  private static final BigDecimal LOWEST_MEAN = new BigDecimal(RouteRequestLimits.LOWEST_MEAN);
+  private static final BigDecimal HIGHEST_MEAN = new BigDecimal(RouteRequestLimits.HIGHEST_MEAN);
   private static final BigDecimal MEAN_STEP = new BigDecimal("0.5");
   private static final int PERCENT_STEP = 10;
 
@@ -61,8 +64,9 @@ public record RouteOfferFilters(
    * Whether the danger and bug limits lie on half steps and the availability on a step of ten
    * percent.
    *
-   * @return {@code true} when every limit given does
+   * @return {@code true} when every limit given does; one out of range is refused on its own
    */
+  @JsonIgnore
   @Schema(hidden = true)
   @AssertTrue(message = "Danger and bugs move in half steps, availability in steps of ten percent")
   public boolean isOnStep() {
@@ -71,7 +75,11 @@ public record RouteOfferFilters(
         && (minAvailabilityPercent == null || minAvailabilityPercent % PERCENT_STEP == 0);
   }
 
+  // All constraints run, whatever the range check says; a remainder expands a huge exponent.
   private static boolean isHalfStep(@Nullable BigDecimal limit) {
-    return limit == null || limit.remainder(MEAN_STEP).signum() == 0;
+    return limit == null
+        || limit.compareTo(LOWEST_MEAN) < 0
+        || limit.compareTo(HIGHEST_MEAN) > 0
+        || limit.remainder(MEAN_STEP).signum() == 0;
   }
 }

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
@@ -85,6 +86,7 @@ public record RouteRequest(
    *
    * @return {@code true} when they do; an absent list is refused on its own
    */
+  @JsonIgnore
   @Schema(hidden = true)
   @AssertTrue(message = "A request carries at most ten ships")
   public boolean isShipCountWithinLimit() {
@@ -98,6 +100,7 @@ public record RouteRequest(
    *
    * @return {@code true} when a round trip names no end and no other route ends where it starts
    */
+  @JsonIgnore
   @Schema(hidden = true)
   @AssertTrue(message = "A round trip takes no end terminal; any other route ends elsewhere")
   public boolean isEndConsistent() {
@@ -110,6 +113,7 @@ public record RouteRequest(
    * @return {@code true} when a time limit comes with maximum profit only, and a minimum profit
    *     with fastest and only there
    */
+  @JsonIgnore
   @Schema(hidden = true)
   @AssertTrue(
       message = "Fastest needs a minimum profit, and only maximum profit takes a time limit")

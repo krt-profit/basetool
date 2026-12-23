@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
@@ -61,6 +62,7 @@ public record RouteShipEntry(
    *
    * @return {@code true} when it names either a type or a single hangar ship
    */
+  @JsonIgnore
   @Schema(hidden = true)
   @AssertTrue(message = "An entry names either a ship type or a single hangar ship")
   public boolean isOneSource() {
