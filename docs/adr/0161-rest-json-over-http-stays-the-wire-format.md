@@ -127,6 +127,12 @@ preserve every contract above. In priority order, each as its own change with it
    > `If-Modified-Since` with `304` and carries no ETag; `StaticResourceHandlerMappingTest` fails
    > when an asset tree is put back into the list.
 
+   > [!note] Amended 2026-12-23: the star systems of the starmap join the filter
+   > `/starmap/systems/*` answers `no-cache, private`, so a browser keeps a system and asks again.
+   > Its ETag covers the whole body, the tones of the bodies included, which come from the frontend
+   > and not from the backend's checksum. The filter's ETags are weak: Tomcat compresses no response
+   > that carries a strong one, and a star system is worth compressing.
+
 4. **Add an `openapi.json` schema diff against the previous release tag in CI**, closing the gap
    ADR-0136 documents about itself (`ExternalContractTest` *"does not compare types, nullability or enum
    values"*). This is the evolution discipline protobuf field numbers would have provided, as a test

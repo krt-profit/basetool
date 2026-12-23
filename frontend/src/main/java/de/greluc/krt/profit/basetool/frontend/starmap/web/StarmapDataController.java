@@ -41,8 +41,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * The reads of the starmap page (REQ-MAP-013): the overview, and each star system on its own. A
- * system carries its checksum as a weak {@code ETag}, so a browser that knows it receives a {@code
- * 304} without a body.
+ * browser keeps a system and revalidates it with the {@code ETag} of the whole answer, so an
+ * unchanged one is a {@code 304} without a body.
  */
 @RestController
 @RequestMapping(StarmapPageController.PAGE)
@@ -68,7 +68,7 @@ public class StarmapDataController {
    * Reads the map objects of one star system.
    *
    * @param id the star system
-   * @return the system; {@code 304} when the request names its checksum
+   * @return the system
    * @throws ResponseStatusException {@code 404} for a system the starmap does not show
    */
   @GetMapping("/systems/{id}")
@@ -81,7 +81,6 @@ public class StarmapDataController {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     return ResponseEntity.ok()
         .cacheControl(CacheControl.noCache().cachePrivate())
-        .eTag("W/\"" + system.checksum() + "\"")
         .body(
             new StarmapSystemView(
                 system.id(), system.checksum(), system.objects(), BodyTones.of(system)));

@@ -42,6 +42,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
@@ -49,10 +50,11 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.filter.ShallowEtagHeaderFilter;
 
 /**
  * MVC test of the starmap page and its reads (REQ-MAP-013, REQ-MAP-032, REQ-MAP-035): every
- * signed-in member opens it, a system loads on its own, and a known checksum is answered without a
+ * signed-in member opens it, a system loads on its own, and an unchanged one is answered without a
  * body.
  */
 @SpringBootTest
@@ -66,11 +68,18 @@ class StarmapControllersMvcTest {
 
   @MockitoBean private ClientRegistrationRepository clientRegistrationRepository;
 
+  /** The ETag filter with the scope it has in the running application. */
+  @Autowired private FilterRegistrationBean<ShallowEtagHeaderFilter> etagFilter;
+
   private MockMvc mockMvc;
 
   @BeforeEach
   void setup() {
-    mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+    mockMvc =
+        MockMvcBuilders.webAppContextSetup(context)
+            .addFilter(etagFilter.getFilter(), etagFilter.getUrlPatterns().toArray(String[]::new))
+            .apply(springSecurity())
+            .build();
     when(backendApiClient.getCached(CachedCatalog.STARMAP, StarmapResponse.class))
         .thenReturn(StarmapFixtures.STARMAP);
   }
@@ -120,25 +129,41 @@ class StarmapControllersMvcTest {
     mockMvc
         .perform(get(SYSTEM, STANTON).with(oidcLogin()))
         .andExpect(status().isOk())
-        .andExpect(header().string(HttpHeaders.ETAG, "W/\"decade\""))
         .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-cache, private"))
+        .andExpect(jsonPath("$.checksum").value("decade"))
         .andExpect(jsonPath("$.objects.length()").value(5))
         .andExpect(jsonPath("$.tones['" + HURSTON + "']").value("hurston"));
   }
 
   @Test
-  void aKnownChecksumIsAnsweredWithoutABody() throws Exception {
+  void anUnchangedSystemIsAnsweredWithoutABody() throws Exception {
     mockMvc
         .perform(
-            get(SYSTEM, STANTON)
-                .with(oidcLogin())
-                .header(HttpHeaders.IF_NONE_MATCH, "W/\"decade\""))
+            get(SYSTEM, STANTON).with(oidcLogin()).header(HttpHeaders.IF_NONE_MATCH, etag(STANTON)))
         .andExpect(status().isNotModified())
         .andExpect(content().string(""));
     mockMvc
         .perform(
-            get(SYSTEM, STANTON).with(oidcLogin()).header(HttpHeaders.IF_NONE_MATCH, "W/\"old\""))
+            get(SYSTEM, STANTON).with(oidcLogin()).header(HttpHeaders.IF_NONE_MATCH, etag(PYRO)))
         .andExpect(status().isOk());
+  }
+
+  @Test
+  void theEtagFollowsTheWholeAnswerAndNotTheChecksumAlone() throws Exception {
+    String before = etag(STANTON);
+    when(backendApiClient.getCached(CachedCatalog.STARMAP, StarmapResponse.class))
+        .thenReturn(StarmapFixtures.withHurstonNamed("Crusader"));
+
+    assertThat(before).startsWith("W/\"");
+    assertThat(etag(STANTON)).isNotEqualTo(before);
+  }
+
+  private String etag(UUID system) throws Exception {
+    return mockMvc
+        .perform(get(SYSTEM, system).with(oidcLogin()))
+        .andReturn()
+        .getResponse()
+        .getHeader(HttpHeaders.ETAG);
   }
 
   @Test
