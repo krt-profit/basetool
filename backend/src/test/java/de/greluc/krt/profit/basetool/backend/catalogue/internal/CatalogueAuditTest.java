@@ -76,6 +76,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 /**
  * Each catalogue admin mutation records exactly one {@code CATALOGUE} audit event with the row's
@@ -88,6 +89,7 @@ class CatalogueAuditTest {
   private static final UUID ID = UUID.randomUUID();
 
   @Mock private AuditRecorder auditRecorder;
+  @Mock private ApplicationEventPublisher events;
 
   @Mock private CityRepository cityRepository;
   @Mock private CityMapper cityMapper;
