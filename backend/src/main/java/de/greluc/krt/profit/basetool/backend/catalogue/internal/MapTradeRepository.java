@@ -104,7 +104,7 @@ interface MapTradeRepository extends Repository<MaterialPrice, UUID> {
     /**
      * Returns what the terminal has to sell.
      *
-     * @return the SCU; {@code null} or zero when none is reported
+     * @return the SCU, zero when it is out of it; {@code null} when none is reported
      */
     @Nullable
     Long getScuBuy();
@@ -120,7 +120,7 @@ interface MapTradeRepository extends Repository<MaterialPrice, UUID> {
     /**
      * Returns what the terminal buys.
      *
-     * @return the SCU; {@code null} or zero when none is reported
+     * @return the SCU, zero when it takes none; {@code null} when none is reported
      */
     @Nullable
     Long getScuSell();

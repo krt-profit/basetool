@@ -98,21 +98,21 @@ class StoredMapTrade implements MapTradeReader {
         row.getName(),
         row.getNameDe(),
         buyPrice,
-        buyPrice == null ? null : positive(row.getScuBuy()),
+        buyPrice == null ? null : row.getScuBuy(),
         sellPrice,
-        sellPrice == null ? null : positive(row.getScuSell()),
+        sellPrice == null ? null : row.getScuSell(),
         row.getReportedAt(),
         limits.ageOf(row.getReportedAt(), now));
   }
 
   /**
-   * Reads UEX's zero as no statement.
+   * Reads UEX's price of zero as not traded.
    *
-   * @param value the price or amount, or {@code null}
-   * @return the value, or {@code null} unless it is above zero
+   * @param price the price, or {@code null}
+   * @return the price, or {@code null} unless it is above zero
    */
   @Nullable
-  private static <N extends Number> N positive(@Nullable N value) {
-    return value != null && value.doubleValue() > 0 ? value : null;
+  private static BigDecimal positive(@Nullable BigDecimal price) {
+    return price != null && price.signum() > 0 ? price : null;
   }
 }

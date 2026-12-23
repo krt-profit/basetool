@@ -847,6 +847,8 @@ const loadGlobe = () =>
                                       {
                                           materialId: 'iron',
                                           name: 'Iron',
+                                          buyPrice: 4,
+                                          stock: 0,
                                           sellPrice: 5,
                                           age: 'STALE',
                                       },
@@ -881,6 +883,8 @@ const loadGlobe = () =>
     assert.match(rows[0], /value text-muted">[^]*trade\.sell[^]*90[^]*age\.EXPIREDvor 20 Tagen/);
     assert.match(rows[0], /trade\.demand7/);
     assert.match(rows[1], /value">[^]*age\.STALEage\.unknown/);
+    assert.match(rows[1], /trade\.stock0 · trade\.demand\.unknown/);
+    assert.doesNotMatch(rows[2], /trade\.demand/, 'a side without a price has no amount');
     assert.match(rows[2], /Tin<[^]*trade\.stock40[^]*trade\.buy[^]*1\.234,50[^]*>vor 2 Tagen/);
     assert.match(body.markup, /TDD<\/h3>[^]*trade\.none/);
 }

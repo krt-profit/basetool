@@ -114,8 +114,26 @@ class StoredMapTradeIntegrationTest {
     assertThat(sold.age()).isEqualTo(TradePriceAge.FRESH);
     MapCommodityOffer bought = terminal.offers().getFirst();
     assertThat(bought.sellPrice()).isEqualByComparingTo("90");
-    assertThat(bought.demand()).isNull();
+    assertThat(bought.demand()).isZero();
     assertThat(bought.age()).isEqualTo(TradePriceAge.EXPIRED);
+  }
+
+  @Test
+  @DisplayName("a stock of zero is a statement, a missing one is not")
+  void anEmptyStockIsAStatement() {
+    Terminal desk = terminal("Desk", _ -> {});
+    price(
+        desk,
+        material("Map A"),
+        row -> {
+          row.setPriceBuy(BigDecimal.TEN);
+          row.setScuBuy(0L);
+        });
+    price(desk, material("Map B"), row -> row.setPriceBuy(BigDecimal.TEN));
+
+    assertThat(read().getFirst().offers())
+        .extracting(MapCommodityOffer::stock)
+        .containsExactly(0L, null);
   }
 
   @Test

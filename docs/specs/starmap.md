@@ -204,7 +204,8 @@ accepted this.
 #### REQ-MAP-017 — *Handel* lists the commodity terminals with prices and ages
 
 - Per commodity terminal: its loading modes and largest box, and per commodity the buy price, the sell
-  price, the reported stock or demand, and the age. A commodity links to its material page.
+  price, the reported stock or demand, and the age. A commodity links to its material page. A stock or
+  demand of zero shows as „0 SCU", a missing one as unknown.
 - Ages follow REQ-TRADE-004. An expired price still shows, muted, and never counts as a best price.
 - A terminal an admin hid does not appear. One without any reported price stays and says so.
 - The tab's count is the number of commodity terminals.

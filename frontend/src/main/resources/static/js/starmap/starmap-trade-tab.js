@@ -33,6 +33,19 @@ import { ageText, amountText, priceText } from '/js/starmap/starmap-values.js';
 const NAMED_AGES = new Set(['STALE', 'EXPIRED']);
 
 /**
+ * Tells how much a terminal sells or buys.
+ *
+ * @param {'stock' | 'demand'} side the side
+ * @param {number | null} [amount] the SCU, zero included; none when UEX reports none
+ * @returns {string} the amount, or that it is unknown
+ */
+function amountOf(side, amount) {
+    return amount == null
+        ? mapText(`trade.${side}.unknown`)
+        : mapText(`trade.${side}`, amountText(amount));
+}
+
+/**
  * Renders a commodity at a terminal. An expired price stays, muted.
  *
  * @param {Offer} offer the commodity
@@ -50,8 +63,8 @@ function offerRow({
     age = 'FRESH',
 }) {
     const amounts = [
-        stock == null ? null : mapText('trade.stock', amountText(stock)),
-        demand == null ? null : mapText('trade.demand', amountText(demand)),
+        buyPrice == null ? null : amountOf('stock', stock),
+        sellPrice == null ? null : amountOf('demand', demand),
     ].filter(Boolean);
     const prices = [
         buyPrice == null ? null : mapText('trade.buy', priceText(buyPrice)),
