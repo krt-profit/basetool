@@ -41,6 +41,7 @@ import org.junit.jupiter.params.provider.EnumSource;
  * without covering the name (REQ-UI-009, REQ-INV-002).
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class LagerTreeNameChipE2eTest {
 
   private static final String ORIGIN = "https://lager-tree-chip.test";

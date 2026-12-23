@@ -44,6 +44,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * and the condensed mini bar takes over (REQ-MISSION-033).
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class MissionPhoneHeadE2eTest {
 
   /** Provisions (or, in staging mode, targets) the stack for the whole run. */

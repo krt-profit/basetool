@@ -46,6 +46,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * is the only request that meets the lost session and the login can only come from its challenge.
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class PickerSessionLossE2eTest {
 
   /** Provisions (or, in staging mode, targets) the stack for the whole run. */

@@ -1,0 +1,70 @@
+name: Module Documentation
+
+on:
+  schedule:
+    - cron: '13 3 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: module-documentation-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  document:
+    name: Write the backend's module documentation
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 27 and Gradle
+        uses: ./.github/actions/setup-jdk-gradle
+        with:
+          cache-read-only: 'true'
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Write the module canvases and diagrams
+        run: ./gradlew :backend:moduleDocumentation --stacktrace
+
+      - name: Upload the module documentation
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: module-documentation
+          path: backend/build/spring-modulith-docs/**
+          retention-days: 14
+          if-no-files-found: error
+
+  report:
+    name: Report a failed scheduled run
+    needs: document
+    if: always() && github.event_name == 'schedule' && needs.document.result != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/report-failed-run
+
+      - name: Open or update the failed-run issue
+        uses: ./.github/actions/report-failed-run
+        with:
+          title: Module documentation run failed
+          message: >-
+            The weekly run of `./gradlew :backend:moduleDocumentation` failed. The module boundaries
+            themselves are verified by `:backend:test` on every pull request; read the log of this run.
+          label: ci
+          token: ${{ github.token }}

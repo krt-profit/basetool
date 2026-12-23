@@ -50,6 +50,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 /** Exercises template authoring, shared updates and application in the browser. */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class MissionTemplateEditorE2eTest {
 
   @RegisterExtension static final E2eStackExtension STACK = new E2eStackExtension();

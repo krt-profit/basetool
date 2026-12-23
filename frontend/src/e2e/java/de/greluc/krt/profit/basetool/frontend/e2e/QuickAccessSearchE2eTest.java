@@ -45,6 +45,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * highlight that survives late hits (REQ-UI-033).
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class QuickAccessSearchE2eTest {
 
   /** Provisions (or, in staging mode, targets) the stack for the whole run. */

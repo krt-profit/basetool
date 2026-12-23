@@ -1,0 +1,47 @@
+name: Scan one dependency list
+
+description: >
+  Scans an SBOM or a lockfile with Trivy for fixed HIGH and CRITICAL vulnerabilities, fails on a
+  finding, and uploads the SARIF under the code-scanning category `trivy-deps-<target>` outside pull
+  requests.
+
+inputs:
+  target:
+    description: Name of the scanned list; part of the code-scanning category.
+    required: true
+  scan-type:
+    description: Trivy scan type, `sbom` or `fs`.
+    required: true
+  scan-ref:
+    description: Path of the SBOM or lockfile.
+    required: true
+  trivy-version:
+    description: Trivy release to run.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Run Trivy
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+      env:
+        TRIVY_INCLUDE_DEV_DEPS: 'true'
+      with:
+        version: ${{ inputs.trivy-version }}
+        scan-type: ${{ inputs.scan-type }}
+        scan-ref: ${{ inputs.scan-ref }}
+        scanners: vuln
+        severity: HIGH,CRITICAL
+        ignore-unfixed: true
+        format: sarif
+        output: trivy-deps-${{ inputs.target }}.sarif
+        limit-severities-for-sarif: true
+        trivyignores: .github/trivy/ignore.yaml
+        exit-code: '1'
+
+    - name: Upload the SARIF report to GitHub Security
+      if: always() && github.event_name != 'pull_request' && hashFiles(format('trivy-deps-{0}.sarif', inputs.target)) != ''
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
+      with:
+        sarif_file: trivy-deps-${{ inputs.target }}.sarif
+        category: trivy-deps-${{ inputs.target }}

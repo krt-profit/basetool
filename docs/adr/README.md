@@ -342,7 +342,7 @@ either end.
 | [0273](0273-the-notification-push-carries-no-typed-signal.md) | The notification push carries no typed signal | Accepted |
 | [0274](0274-the-backends-app-live-sync-bridge-ends-and-the-pwa-keeps-ws-sync.md) | The backend's app live-sync bridge ends; the PWA keeps `/ws/sync` | Accepted |
 | [0275](0275-the-plugin-classpath-resolves-from-the-portal-with-maven-central-behind-it.md) | The plugin classpath resolves from the portal with Maven Central behind it | Accepted · amended by [ADR-0401](0401-maven-central-is-read-through-googles-mirror-first.md) |
-| [0276](0276-every-main-push-gets-its-own-ci-run-and-a-superseded-one-skips.md) | Every `main` push gets its own CI run, and a superseded one skips | Accepted · amended by [ADR-0310](0310-the-superseded-check-runs-only-on-a-main-push.md) |
+| [0276](0276-every-main-push-gets-its-own-ci-run-and-a-superseded-one-skips.md) | Every `main` push gets its own CI run, and a superseded one skips | Accepted · amended by [ADR-0310](0310-the-superseded-check-runs-only-on-a-main-push.md), [ADR-0499](0499-the-build-runs-in-two-jobs-and-only-ci-on-main-writes-the-gradle-caches.md) |
 | [0277](0277-the-lager-publishes-the-personal-and-shared-rebooking-as-rebookcommands.md) | The Lager publishes the personal/shared rebooking as `RebookCommands` | Accepted |
 | [0278](0278-members-share-their-own-stock-through-me-stock-not-org-stock.md) | Members share their own stock through `/me/stock`, not `/org-stock` | Accepted |
 | [0279](0279-the-testing-system-is-seeded-through-its-api-and-emptied-by-a-database-wipe.md) | The testing system is seeded through its API and emptied by a database wipe | Accepted |
@@ -378,12 +378,12 @@ either end.
 | [0309](0309-blueprint-stat-base-values-come-from-the-sc-wiki-item-payload.md) | Blueprint stat base values come from the SC Wiki item payload | Accepted · partly superseded by [ADR-0342](0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md) |
 | [0310](0310-the-superseded-check-runs-only-on-a-main-push.md) | The superseded check runs only on a `main` push | Accepted |
 | [0311](0311-the-exchange-label-job-runs-only-on-events-that-can-change-its-verdict.md) | The exchange-label job runs only on events that can change its verdict | Accepted |
-| [0312](0312-pull-requests-run-the-e2e-suite-on-two-device-classes.md) | Pull requests run the E2E suite on two device classes; the nightly run keeps all six | Accepted · amended by [ADR-0425](0425-the-e2e-suite-runs-in-two-shards-per-matrix-cell.md) |
+| [0312](0312-pull-requests-run-the-e2e-suite-on-two-device-classes.md) | Pull requests run the E2E suite on two device classes; the nightly run keeps all six | Superseded by [ADR-0498](0498-pull-requests-run-the-whole-e2e-suite-on-chromium-and-the-browser-sensitive-part-on-the-others.md) · amended by [ADR-0425](0425-the-e2e-suite-runs-in-two-shards-per-matrix-cell.md) |
 | [0313](0313-codeql-analyses-the-buildless-languages-in-one-job.md) | CodeQL analyses the buildless languages in one job | Accepted |
 | [0314](0314-codeql-extracts-java-from-the-main-sources-only.md) | CodeQL extracts Java from the main sources only | Accepted |
 | [0315](0315-the-small-required-gates-run-as-one-job-and-for-real-in-the-merge-group.md) | The small required gates run as one job, and for real in the merge group | Accepted |
 | [0316](0316-the-trivy-scan-runs-inside-the-image-build-job.md) | The Trivy scan runs inside the image build job | Accepted |
-| [0317](0317-the-e2e-image-build-reads-a-registry-cache-that-only-main-writes.md) | The E2E image build reads a registry layer cache that only `main` writes | Accepted |
+| [0317](0317-the-e2e-image-build-reads-a-registry-cache-that-only-main-writes.md) | The E2E image build reads a registry layer cache that only `main` writes | Accepted · amended by [ADR-0498](0498-pull-requests-run-the-whole-e2e-suite-on-chromium-and-the-browser-sensitive-part-on-the-others.md) |
 | [0318](0318-the-frontends-keycloak-back-channel-runs-on-the-internal-connector.md) | The frontend's Keycloak back-channel runs on the internal connector | Accepted |
 | [0319](0319-the-host-follows-the-rhel-fhs-layout-and-the-product-carries-no-legacy-name.md) | The host follows the RHEL/FHS layout and the product carries no legacy name | Accepted |
 | [0320](0320-a-need-shows-its-linked-orders-stock-and-only-donations-and-purchases-cover-it.md) | A need shows its linked order's stock, and only donations and purchases cover it | Accepted |
@@ -391,7 +391,7 @@ either end.
 | [0322](0322-a-kommandoleiter-needs-no-kommandogruppe.md) | A Kommandoleiter needs no Kommandogruppe | Accepted |
 | [0323](0323-the-start-page-opens-through-one-entry-point-and-the-full-reset-takes-no-version.md) | The start page opens through one entry point, and the full reset takes no version | Accepted |
 | [0324](0324-the-dependency-scan-reads-a-cached-nvd-feed-refreshed-on-its-own-schedule.md) | The dependency scan reads a cached NVD feed, refreshed on its own schedule | Superseded by [ADR-0325](0325-dependencies-are-checked-against-the-github-advisory-database.md) |
-| [0325](0325-dependencies-are-checked-against-the-github-advisory-database.md) | Dependencies are checked against the GitHub Advisory Database, not the NVD | Accepted |
+| [0325](0325-dependencies-are-checked-against-the-github-advisory-database.md) | Dependencies are checked against the GitHub Advisory Database, not the NVD | Accepted · amended by [ADR-0499](0499-the-build-runs-in-two-jobs-and-only-ci-on-main-writes-the-gradle-caches.md) |
 | [0326](0326-the-backend-serves-the-dashboard-widget-catalogue-and-widget-fragments-share-one-controller-kind.md) | The backend serves the dashboard widget catalogue, and widget fragments share one controller kind | Accepted |
 | [0327](0327-agents-md-is-the-vendor-neutral-agent-instructions.md) | AGENTS.md is the vendor-neutral agent instructions | Accepted |
 | [0328](0328-the-admin-dashboard-widgets-listen-to-one-backend-published-admin-room.md) | The admin dashboard widgets listen to one backend-published admin room | Accepted |
@@ -491,7 +491,7 @@ either end.
 | [0422](0422-the-licence-page-also-lists-the-third-party-layers-of-the-public-sandbox-images.md) | The licence page also lists the third-party layers of the public sandbox images | Accepted |
 | [0423](0423-the-licence-page-lists-the-libraries-the-images-carry.md) | The licence page lists the libraries the images carry | Accepted |
 | [0424](0424-the-public-surface-names-only-what-its-operation-needs.md) | The public surface names only what its operation needs | Accepted |
-| [0425](0425-the-e2e-suite-runs-in-two-shards-per-matrix-cell.md) | The E2E suite runs in two shards per matrix cell | Accepted |
+| [0425](0425-the-e2e-suite-runs-in-two-shards-per-matrix-cell.md) | The E2E suite runs in two shards per matrix cell | Accepted · amended by [ADR-0498](0498-pull-requests-run-the-whole-e2e-suite-on-chromium-and-the-browser-sensitive-part-on-the-others.md) |
 | [0426](0426-the-edge-redacts-its-error-log-bounds-each-body-and-forwards-only-its-own-headers.md) | The edge redacts its error log, bounds each body and forwards only its own headers | Accepted |
 | [0427](0427-admin-rights-require-a-second-factor-the-identity-provider-attests-in-the-token.md) | Admin rights require a second factor the identity provider attests in the token | Accepted |
 | [0428](0428-each-service-logs-in-to-its-database-as-a-non-superuser-owner-role.md) | Each service logs in to its database as a non-superuser owner role | Accepted |
@@ -559,4 +559,6 @@ either end.
 | [0495](0495-loadouts-are-a-resource-of-their-own-on-the-exchange.md) | Loadouts are a resource of their own on the exchange | Accepted |
 | [0496](0496-backups-go-to-an-append-only-store-one-repository-per-month.md) | Backups go to an append-only store, one repository per month | Accepted |
 | [0497](0497-the-fan-kit-band-shows-one-trademark-attribution.md) | The Fan Kit band shows one trademark attribution | Accepted |
+| [0498](0498-pull-requests-run-the-whole-e2e-suite-on-chromium-and-the-browser-sensitive-part-on-the-others.md) | Pull requests run the whole E2E suite on Chromium and only its browser-sensitive part on Firefox and WebKit | Accepted |
+| [0499](0499-the-build-runs-in-two-jobs-and-only-ci-on-main-writes-the-gradle-caches.md) | The build runs in two jobs, and only CI on `main` writes the Gradle caches | Accepted |
 | [0500](0500-a-release-can-be-installed-without-starting-it.md) | A release can be installed without starting it, and the timer waits until it is applied | Accepted |

@@ -1775,13 +1775,13 @@ produced artifact.
   stays `git describe` and the entry is reused. Before the guard the same run failed because the
   `ProcessOutputValueSource` could not start `git`, which discarded the entry — with and without
   `-PappVersion` (2026-10-17). `scripts/check-gitless-config-cache.sh` asserts those four runs and
-  is a step of `ci.yml`'s `build` job, after the build that leaves the daemon and the Gradle caches
+  is a step of `ci.yml`'s `gradle-checks` action, after the build that leaves the daemon and the Gradle caches
   warm — 28 s for all four, measured locally.
 
 **Enforced by:** `.github/workflows/release-images.yml` (`plan`, `build`, `merge`) ·
 `.github/scripts/image_reuse_plan.py` · `.github/workflows/promote.yml` (`sync-testing`) ·
 `frontend/build.gradle.kts` (`resolvedAppVersion`) · `scripts/check-gitless-config-cache.sh`
-(`ci.yml`, `build`) · **Decision:** [ADR-0137](../adr/0137-one-image-build-per-commit-and-no-buildkit-layer-cache.md),
+(`.github/actions/gradle-checks`) · **Decision:** [ADR-0137](../adr/0137-one-image-build-per-commit-and-no-buildkit-layer-cache.md),
 [ADR-0210](../adr/0210-a-main-push-that-changes-no-image-input-re-tags-the-previous-build.md),
 [ADR-0316](../adr/0316-the-trivy-scan-runs-inside-the-image-build-job.md)
 
@@ -2344,6 +2344,8 @@ to the shared group and restores the defect exactly.
   reports `skipped` and **none of them is cancelled**; a run that is cancelled must be one whose
   gate was true, superseded by a newer qualifying run.
 - [ ] Applying `e2e` to an already-open PR starts the suite without waiting for a further push.
+- [ ] A draft runs no suite; marking it ready for review starts the suite when it carries `e2e`
+  (ADR-0498).
 - [ ] Toggling a label other than `e2e` on an `e2e`-labelled PR starts **no** suite.
 - [ ] A further push to an `e2e`-labelled PR supersedes the in-flight suite rather than running a
   second one beside it.
@@ -2354,15 +2356,21 @@ to the shared group and restores the defect exactly.
   two jobs that carry the gate: `build-stack` (`packages: read`) reads the GHCR layer cache
   `basetool-e2e-cache`; `build-stack-main` (`packages: write`) runs instead on a non-pull-request
   run on `main` and also writes it. A pull request never holds `packages: write`, and a run whose
-  gate is false builds nothing (ADR-0317).
+  gate is false builds nothing (ADR-0317). `e2e-image-cache.yml` writes the cache as well, on a push
+  to `main` that changes a build file.
+- [ ] Only the E2E images of a pull request that leaves `docker/app/` alone are built without the AOT
+  cache (`AOT_TRAINING=false`); every other build runs the training of REQ-OPS-030. `E2ePrebuiltImageParityTest` fails when another
+  build definition names the switch.
 - [ ] `e2e.yml` carries no `merge_group` trigger: its gate admits any event that is not a pull
   request, so a merge group would start the whole suite (REQ-OPS-044).
-- [ ] A pull request runs the suite on the three engines × `375x812` and `1600x900`; the nightly
-  `schedule` and every `workflow_dispatch` run all six device classes. `check_e2e_device_matrix.py`
-  fails when the full axis and `DEVICE_CLASSES` disagree or the pull-request axis is not a non-empty
-  subset of the full one (ADR-0312). Each cell runs in the shards of REQ-OPS-066.
+- [ ] A pull request runs the whole suite on Chromium, and on Firefox and WebKit the tests tagged
+  `browser-sensitive` with the layout sweep on `375x812` and `1600x900`. The nightly `schedule` and
+  every `workflow_dispatch` run everything on all three engines (ADR-0498). `check_e2e_matrix.py`
+  fails when a list leaves out an engine or a shard, when a leg other than Firefox or WebKit on a
+  pull request is restricted, or when a leg names a device class `DEVICE_CLASSES` does not declare.
 - [ ] The `Exchange changes carry the e2e label` job runs on `opened`, `synchronize`, `reopened` and
-  on `labeled` only for the `e2e` label; any other label starts no runner for it (ADR-0311).
+  on `labeled` only for the `e2e` label, for drafts too; any other label starts no runner for it
+  (ADR-0311).
 - [ ] Isolated E2E stacks disable the UEX and SC Wiki schedulers through their canonical Spring
   properties. Catalogue-dependent flows bootstrap their own synthetic prices, terminals and location
   choices before the first cached read; neither a live upstream feed nor another test's side effects
@@ -2370,21 +2378,22 @@ to the shared group and restores the defect exactly.
 - [ ] The Compose E2E override clears the inherited static host mappings for backend, frontend
   and ingest so Keycloak's network alias resolves the issuer from those containers.
 - [ ] The E2E and smoke workflows cache Playwright browsers by distribution release, CPU
-  architecture, engine and dependency catalog hash. A runner on another release downloads its
-  own browser binaries even when Playwright uses the same browser revision.
+  architecture, engine and Playwright version, and save them only on `main`. A runner on another
+  release downloads its own browser binaries even when Playwright uses the same browser revision.
 - [ ] Every E2E and smoke test method runs under a three-minute timeout, so a browser call that is
   never answered fails that one test and names it, instead of holding the shard until the job's
   45-minute limit; a method that legitimately runs longer carries its own `@Timeout`.
 
 **Enforced by:** `frontend/src/e2e/resources/junit-platform.properties` (the default test timeout) ·
 `.github/workflows/e2e.yml` (`concurrency.group`, `jobs.e2e.if`,
-`jobs.build-stack.if`, `jobs.build-stack-main.if`, `jobs.exchange-label.if`, the `device` axis) ·
+`jobs.build-stack.if`, `jobs.build-stack-main.if`, `jobs.exchange-label.if`, `jobs.e2e.strategy`) ·
 `.github/actions/build-e2e-images` · `.github/actions/cache-playwright-browsers` ·
 `.github/scripts/build_e2e_images.sh` ·
-`.github/scripts/check_e2e_gate_mirror.py` · `.github/scripts/check_e2e_device_matrix.py` ·
+`.github/scripts/check_e2e_gate_mirror.py` · `.github/scripts/check_e2e_matrix.py` ·
+`.github/workflows/e2e-image-cache.yml` · `E2ePrebuiltImageParityTest` ·
 `.github/workflows/repo-lint.yml` (`Repository gates` → `e2e-gate-mirror / …`) · **Decision:** [ADR-0169](../adr/0169-the-e2e-concurrency-group-is-keyed-on-the-gates-own-verdict.md),
 [ADR-0311](../adr/0311-the-exchange-label-job-runs-only-on-events-that-can-change-its-verdict.md),
-[ADR-0312](../adr/0312-pull-requests-run-the-e2e-suite-on-two-device-classes.md),
+[ADR-0498](../adr/0498-pull-requests-run-the-whole-e2e-suite-on-chromium-and-the-browser-sensitive-part-on-the-others.md),
 [ADR-0317](../adr/0317-the-e2e-image-build-reads-a-registry-cache-that-only-main-writes.md)
 
 ## Out of scope
@@ -3741,6 +3750,8 @@ says so instead of disappearing (ADR-0276).
   is a strict ancestor of `main`'s current tip skips `Build, Test & Lint`, and the run ends successful with a `::notice` and a
   job-summary line naming the tip. The tip's own run carries the verdict for a tree that contains the
   skipped commit.
+- **The run of a `main` push builds on what the merge group already did** and is the one writer of the
+  Gradle caches (REQ-OPS-074).
 - **The decision fails open.** Anything but a confirmed `ahead` comparison builds — an unreadable tip,
   an unreadable comparison, a non-ancestor (force push), any event that is not a `main` push, and the
   gate job's own failure or cancellation. `Build, Test & Lint` is skipped only on an explicit
@@ -3770,7 +3781,7 @@ says so instead of disappearing (ADR-0276).
 **Decision:**
 [ADR-0276](../adr/0276-every-main-push-gets-its-own-ci-run-and-a-superseded-one-skips.md),
 [ADR-0310](../adr/0310-the-superseded-check-runs-only-on-a-main-push.md) ·
-**Related:** REQ-OPS-044, ADR-0137
+**Related:** REQ-OPS-044, REQ-OPS-074, ADR-0137
 
 ### REQ-OPS-050 — The testing system is seeded through its API and emptied by a database wipe
 
@@ -3936,16 +3947,17 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
   request from a fork skips the submission and is reviewed on its manifests. In the merge queue
   (`merge_group`) both jobs skip, so the required *Dependency review* check reports as passed: the
   pull request's own review has already judged the dependencies it adds.
-- **The full scan.** `vulnerability-scan.yml` runs on every push to `main`, weekly, on
-  `workflow_dispatch`, and on pull requests that touch the Gradle build files, the catalog, the
+- **The full scan.** `vulnerability-scan.yml` runs daily, on `workflow_dispatch`, and on pushes to
+  `main` and pull requests that touch the Gradle build files, the catalog, the
   verification metadata, an npm lockfile or the scan's own files. It builds the CycloneDX SBOMs of
   `backend`, `frontend`, `ingest` and `keycloak-spi` from their resolved runtime classpaths
   (REQ-OPS-025) and runs Trivy over each SBOM and over `frontend/package-lock.json` and
   `.github/tools/markdownlint/package-lock.json`, dev dependencies included, with the settings of
-  the image scans (REQ-OPS-024): `HIGH,CRITICAL`, `ignore-unfixed`. A finding fails that target's
-  `Scan (<target>)` job. Outside pull requests each target's SARIF goes to the Security tab under
+  the image scans (REQ-OPS-024): `HIGH,CRITICAL`, `ignore-unfixed`. One job, `Scan the
+  dependencies`, scans all six; a finding fails that target's `Scan <target>` step and the other
+  targets are still scanned. Outside pull requests each target's SARIF goes to the Security tab under
   the category `trivy-deps-<target>`. A failed scheduled scan opens or comments on the issue
-  *Weekly vulnerability scan failed*.
+  *Scheduled vulnerability scan failed*.
 - **Accepted findings expire.** An advisory that does not apply is listed in
   `.github/trivy/ignore.yaml` with its id, the `purls` or `paths` it is limited to, a `statement`
   why it does not apply and an `expired_at` no more than six months ahead; from that day on the
@@ -3984,7 +3996,7 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
   applies to the exit code with SARIF output.
 - [x] A local Trivy 0.70.0 run over the four SBOMs with these settings exits 0, and exits 1 on the
   MEDIUM finding of the backend SBOM once MEDIUM is included.
-- [ ] *Dependency review* and every `Scan (<target>)` job pass on the pull request that introduces
+- [ ] *Dependency review* and `Scan the dependencies` pass on the pull request that introduces
   them.
 - [ ] Every digest-pinned image of `quadlet/systemd` gets a `Scan image (<repository>)` job whose
   summary counts fixed and unfixed `HIGH,CRITICAL` findings.
@@ -3997,7 +4009,7 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
 
 **Enforced by:** `.github/workflows/dependency-submission.yml` ·
 `.github/workflows/vulnerability-scan.yml` · `.github/trivy/ignore.yaml` ·
-`.github/actions/report-failed-run` · **Decision:**
+`.github/actions/scan-dependencies` · `.github/actions/report-failed-run` · **Decision:**
 [ADR-0325](../adr/0325-dependencies-are-checked-against-the-github-advisory-database.md) ·
 [ADR-0460](../adr/0460-a-code-scanning-category-names-the-scanned-image-never-its-version.md) ·
 **Related:** REQ-OPS-024, REQ-OPS-025, REQ-OPS-034
@@ -4418,49 +4430,47 @@ resolve and reports reads, parameters and format arguments in that code as unuse
 **Enforced by:** `gradle.properties` · `build-logic/src/main/kotlin/basetool.java-conventions.gradle.kts`
 · `.github/workflows/codeql.yml` (the JDK 17 resolution step) · **Related:** REQ-OPS-046
 
-### REQ-OPS-066 — Every E2E cell runs in shards that finish well inside the job limit
+### REQ-OPS-066 — Every E2E job runs a part of the suite that finishes well inside the job limit
 
 **Status:** Accepted
 
 An `E2E flows` job boots one stack and runs its classes on it one after another, and the suite grows
 with every feature. A job the 45-minute limit cancels reports nothing about the code: every test that
-ran may have passed, and the whole cell has to run again. Between 2026-11-26 and 2026-11-30, nine of
-26 pull-request runs lost a leg that way, and the nightly Firefox median had risen from about
-24 minutes in late October to 34–45 minutes (ADR-0425).
+ran may have passed, and the job has to run again (ADR-0425).
 
-- **Each `(browser, device)` cell runs in `E2E_SHARDS` shards**, the `shard` axis of `e2e.yml`. Each
-  shard is a job of its own with its own stack, and passes `-Pe2e.shard=<index>/<total>` to
-  `e2eTest`.
-- **A test class runs in exactly one shard of a cell.** `TestShardFilter` keeps a class when the hash
-  of its top-level class name selects the shard, so the shards together run the whole suite once
-  per cell and a nested class stays with its outer class.
-- **The suite never holds more than 18 runners at once** (`max-parallel`), what the unsharded nightly
-  matrix held; a pull request runs 12 jobs.
-- **The slowest shard keeps a third of the limit free.** When its median job time passes 30 minutes,
-  a runner a third slower would no longer finish, and `E2E_SHARDS` goes up.
+- **An engine runs in shards.** Each leg of `e2e.yml` names its engine, its shard and the engine's
+  number of shards; it is a job of its own with its own stack, and passes
+  `-Pe2e.shard=<index>/<total>` to `e2eTest`.
+- **A test class runs in exactly one shard of an engine.** `TestShardFilter` keeps a class when the
+  hash of its top-level class name selects the shard, so the shards together run the engine's
+  selection once and a nested class stays with its outer class.
+- **A pull request holds 4 runners, the nightly run 6** (REQ-OPS-027, ADR-0498).
+- **The slowest job keeps a third of the limit free.** When its median time passes 30 minutes,
+  a runner a third slower would no longer finish, and the engine gets another shard.
 
 **Acceptance**
 
 - [x] For two to four shards every class belongs to exactly one, a nested method stays in its
   top-level class's shard, an unset shard keeps every test and a malformed one fails the run
   (`TestShardTest`, `TestShardFilterTest`).
-- [x] `check_e2e_device_matrix.py` fails when the `shard` axis misses or repeats a shard of
-  `1..E2E_SHARDS` or the run step stops passing `-Pe2e.shard`, and `E2eShardWiringTest` fails when
-  `e2eTest` stops handing it to the filter or the `e2e` source set stops registering the filter.
+- [x] `check_e2e_matrix.py` fails when an engine misses or repeats a shard or the run step stops
+  passing `-Pe2e.shard`, `-Pe2e.tag` or `-Pe2e.layoutDevices`, and `E2eShardWiringTest` fails when
+  `e2eTest` stops handing the shard to the filter or the `e2e` source set stops registering it.
 - [x] A dry run of `e2eTest` (`--test-dry-run`) with `-Pe2e.shard=1/2` and `2/2` lists two disjoint
   sets of classes whose union is the unsharded run's.
-- [ ] On a pull request with the `e2e` label every shard job finishes green under 30 minutes, and the
-  two shards of a cell report the cell's full test count together.
-- [ ] A nightly run completes its 36 shard jobs in two waves of at most 18 without a cancelled job.
+- [ ] On a pull request with the `e2e` label every job finishes green under 30 minutes, and the
+  shards of Chromium report the full test count together.
+- [ ] A nightly run completes its 6 jobs without a cancelled one.
 
-**Enforced by:** `.github/workflows/e2e.yml` (`jobs.e2e`: the `shard` axis, `E2E_SHARDS`,
-`max-parallel`, `-Pe2e.shard`) · `frontend/build.gradle.kts` (`e2eTest`) ·
+**Enforced by:** `.github/workflows/e2e.yml` (`jobs.e2e.strategy`, `-Pe2e.shard`) ·
+`frontend/build.gradle.kts` (`e2eTest`) ·
 `frontend/src/e2e/resources/META-INF/services/org.junit.platform.launcher.PostDiscoveryFilter` ·
 `test-support/src/main/java/de/greluc/krt/profit/basetool/testsupport/shard/TestShard.java`,
-`TestShardFilter.java` · `.github/scripts/check_e2e_device_matrix.py` ·
+`TestShardFilter.java` · `.github/scripts/check_e2e_matrix.py` ·
 `frontend/src/test/java/de/greluc/krt/profit/basetool/frontend/architecture/E2eShardWiringTest.java` ·
-**Decision:** [ADR-0425](../adr/0425-the-e2e-suite-runs-in-two-shards-per-matrix-cell.md) ·
-**Related:** REQ-OPS-027, ADR-0312, ADR-0310
+**Decision:** [ADR-0425](../adr/0425-the-e2e-suite-runs-in-two-shards-per-matrix-cell.md),
+[ADR-0498](../adr/0498-pull-requests-run-the-whole-e2e-suite-on-chromium-and-the-browser-sensitive-part-on-the-others.md) ·
+**Related:** REQ-OPS-027, REQ-OPS-074
 
 ### REQ-OPS-067 — Every E2E SQL seed applies to the migrated schema the way the stack runs it
 
@@ -4625,7 +4635,7 @@ connection with Keycloak stays classical while the other internal hops prefer `X
   verifies its signature, pins the unit to it like the app images and rolls the pin back with them.
   It refuses a unit that names `basetool-keycloak` when the target has no resolvable Keycloak image,
   so the tag is never pulled unverified, and gates a change of the Keycloak line (REQ-OPS-006).
-- **The weekly runtime-image scan covers it**: `vulnerability-scan.yml` scans the `:stable` the
+- **The daily runtime-image scan covers it**: `vulnerability-scan.yml` scans the `:stable` the
   Keycloak unit names, once it has been published.
 
 **Acceptance**
@@ -4766,6 +4776,52 @@ that fails on the code before the fix, and CI says on the pull request whether i
 `Repository gates` → `fail-before / …`) · **Decision:**
 [ADR-0445](../adr/0445-a-fix-is-checked-against-the-code-before-the-fix.md) · **Related:**
 REQ-OPS-037
+
+### REQ-OPS-074 — CI does each piece of work once, and only `main` writes the shared caches
+
+**Status:** Accepted
+
+The organisation has 20 concurrent runners and one repository has 10 GB of Actions caches. A job that
+repeats work, or a cache entry nobody restores, is paid for by every open pull request (ADR-0499).
+
+- **The build runs in two parallel jobs**, `:backend:build` and `build -x :backend:build`, which
+  together run every task of `./gradlew build`. The second also fetches the exchange baseline and
+  checks the SBOMs and the git-less configuration cache.
+- **`Build, Test & Lint` judges them.** It runs whatever the result of the jobs it needs and fails
+  unless the build jobs of its event succeeded, because GitHub counts a skipped required job as
+  passed.
+- **A push to `main` takes over the merge group's work.** It restores the build-cache entries the
+  successful merge-group run of the same commit uploaded and runs the full `./gradlew build`. Without
+  such a run it builds everything itself.
+- **Only that run writes the Gradle caches.** Every other workflow restores them read-only, and
+  `cache-janitor.yml` keeps the newest `gradle-home-` entry per runner platform with the bundles it
+  refers to. It also runs after every CodeQL run, because GitHub's Code Quality analysis saves a
+  dependency cache of 1.2 GB on each push to a pull request and this repository cannot turn that
+  off. Playwright browsers are saved on `main` only. No composite action sets up Gradle for a
+  workflow, because the post step would then save the caches (`repo-lint.yml`).
+- **What a pull request and its merge group already checked is not repeated on the push.** Repo Lint
+  runs nightly instead and opens an issue when it fails; the vulnerability scan runs daily and on a
+  push that changes a dependency file (REQ-OPS-054).
+- **A pull request builds only the sandbox images its files go into, for amd64.** A push to `main`, a
+  release tag and a change of the build definition build all of them for both architectures.
+
+**Acceptance**
+
+- [x] A dry run of the two halves lists every task a dry run of `./gradlew build` lists.
+- [x] `sandbox_image_plan.py --selftest` covers each path group, the build definition and an unknown
+  path, which plans every image.
+- [x] `prune_gradle_caches.py --selftest` drops the home entry of a job that no longer writes one.
+- [ ] A pull request whose backend build fails has a failed `Build, Test & Lint`.
+- [ ] The push run after a queued merge reports the entries it took over and runs no test the merge
+  group ran.
+- [ ] The Actions caches stay below 10 GB for a week after the change.
+
+**Enforced by:** `.github/workflows/ci.yml` · `.github/actions/gradle-checks` ·
+`.github/scripts/take_over_build_cache.sh` · `.github/actions/setup-jdk-gradle` ·
+`.github/actions/cache-playwright-browsers` · `.github/scripts/prune_gradle_caches.py` ·
+`.github/scripts/sandbox_image_plan.py` · **Decision:**
+[ADR-0499](../adr/0499-the-build-runs-in-two-jobs-and-only-ci-on-main-writes-the-gradle-caches.md) ·
+**Related:** REQ-OPS-027, REQ-OPS-044, REQ-OPS-049, REQ-OPS-054
 
 ### REQ-OPS-075 — A release can be installed without starting it
 
