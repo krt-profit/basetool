@@ -17,23 +17,28 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.hangar.internal;
+package de.greluc.krt.profit.basetool.backend.loadout.api;
 
-import de.greluc.krt.profit.basetool.backend.travel.api.StoredShipDrive;
-import de.greluc.krt.profit.basetool.backend.travel.api.StoredShipDrives;
-import java.util.Collection;
 import java.util.Map;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
-import org.springframework.stereotype.Component;
+import org.jetbrains.annotations.Unmodifiable;
 
-/** Tells the travel model that a hangar ship, which has no loadout, flies as its type leaves it. */
-@Component
-class HangarShipDrives implements StoredShipDrives {
+/** Answers what the loadouts of hangar ships mean for a journey (REQ-LOADOUT-044). */
+public interface ShipOutfitReader {
 
+  /** The most ships one read answers for. */
+  int MAX_SHIPS = 10;
+
+  /**
+   * Reads the drive and the cargo of some ships with a number of queries that does not depend on
+   * how many there are. The caller checks who may ask about a ship.
+   *
+   * @param choices the loadout each ship flies with, by ship
+   * @return the answer by ship; a ship the hangar does not hold is absent
+   * @throws IllegalArgumentException when more than {@link #MAX_SHIPS} ships are asked for
+   */
   @NotNull
-  @Override
-  public Map<UUID, StoredShipDrive> activeDrivesOf(@NotNull Collection<UUID> shipIds) {
-    return Map.of();
-  }
+  @Unmodifiable
+  Map<UUID, ShipOutfit> read(@NotNull Map<UUID, LoadoutChoice> choices);
 }

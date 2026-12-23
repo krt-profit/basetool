@@ -81,6 +81,27 @@ record ResolvedSlot(
   }
 
   /**
+   * Tells whether the port holds a part of an item type.
+   *
+   * @param type the item type as the game files spell it
+   * @return whether its part has the type; when no item type is known, whether the port takes it
+   */
+  boolean holds(@NotNull String type) {
+    String itemType = item == null ? null : item.type();
+    return itemType == null ? takes(type) : type.equals(itemType);
+  }
+
+  /**
+   * Tells whether the port takes parts of an item type.
+   *
+   * @param type the item type as the game files spell it
+   * @return {@code true} when one of its entries names the type
+   */
+  boolean takes(@NotNull String type) {
+    return port.types().stream().map(LoadoutSlotKind::withoutSubType).anyMatch(type::equals);
+  }
+
+  /**
    * Tells whether the port holds a factory part the catalogue does not know.
    *
    * @return {@code true} when a part is mounted that has no catalogue item

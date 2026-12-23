@@ -544,8 +544,13 @@ second request is `GET /api/v1/loadouts/marks`.
 - The **effective cargo capacity** is the sum over the cargo grids mounted in the loadout, without
   grids for mined ore. When the loadout changes no part that carries a grid, the answer is "as the
   type". The container sizes come from the same grids (REQ-P4K-104).
+- A grid whose capacity the catalogue does not state, or that it does not know, makes the answer
+  "unknown". A loadout that mounts no grid answers with 0 SCU.
+- The reason of a part standing in is one of: the loadout's part is retired, it does not fit, or the
+  drive slot is empty.
 - An explicitly empty drive slot answers with the factory drive, named as standing in. In the
   calculator the slot stays empty.
+- One read takes at most ten ships. A ship the hangar does not hold has no answer.
 - The answer has no loadout name, note, acquisition or link.
 - The caller checks access. The module does not know what a route or a mission is.
 - `loadout` implements the SPI through which `travel` reads a stored ship's drive, in place of the
@@ -554,10 +559,15 @@ second request is `GET /api/v1/loadouts/marks`.
 
 **Acceptance**
 
-- [ ] Ten ships cost no more queries than one.
-- [ ] A Retaliator with cargo modules answers with their sum, one without a changed grid "as the type".
-- [ ] A dormant loadout, chosen or active, answers like the default one.
+- [x] Ten ships cost no more queries than one.
+- [x] A Retaliator with cargo modules answers with their sum, one without a changed grid "as the type".
+- [x] A dormant loadout, chosen or active, answers like the default one.
 - [ ] The starmap and a trade route give the same flight time for a ship with an active loadout.
+
+The read is `loadout.api.ShipOutfitReader`. The flight values come from `travel.api.ShipDrives`, which the
+starmap and the trade routes ask as well, so an active loadout has one drive for all three.
+
+**Tests:** `ShipOutfitServiceTest`, `EffectiveShipDrivesTest`
 
 ### The editor
 

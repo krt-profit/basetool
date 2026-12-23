@@ -69,7 +69,7 @@ final class DefenceValues {
         shields.add(
             new LoadoutShieldDto(
                 part.named(), health.value(), LoadoutFactDto.of(part.values(), SHIELD_FACTS)));
-      } else if (part.isOfType(ARMOUR)) {
+      } else if (part.slot().holds(ARMOUR)) {
         armour.add(
             new LoadoutArmourDto(
                 part.named(),

@@ -1,0 +1,377 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.loadout.internal;
+
+import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFixtures.NOSE;
+import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFixtures.SHIELD;
+import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFixtures.entry;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
+import de.greluc.krt.profit.basetool.backend.identity.api.User;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutChoice;
+import de.greluc.krt.profit.basetool.backend.loadout.api.OutfitCargo;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfit;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfitReader;
+import de.greluc.krt.profit.basetool.backend.loadout.api.StandInPart;
+import de.greluc.krt.profit.basetool.backend.loadout.api.StandInReason;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
+import de.greluc.krt.profit.basetool.backend.support.StatementCounter;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
+import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrive;
+import de.greluc.krt.profit.basetool.backend.travel.api.ShipDriveQuery;
+import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrives;
+import jakarta.persistence.EntityManager;
+import java.lang.reflect.RecordComponent;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
+import org.springframework.transaction.annotation.Transactional;
+
+/** One read answers with the drive and the cargo of up to ten hangar ships (REQ-LOADOUT-044). */
+@SpringBootTest
+@Transactional
+class ShipOutfitServiceTest {
+
+  private static final String DRIVE = "drive";
+  private static final String FRONT = "front_module";
+  private static final String REAR = "rear_module";
+  private static final double FACTORY_SPEED = 100_000_000;
+  private static final double OTHER_SPEED = 200_000_000;
+
+  @Autowired private ShipOutfitReader outfits;
+  @Autowired private ShipDrives drives;
+  @Autowired private LoadoutService loadouts;
+  @Autowired private LoadoutEquipmentService equipment;
+  @Autowired private ActiveLoadoutService active;
+  @Autowired private EntityManager entityManager;
+  @Autowired private ApplicationContext context;
+
+  private HangarFixtures hangar;
+  private EquipmentFixtures parts;
+  private PartValueFixtures values;
+  private User member;
+  private UUID ship;
+  private UUID factoryDrive;
+  private UUID otherDrive;
+
+  @BeforeEach
+  void seed() {
+    hangar = HangarFixtures.of(context).withTag("Outfit" + UUID.randomUUID());
+    parts = new EquipmentFixtures(context, hangar);
+    values = new PartValueFixtures(entityManager);
+    member = hangar.user("member");
+    ship = hangar.ship(member, parts.type).getId();
+    factoryDrive = drive("Factory drive", FACTORY_SPEED);
+    otherDrive = drive("Other drive", OTHER_SPEED);
+    parts.shipPort(null, DRIVE, "QuantumDrive", 1, factoryDrive);
+  }
+
+  @Test
+  void withoutAMark_theDefaultLoadoutCounts() {
+    loadout(ship, "Unmarked", entry(DRIVE, otherDrive));
+
+    ShipOutfit outfit = read(ship, new LoadoutChoice.Active());
+
+    assertThat(outfit.loadoutId()).isNull();
+    assertThat(outfit.chosenGone()).isFalse();
+    assertThat(speed(outfit)).isEqualTo(FACTORY_SPEED);
+    assertThat(known(outfit).source()).isEqualTo(DriveSource.FACTORY);
+    assertThat(outfit.cargo()).isEqualTo(new OutfitCargo.AsType());
+    assertThat(outfit.standIns()).isEmpty();
+  }
+
+  @Test
+  void eachChoice_countsItsLoadout() {
+    UUID marked = activated(loadout(ship, "Marked", entry(DRIVE, otherDrive)));
+    UUID other = loadout(ship, "Other");
+
+    assertThat(read(ship, new LoadoutChoice.Active()))
+        .extracting(ShipOutfit::loadoutId, ShipOutfitServiceTest::speed)
+        .containsExactly(marked, OTHER_SPEED);
+    assertThat(read(ship, new LoadoutChoice.Stored(other)))
+        .extracting(ShipOutfit::loadoutId, ShipOutfitServiceTest::speed)
+        .containsExactly(other, FACTORY_SPEED);
+    assertThat(read(ship, new LoadoutChoice.Default()))
+        .extracting(ShipOutfit::loadoutId, ShipOutfitServiceTest::speed)
+        .containsExactly(null, FACTORY_SPEED);
+  }
+
+  @Test
+  void aChosenLoadoutTheShipDoesNotHave_isGone_andTheActiveOneCounts() {
+    UUID marked = activated(loadout(ship, "Marked", entry(DRIVE, otherDrive)));
+    UUID second = hangar.ship(member, parts.type).getId();
+    UUID foreign = loadout(second, "Elsewhere");
+
+    for (UUID chosen : List.of(foreign, UUID.randomUUID())) {
+      ShipOutfit outfit =
+          outfits
+              .read(
+                  Map.of(
+                      ship, new LoadoutChoice.Stored(chosen), second, new LoadoutChoice.Active()))
+              .get(ship);
+
+      assertThat(outfit.chosenGone()).isTrue();
+      assertThat(outfit.loadoutId()).isEqualTo(marked);
+      assertThat(speed(outfit)).isEqualTo(OTHER_SPEED);
+    }
+  }
+
+  @Test
+  void aDormantLoadout_chosenOrActive_answersLikeTheDefaultOne() {
+    UUID marked = activated(loadout(ship, "Marked", entry(DRIVE, otherDrive)));
+    ShipOutfit factory = read(ship, new LoadoutChoice.Default());
+    hangar.markConcept(parts.type);
+    entityManager.flush();
+
+    assertThat(read(ship, new LoadoutChoice.Active())).isEqualTo(factory);
+    assertThat(read(ship, new LoadoutChoice.Stored(marked))).isEqualTo(factory);
+  }
+
+  @Test
+  void anEmptyDriveSlot_fliesWithTheFactoryDrive_whichIsNamedAsStandingIn() {
+    activated(loadout(ship, "Empty", entry(DRIVE, null), entry(SHIELD, null)));
+
+    ShipOutfit outfit = read(ship, new LoadoutChoice.Active());
+
+    assertThat(speed(outfit)).isEqualTo(FACTORY_SPEED);
+    assertThat(known(outfit).estimates()).contains(DriveEstimate.EMPTY_LOADOUT_SLOT);
+    assertThat(outfit.standIns())
+        .containsExactly(
+            new StandInPart(DRIVE, LoadoutSlotKind.QUANTUM_DRIVE, StandInReason.EMPTY_DRIVE_SLOT));
+  }
+
+  @Test
+  void aPartThatNoLongerHolds_isNamedWithItsSlotItsKindAndTheReason() {
+    activated(loadout(ship, "Stale", entry(DRIVE, otherDrive), entry(SHIELD, parts.otherShield)));
+    parts.retire(otherDrive);
+    parts.changePort(SHIELD, 3, parts.shield);
+
+    ShipOutfit outfit = read(ship, new LoadoutChoice.Active());
+
+    assertThat(speed(outfit)).isEqualTo(FACTORY_SPEED);
+    assertThat(known(outfit).estimates()).contains(DriveEstimate.STALE_LOADOUT_ENTRY);
+    assertThat(outfit.standIns())
+        .containsExactlyInAnyOrder(
+            new StandInPart(DRIVE, LoadoutSlotKind.QUANTUM_DRIVE, StandInReason.PART_RETIRED),
+            new StandInPart(SHIELD, LoadoutSlotKind.SHIELD, StandInReason.PART_DOES_NOT_FIT));
+  }
+
+  @Test
+  void aCraftedDrive_fliesAtItsCraftedSpeed() {
+    new RecipeFixtures(context)
+        .recipe(otherDrive, 1, null, BlueprintStatProperty.QUANTUM_SPEED.getPropertyKey());
+    activated(
+        loadout(
+            ship,
+            "Crafted",
+            new SlotEntryRequest(
+                DRIVE,
+                otherDrive,
+                Acquisition.CRAFTED,
+                null,
+                List.of(RecipeFixtures.quality(0, 1000)))));
+
+    ShipOutfit outfit = read(ship, new LoadoutChoice.Active());
+
+    assertThat(known(outfit).crafted()).isTrue();
+    assertThat(speed(outfit)).isGreaterThan(OTHER_SPEED);
+  }
+
+  @Test
+  void theTravelModel_readsTheSameDriveOfAnActiveLoadout() {
+    activated(loadout(ship, "Marked", entry(DRIVE, otherDrive)));
+    UUID empty = hangar.ship(member, parts.type).getId();
+    activated(loadout(empty, "Empty", entry(DRIVE, null)));
+    UUID bare = hangar.ship(member, parts.type).getId();
+
+    for (UUID flown : List.of(ship, empty, bare)) {
+      assertThat(drives.effectiveOf(List.of(new ShipDriveQuery(parts.type.getId(), flown, null))))
+          .containsExactly(read(flown, new LoadoutChoice.Active()).drive());
+    }
+  }
+
+  @Test
+  void changedCargoModules_answerWithTheirSum_andUnchangedGridsAsTheType() {
+    UUID torpedoes = parts.item("Torpedo module", "Module", 1);
+    parts.shipPort(null, FRONT, "Module", 1, torpedoes);
+    parts.shipPort(null, REAR, "Module", 1, torpedoes);
+    UUID front = cargoModule("Front cargo", 36.0, false, List.of(1.0, 2.0, 4.0));
+    UUID rear = cargoModule("Rear cargo", 38.0, false, List.of(1.0, 8.0));
+
+    assertThat(cargo(entry(FRONT, front), entry(REAR, rear)))
+        .isEqualTo(new OutfitCargo.Amount(74.0, List.of(1.0, 2.0, 4.0, 8.0)));
+    assertThat(cargo(entry(SHIELD, parts.otherShield))).isEqualTo(new OutfitCargo.AsType());
+  }
+
+  @Test
+  void aGridForMinedOre_doesNotCount_andOneOfUnknownCapacity_makesTheCargoUnknown() {
+    UUID bare = parts.item("Bare module", "Module", 1);
+    parts.shipPort(null, FRONT, "Module", 1, bare);
+    UUID stock = parts.shipPort(null, REAR, "Module", 1, parts.item("Stock cargo", "Module", 1));
+    UUID stockGrid = parts.item("Stock cargo grid", "CargoGrid", 1);
+    values.grid(stockGrid, 12.0, false, List.of(1.0));
+    parts.shipPort(stock, "grid", "CargoGrid", 1, stockGrid);
+    UUID ore = cargoModule("Ore pod", 32.0, true, List.of());
+    UUID unstated = cargoModule("Unstated", 8.0, null, List.of(1.0));
+    UUID anySize = cargoModule("Any size", 8.0, false, null);
+
+    assertThat(cargo(entry(FRONT, ore))).isEqualTo(new OutfitCargo.Amount(12.0, List.of(1.0)));
+    assertThat(cargo(entry(FRONT, unstated))).isEqualTo(new OutfitCargo.Unknown());
+    assertThat(cargo(entry(FRONT, anySize))).isEqualTo(new OutfitCargo.Amount(20.0, null));
+    assertThat(cargo(entry(REAR, bare))).isEqualTo(new OutfitCargo.Amount(0.0, List.of()));
+  }
+
+  @Test
+  void aFactoryGridTheCatalogueDoesNotKnow_makesAChangedCargoUnknown() {
+    parts.shipPort(null, FRONT, "Module", 1, parts.item("Bare module", "Module", 1));
+    parts.unknownPart(parts.shipPort(null, "hold", "Cargo", 1, null));
+    UUID module = cargoModule("Cargo", 36.0, false, List.of(1.0));
+
+    assertThat(cargo(entry(FRONT, module))).isEqualTo(new OutfitCargo.Unknown());
+    assertThat(cargo(entry(SHIELD, parts.otherShield))).isEqualTo(new OutfitCargo.AsType());
+  }
+
+  @Test
+  void tenShips_costNoMoreQueriesThanOne() throws Exception {
+    Map<UUID, LoadoutChoice> ten = new HashMap<>();
+    for (int number = 0; number < ShipOutfitReader.MAX_SHIPS; number++) {
+      UUID flown = hangar.ship(member, parts.type).getId();
+      UUID gun = parts.turretWith("Turret " + number, 2, "a", "b");
+      ten.put(
+          flown,
+          new LoadoutChoice.Stored(
+              loadout(flown, "Fit", entry(DRIVE, otherDrive), entry(NOSE, gun))));
+    }
+    UUID first = ten.keySet().iterator().next();
+    Map<UUID, LoadoutChoice> one = Map.of(first, ten.get(first));
+    queries(one);
+
+    assertThat(queries(ten)).isEqualTo(queries(one));
+    assertThat(outfits.read(ten)).hasSize(ShipOutfitReader.MAX_SHIPS);
+  }
+
+  @Test
+  void moreThanTenShips_areRefused_andAShipTheHangarDoesNotHold_isLeftOut() {
+    Map<UUID, LoadoutChoice> eleven = new HashMap<>();
+    for (int number = 0; number <= ShipOutfitReader.MAX_SHIPS; number++) {
+      eleven.put(UUID.randomUUID(), new LoadoutChoice.Active());
+    }
+
+    assertThatThrownBy(() -> outfits.read(eleven)).isInstanceOf(IllegalArgumentException.class);
+    assertThat(
+            outfits.read(
+                Map.of(
+                    ship,
+                    new LoadoutChoice.Active(),
+                    UUID.randomUUID(),
+                    new LoadoutChoice.Active())))
+        .containsOnlyKeys(ship);
+    assertThat(outfits.read(Map.of())).isEmpty();
+  }
+
+  @Test
+  void theAnswer_holdsNoNameNoteAcquisitionOrLink() {
+    assertThat(Arrays.stream(ShipOutfit.class.getRecordComponents()).map(RecordComponent::getName))
+        .containsExactly("loadoutId", "chosenGone", "drive", "cargo", "standIns");
+    assertThat(Arrays.stream(StandInPart.class.getRecordComponents()).map(RecordComponent::getName))
+        .containsExactly("slot", "kind", "reason");
+  }
+
+  private long queries(@NotNull Map<UUID, LoadoutChoice> choices) throws Exception {
+    entityManager.flush();
+    entityManager.clear();
+    return StatementCounter.preparedBy(() -> outfits.read(choices));
+  }
+
+  private @NotNull ShipOutfit read(@NotNull UUID flown, @NotNull LoadoutChoice choice) {
+    entityManager.flush();
+    entityManager.clear();
+    return outfits.read(Map.of(flown, choice)).get(flown);
+  }
+
+  private @NotNull OutfitCargo cargo(@NotNull SlotEntryRequest... entries) {
+    UUID flown = hangar.ship(member, parts.type).getId();
+    return read(flown, new LoadoutChoice.Stored(loadout(flown, "Cargo", entries))).cargo();
+  }
+
+  private static @NotNull ShipDrive.Known known(@NotNull ShipOutfit outfit) {
+    return (ShipDrive.Known) outfit.drive();
+  }
+
+  private static double speed(@NotNull ShipOutfit outfit) {
+    return known(outfit).values().driveSpeed();
+  }
+
+  private @NotNull UUID loadout(
+      @NotNull UUID onShip, @NotNull String name, @NotNull SlotEntryRequest... entries) {
+    entityManager.flush();
+    UUID id = loadouts.create(member.getId(), onShip, new LoadoutCreateRequest(name, null)).id();
+    equipment.save(
+        member.getId(), id, new LoadoutEquipmentRequest(0L, List.of(entries), null, List.of()));
+    return id;
+  }
+
+  private @NotNull UUID activated(@NotNull UUID loadout) {
+    UUID onShip = entityManager.find(Loadout.class, loadout).getShipId();
+    active.change(member.getId(), onShip, new ActiveLoadoutRequest(loadout, 0L));
+    return loadout;
+  }
+
+  private @NotNull UUID drive(@NotNull String name, double speed) {
+    UUID drive = parts.item(name, "QuantumDrive", 1);
+    GameItem item = entityManager.find(GameItem.class, drive);
+    item.setWikiType("QuantumDrive");
+    item.setSizeClass(1);
+    values.stat(drive, BlueprintStatProperty.QUANTUM_SPEED, speed);
+    values.fact(drive, GameItemFact.QUANTUM_ENGAGE_SPEED, speed / 10);
+    values.fact(drive, GameItemFact.QUANTUM_STAGE_ONE_ACCEL_RATE, 1_000_000);
+    values.fact(drive, GameItemFact.QUANTUM_STAGE_TWO_ACCEL_RATE, 2_000_000);
+    values.fact(drive, GameItemFact.QUANTUM_SPOOL_UP_TIME, 5);
+    values.fact(drive, GameItemFact.QUANTUM_COOLDOWN_TIME, 10);
+    return drive;
+  }
+
+  private @NotNull UUID cargoModule(
+      @NotNull String name,
+      double scu,
+      @Nullable Boolean miningOnly,
+      @Nullable List<Double> containers) {
+    UUID module = parts.item(name, "Module", 1);
+    UUID grid = parts.item(name + " grid", "CargoGrid", 1);
+    values.grid(grid, scu, miningOnly, containers);
+    parts.itemPortHolding(module, "grid", "CargoGrid", grid);
+    return module;
+  }
+}

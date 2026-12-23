@@ -46,6 +46,9 @@ record LoadoutEquipment(
     @NotNull @Unmodifiable Map<String, SlotAssignment> assignments,
     @Nullable UUID paintItemId) {
 
+  /** Sets nothing, which is the default loadout. */
+  static final LoadoutEquipment NONE = new LoadoutEquipment(Map.of(), Map.of(), null);
+
   /**
    * Copies the settings.
    *

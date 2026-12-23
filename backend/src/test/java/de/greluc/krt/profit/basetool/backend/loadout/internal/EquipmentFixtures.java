@@ -333,17 +333,51 @@ final class EquipmentFixtures {
   }
 
   private void itemPort(@NotNull UUID owner, @NotNull String name, int size) {
+    itemPort(owner, name, "WeaponGun", size, null);
+  }
+
+  /**
+   * Adds a port to an item that holds a part of its own.
+   *
+   * @param owner the item
+   * @param name the port's name
+   * @param type the item type it takes
+   * @param part its factory part, of size 1
+   */
+  void itemPortHolding(
+      @NotNull UUID owner, @NotNull String name, @NotNull String type, @NotNull UUID part) {
+    itemPort(owner, name, type, 1, part);
+  }
+
+  private void itemPort(
+      @NotNull UUID owner,
+      @NotNull String name,
+      @NotNull String type,
+      int size,
+      @Nullable UUID part) {
     jdbc.update(
         """
         INSERT INTO game_item_loadout_port (id, owner_item_id, position, name, min_size, max_size,
-          types, flags, port_tags, required_tags)
-        VALUES (?, ?, 0, ?, ?, ?, '{WeaponGun}', '{}', '{}', '{}')
+          types, flags, port_tags, required_tags, game_item_id)
+        VALUES (?, ?, 0, ?, ?, ?, ARRAY[?], '{}', '{}', '{}', ?)
         """,
         UUID.randomUUID(),
         owner,
         name,
         size,
-        size);
+        size,
+        type,
+        part);
+  }
+
+  /**
+   * Puts a factory part on a port that the catalogue does not hold as an item.
+   *
+   * @param port the port of the ship type
+   */
+  void unknownPart(@NotNull UUID port) {
+    jdbc.update(
+        "UPDATE ship_type_loadout_port SET item_guid = ? WHERE id = ?", UUID.randomUUID(), port);
   }
 
   private void flagged(@NotNull UUID port, @NotNull String flag) {

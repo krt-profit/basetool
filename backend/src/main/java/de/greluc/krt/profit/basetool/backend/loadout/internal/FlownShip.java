@@ -17,21 +17,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.hangar.internal;
+package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
-import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
-/** What the hangar says about its ships' quantum drives (REQ-TRADE-019). */
-class HangarShipDrivesTest {
-
-  @Test
-  @DisplayName("a hangar ship flies with its type's factory drive")
-  void aHangarShipFliesAsItsType() {
-    assertThat(new HangarShipDrives().activeDrivesOf(Set.of(UUID.randomUUID()))).isEmpty();
-  }
-}
+/**
+ * A hangar ship with its mark.
+ *
+ * @param shipId the ship
+ * @param shipTypeId its type
+ * @param activeLoadoutId the loadout marked as active, or {@code null} without one
+ */
+record FlownShip(@NotNull UUID shipId, @NotNull UUID shipTypeId, @Nullable UUID activeLoadoutId) {}

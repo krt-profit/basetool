@@ -40,6 +40,9 @@ record ResolvedLoadout(
     @NotNull @Unmodifiable List<SlotEntry> withoutSlot,
     @Nullable ResolvedPaint paint) {
 
+  /** Stands for the default loadout of a ship whose ports nobody asks for. */
+  static final ResolvedLoadout EMPTY = new ResolvedLoadout(List.of(), List.of(), null);
+
   /**
    * Copies the lists.
    *

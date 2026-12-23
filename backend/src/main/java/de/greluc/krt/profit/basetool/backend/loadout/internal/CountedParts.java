@@ -55,12 +55,21 @@ class CountedParts {
   @NotNull
   @Unmodifiable
   List<CountedPart> of(@NotNull ResolvedLoadout resolved) {
-    List<ResolvedSlot> mounted = new ArrayList<>();
-    resolved.walk(slot -> {
-      if (slot.item() != null || slot.unknownPart()) {
-        mounted.add(slot);
-      }
-    });
+    return ofAll(List.of(resolved)).getFirst();
+  }
+
+  /**
+   * Reads the mounted parts of several loadouts with a number of queries that depends neither on
+   * the loadouts nor on their parts.
+   *
+   * @param resolved the resolved loadouts
+   * @return the parts of each loadout as {@link #of} lists them, in the same order
+   */
+  @NotNull
+  @Unmodifiable
+  List<List<CountedPart>> ofAll(@NotNull List<ResolvedLoadout> resolved) {
+    List<List<ResolvedSlot>> slots = resolved.stream().map(CountedParts::mounted).toList();
+    List<ResolvedSlot> mounted = slots.stream().flatMap(List::stream).toList();
     Map<UUID, LoadoutItemValues> values =
         valuesReader.read(
             mounted.stream()
@@ -74,20 +83,33 @@ class CountedParts {
                 .map(CountedParts::crafted)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet()));
-    return mounted.stream()
-        .map(slot -> {
-          LoadoutItem item = slot.item();
-          CraftedPartQualities crafted = crafted(slot);
-          return new CountedPart(
-              slot,
-              item == null
-                  ? LoadoutItemValues.NONE
-                  : values.getOrDefault(item.id(), LoadoutItemValues.NONE),
-              crafted == null
-                  ? QualityEffect.NONE
-                  : effects.getOrDefault(crafted, QualityEffect.NONE));
-        })
+    return slots.stream()
+        .map(loadout -> loadout.stream().map(slot -> counted(slot, values, effects)).toList())
         .toList();
+  }
+
+  private static @NotNull List<ResolvedSlot> mounted(@NotNull ResolvedLoadout loadout) {
+    List<ResolvedSlot> mounted = new ArrayList<>();
+    loadout.walk(slot -> {
+      if (slot.item() != null || slot.unknownPart()) {
+        mounted.add(slot);
+      }
+    });
+    return mounted;
+  }
+
+  private static @NotNull CountedPart counted(
+      @NotNull ResolvedSlot slot,
+      @NotNull Map<UUID, LoadoutItemValues> values,
+      @NotNull Map<CraftedPartQualities, QualityEffect> effects) {
+    LoadoutItem item = slot.item();
+    CraftedPartQualities crafted = crafted(slot);
+    return new CountedPart(
+        slot,
+        item == null
+            ? LoadoutItemValues.NONE
+            : values.getOrDefault(item.id(), LoadoutItemValues.NONE),
+        crafted == null ? QualityEffect.NONE : effects.getOrDefault(crafted, QualityEffect.NONE));
   }
 
   /**

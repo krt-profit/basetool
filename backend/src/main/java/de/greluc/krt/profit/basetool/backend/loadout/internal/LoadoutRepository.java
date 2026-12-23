@@ -107,6 +107,20 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
   List<LoadoutHeader> findHeadersOf(@Param("shipIds") Collection<UUID> shipIds);
 
   /**
+   * Reads the type and the mark of some ships, those without a loadout included.
+   *
+   * @param shipIds the ships
+   * @return the ships the hangar holds
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.loadout.internal.FlownShip(
+        s.id, s.shipType.id, a.loadoutId)
+      FROM Ship s LEFT JOIN ActiveLoadout a ON a.id = s.id WHERE s.id IN :shipIds
+      """)
+  List<FlownShip> findFlownShips(@Param("shipIds") Collection<UUID> shipIds);
+
+  /**
    * Lists a ship's loadouts.
    *
    * @param shipId the ship

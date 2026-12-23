@@ -20,7 +20,6 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoGridValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceFlowUnit;
@@ -36,9 +35,6 @@ import org.jetbrains.annotations.Nullable;
 
 /** Adds up the power, cooling and cargo of a loadout (REQ-LCALC-003, REQ-LCALC-004). */
 final class ResourceValues {
-
-  /** The item type of a cargo grid, which no slot takes. */
-  private static final String CARGO_GRID = "CargoGrid";
 
   /** The facts that state the power a component draws while online, by unit. */
   private static final Map<ResourceFlowUnit, GameItemFact> POWER_DRAWN =
@@ -69,7 +65,7 @@ final class ResourceValues {
             generated(parts, LoadoutSlotKind.COOLER, ResourceValues::coolantOutput),
             drawn(parts, COOLANT_DRAWN)),
         powerPools,
-        cargo(parts));
+        CargoGrids.capacity(parts));
   }
 
   /**
@@ -119,30 +115,6 @@ final class ResourceValues {
         sum.add(part.named(), amounts, List.of());
       } else if (part.slot().unknownPart()) {
         sum.add(part.named(), null, List.of());
-      }
-    }
-    return sum.total();
-  }
-
-  /**
-   * Adds up the capacity of the cargo grids. A grid for mined goods only does not count.
-   *
-   * @param parts the mounted parts
-   * @return the capacity in SCU, or {@code null} without a grid that counts
-   */
-  static @Nullable LoadoutSumDto<Double> cargo(@NotNull List<CountedPart> parts) {
-    InstalledSum<Double> sum = new InstalledSum<>(Double::sum);
-    for (CountedPart part : parts) {
-      if (!part.isOfType(CARGO_GRID)) {
-        continue;
-      }
-      CargoGridValues grid = part.values().cargoGrid();
-      Boolean miningOnly = grid == null ? null : grid.miningOnly();
-      if (!Boolean.TRUE.equals(miningOnly)) {
-        sum.add(
-            part.named(),
-            grid == null || miningOnly == null ? null : grid.capacityScu(),
-            List.of());
       }
     }
     return sum.total();

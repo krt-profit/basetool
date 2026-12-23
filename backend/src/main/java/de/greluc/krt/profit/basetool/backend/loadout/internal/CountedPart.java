@@ -24,8 +24,6 @@ import de.greluc.krt.profit.basetool.backend.blueprint.api.QualityEffect;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItemValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
-import java.util.Set;
-import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -58,30 +56,8 @@ record CountedPart(
    */
   @Nullable
   LoadoutSlotKind kind() {
-    String type = itemType();
+    String type = slot.item() == null ? null : slot.item().type();
     return type == null ? slot.kind() : LoadoutSlotKind.ofType(type);
-  }
-
-  /**
-   * Tells whether the part is of an item type that is no equipment.
-   *
-   * @param type the item type as the game files spell it
-   * @return whether its item has the type; when no item type is known, whether its port takes it
-   */
-  boolean isOfType(@NotNull String type) {
-    String itemType = itemType();
-    if (itemType != null) {
-      return type.equals(itemType);
-    }
-    Set<String> taken =
-        slot.port().types().stream()
-            .map(LoadoutSlotKind::withoutSubType)
-            .collect(Collectors.toSet());
-    return taken.contains(type);
-  }
-
-  private @Nullable String itemType() {
-    return slot.item() == null ? null : slot.item().type();
   }
 
   /**

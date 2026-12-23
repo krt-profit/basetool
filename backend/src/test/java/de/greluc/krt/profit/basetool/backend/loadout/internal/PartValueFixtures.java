@@ -167,9 +167,25 @@ final class PartValueFixtures {
    * @param miningOnly whether it takes mined goods only, or {@code null} when not stated
    */
   void grid(@NotNull UUID item, double scu, @Nullable Boolean miningOnly) {
+    grid(item, scu, miningOnly, List.of());
+  }
+
+  /**
+   * Stores what a cargo grid holds and takes.
+   *
+   * @param item the grid
+   * @param scu its capacity
+   * @param miningOnly whether it takes mined goods only, or {@code null} when not stated
+   * @param containerScu the container sizes it takes, or {@code null} when not known
+   */
+  void grid(
+      @NotNull UUID item,
+      double scu,
+      @Nullable Boolean miningOnly,
+      @Nullable List<Double> containerScu) {
     store(
         new GameItemCargoGrid(
-            item, new CargoGridValues(scu, miningOnly, List.of()), P4kValueOrigin.UNENCRYPTED));
+            item, new CargoGridValues(scu, miningOnly, containerScu), P4kValueOrigin.UNENCRYPTED));
   }
 
   /**
