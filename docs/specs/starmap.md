@@ -25,9 +25,10 @@ are in [arc42 §12.11](../arc42/12-glossary.md#1211-starmap).
 Configurable values are Spring properties of the module `starmap`, bound and validated at startup; a
 value given here is the default.
 
-The map ships in two steps. The **base map** (every section below except *Measuring*) is finished in
-all three views first; measuring follows. Until the base map is checked in production, the page is
-reachable for every signed-in member but linked nowhere.
+The map is built in two steps and ships in one version. The **base map** (every section below except
+*Measuring*) is finished in all three views first; measuring follows. Until the quick access
+(REQ-UI-033), the map symbols behind place names and the navigation entry land, the page is reachable
+for every signed-in member but linked nowhere.
 
 ## Requirements
 
