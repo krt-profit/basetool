@@ -371,10 +371,11 @@ states:
 - **A column's origin holds only while the column holds the attested value.** A value UEX, the SC
   Wiki or an administrator stores later has none, until an APPLY leads the P4K value back.
 - **A value the current catalogue does not confirm has no origin.** An APPLY withdraws the origin of
-  every column, list entry, shop item row, stat, fire mode, item fact, default mount, declared port
-  and row of a value table (REQ-P4K-012) it keeps without the catalogue stating it alike: its cell
-  cannot be read or leaves the value unstated, its dataset is not complete, the catalogue does not
-  list its item, or the mass guard holds its removal back. A list a correction completes
+  every column, list entry, stat, fire mode, item fact, default mount, declared port, loadout tree,
+  link row and row of a value table (REQ-P4K-012) it keeps without the catalogue stating it alike:
+  its cell cannot be read or leaves the value unstated, its dataset is not complete, the catalogue
+  does not list its owner, or the mass guard holds its removal back. A loadout tree loses the
+  origins of all its ports and its digest, so the next APPLY that lists it writes it anew. A list a correction completes
   (REQ-P4K-092) has none either. The value stays in the Basetool, counts as `ENCRYPTED` and so
   leaves the public exchange until an APPLY confirms it. A row of a dataset that is not complete
   keeps its origin while the catalogue states the same values with the same origin.
@@ -850,10 +851,12 @@ sweep is skipped, and the report records it. Each override is an audit event
 - [x] 5 % exactly sweeps without the box.
 - [x] Rows an earlier sweep stamped do not count: 2 of 21 live rows hold the kind back, however many
   stamped rows it keeps.
-- [x] The same guard and the same box hold for each table of item values below; a table whose rows
-  were kept is one `SWEEP_SKIPPED` row in the preview and in the APPLY's report.
+- [x] The same guard and the same box hold for each table below; a table whose rows were kept is
+  one `SWEEP_SKIPPED` row in the preview and in the APPLY's report.
+- [x] A loadout tree, a paint's ship link, a shop's item row and a ship variant the guard holds stay
+  without their attestation; with the box they go, and the audit event names their kind.
 
-**Tables of item values.** What a run removes from a table of its own is guarded like a kind, per
+**Tables only the import writes.** What a run removes from such a table is guarded like a kind, per
 table with the share of that table's rows, and the result lists each table beside the kinds:
 
 | Table | Name in the report | Counted |
@@ -865,7 +868,16 @@ table with the share of that table's rows, and the result lists each table besid
 | Default mounts (REQ-P4K-084) | `defaultMounts` | the rows per item and vehicle |
 | Declared ports (REQ-P4K-112) | `itemPorts` | the ports |
 | Values of REQ-P4K-100, 102, 105 and 119 | their completeness key | one row per item |
+| Ship loadouts (REQ-P4K-040) | `loadouts` | the trees |
+| Item loadouts (REQ-P4K-101) | `itemLoadouts` | the trees |
+| Paints of the ships (REQ-P4K-041) | `paints` | the links of paint and ship |
+| Item lists of the shops (REQ-P4K-044) | `shopItems` | the rows per shop and item |
+| Ship variants (REQ-P4K-032) | `shipVariants` | the variants |
 
+The report files ship loadouts and variants under the kind `SHIP`, shop items under `SHOP` and every
+other table under `ITEM`. A link an owner's readable list no longer names goes while the owner's
+kind is not complete, since the list itself is stated; the links of owners the catalogue does not
+list stay then.
 A value, entry or row that a correction removes is neither counted nor held back (REQ-P4K-092). A
 table the guard holds still takes changed and new values, and the rows it keeps lose their
 attestation (REQ-P4K-085).
@@ -876,7 +888,7 @@ audit event's subject is the run, its details `kind`, for a table also `dataset`
 
 **Enforced by:** `P4kImportServiceSweepTest`, `P4kImportReportControllerMvcTest`,
 `P4kTableSweepTest`, `P4kItemValueGuardImportTest`, `P4kDefaultMountImportTest`,
-`P4kItemPortImportTest`, `P4kLoadoutValueImportTest` · **ADR:**
+`P4kItemPortImportTest`, `P4kLoadoutValueImportTest`, `P4kLinkGuardImportTest` · **ADR:**
 [ADR-0336](../adr/0336-a-complete-p4k-kind-sweeps-vanished-rows-behind-a-mass-guard-and-every-run-keeps-a-change-report.md) · **Issues:** #2888, #2901
 
 ### REQ-P4K-013 — a row the P4K stamped leaves every picker and keeps its references
@@ -2455,8 +2467,9 @@ never merged automatically.
   when no live one matches.
 
 An APPLY keeps the variant groups in `ship_type_p4k_variant` (variant GUID, class name, base GUID);
-a complete ships kind deletes the variants it no longer lists, and one that lists no variant at all
-deletes nothing. The hangar import's uploads carry
+a complete ships kind deletes the variants it no longer lists as far as the mass guard allows
+(REQ-P4K-012), and one that lists no variant at all deletes nothing. A variant whose `variantOf`
+cannot be read stays (REQ-P4K-003). The hangar import's uploads carry
 only names and slugs, so it takes the name stages, which there also match each catalogue name
 without its manufacturer word, and then the slug; rows of one ship count as one, and a name or slug
 that finds several ships is left for the member to choose
@@ -3802,7 +3815,9 @@ port keeps `displayNameKey` and stores its display name in `display_name_en` and
 loadout port's key in `texts.gameTexts` (p4kx#1221), English and German each where the game has
 them. APPLY stores the tree of every ship the `loadouts` kind
 lists; a `partial` kind leaves the trees of unlisted ships as they are, a `complete` kind also
-removes the trees of ships it no longer lists. APPLY rewrites a tree only when it changed: `ship_type_loadout_digest` (`V485`) keeps
+removes the trees of ships it no longer lists, as far as the mass guard allows (REQ-P4K-012); a tree
+that stays although the catalogue does not list it loses its attestation (REQ-P4K-085). APPLY
+rewrites a tree only when it changed: `ship_type_loadout_digest` (`V485`) keeps
 the kernel's canonical digest (`CanonicalDigest`, ADR-0447) of every stored value of the tree's
 ports in write order (each parent by its place in that order, the resolved item row included, the
 random row ids and the ship type left out), and a tree whose digest equals the stored one keeps its
@@ -3862,7 +3877,9 @@ because it is most of the file. An item merge moves the default item of a port o
 A paint is a `game_item` like any other item: the same matching, precedence and seeding. The link
 table `ship_type_paint` holds the `shipGuids` assignment. APPLY replaces the links of every paint
 the `paints` kind lists; a `partial` kind leaves unlisted paints as they are, a `complete` kind also
-removes the links of paints it no longer lists.
+removes the links of paints it no longer lists. Removing more links than the mass guard allows needs
+the admin's box (REQ-P4K-012), and a link that stays unconfirmed loses its attestation
+(REQ-P4K-085).
 
 A link needs both rows: a paint whose item or a ship whose ship type the Basetool lacks links
 nothing. A complete but empty kind removes nothing, and an item merge moves the paint's links onto
@@ -4027,7 +4044,8 @@ list means the file lists no item.
 The rows are `shop_item` (V354); `shop.inventory` is `null` exactly while the list is unknown. APPLY
 replaces the rows of every listed shop with the GUIDs that resolve to a `game_item`; a list the
 source leaves out leaves none, and one that cannot be read keeps the rows and `inventory` without
-their origins (REQ-P4K-003). `GET /api/v1/game-items/{id}/catalogue` carries `availableAt`: the shops that are
+their origins (REQ-P4K-003). Removing more rows than the mass guard allows needs the admin's box
+(REQ-P4K-012), and the rows of a shop the catalogue does not list lose their origins (REQ-P4K-085). `GET /api/v1/game-items/{id}/catalogue` carries `availableAt`: the shops that are
 neither stamped nor hidden and whose list names the item, each with its linked terminal's name,
 its registry and entity name, its star system and its place's names, one per name and place. The
 item page names a shop by its terminal, else its registry name, and shows an empty list as
@@ -4648,7 +4666,9 @@ keeps its first tree.
 An APPLY rewrites an item's tree only when it changed: `game_item_loadout_digest` keeps the digest
 of REQ-P4K-040, which covers the display names, so a changed text rewrites the tree.
 An APPLY removes the trees and digests of items it no longer lists only while the catalogue lists
-every loadout (completeness key `itemLoadouts`, the `loadouts` dataset with selection `all`); the
+every loadout (completeness key `itemLoadouts`, the `loadouts` dataset with selection `all`) and the
+mass guard allows it (REQ-P4K-012); a tree it keeps unconfirmed loses its attestation
+(REQ-P4K-085). The
 selection `shipAndVehicleRoots` leaves the item trees as they are, and a run that lists no item
 loadout removes nothing. An item loadout with `issues` or unresolved ports is one `LOADOUT_ISSUES`
 report row of the item, and the run summary counts the item trees and their ports beside the ship

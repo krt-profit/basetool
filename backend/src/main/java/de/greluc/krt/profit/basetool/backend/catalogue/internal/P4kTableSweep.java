@@ -20,14 +20,18 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Decides whether a run removes the rows of an item table the catalogue no longer supports, and
+ * Decides whether a run removes the rows of a kind's table the catalogue no longer supports, and
  * reports the decision, a preview's like an APPLY's (REQ-P4K-012): never while the catalogue does
  * not state the table completely, and more than the mass guard allows only on the admin's override.
  */
 final class P4kTableSweep {
+
+  /** The kind the tables belong to. */
+  private final P4kKind kind;
 
   /** The run. */
   private final P4kImportContext context;
@@ -38,10 +42,13 @@ final class P4kTableSweep {
   /**
    * Binds the decisions to a run.
    *
+   * @param kind the kind the tables belong to
    * @param head the catalogue's head
    * @param context the run
    */
-  P4kTableSweep(@NotNull P4kCatalogueHead head, @NotNull P4kImportContext context) {
+  P4kTableSweep(
+      @NotNull P4kKind kind, @NotNull P4kCatalogueHead head, @NotNull P4kImportContext context) {
+    this.kind = kind;
     this.head = head;
     this.context = context;
   }
@@ -57,12 +64,12 @@ final class P4kTableSweep {
    */
   boolean removes(@NotNull String table, @NotNull String completeness, int known, int toRemove) {
     if (!head.isComplete(completeness)) {
-      P4kSweepOutcome reason =
+      return keeps(
+          table,
           head.isEmpty(completeness)
               ? P4kSweepOutcome.SKIPPED_EMPTY
-              : P4kSweepOutcome.SKIPPED_PARTIAL;
-      context.getReport().sweepTable(table, reason, known, 0);
-      return false;
+              : P4kSweepOutcome.SKIPPED_PARTIAL,
+          known);
     }
     return removes(table, known, toRemove);
   }
@@ -80,10 +87,24 @@ final class P4kTableSweep {
     context
         .getReport()
         .sweepTable(
+            kind,
             table,
             held ? P4kSweepOutcome.SKIPPED_MASS_GUARD : P4kSweepOutcome.SWEPT,
             known,
             toRemove);
     return !held;
+  }
+
+  /**
+   * Reports a table whose rows all stay.
+   *
+   * @param table the table's name in the report
+   * @param reason why the run removes none
+   * @param known the table's rows
+   * @return {@code false}, as the run removes nothing
+   */
+  boolean keeps(@NotNull String table, @NotNull P4kSweepOutcome reason, int known) {
+    context.getReport().sweepTable(kind, table, reason, known, 0);
+    return false;
   }
 }

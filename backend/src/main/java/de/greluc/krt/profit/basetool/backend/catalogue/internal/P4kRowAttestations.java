@@ -24,49 +24,88 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * Withdraws the origins of the rows an item table keeps although the catalogue does not confirm
- * them (REQ-P4K-085): a row without an origin counts as encrypted, so it leaves the public exchange
+ * Withdraws the origins of the rows a table keeps although the catalogue does not confirm them
+ * (REQ-P4K-085): a row without an origin counts as encrypted, so it leaves the public exchange
  * until an APPLY attests it again.
  *
  * @param entityManager the run's entity manager
- * @param entity the row type, which holds its origin in {@code p4kValueOrigin}
- * @param itemPath the path of the item's id in a row
+ * @param entity the row type
+ * @param ownerPath the path of the owner's id in a row
+ * @param originFields the fields of a row that hold an origin
  */
-record P4kItemAttestations(
-    @NotNull EntityManager entityManager, @NotNull Class<?> entity, @NotNull String itemPath) {
+record P4kRowAttestations(
+    @NotNull EntityManager entityManager,
+    @NotNull Class<?> entity,
+    @NotNull String ownerPath,
+    @NotNull @Unmodifiable List<String> originFields) {
+
+  /** The field that holds the one origin of a row. */
+  private static final String ORIGIN = "p4kValueOrigin";
 
   /**
-   * Withdraws the origins of every row of some items.
+   * Binds a table whose rows hold one origin.
    *
-   * @param itemIds the items' ids
+   * @param entityManager the run's entity manager
+   * @param entity the row type
+   * @param ownerPath the path of the owner's id in a row
    */
-  void withdraw(@NotNull Collection<UUID> itemIds) {
+  P4kRowAttestations(
+      @NotNull EntityManager entityManager, @NotNull Class<?> entity, @NotNull String ownerPath) {
+    this(entityManager, entity, ownerPath, List.of(ORIGIN));
+  }
+
+  /**
+   * Withdraws the origins of every row of some owners.
+   *
+   * @param ownerIds the owners' ids
+   */
+  void withdraw(@NotNull Collection<UUID> ownerIds) {
+    String cleared =
+        originFields.stream().map("row.%s = NULL"::formatted).collect(Collectors.joining(", "));
     String update =
-        ("UPDATE %s row SET row.p4kValueOrigin = NULL"
-                + " WHERE row.p4kValueOrigin IS NOT NULL AND row.%s IN :ids")
-            .formatted(entity.getSimpleName(), itemPath);
+        "UPDATE %s row SET %s WHERE (%s) AND row.%s IN :ids"
+            .formatted(entity.getSimpleName(), cleared, attested(), ownerPath);
     P4kLinkDiff.inChunks(
-        List.copyOf(itemIds),
+        List.copyOf(ownerIds),
         ids -> entityManager.createQuery(update).setParameter("ids", ids).executeUpdate());
   }
 
   /**
-   * Withdraws the origins of every row whose item is none of the listed ones.
+   * Withdraws the origins of every row whose owner is none of the listed ones.
    *
-   * @param listed the ids of the items the catalogue lists
+   * @param listed the ids of the owners the catalogue lists
+   * @return the owners that had an attested row
    */
-  void withdrawUnlisted(@NotNull Set<UUID> listed) {
-    String attested =
-        "SELECT DISTINCT row.%s FROM %s row WHERE row.p4kValueOrigin IS NOT NULL"
-            .formatted(itemPath, entity.getSimpleName());
-    withdraw(
+  @NotNull
+  @Unmodifiable
+  List<UUID> withdrawUnlisted(@NotNull Set<UUID> listed) {
+    String owners =
+        "SELECT DISTINCT row.%s FROM %s row WHERE %s"
+            .formatted(ownerPath, entity.getSimpleName(), attested());
+    List<UUID> unlisted =
         entityManager
-            .createQuery(attested, UUID.class)
+            .createQuery(owners, UUID.class)
             .getResultStream()
-            .filter(itemId -> !listed.contains(itemId))
-            .toList());
+            .filter(ownerId -> !listed.contains(ownerId))
+            .toList();
+    withdraw(unlisted);
+    return unlisted;
+  }
+
+  /**
+   * Builds the condition of a row with an origin.
+   *
+   * @return the JPQL condition
+   */
+  @NotNull
+  private String attested() {
+    return originFields.stream()
+        .map("row.%s IS NOT NULL"::formatted)
+        .collect(Collectors.joining(" OR "));
   }
 }

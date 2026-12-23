@@ -110,15 +110,11 @@ class P4kLoadoutReconciler {
     ships.finish();
     itemTrees.finish();
     unread.counted().forEach(context.getReport()::unreadableKey);
+    P4kCatalogueHead head = catalogue.head();
+    ships.sweep(head, P4kCatalogue.LOADOUTS, unread.isEmpty());
+    itemTrees.sweep(head, P4kCatalogue.ITEM_LOADOUTS, unread.isEmpty());
     if (!context.isApply()) {
       return;
-    }
-    P4kCatalogueHead head = catalogue.head();
-    if (unread.isEmpty() && head.isComplete(P4kCatalogue.LOADOUTS)) {
-      ships.sweep();
-    }
-    if (unread.isEmpty() && head.isComplete(P4kCatalogue.ITEM_LOADOUTS)) {
-      itemTrees.sweep();
     }
     log.info(
         "P4K loadouts stored: {} ship port trees rewritten, {} unchanged; {} item port trees"

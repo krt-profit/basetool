@@ -216,23 +216,18 @@ class P4kItemValueGuardImportTest {
       @NotNull ObjectNode root, @NotNull String table, @NotNull String toRemove) {
     byte[] catalogue = P4kTestCatalogues.bytes(root);
 
-    List<Tuple> preview = skipped(runs.previewWithReport(catalogue).changes(), table);
+    List<Tuple> preview =
+        P4kImportRuns.skippedSweeps(
+            runs.previewWithReport(catalogue).changes(), P4kKind.ITEM, table);
     UUID runId = runs.apply(catalogue, false).runId();
     entityManager.flush();
     entityManager.clear();
 
     assertThat(preview).containsExactly(tuple(HELD, toRemove));
-    assertThat(skipped(P4kImportRuns.report(changeRepository, runId), table)).isEqualTo(preview);
-  }
-
-  @NotNull
-  private static List<Tuple> skipped(
-      @NotNull List<P4kImportChange> changes, @NotNull String table) {
-    return changes.stream()
-        .filter(change -> change.getChangeType() == P4kChangeType.SWEEP_SKIPPED)
-        .filter(change -> change.getKind() == P4kKind.ITEM && table.equals(change.getClassName()))
-        .map(change -> tuple(change.getFieldName(), change.getNewValue()))
-        .toList();
+    assertThat(
+            P4kImportRuns.skippedSweeps(
+                P4kImportRuns.report(changeRepository, runId), P4kKind.ITEM, table))
+        .isEqualTo(preview);
   }
 
   @NotNull

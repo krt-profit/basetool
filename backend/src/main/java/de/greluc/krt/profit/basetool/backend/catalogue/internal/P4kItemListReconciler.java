@@ -95,7 +95,7 @@ abstract class P4kItemListReconciler<R> {
     Map<UUID, List<R>> stored = storedRows();
     List<Change<R>> changes = changes(catalogue, stored, context);
     boolean removes =
-        new P4kTableSweep(catalogue.head(), context)
+        new P4kTableSweep(P4kKind.ITEM, catalogue.head(), context)
             .removes(
                 dataset,
                 dataset,

@@ -345,7 +345,7 @@ class P4kLoadoutImportTest {
         "entityGuid",
         P4kTestCatalogues.SPECIAL_SHIP.toString());
 
-    runs.apply(P4kTestCatalogues.bytes(withoutJavelin), false);
+    runs.apply(P4kTestCatalogues.bytes(withoutJavelin), false, true);
 
     assertThat(ports(javelin)).isEmpty();
     assertThat(digestRepository.existsById(javelin.getId())).isFalse();
@@ -398,7 +398,7 @@ class P4kLoadoutImportTest {
         .containsExactly("hardpoint_kept");
     assertThat(ports(titan)).hasSize(6);
 
-    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false, true);
 
     assertThat(ports(other)).isEmpty();
     assertThat(ports(titan)).hasSize(6);

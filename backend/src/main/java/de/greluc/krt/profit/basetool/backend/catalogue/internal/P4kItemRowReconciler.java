@@ -77,7 +77,7 @@ abstract class P4kItemRowReconciler<R, V> {
   final void reconcile(@NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
     List<P4kItemReading<V>> readings = readings(catalogue, context);
     Plan<R> plan = plan(catalogue, readings, context);
-    P4kTableSweep sweep = new P4kTableSweep(catalogue.head(), context);
+    P4kTableSweep sweep = new P4kTableSweep(P4kKind.ITEM, catalogue.head(), context);
     boolean listed = listsEveryValue(catalogue.head());
     boolean removes =
         listed
@@ -95,7 +95,7 @@ abstract class P4kItemRowReconciler<R, V> {
     if (!removes) {
       kept.addAll(plan.removed());
     }
-    new P4kItemAttestations(entityManager, entity, "gameItemId").withdraw(kept);
+    new P4kRowAttestations(entityManager, entity, "gameItemId").withdraw(kept);
   }
 
   /**

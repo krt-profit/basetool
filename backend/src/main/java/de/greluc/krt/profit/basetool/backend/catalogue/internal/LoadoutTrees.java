@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPortTypes;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameTexts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
@@ -58,7 +59,8 @@ import org.springframework.util.StringUtils;
  * through the catalogue's texts, reports a loadout that was not read in full, and on an APPLY
  * rewrites a tree only when its digest differs from the stored one or none is stored. Trees are
  * written in batches whose rows leave the persistence context once flushed, so the kind never sits
- * in memory as a whole.
+ * in memory as a whole. The sweep removes the trees the catalogue no longer lists unless the mass
+ * guard holds them, and withdraws the origins of those it keeps (REQ-P4K-012, REQ-P4K-085).
  *
  * @param <P> the stored port type
  */
@@ -75,6 +77,9 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
 
   /** The separator between an item type and its subtype in {@code types}. */
   private static final String SUB_TYPE_SEPARATOR = ".";
+
+  /** The fields of a port that hold an origin. */
+  static final List<String> PORT_ORIGINS = List.of("p4kValueOrigin", "visibilityValueOrigin");
 
   /** The most owners whose trees one delete and one flush replace. */
   private static final int WRITE_BATCH = 25;
@@ -94,7 +99,7 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
   /** The run. */
   private final P4kImportContext context;
 
-  /** The stored digests by owner, empty for a preview. */
+  /** The stored digests by owner. */
   private final Map<UUID, byte[]> storedDigests;
 
   /** The persistence context the trees are written through. */
@@ -135,7 +140,7 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
    * @param items the items by P4K GUID
    * @param records the catalogue's owners, for the report rows
    * @param context the run
-   * @param storedDigests the stored digests by owner, empty for a preview
+   * @param storedDigests the stored digests by owner
    * @param entityManager the persistence context the trees are written through
    * @param texts the catalogue's texts by key, for the ports' display names
    */
@@ -185,11 +190,29 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
   abstract void deleteTrees(@NotNull List<UUID> ownerIds);
 
   /**
-   * Deletes the trees and digests of every owner except those the run stored a tree for.
+   * Deletes the stored digests of some owners, so the next APPLY that lists one writes its tree
+   * anew.
    *
-   * @param kept the owners the run stored a tree for; never empty
+   * @param ownerIds the owners; never empty
    */
-  abstract void deleteTreesExcept(@NotNull Set<UUID> kept);
+  abstract void deleteDigests(@NotNull List<UUID> ownerIds);
+
+  /**
+   * Reads the owners with a stored port.
+   *
+   * @return each owner once
+   */
+  @NotNull
+  abstract List<UUID> portOwners();
+
+  /**
+   * Binds the origins of the stored ports.
+   *
+   * @param entityManager the persistence context
+   * @return the ports' attestations by owner
+   */
+  @NotNull
+  abstract P4kRowAttestations attestations(@NotNull EntityManager entityManager);
 
   /**
    * Sets a port's display names from the catalogue's text of its key; a resolved name's origin
@@ -351,12 +374,38 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
   }
 
   /**
-   * Removes the trees of the owners the run did not store a tree for; a run that stored none
-   * removes nothing.
+   * Removes the trees of the owners the catalogue lists no loadout of, once it lists every loadout
+   * and the mass guard allows it, and reports the decision, a preview's like an APPLY's; a run that
+   * stored no tree removes none. An APPLY withdraws the origins of the trees it keeps without the
+   * catalogue's confirmation, together with their digests, so the next one that lists their loadout
+   * attests them again.
+   *
+   * @param head the catalogue's head
+   * @param dataset the completeness key of the loadouts, which names the trees in the report
+   * @param ownersRead whether every loadout says whose it is
    */
-  final void sweep() {
-    if (!stored.isEmpty()) {
-      deleteTreesExcept(Collections.unmodifiableSet(stored));
+  final void sweep(@NotNull P4kCatalogueHead head, @NotNull String dataset, boolean ownersRead) {
+    Set<UUID> outdated = new HashSet<>(portOwners());
+    outdated.addAll(storedDigests.keySet());
+    int known = outdated.size();
+    outdated.removeAll(stored);
+    P4kTableSweep sweep = new P4kTableSweep(kind, head, context);
+    boolean removes;
+    if (!ownersRead) {
+      removes = sweep.keeps(dataset, P4kSweepOutcome.SKIPPED_PARTIAL, known);
+    } else if (stored.isEmpty() && known > 0) {
+      removes = sweep.keeps(dataset, P4kSweepOutcome.SKIPPED_EMPTY, known);
+    } else {
+      removes = sweep.removes(dataset, dataset, known, outdated.size());
+    }
+    if (!context.isApply()) {
+      return;
+    }
+    if (removes) {
+      P4kLinkDiff.inChunks(List.copyOf(outdated), this::deleteTrees);
+    } else {
+      P4kLinkDiff.inChunks(
+          attestations(entityManager).withdrawUnlisted(stored()), this::deleteDigests);
     }
   }
 
@@ -369,17 +418,6 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
   @UnmodifiableView
   final Set<UUID> stored() {
     return Collections.unmodifiableSet(stored);
-  }
-
-  /**
-   * Returns the owners with a stored digest before the run.
-   *
-   * @return a view of the owners, empty for a preview
-   */
-  @NotNull
-  @UnmodifiableView
-  final Set<UUID> digestedBefore() {
-    return Collections.unmodifiableSet(storedDigests.keySet());
   }
 
   /**

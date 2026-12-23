@@ -166,7 +166,7 @@ class P4kPaintImportTest {
     GameItem avenger = paint(PAINT, "Avenger Copernicus Paint");
     runs.apply(P4kTestCatalogues.bytes(threeShipsAndALonePaint()), false);
 
-    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false, true);
 
     assertThat(shipsOf(avenger)).containsExactly(titan.getId());
   }
@@ -182,7 +182,7 @@ class P4kPaintImportTest {
 
     assertThat(shipsOf(lone)).containsExactly(javelin.getId());
 
-    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false, true);
 
     assertThat(shipsOf(lone)).isEmpty();
   }

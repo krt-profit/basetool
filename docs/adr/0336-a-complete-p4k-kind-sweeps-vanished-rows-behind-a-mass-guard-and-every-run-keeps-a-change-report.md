@@ -3,7 +3,7 @@
 - **Status:** Accepted (implemented for the five base kinds; the category, starmap and shop tables
   join the sweep with their areas). Amendment 1 (2026-12-18): a later complete run replaces a
   kind's `UNMATCHED` report rows. Amendment 2 (2026-12-23): the mass guard covers the tables of item
-  values.
+  values. Amendment 3 (2026-12-23): it covers the loadout trees and link rows too.
 - **Date:** 2026-11-05
 - **Deciders:** @greluc
 - **Related:** the P4K catalogue spec (REQ-P4K-011…016), [`docs/specs/p4k-catalogue.md`](../specs/p4k-catalogue.md) ·
@@ -115,3 +115,17 @@ decision already: it is neither counted nor held.
 
 **Consequences.** A change in the game that removes many values at once needs the box once. The rows
 a guard keeps lose their attestation (ADR-0448 Amendment 7).
+
+## Amendment 3 (2026-12-23) — the mass guard covers the loadout trees and the link rows
+
+**Context.** The loadout trees of ships and items, the ships of a paint, the items of a shop and the
+ship variants are written by the import alone, like the tables of Amendment 2, and a run removed any
+number of them unseen.
+
+**Decision.** Each of them is guarded and reported like a table of item values, under the kind it
+belongs to. A loadout counts as one tree, however many ports it has. A tree the run keeps
+unconfirmed loses the origins of its ports and its digest: the digest covers the origins, so
+without it the next APPLY that lists the loadout writes the tree and its origins again.
+
+**Consequences.** An export that covers only some loadouts (selection `shipAndVehicleRoots`) hides
+the item trees from the public exchange until one that covers all of them is applied.

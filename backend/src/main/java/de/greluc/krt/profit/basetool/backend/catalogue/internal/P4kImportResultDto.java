@@ -111,10 +111,10 @@ public record P4kImportResultDto(
 
   /**
    * What the sweep did, or in a preview would do, with one kind (REQ-P4K-011, REQ-P4K-012) or with
-   * one table of item values, whose rows it removes instead of stamping them (REQ-P4K-119).
+   * one of its tables, whose rows it removes instead of stamping them.
    *
    * @param kind the kind
-   * @param dataset the completeness key of the table, {@code null} for the kind itself
+   * @param dataset the table's name in the report, {@code null} for the kind itself
    * @param outcome whether it swept or why it skipped
    * @param known the kind's live P4K-known rows, those no sweep stamped yet, or the table's rows,
    *     the base of the mass guard

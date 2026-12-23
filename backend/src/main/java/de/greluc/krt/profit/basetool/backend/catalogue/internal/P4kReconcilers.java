@@ -110,8 +110,7 @@ class P4kReconcilers {
     blueprintCategoryReconciler.reconcile(catalogue.blueprintCategories(), context);
     final int ingredientsResolved = blueprintReconciler.reconcile(catalogue, types, context);
     blueprintPoolReconciler.reconcile(catalogue.blueprintPools(), context);
-    paintReconciler.reconcile(
-        catalogue.paints(), catalogue.head().isComplete(P4kCatalogue.PAINTS), context);
+    paintReconciler.reconcile(catalogue.paints(), catalogue.head(), context);
     loadoutReconciler.reconcile(loadouts, catalogue, context);
     if (context.isApply()) {
       shipRepairs.forEach(repair -> repair.finish(context.getNow()));
@@ -131,7 +130,7 @@ class P4kReconcilers {
     }
     if (!catalogue.shops().isEmpty()) {
       shopLinker.link(
-          shopReconciler.reconcile(catalogue.shops(), context),
+          shopReconciler.reconcile(catalogue.shops(), catalogue.head(), context),
           catalogue.starmapObjects(),
           context);
     }

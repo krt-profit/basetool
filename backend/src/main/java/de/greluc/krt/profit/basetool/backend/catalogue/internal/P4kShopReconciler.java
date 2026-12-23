@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kMirroredFacts.Fact;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
@@ -37,6 +38,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -50,8 +52,9 @@ import org.springframework.stereotype.Component;
  * shop whose source leaves the list out has no item rows. What the catalogue cannot read or does
  * not tell about keeps the stored value and the item rows without an attestation (REQ-P4K-003). An
  * APPLY attests the origin of each value it stores in {@code shop}, and each item row keeps the
- * origin of its GUID (REQ-P4K-085); a preview reports the same and writes nothing. The terminal
- * link is {@link P4kShopLinker}'s.
+ * origin of its GUID (REQ-P4K-085); a preview reports the same and writes nothing. Removing more
+ * item rows than the mass guard allows needs the admin's override (REQ-P4K-012). The terminal link
+ * is {@link P4kShopLinker}'s.
  */
 @Component
 @RequiredArgsConstructor
@@ -89,6 +92,9 @@ public class P4kShopReconciler {
 
   /** The column of the starmap object link. */
   private static final String STARMAP_OBJECT_ID = "starmap_object_id";
+
+  /** The name of the item rows in the report. */
+  private static final String SHOP_ITEMS = "shopItems";
 
   /** The report field of the item list. */
   private static final String ITEM_GUIDS = "itemGuids";
@@ -146,18 +152,21 @@ public class P4kShopReconciler {
    * objects must be reconciled first.
    *
    * @param records the catalogue's shops
+   * @param head the catalogue's head
    * @param context the run
    * @return the shops of the run with their records, in catalogue order
    */
   @NotNull
   @Unmodifiable
   public List<Reconciled> reconcile(
-      @NotNull List<P4kShopDto> records, @NotNull P4kImportContext context) {
+      @NotNull List<P4kShopDto> records,
+      @NotNull P4kCatalogueHead head,
+      @NotNull P4kImportContext context) {
     Map<UUID, Shop> byGuid = new HashMap<>();
     shopRepository.findAll().forEach(s -> byGuid.put(s.getP4kUuid(), s));
     P4kRowIds items = P4kRowIds.load(entityManager, P4kKind.ITEM, context);
     P4kRowIds objects = P4kRowIds.load(entityManager, P4kKind.STARMAP_OBJECT, context);
-    Map<UUID, Map<UUID, P4kValueOrigin>> storedItems = context.isApply() ? storedItems() : Map.of();
+    Map<UUID, Map<UUID, P4kValueOrigin>> storedItems = storedItems();
     Map<UUID, Set<UUID>> gone = new LinkedHashMap<>();
     Map<UUID, Map<@Nullable P4kValueOrigin, Set<UUID>>> reorigined = new LinkedHashMap<>();
     P4kMirroredFacts<P4kShopDto, Shop> place =
@@ -185,18 +194,17 @@ public class P4kShopReconciler {
       Shop row = write(record, key, guid, place, byGuid, context);
       context.stamp(KIND, record, row, guid);
       run.put(guid, new Reconciled(record, row));
+      Map<UUID, @Nullable P4kValueOrigin> current = storedItems.getOrDefault(row.getId(), Map.of());
+      Map<UUID, @Nullable P4kValueOrigin> wanted =
+          record.itemGuids().keepsStored()
+              ? unattested(current.keySet())
+              : itemOrigins(record, items);
+      P4kLinkDiff<UUID> diff = P4kLinkDiff.of(wanted.keySet(), current.keySet());
+      if (!diff.removed().isEmpty()) {
+        gone.put(row.getId(), diff.removed());
+      }
       if (context.isApply()) {
         attest(record, row, place);
-        Map<UUID, @Nullable P4kValueOrigin> current =
-            storedItems.getOrDefault(row.getId(), Map.of());
-        Map<UUID, @Nullable P4kValueOrigin> wanted =
-            record.itemGuids().keepsStored()
-                ? unattested(current.keySet())
-                : itemOrigins(record, items);
-        P4kLinkDiff<UUID> diff = P4kLinkDiff.of(wanted.keySet(), current.keySet());
-        if (!diff.removed().isEmpty()) {
-          gone.put(row.getId(), diff.removed());
-        }
         diff.added()
             .forEach(itemId ->
                 entityManager.persist(new ShopItem(row.getId(), itemId, wanted.get(itemId))));
@@ -206,13 +214,33 @@ public class P4kShopReconciler {
         }
       }
     }
-    gone.forEach((shopId, itemIds) ->
-        P4kLinkDiff.inChunks(
-            List.copyOf(itemIds), chunk -> itemRepository.deleteLinks(shopId, chunk)));
-    reorigined.forEach((shopId, byOrigin) ->
-        byOrigin.forEach((origin, itemIds) ->
-            P4kLinkDiff.inChunks(
-                List.copyOf(itemIds), chunk -> itemRepository.setOrigin(shopId, origin, chunk))));
+    boolean removes =
+        new P4kTableSweep(KIND, head, context)
+            .removes(
+                SHOP_ITEMS,
+                storedItems.values().stream().mapToInt(Map::size).sum(),
+                gone.values().stream().mapToInt(Set::size).sum());
+    if (context.isApply()) {
+      gone.forEach((shopId, itemIds) ->
+          P4kLinkDiff.inChunks(
+              List.copyOf(itemIds),
+              chunk -> {
+                if (removes) {
+                  itemRepository.deleteLinks(shopId, chunk);
+                } else {
+                  itemRepository.setOrigin(shopId, null, chunk);
+                }
+              }));
+      reorigined.forEach((shopId, byOrigin) ->
+          byOrigin.forEach((origin, itemIds) ->
+              P4kLinkDiff.inChunks(
+                  List.copyOf(itemIds), chunk -> itemRepository.setOrigin(shopId, origin, chunk))));
+      new P4kRowAttestations(entityManager, ShopItem.class, "shopId")
+          .withdrawUnlisted(
+              run.values().stream()
+                  .map(shop -> shop.row().getId())
+                  .collect(Collectors.toUnmodifiableSet()));
+    }
     return List.copyOf(run.values());
   }
 

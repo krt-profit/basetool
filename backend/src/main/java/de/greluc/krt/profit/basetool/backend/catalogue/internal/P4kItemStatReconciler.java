@@ -113,7 +113,7 @@ public class P4kItemStatReconciler {
   public void reconcile(@NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
     catalogue.items().forEach(item -> reportUnreadable(item, context));
     List<P4kItemStatChange> changes = changes(catalogue, context);
-    P4kTableSweep sweep = new P4kTableSweep(catalogue.head(), context);
+    P4kTableSweep sweep = new P4kTableSweep(P4kKind.ITEM, catalogue.head(), context);
     boolean removesStats =
         sweep.removes(
             STATS,
@@ -147,7 +147,7 @@ public class P4kItemStatReconciler {
     Set<UUID> listed =
         changes.stream().map(change -> change.row().getId()).collect(Collectors.toSet());
     Stream.of(GameItemStat.class, GameItemWeaponMode.class, GameItemFactValue.class)
-        .map(entity -> new P4kItemAttestations(entityManager, entity, "gameItem.id"))
+        .map(entity -> new P4kRowAttestations(entityManager, entity, "gameItem.id"))
         .forEach(attestations -> attestations.withdrawUnlisted(listed));
   }
 

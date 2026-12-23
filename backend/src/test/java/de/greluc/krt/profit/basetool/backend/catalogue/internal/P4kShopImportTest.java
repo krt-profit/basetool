@@ -169,7 +169,7 @@ class P4kShopImportTest {
     runs.apply(P4kTestCatalogues.bytes(root), false);
     P4kShopFixtures.itemGuids(root, P4kShopFixtures.DUMPERS_DEPOT).removeAll();
 
-    runs.apply(P4kTestCatalogues.bytes(root), false);
+    runs.apply(P4kTestCatalogues.bytes(root), false, true);
 
     assertThat(availableAt(shield)).isEmpty();
     assertThat(shop(P4kShopFixtures.guid(root, P4kShopFixtures.DUMPERS_DEPOT)).hasItemList())

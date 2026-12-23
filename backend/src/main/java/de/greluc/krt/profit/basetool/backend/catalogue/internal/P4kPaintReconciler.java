@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPaintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
@@ -40,7 +42,9 @@ import org.springframework.stereotype.Component;
  * paint itself is an item the item reconciler matched, and an APPLY sets the ship links of every
  * listed paint to the ship types its {@code shipGuids} resolve to, each link with the stricter
  * origin of the paint's and the ship's GUID (REQ-P4K-085). A complete paints kind also removes the
- * links of paints it no longer lists; an empty one removes nothing.
+ * links of paints it no longer lists; an empty one removes nothing. Removing more links than the
+ * mass guard allows needs the admin's override (REQ-P4K-012), and a link kept without the
+ * catalogue's confirmation loses its origin.
  */
 @Component
 @RequiredArgsConstructor
@@ -54,16 +58,19 @@ class P4kPaintReconciler {
    * and writes nothing.
    *
    * @param paints the catalogue's paints
-   * @param complete whether the paints kind is complete
+   * @param head the catalogue's head, for the completeness of the paints kind
    * @param context the run
    */
   void reconcile(
-      @NotNull List<P4kPaintDto> paints, boolean complete, @NotNull P4kImportContext context) {
+      @NotNull List<P4kPaintDto> paints,
+      @NotNull P4kCatalogueHead head,
+      @NotNull P4kImportContext context) {
     P4kRowIds items = P4kRowIds.load(entityManager, P4kKind.ITEM, context);
     P4kRowIds ships = P4kRowIds.load(entityManager, P4kKind.SHIP, context);
     Map<UUID, Map<UUID, ShipTypePaint>> stored = storedLinks();
     Set<UUID> listed = new HashSet<>();
     List<ShipTypePaint> gone = new ArrayList<>();
+    List<ShipTypePaint> kept = new ArrayList<>();
     for (P4kPaintDto paint : paints) {
       UUID itemId = items.id(paint.itemGuid());
       if (itemId == null || !listed.add(itemId)) {
@@ -79,10 +86,10 @@ class P4kPaintReconciler {
         }
       }
       context.getReport().paintLinked(fits.size());
+      Map<UUID, ShipTypePaint> current = stored.getOrDefault(itemId, Map.of());
+      P4kLinkDiff<UUID> diff = P4kLinkDiff.of(fits.keySet(), current.keySet());
+      diff.removed().forEach(shipId -> gone.add(current.get(shipId)));
       if (context.isApply()) {
-        Map<UUID, ShipTypePaint> current = stored.getOrDefault(itemId, Map.of());
-        P4kLinkDiff<UUID> diff = P4kLinkDiff.of(fits.keySet(), current.keySet());
-        diff.removed().forEach(shipId -> gone.add(current.get(shipId)));
         diff.added()
             .forEach(shipId ->
                 entityManager.persist(new ShipTypePaint(shipId, itemId, fits.get(shipId))));
@@ -94,14 +101,25 @@ class P4kPaintReconciler {
         });
       }
     }
-    if (context.isApply() && complete && !paints.isEmpty()) {
-      stored.forEach((itemId, links) -> {
-        if (!listed.contains(itemId)) {
-          gone.addAll(links.values());
-        }
-      });
+    boolean unlistedGo = head.isComplete(P4kCatalogue.PAINTS) && !paints.isEmpty();
+    stored.forEach((itemId, links) -> {
+      if (!listed.contains(itemId)) {
+        (unlistedGo ? gone : kept).addAll(links.values());
+      }
+    });
+    int known = stored.values().stream().mapToInt(Map::size).sum();
+    boolean removes =
+        new P4kTableSweep(P4kKind.ITEM, head, context)
+            .removes(P4kCatalogue.PAINTS, known, gone.size());
+    if (!context.isApply()) {
+      return;
     }
-    P4kLinkDiff.inChunks(gone, paintRepository::deleteAllInBatch);
+    if (removes) {
+      P4kLinkDiff.inChunks(gone, paintRepository::deleteAllInBatch);
+    } else {
+      kept.addAll(gone);
+    }
+    kept.forEach(link -> link.setP4kValueOrigin(null));
   }
 
   /**
