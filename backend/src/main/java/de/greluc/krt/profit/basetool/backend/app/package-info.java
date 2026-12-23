@@ -49,6 +49,7 @@
       "scope::api",
       "supply::api",
       "traderoute::api",
+      "travel::api",
       "kernel"
     })
 package de.greluc.krt.profit.basetool.backend.app;

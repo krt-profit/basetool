@@ -766,7 +766,10 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 
 - Each backend replica keeps the **geometry** of the module `travel` in memory whatever the switch:
   positions, obstructions and waypoints per map object, and the system graph. It is rebuilt after a
-  P4K import, the distance or jump-point job or an admin change to a place's link or visibility.
+  P4K import, the distance or jump-point job or an admin change to a place's link or visibility, on
+  the replica that made the change at once and on every other one after `travel.geometry.max-age`
+  (15 minutes) at the latest. Its version is a digest of the data, so equal data has equal versions on
+  every replica, and a rebuild that finds nothing new keeps the geometry.
 - While the switch is on, each replica builds a snapshot per **data version**: offers by terminal and
   commodity, terminal attributes, the leg geometry per terminal pair (distances, jump segments,
   obstruction detours) taken from `travel`, and the rating aggregates. It is rebuilt after a price
@@ -779,6 +782,11 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 
 - [ ] A job started before a rebuild finishes on its own data version.
 - [ ] With the switch off the geometry is kept and rebuilt, and no offer is held in memory.
+- [x] The geometry is rebuilt after each listed change commits, and a geometry already handed out
+      keeps its data and its version.
+- [x] A failed rebuild fails no change, and the next caller gets a geometry of the committed data or
+      an error, never the outdated one.
+- [x] An object without a position is neither an obstruction nor a waypoint.
 
 #### REQ-TRADE-044 — Four stateless building blocks serve every edit
 

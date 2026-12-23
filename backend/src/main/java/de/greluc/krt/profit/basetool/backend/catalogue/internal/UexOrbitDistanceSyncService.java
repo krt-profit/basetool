@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.UexKeyRef;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexOrbitDistanceDto;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -32,6 +33,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +58,7 @@ public class UexOrbitDistanceSyncService {
   private final OrbitRepository orbitRepository;
   private final StarSystemRepository starSystemRepository;
   private final SyncChunkWriter chunkWriter;
+  private final ApplicationEventPublisher events;
 
   /**
    * Fetches the distances of every system pair and stores them. Holds no transaction across the
@@ -160,6 +163,7 @@ public class UexOrbitDistanceSyncService {
               .map(entry -> newDistance(entry.getKey(), entry.getValue()))
               .toList());
     }
+    events.publishEvent(new TravelDataChangedEvent());
     return new Replacement(listed, missing.size(), updated, unlisted.size(), skipped);
   }
 

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexJumpPointDto;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -31,6 +32,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,6 +57,7 @@ public class UexJumpPointSyncService {
   private final OrbitRepository orbitRepository;
   private final StarSystemRepository starSystemRepository;
   private final SyncChunkWriter chunkWriter;
+  private final ApplicationEventPublisher events;
 
   /**
    * Fetches the jump points and replaces the stored graph. Holds no transaction across the fetch.
@@ -128,6 +131,7 @@ public class UexJumpPointSyncService {
     if (!missing.isEmpty()) {
       edgeRepository.saveAll(missing.stream().map(this::newEdge).toList());
     }
+    events.publishEvent(new TravelDataChangedEvent());
     return new Replacement(listed.size(), missing.size(), unlisted.size(), skipped);
   }
 

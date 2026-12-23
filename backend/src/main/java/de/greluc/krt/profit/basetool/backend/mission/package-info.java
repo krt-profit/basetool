@@ -33,7 +33,8 @@
       "orgunit::api",
       "platform::api",
       "reputation::api",
-      "scope::api"
+      "scope::api",
+      "travel::api"
     })
 package de.greluc.krt.profit.basetool.backend.mission;
 

@@ -8,6 +8,7 @@ module livesync 1
 module navigation 1
 module catalogue 2
 module identity 3
+module travel 3
 module orgunit 4
 module scope 5
 module admin 6
@@ -187,4 +188,5 @@ package purchasing purchasing the purchasing module's package tree (supply and p
 package patchchange patchchange the patch-change module's package tree (ADR-0380)
 package reputation reputation the reputation module's package tree (ADR-0455)
 package traderoute traderoute the trade-route module's package tree (REQ-TRADE-032)
+package travel travel the travel module's package tree (ADR-0481)
 

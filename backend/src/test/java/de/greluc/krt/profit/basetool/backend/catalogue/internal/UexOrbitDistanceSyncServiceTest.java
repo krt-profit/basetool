@@ -24,9 +24,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexOrbitDistanceDto;
 import de.greluc.krt.profit.basetool.backend.service.RecordingTransactionManager;
 import java.util.List;
@@ -37,6 +39,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -62,6 +65,7 @@ class UexOrbitDistanceSyncServiceTest {
 
   private final UexClient uexClient = mock(UexClient.class);
   private final SyncRunProgress progress = new SyncRunProgress();
+  private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
 
   private UexOrbitDistanceSyncService service;
   private SyncRunProgress.Snapshot run;
@@ -87,7 +91,8 @@ class UexOrbitDistanceSyncServiceTest {
             distanceRepository,
             orbitRepository,
             starSystemRepository,
-            new SyncChunkWriter(new RecordingTransactionManager(), progress));
+            new SyncChunkWriter(new RecordingTransactionManager(), progress),
+            events);
     run = progress.begin(UUID.randomUUID());
     when(uexClient.getOrbitDistances(anyInt(), anyInt()))
         .thenReturn(UexClient.FetchResult.of(List.of()));
@@ -123,6 +128,7 @@ class UexOrbitDistanceSyncServiceTest {
     assertThat(distancesGm(beta, alpha)).containsExactly(78);
     assertThat(distancesGm(alpha, alpha)).containsExactly(12);
     assertThat(run.getApplied()).isEqualTo(3);
+    verify(events).publishEvent(new TravelDataChangedEvent());
   }
 
   @Test
@@ -175,6 +181,7 @@ class UexOrbitDistanceSyncServiceTest {
 
     assertThatThrownBy(service::syncOrbitDistances).isInstanceOf(IllegalStateException.class);
 
+    verify(events, times(1)).publishEvent(new TravelDataChangedEvent());
     assertThat(distancesGm(alpha, alpha)).containsExactly(12);
   }
 

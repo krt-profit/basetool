@@ -26,9 +26,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.UexKeyRef;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexJumpPointDto;
 import de.greluc.krt.profit.basetool.backend.service.RecordingTransactionManager;
 import java.util.ArrayList;
@@ -43,6 +45,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 /**
  * Unit tests for {@link UexJumpPointSyncService}: the graph is replaced by a complete answer only,
@@ -71,6 +74,7 @@ class UexJumpPointSyncServiceTest {
   @Mock private JumpPointEdgeRepository edgeRepository;
   @Mock private OrbitRepository orbitRepository;
   @Mock private StarSystemRepository starSystemRepository;
+  @Mock private ApplicationEventPublisher events;
 
   @Captor private ArgumentCaptor<Iterable<JumpPointEdge>> saved;
   @Captor private ArgumentCaptor<Iterable<JumpPointEdge>> deleted;
@@ -88,7 +92,8 @@ class UexJumpPointSyncServiceTest {
             edgeRepository,
             orbitRepository,
             starSystemRepository,
-            new SyncChunkWriter(new RecordingTransactionManager(), progress));
+            new SyncChunkWriter(new RecordingTransactionManager(), progress),
+            events);
     lenient()
         .when(orbitRepository.findUexRefs())
         .thenReturn(
@@ -252,7 +257,19 @@ class UexJumpPointSyncServiceTest {
     assertNothingWritten();
   }
 
+  @Test
+  @DisplayName("a replaced graph is announced to the travel model")
+  void aReplacedGraphIsAnnounced() {
+    when(uexClient.getJumpPoints()).thenReturn(UexClient.FetchResult.of(List.of(OUTBOUND)));
+    when(edgeRepository.findAll()).thenReturn(List.of());
+
+    service.syncJumpPoints();
+
+    verify(events).publishEvent(new TravelDataChangedEvent());
+  }
+
   private void assertNothingWritten() {
+    verifyNoInteractions(events);
     verify(edgeRepository, never()).saveAll(any());
     verify(edgeRepository, never()).deleteAllInBatch(any());
   }

@@ -25,7 +25,8 @@
       "reputation::api",
       "scope::api",
       "supply::api",
-      "traderoute::api"
+      "traderoute::api",
+      "travel::api"
     })
 package de.greluc.krt.profit.basetool.backend.purchasing;
 

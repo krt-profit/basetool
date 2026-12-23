@@ -19,8 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -29,7 +31,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * Announces a P4K write that changed what catalogue readers see, an APPLY or a review resolution
  * (REQ-DATA-011, REQ-P4K-013): it evicts the caches a P4K write can make stale and publishes the
  * global {@link LiveSyncTopicClass#CATALOGUE} event, on which the frontend evicts its own catalogue
- * caches and open views refresh.
+ * caches and open views refresh. The travel geometry hears of it through {@link
+ * TravelDataChangedEvent}.
  *
  * <p>Inside a transaction both happen after the commit, eviction first, and a rolled-back write
  * announces nothing; outside one they happen at once.
@@ -40,9 +43,11 @@ public class P4kCatalogueChange {
 
   private final MasterDataCacheEvictionService cacheEvictionService;
   private final CatalogueLiveSync catalogueLiveSync;
+  private final ApplicationEventPublisher events;
 
   /** Evicts the P4K-written caches, then publishes the catalogue event. */
   public void announce() {
+    events.publishEvent(new TravelDataChangedEvent());
     if (!TransactionSynchronizationManager.isSynchronizationActive()) {
       evictAndPublish();
       return;

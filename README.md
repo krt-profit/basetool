@@ -462,6 +462,16 @@ These canonical Spring properties set them:
 | `traderoute.limits.search` | `10` | Most stops a search plans; at least 2 and at most the route limit. |
 | `traderoute.limits.route` | `10` | Most stops any route holds, through editing, stored or flown; at least 2. |
 
+### Travel geometry
+
+Each backend replica keeps the positions, obstructions and system graph of the starmap in memory
+([REQ-TRADE-043](docs/specs/trade-routes.md#req-trade-043--the-engine-computes-on-an-in-memory-snapshot-per-data-version)).
+This canonical Spring property bounds its age:
+
+| Property | Default | Contract |
+| --- | --- | --- |
+| `travel.geometry.max-age` | `PT15M` | How long a replica uses a geometry before it reads the data again without an announced change; at least one second. |
+
 ### Loaner matrix read
 
 The backend reads the RSI Knowledge Base article "Loaner Ship Matrix" through the anonymous Zendesk
