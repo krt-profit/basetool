@@ -5164,9 +5164,10 @@ shows on its own. The import stores each kind in a table of its own, written by 
   decay rate is not stored, since no value is calculated from it.
 - **Flight controller.** Its speed limits in metres per second (`scmSpeed`, `maxSpeed`,
   `boostSpeedForward`, `boostSpeedBackward`) and its highest rotation rate per axis
-  (`maxAngularVelocity`), whose unit and assignment to pitch, yaw and roll the game does not state.
+  (`maxAngularVelocity`) in degrees per second: `x` is pitch, `y` roll and `z` yaw (evidence below).
   A ship's values are those of the controller its loadout mounts. The two afterburner blocks are not
-  stored: the catalogue states both and not which one the game uses.
+  stored: REQ-LCALC-003 shows the plain rotation, and the catalogue does not state which block the
+  game uses.
 - **Pilot control.** Whether a turret or mount lets the vehicle's pilot fire it
   (`allowVehiclePilot`), the mark the preset of the weapon groups reads (REQ-LCALC-006). A turret
   whose mark is `null` or absent has no row, which differs from `false`.
@@ -5194,6 +5195,20 @@ shows on its own. The import stores each kind in a table of its own, written by 
   kind also removes the rows of items it no longer lists. An item merge moves a row onto a survivor
   that has none.
 - **Not on the exchange.** The exchange's `stats` do not carry these values.
+
+**Evidence for the axes and the unit of the rotation.** Neither the game records nor the p4kx
+documentation name them. The publisher's ship matrix
+(`https://robertsspaceindustries.com/ship-matrix`) lists pitch, yaw and roll per ship in `deg/s`. Of
+its 258 ships 195 state speeds and rotation. For each of them a flight controller of the LIVE export
+(`sc-alpha-5.0.0`, change 13468618) with the same `scmSpeed` and `maxSpeed` holds exactly those
+numbers under `x` = pitch, `y` = roll and `z` = yaw. For the 112 ships whose three rates differ no
+other assignment fits, for example:
+
+| Ship | Pitch, roll, yaw in the ship matrix | `x`, `y`, `z` in the export |
+| --- | --- | --- |
+| Gladius | 68, 200, 52 | 68, 200, 52 |
+| Avenger Titan | 53, 190, 48 | 53, 190, 48 |
+| Cutlass Black | 39, 110, 35 | 39, 110, 35 |
 
 **Acceptance**
 
