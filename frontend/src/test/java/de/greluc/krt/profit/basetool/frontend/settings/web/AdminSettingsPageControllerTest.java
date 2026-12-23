@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.frontend.settings.client.SettingsBackendCli
 import de.greluc.krt.profit.basetool.frontend.settings.model.SystemSettingDto;
 import de.greluc.krt.profit.basetool.frontend.settings.model.SystemSettingUpdateDto;
 import java.util.Locale;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -41,6 +42,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.support.StaticMessageSource;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 
 /**
@@ -96,7 +98,7 @@ class AdminSettingsPageControllerTest {
     controller.updateSettings("30", 0L, "90", 0L, "UP", 0L, percent, 0L, ra);
 
     assertThat(ra.getFlashAttributes().get("errorToast"))
-        .isEqualTo("error.settings.invalid.values");
+        .isEqualTo("error.settings.invalid.transferFee");
     verifyNoInteractions(backendApiClient);
   }
 
@@ -107,8 +109,12 @@ class AdminSettingsPageControllerTest {
         new AdminSettingsPageController.SettingsAjaxRequest(
             "30", 0L, "90", 0L, "UP", 0L, percent, 0L);
 
-    assertThat(controller.updateSettingsAjax(request, Locale.GERMAN).getStatusCode().value())
-        .isEqualTo(422);
+    ResponseEntity<Object> answer = controller.updateSettingsAjax(request, Locale.GERMAN);
+
+    assertThat(answer.getStatusCode().value()).isEqualTo(422);
+    assertThat(answer.getBody())
+        .asInstanceOf(InstanceOfAssertFactories.MAP)
+        .containsEntry("detail", "error.settings.invalid.transferFee");
     verifyNoInteractions(backendApiClient);
   }
 }

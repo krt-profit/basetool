@@ -78,6 +78,9 @@ public class AdminSettingsPageController {
   /** Decimals of a transfer-fee percentage: the fraction's, less the two of the percent. */
   private static final int TRANSFER_FEE_PERCENT_SCALE = TRANSFER_FEE_RATE_SCALE - 2;
 
+  /** Message key for a transfer-fee percentage the store cannot hold. */
+  private static final String INVALID_TRANSFER_FEE_KEY = "error.settings.invalid.transferFee";
+
   /**
    * Display default for the transfer-fee rate (percent) used when the backend lookup fails. Kept in
    * sync with {@code OperationService.DEFAULT_TRANSFER_FEE_RATE} (0.005 = 0.5%) so the form never
@@ -242,7 +245,7 @@ public class AdminSettingsPageController {
 
       BigDecimal transferFeePercent = new BigDecimal(transferFeePercentStr.trim());
       if (!isStorableTransferFee(transferFeePercent)) {
-        redirectAttributes.addFlashAttribute("errorToast", "error.settings.invalid.values");
+        redirectAttributes.addFlashAttribute("errorToast", INVALID_TRANSFER_FEE_KEY);
         return "redirect:/admin/settings";
       }
       BigDecimal transferFeeRate =
@@ -300,7 +303,7 @@ public class AdminSettingsPageController {
 
       BigDecimal transferFeePercent = new BigDecimal(request.transferFeePercent().trim());
       if (!isStorableTransferFee(transferFeePercent)) {
-        return validationProblem("error.settings.invalid.values", locale);
+        return validationProblem(INVALID_TRANSFER_FEE_KEY, locale);
       }
       BigDecimal transferFeeRate =
           transferFeePercent.divide(ONE_HUNDRED, TRANSFER_FEE_RATE_SCALE, RoundingMode.HALF_UP);
