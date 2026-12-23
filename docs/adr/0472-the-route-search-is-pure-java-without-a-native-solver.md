@@ -25,7 +25,10 @@ pure Java, MIT-licensed and without dependencies. The owner wants searches of up
    a local optimum, deterministic. The beam scores a prefix **independently of n**, so a longer
    search never returns a worse route.
 4. **Exact cargo plan per stop order:** our own min-cost flow, and an **ojAlgo** LP when cash binds
-   or for a convoy's per-ship plan.
+   or for a convoy's per-ship plan. ojAlgo would load a system BLAS library where it finds one and
+   the JVM allows native access, as the test JVMs do and production's need not. That would make a
+   plan depend on the host, so the one class that uses ojAlgo sets `ojalgo.native.library=none`
+   before ojAlgo's classes load, in every JVM.
 5. **Two limits:** a search limit and a route limit, both 10; startup fails when the search limit
    exceeds the route limit.
 6. **Edit blocks reuse the core:** re-plan cargo with a keep mode, optimise with pinned stops,

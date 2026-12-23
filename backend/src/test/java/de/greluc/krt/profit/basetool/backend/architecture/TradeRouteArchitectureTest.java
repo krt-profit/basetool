@@ -20,9 +20,11 @@
 package de.greluc.krt.profit.basetool.backend.architecture;
 
 import static com.tngtech.archunit.base.DescribedPredicate.describe;
+import static com.tngtech.archunit.base.DescribedPredicate.not;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.belongToAnyOf;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
+import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.name;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -40,9 +42,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * The two rules of the trade-route module: its engine core knows no framework (REQ-TRADE-032), and
- * no code of the module reaches the UEX client (REQ-TRADE-001). Each rule is proven able to fail on
- * {@link TradeRouteFixtures}.
+ * The rules of the trade-route module: its engine core knows no framework (REQ-TRADE-032), one
+ * class alone uses ojAlgo (ADR-0472), and no code of the module reaches the UEX client
+ * (REQ-TRADE-001). Each rule is proven able to fail on {@link TradeRouteFixtures}.
  */
 class TradeRouteArchitectureTest {
 
@@ -64,11 +66,27 @@ class TradeRouteArchitectureTest {
           .or(resideInAPackage(MODULE + ".api"))
           .or(resideInAnyPackage("java..", "org.jetbrains.annotations..", "lombok.."));
 
+  private static final DescribedPredicate<JavaClass> SOLVER = resideInAPackage("org.ojalgo..");
+
   @Test
-  @DisplayName("the engine core depends on the JDK, the request vocabulary and itself only")
+  @DisplayName(
+      "the engine core depends on the JDK, the request vocabulary, the solver and itself only")
   void theEngineCoreKnowsNoFramework() {
     assertThat(PRODUCTION.that(ENGINE_CORE)).isNotEmpty();
     frameworkFree(ENGINE_CORE).check(PRODUCTION);
+  }
+
+  @Test
+  @DisplayName("ojAlgo is used by the linear program alone")
+  void ojAlgoStaysBehindTheLinearProgram() {
+    ArchRule rule =
+        noClasses()
+            .that(not(name(MODULE + ".internal.engine.LinearProgram")))
+            .should()
+            .dependOnClassesThat(SOLVER)
+            .because("the class keeps ojAlgo off a system library (ADR-0472)");
+
+    rule.check(PRODUCTION);
   }
 
   @Test
@@ -114,7 +132,7 @@ class TradeRouteArchitectureTest {
         .onlyDependOnClassesThat(
             describe(
                 "are the core's own vocabulary",
-                target -> CORE_VOCABULARY.test(target.getBaseComponentType())))
+                target -> CORE_VOCABULARY.or(SOLVER).test(target.getBaseComponentType())))
         .because("the engine is a pure function of its input (REQ-TRADE-032, ADR-0472)");
   }
 
