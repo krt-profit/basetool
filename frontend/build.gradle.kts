@@ -370,6 +370,7 @@ tasks.named<Test>("test") {
       layout.settingsDirectory.file("docker/app/Dockerfile"),
       layout.settingsDirectory.file("docker/keycloak-server/Dockerfile"),
       file("oss-bundled-components.json"),
+      file("package-lock.json"),
     )
     .withPropertyName("ossBundledComponentSources")
     .withPathSensitivity(PathSensitivity.RELATIVE)
@@ -1643,6 +1644,41 @@ val testOrgUnitContextSyncJs =
     )
   }
 
+val vendorThreeScript = layout.projectDirectory.file("scripts/vendor-three.mjs")
+
+tasks.register<NodeTask>("vendorThree") {
+  group = "build"
+  description = "Minifies the installed three.js into static/js/vendor; the result is committed."
+  dependsOn(tasks.named("npmInstall"))
+  script.set(vendorThreeScript.asFile)
+  ignoreExitValue.set(false)
+  outputs.upToDateWhen { false }
+}
+
+val checkVendoredThree =
+  tasks.register<NodeTask>("checkVendoredThree") {
+    group = "verification"
+    description = "Builds three.js again and fails when static/js/vendor differs from it."
+    dependsOn(tasks.named("npmInstall"))
+    script.set(vendorThreeScript.asFile)
+    args.set(listOf("--check"))
+    ignoreExitValue.set(false)
+    inputs.file(vendorThreeScript)
+    inputs.file("package-lock.json")
+    inputs.files(fileTree("src/main/resources/static/js/vendor"))
+  }
+
+val testVendorThreeJs =
+  registerNodeScriptTest(
+    "testVendorThreeJs",
+    "Proves the build of the vendored three.js rewrites its imports, reports a stale file and loads.",
+    "scripts/vendor-three.test.mjs",
+    "npmInstall",
+  ) {
+    inputs.file(vendorThreeScript)
+    inputs.files(fileTree("src/main/resources/static/js/vendor"))
+  }
+
 val testEslintBans =
   registerNodeScriptTest(
     "testEslintBans",
@@ -1817,6 +1853,8 @@ tasks.named("check").configure {
     testOrdersDetailProductionJs,
     testOrgUnitContextSyncJs,
     testEslintBans,
+    checkVendoredThree,
+    testVendorThreeJs,
     testPageCapabilitiesJs,
     testTypecheckRatchet,
     lintCss,

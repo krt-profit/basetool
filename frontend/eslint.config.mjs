@@ -18,7 +18,7 @@ const SCRIPT_DOMAINS = readdirSync(new URL(`./${SCRIPT_ROOT}`, import.meta.url),
     .map((entry) => entry.name);
 
 const IMPORT_BOUNDARY_MESSAGE =
-    'A module imports only /js/<its domain>/<file>.js or /js/kernel/<file>.js, by that absolute path: the import map keys the content-hashed URLs by it (REQ-FE-035).';
+    'A module imports only /js/<its domain>/<file>.js, /js/kernel/<file>.js or, outside the kernel, /js/vendor/<file>.js, by that absolute path: the import map keys the content-hashed URLs by it (REQ-FE-035).';
 
 const IMPORT_EXPRESSION_MESSAGE =
     "Dynamic import() is not in the import map's module graph; use a static import (REQ-FE-035).";
@@ -185,7 +185,7 @@ export default [
                             regex:
                                 domain === 'kernel'
                                     ? '^(?!/js/kernel/[a-z0-9-]+\\.js$)'
-                                    : `^(?!/js/(?:${domain}|kernel)/[a-z0-9-]+\\.js$)`,
+                                    : `^(?!/js/(?:${domain}|kernel|vendor)/[a-z0-9-]+\\.js$)`,
                             message: IMPORT_BOUNDARY_MESSAGE,
                         },
                     ],

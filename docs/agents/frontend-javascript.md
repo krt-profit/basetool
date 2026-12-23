@@ -72,13 +72,17 @@ classic (today only `kernel/krt-client-error.js`; the list only shrinks). The ru
 - **Link it as `<script type="module" th:src="@{/js/<domain>/<file>.js}" th:attr="nonce=${cspNonce}">`**
   — no `defer`. `ModuleScriptsTest` fails on a module linked as a classic script and the other way round.
 - **Import by the absolute asset path, statically**: `import { x } from '/js/bank/bank-messages.js';`.
-  Only your own domain's `/js/<domain>/` and `/js/kernel/` — never another domain, never a relative
-  path, never `import()` (`:frontend:lintJs`, `ModuleScriptsTest`, which also rejects a cycle). A
+  Only your own domain's `/js/<domain>/` and `/js/kernel/`, and outside the kernel the vendored
+  three.js below `/js/vendor/` — never another domain, never a relative path, never `import()` (`:frontend:lintJs`, `ModuleScriptsTest`, which also rejects a cycle). A
   script another domain's page needs is a page-level `<script>` tag, as before.
 - **The head renders the page's import map** (`moduleImportMap` bean): the content-hashed URL of every
   module the page's scripts import, found by scanning the page template and its fragments. You do not
   write it; a module reachable only through a construct the scan cannot follow (a dynamic fragment
   name) would be fetched unhashed, so keep a page's script tags in its own file's `pageTail`.
+- **`static/js/vendor/` is generated, never edited** (ADR-0484). After a bump of `three` or `terser`
+  run `./gradlew :frontend:vendorThree`, commit the result and move the version of the three.js row
+  in `frontend/oss-bundled-components.json`; `:frontend:checkVendoredThree` and
+  `OssBundledComponentsTest` fail until both are done.
 - **A module has no hidden shared scope.** It reads server values from a Thymeleaf data bootstrap or
   a `data-*` attribute, imports the kernel API it uses (`krtFetch`, `krtModal`, `krtLiveSync`, `krtEvents`, the toasts, …) from
   `/js/kernel/`, and hands another module only what it `export`s. The few `window.` names that remain

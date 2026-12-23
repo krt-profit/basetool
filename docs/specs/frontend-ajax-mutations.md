@@ -2994,7 +2994,8 @@ head's first, synchronous script. The list only shrinks.
   with the other deferred scripts, so REQ-FE-023's load order is unchanged). A classic script is linked
   without `type`.
 - **Imports are static, absolute and bounded.** `import … from '/js/<domain>/<file>.js'` and
-  `export … from` name an absolute asset path of the module's own domain or of the kernel. A relative
+  `export … from` name an absolute asset path of the module's own domain or of the kernel. A module
+  outside the kernel may also import the vendored library below `/js/vendor/` (ADR-0484). A relative
   path, a bare specifier, a dynamic `import()`, an import of another domain and an import cycle are
   rejected. The kernel API is imported too: every kernel script exports its API and its consumers import
   it, `tsconfig.json` maps `/js/*` and sets `moduleDetection: force`, and a kernel name stays on `window`
@@ -3007,6 +3008,11 @@ head's first, synchronous script. The list only shrinks.
   assets are cached for a year as `immutable`; the map is what makes a changed module a new URL. The
   CSP is unchanged: `script-src 'nonce-…' 'strict-dynamic'` admits the static imports of a nonced
   module and the nonced map.
+- **The one third-party library is a committed build** (ADR-0484): `three-core.js`, `three.js` and
+  `three-orbit-controls.js` below `static/js/vendor/`, minified by `:frontend:vendorThree` from the
+  `three` version `package-lock.json` pins with its integrity hash, their imports rewritten to asset
+  paths. `:frontend:checkVendoredThree` builds them again in `check` and fails on a difference. Lint,
+  formatter and type check skip the folder; importers are checked against `@types/three`.
 - **No module is wrapped in an immediately invoked function.** A body that opens with an early
   `return` is a named function with one call (`initBankGrants()`), never a wrapper expression.
 - **The seams between the parts of a page are hook registries**, never `window` names:

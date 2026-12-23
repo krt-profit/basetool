@@ -13,7 +13,8 @@
     "moduleDetection is `force`: every script is checked as an ES module with its",
     "own scope, as the browser runs it (ADR-0250); the one classic script, the",
     "krt-client-error.js beacon, shares nothing with another file. `paths` maps the",
-    "absolute /js/ specifiers of the modules to the script folder."
+    "absolute /js/ specifiers of the modules to the script folder, and those of the",
+    "vendored three.js to its published type declarations (ADR-0484)."
   ],
   "compilerOptions": {
     "allowJs": true,
@@ -29,6 +30,12 @@
     "moduleResolution": "bundler",
     "moduleDetection": "force",
     "paths": {
+      "/js/vendor/three.js": [
+        "./node_modules/@types/three/index.d.ts"
+      ],
+      "/js/vendor/three-orbit-controls.js": [
+        "./node_modules/@types/three/examples/jsm/controls/OrbitControls.d.ts"
+      ],
       "/js/*": [
         "./src/main/resources/static/js/*"
       ]
