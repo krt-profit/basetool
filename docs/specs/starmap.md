@@ -636,7 +636,8 @@ accepted this.
   visible with a note, and the page tries again after that time.
 - Measuring changes no data and records no audit event (REQ-AUDIT-001).
 - `basetool_starmap_measurements_total{outcome}` counts measurements by `complete`, `estimated`,
-  `unknown`, `unreachable` and `failed`; `basetool_starmap_measurement_duration_seconds` times them.
+  `unknown`, `unreachable` and `failed`; `basetool_starmap_measurement_duration_seconds` times them in
+  buckets from 50 µs to 10 s.
   Neither carries a member, place or ship (REQ-OBS-006).
 
 **Acceptance**

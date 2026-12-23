@@ -37,6 +37,12 @@ import org.springframework.stereotype.Component;
 @Component
 class MeasurementMetrics {
 
+  /** Where the buckets start: about half the median of a calculation without its database reads. */
+  private static final Duration SHORTEST = Duration.ofNanos(50_000);
+
+  /** Where the buckets end; a measurement that waits for a new geometry takes seconds. */
+  private static final Duration LONGEST = Duration.ofSeconds(10);
+
   private final Map<MeasurementOutcome, Counter> measurements;
   private final Timer duration;
 
@@ -60,6 +66,8 @@ class MeasurementMetrics {
         Timer.builder(StarmapMetricNames.MEASUREMENT_DURATION)
             .description("Duration of a measurement on the starmap (REQ-MAP-007)")
             .publishPercentileHistogram()
+            .minimumExpectedValue(SHORTEST)
+            .maximumExpectedValue(LONGEST)
             .register(meterRegistry);
   }
 
