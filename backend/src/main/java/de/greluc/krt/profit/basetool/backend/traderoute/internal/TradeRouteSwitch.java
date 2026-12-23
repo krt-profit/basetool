@@ -19,14 +19,20 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
+import de.greluc.krt.profit.basetool.backend.admin.api.ModuleOwnedSettings;
 import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Component;
 
 /** Reads the switch of the route tool (REQ-TRADE-167). */
 @Component
 @RequiredArgsConstructor
-class TradeRouteSwitch {
+public class TradeRouteSwitch implements ModuleOwnedSettings {
 
   /** System-setting key of the switch; an absent row means off. */
   static final String ENABLED_KEY = "traderoutes.enabled";
@@ -38,11 +44,36 @@ class TradeRouteSwitch {
    *
    * @return {@code true} only when the setting holds {@code true}
    */
-  boolean isEnabled() {
-    return settings
-        .getSettingValue(ENABLED_KEY)
-        .map(String::strip)
-        .filter("true"::equals)
-        .isPresent();
+  public boolean isEnabled() {
+    return settings.getSettingValue(ENABLED_KEY).filter(TradeRouteSwitch::isOn).isPresent();
+  }
+
+  /**
+   * Refuses a request while the route tool is switched off (REQ-TRADE-168).
+   *
+   * @throws TradeRouteProblemException with {@code TRADE_ROUTES_DISABLED} while it is off
+   */
+  public void requireEnabled() {
+    if (!isEnabled()) {
+      throw new TradeRouteProblemException(
+          TradeRouteProblemCode.TRADE_ROUTES_DISABLED, "error.traderoute.disabled");
+    }
+  }
+
+  /**
+   * Reads a stored value of the switch.
+   *
+   * @param value the stored value
+   * @return {@code true} only for {@code true}
+   */
+  static boolean isOn(@NotNull String value) {
+    return value.strip().equals("true");
+  }
+
+  @NotNull
+  @Unmodifiable
+  @Override
+  public Set<String> keys() {
+    return Set.of(ENABLED_KEY);
   }
 }

@@ -2992,19 +2992,27 @@ On top of REQ-TRADE-165:
   card "Datenjobs" lists the price, distance and jump-point jobs and the rating and flight cleanups
   (REQ-TRADE-177) with interval, status, last run and result, and notes that the route snapshot is
   built only while the switch is on.
-- Every flip is audited (`TRADE_ROUTE_SETTINGS_CHANGED`, REQ-TRADE-170).
+- Every flip is audited (`TRADE_ROUTE_SETTINGS_CHANGED`, REQ-TRADE-170). The general settings
+  endpoint `PUT /api/v1/settings/{key}` therefore refuses the key.
 
 **Acceptance**
 
-- [ ] A fresh database starts with the switch off.
-- [ ] A flip records one audit event; a save without a change records none.
-- [ ] A stale version of the setting answers `409`.
+- [x] A fresh database starts with the switch off.
+- [x] A flip records one audit event; a save without a change records none.
+- [x] A stale version of the setting answers `409`.
+
+**Enforced by:** `TradeRouteGateTest`, `TradeRouteSettingsServiceTest`, `SystemSettingServiceTest`,
+`StoredTradeDataJobsTest`, `TradeRouteAdminPageRenderTest` · **Code:** `TradeRouteSwitch`,
+`TradeRouteSettingsService`, `ModuleOwnedSettings`, `/admin/trade-routes`, V655 · **State:** the
+card "Datenjobs" lists the price, distance and jump-point jobs; the two cleanups join it with the
+jobs themselves
 
 #### REQ-TRADE-168 — While the switch is off the route tool answers `404` and hides, and its data stays
 
 - Every route-tool endpoint except the state read and the admin endpoints answers
   `404 TRADE_ROUTES_DISABLED`: route jobs, saved, shared, unit and mission routes, stop ratings,
-  flights and the history, web and exchange (REQ-TXCH-001).
+  flights and the history, web and exchange (REQ-TXCH-001). One guard before every controller of the
+  module decides this, so a new endpoint is closed unless it is marked to answer.
 - The navigation group "Handel" shows none of the route tool's pages, the quick access included;
   the mission page shows no tab "Routen"; no running-flight bar shows.
 - Every route-tool address shows "Signal verloren – Der Routenplaner ist derzeit nicht
@@ -3037,6 +3045,9 @@ On top of REQ-TRADE-165:
 
 - [x] With the switch off the price job still runs and stores prices, and no snapshot is built.
 - [x] Switching on builds a snapshot before the first route job runs.
+
+**Enforced by (the backend):** `TradeRouteGateTest`, which calls every endpoint of the module ·
+**Code:** `TradeRouteGate`, `AnswersWhileSwitchedOff`
 
 ### Audit
 

@@ -19,7 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.admin.internal;
 
+import de.greluc.krt.profit.basetool.backend.admin.api.ModuleOwnedSettings;
 import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
+import de.greluc.krt.profit.basetool.backend.admin.api.VersionedSetting;
+import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
@@ -28,6 +31,7 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,6 +48,7 @@ public class SystemSettingService implements SystemSettings {
 
   private final SystemSettingRepository systemSettingRepository;
   private final SystemSettingMapper systemSettingMapper;
+  private final ObjectProvider<ModuleOwnedSettings> moduleOwned;
 
   /**
    * Returns all settings as DTOs.
@@ -101,6 +106,32 @@ public class SystemSettingService implements SystemSettings {
     systemSettingRepository.save(setting);
   }
 
+  @Override
+  public @NotNull Optional<VersionedSetting> findSetting(@NotNull String key) {
+    return systemSettingRepository.findById(key).map(SystemSettingService::versioned);
+  }
+
+  @Override
+  @Transactional
+  public @NotNull VersionedSetting replaceSetting(
+      @NotNull String key, @NotNull String value, long version) {
+    return versioned(replace(key, value, version));
+  }
+
+  @NotNull
+  private SystemSetting replace(@NotNull String key, @NotNull String value, long version) {
+    SystemSetting setting =
+        Entities.require(systemSettingRepository.findById(key), () -> "Setting not found: " + key);
+    OptimisticLock.check(setting.getVersion(), version, SystemSetting.class, key);
+    setting.setValue(value);
+    return systemSettingRepository.saveAndFlush(setting);
+  }
+
+  @NotNull
+  private static VersionedSetting versioned(@NotNull SystemSetting setting) {
+    return new VersionedSetting(setting.getValue(), setting.getVersion());
+  }
+
   /**
    * Updates the value of a setting. Optimistic-lock check is explicit (the DTO carries the expected
    * version), not Hibernate's automatic check — the setting is identified by key (not by id) and
@@ -111,21 +142,18 @@ public class SystemSettingService implements SystemSettings {
    * @return the persisted setting DTO
    * @throws NotFoundException when the key is absent
    * @throws de.greluc.krt.profit.basetool.backend.kernel.BadRequestException when the value is no
-   *     storable transfer-fee rate under that key
+   *     storable transfer-fee rate under that key, or a module changes the key itself
    * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when the supplied
    *     version no longer matches
    */
   @Transactional
   public SystemSettingDto updateSetting(String key, SystemSettingUpdateDto dto) {
-    SystemSetting setting =
-        Entities.require(systemSettingRepository.findById(key), () -> "Setting not found: " + key);
-
-    OptimisticLock.check(setting.getVersion(), dto.version(), SystemSetting.class, key);
-
+    if (moduleOwned.stream().anyMatch(module -> module.keys().contains(key))) {
+      throw new BadRequestException("error.admin.setting.moduleOwned");
+    }
     if (TransferFeeRateSetting.KEY.equals(key)) {
       TransferFeeRateSetting.requireStorable(dto.value());
     }
-    setting.setValue(dto.value());
-    return systemSettingMapper.toDto(systemSettingRepository.saveAndFlush(setting));
+    return systemSettingMapper.toDto(replace(key, dto.value(), dto.version()));
   }
 }

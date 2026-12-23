@@ -27,6 +27,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import java.util.UUID;
@@ -54,6 +55,7 @@ class StopOverheadsControllerTest {
 
   @Autowired private WebApplicationContext context;
   @Autowired private UserRepository users;
+  @Autowired private SystemSettings settings;
 
   private MockMvc mockMvc;
   private UUID member;
@@ -67,6 +69,7 @@ class StopOverheadsControllerTest {
     user.setRank(1);
     user.setInKeycloak(false);
     member = users.saveAndFlush(user).getId();
+    settings.putSettingValue("traderoutes.enabled", "true");
   }
 
   @Test

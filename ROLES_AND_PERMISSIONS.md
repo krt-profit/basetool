@@ -1254,7 +1254,8 @@ of the selection (ADR-0329, REQ-PUR-023).
 
 ### 3.15 Handelsrouten (trade routes, REQ-TRADE-\*)
 
-> **Specified, not implemented** apart from the own stop overheads
+> **Specified, not implemented** apart from the own stop overheads, the switch with its state read
+> and the data jobs
 > ([`trade-routes.md`](docs/specs/trade-routes.md), REQ-TRADE-165…168). The other rows below are the target the implementing slices pin in the authorization golden
 > (`authorization-matrix.txt`, REQ-SEC-074).
 
@@ -1268,6 +1269,7 @@ data; stop ratings are anonymous to everyone, admins included.
 
 | Action | Member | Unit member | Officer / MM of the unit | Mission reader | Mission manager | Fleet crew | Admin |
 |:---|:---|:---|:---|:---|:---|:---|:---|
+| Read whether the tool is switched on | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Compute and edit routes, build stop by stop (route jobs) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Read and set own stop overheads and convoy surcharges | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) |
 | Save, rename, update and delete own saved routes | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) |

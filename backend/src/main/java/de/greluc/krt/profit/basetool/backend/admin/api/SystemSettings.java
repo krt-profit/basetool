@@ -45,4 +45,27 @@ public interface SystemSettings {
    * @param value the new value
    */
   void putSettingValue(@NotNull String key, @NotNull String value);
+
+  /**
+   * Reads a setting with its version.
+   *
+   * @param key setting key
+   * @return the setting, or empty when the key is absent
+   */
+  @NotNull
+  Optional<VersionedSetting> findSetting(@NotNull String key);
+
+  /**
+   * Replaces the value of an existing setting. An unchanged value keeps the version.
+   *
+   * @param key setting key
+   * @param value the new value
+   * @param version the version the caller last saw
+   * @return the stored setting with its version
+   * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the key is absent
+   * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when the version is
+   *     stale
+   */
+  @NotNull
+  VersionedSetting replaceSetting(@NotNull String key, @NotNull String value, long version);
 }

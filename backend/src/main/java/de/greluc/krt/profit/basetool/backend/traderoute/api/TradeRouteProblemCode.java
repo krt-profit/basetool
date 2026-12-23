@@ -28,6 +28,9 @@ import org.springframework.http.HttpStatus;
 @RequiredArgsConstructor
 public enum TradeRouteProblemCode implements ProblemCode {
 
+  /** The route tool is switched off (REQ-TRADE-168). */
+  TRADE_ROUTES_DISABLED(HttpStatus.NOT_FOUND),
+
   /** An id names nothing the member may use. */
   TRADE_ROUTE_UNKNOWN_REFERENCE(HttpStatus.BAD_REQUEST),
 
