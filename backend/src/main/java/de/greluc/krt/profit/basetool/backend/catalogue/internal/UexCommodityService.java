@@ -405,8 +405,8 @@ public class UexCommodityService {
       price.setScuSellAvg(dto.scuSellAvg());
       price.setScuSellStockAvg(dto.scuSellStockAvg());
       price.setContainerSizes(UexValues.parseContainerSizes(dto.containerSizes()));
-      price.setStatusBuy(dto.isStatusBuy());
-      price.setStatusSell(dto.isStatusSell());
+      price.setInventoryGradeBuy(UexValues.parseInventoryGrade(dto.statusBuy()));
+      price.setInventoryGradeSell(UexValues.parseInventoryGrade(dto.statusSell()));
       price.setDateModified(dto.getParsedDateModified());
       written.put(key, price);
     }

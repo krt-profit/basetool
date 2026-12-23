@@ -169,9 +169,9 @@ final class E2eSeedStatementRunner {
               material,
               TERMINAL_ID,
               new BigDecimal("300"),
-              true,
+              4,
               new BigDecimal("100"),
-              true);
+              4);
     };
   }
 

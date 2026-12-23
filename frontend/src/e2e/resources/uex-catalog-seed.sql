@@ -58,11 +58,11 @@ VALUES ('0e2e0000-0000-4000-8000-000000008201', 0, now(), now(), 900801,
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO material_price (id, version, created_at, updated_at, material_id, terminal_id,
-                            price_buy, price_sell, status_buy, status_sell)
+                            price_buy, price_sell, inventory_grade_buy, inventory_grade_sell)
 VALUES ('0e2e0000-0000-4000-8000-000000008301', 0, now(), now(),
         '0e2e0000-0000-4000-8000-000000008201', '0e2e0000-0000-4000-8000-000000008101',
-        100, 120, true, true),
+        100, 120, 4, 4),
        ('0e2e0000-0000-4000-8000-000000008302', 0, now(), now(),
         '0e2e0000-0000-4000-8000-000000008202', '0e2e0000-0000-4000-8000-000000008101',
-        200, 240, true, true)
+        200, 240, 4, 4)
 ON CONFLICT (id) DO NOTHING;

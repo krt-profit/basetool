@@ -41,6 +41,9 @@ import org.springframework.util.StringUtils;
 @Slf4j
 public final class UexValues {
 
+  /** The highest inventory grade UEX reports: a full stock (REQ-TRADE-003). */
+  private static final int MAX_INVENTORY_GRADE = 7;
+
   private UexValues() {}
 
   /**
@@ -133,6 +136,26 @@ public final class UexValues {
       log.debug("Non-numeric UEX container_sizes value '{}' — leaving it null", sizes);
       return null;
     }
+  }
+
+  /**
+   * Admits UEX's inventory grade of one side of a commodity price ({@code status_buy}, {@code
+   * status_sell}), 0 for a side that is not traded up to 7 for a full stock (REQ-TRADE-003).
+   *
+   * @param status the raw value, or {@code null}
+   * @return the grade, or {@code null} when the value is absent or outside 0-7
+   */
+  @Contract("null -> null")
+  public static @Nullable Integer parseInventoryGrade(@Nullable Integer status) {
+    if (status == null) {
+      return null;
+    }
+    if (status < 0 || status > MAX_INVENTORY_GRADE) {
+      log.debug(
+          "UEX inventory grade {} outside 0-{} - leaving it null", status, MAX_INVENTORY_GRADE);
+      return null;
+    }
+    return status;
   }
 
   /**

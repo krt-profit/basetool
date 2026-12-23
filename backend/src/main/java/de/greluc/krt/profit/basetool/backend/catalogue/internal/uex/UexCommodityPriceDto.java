@@ -54,12 +54,4 @@ public record UexCommodityPriceDto(
   public Instant getParsedDateModified() {
     return dateModified != null ? Instant.ofEpochSecond(dateModified) : null;
   }
-
-  public Boolean isStatusBuy() {
-    return statusBuy != null && statusBuy == 1;
-  }
-
-  public Boolean isStatusSell() {
-    return statusSell != null && statusSell == 1;
-  }
 }

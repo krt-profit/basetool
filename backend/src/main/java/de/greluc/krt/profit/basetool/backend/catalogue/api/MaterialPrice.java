@@ -94,8 +94,17 @@ public class MaterialPrice extends AbstractEntity<UUID> {
   @Nullable
   private List<Integer> containerSizes;
 
-  private Boolean statusBuy;
-  private Boolean statusSell;
+  /**
+   * UEX's inventory grade 0-7 of the side where the member buys: 0 is not traded here, 1 out of
+   * stock, 7 fully stocked; {@code null} when UEX reported none (REQ-TRADE-003).
+   */
+  @Nullable private Integer inventoryGradeBuy;
+
+  /**
+   * UEX's inventory grade 0-7 of the side where the member sells: 0 is not traded here, 1 an empty
+   * stock, 7 a full stock without demand; {@code null} when UEX reported none (REQ-TRADE-003).
+   */
+  @Nullable private Integer inventoryGradeSell;
 
   @Nullable private Instant dateModified;
 }

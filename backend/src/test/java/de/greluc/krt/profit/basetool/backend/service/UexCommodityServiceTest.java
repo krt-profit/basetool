@@ -519,8 +519,8 @@ class UexCommodityServiceTest {
             45L,
             12L,
             "1,2,4,8",
-            0,
             1,
+            6,
             1700000100L);
 
     when(uexClient.getCommodities()).thenReturn(fetched(List.of()));
@@ -542,8 +542,8 @@ class UexCommodityServiceTest {
     assertEquals(
         2L, cap.getValue().getVersion(), "Version must remain — JPA owns optimistic locking");
     assertEquals(new BigDecimal("99.00"), cap.getValue().getPriceBuy());
-    assertEquals(Boolean.FALSE, cap.getValue().getStatusBuy(), "0 maps to false");
-    assertEquals(Boolean.TRUE, cap.getValue().getStatusSell(), "1 maps to true");
+    assertEquals(1, cap.getValue().getInventoryGradeBuy(), "out of stock stays grade 1");
+    assertEquals(6, cap.getValue().getInventoryGradeSell(), "the sell grade is kept as reported");
     assertEquals(Instant.ofEpochSecond(1700000100L), cap.getValue().getDateModified());
     assertEquals(new BigDecimal("98.50"), cap.getValue().getPriceBuyAvg());
     assertEquals(new BigDecimal("110.25"), cap.getValue().getPriceSellAvg());

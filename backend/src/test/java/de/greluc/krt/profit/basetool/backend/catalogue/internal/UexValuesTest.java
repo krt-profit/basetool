@@ -105,4 +105,20 @@ class UexValuesTest {
       assertNull(UexValues.parseContainerSizes(raw), "sizes for '" + raw + "'");
     }
   }
+
+  @Test
+  @DisplayName("every inventory grade from not traded to full stock is kept")
+  void inventoryGrade_keepsTheUexScale() {
+    for (int grade = 0; grade <= 7; grade++) {
+      assertEquals(grade, UexValues.parseInventoryGrade(grade));
+    }
+  }
+
+  @Test
+  @DisplayName("an absent grade and one outside the UEX scale stay unknown")
+  void inventoryGrade_outsideTheScale_yieldsNull() {
+    for (Integer raw : new Integer[] {null, -1, 8, Integer.MAX_VALUE}) {
+      assertNull(UexValues.parseInventoryGrade(raw), "grade for " + raw);
+    }
+  }
 }

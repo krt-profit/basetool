@@ -71,7 +71,11 @@ traded at that terminal. The buy side is the side where the member buys and the 
 
 **Acceptance**
 
-- [ ] A synced row keeps both grades; a buy-side grade 1 reads as out of stock, not as "sells".
+- [x] A synced row keeps both grades; a buy-side grade 1 reads as out of stock, not as "sells".
+
+**Enforced by:** `UexCommodityServiceTest`, `UexValuesTest`, `MaterialMatrixQueryDataTest`,
+`V650MaterialPriceInventoryGradesMigrationTest` · **Code:** `MaterialPrice`, `UexCommodityService`,
+`UexValues`, V650
 
 #### REQ-TRADE-004 — A price is fresh, stale or expired by its UEX report time
 

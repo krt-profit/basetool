@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialMatrixIt
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialPriceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialPriceRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialSaleRow;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialSellingTerminalDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.TerminalRepository;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
@@ -253,6 +254,59 @@ class MaterialMatrixQueryDataTest {
         });
   }
 
+  /**
+   * A side UEX trades without a price keeps its row in every price list, whatever its grade, and
+   * the detail list tells "out of stock" from "not traded" (REQ-TRADE-003).
+   */
+  @Test
+  void priceLists_keepATradedSideWithoutAPrice_andCarryItsGrade() {
+    Material tin = persistMaterial("Tin-" + uid);
+    Terminal outOfStock = persistTerminal("OutOfStock-" + uid, stanton, false, false, false);
+    Terminal fullStock = persistTerminal("FullStock-" + uid, stanton, false, false, false);
+    Terminal untraded = persistTerminal("Untraded-" + uid, stanton, false, false, false);
+    persistGrades(tin, outOfStock, 1, 0);
+    persistGrades(tin, fullStock, 0, 7);
+    persistGrades(tin, untraded, 0, 0);
+
+    assertThat(materialPriceRepository.findPricesByMaterialId(tin.getId(), PAGE).getContent())
+        .extracting(
+            MaterialPriceDto::terminalName,
+            MaterialPriceDto::inventoryGradeBuy,
+            MaterialPriceDto::inventoryGradeSell)
+        .containsExactlyInAnyOrder(
+            tuple("OutOfStock-" + uid, 1, 0), tuple("FullStock-" + uid, 0, 7));
+    assertThat(
+            materialPriceRepository
+                .findMatrixItems(List.of("Tin-" + uid), null, null, null, PAGE)
+                .getContent())
+        .extracting(MaterialMatrixItemDto::terminalName)
+        .containsExactlyInAnyOrder("OutOfStock-" + uid, "FullStock-" + uid);
+    assertThat(materialPriceRepository.findSellingTerminalsByMaterialId(tin.getId()))
+        .extracting(MaterialSellingTerminalDto::terminalName)
+        .containsExactly("FullStock-" + uid);
+  }
+
+  /** The stale-row sweep finds a row by its grade alone and leaves both grades unknown. */
+  @Test
+  void clearingAStaleRow_forgetsItsGrades() {
+    MaterialPrice stale =
+        persistGrades(
+            persistMaterial("Zinc-" + uid),
+            persistTerminal("Sweep-" + uid, stanton, false, false, false),
+            0,
+            3);
+    entityManager.flush();
+    assertThat(materialPriceRepository.findIdsWithLivePrices()).contains(stale.getId());
+
+    assertThat(materialPriceRepository.clearPricesByIds(List.of(stale.getId()))).isEqualTo(1);
+    entityManager.clear();
+
+    MaterialPrice cleared = materialPriceRepository.findById(stale.getId()).orElseThrow();
+    assertThat(cleared.getInventoryGradeBuy()).isNull();
+    assertThat(cleared.getInventoryGradeSell()).isNull();
+    assertThat(materialPriceRepository.findIdsWithLivePrices()).doesNotContain(stale.getId());
+  }
+
   /** The terminal's UEX services, container limit and game version round-trip (REQ-DATA-030). */
   @Test
   void terminal_roundTripsTheUexServicesAndGameVersion() {
@@ -377,6 +431,14 @@ class MaterialMatrixQueryDataTest {
     persistPrice(material, terminal, null, null);
   }
 
+  private MaterialPrice persistGrades(
+      Material material, Terminal terminal, int gradeBuy, int gradeSell) {
+    MaterialPrice price = persistPrice(material, terminal, null, null);
+    price.setInventoryGradeBuy(gradeBuy);
+    price.setInventoryGradeSell(gradeSell);
+    return price;
+  }
+
   private MaterialPrice persistPrice(
       Material material, Terminal terminal, BigDecimal buy, BigDecimal sell) {
     MaterialPrice price = new MaterialPrice();
@@ -384,8 +446,8 @@ class MaterialMatrixQueryDataTest {
     price.setTerminal(terminal);
     price.setPriceBuy(buy);
     price.setPriceSell(sell);
-    price.setStatusBuy(buy != null);
-    price.setStatusSell(sell != null);
+    price.setInventoryGradeBuy(buy == null ? null : 4);
+    price.setInventoryGradeSell(sell == null ? null : 4);
     return materialPriceRepository.save(price);
   }
 }

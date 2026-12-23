@@ -107565,6 +107565,14 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "inventoryGradeBuy" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "inventoryGradeSell" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "priceBuy" : {
             "type" : "number"
           },
@@ -107596,12 +107604,6 @@
           "scuSellStockAvg" : {
             "type" : "integer",
             "format" : "int64"
-          },
-          "statusBuy" : {
-            "type" : "boolean"
-          },
-          "statusSell" : {
-            "type" : "boolean"
           },
           "terminalName" : {
             "type" : "string"

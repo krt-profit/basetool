@@ -41,8 +41,8 @@ public interface MaterialPriceRepository extends JpaRepository<MaterialPrice, UU
   Optional<MaterialPrice> findByMaterialIdAndTerminalId(UUID materialId, UUID terminalId);
 
   /**
-   * Clears the price, SCU and status columns of the given stale {@link MaterialPrice} rows at the
-   * end of a UEX commodity-price sync, keeping the rows themselves.
+   * Clears the price, SCU and inventory-grade columns of the given stale {@link MaterialPrice} rows
+   * at the end of a UEX commodity-price sync, keeping the rows themselves.
    *
    * <p>Already-cleared rows are skipped. Pending upserts are flushed first.
    *
@@ -59,24 +59,24 @@ public interface MaterialPriceRepository extends JpaRepository<MaterialPrice, UU
           p.scuBuy = NULL,
           p.scuSell = NULL,
           p.scuSellStock = NULL,
-          p.statusBuy = false,
-          p.statusSell = false
+          p.inventoryGradeBuy = NULL,
+          p.inventoryGradeSell = NULL
       WHERE p.id IN :ids
       AND (p.priceBuy IS NOT NULL
            OR p.priceSell IS NOT NULL
            OR p.scuBuy IS NOT NULL
            OR p.scuSell IS NOT NULL
            OR p.scuSellStock IS NOT NULL
-           OR p.statusBuy = true
-           OR p.statusSell = true)
+           OR p.inventoryGradeBuy IS NOT NULL
+           OR p.inventoryGradeSell IS NOT NULL)
       """)
   int clearPricesByIds(@Param("ids") Collection<UUID> ids);
 
   /**
-   * Returns the id of every {@link MaterialPrice} row that still carries a price, SCU or status
-   * value — the candidates for the stale-row sweep.
+   * Returns the id of every {@link MaterialPrice} row that still carries a price, SCU or
+   * inventory-grade value — the candidates for the stale-row sweep.
    *
-   * @return ids of every row that currently holds a price / SCU / status value
+   * @return ids of every row that currently holds a price / SCU / inventory-grade value
    */
   @Query(
       """
@@ -86,8 +86,8 @@ public interface MaterialPriceRepository extends JpaRepository<MaterialPrice, UU
          OR p.scuBuy IS NOT NULL
          OR p.scuSell IS NOT NULL
          OR p.scuSellStock IS NOT NULL
-         OR p.statusBuy = true
-         OR p.statusSell = true
+         OR p.inventoryGradeBuy IS NOT NULL
+         OR p.inventoryGradeSell IS NOT NULL
       """)
   List<UUID> findIdsWithLivePrices();
 
@@ -98,7 +98,8 @@ public interface MaterialPriceRepository extends JpaRepository<MaterialPrice, UU
   @Query(
       """
           SELECT new de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialPriceDto(
-              p.id, t.name, p.priceBuy, p.priceSell, p.scuBuy, p.scuSell, p.statusBuy, p.statusSell,
+              p.id, t.name, p.priceBuy, p.priceSell, p.scuBuy, p.scuSell,
+              p.inventoryGradeBuy, p.inventoryGradeSell,
               p.priceBuyAvg, p.priceSellAvg, p.scuBuyAvg, p.scuSellAvg, p.scuSellStockAvg,
               p.containerSizes, p.dateModified
           )
@@ -106,7 +107,7 @@ public interface MaterialPriceRepository extends JpaRepository<MaterialPrice, UU
           JOIN p.terminal t
           WHERE p.material.id = :materialId
           AND (t.hidden = false OR t.hidden IS NULL)
-          AND (p.statusBuy = true OR p.statusSell = true
+          AND (p.inventoryGradeBuy > 0 OR p.inventoryGradeSell > 0
                OR p.priceBuy > 0 OR p.priceSell > 0)
       """)
   Page<MaterialPriceDto> findPricesByMaterialId(
@@ -115,8 +116,8 @@ public interface MaterialPriceRepository extends JpaRepository<MaterialPrice, UU
   /**
    * Returns every non-hidden terminal that currently buys the given material, ordered by sell price
    * descending (best price first; {@code NULLS LAST} so terminals with unknown price land at the
-   * bottom). A terminal qualifies if {@code statusSell = true} or its {@code priceSell} is positive
-   * - the OR catches both UEX import paths.
+   * bottom). A terminal qualifies when its sell side is traded, which is an inventory grade above 0
+   * (REQ-TRADE-003), or its {@code priceSell} is positive.
    */
   @Query(
       """
@@ -126,7 +127,7 @@ public interface MaterialPriceRepository extends JpaRepository<MaterialPrice, UU
           FROM MaterialPrice p
           JOIN p.terminal t
           WHERE p.material.id = :materialId
-          AND (p.statusSell = true OR p.priceSell > 0)
+          AND (p.inventoryGradeSell > 0 OR p.priceSell > 0)
           AND (t.hidden = false OR t.hidden IS NULL)
           ORDER BY p.priceSell DESC NULLS LAST, t.name ASC
       """)
@@ -192,7 +193,7 @@ public interface MaterialPriceRepository extends JpaRepository<MaterialPrice, UU
       LEFT JOIN Moon mn ON mn.name = t.moonName AND mn.starSystemName = t.starSystemName
       LEFT JOIN Planet pl ON pl.name = t.orbitName AND pl.starSystemName = t.starSystemName
       WHERE (t.hidden = false OR t.hidden IS NULL)
-      AND (p.statusBuy = true OR p.statusSell = true
+      AND (p.inventoryGradeBuy > 0 OR p.inventoryGradeSell > 0
            OR p.priceBuy > 0 OR p.priceSell > 0)
       AND (:materialNames IS NULL OR m.name IN :materialNames)
       AND (:starSystems IS NULL OR t.starSystemName IN :starSystems)

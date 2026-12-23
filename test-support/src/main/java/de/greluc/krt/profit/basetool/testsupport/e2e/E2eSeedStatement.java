@@ -130,19 +130,21 @@ public enum E2eSeedStatement {
    * material's id and the terminal's id.
    */
   SELL_PRICE(
-      "INSERT INTO material_price (id, material_id, terminal_id, price_sell, status_sell)"
-          + " VALUES (?, ?, ?, 500, true) ON CONFLICT DO NOTHING"),
+      "INSERT INTO material_price (id, material_id, terminal_id, price_sell,"
+          + " inventory_grade_sell)"
+          + " VALUES (?, ?, ?, 500, 4) ON CONFLICT DO NOTHING"),
 
   /** Inserts a visible terminal; binds its id and its name. */
   TERMINAL("INSERT INTO terminal (id, name, hidden) VALUES (?, ?, false)"),
 
   /**
    * Inserts a terminal's prices for a material; binds its id, the material's id, the terminal's id,
-   * the sale price, whether the terminal buys, the purchase price and whether it sells.
+   * the sale price, the sell side's inventory grade, the purchase price and the buy side's
+   * inventory grade.
    */
   TERMINAL_PRICE(
-      "INSERT INTO material_price (id, material_id, terminal_id, price_sell, status_sell,"
-          + " price_buy, status_buy) VALUES (?, ?, ?, ?, ?, ?, ?)");
+      "INSERT INTO material_price (id, material_id, terminal_id, price_sell,"
+          + " inventory_grade_sell, price_buy, inventory_grade_buy) VALUES (?, ?, ?, ?, ?, ?, ?)");
 
   /** The statement's text, with a {@code ?} for each bound value. */
   @Getter private final @NotNull String sql;
