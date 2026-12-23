@@ -38,6 +38,11 @@ public enum LoadoutAuditEventType implements AuditEventType {
   /** A loadout's name or Erkul link changed; the details say which of the two. */
   LOADOUT_LABEL_CHANGED,
   /**
+   * The member marked a loadout active or cleared the mark; the subject is the loadout that holds
+   * the mark or held it last, the details say which of the two happened.
+   */
+  LOADOUT_ACTIVE_CHANGED,
+  /**
    * An account's deletion removed the member's loadouts with their ships; one summary, the details
    * carry the number.
    */

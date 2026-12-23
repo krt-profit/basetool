@@ -45,10 +45,12 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 /**
- * Races committed writes of one ship's loadouts: the limit and the unique name hold, and a loser is
- * refused by its rule, never by an error (REQ-LOADOUT-001).
+ * Races committed writes of one ship's loadouts: the limit, the unique name and the single active
+ * mark hold, and a loser is refused by its rule, never by an error (REQ-LOADOUT-001,
+ * REQ-LOADOUT-002).
  */
 @SpringBootTest
 class LoadoutConcurrencyTest {
@@ -57,6 +59,7 @@ class LoadoutConcurrencyTest {
   private static final int TIMEOUT_SECONDS = 30;
 
   @Autowired private LoadoutService service;
+  @Autowired private ActiveLoadoutService activeLoadouts;
   @Autowired private ApplicationContext context;
 
   /** Removes the member and the ship type with the ship and its loadouts. */
@@ -80,7 +83,7 @@ class LoadoutConcurrencyTest {
     int free = 2;
     LoadoutFixtures.names(LoadoutService.MAX_PER_SHIP - free).forEach(this::create);
 
-    List<Optional<LoadoutProblemCode>> outcomes = race(writer -> "Racer " + writer);
+    List<Optional<LoadoutProblemCode>> outcomes = race(writer -> refusal("Racer " + writer));
 
     assertThat(outcomes)
         .filteredOn(Optional::isEmpty)
@@ -96,7 +99,7 @@ class LoadoutConcurrencyTest {
   @Test
   void racingCreationsOfOneName_storeItOnce() throws Exception {
     List<Optional<LoadoutProblemCode>> outcomes =
-        race(writer -> writer % 2 == 0 ? "Escort" : "ESCORT");
+        race(writer -> refusal(writer % 2 == 0 ? "Escort" : "ESCORT"));
 
     assertThat(outcomes).filteredOn(Optional::isEmpty).hasSize(1);
     assertThat(outcomes)
@@ -105,27 +108,49 @@ class LoadoutConcurrencyTest {
     assertThat(service.view(member.getId(), ship.getId()).loadouts()).hasSize(1);
   }
 
-  private List<Optional<LoadoutProblemCode>> race(IntFunction<String> nameOfWriter)
-      throws Exception {
+  @Test
+  void racingMarks_leaveOneLoadoutActive_andRefuseTheOthersAsStale() throws Exception {
+    LoadoutFixtures.names(WRITERS).forEach(this::create);
+    List<UUID> stored =
+        service.view(member.getId(), ship.getId()).loadouts().stream().map(LoadoutDto::id).toList();
+
+    List<Boolean> won = race(writer -> marks(stored.get(writer)));
+
+    assertThat(won).filteredOn(Boolean::booleanValue).hasSize(1);
+    ActiveLoadoutDto active = activeLoadouts.of(ship.getId());
+    assertThat(active.loadoutId()).isEqualTo(stored.get(won.indexOf(true)));
+    assertThat(active.activeVersion()).isEqualTo(1);
+  }
+
+  private static <T> List<T> race(IntFunction<T> write) throws Exception {
     CyclicBarrier start = new CyclicBarrier(WRITERS);
     try (ExecutorService pool = Executors.newFixedThreadPool(WRITERS)) {
-      List<Future<Optional<LoadoutProblemCode>>> writes =
+      List<Future<T>> writes =
           IntStream.range(0, WRITERS)
               .mapToObj(writer ->
                   pool.submit(() -> {
                     start.await(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-                    return outcome(nameOfWriter.apply(writer));
+                    return write.apply(writer);
                   }))
               .toList();
-      List<Optional<LoadoutProblemCode>> outcomes = new ArrayList<>();
-      for (Future<Optional<LoadoutProblemCode>> write : writes) {
-        outcomes.add(write.get(TIMEOUT_SECONDS, TimeUnit.SECONDS));
+      List<T> outcomes = new ArrayList<>();
+      for (Future<T> result : writes) {
+        outcomes.add(result.get(TIMEOUT_SECONDS, TimeUnit.SECONDS));
       }
       return outcomes;
     }
   }
 
-  private Optional<LoadoutProblemCode> outcome(String name) {
+  private boolean marks(UUID loadoutId) {
+    try {
+      activeLoadouts.change(member.getId(), ship.getId(), new ActiveLoadoutRequest(loadoutId, 0L));
+      return true;
+    } catch (ObjectOptimisticLockingFailureException _) {
+      return false;
+    }
+  }
+
+  private Optional<LoadoutProblemCode> refusal(String name) {
     try {
       create(name);
       return Optional.empty();

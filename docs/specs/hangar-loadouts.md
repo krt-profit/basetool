@@ -63,9 +63,15 @@ is active. With none active, the default loadout counts as the active one.
 
 **Acceptance**
 
-- [ ] Marking a second loadout active takes the mark from the first; clearing it leaves none.
-- [ ] Creating, copying and editing leave the mark as it is.
-- [ ] Setting `fitted`, and its reset, leave the active loadout as it is, and the other way round.
+- [x] Marking a second loadout active takes the mark from the first; clearing it leaves none.
+- [x] Creating, copying and editing leave the mark as it is.
+- [x] Setting `fitted`, and its reset, leave the active loadout as it is, and the other way round.
+
+The mark is one row per ship (`ship_active_loadout`, V601), tied by its foreign key to a loadout of
+the same ship. Every change raises the ship's counter, also the deletion of the active loadout and the
+reset of a patch change. Marking the active loadout again changes nothing, its time included.
+
+**Tests:** `ActiveLoadoutServiceTest`, `LoadoutConcurrencyTest`
 
 #### REQ-LOADOUT-003 — A loadout stores a slot entry only where the member set one
 
@@ -354,6 +360,7 @@ takes its loadouts with it. An erasure removes every loadout and note of the mem
 **Acceptance**
 
 - [ ] After a merge the target account holds the moved ships' loadouts with notes and active marks.
+  (Loadouts and marks: `LoadoutAccountLifecycleTest`; notes do not exist yet.)
 - [ ] After an erasure no loadout, entry or note of the member is left.
 
 #### REQ-LOADOUT-022 — A loadout that needs attention is flagged, and its owner hears once

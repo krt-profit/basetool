@@ -43,10 +43,11 @@ public class LoadoutExportSections implements PersonalDataExportSection {
                 "Entered by the member for a ship of their hangar.",
                 """
                 SELECT t.name AS ship_type, s.name AS ship_name, l.name, l.erkul_url,
-                       l.created_at, l.updated_at
+                       a.marked_at AS active_since, l.created_at, l.updated_at
                 FROM ship_loadout l
                   JOIN ship s ON s.id = l.ship_id
                   JOIN ship_type t ON t.id = s.ship_type_id
+                  LEFT JOIN ship_active_loadout a ON a.loadout_id = l.id
                 WHERE s.owner_id = :userId ORDER BY l.created_at, l.id
                 """)
             .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER)

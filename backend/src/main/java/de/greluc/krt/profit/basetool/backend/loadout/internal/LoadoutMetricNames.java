@@ -34,5 +34,8 @@ public final class LoadoutMetricNames {
   /** The state label that counts every stored loadout. */
   public static final String STATE_TOTAL = "total";
 
+  /** The state label that counts the loadouts marked active. */
+  public static final String STATE_ACTIVE = "active";
+
   private LoadoutMetricNames() {}
 }

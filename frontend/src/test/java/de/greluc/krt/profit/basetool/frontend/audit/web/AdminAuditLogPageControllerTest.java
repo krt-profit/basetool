@@ -216,6 +216,7 @@ class AdminAuditLogPageControllerTest {
             "LOADOUT_CREATED",
             "LOADOUT_DELETED",
             "LOADOUT_LABEL_CHANGED",
+            "LOADOUT_ACTIVE_CHANGED",
             "LOADOUTS_PURGED_ON_USER_DELETION",
             "LOADOUT_AUDIT_EXPORTED",
             "LOADOUT_AUDIT_PURGED"),

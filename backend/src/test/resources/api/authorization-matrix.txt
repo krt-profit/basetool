@@ -353,6 +353,7 @@ POST /api/v1/job-types/{id}/activate | JobTypeController#activateJobType | pre=h
 GET /api/v1/leadership | LeitungController#view | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/loadouts/ships/{shipId} | LoadoutController#listShipLoadouts | pre=isAuthenticated() | url=anyRequest -> authenticated
 POST /api/v1/loadouts/ships/{shipId} | LoadoutController#createLoadout | pre=isAuthenticated() | url=anyRequest -> authenticated
+PUT /api/v1/loadouts/ships/{shipId}/active | LoadoutController#changeActiveLoadout | pre=isAuthenticated() | url=anyRequest -> authenticated
 DELETE /api/v1/loadouts/{loadoutId} | LoadoutController#deleteLoadout | pre=isAuthenticated() | url=anyRequest -> authenticated
 POST /api/v1/loadouts/{loadoutId}/copies | LoadoutController#copyLoadout | pre=isAuthenticated() | url=anyRequest -> authenticated
 PUT /api/v1/loadouts/{loadoutId}/label | LoadoutController#changeLoadoutLabel | pre=isAuthenticated() | url=anyRequest -> authenticated

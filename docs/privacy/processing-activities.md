@@ -66,6 +66,8 @@ requires it and duplicating it into further files spreads personal data for no g
   `ship_loadout` (the loadouts a member keeps for a ship: the name the member gave, free text, and an
   optional link to a build on erkul.games, which the Basetool never calls; read by the member alone and
   found by the admin name search; exported, erased with the ship or the account, REQ-LOADOUT-050),
+  `ship_active_loadout` (which of them the member marked active, and when; read, exported and erased
+  like the loadout),
   `member_reputation` (the member's standing per game faction and scope as catalogue ids, no free
   text; the members and leaders of the member's org units see it with the member's name, the
   organisation's leadership every member's, REQ-REP-007; exported, erased with the account,

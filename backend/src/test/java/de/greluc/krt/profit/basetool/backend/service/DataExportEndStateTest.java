@@ -408,15 +408,20 @@ class DataExportEndStateTest {
     }
   }
 
-  /** Seeds one loadout of the subject's ship whose texts name another person. */
+  /** Seeds one active loadout of the subject's ship whose texts name another person. */
   private void seedLoadout() {
     entityManager.flush();
+    UUID loadout = UUID.randomUUID();
     jdbc.update(
         "INSERT INTO ship_loadout (id, ship_id, place, name, erkul_url) VALUES (?, ?, 1, ?, ?)",
-        UUID.randomUUID(),
+        loadout,
         ship.getId(),
         "Loadout von " + OTHER,
         "https://www.erkul.games/loadout/" + OTHER);
+    jdbc.update(
+        "INSERT INTO ship_active_loadout (ship_id, loadout_id, marked_at) VALUES (?, ?, now())",
+        ship.getId(),
+        loadout);
   }
 
   private void seedHoldings() {

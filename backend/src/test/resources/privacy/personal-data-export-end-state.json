@@ -332,6 +332,7 @@
       "ship_name" : "Schiff von ZzzExportSubjectZzz und #OTHER_MEMBER#",
       "name" : "Loadout von #OTHER_MEMBER#",
       "erkul_url" : "https://www.erkul.games/loadout/#OTHER_MEMBER#",
+      "active_since" : "<instant>",
       "created_at" : "<instant>",
       "updated_at" : "<instant>"
     } ],

@@ -77,6 +77,10 @@ class PersonalDataExportColumnCoverageTest {
 
   private static final String UNIT_ID = "The id of an org unit whose name the section exports.";
 
+  private static final String MARK_BOOKKEEPING =
+      "Bookkeeping of the ship's active mark; the section exports since when the loadout is"
+          + " active.";
+
   private static final String BANK_ACCOUNT_OF_ATTEMPT =
       "The bank account an aUEC attempt books against; the bank sections export the member's own"
           + " bookings and requests with their accounts.";
@@ -256,6 +260,9 @@ class PersonalDataExportColumnCoverageTest {
           Map.entry(
               "personal_inventory_item.location_id",
               "A catalogue link whose name snapshot the section exports."),
+          Map.entry("ship_active_loadout.ship_id", INTERNAL_LINK),
+          Map.entry("ship_active_loadout.created_at", MARK_BOOKKEEPING),
+          Map.entry("ship_active_loadout.updated_at", MARK_BOOKKEEPING),
           Map.entry(
               "ship_loadout.place",
               "Which of the ship's ten places the loadout takes; no statement about the member."),

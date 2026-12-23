@@ -19,6 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.web;
 
+import de.greluc.krt.profit.basetool.backend.loadout.internal.ActiveLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.ActiveLoadoutRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.ActiveLoadoutService;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutCopyRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutDto;
@@ -59,13 +62,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class LoadoutController {
 
   private final LoadoutService service;
+  private final ActiveLoadoutService activeLoadouts;
 
   /**
    * Lists the loadouts of one of the caller's ships.
    *
    * @param shipId the ship
    * @param userId the caller, from the token
-   * @return the ship's loadouts and whether its type carries any
+   * @return the ship's loadouts, which of them is active and whether its type carries any
    */
   @GetMapping("/ships/{shipId}")
   @Operation(summary = "List the loadouts of one of the caller's ships.")
@@ -102,6 +106,36 @@ public class LoadoutController {
       @Valid @RequestBody LoadoutCreateRequest request,
       @CurrentUserId UUID userId) {
     return service.create(userId, shipId, request);
+  }
+
+  /**
+   * Marks a loadout of one of the caller's ships active, or leaves none active.
+   *
+   * @param shipId the ship
+   * @param request the loadout to mark, or none, and the counter the caller last saw
+   * @param userId the caller, from the token
+   * @return the ship's mark after the write
+   */
+  @PutMapping("/ships/{shipId}/active")
+  @Operation(
+      summary = "Mark a loadout of one of the caller's ships active, or leave none active.",
+      description =
+          "Active means fitted in the game. Guarded by the ship's activeVersion only; without an"
+              + " active loadout the default one counts.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "The ship's mark after the write."),
+    @ApiResponse(
+        responseCode = "404",
+        description = "The caller has no such ship, or the ship no such loadout."),
+    @ApiResponse(
+        responseCode = "409",
+        description = "Stale activeVersion or LOADOUT_SHIP_TYPE_CARRIES_NONE.")
+  })
+  public ActiveLoadoutDto changeActiveLoadout(
+      @PathVariable UUID shipId,
+      @Valid @RequestBody ActiveLoadoutRequest request,
+      @CurrentUserId UUID userId) {
+    return activeLoadouts.change(userId, shipId, request);
   }
 
   /**

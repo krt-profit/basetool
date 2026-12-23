@@ -51,6 +51,7 @@ import org.springframework.transaction.annotation.Transactional;
 class LoadoutAccountLifecycleTest {
 
   @Autowired private LoadoutService service;
+  @Autowired private ActiveLoadoutService activeLoadouts;
   @Autowired private LoadoutUserErasure erasure;
   @Autowired private UserAccountMergeService mergeService;
   @Autowired private ShipRepository ships;
@@ -73,33 +74,44 @@ class LoadoutAccountLifecycleTest {
   }
 
   @Test
-  void aMerge_movesTheLoadoutsWithTheirShips() {
+  void aMerge_movesTheLoadoutsAndTheActiveMarkWithTheirShips() {
     User target = hangar.user("target", RANKED_OUTSIDE_KEYCLOAK);
     User admin = hangar.user("admin", RANKED_OUTSIDE_KEYCLOAK);
     Ship ship = hangar.ship(member, type);
     LoadoutDto loadout = create(ship, "Escort");
+    ActiveLoadoutDto active =
+        activeLoadouts.change(
+            member.getId(), ship.getId(), new ActiveLoadoutRequest(loadout.id(), 0L));
 
     mergeService.merge(member.getId(), target.getId(), admin.getId());
     entityManager.flush();
 
-    assertThat(service.view(target.getId(), ship.getId()).loadouts()).containsExactly(loadout);
+    ShipLoadoutsDto moved = service.view(target.getId(), ship.getId());
+    assertThat(moved.loadouts()).containsExactly(loadout);
+    assertThat(moved.active().loadoutId()).isEqualTo(active.loadoutId());
+    assertThat(moved.active().activeVersion()).isEqualTo(active.activeVersion());
   }
 
   @Test
   void anErasure_leavesNoLoadout_andRecordsOneSummary() {
     Ship ship = hangar.ship(member, type);
-    create(ship, "Escort");
+    LoadoutDto escort = create(ship, "Escort");
+    activeLoadouts.change(member.getId(), ship.getId(), new ActiveLoadoutRequest(escort.id(), 0L));
     create(hangar.ship(member, type), "Racing");
+    entityManager.flush();
     int before = fixtures.audits(member.getId()).size();
 
     erasure.erase(member.getId(), UUID.randomUUID());
     ships.deleteByOwnerId(member.getId());
     entityManager.flush();
 
-    assertThat(
-            jdbc.queryForObject(
-                "SELECT COUNT(*) FROM ship_loadout WHERE ship_id = ?", Long.class, ship.getId()))
-        .isZero();
+    for (String table : List.of("ship_loadout", "ship_active_loadout")) {
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT COUNT(*) FROM " + table + " WHERE ship_id = ?", Long.class, ship.getId()))
+          .as(table)
+          .isZero();
+    }
     List<Map<String, Object>> rows = fixtures.audits(member.getId());
     assertThat(rows).hasSize(before + 1);
     assertThat(rows.getLast())

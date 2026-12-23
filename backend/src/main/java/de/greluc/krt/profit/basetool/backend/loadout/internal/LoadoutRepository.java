@@ -43,6 +43,15 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
   List<Loadout> findByShipIdOrderByCreatedAtAscIdAsc(UUID shipId);
 
   /**
+   * Tells whether a loadout belongs to a ship.
+   *
+   * @param id the loadout
+   * @param shipId the ship
+   * @return {@code true} when the ship has that loadout
+   */
+  boolean existsByIdAndShipId(UUID id, UUID shipId);
+
+  /**
    * Finds the ship a loadout belongs to.
    *
    * @param id the loadout

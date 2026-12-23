@@ -23,6 +23,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.loadout.internal.ActiveLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.ActiveLoadoutRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.ActiveLoadoutService;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutCopyRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutDto;
@@ -48,24 +51,35 @@ class LoadoutControllerTest {
   private static final LoadoutDto STORED =
       new LoadoutDto(LOADOUT, "Escort", null, 1L, Instant.EPOCH);
 
+  private static final ActiveLoadoutDto ACTIVE = new ActiveLoadoutDto(LOADOUT, Instant.EPOCH, 1L);
+
   @Mock private LoadoutService service;
+  @Mock private ActiveLoadoutService activeLoadouts;
 
   private LoadoutController controller;
 
   @BeforeEach
   void setUp() {
-    controller = new LoadoutController(service);
+    controller = new LoadoutController(service, activeLoadouts);
   }
 
   @Test
   void readAndCreate_actOnTheCallersShip() {
-    ShipLoadoutsDto view = new ShipLoadoutsDto(SHIP, true, List.of(STORED));
+    ShipLoadoutsDto view = new ShipLoadoutsDto(SHIP, true, ACTIVE, List.of(STORED));
     LoadoutCreateRequest request = new LoadoutCreateRequest("Escort", null);
     when(service.view(CALLER, SHIP)).thenReturn(view);
     when(service.create(CALLER, SHIP, request)).thenReturn(STORED);
 
     assertThat(controller.listShipLoadouts(SHIP, CALLER)).isSameAs(view);
     assertThat(controller.createLoadout(SHIP, request, CALLER)).isSameAs(STORED);
+  }
+
+  @Test
+  void theActiveMark_isChangedOnTheCallersShip() {
+    ActiveLoadoutRequest request = new ActiveLoadoutRequest(LOADOUT, 0L);
+    when(activeLoadouts.change(CALLER, SHIP, request)).thenReturn(ACTIVE);
+
+    assertThat(controller.changeActiveLoadout(SHIP, request, CALLER)).isSameAs(ACTIVE);
   }
 
   @Test

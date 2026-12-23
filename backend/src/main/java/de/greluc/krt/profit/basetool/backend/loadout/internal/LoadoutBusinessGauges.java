@@ -27,22 +27,26 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
-/** Samples how many loadouts members keep (REQ-OBS-030, REQ-LOADOUT-053). */
+/** Samples how many loadouts members keep and how many are active (REQ-OBS-030). */
 @Component
 @RequiredArgsConstructor
 public class LoadoutBusinessGauges implements BusinessGaugeSource {
 
   private final LoadoutRepository loadouts;
+  private final ActiveLoadoutRepository activeLoadouts;
   private final AtomicLong total = new AtomicLong();
+  private final AtomicLong active = new AtomicLong();
 
   @Override
   public void register(@NotNull MeterRegistry registry) {
     registerState(registry, LoadoutMetricNames.STATE_TOTAL, total);
+    registerState(registry, LoadoutMetricNames.STATE_ACTIVE, active);
   }
 
   @Override
   public void sample() {
     total.set(loadouts.count());
+    active.set(activeLoadouts.countByLoadoutIdNotNull());
   }
 
   /**

@@ -30,9 +30,11 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param shipId the ship
  * @param carriesLoadouts whether the ship's type carries loadouts; while it does not, every listed
  *     loadout is dormant and can only be read and deleted (REQ-LOADOUT-014)
+ * @param active which of them is active, none or one
  * @param loadouts the ship's loadouts, oldest first
  */
 public record ShipLoadoutsDto(
     @NotNull UUID shipId,
     boolean carriesLoadouts,
+    @NotNull ActiveLoadoutDto active,
     @NotNull @Unmodifiable List<LoadoutDto> loadouts) {}

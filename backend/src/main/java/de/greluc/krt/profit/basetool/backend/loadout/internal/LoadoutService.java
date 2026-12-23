@@ -22,9 +22,7 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.LoadoutAuditEventType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutShipTypes;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
@@ -48,8 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
  * (REQ-LOADOUT-001, REQ-LOADOUT-012, REQ-LOADOUT-014, REQ-LOADOUT-015).
  *
  * <p>Every write locks the ship's row first, so the limit and the unique name hold under concurrent
- * writes, and a write waits for a deletion of the ship instead of deadlocking with it. Another
- * member's ship and its loadouts read as missing.
+ * writes. Another member's ship and its loadouts read as missing.
  */
 @Service
 @RequiredArgsConstructor
@@ -58,13 +55,13 @@ public class LoadoutService {
   /** How many loadouts a ship holds at most. */
   static final int MAX_PER_SHIP = 10;
 
-  private static final String SHIP_NOT_FOUND = "Ship not found";
-  private static final String LOADOUT_NOT_FOUND = "Loadout not found";
+  static final String LOADOUT_NOT_FOUND = "Loadout not found";
+
   private static final String ORIGIN = "origin";
 
   private final LoadoutRepository loadouts;
-  private final ShipRepository ships;
-  private final LoadoutShipTypes shipTypes;
+  private final LoadoutShips ships;
+  private final ActiveLoadoutService activeLoadouts;
   private final AuditRecorder auditRecorder;
 
   /**
@@ -72,15 +69,16 @@ public class LoadoutService {
    *
    * @param userId the member's {@code app_user.id}
    * @param shipId the ship
-   * @return the ship's loadouts and whether its type carries any
+   * @return the ship's loadouts, which of them is active and whether its type carries any
    * @throws NotFoundException when the member has no such ship
    */
   @Transactional(readOnly = true)
   public @NotNull ShipLoadoutsDto view(@NotNull UUID userId, @NotNull UUID shipId) {
-    Ship ship = Entities.require(ships.findHeldBy(shipId, userId), SHIP_NOT_FOUND);
+    Ship ship = ships.held(userId, shipId);
     return new ShipLoadoutsDto(
         shipId,
-        shipTypes.carriesLoadouts(ship.getShipType()),
+        ships.carriesLoadouts(ship),
+        activeLoadouts.of(shipId),
         loadouts.findByShipIdOrderByCreatedAtAscIdAsc(shipId).stream()
             .map(LoadoutDto::of)
             .toList());
@@ -100,7 +98,7 @@ public class LoadoutService {
   @Transactional
   public @NotNull LoadoutDto create(
       @NotNull UUID userId, @NotNull UUID shipId, @NotNull LoadoutCreateRequest request) {
-    Ship ship = writableShip(userId, shipId);
+    Ship ship = ships.lockCarrying(userId, shipId);
     return add(ship, request.name(), request.erkulUrl(), Origin.CREATED);
   }
 
@@ -118,7 +116,7 @@ public class LoadoutService {
   @Transactional
   public @NotNull LoadoutDto copy(
       @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutCopyRequest request) {
-    Ship ship = writableShip(userId, shipOf(loadoutId));
+    Ship ship = ships.lockCarrying(userId, shipOf(loadoutId));
     Loadout source = loadout(loadoutId);
     return add(ship, request.name(), source.getErkulUrl(), Origin.COPIED);
   }
@@ -138,7 +136,7 @@ public class LoadoutService {
   @Transactional
   public @NotNull LoadoutDto changeLabel(
       @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutLabelRequest request) {
-    Ship ship = writableShip(userId, shipOf(loadoutId));
+    Ship ship = ships.lockCarrying(userId, shipOf(loadoutId));
     Loadout loadout = loadout(loadoutId);
     long seen = request.labelVersion();
     OptimisticLock.checkRequired(loadout.getLabelVersion(), seen, Loadout.class, loadoutId);
@@ -164,7 +162,7 @@ public class LoadoutService {
   }
 
   /**
-   * Deletes a loadout, a dormant one included.
+   * Deletes a loadout, a dormant one included; none is active when it was the active one.
    *
    * @param userId the member's {@code app_user.id}
    * @param loadoutId the loadout
@@ -172,8 +170,10 @@ public class LoadoutService {
    */
   @Transactional
   public void delete(@NotNull UUID userId, @NotNull UUID loadoutId) {
-    Ship ship = lockedShip(userId, shipOf(loadoutId));
-    loadouts.delete(loadout(loadoutId));
+    Ship ship = ships.lock(userId, shipOf(loadoutId));
+    Loadout loadout = loadout(loadoutId);
+    activeLoadouts.release(ship.getId(), loadoutId);
+    loadouts.delete(loadout);
     auditRecorder.record(
         LoadoutAuditEventType.LOADOUT_DELETED,
         loadoutId,
@@ -240,33 +240,6 @@ public class LoadoutService {
     if (loadouts.findIdByShipIdAndName(shipId, name).filter(id -> !id.equals(self)).isPresent()) {
       throw new LoadoutRefusedException(LoadoutProblemCode.LOADOUT_NAME_TAKEN);
     }
-  }
-
-  /**
-   * Locks a ship of the member for a write other than a deletion.
-   *
-   * @param userId the member
-   * @param shipId the ship
-   * @return the locked ship
-   * @throws LoadoutRefusedException when the ship's type carries no loadouts
-   */
-  private @NotNull Ship writableShip(@NotNull UUID userId, @NotNull UUID shipId) {
-    Ship ship = lockedShip(userId, shipId);
-    if (!shipTypes.carriesLoadouts(ship.getShipType())) {
-      throw new LoadoutRefusedException(LoadoutProblemCode.LOADOUT_SHIP_TYPE_CARRIES_NONE);
-    }
-    return ship;
-  }
-
-  /**
-   * Locks a ship of the member.
-   *
-   * @param userId the member
-   * @param shipId the ship
-   * @return the locked ship
-   */
-  private @NotNull Ship lockedShip(@NotNull UUID userId, @NotNull UUID shipId) {
-    return Entities.require(ships.lockHeldBy(shipId, userId), SHIP_NOT_FOUND);
   }
 
   /**
