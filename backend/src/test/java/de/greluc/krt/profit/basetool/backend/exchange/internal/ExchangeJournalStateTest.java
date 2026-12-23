@@ -290,7 +290,8 @@ class ExchangeJournalStateTest {
       when(ships.lockOwnedById(shipId, MEMBER)).thenReturn(Optional.empty());
       when(ships.existsById(shipId)).thenReturn(false);
       when(types.findById(typeId)).thenReturn(Optional.of(shipType(true)));
-      when(locations.findById(locationId)).thenReturn(Optional.of(place(false, false)));
+      when(locations.findById(locationId))
+          .thenReturn(Optional.of(atJournalPlace(PlaceFixtures.offeredPlace())));
       String before = json(ExchangeShipJournal.State.of(ship(unitId)).toJournal());
 
       String reason =
@@ -425,7 +426,8 @@ class ExchangeJournalStateTest {
       when(ships.lockOwnedById(shipId, MEMBER)).thenReturn(Optional.empty());
       when(ships.existsById(shipId)).thenReturn(false);
       when(types.findById(typeId)).thenReturn(Optional.of(conceptType(false)));
-      when(locations.findById(locationId)).thenReturn(Optional.of(place(false, false)));
+      when(locations.findById(locationId))
+          .thenReturn(Optional.of(atJournalPlace(PlaceFixtures.offeredPlace())));
       String before = json(ExchangeShipJournal.State.of(ship(null)).toJournal());
 
       String reason =
