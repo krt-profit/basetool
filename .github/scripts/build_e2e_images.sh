@@ -7,15 +7,20 @@
 set -euo pipefail
 
 : "${BACKEND_IMAGE:?}" "${FRONTEND_IMAGE:?}" "${INGEST_IMAGE:?}" "${KEYCLOAK_IMAGE:?}"
-: "${CACHE_REPO:?}" "${CACHE_WRITE:?}"
+: "${CACHE_REPO:?}" "${CACHE_WRITE:?}" "${AOT_TRAINING:?}"
 
-case "$CACHE_WRITE" in
-  true | false) ;;
-  *)
-    echo "::error::CACHE_WRITE must be true or false (got '${CACHE_WRITE}')"
-    exit 1
-    ;;
-esac
+require_boolean() {
+  case "$2" in
+    true | false) ;;
+    *)
+      echo "::error::$1 must be true or false (got '$2')"
+      exit 1
+      ;;
+  esac
+}
+
+require_boolean CACHE_WRITE "$CACHE_WRITE"
+require_boolean AOT_TRAINING "$AOT_TRAINING"
 
 build() {
   local dockerfile="$1" tag="$2" cache="$3" attempt
@@ -35,15 +40,20 @@ build() {
   return 1
 }
 
-echo "cache: ${CACHE_REPO} (write: ${CACHE_WRITE})"
+build_app() {
+  build docker/app/Dockerfile "$2" "$1" \
+    --build-arg "MODULE=$1" --build-arg "AOT_TRAINING=${AOT_TRAINING}"
+}
+
+echo "cache: ${CACHE_REPO} (write: ${CACHE_WRITE}); AOT training: ${AOT_TRAINING}"
 (
-  build docker/app/Dockerfile "$INGEST_IMAGE" ingest --build-arg MODULE=ingest
+  build_app ingest "$INGEST_IMAGE"
   build docker/keycloak-server/Dockerfile "$KEYCLOAK_IMAGE" keycloak --target sandbox
 ) >side-builds.log 2>&1 &
 side=$!
 status=0
-build docker/app/Dockerfile "$BACKEND_IMAGE" backend --build-arg MODULE=backend || status=1
-build docker/app/Dockerfile "$FRONTEND_IMAGE" frontend --build-arg MODULE=frontend || status=1
+build_app backend "$BACKEND_IMAGE" || status=1
+build_app frontend "$FRONTEND_IMAGE" || status=1
 wait "$side" || status=1
 echo "::group::ingest and sandbox Keycloak build log"
 cat side-builds.log

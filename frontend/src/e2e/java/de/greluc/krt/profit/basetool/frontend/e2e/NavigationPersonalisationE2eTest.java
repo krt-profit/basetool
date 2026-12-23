@@ -44,6 +44,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * touch floor of the edit controls and the version conflict of a second window.
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class NavigationPersonalisationE2eTest {
 
   /** Provisions (or, in staging mode, targets) the stack for the whole run. */

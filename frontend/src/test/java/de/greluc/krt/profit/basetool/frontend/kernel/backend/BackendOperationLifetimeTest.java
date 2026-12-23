@@ -310,6 +310,13 @@ class BackendOperationLifetimeTest {
   void aDisconnectedOutputIsNeverReplayedAndReleasesItsPermit() {
     AtomicInteger attempts = new AtomicInteger();
     AtomicInteger cancellations = new AtomicInteger();
+    AtomicInteger subscriptions = new AtomicInteger();
+    Flux<DataBuffer> stalledBody =
+        Flux.<DataBuffer>just(DefaultDataBufferFactory.sharedInstance.wrap(new byte[16 * 1024]))
+            .concatWith(Flux.never())
+            .doOnCancel(cancellations::incrementAndGet);
+    Flux<DataBuffer> networkBody =
+        Flux.defer(() -> subscriptions.getAndIncrement() == 0 ? stalledBody : Flux.empty());
     BulkheadRegistry bulkheads = BulkheadRegistry.ofDefaults();
     BackendCallPolicy policy =
         policy(Duration.ofSeconds(10), bulkheads, CircuitBreakerRegistry.ofDefaults());
@@ -317,14 +324,7 @@ class BackendOperationLifetimeTest {
         WebClient.builder()
             .exchangeFunction(_ -> {
               attempts.incrementAndGet();
-              return Mono.just(
-                  ClientResponse.create(HttpStatus.OK)
-                      .body(
-                          Flux.<DataBuffer>just(
-                                  DefaultDataBufferFactory.sharedInstance.wrap(new byte[16 * 1024]))
-                              .concatWith(Flux.never())
-                              .doOnCancel(cancellations::incrementAndGet))
-                      .build());
+              return Mono.just(ClientResponse.create(HttpStatus.OK).body(networkBody).build());
             })
             .build();
 

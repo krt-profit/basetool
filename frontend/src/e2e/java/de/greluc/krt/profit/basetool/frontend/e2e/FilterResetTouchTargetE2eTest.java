@@ -38,6 +38,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 /** Checks extracted action geometry and filter reset behavior without an application stack. */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class FilterResetTouchTargetE2eTest {
 
   private static final String ORIGIN = "https://filter-layout.test";
