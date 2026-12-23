@@ -1,6 +1,6 @@
 # ADR-0480 — A storage place and its starmap object share one id
 
-- **Status:** Accepted, not implemented
+- **Status:** Accepted
 - **Date:** 2026-12-22
 - **Deciders:** Repository owner (@greluc)
 - **Related:** supersedes decisions 1, 4 and 5 of

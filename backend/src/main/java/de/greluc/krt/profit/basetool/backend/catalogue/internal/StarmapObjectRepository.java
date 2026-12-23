@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -27,6 +28,7 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -104,6 +106,16 @@ public interface StarmapObjectRepository extends JpaRepository<StarmapObject, UU
           """,
       nativeQuery = true)
   int dismissStorageProposal(@Param("id") UUID id);
+
+  /**
+   * Reads and locks a set of objects until the transaction ends.
+   *
+   * @param ids the object ids; never empty
+   * @return the objects that exist
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT o FROM StarmapObject o WHERE o.id IN :ids ORDER BY o.id")
+  List<StarmapObject> lockByIdIn(@Param("ids") Collection<UUID> ids);
 
   /**
    * Clears an object's references to another one.

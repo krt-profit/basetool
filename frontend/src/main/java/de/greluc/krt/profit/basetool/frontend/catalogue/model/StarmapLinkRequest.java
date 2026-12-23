@@ -32,10 +32,13 @@ import java.util.UUID;
  * @param starmapObjectId the object to link for {@code SET}, else {@code null}
  * @param expectedStarmapObjectId the link the admin saw, or {@code null} when the row showed none
  * @param expectedManual the manual flag the admin saw
+ * @param expectedStoragePlaceId the storage place that {@code SET} moves to another object, which
+ *     the admin confirmed (REQ-P4K-117), else {@code null}
  */
 @DtoMirror
 public record StarmapLinkRequest(
     @NotNull @BackendEnumAsString String action,
     UUID starmapObjectId,
     UUID expectedStarmapObjectId,
-    @NotNull Boolean expectedManual) {}
+    @NotNull Boolean expectedManual,
+    UUID expectedStoragePlaceId) {}

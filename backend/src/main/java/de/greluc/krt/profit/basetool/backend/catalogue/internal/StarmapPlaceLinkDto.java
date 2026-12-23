@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository.StationStoragePlaceRow;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -36,6 +37,7 @@ import org.jetbrains.annotations.Nullable;
  * @param manual whether an admin set or cleared the link, so no APPLY changes it
  * @param storagePlaceId the storage place of a city or space station, or {@code null}
  * @param storagePlaceName that place's curated name, or {@code null}
+ * @param storagePlaceObject the starmap object that place stands for, or {@code null}
  */
 public record StarmapPlaceLinkDto(
     @NotNull StarmapPlaceKind kind,
@@ -47,4 +49,35 @@ public record StarmapPlaceLinkDto(
     @Nullable String starmapObjectClassName,
     boolean manual,
     @Nullable UUID storagePlaceId,
-    @Nullable String storagePlaceName) {}
+    @Nullable String storagePlaceName,
+    @Nullable StarmapObjectRefDto storagePlaceObject) {
+
+  /**
+   * Maps a UEX location row.
+   *
+   * @param row the row
+   * @param object its linked object, or {@code null}
+   * @param storagePlace its storage place, or {@code null}
+   * @param placeObject the object that place stands for, or {@code null}
+   * @return its DTO
+   */
+  @NotNull
+  static StarmapPlaceLinkDto of(
+      @NotNull StarmapPlaceRow row,
+      @Nullable StarmapObject object,
+      @Nullable StationStoragePlaceRow storagePlace,
+      @Nullable StarmapObject placeObject) {
+    return new StarmapPlaceLinkDto(
+        row.kind(),
+        row.id(),
+        row.name(),
+        row.starSystem(),
+        row.starmapObjectId(),
+        object == null ? null : object.getP4kUuid(),
+        object == null ? null : object.getClassName(),
+        row.manual(),
+        storagePlace == null ? null : storagePlace.getLocationId(),
+        storagePlace == null ? null : storagePlace.getName(),
+        placeObject == null ? null : StarmapObjectRefDto.of(placeObject));
+  }
+}

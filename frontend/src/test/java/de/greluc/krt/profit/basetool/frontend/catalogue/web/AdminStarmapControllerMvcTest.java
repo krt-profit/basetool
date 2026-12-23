@@ -288,7 +288,7 @@ class AdminStarmapControllerMvcTest {
   void thePlaceList_relaysTheKindTheSearchAndTheLinkFilter() throws Exception {
     StarmapPlaceLinkDto lorville =
         new StarmapPlaceLinkDto(
-            "CITY", PLACE, "Lorville", "Stanton", null, null, null, false, null, null);
+            "CITY", PLACE, "Lorville", "Stanton", null, null, null, false, null, null, null);
     when(backendApiClient.get(
             eq(BASE + "/places/{kind}" + PAGING + "&unlinkedOnly={unlinkedOnly}&query={query}"),
             anyTypeRef(),
@@ -316,7 +316,7 @@ class AdminStarmapControllerMvcTest {
     String link = BASE + "/places/{kind}/{id}/link";
     when(backendApiClient.put(
             link,
-            new StarmapLinkRequest("SET", OBJECT, null, false),
+            new StarmapLinkRequest("SET", OBJECT, null, false, PLACE),
             StarmapPlaceLinkDto.class,
             "CITY",
             ROW))
@@ -330,11 +330,12 @@ class AdminStarmapControllerMvcTest {
                 null,
                 "Stanton1_Lorville",
                 true,
-                null,
-                null));
+                PLACE,
+                "Lorville Lager",
+                new StarmapObjectRefDto(OBJECT, "Stanton1_Lorville", "Lorville", null)));
     when(backendApiClient.put(
             link,
-            new StarmapLinkRequest("RELEASE", null, OBJECT, true),
+            new StarmapLinkRequest("RELEASE", null, OBJECT, true, null),
             StarmapPlaceLinkDto.class,
             "CITY",
             ROW))
@@ -348,8 +349,12 @@ class AdminStarmapControllerMvcTest {
                 .content(
                     "{\"action\":\"SET\",\"starmapObjectId\":\""
                         + OBJECT
-                        + "\",\"expectedStarmapObjectId\":null,\"expectedManual\":false}"))
+                        + "\",\"expectedStarmapObjectId\":null,\"expectedManual\":false,"
+                        + "\"expectedStoragePlaceId\":\""
+                        + PLACE
+                        + "\"}"))
         .andExpect(status().isOk())
+        .andExpect(jsonPath("$.storagePlaceObject.name").value("Lorville"))
         .andExpect(jsonPath("$.manual").value(true))
         .andExpect(jsonPath("$.starmapObjectClassName").value("Stanton1_Lorville"));
     mockMvc

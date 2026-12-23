@@ -96,6 +96,8 @@ public enum CatalogueAuditEventType implements AuditEventType {
   CATALOGUE_STORAGE_PLACE_PROPOSAL_DISMISSED,
   /** An APPLY moved a storage place to its station's new GUID (REQ-P4K-116). */
   CATALOGUE_STORAGE_PLACE_GUID_MOVED,
+  /** An admin moved a storage place to another object by relinking its station (REQ-P4K-117). */
+  CATALOGUE_STORAGE_PLACE_RELINKED,
   /** An admin deleted sync-report rows older than a chosen age. */
   CATALOGUE_SYNC_REPORTS_DELETED,
   /**

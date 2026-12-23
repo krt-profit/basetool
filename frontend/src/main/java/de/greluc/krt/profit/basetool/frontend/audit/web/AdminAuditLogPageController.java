@@ -510,6 +510,7 @@ public class AdminAuditLogPageController {
                   "CATALOGUE_STORAGE_PLACE_CREATED",
                   "CATALOGUE_STORAGE_PLACE_PROPOSAL_DISMISSED",
                   "CATALOGUE_STORAGE_PLACE_GUID_MOVED",
+                  "CATALOGUE_STORAGE_PLACE_RELINKED",
                   "CATALOGUE_SHOP_LINK_SET",
                   "CATALOGUE_SHOP_LINK_CLEARED",
                   "CATALOGUE_SHOP_LINK_RELEASED",

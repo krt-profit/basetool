@@ -699,7 +699,7 @@ The coverage list holds the **Katalog** area
     to another object by relinking its station (REQ-P4K-117), both with the location as subject and
     `guid` and `previousGuid` as details; and `CATALOGUE_STARMAP_SURFACE_TYPE_CHANGED` when an admin
     sets how a planet or moon is drawn (REQ-P4K-118, subject the starmap object, label its class
-    name, details `surfaceType` and `previousSurfaceType`); the last two are specified, not
+    name, details `surfaceType` and `previousSurfaceType`); the last is specified, not
     implemented;
   - the shops ([ADR-0347](../adr/0347-p4k-shops-join-uex-terminals-by-place.md), REQ-P4K-043):
     `CATALOGUE_SHOP_LINK_SET`, `CATALOGUE_SHOP_LINK_CLEARED` and `CATALOGUE_SHOP_LINK_RELEASED` when

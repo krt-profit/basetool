@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapStoragePr
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapStorageProposals;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapUexPlaceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapVisibilityOverride;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.StoragePlaceRelinker;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.UnconfirmedUexPlaces;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
@@ -104,12 +105,15 @@ public class AdminStarmapController {
    * @param starmapObjectId the object to link for {@code SET}, else ignored
    * @param expectedStarmapObjectId the link the admin saw, or {@code null}
    * @param expectedManual the manual flag the admin saw
+   * @param expectedStoragePlaceId the storage place that {@code SET} moves to another object, which
+   *     the admin confirmed, else {@code null}
    */
   public record StarmapLinkRequest(
       @NotNull StarmapLinkAction action,
       @Nullable UUID starmapObjectId,
       @Nullable UUID expectedStarmapObjectId,
-      @NotNull Boolean expectedManual) {}
+      @NotNull Boolean expectedManual,
+      @Nullable UUID expectedStoragePlaceId) {}
 
   /**
    * Pages the starmap objects.
@@ -192,7 +196,8 @@ public class AdminStarmapController {
   }
 
   /**
-   * Sets, clears or releases a row's link by hand.
+   * Sets, clears or releases a row's link by hand. A link that names the row's storage place moves
+   * the place to the linked object (REQ-P4K-117).
    *
    * @param kind the table
    * @param id the row
@@ -206,12 +211,28 @@ public class AdminStarmapController {
     @ApiResponse(responseCode = "400", description = "A link names no object."),
     @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT."),
     @ApiResponse(responseCode = "404", description = "No row or object with the given id."),
-    @ApiResponse(responseCode = "409", description = "The row's link changed since it was read.")
+    @ApiResponse(
+        responseCode = "409",
+        description =
+            "The row's link or storage place changed since it was read, the object to move the"
+                + " storage place to carries one or left the game, or an import is running.")
   })
   public StarmapPlaceLinkDto changeLink(
       @PathVariable("kind") StarmapPlaceKind kind,
       @PathVariable("id") UUID id,
       @RequestBody @Valid StarmapLinkRequest request) {
+    UUID target = request.starmapObjectId();
+    UUID storagePlace = request.expectedStoragePlaceId();
+    if (request.action() == StarmapLinkAction.SET && target != null && storagePlace != null) {
+      return service.relinkStoragePlace(
+          new StoragePlaceRelinker.Relink(
+              kind,
+              id,
+              target,
+              storagePlace,
+              request.expectedStarmapObjectId(),
+              request.expectedManual()));
+    }
     return service.changeLink(
         kind,
         id,

@@ -1,0 +1,481 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditDomain;
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventDto;
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.City;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
+import de.greluc.krt.profit.basetool.backend.identity.api.User;
+import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
+import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
+import java.time.Instant;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * An admin moves a storage place to another starmap object by relinking its station: the place
+ * keeps its id and its stock, and every other reference follows the GUID it named (REQ-P4K-117).
+ */
+@SpringBootTest
+@Transactional
+class StoragePlaceRelinkTest {
+
+  private static final UUID ADMIN = UUID.fromString("00000000-0000-0000-0000-00000000a4d1");
+
+  /** The curated name of the storage place. */
+  private static final String DEPOT = "Krt Relink Depot";
+
+  @Autowired private StarmapAdminService adminService;
+  @Autowired private P4kReviewWorkspaceService workspaceService;
+  @Autowired private P4kReviewCaseRepository caseRepository;
+  @Autowired private P4kImportChangeRepository changeRepository;
+  @Autowired private SyncCoordinator syncCoordinator;
+  @Autowired private StarmapObjectRepository objectRepository;
+  @Autowired private StarSystemRepository starSystemRepository;
+  @Autowired private PlanetRepository planetRepository;
+  @Autowired private CityRepository cityRepository;
+  @Autowired private SpaceStationRepository stationRepository;
+  @Autowired private LocationRepository locationRepository;
+  @Autowired private StarmapPlaceRows placeRows;
+  @Autowired private ShipTypeRepository shipTypeRepository;
+  @Autowired private UserRepository userRepository;
+  @Autowired private AuditService auditService;
+  @Autowired private JdbcTemplate jdbc;
+
+  private StarmapObject planet;
+  private UUID guidA;
+  private UUID guidB;
+  private UUID placeId;
+  private UUID targetId;
+  private City city;
+
+  @BeforeEach
+  void setUp() {
+    P4kStarmapFixtures fixtures =
+        new P4kStarmapFixtures(starSystemRepository, planetRepository, cityRepository);
+    fixtures.starSystem(P4kStarmapFixtures.SYSTEM, true);
+    planet = object("Krt Hurston", "Planet", null);
+    StarmapObject a = object("Krt Lorville", "LandingZone", planet.getId());
+    StarmapObject b = object("Krt Lorville", "LandingZone", planet.getId());
+    guidA = a.getP4kUuid();
+    guidB = b.getP4kUuid();
+    placeId = a.getId();
+    targetId = b.getId();
+    UUID uexPlanet = fixtures.planet("Krt Hurston", P4kStarmapFixtures.SYSTEM).getId();
+    city = fixtures.city("Krt Lorville", P4kStarmapFixtures.SYSTEM, "Krt Hurston");
+    link(StarmapPlaceKind.PLANET, uexPlanet, planet.getId());
+    link(StarmapPlaceKind.CITY, city.getId(), placeId);
+    storagePlace(placeId, DEPOT, city, null);
+  }
+
+  @Test
+  void thePlace_keepsItsIdAndStock_andStandsForTheOtherObject() {
+    UUID ship = ship();
+
+    StarmapPlaceLinkDto row = relink();
+
+    assertThat(guidOf(placeId)).isEqualTo(guidB);
+    assertThat(guidOf(targetId)).isEqualTo(guidA);
+    assertThat(jdbc.queryForObject("SELECT location_id FROM ship WHERE id = ?", UUID.class, ship))
+        .isEqualTo(placeId);
+    assertThat(locationRepository.existsById(targetId)).isFalse();
+    assertThat(locationRepository.findById(placeId))
+        .get()
+        .satisfies(place -> {
+          assertThat(place.getName()).isEqualTo(DEPOT);
+          assertThat(place.getCity()).isEqualTo(city);
+        });
+    assertThat(row.starmapObjectId()).isEqualTo(placeId);
+    assertThat(row.starmapObjectGuid()).isEqualTo(guidB);
+    assertThat(row.manual()).isTrue();
+    assertThat(row.storagePlaceId()).isEqualTo(placeId);
+    assertThat(row.storagePlaceName()).isEqualTo(DEPOT);
+  }
+
+  @Test
+  void everyOtherReference_followsItsGuid_andTheAdminsVisibilityToo() {
+    UUID terminalAtA = terminal(placeId);
+    UUID terminalAtB = terminal(targetId);
+    final StarmapObject childOfA = object("Krt District", "Outpost", placeId);
+    jdbc.update("UPDATE starmap_object SET parent_id = ? WHERE id = ?", placeId, targetId);
+    jdbc.update("UPDATE starmap_object SET visibility_override = 'HIDDEN' WHERE id = ?", targetId);
+
+    relink();
+
+    assertThat(guidOf(linkOf(StarmapPlaceKind.TERMINAL, terminalAtA))).isEqualTo(guidA);
+    assertThat(guidOf(linkOf(StarmapPlaceKind.TERMINAL, terminalAtB))).isEqualTo(guidB);
+    assertThat(objectRepository.findById(childOfA.getId()).orElseThrow().getParentId())
+        .isEqualTo(targetId);
+    assertThat(objectRepository.findById(placeId).orElseThrow())
+        .satisfies(moved -> {
+          assertThat(moved.getParentId()).isEqualTo(targetId);
+          assertThat(moved.getVisibilityOverride()).isEqualTo(StarmapVisibilityOverride.HIDDEN);
+        });
+    assertThat(objectRepository.findById(targetId).orElseThrow().getVisibilityOverride()).isNull();
+  }
+
+  @Test
+  void theMove_isOneAuditEvent_andAnnouncesTheEntriesAtThePlace() {
+    UUID ship = ship();
+    jdbc.update("DELETE FROM exchange_change WHERE tx = (pg_current_xact_id()::text)::bigint");
+
+    relink();
+
+    assertThat(events(CatalogueAuditEventType.CATALOGUE_STORAGE_PLACE_RELINKED))
+        .singleElement()
+        .satisfies(event -> {
+          assertThat(event.subjectId()).isEqualTo(placeId);
+          assertThat(event.details()).contains("guid=" + guidB).contains("previousGuid=" + guidA);
+        });
+    assertThat(events(CatalogueAuditEventType.CATALOGUE_STARMAP_LINK_SET))
+        .extracting(AuditEventDto::subjectId)
+        .doesNotContain(city.getId());
+    assertThat(
+            jdbc.queryForList(
+                "SELECT entity_key FROM exchange_change"
+                    + " WHERE tx = (pg_current_xact_id()::text)::bigint AND resource = 'SHIP'",
+                String.class))
+        .containsExactly(ship.toString());
+  }
+
+  @Test
+  void theStationOfTheOldObject_isWithoutAPlace_andTheOneOfTheNewObjectGetsIt() {
+    SpaceStation atA = station("Krt Gate A", placeId);
+    SpaceStation atB = station("Krt Gate B", targetId);
+    Location place = locationRepository.findById(placeId).orElseThrow();
+    place.setSpaceStation(atA);
+    locationRepository.saveAndFlush(place);
+    final Instant before = Instant.now();
+
+    relink();
+
+    assertThat(locationRepository.findById(placeId).orElseThrow().getSpaceStation()).isEqualTo(atB);
+    assertThat(guidOf(linkOf(StarmapPlaceKind.SPACE_STATION, atA.getId()))).isEqualTo(guidA);
+    assertThat(stationRepository.findEarliestStoragePlaceMissingSince(Set.of(atA.getId())))
+        .hasValueSatisfying(since -> assertThat(since).isAfterOrEqualTo(before));
+  }
+
+  @Test
+  void aLinkSetWithoutNamingThePlace_isRefused_exceptOnThePlacesOwnObject() {
+    assertThatThrownBy(() ->
+            adminService.changeLink(
+                StarmapPlaceKind.CITY,
+                city.getId(),
+                StarmapLinkAction.SET,
+                targetId,
+                placeId,
+                false))
+        .isInstanceOf(BusinessConflictException.class);
+    assertUnmoved();
+
+    adminService.changeLink(
+        StarmapPlaceKind.CITY, city.getId(), StarmapLinkAction.SET, placeId, placeId, false);
+    assertThat(placeRows.row(StarmapPlaceKind.CITY, city.getId()).orElseThrow().manual()).isTrue();
+  }
+
+  @Test
+  void anObjectThatCarriesAPlace_takesNoOther() {
+    storagePlace(targetId, "Krt Second Depot", null, null);
+
+    assertThatThrownBy(this::relink).isInstanceOf(BusinessConflictException.class);
+    assertUnmoved();
+  }
+
+  @Test
+  void anObjectThatLeftTheGame_takesNoPlace() {
+    StarmapObject target = objectRepository.findById(targetId).orElseThrow();
+    target.setP4kDeletedAt(Instant.now());
+    objectRepository.saveAndFlush(target);
+
+    assertThatThrownBy(this::relink).isInstanceOf(BusinessConflictException.class);
+    assertUnmoved();
+  }
+
+  @Test
+  void aLinkThatChangedMeanwhile_isAConflict() {
+    link(StarmapPlaceKind.CITY, city.getId(), null);
+
+    assertThatThrownBy(this::relink).isInstanceOf(ObjectOptimisticLockingFailureException.class);
+    assertUnmoved();
+  }
+
+  @Test
+  void anotherPlaceThanTheConfirmedOne_isAConflict() {
+    assertThatThrownBy(() -> relink(UUID.randomUUID()))
+        .isInstanceOf(BusinessConflictException.class);
+    assertUnmoved();
+  }
+
+  @Test
+  void aMoveWhileAnImportRuns_isAConflict() throws Exception {
+    CountDownLatch held = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    Thread apply =
+        Thread.ofVirtual()
+            .start(() ->
+                syncCoordinator.runExclusively(
+                    P4kImportJobRunner.APPLY_LOCK_LABEL,
+                    () -> {
+                      held.countDown();
+                      awaitQuietly(release);
+                    }));
+    try {
+      assertThat(held.await(10, TimeUnit.SECONDS)).isTrue();
+
+      assertThatThrownBy(this::relink).isInstanceOf(BusinessConflictException.class);
+    } finally {
+      release.countDown();
+      apply.join();
+    }
+    assertUnmoved();
+  }
+
+  @Test
+  void theProtectedLinkCase_namesThePlace_andMovesItToTheChosenObject() {
+    StarmapObject gone = objectRepository.findById(placeId).orElseThrow();
+    gone.setP4kDeletedAt(Instant.now());
+    objectRepository.saveAndFlush(gone);
+    object("Krt Lorville", "LandingZone", planet.getId());
+    P4kReviewCase reviewCase = protectedLinkCase();
+
+    P4kReviewOptions options = workspaceService.detail(reviewCase.getId()).options();
+    assertThat(options.storagePlace())
+        .isNotNull()
+        .satisfies(place -> {
+          assertThat(place.name()).isEqualTo(DEPOT);
+          assertThat(place.objectPath()).endsWith("Krt Lorville");
+        });
+    assertThat(options.candidates())
+        .hasSize(2)
+        .extracting(P4kReviewCandidate::action)
+        .containsOnly(P4kReviewAction.MOVE_STORAGE_PLACE);
+    P4kReviewCandidate chosen =
+        options.candidates().stream()
+            .filter(candidate -> candidate.targetId().equals(targetId))
+            .findFirst()
+            .orElseThrow();
+
+    workspaceService.apply(
+        reviewCase.getId(),
+        new P4kReviewApplyRequest(
+            chosen.action(),
+            chosen.targetId(),
+            chosen.targetVersion(),
+            chosen.subjectVersion(),
+            reviewCase.getVersion()),
+        ADMIN);
+
+    assertThat(guidOf(placeId)).isEqualTo(guidB);
+    assertThat(caseRepository.findById(reviewCase.getId()).orElseThrow().getStatus())
+        .isEqualTo(P4kReviewStatus.REVIEWED);
+    assertThat(events(CatalogueAuditEventType.CATALOGUE_STORAGE_PLACE_RELINKED)).hasSize(1);
+  }
+
+  /** Asserts that the place still stands for its first object and nothing recorded a move. */
+  private void assertUnmoved() {
+    assertThat(guidOf(placeId)).isEqualTo(guidA);
+    assertThat(guidOf(targetId)).isEqualTo(guidB);
+    assertThat(events(CatalogueAuditEventType.CATALOGUE_STORAGE_PLACE_RELINKED)).isEmpty();
+  }
+
+  /**
+   * Relinks the city from its place's object to the other one, as the admin confirmed it.
+   *
+   * @return the city's row
+   */
+  @NotNull
+  private StarmapPlaceLinkDto relink() {
+    return relink(placeId);
+  }
+
+  @NotNull
+  private StarmapPlaceLinkDto relink(@NotNull UUID expectedPlaceId) {
+    return adminService.relinkStoragePlace(
+        new StoragePlaceRelinker.Relink(
+            StarmapPlaceKind.CITY, city.getId(), targetId, expectedPlaceId, placeId, false));
+  }
+
+  /**
+   * Stores the case the import opens for the city's protected link.
+   *
+   * @return the open case
+   */
+  @NotNull
+  private P4kReviewCase protectedLinkCase() {
+    UUID run = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO p4k_import_run (id, channel, build_branch, build_version, change_number,"
+            + " build_id, created_by, applied_at)"
+            + " VALUES (?, 'LIVE', 'sc-alpha-4.10', '4.10.3', 1, 'relink-test-build', ?, now())",
+        run,
+        ADMIN);
+    P4kReviewCase reviewCase = new P4kReviewCase();
+    reviewCase.setKind(P4kKind.STARMAP_OBJECT);
+    reviewCase.setGuid(P4kStarmapLinker.caseGuid(StarmapPlaceKind.CITY, city.getId()));
+    reviewCase.setReason(P4kReviewReason.STARMAP_LINK_PROTECTED);
+    reviewCase.setStatus(P4kReviewStatus.OPEN);
+    reviewCase.setFirstRunId(run);
+    reviewCase.setLastRunId(run);
+    P4kImportChange report = new P4kImportChange();
+    report.setRunId(run);
+    report.setKind(P4kKind.STARMAP_OBJECT);
+    report.setGuid(reviewCase.getGuid());
+    report.setChangeType(P4kChangeType.REVIEW);
+    report.setFieldName(P4kReviewReason.STARMAP_LINK_PROTECTED.name());
+    report.setClassName(StarmapPlaceKind.CITY.getTable());
+    report.setNameEn(city.getName());
+    changeRepository.saveAndFlush(report);
+    return caseRepository.saveAndFlush(reviewCase);
+  }
+
+  @NotNull
+  private StarmapObject object(
+      @NotNull String name, @NotNull String type, @Nullable UUID parentId) {
+    StarmapObject object = new StarmapObject();
+    object.setP4kUuid(UUID.randomUUID());
+    object.setClassName(name.replace(' ', '_'));
+    object.setName(name);
+    object.setType(type);
+    object.setStarSystem("krtstanton");
+    object.setParentId(parentId);
+    return objectRepository.saveAndFlush(object);
+  }
+
+  private void storagePlace(
+      @NotNull UUID objectId,
+      @NotNull String name,
+      @Nullable City onCity,
+      @Nullable SpaceStation onStation) {
+    Location place = new Location();
+    place.setId(objectId);
+    place.setName(name);
+    place.setCity(onCity);
+    place.setSpaceStation(onStation);
+    locationRepository.saveAndFlush(place);
+  }
+
+  @NotNull
+  private SpaceStation station(@NotNull String name, @NotNull UUID objectId) {
+    SpaceStation station = new SpaceStation();
+    station.setName(name);
+    station.setStarSystemName(P4kStarmapFixtures.SYSTEM);
+    station.setIsAvailableLive(true);
+    stationRepository.saveAndFlush(station);
+    link(StarmapPlaceKind.SPACE_STATION, station.getId(), objectId);
+    return station;
+  }
+
+  @NotNull
+  private UUID terminal(@NotNull UUID objectId) {
+    UUID terminal = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO terminal (id, name, starmap_object_id) VALUES (?, 'Krt Terminal', ?)",
+        terminal,
+        objectId);
+    return terminal;
+  }
+
+  private void link(@NotNull StarmapPlaceKind kind, @NotNull UUID rowId, @Nullable UUID objectId) {
+    assertThat(
+            jdbc.update(
+                "UPDATE " + kind.getTable() + " SET starmap_object_id = ? WHERE id = ?",
+                objectId,
+                rowId))
+        .isOne();
+  }
+
+  /**
+   * Stores a ship of a member of its own at the place.
+   *
+   * @return the ship's id
+   */
+  @NotNull
+  private UUID ship() {
+    ShipType type = new ShipType();
+    type.setName("relink-type-" + UUID.randomUUID());
+    User owner = new User();
+    owner.setId(UUID.randomUUID());
+    owner.setUsername("relink-" + UUID.randomUUID());
+    owner.setApprovalStatus(ApprovalStatus.ACTIVE);
+    UUID ship = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO ship (id, name, ship_type_id, owner_id, location_id) VALUES (?, 'S', ?, ?, ?)",
+        ship,
+        shipTypeRepository.saveAndFlush(type).getId(),
+        userRepository.saveAndFlush(owner).getId(),
+        placeId);
+    return ship;
+  }
+
+  private UUID guidOf(@NotNull UUID objectId) {
+    return objectRepository.findById(objectId).orElseThrow().getP4kUuid();
+  }
+
+  private UUID linkOf(StarmapPlaceKind kind, UUID rowId) {
+    return placeRows.row(kind, rowId).orElseThrow().starmapObjectId();
+  }
+
+  @NotNull
+  private List<AuditEventDto> events(@NotNull CatalogueAuditEventType type) {
+    return auditService
+        .getEvents(AuditDomain.CATALOGUE, null, null, null, type, null, PageRequest.of(0, 50))
+        .getContent();
+  }
+
+  /**
+   * Waits for a latch, keeping the thread's interrupt flag.
+   *
+   * @param latch the latch
+   */
+  private static void awaitQuietly(CountDownLatch latch) {
+    try {
+      latch.await();
+    } catch (InterruptedException _) {
+      Thread.currentThread().interrupt();
+    }
+  }
+}

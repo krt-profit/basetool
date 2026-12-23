@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -73,6 +74,9 @@ class StarmapObjectMover {
           "p4k_seen_run_id",
           "p4k_deleted_at");
 
+  /** The columns of {@code starmap_object} an administrator writes. */
+  static final List<String> ADMIN_COLUMNS = List.of("visibility_override", "p4k_hidden_at");
+
   private final EntityManager entityManager;
   private final StarmapObjectRepository objectRepository;
   private final StarmapObjectRedirectRepository redirectRepository;
@@ -98,6 +102,25 @@ class StarmapObjectMover {
     objectRepository.deleteRow(successorId);
     redirectRepository.alias(successorId, placeId);
     refresh(List.of(placeId));
+  }
+
+  /**
+   * Lets a storage place and another object trade places (REQ-P4K-117): the place's row keeps its
+   * id and takes the other object's GUID, game data and what an administrator set on it, the other
+   * row takes the place's former object, and every reference to one of the objects follows its
+   * GUID.
+   *
+   * @param placeId the storage place, whose id its starmap object shares
+   * @param otherId the other object's row, which carries no storage place
+   */
+  void swap(@NotNull UUID placeId, @NotNull UUID otherId) {
+    Map<UUID, UUID> targets = Map.of(placeId, otherId, otherId, placeId);
+    caseRepository.repointOpenReferences(P4kKind.STARMAP_OBJECT, targets);
+    entityManager.flush();
+    repoint(targets);
+    exchange(
+        placeId, otherId, Stream.concat(GAME_COLUMNS.stream(), ADMIN_COLUMNS.stream()).toList());
+    refresh(List.of(placeId, otherId));
   }
 
   /**

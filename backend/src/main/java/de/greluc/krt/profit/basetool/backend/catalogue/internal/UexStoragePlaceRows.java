@@ -19,10 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.City;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository.StationStoragePlaceRow;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
 import java.time.Instant;
 import java.util.Collection;
@@ -150,6 +152,32 @@ public class UexStoragePlaceRows {
   }
 
   /**
+   * Gives a storage place that moved to another object the row of the other table that links to it
+   * there; a row it leaves behind is without a storage place from now on.
+   *
+   * @param place the moved place
+   * @param kept the table of the row that moved with it
+   */
+  public void placeMoved(@NotNull Location place, @NotNull StarmapPlaceKind kept) {
+    Map<StarmapPlaceKind, UUID> linked = linkedTo(Objects.requireNonNull(place.getId()));
+    if (kept == StarmapPlaceKind.CITY) {
+      UUID next = linked.get(StarmapPlaceKind.SPACE_STATION);
+      SpaceStation left = place.getSpaceStation();
+      if (left != null && !left.getId().equals(next)) {
+        left.setStoragePlaceMissingSince(Instant.now());
+      }
+      place.setSpaceStation(next == null ? null : spaceStationRepository.getReferenceById(next));
+    } else {
+      UUID next = linked.get(StarmapPlaceKind.CITY);
+      City left = place.getCity();
+      if (left != null && !left.getId().equals(next)) {
+        left.setStoragePlaceMissingSince(Instant.now());
+      }
+      place.setCity(next == null ? null : cityRepository.getReferenceById(next));
+    }
+  }
+
+  /**
    * Gives a new storage place the city and the space station that link to its starmap object; of
    * several of one table a live one wins, then the lowest UEX id.
    *
@@ -157,11 +185,7 @@ public class UexStoragePlaceRows {
    * @param objectId its starmap object, whose id it shares
    */
   public void reference(@NotNull Location place, @NotNull UUID objectId) {
-    Map<StarmapPlaceKind, UUID> first =
-        rows()
-            .filter(row -> objectId.equals(row.starmapObjectId()))
-            .collect(
-                Collectors.toMap(StarmapPlaceRow::kind, StarmapPlaceRow::id, (kept, _) -> kept));
+    Map<StarmapPlaceKind, UUID> first = linkedTo(objectId);
     UUID city = first.get(StarmapPlaceKind.CITY);
     if (city != null) {
       place.setCity(cityRepository.getReferenceById(city));
@@ -170,6 +194,20 @@ public class UexStoragePlaceRows {
     if (station != null) {
       place.setSpaceStation(spaceStationRepository.getReferenceById(station));
     }
+  }
+
+  /**
+   * Reads the city and the space station that link to a starmap object; of several of one table a
+   * live one wins, then the lowest UEX id.
+   *
+   * @param objectId the object
+   * @return the row by table, absent where none links to it
+   */
+  @NotNull
+  private Map<StarmapPlaceKind, UUID> linkedTo(@NotNull UUID objectId) {
+    return rows()
+        .filter(row -> objectId.equals(row.starmapObjectId()))
+        .collect(Collectors.toMap(StarmapPlaceRow::kind, StarmapPlaceRow::id, (kept, _) -> kept));
   }
 
   /**

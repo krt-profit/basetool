@@ -35,9 +35,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @SpringBootTest
 class StarmapObjectMoverColumnsTest {
 
-  /** The columns an administrator writes, which stay with the place. */
-  private static final List<String> ADMIN_COLUMNS = List.of("visibility_override", "p4k_hidden_at");
-
   /** The columns that belong to the row itself. */
   private static final List<String> ROW_COLUMNS =
       List.of("id", "version", "created_at", "updated_at");
@@ -54,7 +51,8 @@ class StarmapObjectMoverColumnsTest {
 
     assertThat(columns)
         .containsExactlyInAnyOrderElementsOf(
-            Stream.of(StarmapObjectMover.GAME_COLUMNS, ADMIN_COLUMNS, ROW_COLUMNS)
+            Stream.of(
+                    StarmapObjectMover.GAME_COLUMNS, StarmapObjectMover.ADMIN_COLUMNS, ROW_COLUMNS)
                 .flatMap(List::stream)
                 .toList());
   }

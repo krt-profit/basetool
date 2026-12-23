@@ -352,6 +352,106 @@ await test('a link row with a storage place names it and offers no clear', () =>
     assert.match(placed, /data-link-action="RELEASE"/);
 });
 
+/** A city row whose storage place stands for the object it links to. */
+const PLACED_CITY = {
+    id: 'c-1',
+    kind: 'CITY',
+    name: 'Area 18',
+    starmapObjectId: 'o-1',
+    manual: false,
+    storagePlaceId: 'o-1',
+    storagePlaceName: 'Area18 Lager',
+    storagePlaceObject: { id: 'o-1', name: 'Area18', className: 'Stanton3_Area18' },
+};
+
+/** The starmap page's stand-ins with the placeholders of the move's confirmation. */
+const RELINK_STUBS = Object.fromEntries(
+    Object.entries(STARMAP_STUBS).map(([path, source]) => [
+        path,
+        source.replace(
+            'const dictionaryLabels = () => (key) => key;',
+            "const dictionaryLabels = () => (key) => (key === 'relinkText' ? '{0}: {1} -> {2}' : key);",
+        ),
+    ]),
+);
+
+/**
+ * Loads the starmap page with one candidate in its link picker.
+ *
+ * @param {string[]} reads collects the URLs the page reads
+ * @returns {Promise<object>} the loaded page
+ */
+async function pickerPage(reads = []) {
+    const page = load(
+        'catalogue/starmap.js',
+        {},
+        (url) => {
+            reads.push(url);
+            return Promise.resolve({
+                content: [{ id: 'o-2', name: 'Area18', className: 'Stanton3_Area18_New' }],
+            });
+        },
+        RELINK_STUBS,
+    );
+    page.fn('loadCandidates')();
+    await settled();
+    return page;
+}
+
+await test('another object for a row with a storage place asks first and names the place and both objects', async () => {
+    const page = await pickerPage();
+    const [picker] = page.ui.pickers;
+
+    page.ui.confirmAnswer = false;
+    assert.equal(await picker.cfg.link(PLACED_CITY, 'o-2', null), false);
+    assert.equal(page.ui.linkChanges.length, 0, 'a declined confirmation sends nothing');
+    assert.match(
+        JSON.stringify(page.ui.confirms[0]),
+        /Area18 Lager: Area18 \(Stanton3_Area18\) -> Area18 \(Stanton3_Area18_New\)/,
+    );
+
+    page.ui.confirmAnswer = true;
+    await picker.cfg.link(PLACED_CITY, 'o-2', null);
+    const [change] = page.ui.linkChanges;
+    assert.equal(change.payload.action, 'SET');
+    assert.equal(change.payload.starmapObjectId, 'o-2');
+    assert.equal(change.payload.expectedStarmapObjectId, 'o-1');
+    assert.equal(change.payload.expectedStoragePlaceId, 'o-1');
+    assert.equal(change.labels.saved, 'toastRelinked');
+    assert.equal(change.labels.conflict, 'relinkConflict');
+});
+
+await test('a moved storage place reloads every list in place', async () => {
+    const reads = [];
+    const page = await pickerPage(reads);
+    await page.ui.pickers[0].cfg.link(PLACED_CITY, 'o-2', null);
+    reads.length = 0;
+
+    page.ui.linkChanges[0].show(PLACED_CITY);
+
+    for (const list of ['/objects?', '/places/CITY?', '/storage-proposals?', '/waiting-places?']) {
+        assert.ok(
+            reads.some((url) => url.includes(list)),
+            `${list} reloads`,
+        );
+    }
+});
+
+await test('a link that moves no storage place is sent without asking', async () => {
+    const page = await pickerPage();
+    const [picker] = page.ui.pickers;
+
+    await picker.cfg.link(PLACED_CITY, 'o-1', null);
+    await picker.cfg.link({ ...PLACED_CITY, storagePlaceId: null }, 'o-2', null);
+
+    assert.equal(page.ui.confirms.length, 0);
+    assert.equal(page.ui.linkChanges.length, 2);
+    page.ui.linkChanges.forEach((change) => {
+        assert.equal('expectedStoragePlaceId' in change.payload, false);
+        assert.equal(change.labels, undefined);
+    });
+});
+
 /**
  * Loads the starmap page with the proposal list wired to a section seam whose writes the test
  * answers, and records every read of the transport.
@@ -879,10 +979,16 @@ await test('a detail refresh keeps the same preview and clears a stale one', asy
         review: { id: 'c-1', version: 1 },
         options: {
             candidates: [{ action: 'ATTACH_P4K', targetId: 'target-1', targetVersion: 2 }],
+            storagePlace: { name: 'Area18 Lager', objectPath: 'Stanton / Area18' },
         },
     };
     pane.open('c-1');
     await answer(detail);
+    assert.match(
+        JSON.stringify(content.markup),
+        /Area18 Lager · Stanton \/ Area18/,
+        'the case names the storage place and the object it stands for',
+    );
     click('data-review-preview');
     const preview = content.markup;
     assert.match(JSON.stringify(preview), /data-review-confirm/);

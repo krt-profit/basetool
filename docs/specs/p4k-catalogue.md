@@ -3543,13 +3543,29 @@ follows its GUID. The request is refused with `409` when B already carries a pla
 changed meanwhile. The move is an audit event of its own (REQ-P4K-046) and announces the feeds'
 entries at the place (REQ-XCH-018).
 
+The request names the storage place it moves (`expectedStoragePlaceId`); a `SET` to another object
+than the place's that names none, or another place, is refused with `409`, and so is a move onto an
+object that left the game or while an import or a source sync runs. A may have left the game: that is
+how an admin settles the `STARMAP_LINK_PROTECTED` case of a place without a clear successor
+(REQ-P4K-116). The case offers the possible objects that carry no place as `MOVE_STORAGE_PLACE` and
+names the place and its present object.
+
+What an admin set on an object, its visibility override and its hiding (REQ-P4K-038), follows the
+GUID too. The station's link counts as set by hand afterwards. The place then references the city and
+the space station that link to B; one that stays with A is without a storage place from then on
+(REQ-P4K-086).
+
 **Acceptance**
 
-- [ ] After the move the place's stock stands at B, A has no place, and a UEX terminal or shop linked
+- [x] After the move the place's stock stands at B, A has no place, and a UEX terminal or shop linked
   to A still is.
-- [ ] A move onto an object that carries a place is refused.
+- [x] A move onto an object that carries a place is refused.
 
-**ADR:** [ADR-0480](../adr/0480-a-storage-place-and-its-starmap-object-share-one-id.md) · **Issues:** #4361
+**Enforced by:** `StoragePlaceRelinkTest`, `P4kLocationReviewActionsTest`,
+`StarmapObjectMoverColumnsTest`, `AdminStarmapControllerMvcTest`,
+`frontend/scripts/catalogue-admin.test.mjs` · **Code:** `StoragePlaceRelinker`,
+`StarmapObjectMover`, `UexStoragePlaceRows`, `P4kStarmapReviewActions`,
+`static/js/catalogue/starmap.js` · **ADR:** [ADR-0480](../adr/0480-a-storage-place-and-its-starmap-object-share-one-id.md) · **Issues:** #4361
 
 ### REQ-P4K-118 — an admin sets the surface type of a celestial body
 
@@ -4038,7 +4054,8 @@ storage case's hide hides (REQ-P4K-088), each
 manual starmap link (REQ-P4K-035), shop link (REQ-P4K-043), visibility override (REQ-P4K-038) and
 surface type (REQ-P4K-118),
 each storage place an admin creates on a non-UEX node (REQ-P4K-036), each storage-place proposal
-an admin dismisses (REQ-P4K-086), each storage place an APPLY moves to a new GUID (REQ-P4K-116),
+an admin dismisses (REQ-P4K-086), each storage place an APPLY moves to a new GUID (REQ-P4K-116)
+or an admin moves to another object (REQ-P4K-117),
 each item an admin hides
 as not obtainable or offers again (REQ-P4K-048), each concept-ship override an admin changes and
 each concept mark that moves with it (REQ-P4K-081), each material an APPLY hides as sourceless
@@ -4059,8 +4076,8 @@ The starmap's events are recorded: `CATALOGUE_STARMAP_LINK_SET`, `…_LINK_CLEAR
 `…_LINK_RELEASED` (subject the UEX row, details `kind`, `starmapObjectId`,
 `previousStarmapObjectId`), `CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN`,
 `CATALOGUE_STORAGE_PLACE_CREATED` and `CATALOGUE_STORAGE_PLACE_PROPOSAL_DISMISSED` (subject the
-starmap object, details `guid`), and `CATALOGUE_STORAGE_PLACE_GUID_MOVED` (subject the place,
-details `guid`, `previousGuid`); the shop's are `CATALOGUE_SHOP_LINK_SET`, `…_LINK_CLEARED` and
+starmap object, details `guid`), and `CATALOGUE_STORAGE_PLACE_GUID_MOVED` and
+`CATALOGUE_STORAGE_PLACE_RELINKED` (subject the place, details `guid`, `previousGuid`); the shop's are `CATALOGUE_SHOP_LINK_SET`, `…_LINK_CLEARED` and
 `…_LINK_RELEASED` (subject the shop, details `terminalId`, `previousTerminalId`); an item's hide
 and offer-again is `CATALOGUE_GAME_ITEM_OBTAINABILITY_CHANGED` (subject the item, details
 `obtainable`); a ship type's concept-ship override is `CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED`
@@ -4071,7 +4088,7 @@ and offer-again is `CATALOGUE_GAME_ITEM_OBTAINABILITY_CHANGED` (subject the item
 `P4kImportJobServiceTest`, `P4kImportJobRunnerTest`, `P4kImportServiceSweepTest` (the mass-guard
 override), `P4kReviewServiceTest` (the review
 resolutions), `P4kStarmapLinkTest`, `StarmapVisibilityTest`, `LocationStarmapNodeTest`,
-`P4kStoragePlaceFollowTest` (the moved storage place),
+`P4kStoragePlaceFollowTest` and `StoragePlaceRelinkTest` (the moved storage place),
 `P4kShopTerminalLinkTest`, `GameItemAdminServiceTest` (the item hide),
 `ShipTypeConceptOverrideControllerTest` (the concept-ship override) · **ADR:** [ADR-0346](../adr/0346-catalogue-admin-activity-is-audited-in-its-own-domain.md) · **Issues:** #2901, #3032
 

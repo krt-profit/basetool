@@ -17,7 +17,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
+import {
+    showFrontendErrorToast,
+    showFrontendSuccessToast,
+    showKrtConfirm,
+} from '/js/kernel/toast.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
@@ -67,6 +71,13 @@ const shownObjects = new Map();
  */
 const shownPlaces = new Map();
 
+/**
+ * The objects the link picker offers, by id, so a confirmation can name the picked one.
+ *
+ * @type {Map<string, StarmapObject>}
+ */
+const shownCandidates = new Map();
+
 let objectsPage = 0;
 let placesPage = 0;
 
@@ -110,7 +121,7 @@ const picker = createLinkPicker({
     subject: (/** @type {StarmapPlace} */ p) => p.name || '',
     search: (/** @type {StarmapPlace} */ p) => p.name || '',
     loadCandidates,
-    link: (/** @type {StarmapPlace} */ p, objectId, btn) => changeLink(p, 'SET', objectId, btn),
+    link: linkPicked,
 });
 
 /**
@@ -437,6 +448,67 @@ function loadPlaces(page) {
 }
 
 /**
+ * Names an object for a confirmation: its name and, where it differs, its class name, which tells
+ * two objects of one name apart.
+ *
+ * @param {StarmapObject | ApiDto<'StarmapObjectRefDto'>} o the object
+ * @returns {string} the label
+ */
+function objectLabel(o) {
+    const name = objectName(o);
+    return o.className && o.className !== name ? `${name} (${o.className})` : name;
+}
+
+/**
+ * Links a row to the picked object. Another object than the one its storage place stands for moves
+ * the place there, which the admin confirms first (REQ-P4K-117).
+ *
+ * @param {StarmapPlace} p the row as shown
+ * @param {string | null} objectId the picked object
+ * @param {Element} submitter the control that picked it
+ * @returns {Promise<boolean>} whether the change was saved
+ */
+function linkPicked(p, objectId, submitter) {
+    if (!p.storagePlaceId || p.storagePlaceId === objectId) {
+        return changeLink(p, 'SET', objectId, submitter);
+    }
+    const from = p.storagePlaceObject;
+    const to = shownCandidates.get(objectId || '');
+    /** @type {string[]} */
+    const names = [
+        p.storagePlaceName || '',
+        from ? objectLabel(from) : '',
+        to ? objectLabel(to) : '',
+    ];
+    return showKrtConfirm(
+        t('relinkTitle'),
+        t('relinkText').replace(/\{(\d)\}/g, (_, index) => names[Number(index)] ?? ''),
+        t('relinkConfirm'),
+    ).then((confirmed) => confirmed && moveStoragePlace(p, objectId, submitter));
+}
+
+/**
+ * Sends a link change that takes the row's storage place along. Every reference to one of the two
+ * objects follows its game object, so both lists reload once it is saved.
+ *
+ * @param {StarmapPlace} p the row as shown
+ * @param {string | null} objectId the object the place moves to
+ * @param {Element} submitter the control that sent it
+ * @returns {Promise<boolean>} whether the change was saved
+ */
+function moveStoragePlace(p, objectId, submitter) {
+    return changeLink(p, 'SET', objectId, submitter, {
+        payload: { expectedStoragePlaceId: p.storagePlaceId },
+        labels: { saved: 'toastRelinked', conflict: 'relinkConflict' },
+        show() {
+            loadObjects(objectsPage);
+            loadPlaces(placesPage);
+            reloadUnconfirmed();
+        },
+    });
+}
+
+/**
  * Sends a link change as a compare-and-set on the link the row shows and swaps the row in place
  * with the lists the link decides on; a link that changed meanwhile closes the picker and reloads the list.
  *
@@ -444,9 +516,11 @@ function loadPlaces(page) {
  * @param {LinkAction} action the change
  * @param {string | null} objectId the object to link for SET
  * @param {Element | null} submitter the control that sent it
+ * @param {{ payload: object, labels: { saved: string, conflict: string }, show: () => void }} [move]
+ *     what differs when the change moves the row's storage place
  * @returns {Promise<boolean>} whether the change was saved
  */
-function changeLink(p, action, objectId, submitter) {
+function changeLink(p, action, objectId, submitter, move) {
     return sendLinkChange({
         sections,
         url: `${PAGE_URL}/places/${encodeURIComponent(p.kind || currentKind())}/${encodeURIComponent(idOf(p))}/link`,
@@ -455,15 +529,21 @@ function changeLink(p, action, objectId, submitter) {
             starmapObjectId: objectId,
             expectedStarmapObjectId: p.starmapObjectId || null,
             expectedManual: p.manual === true,
+            ...move?.payload,
         },
         action,
         submitter,
         t,
+        labels: move?.labels,
         reload() {
             picker.dismiss();
             loadPlaces(placesPage);
         },
         show(/** @type {StarmapPlace} */ updated) {
+            if (move) {
+                move.show();
+                return;
+            }
             shownPlaces.set(idOf(updated), updated);
             const row = document.querySelector(`tr[data-place-id="${CSS.escape(idOf(updated))}"]`);
             if (row) swapRow(row, placeRow(updated));
@@ -480,10 +560,13 @@ function loadCandidates() {
     readJson(`${PAGE_URL}/objects?${params}`, 'starmap-candidates').then(
         (/** @type {ApiPage<'StarmapObjectAdminDto'> | null} */ result) => {
             if (!result) return;
+            const candidates = result.content || [];
+            shownCandidates.clear();
+            candidates.forEach((o) => shownCandidates.set(idOf(o), o));
             showCandidates(
                 'starmap-link-candidates',
                 'starmap-link-empty',
-                (result.content || []).map(
+                candidates.map(
                     (o) =>
                         krtHtml`<li data-testid="starmap-link-candidate"><span><span class="cell-title">${objectName(
                             o,

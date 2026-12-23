@@ -106,7 +106,7 @@ class StarmapBackendClientTest {
   void aLinkChange_putsTheActionAndTheLinkTheAdminSaw() {
     backend.answerJson("{}");
 
-    client.changeLink("CITY", ROW, new StarmapLinkRequest("SET", OBJECT, null, false));
+    client.changeLink("CITY", ROW, new StarmapLinkRequest("SET", OBJECT, null, false, ROW));
 
     String body =
         backend
@@ -116,7 +116,8 @@ class StarmapBackendClientTest {
     assertThat(body)
         .contains("\"action\":\"SET\"")
         .contains("\"starmapObjectId\":\"" + OBJECT + "\"")
-        .contains("\"expectedManual\":false");
+        .contains("\"expectedManual\":false")
+        .contains("\"expectedStoragePlaceId\":\"" + ROW + "\"");
   }
 
   @Test

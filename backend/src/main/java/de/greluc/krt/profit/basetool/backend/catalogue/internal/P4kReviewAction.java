@@ -39,6 +39,8 @@ public enum P4kReviewAction {
   MERGE_ITEM,
   /** Links a UEX place to its matching P4K starmap object. */
   LINK_UEX_PLACE,
+  /** Moves the storage place of a UEX place to another P4K starmap object (REQ-P4K-117). */
+  MOVE_STORAGE_PLACE,
   /** Links a P4K shop to a UEX terminal at its place. */
   LINK_UEX_TERMINAL,
   /** Links a P4K faction reputation to a UEX faction. */
