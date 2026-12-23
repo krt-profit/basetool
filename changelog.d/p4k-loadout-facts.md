@@ -11,3 +11,5 @@
 - **P4K-Import.** Der Import speichert die EM- und IR-Signatur jedes Bauteils und die Energiepools
   jedes Schiffs.
 - **P4K-Import.** Der Import speichert die Geschwindigkeiten und Drehraten jeder Flugsteuerung.
+- **P4K-Import.** Der Import speichert je Feuermodus Durchschlag, Schadensabfall, Hitze und
+  Anlaufzeit und je Turm, ob der Pilot ihn abfeuern kann.

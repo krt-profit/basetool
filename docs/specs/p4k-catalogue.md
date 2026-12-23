@@ -5098,6 +5098,7 @@ shows on its own. The import stores each kind in a table of its own, written by 
 | Generated power and coolant | `game_item_resource_output` (`V543`) | `configurations.resourceComponents` | `resourceOutput` |
 | Signature | `game_item_signature` (`V544`) | `configurations.resourceComponents` | `signatures` |
 | Flight controller | `game_item_flight_controller` (`V545`) | `configurations.ifcs` | `flightControllers` |
+| Pilot control | `game_item_pilot_control` (`V547`) | `configurations.turretHealth` | `pilotControl` |
 | Power pools of a ship | `ship_type.power_pools` (`V544`, JSON) | `declarations.resourceNetworkLinks` | the ships' |
 | Fire mode | `game_item_weapon_mode.details` (`V543`, JSON) | the stat sources of REQ-P4K-030 | the items' |
 
@@ -5123,6 +5124,9 @@ shows on its own. The import stores each kind in a table of its own, written by 
   (`maxAngularVelocity`), whose unit and assignment to pitch, yaw and roll the game does not state.
   A ship's values are those of the controller its loadout mounts. The two afterburner blocks are not
   stored: the catalogue states both and not which one the game uses.
+- **Pilot control.** Whether a turret or mount lets the vehicle's pilot fire it
+  (`allowVehiclePilot`), the mark the preset of the weapon groups reads (REQ-LCALC-006). A turret
+  whose mark is `null` or absent has no row, which differs from `false`.
 - **Power pools of a ship.** Whether the ship distributes power at most by default and its pools in
   slot order: the kind (`FixedPowerPool`, `DynamicPowerPool`), the item type it feeds, a fixed
   pool's size and a dynamic pool's most items, negative for no limit. An empty slot has no pool; the
@@ -5133,7 +5137,11 @@ shows on its own. The import stores each kind in a table of its own, written by 
   projectile per damage type, with the launcher's multiplier; of a burst the discharges and the
   cooldown in seconds; of a charged mode the charge time and cooldown in seconds, whether a partial
   charge counts, whether it fires at full charge only and the damage multiplier. A charged entry's
-  damage is the one at full charge. The details carry the entry's origin, follow its writes and
+  damage is the one at full charge. From the action that fires it states the heat of a discharge and
+  a rapid mode's spin-up, spin-down and whether it fires meanwhile; from the ammunition's record the
+  penetration (`penetrationParams`, `maxPenetrationThickness`) and the damage falloff per damage type
+  (`damageDropParams`), as the ammunition states it and before any multiplier. Heat and times are in
+  the game's own units. Of several rows of one entry the first counts. The details carry the entry's origin, follow its writes and
   never decide which entries a weapon lists.
 - **Unreadable.** Every run, a preview too, reports each value it cannot read as an
   `UNKNOWN_VALUE` row of the item (field `<key>.<path>`, such as `cargoGrids.capacity.scu`,
@@ -5159,6 +5167,10 @@ shows on its own. The import stores each kind in a table of its own, written by 
   and keeps the stored pools.
 - [x] A burst's and a charge's timing and the damage per type are stored with the fire mode, at full
   charge for a charged one; a changed detail updates the entry.
+- [x] A mode's heat and spin-up are those of its action, its penetration and falloff those of its
+  ammunition; a projectile without a falloff has none, and rows differing in these values alone stay
+  one entry.
+- [x] A turret's mark is stored with `true` and `false`; one without a mark has no row.
 - [x] A second APPLY updates a changed value and removes the row of an item without the component; a
   partial dataset and a preview change nothing.
 - [x] An item merge moves a row onto a survivor without one and keeps a survivor's own.
@@ -5169,8 +5181,8 @@ shows on its own. The import stores each kind in a table of its own, written by 
 `GameItemWeaponModeWriterTest` · **Code:** `P4kItemLoadoutValues`, `P4kReducedLoadoutValues`,
 `P4kReducedFields`, `P4kReducedComponents`, `P4kItemValueReconciler`, `P4kLoadoutValueReconciler`,
 `P4kReducedPowerPools`, `GameItemCargoGrid`, `GameItemMissile`, `GameItemResourceOutput`,
-`GameItemSignature`, `GameItemFlightController`, `ShipPowerPools`, `WeaponModeDetails`, V542–V545 ·
-**Issues:** #4447, #4448, #4449, #4450
+`GameItemSignature`, `GameItemFlightController`, `GameItemPilotControl`, `ShipPowerPools`,
+`WeaponModeDetails`, V542–V545, V547 · **Issues:** #4447, #4448, #4449, #4450, #4451
 
 ## Out of scope
 

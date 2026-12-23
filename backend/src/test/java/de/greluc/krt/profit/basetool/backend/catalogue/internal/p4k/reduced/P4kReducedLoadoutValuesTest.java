@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.FlightValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MissileValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.PilotControlValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceFlowUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SignatureValues;
@@ -201,6 +202,17 @@ class P4kReducedLoadoutValuesTest {
     P4kReducedLoadoutValues other = new P4kReducedLoadoutValues();
     other.accept(P4kReducedLoadoutValues.FLIGHT_CONTROL, component(ITEM, 4));
     assertThat(other.of(ITEM, null).flight().unreadable()).contains("scmSpeed");
+  }
+
+  @Test
+  void aTurret_statesWhetherThePilotFiresIt_andOneThatDoesNotSayNothing() {
+    values.accept(
+        P4kReducedLoadoutValues.TURRETS, component(ITEM, 2, "allowVehiclePilot", cell("false")));
+    assertThat(read().pilotControl()).isEqualTo(stated(new PilotControlValues(false)));
+
+    P4kReducedLoadoutValues silent = new P4kReducedLoadoutValues();
+    silent.accept(P4kReducedLoadoutValues.TURRETS, component(ITEM, 2, "allowVehiclePilot", ABSENT));
+    assertThat(silent.of(ITEM, null).pilotControl()).isEqualTo(stated(null));
   }
 
   @Test

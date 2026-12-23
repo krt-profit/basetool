@@ -23,8 +23,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponBurst;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponCharge;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFalloff;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponHeat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponModeDetails;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponPenetration;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -34,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -81,41 +85,73 @@ final class P4kReducedWeaponModes {
   private static final Comparator<Entry> BY_ROLE =
       Comparator.comparing(Entry::role, Comparator.nullsLast(Comparator.naturalOrder()));
 
+  /** The penetration of a projectile that states none. */
+  private static final WeaponPenetration NO_PENETRATION =
+      new WeaponPenetration(null, null, null, null);
+
+  /** The falloff of a projectile that keeps its damage. */
+  private static final WeaponFalloff NO_FALLOFF = new WeaponFalloff(null, null, null);
+
   /** The field of a combat base and of a charge naming the action it describes or links. */
   private static final String ACTION = "actionSourceValueOrdinal";
 
   private final Map<String, List<Base>> bases = new HashMap<>();
   private final Map<String, List<Charge>> charges = new HashMap<>();
   private final Map<String, Map<String, WeaponAmmunitionRole>> roles = new HashMap<>();
-  private final Map<String, Map<BeamNode, P4kItemStats.Beam>> beamValues = new HashMap<>();
+  private final Map<String, Map<ActionNode, P4kItemStats.Beam>> beamValues = new HashMap<>();
+  private final Map<String, Map<ActionNode, WeaponHeat>> heats = new HashMap<>();
+  private final Map<Long, Ballistics> ballistics = new HashMap<>();
 
   /**
    * One combat base row of a {@link #VALUED} model or of model {@link #BEAM}.
    *
    * @param modeIndex the fire mode's slot
-   * @param action the source ordinal of the action the row describes, or {@code null}
+   * @param node the action the row describes, or {@code null}
    * @param ammunition the record index of the ammunition, or {@code null}
-   * @param beam the beam node whose values the row takes, or {@code null} for a row whose values
-   *     are its own
+   * @param beam whether the row takes its values from its node instead of stating its own
    * @param values the row's values; a beam row holds {@link Values#NONE} until {@link #resolved}
    *     gives it its node's values
    * @param details what the row states besides its values
    */
   private record Base(
       int modeIndex,
-      @Nullable String action,
+      @Nullable ActionNode node,
       @Nullable Long ammunition,
-      @Nullable BeamNode beam,
+      boolean beam,
       @NotNull Values values,
-      @NotNull WeaponModeDetails details) {}
+      @NotNull WeaponModeDetails details) {
+
+    /**
+     * Names the row's action within the weapon.
+     *
+     * @return the action's source ordinal, or {@code null}
+     */
+    @Nullable
+    private String action() {
+      return node == null ? null : node.action();
+    }
+  }
 
   /**
-   * A beam node of a weapon, as a combat base row names it.
+   * An action node of a weapon, as a combat base row names it.
    *
    * @param component the ordinal of the weapon component holding the node, or {@code null}
    * @param action the node's source ordinal
    */
-  private record BeamNode(@Nullable Integer component, @NotNull String action) {}
+  private record ActionNode(@Nullable Integer component, @NotNull String action) {}
+
+  /**
+   * What an ammunition states about its projectile's effect.
+   *
+   * @param penetration the penetration, or {@code null}
+   * @param falloff the damage falloff, or {@code null}
+   */
+  private record Ballistics(
+      @Nullable WeaponPenetration penetration, @Nullable WeaponFalloff falloff) {
+
+    /** The effect of an ammunition the catalogue does not list. */
+    private static final Ballistics NONE = new Ballistics(null, null);
+  }
 
   /**
    * The {@code charge} row of a fire mode.
@@ -230,21 +266,20 @@ final class P4kReducedWeaponModes {
     }
     JsonNode values = P4kReducedCells.value(model.get("values"));
     String action = P4kReducedCells.text(row.get(ACTION));
+    ActionNode node =
+        action == null ? null : new ActionNode(P4kReducedCells.integer(row.get(COMPONENT)), action);
     Long ammunition = P4kReducedCells.whole(row.get("ammunitionRecordIndex"));
     if (CHARGE.equals(type)) {
       charges
           .computeIfAbsent(owner, _ -> new ArrayList<>())
           .add(new Charge(modeIndex, P4kReducedCells.text(values.get(ACTION)), charge(values)));
     } else if (BEAM.equals(type)) {
-      BeamNode beam =
-          action == null ? null : new BeamNode(P4kReducedCells.integer(row.get(COMPONENT)), action);
       addBase(
-          owner,
-          new Base(modeIndex, action, ammunition, beam, Values.NONE, WeaponModeDetails.NONE));
+          owner, new Base(modeIndex, node, ammunition, true, Values.NONE, WeaponModeDetails.NONE));
     } else if (VALUED.contains(type)) {
       addBase(
           owner,
-          new Base(modeIndex, action, ammunition, null, values(values), details(type, values)));
+          new Base(modeIndex, node, ammunition, false, values(values), details(type, values)));
     }
   }
 
@@ -259,21 +294,97 @@ final class P4kReducedWeaponModes {
   }
 
   /**
-   * Takes the values of the beam nodes of one row of {@code configurations.weaponActions}; of two
-   * nodes with the same component and ordinal, the first counts.
+   * Takes the beams and heats of the nodes of one row of {@code configurations.weaponActions}; of
+   * two nodes with the same component and ordinal, the first counts.
    *
    * @param owner the weapon's GUID
    * @param row the row
    */
   void acceptActions(@NotNull String owner, @NotNull JsonNode row) {
-    Map<String, P4kItemStats.Beam> read = P4kReducedWeaponActions.beams(row);
-    if (read.isEmpty()) {
-      return;
-    }
     Integer component = P4kReducedCells.integer(row.get(COMPONENT));
-    Map<BeamNode, P4kItemStats.Beam> nodes =
-        beamValues.computeIfAbsent(owner, _ -> new HashMap<>());
-    read.forEach((action, beam) -> nodes.putIfAbsent(new BeamNode(component, action), beam));
+    addNodes(beamValues, owner, component, P4kReducedWeaponActions.beams(row));
+    addNodes(heats, owner, component, P4kReducedWeaponActions.heats(row));
+  }
+
+  /**
+   * Adds what the nodes of one weapon component state.
+   *
+   * @param all the values of every weapon's nodes
+   * @param owner the weapon's GUID
+   * @param component the component's ordinal, or {@code null}
+   * @param read the component's values by the node's source ordinal
+   * @param <V> the value type
+   */
+  private static <V> void addNodes(
+      @NotNull Map<String, Map<ActionNode, V>> all,
+      @NotNull String owner,
+      @Nullable Integer component,
+      @NotNull Map<String, V> read) {
+    if (!read.isEmpty()) {
+      Map<ActionNode, V> nodes = all.computeIfAbsent(owner, _ -> new HashMap<>());
+      read.forEach((action, value) -> nodes.putIfAbsent(new ActionNode(component, action), value));
+    }
+  }
+
+  /**
+   * Takes the projectile's effect of one row of {@code definitions.ammoDefinitions}; the first row
+   * of a record counts.
+   *
+   * @param index the ammunition's record index
+   * @param row the row
+   */
+  void acceptAmmunition(long index, @NotNull JsonNode row) {
+    JsonNode projectile =
+        P4kReducedCells.field(
+            P4kReducedCells.field(P4kReducedCells.value(row.get("projectileParams")), "kind"),
+            "value");
+    JsonNode penetration = P4kReducedCells.field(projectile, "penetrationParams");
+    WeaponPenetration depth =
+        new WeaponPenetration(
+            P4kReducedCells.number(penetration.get("basePenetrationDistance")),
+            P4kReducedCells.number(penetration.get("nearRadius")),
+            P4kReducedCells.number(penetration.get("farRadius")),
+            P4kReducedCells.number(
+                P4kReducedCells.field(projectile, "pierceabilityParams")
+                    .get("maxPenetrationThickness")));
+    JsonNode drop = P4kReducedCells.field(projectile, "damageDropParams");
+    WeaponFalloff falloff =
+        new WeaponFalloff(
+            statedDamage(drop.get("damageDropMinDistance")),
+            statedDamage(drop.get("damageDropPerMeter")),
+            statedDamage(drop.get("damageDropMinDamage")));
+    ballistics.putIfAbsent(
+        index,
+        new Ballistics(
+            NO_PENETRATION.equals(depth) ? null : depth,
+            NO_FALLOFF.equals(falloff) ? null : falloff));
+  }
+
+  /**
+   * Reads a damage object that states at least one type.
+   *
+   * @param node the object, or {@code null}
+   * @return the damage, or {@code null} when it states no type
+   */
+  @Nullable
+  private static DamageByType statedDamage(@Nullable JsonNode node) {
+    DamageByType damage = P4kReducedWeaponActions.damage(node);
+    return damage == null || damage.sum() == null ? null : damage;
+  }
+
+  /**
+   * Lists the ammunition a weapon's modes fire.
+   *
+   * @param guid the weapon's GUID
+   * @return the record indices of the ammunition whose definition the catalogue lists
+   */
+  @NotNull
+  Set<Long> ammunition(@NotNull String guid) {
+    return bases.getOrDefault(guid, List.of()).stream()
+        .map(Base::ammunition)
+        .filter(Objects::nonNull)
+        .filter(ballistics::containsKey)
+        .collect(Collectors.toUnmodifiableSet());
   }
 
   /**
@@ -347,10 +458,9 @@ final class P4kReducedWeaponModes {
   @NotNull
   private List<Entry> modeEntries(
       @NotNull String guid, int mode, @NotNull WeaponFireModeKind kind) {
-    Map<BeamNode, P4kItemStats.Beam> beams = beamValues.getOrDefault(guid, Map.of());
     List<Base> rows =
         of(bases.getOrDefault(guid, List.of()), mode).stream()
-            .map(row -> resolved(row, beams))
+            .map(row -> resolved(guid, row))
             .toList();
     Map<String, WeaponAmmunitionRole> actionRoles = roles.getOrDefault(guid, Map.of());
     return kind == WeaponFireModeKind.CHARGED
@@ -379,7 +489,10 @@ final class P4kReducedWeaponModes {
     String shot = charge.shot();
     if (multiplier == null || shot == null) {
       return List.of(
-          new Entry(null, Values.NONE, new WeaponModeDetails(null, null, charge.values())));
+          new Entry(
+              null,
+              Values.NONE,
+              new WeaponModeDetails(null, null, charge.values(), null, null, null)));
     }
     List<Base> shots = rows.stream().filter(row -> shot.equals(row.action())).toList();
     return entries(WeaponFireModeKind.CHARGED, shots, actionRoles).stream()
@@ -404,7 +517,12 @@ final class P4kReducedWeaponModes {
       @NotNull WeaponModeDetails shot, @NotNull WeaponCharge charge, double multiplier) {
     DamageByType damage = shot.damagePerPellet();
     return new WeaponModeDetails(
-        damage == null ? null : damage.times(multiplier), shot.burst(), charge);
+        damage == null ? null : damage.times(multiplier),
+        shot.burst(),
+        charge,
+        shot.heat(),
+        shot.penetration(),
+        shot.falloff());
   }
 
   /**
@@ -457,24 +575,48 @@ final class P4kReducedWeaponModes {
   }
 
   /**
-   * Gives a beam row the values of the beam node it names.
+   * Gives a row what its action node and its ammunition state: a beam row the beam's values, every
+   * row the heat of its node and the effect of its projectile.
    *
+   * @param guid the weapon's GUID
    * @param row the row
-   * @param beams the stated values of the weapon's beam nodes
-   * @return the row itself when its values are its own; else the row with the node's values,
-   *     unstated when the node is not among {@code beams}
+   * @return the completed row; the values of a beam row are unstated when its node states none
    */
   @NotNull
-  private static Base resolved(@NotNull Base row, @NotNull Map<BeamNode, P4kItemStats.Beam> beams) {
-    return row.beam() == null
-        ? row
-        : new Base(
-            row.modeIndex(),
-            row.action(),
-            row.ammunition(),
-            row.beam(),
-            Values.beam(beams.get(row.beam())),
-            row.details());
+  private Base resolved(@NotNull String guid, @NotNull Base row) {
+    Ballistics effect =
+        row.ammunition() == null
+            ? Ballistics.NONE
+            : ballistics.getOrDefault(row.ammunition(), Ballistics.NONE);
+    WeaponModeDetails own = row.details();
+    return new Base(
+        row.modeIndex(),
+        row.node(),
+        row.ammunition(),
+        row.beam(),
+        row.beam() ? Values.beam(ofNode(beamValues, guid, row)) : row.values(),
+        new WeaponModeDetails(
+            own.damagePerPellet(),
+            own.burst(),
+            own.charge(),
+            ofNode(heats, guid, row),
+            effect.penetration(),
+            effect.falloff()));
+  }
+
+  /**
+   * Finds what the node of a row states.
+   *
+   * @param all the values of every weapon's nodes
+   * @param guid the weapon's GUID
+   * @param row the row
+   * @param <V> the value type
+   * @return the value, or {@code null} when the row names no node or the node states none
+   */
+  @Nullable
+  private static <V> V ofNode(
+      @NotNull Map<String, Map<ActionNode, V>> all, @NotNull String guid, @NotNull Base row) {
+    return row.node() == null ? null : all.getOrDefault(guid, Map.of()).get(row.node());
   }
 
   /**
@@ -537,7 +679,7 @@ final class P4kReducedWeaponModes {
       Double cooldown = P4kReducedCells.number(values.get(COOLDOWN));
       burst = shotCount == null && cooldown == null ? null : new WeaponBurst(shotCount, cooldown);
     }
-    return new WeaponModeDetails(damageByType(values), burst, null);
+    return new WeaponModeDetails(damageByType(values), burst, null, null, null, null);
   }
 
   /**

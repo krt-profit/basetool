@@ -135,6 +135,7 @@ final class P4kReducedCompleteness {
           Map.entry(P4kCatalogue.SIGNATURES, Set.of(P4kReducedItemStats.Paths.RESOURCE_COMPONENTS)),
           Map.entry(
               P4kCatalogue.FLIGHT_CONTROLLERS, Set.of(P4kReducedLoadoutValues.FLIGHT_CONTROL)),
+          Map.entry(P4kCatalogue.PILOT_CONTROL, Set.of(P4kReducedLoadoutValues.TURRETS)),
           Map.entry(P4kCatalogue.STORAGE_REGISTRATIONS, Set.of(P4kReducedStorage.INVENTORIES)),
           Map.entry(P4kCatalogue.EARNED_SCOPES, Set.of(P4kReducedReputation.CONTRACTS)));
 

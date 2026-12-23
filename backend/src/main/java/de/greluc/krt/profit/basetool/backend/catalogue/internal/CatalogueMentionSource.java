@@ -172,6 +172,7 @@ public class CatalogueMentionSource implements PersonMentionSource {
         "game_item_loadout_port",
         "game_item_mining_laser",
         "game_item_missile",
+        "game_item_pilot_control",
         "game_item_port",
         "game_item_price",
         "game_item_redirect",

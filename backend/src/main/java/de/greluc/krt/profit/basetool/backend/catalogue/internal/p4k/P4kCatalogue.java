@@ -164,6 +164,13 @@ public record P4kCatalogue(
   public static final String FLIGHT_CONTROLLERS = "flightControllers";
 
   /**
+   * The completeness key of the turrets the pilot can fire ({@link
+   * P4kItemLoadoutValues#pilotControl()}): complete when the catalogue lists every turret component
+   * (REQ-P4K-119).
+   */
+  public static final String PILOT_CONTROL = "pilotControl";
+
+  /**
    * The completeness key of the starmap objects' storage registrations (REQ-P4K-083), which only
    * the reduced catalogue states.
    */

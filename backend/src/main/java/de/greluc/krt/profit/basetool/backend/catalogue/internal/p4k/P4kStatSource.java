@@ -34,7 +34,7 @@ public enum P4kStatSource {
   /** The item's base values per fire mode and ammunition. */
   COMBAT_BASES,
 
-  /** The ammunition record the item's selections name. */
+  /** The ammunition records the item's selections and fire modes name. */
   AMMUNITION,
 
   /** The item's shield generator. */
