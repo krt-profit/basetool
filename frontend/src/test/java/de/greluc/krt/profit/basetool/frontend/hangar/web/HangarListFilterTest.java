@@ -96,5 +96,7 @@ class HangarListFilterTest {
                 + "&hidden=true");
     assertThat(HangarListFilter.searchOnly(" Hull ").baseUrl("/hangar/squadron"))
         .isEqualTo("/hangar/squadron?search=Hull");
+    assertThat(HangarListFilter.searchOnly("A+B").baseUrl("/hangar"))
+        .isEqualTo("/hangar?search=A%2BB");
   }
 }

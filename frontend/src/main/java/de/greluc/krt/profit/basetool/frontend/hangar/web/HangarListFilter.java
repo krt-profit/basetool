@@ -23,12 +23,12 @@ import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarEntryKind;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerVisibility;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipListQuery;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipOrigin;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.ListAddress;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.RelayParams;
 import java.util.UUID;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.springframework.web.util.UriComponentsBuilder;
 
 /**
  * The list filters of a hangar tab (REQ-HANGAR-002, REQ-HANGAR-017, REQ-HANGAR-042, REQ-HANGAR-044,
@@ -169,29 +169,14 @@ record HangarListFilter(
    */
   @NotNull
   String baseUrl(@NotNull String path) {
-    if (!active()) {
-      return path;
-    }
-    UriComponentsBuilder uri = UriComponentsBuilder.fromPath(path);
-    if (search != null) {
-      uri.queryParam("search", search);
-    }
-    if (fitted != null) {
-      uri.queryParam("fitted", fitted);
-    }
-    if (origin != null) {
-      uri.queryParam("origin", origin.name());
-    }
-    if (kind != null) {
-      uri.queryParam("kind", kind.name());
-    }
-    if (locationId != null) {
-      uri.queryParam("locationId", locationId);
-    }
-    if (showHidden) {
-      uri.queryParam("hidden", true);
-    }
-    return uri.toUriString();
+    return ListAddress.of(path)
+        .with("search", search)
+        .with("fitted", fitted)
+        .with("origin", origin)
+        .with("kind", kind)
+        .with("locationId", locationId)
+        .with("hidden", showHidden ? true : null)
+        .toString();
   }
 
   /**
