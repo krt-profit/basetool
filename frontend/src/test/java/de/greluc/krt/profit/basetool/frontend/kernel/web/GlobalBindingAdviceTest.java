@@ -23,17 +23,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
 import java.util.Map;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.core.ResolvableType;
 import org.springframework.validation.DataBinder;
 import org.springframework.web.bind.WebDataBinder;
 
-/** Verifies the length cap the global form binding derives from the bound form's declarations. */
+/** Verifies the length cap and the number limit the global form binding applies. */
 class GlobalBindingAdviceTest {
 
   private static final int DEFAULT_CAP = StringNormalization.MAX_FREE_TEXT_LENGTH;
@@ -54,6 +57,13 @@ class GlobalBindingAdviceTest {
    * @param note the text
    */
   record PlainForm(String note) {}
+
+  /**
+   * A form with a decimal field.
+   *
+   * @param amount the number
+   */
+  record AmountForm(BigDecimal amount) {}
 
   @Test
   void aFormDeclaringALongerFieldBindsTextUpToThatMaximum() {
@@ -86,6 +96,53 @@ class GlobalBindingAdviceTest {
     advice.initBinder(binder);
 
     assertThatThrownBy(() -> binder.convertIfNecessary(text(DEFAULT_CAP + 1), String.class))
+        .isInstanceOf(TypeMismatchException.class);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"0", "500.00", "-12.3456", "4.9E-324", "1E+325", "1E-325"})
+  void aDecimalWithinTheNumberLimitBindsUnchanged(String number) {
+    AmountForm form = construct(AmountForm.class, Map.of("amount", " " + number + " "));
+
+    assertThat(form.amount()).isEqualTo(new BigDecimal(number));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "999999999999999.9999",
+        "-999999999999999.9999",
+        "999999999999999",
+        "1000000000000.0",
+        "0.0001",
+        "-0.0001",
+        "0.0"
+      })
+  void theLargestAndSmallestStorableAmountsBind(String number) {
+    assertThat(construct(AmountForm.class, Map.of("amount", number)).amount())
+        .isEqualTo(new BigDecimal(number));
+  }
+
+  @Test
+  void anEmptyDecimalBindsAsNull() {
+    assertThat(construct(AmountForm.class, Map.of("amount", "")).amount()).isNull();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"1E+326", "-1E+326", "1E-326", "0E+326", "abc"})
+  void aDecimalBeyondTheNumberLimitIsRefused(String number) {
+    WebDataBinder binder = binder(AmountForm.class);
+
+    assertThatThrownBy(() -> binder.convertIfNecessary(number, BigDecimal.class))
+        .isInstanceOf(TypeMismatchException.class);
+  }
+
+  @Test
+  void aDecimalTextLongerThanTheLimitIsRefused() {
+    WebDataBinder binder = binder(AmountForm.class);
+
+    assertThat(binder.convertIfNecessary("1".repeat(1_000), BigDecimal.class)).isNotNull();
+    assertThatThrownBy(() -> binder.convertIfNecessary("1".repeat(1_001), BigDecimal.class))
         .isInstanceOf(TypeMismatchException.class);
   }
 
