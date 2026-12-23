@@ -54,6 +54,10 @@ class StarmapE2eTest {
   private static final String PLANET = "0e2e0000-0000-4000-8000-000000009002";
   private static final String OUTPOST = "0e2e0000-0000-4000-8000-000000009003";
 
+  /** Asks the browser what the page asks before it offers the view 3D. */
+  private static final String HAS_WEBGL2 =
+      "() => document.createElement('canvas').getContext('webgl2') !== null";
+
   private static Playwright playwright;
   private static Browser browser;
 
@@ -121,7 +125,10 @@ class StarmapE2eTest {
     }
   }
 
-  /** Requests three.js only once the member chooses 3D, and keeps the level in the new view. */
+  /**
+   * Requests three.js only once the member chooses 3D, and keeps the level in the new view. A
+   * browser without WebGL 2 is not offered the view.
+   */
   @Test
   void theGlobeIsLoadedOnDemandAndKeepsTheLevel() {
     String baseUrl = STACK.baseUrl();
@@ -147,8 +154,14 @@ class StarmapE2eTest {
         Assertions.assertEquals(List.of(), library);
 
         page.locator("#starmap-menu [aria-controls]").click();
-        page.locator("[data-map-view='globe']").click();
-        assertThat(page.locator("[data-map-view='globe']")).hasAttribute("aria-pressed", "true");
+        assertThat(page.locator("[data-map-view='top']")).isVisible();
+        Locator globe = page.locator("[data-map-view='globe']");
+        if (!Boolean.TRUE.equals(page.evaluate(HAS_WEBGL2))) {
+          assertThat(globe).hasCount(0);
+          return;
+        }
+        globe.click();
+        assertThat(globe).hasAttribute("aria-pressed", "true");
         assertThat(page.locator("#starmap-globe")).isVisible();
         assertThat(page.locator("#starmap-crumbs [aria-current]"))
             .containsText("E2E Starmap Planet");
