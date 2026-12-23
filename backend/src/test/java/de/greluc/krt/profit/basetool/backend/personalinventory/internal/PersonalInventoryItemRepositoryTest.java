@@ -138,10 +138,10 @@ class PersonalInventoryItemRepositoryTest {
 
   @Test
   void aLocationIsSelectableWhenOfferedOrAlreadyUsedByTheOwner() {
-    Location offered = location("PI-Sel Offered", false, false);
-    Location hidden = location("PI-Sel Hidden", true, false);
-    Location usedByA = location("PI-Sel Used By A", false, true);
-    Location usedByB = location("PI-Sel Used By B", false, true);
+    Location offered = location("PI-Sel Offered", false);
+    Location hidden = location("PI-Sel Hidden", true);
+    Location usedByA = location("PI-Sel Used By A", true);
+    Location usedByB = location("PI-Sel Used By B", true);
     PersonalInventoryItem onA = item(OWNER_A, "On A");
     onA.setLocation(usedByA);
     repository.save(onA);
@@ -167,7 +167,7 @@ class PersonalInventoryItemRepositoryTest {
 
   @Test
   void deletingALocationClearsTheKeyAndKeepsTheSnapshot() {
-    Location doomed = location("PI-Del Doomed", false, false);
+    Location doomed = location("PI-Del Doomed", false);
     PersonalInventoryItem item = item(OWNER_A, "Survivor");
     item.setLocation(doomed);
     item.setLocationNameSnapshot("PI-Del Doomed");
@@ -181,11 +181,10 @@ class PersonalInventoryItemRepositoryTest {
     assertEquals("PI-Del Doomed", reloaded.getLocationNameSnapshot());
   }
 
-  private Location location(String name, boolean hidden, boolean referenceOnly) {
+  private Location location(String name, boolean hidden) {
     Location location = new Location();
     location.setName(name);
     location.setHidden(hidden);
-    location.setReferenceOnly(referenceOnly);
     return locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
   }
 

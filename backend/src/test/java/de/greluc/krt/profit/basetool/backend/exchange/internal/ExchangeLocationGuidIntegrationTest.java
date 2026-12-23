@@ -144,13 +144,10 @@ class ExchangeLocationGuidIntegrationTest {
     ExchangeLocationRef everyReference =
         new ExchangeLocationRef(
             onLinkedCity.getName(), new ExchangeLocationRef.Uex("CITY", LINKED_CITY), CITY_GUID);
-    for (boolean referenceOnly : new boolean[] {false, true}) {
-      onLinkedCity.setHidden(!referenceOnly);
-      onLinkedCity.setReferenceOnly(referenceOnly);
-      onLinkedCity = locationRepository.saveAndFlush(onLinkedCity);
+    onLinkedCity.setHidden(true);
+    onLinkedCity = locationRepository.saveAndFlush(onLinkedCity);
 
-      assertThat(resolver.resolve(everyReference)).as("referenceOnly=%s", referenceOnly).isEmpty();
-    }
+    assertThat(resolver.resolve(everyReference)).isEmpty();
   }
 
   @Test

@@ -122,18 +122,16 @@ class LikeEscapeCatalogRepositoriesDataTest {
     PageRequest page = PageRequest.of(0, 50);
     assertThat(
             locationRepository
-                .findByReferenceOnlyFalseAndNameContainingIgnoreCase(
-                    (TAG + " dock%a").toUpperCase(), page)
+                .findByNameContainingIgnoreCase((TAG + " dock%a").toUpperCase(), page)
                 .map(Location::getName))
         .containsExactly(TAG + " Dock%A");
     assertThat(
             locationRepository
-                .findByReferenceOnlyFalseAndNameContainingIgnoreCase(TAG + " Dock_B", page)
+                .findByNameContainingIgnoreCase(TAG + " Dock_B", page)
                 .map(Location::getName))
         .containsExactly(TAG + " Dock_B");
     assertThat(
-            locationRepository.findByHiddenFalseAndReferenceOnlyFalseAndNameContainingIgnoreCase(
-                TAG + " Dock_B", page))
+            locationRepository.findByHiddenFalseAndNameContainingIgnoreCase(TAG + " Dock_B", page))
         .isEmpty();
     assertThat(
             materialRepository

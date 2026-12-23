@@ -27,8 +27,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The guard every squadron write runs on the storage place it sets (REQ-P4K-039): only a place the
- * pickers offer, neither hidden nor reference-only, is accepted; a write that keeps an entry's
- * current place passes whatever that place has become.
+ * pickers offer, one no admin hid, is accepted; a write that keeps an entry's current place passes
+ * whatever that place has become.
  *
  * <p>The personal inventory keeps its own rule and does not use this guard.
  */
@@ -41,11 +41,10 @@ public final class OfferedLocations {
    * Whether the pickers offer the place.
    *
    * @param location the place
-   * @return {@code true} when it is neither hidden nor reference-only
+   * @return {@code true} when it is not hidden
    */
   public static boolean isOffered(@NotNull Location location) {
-    return !Boolean.TRUE.equals(location.getHidden())
-        && !Boolean.TRUE.equals(location.getReferenceOnly());
+    return !Boolean.TRUE.equals(location.getHidden());
   }
 
   /**
@@ -53,7 +52,7 @@ public final class OfferedLocations {
    *
    * @param location the place a write sets
    * @return {@code location}
-   * @throws LocationNotOfferedException when it is hidden or reference-only
+   * @throws LocationNotOfferedException when it is hidden
    */
   @Contract("_ -> param1")
   public static @NotNull Location requireOffered(@NotNull Location location) {
@@ -70,7 +69,7 @@ public final class OfferedLocations {
    * @param notFoundMessage the RFC&nbsp;7807 {@code detail} raised when the place does not exist
    * @return the offered place
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the lookup is empty
-   * @throws LocationNotOfferedException when the place is hidden or reference-only
+   * @throws LocationNotOfferedException when the place is hidden
    */
   public static @NotNull Location require(
       @NotNull Optional<Location> found, @NotNull String notFoundMessage) {
@@ -84,7 +83,7 @@ public final class OfferedLocations {
    * @param requested the place the update sets
    * @param current the entry's place before the update, or {@code null} when it has none
    * @return {@code requested}
-   * @throws LocationNotOfferedException when the place changes to a hidden or reference-only one
+   * @throws LocationNotOfferedException when the place changes to a hidden one
    */
   @Contract("_, _ -> param1")
   public static @NotNull Location requireOfferedOrCurrent(

@@ -30,13 +30,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-/**
- * Spring Data repository for Location.
- *
- * <p>Every list, picker and exchange read skips reference-only rows ({@link
- * Location#getReferenceOnly()}, REQ-P4K-039); only a lookup by id or by city / space station
- * reaches them.
- */
+/** Spring Data repository for the storage places. */
 @Repository
 public interface LocationRepository extends LookupTableRepository<Location, UUID> {
 
@@ -68,7 +62,7 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
   @Query(
       """
       SELECT new de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto(l.id,
-      l.name) FROM Location l WHERE l.hidden = false AND l.referenceOnly = false ORDER BY l.name
+      l.name) FROM Location l WHERE l.hidden = false ORDER BY l.name
       """)
   List<LocationReferenceDto> findAllReference();
 
@@ -85,7 +79,7 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
               + EXCHANGE_GUID
               + " AS guid FROM location l LEFT JOIN city c ON c.id = l.city_id"
               + " LEFT JOIN space_station s ON s.id = l.space_station_id"
-              + " WHERE l.hidden = false AND l.reference_only = false ORDER BY l.name",
+              + " WHERE l.hidden = false ORDER BY l.name",
       nativeQuery = true)
   List<ExchangeLocationRow> findExchangeLocations();
 
@@ -99,7 +93,7 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
    */
   @Query(
       value =
-          "SELECT l.* FROM location l WHERE l.hidden = false AND l.reference_only = false AND "
+          "SELECT l.* FROM location l WHERE l.hidden = false AND "
               + EXCHANGE_GUID
               + " = :guid ORDER BY (l.starmap_object_id IS NULL), l.name, l.id LIMIT 1",
       nativeQuery = true)
@@ -149,13 +143,13 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
       value =
           """
           SELECT new de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto(l.id,
-          l.name) FROM Location l WHERE l.hidden = false AND l.referenceOnly = false
+          l.name) FROM Location l WHERE l.hidden = false
           AND (cast(:q as string) IS NULL
           OR LOWER(l.name) LIKE LOWER(CONCAT('%', cast(:q as string), '%')) ESCAPE '\\')
           """,
       countQuery =
           """
-          SELECT COUNT(l) FROM Location l WHERE l.hidden = false AND l.referenceOnly = false
+          SELECT COUNT(l) FROM Location l WHERE l.hidden = false
           AND (cast(:q as string) IS NULL
           OR LOWER(l.name) LIKE LOWER(CONCAT('%', cast(:q as string), '%')) ESCAPE '\\')
           """)
@@ -201,10 +195,10 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
           + " LEFT JOIN space_station s ON s.id = l.space_station_id";
 
   /**
-   * A native SQL {@code FROM} clause of the offered storage places, neither hidden nor kept for
-   * reference only, with their city and space station joined.
+   * A native SQL {@code FROM} clause of the offered storage places, those no admin hid, with their
+   * city and space station joined.
    */
-  String OFFERED_PLACES = PLACES + " WHERE l.hidden = false AND l.reference_only = false";
+  String OFFERED_PLACES = PLACES + " WHERE l.hidden = false";
 
   /**
    * Lists the offered storage places that sit on a starmap object, directly or through their city
@@ -265,20 +259,12 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
   Optional<Location> findBySpaceStationId(UUID spaceStationId);
 
   /**
-   * Pages every storage place, hidden ones included, for the admin list.
-   *
-   * @param pageable page request
-   * @return paged locations without the reference-only rows
-   */
-  Page<Location> findByReferenceOnlyFalse(Pageable pageable);
-
-  /**
    * Pages the non-hidden storage places.
    *
    * @param pageable page request
-   * @return paged non-hidden locations without the reference-only rows
+   * @return paged non-hidden locations
    */
-  Page<Location> findByHiddenFalseAndReferenceOnlyFalse(Pageable pageable);
+  Page<Location> findByHiddenFalse(Pageable pageable);
 
   /**
    * Pages every storage place, hidden ones included, whose name contains {@code name}
@@ -286,10 +272,9 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
    *
    * @param name the search fragment
    * @param pageable page request
-   * @return paged matching locations without the reference-only rows
+   * @return paged matching locations
    */
-  Page<Location> findByReferenceOnlyFalseAndNameContainingIgnoreCase(
-      String name, Pageable pageable);
+  Page<Location> findByNameContainingIgnoreCase(String name, Pageable pageable);
 
   /**
    * Pages the non-hidden storage places whose name contains {@code name} case-insensitively; LIKE
@@ -297,10 +282,9 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
    *
    * @param name the search fragment
    * @param pageable page request
-   * @return paged matching non-hidden locations without the reference-only rows
+   * @return paged matching non-hidden locations
    */
-  Page<Location> findByHiddenFalseAndReferenceOnlyFalseAndNameContainingIgnoreCase(
-      String name, Pageable pageable);
+  Page<Location> findByHiddenFalseAndNameContainingIgnoreCase(String name, Pageable pageable);
 
   /**
    * Returns the curated, non-hidden home locations ordered by name descending (Z-&gt;A). Backs the
@@ -309,7 +293,7 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
    *
    * @return curated home locations, name descending
    */
-  List<Location> findByHomeLocationTrueAndHiddenFalseAndReferenceOnlyFalseOrderByNameDesc();
+  List<Location> findByHomeLocationTrueAndHiddenFalseOrderByNameDesc();
 
   /**
    * Returns every non-hidden location whose city or space station hosts a live refinery terminal,
@@ -321,7 +305,7 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
   @Query(
       """
       SELECT l FROM Location l LEFT JOIN l.city c LEFT JOIN l.spaceStation s
-      WHERE l.hidden = false AND l.referenceOnly = false
+      WHERE l.hidden = false
       AND (c.hasRefineryTerminal = true OR s.hasRefineryTerminal = true)
       """)
   List<Location> findLocationsWithRefinery();
@@ -335,7 +319,7 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
   @Query(
       """
       SELECT l FROM Location l JOIN l.city c WHERE c.idCity = :idCity AND l.hidden = false
-      AND l.referenceOnly = false ORDER BY l.name ASC
+      ORDER BY l.name ASC
       """)
   List<Location> findExchangeByCity(@Param("idCity") Integer idCity);
 
@@ -348,7 +332,7 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
   @Query(
       """
       SELECT l FROM Location l JOIN l.spaceStation s WHERE s.idSpaceStation = :idSpaceStation
-      AND l.hidden = false AND l.referenceOnly = false ORDER BY l.name ASC
+      AND l.hidden = false ORDER BY l.name ASC
       """)
   List<Location> findExchangeBySpaceStation(@Param("idSpaceStation") Integer idSpaceStation);
 
@@ -358,7 +342,7 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
    * @param name the name
    * @return the location, or empty
    */
-  Optional<Location> findFirstByNameAndHiddenFalseAndReferenceOnlyFalseOrderByIdAsc(String name);
+  Optional<Location> findFirstByNameAndHiddenFalseOrderByIdAsc(String name);
 
   /**
    * Finds the non-hidden storage places whose name starts with a prefix, for an exchange write that
@@ -367,7 +351,7 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
    * @param prefix the start of the name, compared exactly
    * @return every such place
    */
-  List<Location> findAllByNameStartingWithAndHiddenFalseAndReferenceOnlyFalse(String prefix);
+  List<Location> findAllByNameStartingWithAndHiddenFalse(String prefix);
 
   /** One non-hidden location as the exchange catalogue reads it from the database. */
   interface ExchangeLocationRow {

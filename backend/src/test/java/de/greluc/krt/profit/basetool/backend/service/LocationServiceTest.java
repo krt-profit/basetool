@@ -268,15 +268,13 @@ class LocationServiceTest {
     LocationDto lorvilleDto =
         new LocationDto(
             UUID.randomUUID(), "Lorville", null, false, true, 0L, null, null, null, null);
-    when(locationRepository
-            .findByHomeLocationTrueAndHiddenFalseAndReferenceOnlyFalseOrderByNameDesc())
+    when(locationRepository.findByHomeLocationTrueAndHiddenFalseOrderByNameDesc())
         .thenReturn(List.of(orison, lorville));
     when(locationMapper.toDto(orison)).thenReturn(orisonDto);
     when(locationMapper.toDto(lorville)).thenReturn(lorvilleDto);
 
     assertEquals(List.of(orisonDto, lorvilleDto), locationService.getHomeLocations());
-    verify(locationRepository, times(1))
-        .findByHomeLocationTrueAndHiddenFalseAndReferenceOnlyFalseOrderByNameDesc();
+    verify(locationRepository, times(1)).findByHomeLocationTrueAndHiddenFalseOrderByNameDesc();
   }
 
   @Test
