@@ -982,10 +982,16 @@ if [[ ! -e "${WORK}/textfile/backup.prom" ]]; then ok "a refused backup writes n
 
 say ""
 say "== the nightly backup dumps online; only --quiesce stops the writers (REQ-OPS-009) =="
-for tool in restic rclone; do
-  printf '#!%s\nexit 0\n' "$(command -v bash)" >"${SCRIPT_BIN}/${tool}"
-  chmod +x "${SCRIPT_BIN}/${tool}"
-done
+cat >"${SCRIPT_BIN}/restic" <<STUB
+#!$(command -v bash)
+printf 'restic %s :: %s\n' "\${RESTIC_REPOSITORY#local:${WORK}/}" "\$*" >>"${LOG}"
+case "\${RESTIC_REPOSITORY}" in
+  *-metrics-*) [[ "\$1" != backup ]] || exit "\${STUB_METRICS_RC:-0}" ;;
+esac
+[[ "\$1" != cat || " \${STUB_PRESENT:-} " == *" \${RESTIC_REPOSITORY##*/} "* ]] || exit 10
+exit 0
+STUB
+chmod +x "${SCRIPT_BIN}/restic"
 first_call() { grep -nF -- "$1" "$LOG" | head -n 1 | cut -d: -f1; }
 WRITERS="frontend backend ingest"
 
@@ -1026,6 +1032,64 @@ done
 if [[ $rc -eq 0 && "${order_ok}" == "true" ]]; then
   ok "--quiesce stops every writer before the dumps and starts it after them"
 elif [[ $rc -ne 0 ]]; then bad "--quiesce run: rc=${rc} out='${got}'"; fi
+
+say ""
+say "== every month has its own repository, and the host deletes nothing (REQ-OPS-074) =="
+BACKUP_PROM="${WORK}/textfile/backup.prom"
+this_month="$(date -u +%Y-%m)"
+last_month="$(date -u -d "${this_month}-01 -1 month" +%Y-%m)"
+long_ago="$(date -u -d "${this_month}-01 -7 months" +%Y-%m)"
+mkdir -p "${WORK}/textfile"
+got="$(run_job backup "$PIN")"
+rc=$?
+if [[ $rc -eq 0 ]] && grep -q "^restic repo-${this_month} :: init" "$LOG" \
+  && grep -q "^restic repo-${this_month} :: backup .*--tag basetool " "$LOG"; then
+  ok "the first run of a month creates the month's repository and uploads into it"
+else bad "a monthly upload: rc=${rc} out='${got}' calls='$(grep '^restic' "$LOG")'"; fi
+if grep -qE '^restic .* :: (forget|prune)' "$LOG"; then bad "the host tried to delete snapshots"; else ok "...without forget or prune"; fi
+if grep -qx 'basetool_backup_overdue_repositories 0' "${BACKUP_PROM}"; then ok "...and reports that no expired month is left at the store"; else bad "backup.prom: $(cat "${BACKUP_PROM}" 2>&1)"; fi
+STUB_PRESENT="repo-${this_month} repo-${long_ago} repo-metrics-${long_ago}" run_job backup "$PIN" >/dev/null
+if grep -qx 'basetool_backup_overdue_repositories 2' "${BACKUP_PROM}"; then ok "a month the store should have deleted is counted, per kind"; else bad "backup.prom: $(cat "${BACKUP_PROM}" 2>&1)"; fi
+if grep -q "^restic repo-${this_month} :: init" "$LOG"; then bad "an existing month was initialised again"; else ok "an existing month is not initialised again"; fi
+
+STUB_PRESENT="repo-${this_month} repo-${last_month}" run_job restore-drill "$PIN" >/dev/null
+if grep -q "^restic repo-${this_month} :: restore latest" "$LOG"; then ok "the drill restores from this month"; else bad "drill calls: $(grep '^restic' "$LOG")"; fi
+STUB_PRESENT="repo-${last_month}" run_job restore-drill "$PIN" >/dev/null
+if grep -q "^restic repo-${last_month} :: restore latest" "$LOG"; then ok "...and from the month before while this month has no repository"; else bad "drill calls: $(grep '^restic' "$LOG")"; fi
+
+say ""
+say "== on Sundays the metrics follow into their own repository, after the databases =="
+printf '#!%s\n[[ "$*" != "-u +%%u" ]] || { echo 7; exit 0; }\nexec %s "$@"\n' \
+  "$(command -v bash)" "$(command -v date)" >"${SCRIPT_BIN}/date"
+cat >"${SCRIPT_BIN}/podman" <<STUB
+#!$(command -v bash)
+printf 'podman %s\n' "\$*" >>"${LOG}"
+case "\$*" in
+  *"ps --format"*) echo prometheus ;;
+  *"inspect prometheus --format"*) echo 10.89.1.7 ;;
+  *unshare*) echo '{"status":"success","data":{"name":"20260927T041500Z-7a1b2c3d4e5f"}}' ;;
+  *snapshots/20260927T041500Z-7a1b2c3d4e5f*) echo tsdb ;;
+esac
+STUB
+chmod +x "${SCRIPT_BIN}/date" "${SCRIPT_BIN}/podman"
+got="$(RT_MONITORING_SERVICES=prometheus run_job backup "$PIN")"
+rc=$?
+at_core="$(first_call "restic repo-${this_month} :: backup")"
+at_metrics="$(first_call "restic repo-metrics-${this_month} :: backup")"
+if [[ $rc -eq 0 && -n "${at_core}" && -n "${at_metrics}" && "${at_core}" -lt "${at_metrics}" ]]; then
+  ok "the TSDB snapshot goes to the metrics repository after the databases"
+else bad "a Sunday run: rc=${rc} core at '${at_core}', metrics at '${at_metrics}', out='${got}'"; fi
+if [[ "$(grep -cE '^restic .* :: backup .*-metrics$' "$LOG")" == 1 ]] \
+  && grep "^restic repo-${this_month} :: backup" "$LOG" | grep -qv -- '-metrics$'; then
+  ok "...and each upload takes its own staging directory"
+else bad "uploads: $(grep ':: backup' "$LOG")"; fi
+rm -f "${BACKUP_PROM}"
+got="$(STUB_METRICS_RC=1 RT_MONITORING_SERVICES=prometheus run_job backup "$PIN")"
+rc=$?
+if [[ $rc -ne 0 && "$got" != *"backup complete"* ]] && grep -q '^basetool_backup_last_success_timestamp ' "${BACKUP_PROM}"; then
+  ok "a refused metrics upload fails the unit, while the databases count as backed up"
+else bad "a refused metrics upload: rc=${rc} out='${got}'"; fi
+if [[ -z "$(ls -A "${WORK}/backupdir/staging")" ]]; then ok "no staging directory survives any of these runs"; else bad "left behind: $(ls "${WORK}/backupdir/staging")"; fi
 
 say ""
 say "== the weekly TSDB snapshot is asked over mutual TLS from the rootless netns (OPS-SEC-02) =="

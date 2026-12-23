@@ -1,9 +1,10 @@
 # Backup & disaster recovery — operator runbook
 
-> **Doc type:** Runbook — the *how-to*. Last reviewed: 2026-11-25. The binding requirements (the
+> **Doc type:** Runbook — the *how-to*. Last reviewed: 2026-12-23. The binding requirements (the
 > *what-must-hold*) live in [`docs/specs/backup-recovery.md`](specs/backup-recovery.md)
-> (`REQ-OPS-008..012`); the decision record is
-> [ADR-0056](adr/0056-offsite-encrypted-backup-to-nextcloud.md).
+> (`REQ-OPS-008..012`, `REQ-OPS-074`); the decision records are
+> [ADR-0056](adr/0056-offsite-encrypted-backup-to-nextcloud.md) and
+> [ADR-0496](adr/0496-backups-go-to-an-append-only-store-one-repository-per-month.md).
 >
 > **Runtime:** production runs **rootless Podman under Quadlet on Rocky Linux 10** since
 > 2026-09-22 — the containers belong to the service user `basetool`, the operational units run as the
@@ -14,17 +15,19 @@
 ## What this does
 
 A nightly job ([`scripts/backup.sh`](../scripts/backup.sh)) captures a consistent, full-restore
-backup set and pushes it **client-side encrypted** to a **Nextcloud** target via `restic` over an
-`rclone` WebDAV remote. A weekly restore drill ([`scripts/restore-drill.sh`](../scripts/restore-drill.sh))
-proves the backups are actually recoverable. Everything is outbound-only — consistent with the
-pull-only host posture (`REQ-OPS-001`).
+backup set and pushes it **client-side encrypted** with `restic` to the **backup store**, an
+append-only `rest-server` on separate hardware, into **one repository per month**. A weekly restore
+drill ([`scripts/restore-drill.sh`](../scripts/restore-drill.sh)) proves the backups are actually
+recoverable. Everything is outbound-only — consistent with the pull-only host posture (`REQ-OPS-001`).
 
 - **Schedule:** backup daily **04:15** (host-local, `basetool-backup.timer`), drill **Sunday 05:30**
   (`basetool-restore-drill.timer`, up to 5 min randomized delay). Both timers are `Persistent=true`.
-- **Retention (GFS):** keep 7 daily, 4 weekly, 6 monthly, applied per host and tag
-  (`restic forget --group-by host,tags`) — every run backs up from its own timestamped staging
-  path, so restic's default grouping by path would keep every snapshot; `restic check` after every
-  upload.
+- **Repositories:** `RESTIC_REPOSITORY` is a prefix. A run in January 2027 writes to
+  `<prefix>-2027-01`; the Sunday metrics go to `<prefix>-metrics-2027-01`. The first run of a month
+  creates its repository. `restic check` runs after every upload.
+- **Retention:** the store deletes a month 120 days after its newest snapshot, the metrics after
+  35 days ([`scripts/backup-store-expire.sh`](../scripts/backup-store-expire.sh)). The host deletes
+  nothing: the store refuses it.
 - **Downtime:** none. The databases are dumped while the stack serves; only Grafana stops for
   about 30 s for its SQLite copy. See *How consistency works* below.
 
@@ -40,7 +43,7 @@ staging directory `…/staging/<UTC timestamp>/`:
 | Edge TLS material + ACME state | `edge-certs.tar.gz`, `edge-acme-state.tar.gz`, `edge-acme-webroot.tar.gz` | `tar` of the three named volumes through a helper container; a volume that does not exist is logged as skipped |
 | Host secrets/config            | `config/dotenv`, `config/keystore.p12`, `config/internal-tls.tar`, `config/realm-export.json`, `config/providers.tar.gz`, `config/session-users.acl`, `config/shared-users.acl` | `basetool.env`, the keystore, the **per-service internal TLS material** (`/etc/basetool/secrets/tls`, only once rolled out — REQ-SEC-070), the realm export, `keycloak/providers`, and the **two Redis ACLs** (access control, not session data — neither instance starts without its file; ADR-0388) |
 | Monitoring plane (ADR-0072)    | `monitoring/grafana.db`, `monitoring/secrets.tar.gz`, `monitoring/alertmanager.tar.gz` | Grafana SQLite (brief `grafana` stop for a consistent copy), `/etc/basetool/monitoring/secrets`, Alertmanager silences + notification log |
-| Prometheus TSDB (Sundays only) | `monitoring/prometheus-tsdb-snapshot.tar.gz` | admin-API snapshot, requested by the host's `curl` in the rootless network namespace over mutual TLS 1.3 with Prometheus' own leaf |
+| Prometheus TSDB (Sundays only) | `prometheus-tsdb-snapshot.tar.gz` in the metrics repository | admin-API snapshot, requested by the host's `curl` in the rootless network namespace over mutual TLS 1.3 with Prometheus' own leaf |
 
 **The Keycloak SPI's truststore needs nothing of its own:** the Discord duplicate-account precheck
 trusts the backend through the internal `truststore.p12`, which `config/internal-tls.tar` captures
@@ -66,7 +69,7 @@ success over a snapshot missing the certificates, the ACL and the keystore.
   ([order-money workflow](specs/orders-auec.md)). Exchange and ingest Redis state is rebuilt from
   PostgreSQL where applicable or expires. Each instance's ACL file is backed up.
 - **Logs** — `/var/log/basetool/{backend,frontend,ingest,keycloak}`.
-- **The Loki log store** — a deliberate data-protection decision (ADR-0072): its GFS retention
+- **The Loki log store** — a deliberate data-protection decision (ADR-0072): the backups' retention
   would silently extend the approved 31-day IP retention. Tempo traces and exporter/textfile data
   are regenerable and excluded too.
 
@@ -83,15 +86,17 @@ amendment 1). It:
    Redis ACLs and the host config to local staging (about 10 s);
 3. captures the monitoring plane (Grafana stops for about 30 s for a consistent SQLite copy), then
    **releases the lock**;
-4. only *then* opens the repository (`restic cat config`, one file, no lock), clears stale locks
-   (`restic unlock` — a lock a crashed or refused run left behind; a live run's lock is never
-   stale), and runs the slow `restic` encrypt + upload + `forget --prune` + `check`. It writes
-   `basetool_backup_last_success_timestamp`, `basetool_backup_duration_seconds`,
-   `basetool_backup_snapshots` and `basetool_backup_retention_limit` into the node-exporter
-   textfile directory (`/var/lib/basetool/textfile/backup.prom`).
+4. only *then* opens the month's repository (`restic cat config`, one file, no lock), clears stale
+   locks (`restic unlock` — a lock a crashed or refused run left behind; a live run's lock is never
+   stale), and runs the slow `restic` encrypt + upload + `check`. It asks the store for months that
+   should be deleted by now and writes `basetool_backup_last_success_timestamp`,
+   `basetool_backup_duration_seconds` and `basetool_backup_overdue_repositories` into the
+   node-exporter textfile directory (`/var/lib/basetool/textfile/backup.prom`);
+5. uploads the weekly metrics to their own repository on Sundays. A failure here fails the unit, but
+   the databases stay marked as backed up.
 
-The repository is initialised **only** when restic reports that it does not exist (exit code 10).
-Any other failure to open it — a `403` from the store, a wrong password, a lock — is `FATAL` with
+A repository is initialised **only** when restic reports that it does not exist (exit code 10).
+Any other failure to open it — a `401` or `403` from the store, a wrong password, a lock — is `FATAL` with
 restic's own error in the log, never an `init` over an existing repository.
 
 The plaintext staging directory is removed on every exit.
@@ -108,100 +113,94 @@ failure path.
 ## One-time setup
 
 The host bootstrap ([`ansible/`](../ansible/README.md), role `basetool_host`) already does
-everything that is not a secret: it installs `restic` and `rclone` (`10-packages.yml`), creates
+everything that is not a secret: it installs `restic` (`10-packages.yml`), creates
 `/etc/basetool/deploy` (`deploy:deploy 0700`) and the staging tree `/var/lib/basetool/backup` (`deploy:deploy 0700`),
 installs `backup.sh` / `restore-drill.sh` under `/opt/basetool/scripts/`, the four
 `basetool-{backup,restore-drill}.{service,timer}` units and their logrotate entries (`25-scripts.yml`),
-and **enables** both timers without starting them. What remains is the Nextcloud target and the
-two host-only secret files. Run the host commands below as root, from `/` — `sudo -u deploy` keeps
-the working directory, and `deploy` cannot enter `/root`.
+and **enables** both timers without starting them. What remains is the backup store and the
+host-only secret file with the store's certificate. Run the host commands below as root, from `/` —
+`sudo -u deploy` keeps the working directory, and `deploy` cannot enter `/root`.
 
-### 1. Set up the Nextcloud target (secured, dedicated account — not a public link)
+### 1. Set up the backup store
 
-Use an **authenticated dedicated account + app password + private folder**, never a public/
-anonymous share link.
+The store is a machine of its own on **separate hardware** from the production host, ideally at a
+different site and provider — otherwise the off-site property is lost. It needs:
 
-1. **Dedicated user.** As a Nextcloud admin: *Users → New user*, e.g. `basetool-backup`, with a
-   long random password and **no** admin rights (optionally a `backups` group). Set a **storage
-   quota** (e.g. 50 GB) to bound damage and surface "disk full" early.
-2. **Private folder.** As `basetool-backup`, create a folder `Basetool-Backups` (restic creates its
-   encrypted repo inside). **Share it with no one.**
-3. **App password.** As `basetool-backup`: *Settings → Security → Devices & sessions → create a new
-   app password* (name it `basetool-restic`). **Copy the token now** (shown once). Only this token
-   goes on the server — never the account password. It is individually revocable.
-4. **2FA** on the interactive login of this account (and your admin). App passwords intentionally
-   bypass 2FA for the automated WebDAV access; the web login stays protected.
-5. **Server hardening.** Valid TLS certificate (so rclone verifies strictly — avoid
-   `--no-check-certificate`); built-in brute-force protection on; trusted domains correct; keep
-   Nextcloud updated. Server-side encryption is optional — the real protection is restic's
-   **client-side** encryption. If an intrusion-prevention layer (CrowdSec, fail2ban) sits in front
-   of the Nextcloud, **allowlist the production host's address there**: restic reads hundreds of
-   distinct files in a burst, which a crawler scenario bans (see *The store's edge blocks the
-   host* below).
-6. **Independence.** The Nextcloud instance must be on **separate hardware** from the basetool prod
-   host (different machine, ideally different site/provider) — otherwise the off-site property is
-   lost.
+1. **[`rest-server`](https://github.com/restic/rest-server)** with `--append-only --private-repos --tls
+   --tls-min-ver 1.3`, from a digest-pinned image or a verified binary. Its certificate must carry the
+   address the host uses, as an IP or DNS name in the SAN; a self-signed one is fine, because the host
+   verifies against exactly this certificate.
+2. **A user of its own for the host** (`htpasswd -B`) with a long random password. With
+   `--private-repos` it reaches only the path that starts with its name.
+3. **No way in but this one.** The host reaches the store through a private network (a VPN) on port 8000
+   and nothing else, not its SSH either. Nothing of it is reachable from the internet.
+4. **Never the restic password.** The store sees encrypted blobs only, and so does every copy of it.
+5. **The clean-up.** Install `scripts/backup-store-expire.sh`, `scripts/lib/common.sh` and
+   `scripts/lib/backup-months.sh` in that layout, owned by root, and run the script daily after the
+   backup as the user that owns the data directory:
 
-WebDAV URL for rclone: `https://YOUR-NEXTCLOUD/remote.php/dav/files/basetool-backup/` →
-restic target folder `Basetool-Backups`.
+   ```ini
+   [Service]
+   Type=oneshot
+   User=<owner of the data directory>
+   ExecStart=<directory>/backup-store-expire.sh <data directory>/<user> <name>
+   ProtectSystem=strict
+   ReadWritePaths=<data directory>/<user>
+   PrivateNetwork=yes
+   NoNewPrivileges=yes
+   ```
+
+   `--dry-run` shows what it would delete. It exits 1 while no database snapshot from the last
+   48 hours is there, which is also the case before the first backup.
+6. **Few copies.** Copies of the store (VM backups, for example) prolong the retention. Keep at most four
+   weekly ones; more than that breaks the six months the privacy policy states (REQ-OPS-074). A rule that
+   counts copies does not limit their age: every missed run keeps the oldest one a week longer, so a
+   failed copy job has to be noticed and repeated.
 
 ### 2. Confirm the tools and directories
 
 ```bash
-rpm -q restic rclone                     # installed by the role; otherwise: sudo dnf install restic rclone
+rpm -q restic                            # installed by the role; otherwise: sudo dnf install restic
 stat -c '%U:%G %a %n' /etc/basetool/deploy /var/lib/basetool/backup   # expect deploy:deploy 700 for both
 ```
 
-### 3. Configure the rclone WebDAV remote
+### 3. Create the backup secrets file
 
-Create `/etc/basetool/deploy/rclone.conf` (the app password goes here, obscured by rclone):
-
-```bash
-sudo -u deploy rclone config create nextcloud webdav \
-  url   "https://YOUR-NEXTCLOUD/remote.php/dav/files/basetool-backup/" \
-  vendor nextcloud \
-  user  "basetool-backup" \
-  pass  "PASTE-THE-APP-PASSWORD" \
-  --config /etc/basetool/deploy/rclone.conf
-sudo chown deploy:deploy /etc/basetool/deploy/rclone.conf && sudo chmod 0600 /etc/basetool/deploy/rclone.conf
-```
-
-### 4. Create the backup secrets file
-
-`/etc/basetool/deploy/backup.env` (host-only, `REQ-OPS-012` — never in git, never in the config bundle):
+Put the store's certificate — never its key — at `/etc/basetool/deploy/backup-store.crt`, then write
+`/etc/basetool/deploy/backup.env` (host-only, `REQ-OPS-012` — never in git, never in the config bundle)
+with an editor, so that no secret reaches the shell history:
 
 ```bash
-sudo tee /etc/basetool/deploy/backup.env >/dev/null <<'EOF'
-RESTIC_REPOSITORY=rclone:nextcloud:Basetool-Backups
-RESTIC_PASSWORD=GENERATE-A-LONG-RANDOM-RESTIC-REPO-PASSWORD
-RCLONE_CONFIG=/etc/basetool/deploy/rclone.conf
-# Optional retention overrides (defaults shown):
-# BASETOOL_KEEP_DAILY=7
-# BASETOOL_KEEP_WEEKLY=4
-# BASETOOL_KEEP_MONTHLY=6
-EOF
-sudo chown deploy:deploy /etc/basetool/deploy/backup.env && sudo chmod 0600 /etc/basetool/deploy/backup.env
+sudo install -o deploy -g deploy -m 0600 store.crt /etc/basetool/deploy/backup-store.crt
+sudo install -o deploy -g deploy -m 0600 /dev/null /etc/basetool/deploy/backup.env
+sudoedit /etc/basetool/deploy/backup.env
 ```
 
+```ini
+RESTIC_REPOSITORY=rest:https://STORE-ADDRESS:8000/STORE-USER/basetool
+RESTIC_REST_USERNAME=STORE-USER
+RESTIC_REST_PASSWORD=THE-PASSWORD-OF-THE-STORE-USER
+RESTIC_CACERT=/etc/basetool/deploy/backup-store.crt
+RESTIC_PASSWORD=A-LONG-RANDOM-REPOSITORY-PASSWORD
+```
+
+`RESTIC_REPOSITORY` is the prefix the month is appended to. Keep the login out of it: the scripts log it.
 `RESTIC_PASSWORD_FILE` may be used instead of `RESTIC_PASSWORD`.
 
 > **Keep `RESTIC_PASSWORD` safe and separate.** It is the *only* key to your backups — if you lose
-> it, the encrypted repo is unrecoverable. Store a copy in your password manager, **separately**
-> from the Nextcloud app password.
+> it, the encrypted repositories are unrecoverable. Store a copy in your password manager.
 
-### 5. Initialize the repository
-
-Run restic as `deploy` and let that process read `backup.env` itself. The secrets then live only in
-restic's environment; the command line, which `sudo` logs to the auth log and auditd records with
-every `execve`, names the file and never a value. **Never** expand the file into the command line
-(`env $(… backup.env | xargs) restic …`): that writes the repository password into the auth log,
-the audit log and Loki.
+Prove that the store refuses a delete. The command asks for an object that does not exist, so it can
+remove nothing; it must print `403`:
 
 ```bash
-sudo -u deploy bash -c 'set -a; . /etc/basetool/deploy/backup.env; set +a; RESTIC_CACHE_DIR=/var/cache/basetool/restic exec restic "$@"' restic init   # one-time (backup.sh inits only a repository that does not exist)
+sudo -u deploy bash -c 'set -a; . /etc/basetool/deploy/backup.env; set +a
+  printf "user = \"%s:%s\"\n" "$RESTIC_REST_USERNAME" "$RESTIC_REST_PASSWORD" |
+    curl -K - -sS -o /dev/null -w "%{http_code}\n" --cacert "$RESTIC_CACERT" -X DELETE \
+      "${RESTIC_REPOSITORY#rest:}-probe/data/$(printf "0%.0s" {1..64})"'
 ```
 
-### 6. Start the timers
+### 4. Start the timers
 
 The role enabled them for the next boot; start them now so they fire without one:
 
@@ -217,11 +216,11 @@ On a host **not** built by the role, install the units by hand from `/opt/baseto
 
 > [!danger] Never run a backup from a host that has no data
 > `restore-drill.sh` and a disaster restore both read `latest` by default, and every host writes to
-> the same repository. A `backup.sh` run on a freshly built host — before its data was restored —
+> the same repositories. A `backup.sh` run on a freshly built host — before its data was restored —
 > pushes a snapshot of nothing and makes it `latest`. Run the **drill** on a new host to prove it
 > can read the repository; leave the **backup** to the host that holds the data.
 
-### 7. Verify
+### 5. Verify
 
 ```bash
 sudo systemctl start basetool-backup.service          # run a backup now
@@ -251,8 +250,8 @@ easy to miss:
 ## Restoring (disaster recovery)
 
 Assumes a **bootstrapped host**: the `basetool_host` Ansible role has run (service user `basetool` with
-its subuid range, the `deploy` account and its sudoers rule, the directory tree, restic/rclone, the
-operational units), and `/etc/basetool/deploy/{backup.env,rclone.conf}` and the GHCR pull token are in place.
+its subuid range, the `deploy` account and its sudoers rule, the directory tree, restic, the
+operational units), and `/etc/basetool/deploy/{backup.env,backup-store.crt}` and the GHCR pull token are in place.
 This restores *data + config* onto it. Run the steps as root, from `/`
 ([`deployment.md` → *Shell conventions*](deployment.md#shell-conventions-used-below)).
 A snapshot taken before the host-layout migration (ADR-0319) predates the current keys, paths and realm
@@ -277,10 +276,15 @@ systemctl stop basetool-deploy.timer basetool-backup.timer
 flock /run/lock/basetool-deploy.lock true      # returns once no deploy is running
 ```
 
-1. **Fetch the snapshot** (by id when restoring a specific night; `latest` otherwise):
+1. **Fetch the snapshot** (by id when restoring a specific night; `latest` otherwise) from the
+   repository of its month. After a suspected compromise take a night from before it: whoever held the
+   host could add snapshots, so neither `latest` nor the times restic shows are proof. The file times
+   under `snapshots/` at the store are, because the store wrote them:
 
    ```bash
    set -a; . /etc/basetool/deploy/backup.env; set +a
+   REPOSITORIES="${RESTIC_REPOSITORY}"
+   RESTIC_REPOSITORY="${REPOSITORIES}-YYYY-MM"      # the UTC month of the night to restore
    restic snapshots
    restic restore <snapshot-id> --target /var/lib/basetool/backup/restore
    R=$(dirname "$(find /var/lib/basetool/backup/restore -name krt_basetool.dump -print -quit)")   # the one timestamped directory
@@ -416,7 +420,8 @@ flock /run/lock/basetool-deploy.lock true      # returns once no deploy is runni
    policy promises it (section 17), and both restored databases still hold every account deleted
    after the snapshot. Collect the ids of those deletions from the newest source you have:
    - `${R}/erased-accounts.current.txt` from step 6;
-   - when you restored an older snapshot than the newest, the newest snapshot's register:
+   - when you restored an older snapshot than the newest, the newest snapshot's register: set
+     `RESTIC_REPOSITORY="${REPOSITORIES}-YYYY-MM"` to the newest month,
      `restic restore latest --target /var/lib/basetool/backup/newest`, then
      `pg_restore -a -t erased_account -f - <newest>/krt_basetool.dump` prints its rows;
    - for the hours after the newest snapshot, the backend log in Loki (31 days):
@@ -481,17 +486,34 @@ minimum —
   key no longer exists, so no single file can be re-issued on its own;
 - the **monitoring secrets** (`scrape_password`, `prometheus_web_password`, the Alertmanager
   receiver credentials);
-- the **GHCR pull token** and the **backup** repo password + Nextcloud app password (REQ-OPS-012).
+- the **GHCR pull token**, the store's login and the restic repository password (REQ-OPS-012). A
+  repository keeps the password it was created with, and the host cannot remove a key from it. At the
+  store, set this month's repositories aside (`mv -T <name>-YYYY-MM <name>-YYYY-MM-old`, the metrics
+  alike), change `RESTIC_PASSWORD` in `backup.env`, and run the backup at once: it creates the month
+  anew. The months set aside expire like the others (REQ-OPS-074). Keep the old password until the last
+  month under it is deleted.
 
 A restore with **no** compromise suspected keeps the restored secrets as-is.
 
 ## Routine operations
 
-- **List / inspect** (the file is read inside the `deploy` process, as in step 5 of the setup):
-  `sudo -u deploy bash -c 'set -a; . /etc/basetool/deploy/backup.env; set +a; RESTIC_CACHE_DIR=/var/cache/basetool/restic exec restic "$@"' restic snapshots`.
-- **Rotate the Nextcloud credential:** create a new app password in Nextcloud, update
-  `/etc/basetool/deploy/rclone.conf`, revoke the old token. A host compromise is contained by revoking this one
-  token (`REQ-OPS-012`).
+- **List / inspect a month.** Run restic as `deploy` and let that process read `backup.env` itself. The
+  secrets then live only in restic's environment; the command line, which `sudo` logs to the auth log
+  and auditd records with every `execve`, names the file and never a value. **Never** expand the file
+  into the command line (`env $(… backup.env | xargs) restic …`): that writes the repository password
+  into the auth log, the audit log and Loki. The first argument is the month, `metrics-YYYY-MM` for the
+  metrics:
+
+  ```bash
+  sudo -u deploy bash -c 'set -a; . /etc/basetool/deploy/backup.env; set +a; RESTIC_REPOSITORY="${RESTIC_REPOSITORY}-$1"; shift; RESTIC_CACHE_DIR=/var/cache/basetool/restic exec restic "$@"' restic 2027-01 snapshots
+  ```
+
+- **Replace the store's login:** set a new password for the host's user at the store, then
+  `RESTIC_REST_PASSWORD` in `/etc/basetool/deploy/backup.env`. A host compromise is contained by
+  replacing this one login (`REQ-OPS-012`).
+- **Replace the store's certificate** before it expires: put the new one into
+  `/etc/basetool/deploy/backup-store.crt` beside the old one (the file may hold both), switch the
+  store, then remove the old one.
 - **A failed backup or drill** is alerted on, not just shown as `failed` in `systemctl`:
   `BackupStaleOrMissing` (no successful backup for 26 h, or the metric absent),
   `RestoreDrillStaleOrMissing` (8 days) and `RestoreDrillArtifactNotRestorable` (any
@@ -499,35 +521,38 @@ A restore with **no** compromise suspected keeps the restored secrets as-is.
   [`monitoring/prometheus/alerts/ops-automation.yml`](../monitoring/prometheus/alerts/ops-automation.yml).
   Treat a failed **restore drill** as a severe incident — it means the latest backup did not
   restore cleanly.
-- **More snapshots than the retention allows** pages `BackupRetentionNotApplied` (warning): the
-  repository grows every night and every run reads more from the store.
-- **Change retention/schedule:** edit `/etc/basetool/deploy/backup.env` (retention) or the timer's `OnCalendar`
+- **Expired months at the store** page `BackupRetentionNotApplied` (warning), see below.
+- **Change the retention:** `BACKUP_KEEP_DAYS_CORE` and `BACKUP_KEEP_DAYS_METRICS` in
+  [`scripts/lib/backup-months.sh`](../scripts/lib/backup-months.sh), on the host and on the store, and with
+  them REQ-OPS-074 and section 17 of the privacy policy.
+- **Change the schedule:** the timer's `OnCalendar`
   (a drop-in under `/etc/systemd/system/basetool-backup.timer.d/`, so the role's next run does not
   overwrite it).
 
-## The store's edge blocks the host
+## The store refuses or does not answer
 
-**Symptom:** a run gets through some requests, then rclone reports `403 Forbidden` for everything
-(`read metadata failed`, `mkParentDir failed`, deletes refused) and restic turns that into `500`
-retries, `couldn't list files` or `repository contains errors`. A `403` with an **empty body** came
-from a proxy in front of Nextcloud, not from Nextcloud, which answers with XML or HTML.
+`backup.log` carries restic's own error in front of the `FATAL` line:
 
-**Cause:** an intrusion-prevention layer at the Nextcloud's edge banned the host's address.
-restic over WebDAV reads many distinct files in a short burst — `restic check` without a cache
-reads every index, snapshot and tree pack — which a crawler scenario counts as scraping (the
-CrowdSec `http-crawl-non_statics` bucket holds 40 distinct GETs and drains one every 0.5 s). The
-ban outlasts the run (four hours by default), so the next run fails too, often before it uploads
-anything.
+| Error | Meaning | Do |
+| --- | --- | --- |
+| `401 Unauthorized` | the login is wrong, or the path does not start with the user's name | compare `RESTIC_REST_USERNAME`, `RESTIC_REST_PASSWORD` and `RESTIC_REPOSITORY` with the store |
+| `certificate signed by unknown authority`, `certificate has expired`, `doesn't contain any IP SANs` | `backup-store.crt` is not the certificate the store serves, or it does not cover the address | compare the fingerprints; re-issue with the right SAN |
+| `i/o timeout`, `connection refused`, `no route to host` | the private network or the service is down | check the VPN on both ends, then the service |
+| `wrong password or no key found` | `RESTIC_PASSWORD` does not fit this month's repository | never `init` again; see *Rotate secrets* |
+| `403 Forbidden` on a delete | somebody ran `forget` or `prune` from the host | expected: the store is append-only |
+| `507`, `no space left on device` | the store is full | see *Expired months stay at the store*, then enlarge its disk |
 
-**Do:**
+Then start the backup by hand (`systemctl start basetool-backup.service`) and read its log. A lock the
+failed run left behind is cleared by the run itself (`restic unlock`).
 
-1. Do **not** probe the repository again while it is banned: every `restic snapshots` is another
-   burst and extends the ban.
-2. Have the edge's operator lift the ban and **allowlist the production host's address** for the
-   Nextcloud host. That is the fix; a rate limit alone does not keep `restic check` under the
-   threshold.
-3. Optionally slow rclone down in `/etc/basetool/deploy/backup.env` — rclone reads any flag from an
-   `RCLONE_<FLAG>` variable and `backup.sh` exports the file, e.g. `RCLONE_TPSLIMIT=1.5`. It
-   makes a run take much longer and is a supplement to the allowlist, not a replacement.
-4. Start the backup by hand (`systemctl start basetool-backup.service`) and read its log. A lock the
-   refused run left behind is cleared by the run itself (`restic unlock`).
+## Expired months stay at the store
+
+**Symptom:** `BackupRetentionNotApplied`; `backup.log` says
+`repositories past their retention still at the store: <n>`.
+
+**Cause:** the clean-up on the store did not run, or it stopped with
+`no database snapshot from the last 48 hours`.
+
+**Do**, on the store: read the log of the clean-up's unit, run
+`backup-store-expire.sh --dry-run <directory> <name>` as its user, fix the timer or the permissions, and
+start the unit. The number is updated by the next nightly backup.

@@ -890,7 +890,11 @@ The GHCR pull token's recorded expiry has passed or is <14d away; a lapsed token
 
 ### BackupStaleOrMissing
 
-No successful backup for 26h, or the metric is absent. `{app="ops-backup"} \|~ "FATAL\|WARN"` carries the abort reason; an empty stream means the unit never fired (`systemctl list-timers basetool-backup.timer`). See [`docs/backup.md`](../docs/backup.md). If the log shows `403 Forbidden` from rclone, the store's edge has blocked the host — see *The store's edge blocks the host* there.
+No successful backup for 26h, or the metric is absent. `{app="ops-backup"} \|~ "FATAL\|WARN"` carries the abort reason; an empty stream means the unit never fired (`systemctl list-timers basetool-backup.timer`). See [`docs/backup.md`](../docs/backup.md). When the log names the store (`401`, a certificate error, a timeout), see *The store refuses or does not answer* there.
+
+### BackupRetentionNotApplied
+
+The store still holds monthly repositories it should have deleted. The host cannot delete them; the clean-up runs on the store (`backup-store-expire.sh`). Check its timer and log there — it deletes nothing while no database snapshot from the last 48 hours has arrived. See [`docs/backup.md`](../docs/backup.md) → *Expired months stay at the store*.
 
 ### RestoreDrillStaleOrMissing / RestoreDrillArtifactNotRestorable
 

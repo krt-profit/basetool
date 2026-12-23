@@ -1,5 +1,5 @@
 [Unit]
-Description=Profit Basetool — nightly encrypted off-site backup to Nextcloud
+Description=Profit Basetool — nightly encrypted off-site backup
 Documentation=https://github.com/krt-profit/basetool/blob/main/docs/backup.md
 Wants=network-online.target
 After=network-online.target
