@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GatewayFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpTunnelSize;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OrbitDistanceFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
@@ -33,6 +34,13 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelTerminalFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
+import de.greluc.krt.profit.basetool.backend.travel.api.ClosureReason;
+import de.greluc.krt.profit.basetool.backend.travel.api.PathPoint;
+import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
+import de.greluc.krt.profit.basetool.backend.travel.api.TravelLeg;
+import de.greluc.krt.profit.basetool.backend.travel.api.TravelPlace;
+import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.StarmapGeometry;
+import de.greluc.krt.profit.basetool.backend.travel.internal.time.TravelTimes;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.Comparator;
@@ -59,6 +67,7 @@ class StoredTravelCatalogueIntegrationTest {
 
   private static final String SYSTEM = "Traveltest";
   private static final String FOLDER = "traveltest";
+  private static final String BEYOND = "Traveltest-Beyond";
 
   @Autowired private StarmapObjectRepository objects;
   @Autowired private StarSystemRepository starSystems;
@@ -75,12 +84,29 @@ class StoredTravelCatalogueIntegrationTest {
 
   private StarSystem system;
 
+  /** The gateway of the system with its orbit and the one behind its tunnel. */
+  private Orbit gate;
+
+  private Orbit beyondGate;
+
   @BeforeEach
   void setUp() {
     system = new StarSystem();
     system.setName(SYSTEM);
     system.setIsAvailableLive(true);
     starSystems.save(system);
+    StarSystem beyond = new StarSystem();
+    beyond.setName(BEYOND);
+    beyond.setIsAvailableLive(true);
+    starSystems.save(beyond);
+    gate = orbit("Travel-Gate");
+    beyondGate = orbit("Travel-Gate-Beyond", BEYOND);
+    JumpPointEdge edge = new JumpPointEdge();
+    edge.setOriginStarSystem(system);
+    edge.setOriginOrbit(gate);
+    edge.setDestinationStarSystem(beyond);
+    edge.setDestinationOrbit(beyondGate);
+    edges.saveAndFlush(edge);
   }
 
   @Test
@@ -101,9 +127,11 @@ class StoredTravelCatalogueIntegrationTest {
                 TravelObjectKind.MOON,
                 system.getId(),
                 null,
+                List.of(),
                 new StarmapPosition(1, 2, 3),
                 275_000.0,
                 330_000.0,
+                true,
                 true,
                 null));
   }
@@ -117,29 +145,102 @@ class StoredTravelCatalogueIntegrationTest {
   }
 
   @Test
-  @DisplayName("a gateway names its jump point and the linked stations in its orbit")
-  void aGatewayNamesItsObjects() {
-    StarSystem beyond = new StarSystem();
-    beyond.setName("Traveltest-Beyond");
-    starSystems.save(beyond);
-    Orbit here = orbit("Travel-Gate");
-    Orbit there = orbit("Travel-Gate-Beyond");
-    StarmapObject jumpPoint = stored(object -> object.setType("JumpPoint"));
-    StarmapObject station = stored(_ -> {});
-    link("orbit", here.getId(), jumpPoint);
-    link("space_station", station("Travel-Gate-Station", here).getId(), station);
-    station("Travel-Unlinked-Station", here);
-    JumpPointEdge edge = new JumpPointEdge();
-    edge.setOriginStarSystem(system);
-    edge.setOriginOrbit(here);
-    edge.setDestinationStarSystem(beyond);
-    edge.setDestinationOrbit(there);
-    edges.saveAndFlush(edge);
+  @DisplayName("the link of a gateway's orbit names its jump point before any other step")
+  void aLinkedJumpPointCountsFirst() {
+    StarmapObject linked = jumpPoint("Elsewhere", 0);
+    jumpPoint("Traveltest - Traveltest-Beyond Jump Point", 0);
+    link("orbit", gate.getId(), linked);
 
-    assertThat(catalogue.read().gateways())
-        .contains(
-            new GatewayFacts(here.getId(), jumpPoint.getId(), List.of(station.getId())),
-            new GatewayFacts(there.getId(), null, List.of()));
+    assertThat(gateway()).isEqualTo(new GatewayFacts(gate.getId(), linked.getId(), List.of()));
+  }
+
+  @Test
+  @DisplayName("a link to any other object counts as a station of the gateway")
+  void anotherLinkedObjectCountsAsAStation() {
+    StarmapObject linked = stored(_ -> {});
+    StarmapObject station = gateStation(0);
+    StarmapObject jumpPoint = jumpPoint("Unnamed", 0);
+    link("orbit", gate.getId(), linked);
+
+    assertThat(gateway())
+        .isEqualTo(
+            new GatewayFacts(
+                gate.getId(), jumpPoint.getId(), List.of(linked.getId(), station.getId())));
+  }
+
+  @Test
+  @DisplayName("without a link the game name tells the jump point, wherever another one lies")
+  void theGameNameTellsTheJumpPoint() {
+    StarmapObject station = gateStation(0);
+    StarmapObject named = jumpPoint("Traveltest - Traveltest-Beyond Jump Point", 1e9);
+    jumpPoint("Traveltest-Traveltest-Beyond Jump Point Wreck Site", 0);
+
+    assertThat(gateway())
+        .isEqualTo(new GatewayFacts(gate.getId(), named.getId(), List.of(station.getId())));
+  }
+
+  @Test
+  @DisplayName("without a name the one jump point beside the gateway station counts")
+  void theJumpPointBesideTheStationCounts() {
+    gateStation(0);
+    StarmapObject near = jumpPoint("Traveltest - Magnus Jump Point", 200_000);
+    jumpPoint("Traveltest - Terra Jump Point", 200_001);
+
+    assertThat(gateway().jumpPointId()).isEqualTo(near.getId());
+  }
+
+  @Test
+  @DisplayName("jump points that fit equally well, are gone or lie elsewhere are none")
+  void anAmbiguousJumpPointIsNone() {
+    assertThat(gateway().jumpPointId()).isNull();
+    gateStation(0);
+    assertThat(gateway().jumpPointId()).isNull();
+    jumpPoint("Traveltest - Traveltest-Beyond Jump Point", 0).setP4kDeletedAt(Instant.now());
+    jumpPoint("Gone", 0).setStarSystem("nowhere");
+    assertThat(gateway().jumpPointId()).isNull();
+    jumpPoint("One", 0);
+    assertThat(gateway().jumpPointId()).isNotNull();
+    jumpPoint("Two", 0);
+    assertThat(gateway().jumpPointId()).isNull();
+    jumpPoint("Traveltest - Traveltest-Beyond Jump Point", 0);
+    assertThat(gateway().jumpPointId()).isNotNull();
+    jumpPoint("Traveltest-Traveltest-Beyond Jump Point", 0);
+    assertThat(gateway().jumpPointId()).isNull();
+  }
+
+  @Test
+  @DisplayName("a gate too small closes the tunnel, and the way ends at the visible station")
+  void aStoredTunnelSizeClosesTheTunnel() {
+    StarmapObject start = stored(_ -> {});
+    StarmapObject station = gateStation(100);
+    jumpPoint("Traveltest - Traveltest-Beyond Jump Point", 0).setLargestShipSize(JumpTunnelSize.M);
+    StarmapObject arrival =
+        stored(object -> {
+          object.setStarSystem("traveltest beyond");
+          object.setPositionX(500.0);
+        });
+    StarmapObject destination = stored(object -> object.setStarSystem("traveltest beyond"));
+    link("space_station", station("Travel-Arrival", beyondGate).getId(), arrival);
+    StarmapGeometry geometry = StarmapGeometry.of(catalogue.read(), new TravelTimes(10, 300));
+    TravelPlace from = new TravelPlace.MapObject(start.getId());
+    TravelPlace to = new TravelPlace.MapObject(destination.getId());
+
+    assertThat(
+            geometry.leg(from, to, TravelConditions.WITHOUT_SHIP.withLargestShip(LandingPadSize.M)))
+        .isInstanceOfSatisfying(
+            TravelLeg.Known.class,
+            leg ->
+                assertThat(leg.path())
+                    .containsExactly(
+                        new PathPoint.MapObject(start.getId()),
+                        new PathPoint.MapObject(station.getId()),
+                        new PathPoint.MapObject(arrival.getId()),
+                        new PathPoint.MapObject(destination.getId())));
+    assertThat(
+            geometry.leg(from, to, TravelConditions.WITHOUT_SHIP.withLargestShip(LandingPadSize.L)))
+        .isInstanceOfSatisfying(
+            TravelLeg.Unreachable.class,
+            leg -> assertThat(leg.reasons()).containsExactly(ClosureReason.SHIP_SIZE));
   }
 
   @ParameterizedTest
@@ -248,6 +349,9 @@ class StoredTravelCatalogueIntegrationTest {
                 List.of(planet.getId()),
                 system.getId(),
                 orbit.getId()));
+    assertThat(read(station).surroundingObjectIds()).containsExactly(planet.getId());
+    assertThat(read(desk).surroundingObjectIds()).containsExactly(planet.getId());
+    assertThat(read(desk).orbitId()).isEqualTo(orbit.getId());
     assertThat(read(station).orbitId()).isEqualTo(orbit.getId());
     assertThat(read(planet).orbitId()).isEqualTo(orbit.getId());
   }
@@ -271,6 +375,26 @@ class StoredTravelCatalogueIntegrationTest {
     link("space_station", station("Two", orbit("Travel-Orbit-2")).getId(), shared);
 
     assertThat(read(shared).orbitId()).isNull();
+  }
+
+  @Test
+  @DisplayName("what lies around an object is what all its places name, its terminals coming last")
+  void theSurroundingsAreWhatThePlacesAgreeOn() {
+    StarmapObject shared = stored(_ -> {});
+    StarmapObject planet = stored(object -> object.setType("Planet"));
+    Orbit near = orbit("Travel-Orbit-1");
+    Orbit far = orbit("Travel-Orbit-2");
+    link("orbit", near.getId(), planet);
+    link("orbit", far.getId(), stored(object -> object.setType("Planet")));
+    link("space_station", station("One", near).getId(), shared);
+    link("terminal", terminal("Elsewhere", far).getId(), shared);
+
+    assertThat(read(shared).surroundingObjectIds()).containsExactly(planet.getId());
+    assertThat(read(shared).orbitId()).isEqualTo(near.getId());
+
+    link("space_station", station("Two", far).getId(), shared);
+
+    assertThat(read(shared).surroundingObjectIds()).isEmpty();
   }
 
   @Test
@@ -329,17 +453,49 @@ class StoredTravelCatalogueIntegrationTest {
         .orElseThrow();
   }
 
+  private GatewayFacts gateway() {
+    return catalogue.read().gateways().stream()
+        .filter(facts -> facts.orbitId().equals(gate.getId()))
+        .findAny()
+        .orElseThrow();
+  }
+
+  /** Stores a jump point as the game has it, on the x axis and hidden on the starmap. */
+  private StarmapObject jumpPoint(String name, double x) {
+    return stored(object -> {
+      object.setType("JumpPoint");
+      object.setName(name);
+      object.setHideInStarmap(true);
+      object.setPositionX(x);
+      object.setObstructionRadius(null);
+    });
+  }
+
+  private StarmapObject gateStation(double x) {
+    StarmapObject station =
+        stored(object -> {
+          object.setPositionX(x);
+          object.setObstructionRadius(null);
+        });
+    link("space_station", station("Travel-Gate-Station", gate).getId(), station);
+    return station;
+  }
+
   private Orbit orbit(String name) {
+    return orbit(name, SYSTEM);
+  }
+
+  private Orbit orbit(String name, String starSystem) {
     Orbit orbit = new Orbit();
     orbit.setName(name);
-    orbit.setStarSystemName(SYSTEM);
+    orbit.setStarSystemName(starSystem);
     return orbits.save(orbit);
   }
 
   private SpaceStation station(String name, Orbit orbit) {
     SpaceStation station = new SpaceStation();
     station.setName(name);
-    station.setStarSystemName(SYSTEM);
+    station.setStarSystemName(orbit.getStarSystemName());
     station.setOrbitName(orbit.getName());
     return stations.save(station);
   }

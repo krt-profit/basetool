@@ -28,9 +28,6 @@ public final class RouteRequestLimits {
   /** The fewest stops a request may ask for (REQ-TRADE-020). */
   public static final int MIN_STOPS = 2;
 
-  /** The most ids one filter list takes. */
-  public static final int MAX_LISTED = 500;
-
   /** The highest amount of a request in whole aUEC. */
   public static final long MAX_AUEC = 1_000_000_000_000L;
 

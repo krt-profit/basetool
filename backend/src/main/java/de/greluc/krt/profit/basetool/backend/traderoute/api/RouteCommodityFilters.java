@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
+import de.greluc.krt.profit.basetool.backend.kernel.DtoConstraints;
+import de.greluc.krt.profit.basetool.backend.kernel.RequestSets;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.Set;
@@ -37,9 +39,9 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param warningAllowed whether warning commodities may be traded
  */
 public record RouteCommodityFilters(
-    @Unmodifiable @Size(max = RouteRequestLimits.MAX_LISTED) Set<@NotNull UUID> categoryIds,
-    @Unmodifiable @Size(max = RouteRequestLimits.MAX_LISTED) Set<@NotNull UUID> includedIds,
-    @With @Unmodifiable @Size(max = RouteRequestLimits.MAX_LISTED) Set<@NotNull UUID> excludedIds,
+    @Unmodifiable @Size(max = DtoConstraints.MAX_LISTED) Set<@NotNull UUID> categoryIds,
+    @Unmodifiable @Size(max = DtoConstraints.MAX_LISTED) Set<@NotNull UUID> includedIds,
+    @With @Unmodifiable @Size(max = DtoConstraints.MAX_LISTED) Set<@NotNull UUID> excludedIds,
     boolean illegalAllowed,
     boolean warningAllowed) {
 
@@ -49,8 +51,8 @@ public record RouteCommodityFilters(
 
   /** Copies the lists and fills in what the request leaves out. */
   public RouteCommodityFilters {
-    categoryIds = RouteRequest.copyOr(categoryIds, Set.of());
-    includedIds = RouteRequest.copyOr(includedIds, Set.of());
-    excludedIds = RouteRequest.copyOr(excludedIds, Set.of());
+    categoryIds = RequestSets.copyOr(categoryIds, Set.of());
+    includedIds = RequestSets.copyOr(includedIds, Set.of());
+    excludedIds = RequestSets.copyOr(excludedIds, Set.of());
   }
 }

@@ -69,6 +69,19 @@ class StarmapPropertiesTest {
     runner.withPropertyValues(property).run(context -> assertThat(context).hasFailed());
   }
 
+  @Test
+  @DisplayName("the settings lower the ten points of the request and never raise them")
+  void theSettingsNeverRaiseThePoints() {
+    runner
+        .withPropertyValues("starmap.measure.max-points=11")
+        .run(context -> assertThat(context).hasFailed());
+    runner
+        .withPropertyValues("starmap.measure.max-points=3")
+        .run(context ->
+            assertThat(context.getBean(StarmapProperties.class).measure().maxPoints())
+                .isEqualTo(3));
+  }
+
   @EnableConfigurationProperties(StarmapProperties.class)
   static class Settings {}
 }

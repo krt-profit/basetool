@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.starmap.internal.measure;
 
+import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapProperties.Measure;
 import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -35,12 +36,9 @@ import org.jetbrains.annotations.Nullable;
  * @param avoided what the way must not take, or {@code null} while nothing is avoided
  */
 public record MeasurementRequest(
-    @NotNull @Size(min = MIN_POINTS) List<@NotNull UUID> points,
+    @NotNull @Size(min = Measure.MIN_POINTS, max = Measure.MAX_POINTS) List<@NotNull UUID> points,
     @Nullable @Valid MeasuringShip ship,
     @Nullable @Valid RouteAvoidances avoided) {
-
-  /** The fewest points of a measurement. */
-  public static final int MIN_POINTS = 2;
 
   /**
    * The ship of a measurement (REQ-MAP-004).

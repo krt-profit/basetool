@@ -54,6 +54,11 @@ class CrossSystemLegTest {
 
   private static final double GM = 1e9;
   private static final TravelTimes TIMES = new TravelTimes(10, 300);
+
+  /** The gateway to Nyx while no object may stand for it. */
+  private static final PathPoint GAP =
+      new PathPoint.UnlinkedGateway(connection("stanton", "nyx"), id(gate("stanton", "nyx")));
+
   private static final TravelConditions WITH_TS_2 = TravelConditions.with(List.of(TestDrives.TS_2));
 
   @Test
@@ -216,21 +221,28 @@ class CrossSystemLegTest {
   }
 
   @Test
-  @DisplayName("a gateway lies at its jump point, else at its station, else at its orbit")
+  @DisplayName("a gateway is its station, else its jump point, else only its orbit")
   void aGatewayIsPositionedByTheChain() {
     assertThat(toGateway(gates().jumpPoint("jump", 4 * GM, null).station("station", 5 * GM, 0)))
-        .isEqualTo(new Reached(point("jump"), 4 * GM, Set.of()));
-    assertThat(toGateway(gates().unplaced("jump", null).station("station", 5 * GM, 0)))
         .isEqualTo(new Reached(point("station"), 5 * GM, Set.of()));
+    assertThat(toGateway(gates().jumpPoint("jump", 4 * GM, null).unplaced("station", null)))
+        .isEqualTo(new Reached(point("jump"), 4 * GM, Set.of()));
     assertThat(toGateway(gates().unplaced("jump", null).unplaced("station", null)))
-        .isEqualTo(new Reached(point("jump"), 6 * GM, Set.of(TravelEstimate.ORBIT_DISTANCE)));
+        .isEqualTo(new Reached(point("station"), 6 * GM, Set.of(TravelEstimate.ORBIT_DISTANCE)));
     assertThat(toGateway(gates()))
-        .isEqualTo(
-            new Reached(
-                new PathPoint.UnlinkedGateway(
-                    connection("stanton", "nyx"), id(gate("stanton", "nyx"))),
-                6 * GM,
-                Set.of(TravelEstimate.ORBIT_DISTANCE)));
+        .isEqualTo(new Reached(GAP, 6 * GM, Set.of(TravelEstimate.ORBIT_DISTANCE)));
+  }
+
+  @Test
+  @DisplayName("a hidden jump point gives its position and never its name")
+  void aHiddenJumpPointIsNotNamed() {
+    assertThat(
+            toGateway(gates().hiddenJumpPoint("jump", 4 * GM, null).station("station", 5 * GM, 0)))
+        .isEqualTo(new Reached(point("station"), 5 * GM, Set.of()));
+    assertThat(toGateway(gates().hiddenJumpPoint("jump", 4 * GM, null)))
+        .isEqualTo(new Reached(GAP, 4 * GM, Set.of()));
+    assertThat(toGateway(gates().hiddenJumpPoint("jump", 4 * GM, null).unplaced("station", null)))
+        .isEqualTo(new Reached(GAP, 4 * GM, Set.of()));
   }
 
   @Test

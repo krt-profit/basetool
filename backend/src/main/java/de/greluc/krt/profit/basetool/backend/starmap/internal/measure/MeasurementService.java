@@ -19,8 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.starmap.internal.measure;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectKind;
 import de.greluc.krt.profit.basetool.backend.kernel.AppException;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.starmap.internal.ShownObjects;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapProperties;
 import de.greluc.krt.profit.basetool.backend.travel.api.Avoidances;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
@@ -29,9 +31,11 @@ import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometrySource;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelPlace;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
@@ -44,6 +48,7 @@ public class MeasurementService {
 
   private static final MeasuringShips.Resolved NO_SHIP = new MeasuringShips.Resolved(null, null);
 
+  private final ShownObjects shownObjects;
   private final TravelGeometrySource geometries;
   private final MeasuringShips ships;
   private final StarmapProperties properties;
@@ -79,8 +84,10 @@ public class MeasurementService {
     if (points.size() > properties.measure().maxPoints()) {
       throw new BadRequestException("error.starmap.measure.points.tooMany");
     }
+    Set<UUID> shown = shownObjects.among(Set.copyOf(points));
     TravelGeometry geometry = geometries.current();
-    points.forEach(point -> requireMeasurable(point, geometry));
+    points.forEach(
+        point -> requireMeasurable(shown.contains(point) ? geometry.kindOf(point) : null));
     MeasuringShips.Resolved ship = request.ship() == null ? NO_SHIP : ships.resolve(request.ship());
     TravelConditions conditions =
         new TravelConditions(
@@ -102,9 +109,14 @@ public class MeasurementService {
         sections, ship.drive() == null ? null : MeasuredDriveDto.of(ship.drive()));
   }
 
-  /** A star system is no point, and a body has none until its radius is known (REQ-MAP-003). */
-  private static void requireMeasurable(@NotNull UUID point, @NotNull TravelGeometry geometry) {
-    switch (geometry.kindOf(point)) {
+  /**
+   * A star system is no point, and a body has none until its radius is known (REQ-MAP-003).
+   *
+   * @param kind what the point is, or {@code null} for one that is unknown or that the map does not
+   *     show
+   */
+  private static void requireMeasurable(@Nullable TravelObjectKind kind) {
+    switch (kind) {
       case null -> throw new BadRequestException("error.starmap.measure.points.unknown");
       case STAR_SYSTEM -> throw new BadRequestException("error.starmap.measure.points.starSystem");
       case STAR, PLANET, MOON ->

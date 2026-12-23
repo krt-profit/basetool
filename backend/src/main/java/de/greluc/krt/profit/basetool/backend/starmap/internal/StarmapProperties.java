@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.starmap.internal;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import org.jetbrains.annotations.NotNull;
@@ -42,11 +43,19 @@ public record StarmapProperties(
   /**
    * The limits of measuring (REQ-MAP-001, REQ-MAP-007).
    *
-   * @param maxPoints the most points of a measurement
+   * @param maxPoints the most points of a measurement, at most {@link #MAX_POINTS}
    * @param budget how many measurements a member may send per minute
    */
   public record Measure(
-      @DefaultValue("10") @Min(2) int maxPoints, @DefaultValue("60") @Min(1) int budget) {}
+      @DefaultValue("10") @Min(MIN_POINTS) @Max(MAX_POINTS) int maxPoints,
+      @DefaultValue("60") @Min(1) int budget) {
+
+    /** The fewest points of a measurement. */
+    public static final int MIN_POINTS = 2;
+
+    /** The most points of a measurement, which the settings can only lower. */
+    public static final int MAX_POINTS = 10;
+  }
 
   /**
    * How places are grouped by celestial body (REQ-MAP-011).

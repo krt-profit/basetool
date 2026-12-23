@@ -521,15 +521,30 @@ accepted this.
 
 #### REQ-MAP-001 — A measurement is a chain of up to ten measuring points
 
-- A **measuring point** is a place, a Lagrange point or a celestial body. A star system is none.
-- A measurement holds 2 to 10 points (`starmap.measure.max-points`). The way between two consecutive
+- A **measuring point** is a place, a Lagrange point or a celestial body that the map draws or lists
+  (REQ-MAP-009). A star system is none.
+- An object the map shows nowhere, because an admin hid it, the game hides it or the last import no
+  longer has it, is refused with the same answer as an unknown id, so nobody learns that it exists.
+- **A point that disappears while a chain is open** stays in the chain until the member acts. When a
+  measurement is refused, or the changed objects are taken over (REQ-MAP-014), or a chain is restored
+  after a reload, the page compares the chain with the objects it has just read again. A point that is
+  missing there keeps its letter and its last name, is marked "nicht mehr auf der Karte" with *Punkt
+  entfernen*, and has no marker; the line breaks off there. The sections at it show no value and no
+  time, the total reads "unbekannt", and the page sends no request with it. The other sections keep
+  their values. Removing the point joins its neighbours and measures again. A refusal while no point is missing is a failure
+  (REQ-MAP-006).
+- A measurement holds 2 to 10 points; `starmap.measure.max-points` can only lower the ten. The way between two consecutive
   points is a **section**. Each section and the total show.
 - A measurement lives in the browser tab. It survives a reload and a change of page and ends with
   *Beenden* or with the tab. It is not in the address of the map and is stored nowhere else.
 
 **Acceptance**
 
-- [x] An eleventh point is refused by the backend (`MeasurementServiceTest`).
+- [x] An eleventh point is refused by the backend (`MeasurementControllerTest`).
+- [x] An object the map does not show gets the answer of an unknown one (`MeasurementServiceTest`,
+  `MeasurementControllerTest`).
+- [ ] A point an admin hides while the chain is open is marked, keeps the other sections' values and
+  can be removed; the page sends no further request with it.
 - [ ] An eleventh point is refused by the page.
 - [ ] A reload keeps the chain; a new tab starts without one.
 
@@ -597,13 +612,16 @@ accepted this.
 
 #### REQ-MAP-006 — A gap reads "unbekannt", a failure reads as a failure
 
-- Without a position the UEX orbit distance steps in, marked estimated (REQ-TRADE-010). Without that
-  the section is "unbekannt" with its reason, and so is the total; the known sections keep their
+- The rule of REQ-TRADE-010 holds for a measuring point as for a stop: without a position the moon,
+  planet or orbit around it stands in, else the UEX orbit distance, both marked estimated. Without
+  either the section is "unbekannt" with its reason, and so is the total; the known sections keep their
   values. Distance and time are judged separately.
 - A failed calculation is shown as a failure with a retry, never as "unbekannt".
 
 **Acceptance**
 
+- [x] The body around a point without a position stands in for it, marked estimated
+  (`MeasurementServiceTest`).
 - [x] One unknown section leaves the others' values and makes the total unknown
   (`MeasurementServiceTest`).
 - [ ] A backend error shows the failure state and keeps the chain.
@@ -611,13 +629,15 @@ accepted this.
 #### REQ-MAP-007 — Measuring is a direct request that works whatever the trade-route switch says
 
 - The backend computes a measurement in the request, without a route job, on the geometry `travel`
-  keeps ready (REQ-TRADE-043), also while `traderoutes.enabled` is off.
+  keeps ready (REQ-TRADE-043), also while `traderoutes.enabled` is off. Only whether the map shows the
+  points is read from the database each time, so an admin's change counts at once on every replica.
 - Every signed-in member may measure. A member has a budget of 60 measurements per minute
   (`starmap.measure.budget`, REQ-SEC-033), beyond it `429` with `Retry-After`; the last result stays
   visible with a note, and the page tries again after that time.
 - Measuring changes no data and records no audit event (REQ-AUDIT-001).
 - `basetool_starmap_measurements_total{outcome}` counts measurements by `complete`, `estimated`,
-  `unknown`, `unreachable` and `failed`; `basetool_starmap_measurement_duration_seconds` times them.
+  `unknown`, `unreachable` and `failed`; `basetool_starmap_measurement_duration_seconds` times them in
+  buckets from 50 µs to 10 s.
   Neither carries a member, place or ship (REQ-OBS-006).
 
 **Acceptance**

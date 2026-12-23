@@ -140,7 +140,7 @@ public final class TravelFactsBuilder {
   }
 
   /**
-   * Adds a jump point that obstructs nothing.
+   * Adds a jump point players see; it obstructs nothing.
    *
    * @param name its name
    * @param x its x coordinate in metres
@@ -149,6 +149,24 @@ public final class TravelFactsBuilder {
    */
   public TravelFactsBuilder jumpPoint(
       String name, double x, @Nullable JumpTunnelSize largestShipSize) {
+    return jumpPoint(name, x, largestShipSize, true);
+  }
+
+  /**
+   * Adds a jump point as the game has it, hidden on the starmap.
+   *
+   * @param name its name
+   * @param x its x coordinate in metres
+   * @param largestShipSize the largest ship its tunnel takes, or {@code null}
+   * @return this builder
+   */
+  public TravelFactsBuilder hiddenJumpPoint(
+      String name, double x, @Nullable JumpTunnelSize largestShipSize) {
+    return jumpPoint(name, x, largestShipSize, false);
+  }
+
+  private TravelFactsBuilder jumpPoint(
+      String name, double x, @Nullable JumpTunnelSize largestShipSize, boolean visible) {
     return object(
         new TravelObjectFacts(
             id(name),
@@ -156,9 +174,11 @@ public final class TravelFactsBuilder {
             TravelObjectKind.OTHER,
             system,
             null,
+            List.of(),
             new StarmapPosition(x, 0, 0),
             null,
             null,
+            visible,
             false,
             largestShipSize));
   }
@@ -258,9 +278,10 @@ public final class TravelFactsBuilder {
    *
    * @param name the object's name
    * @param orbit the name of its orbit, or {@code null}
+   * @param surroundings the names of the objects it lies at, the nearest first
    * @return this builder
    */
-  public TravelFactsBuilder unplaced(String name, @Nullable String orbit) {
+  public TravelFactsBuilder unplaced(String name, @Nullable String orbit, String... surroundings) {
     return object(
         new TravelObjectFacts(
             id(name),
@@ -268,9 +289,11 @@ public final class TravelFactsBuilder {
             TravelObjectKind.OTHER,
             system,
             orbit == null ? null : id(orbit),
+            Arrays.stream(surroundings).map(TravelFactsBuilder::id).toList(),
             null,
             null,
             null,
+            true,
             false,
             null));
   }
@@ -346,9 +369,11 @@ public final class TravelFactsBuilder {
             kind,
             system,
             null,
+            List.of(),
             position,
             obstructionRadius,
             arrivalRadius,
+            true,
             waypoint,
             null));
   }
