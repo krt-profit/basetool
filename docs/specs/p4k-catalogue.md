@@ -363,7 +363,8 @@ states:
   `fieldOrigins`; an item's default mounts (`game_item_default_mount`) the strictest origin of its
   `defaultMountEditability` cell; a fuel tank's capacity (`game_item_fuel_capacity`) the strictest
   origin of its containers' capacity cells; a mining laser's values (`game_item_mining_laser`,
-  REQ-P4K-105) the strictest origin of the cells they are read from; an item's tags
+  REQ-P4K-105) and the values of REQ-P4K-119 the strictest origin of the cells they are read from;
+  an item's tags
   (`game_item_tags`, REQ-P4K-102) the stricter origin of its two tag texts; a ship variant
   (`ship_type_p4k_variant`) the stricter origin of the variant's identity and its `variantOf` link.
   An APPLY sets the origin of a row it keeps as
@@ -5073,6 +5074,45 @@ import has not attested yet.
 `P4kGameFactionImportTest` · **Code:** `P4kReducedReputation`, `P4kReducedPerkLists`,
 `P4kReducedGameFactions`, `P4kReputationReconciler`, `P4kPerkListReconciler`,
 `P4kGameFactionReconciler`, `ReputationPerk`, `GameFactionFriendlyFire`, V538 · **Issues:** #3104
+
+### REQ-P4K-119 — the values a ship loadout adds up are stored per item
+
+The loadout calculator (REQ-LCALC-003) reads values the catalogue states about a part and no page
+shows on its own. The import stores each kind in a table of its own, written by the import only.
+
+| Value | Table | Dataset | Completeness key |
+| --- | --- | --- | --- |
+| Cargo grid | `game_item_cargo_grid` (`V542`) | `configurations.facilities` | `cargoGrids` |
+
+- **One row per item** that states a value, with the strictest origin of the cells read
+  (REQ-P4K-085). An item with several components of a kind takes the one with the lowest
+  `componentOrdinal`. An absent or `null` value is stored as `NULL`, a present zero as zero.
+- **Cargo grid.** A `cargoGrid` facility states its capacity in SCU (`capacity.scu`) and whether it
+  holds only mined material (`miningOnly`). Its container sizes are judged by the rule of
+  REQ-P4K-104 for this one grid: empty for a mining-only grid, `NULL` where the catalogue states no
+  mining flag, no limits or no container shape.
+- **Unreadable.** Every run, a preview too, reports each value it cannot read as an
+  `UNKNOWN_VALUE` row of the item (field `<key>.<path>`, such as `cargoGrids.capacity.scu`,
+  REQ-P4K-003) and keeps the item's stored row.
+- **Writes.** An APPLY writes a table only while the catalogue lists its dataset completely. It
+  stores changed values, removes the row of a listed item that states none, and a complete item
+  kind also removes the rows of items it no longer lists. An item merge moves a row onto a survivor
+  that has none.
+- **Not on the exchange.** The exchange's `stats` do not carry these values.
+
+**Acceptance**
+
+- [x] A cargo grid's capacity, mining flag and container sizes are read with their origin; a
+  mining-only grid takes no container, and one the catalogue does not state enough of has unknown
+  sizes.
+- [x] A capacity the catalogue cannot read is reported, never zero, and keeps the stored row.
+- [x] A second APPLY updates a changed value and removes the row of an item without the component; a
+  partial dataset and a preview change nothing.
+- [x] An item merge moves a row onto a survivor without one and keeps a survivor's own.
+
+**Enforced by:** `P4kLoadoutValueImportTest`, `P4kReducedCargoGridsTest` · **Code:**
+`P4kItemLoadoutValues`, `P4kReducedComponents`, `P4kItemValueReconciler`,
+`P4kLoadoutValueReconciler`, `GameItemCargoGrid`, V542 · **Issues:** #4447
 
 ## Out of scope
 

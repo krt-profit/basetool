@@ -70,6 +70,7 @@ game_faction_ally catalogue
 game_faction_enemy catalogue
 game_faction_friendly_fire catalogue
 game_item catalogue
+game_item_cargo_grid catalogue
 game_item_default_mount catalogue
 game_item_fact catalogue
 game_item_fuel_capacity catalogue

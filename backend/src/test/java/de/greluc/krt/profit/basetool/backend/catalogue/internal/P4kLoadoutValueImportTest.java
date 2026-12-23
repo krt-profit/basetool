@@ -1,0 +1,218 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoGridValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemCargoGrid;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemCargoGridRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import jakarta.persistence.EntityManager;
+import java.util.List;
+import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * The P4K import stores the values a ship loadout adds up, one row per item and table, and follows
+ * the catalogue while it lists every item's component (REQ-P4K-119).
+ */
+@SpringBootTest
+@Transactional
+class P4kLoadoutValueImportTest {
+
+  /** A {@code player} laser cannon of the reduced fixture. */
+  private static final UUID CANNON = UUID.fromString("00ab31a0-7de2-44f7-a567-7ff88fdbad49");
+
+  /** A {@code player} salvage head of the reduced fixture. */
+  private static final UUID SALVAGE_HEAD = UUID.fromString("f8aabcb1-83b9-4b08-8846-acc77082cd4d");
+
+  @Autowired private P4kImportService service;
+  @Autowired private P4kImportJobRepository jobRepository;
+  @Autowired private P4kImportChangeRepository changeRepository;
+  @Autowired private GameItemRepository gameItemRepository;
+  @Autowired private GameItemCargoGridRepository cargoGrids;
+  @Autowired private P4kLoadoutValueReconciler reconciler;
+  @Autowired private EntityManager entityManager;
+
+  private P4kImportRuns runs;
+
+  @BeforeEach
+  void setUp() {
+    runs = new P4kImportRuns(service, jobRepository);
+  }
+
+  @Test
+  void anApply_storesACargoGridsCapacityAndFlag_withTheirOrigin() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    grid(root, CANNON, P4kCells.number(46), P4kCells.cell("false"));
+
+    apply(root);
+
+    GameItemCargoGrid stored = cargoGrid(CANNON);
+    assertThat(stored.getValues()).isEqualTo(new CargoGridValues(46.0, false, null));
+    assertThat(stored.getP4kValueOrigin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+  }
+
+  @Test
+  void aSecondApply_updatesAChangedValue_andDropsTheRowOfAnItemWithoutTheComponent() {
+    ObjectNode first = P4kTestCatalogues.reducedTree();
+    grid(first, CANNON, P4kCells.number(46), P4kCells.cell("false"));
+    grid(first, SALVAGE_HEAD, P4kCells.number(8), P4kCells.cell("true"));
+    apply(first);
+    assertThat(cargoGrid(SALVAGE_HEAD).getValues().containerScu()).isNull();
+    ObjectNode second = P4kTestCatalogues.reducedTree();
+    grid(second, CANNON, P4kCells.number(0), P4kCells.cell("false"));
+
+    apply(second);
+
+    assertThat(cargoGrid(CANNON).getValues().capacityScu()).isZero();
+    assertThat(cargoGrid(SALVAGE_HEAD)).isNull();
+  }
+
+  @Test
+  void anUnreadableValue_isReported_andKeepsTheStoredRow() {
+    ObjectNode first = P4kTestCatalogues.reducedTree();
+    grid(first, CANNON, P4kCells.number(46), P4kCells.cell("false"));
+    apply(first);
+    ObjectNode second = P4kTestCatalogues.reducedTree();
+    grid(second, CANNON, P4kCells.UNREADABLE, P4kCells.ABSENT);
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(second), true).runId();
+
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .filteredOn(change -> "cargoGrids.capacity.scu".equals(change.getFieldName()))
+        .singleElement()
+        .satisfies(change -> {
+          assertThat(change.getKind()).isEqualTo(P4kKind.ITEM);
+          assertThat(change.getChangeType()).isEqualTo(P4kChangeType.UNKNOWN_VALUE);
+          assertThat(change.getGuid()).isEqualTo(CANNON);
+        });
+    assertThat(cargoGrid(CANNON).getValues().capacityScu()).isEqualTo(46.0);
+  }
+
+  @Test
+  void aPartialDataset_andAPreview_keepTheStoredRows() {
+    ObjectNode first = P4kTestCatalogues.reducedTree();
+    grid(first, CANNON, P4kCells.number(46), P4kCells.cell("false"));
+    apply(first);
+    ObjectNode partial = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.partial(partial, P4kReducedRecords.FACILITIES);
+    ObjectNode empty = P4kTestCatalogues.reducedTree();
+
+    runs.preview(P4kTestCatalogues.bytes(empty));
+    apply(partial);
+
+    assertThat(cargoGrid(CANNON).getValues().capacityScu()).isEqualTo(46.0);
+  }
+
+  @Test
+  void aMerge_givesTheRowToASurvivorWithoutOne_andKeepsASurvivorsOwn() {
+    GameItem retired = saved("Krt Retired Grid");
+    GameItem survivor = saved("Krt Surviving Grid");
+    GameItem holder = saved("Krt Holding Grid");
+    cargoGrids.save(row(retired, 10));
+    cargoGrids.save(row(holder, 20));
+
+    assertThat(reconciler.reassign(retired.getId(), survivor.getId())).isEqualTo(1);
+    assertThat(reconciler.reassign(retired.getId(), holder.getId())).isZero();
+    entityManager.flush();
+    entityManager.clear();
+
+    assertThat(cargoGrids.findById(survivor.getId()).orElseThrow().getValues())
+        .isEqualTo(new CargoGridValues(10.0, false, List.of(1.0)));
+    assertThat(cargoGrids.findById(holder.getId()).orElseThrow().getValues().capacityScu())
+        .isEqualTo(20.0);
+  }
+
+  /**
+   * Applies a catalogue and clears the persistence context.
+   *
+   * @param root the catalogue
+   */
+  private void apply(@NotNull ObjectNode root) {
+    runs.apply(P4kTestCatalogues.bytes(root), true);
+    entityManager.flush();
+    entityManager.clear();
+  }
+
+  /**
+   * Adds a cargo grid component to an item.
+   *
+   * @param root the catalogue
+   * @param owner the item
+   * @param capacity the capacity's cell
+   * @param miningOnly the mining flag's cell
+   */
+  private static void grid(
+      @NotNull ObjectNode root,
+      @NotNull UUID owner,
+      @NotNull String capacity,
+      @NotNull String miningOnly) {
+    P4kReducedRecords.rows(root, P4kReducedRecords.FACILITIES)
+        .add(
+            P4kCells.component(
+                owner.toString(),
+                1,
+                "kind",
+                "\"cargoGrid\"",
+                "capacity",
+                P4kCells.object("scu", capacity, "status", "\"available\""),
+                "miningOnly",
+                miningOnly));
+  }
+
+  @Nullable
+  private GameItemCargoGrid cargoGrid(@NotNull UUID guid) {
+    return cargoGrids.findById(itemId(guid)).orElse(null);
+  }
+
+  @NotNull
+  private UUID itemId(@NotNull UUID guid) {
+    return gameItemRepository.findByP4kUuid(guid).orElseThrow().getId();
+  }
+
+  @NotNull
+  private GameItem saved(@NotNull String name) {
+    GameItem item = new GameItem();
+    item.setName(name);
+    return gameItemRepository.save(item);
+  }
+
+  @NotNull
+  private static GameItemCargoGrid row(@NotNull GameItem item, double capacity) {
+    return new GameItemCargoGrid(
+        item.getId(),
+        new CargoGridValues(capacity, false, List.of(1.0)),
+        P4kValueOrigin.UNENCRYPTED);
+  }
+}

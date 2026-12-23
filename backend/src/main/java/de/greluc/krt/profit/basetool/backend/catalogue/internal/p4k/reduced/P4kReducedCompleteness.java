@@ -124,6 +124,9 @@ final class P4kReducedCompleteness {
                   P4kReducedCargoGrids.FACILITIES,
                   P4kReducedCargoGrids.MOUNTS,
                   P4kReducedItems.DEFINITIONS)),
+          Map.entry(
+              P4kCatalogue.CARGO_GRIDS,
+              Set.of(P4kReducedCargoGrids.FACILITIES, P4kReducedItems.DEFINITIONS)),
           Map.entry(P4kCatalogue.STORAGE_REGISTRATIONS, Set.of(P4kReducedStorage.INVENTORIES)),
           Map.entry(P4kCatalogue.EARNED_SCOPES, Set.of(P4kReducedReputation.CONTRACTS)));
 

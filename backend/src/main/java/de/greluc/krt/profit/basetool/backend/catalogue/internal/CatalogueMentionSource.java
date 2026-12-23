@@ -163,6 +163,7 @@ public class CatalogueMentionSource implements PersonMentionSource {
         "game_faction_enemy",
         "game_faction_friendly_fire",
         "game_item",
+        "game_item_cargo_grid",
         "game_item_default_mount",
         "game_item_fact",
         "game_item_fuel_capacity",

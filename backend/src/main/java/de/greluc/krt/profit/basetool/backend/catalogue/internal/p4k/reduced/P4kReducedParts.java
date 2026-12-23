@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemLoadoutValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledges;
 import java.util.HashMap;
@@ -184,7 +185,13 @@ final class P4kReducedParts {
         head.withCompleteness(
             P4kKind.SHIP_PLEDGE, shipStorePledges.isComplete(head.exportComplete())),
         listings.manufacturers(texts),
-        items.build(texts, stats, fuelTanks, miningLasers, itemPorts),
+        items.build(
+            texts,
+            stats,
+            fuelTanks,
+            miningLasers,
+            itemPorts,
+            guid -> new P4kItemLoadoutValues(cargoGrids.grid(guid, containerShapes))),
         ships.build(texts, guid -> cargoGrids.containerSizes(guid, containerShapes, cargoComplete)),
         resources.commodities(texts),
         blueprints.blueprints(texts),

@@ -19,7 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoGridValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -39,7 +41,8 @@ import tools.jackson.databind.JsonNode;
  *
  * <p>A grid takes a container whose occupancy lies, in some orientation, within the grid's interior
  * and its largest permitted item size and is no smaller than its smallest permitted item size. A
- * grid the catalogue marks mining-only takes no container.
+ * grid the catalogue marks mining-only takes no container. A grid is an item of its own, whose
+ * capacity, mining flag and sizes a ship loadout adds up (REQ-P4K-119).
  */
 final class P4kReducedCargoGrids {
 
@@ -52,6 +55,9 @@ final class P4kReducedCargoGrids {
   /** The datasets this part reads. */
   static final Set<String> PATHS = Set.of(FACILITIES, MOUNTS);
 
+  /** The path of a grid's capacity, for the report of an unreadable one. */
+  private static final String CAPACITY = "capacity.scu";
+
   /** The facility kind of a cargo grid. */
   private static final String CARGO_GRID = "cargoGrid";
 
@@ -60,10 +66,14 @@ final class P4kReducedCargoGrids {
 
   /** A facility other than a cargo grid, which takes no container. */
   private static final Facility OTHER =
-      new Facility(false, null, false, null, null, null, P4kValueOrigin.UNENCRYPTED);
+      new Facility(
+          false, null, null, false, null, null, P4kSourced.absent(), P4kValueOrigin.UNENCRYPTED);
 
   /** The facilities by their physical owner and component; the first row of a key counts. */
   private final Map<Key, Facility> facilities = new HashMap<>();
+
+  /** The facilities by their item. */
+  private final P4kReducedComponents<Facility> byItem = new P4kReducedComponents<>();
 
   /** The facility mounts of each ship, by ship GUID. */
   private final Map<String, List<Mount>> mounts = new HashMap<>();
@@ -83,20 +93,22 @@ final class P4kReducedCargoGrids {
    * One facility configuration.
    *
    * @param cargoGrid whether it is a cargo grid
+   * @param capacity the grid's capacity in SCU, or {@code null} for any other facility
    * @param minimum the smallest item size a grid permits, or {@code null} for none or unreadable
    * @param minimumUnreadable whether the grid states a smallest item size the catalogue cannot read
    * @param maximum the largest item size a grid permits, or {@code null} when unreadable
    * @param interior the grid's interior, or {@code null} when unreadable
-   * @param miningOnly whether the grid holds only mined material, or {@code null} when unknown
+   * @param miningOnly whether the grid holds only mined material, absent when unknown
    * @param origin the strictest origin of the cells the grid's judgement rests on
    */
   private record Facility(
       boolean cargoGrid,
+      @Nullable P4kItemValue<Double> capacity,
       @Nullable P4kCargoBox minimum,
       boolean minimumUnreadable,
       @Nullable P4kCargoBox maximum,
       @Nullable P4kCargoBox interior,
-      @Nullable Boolean miningOnly,
+      @NotNull P4kSourced<Boolean> miningOnly,
       @NotNull P4kValueOrigin origin) {
 
     /**
@@ -120,10 +132,13 @@ final class P4kReducedCargoGrids {
      *     and, when it holds containers, readable limits and interior
      */
     boolean isJudged() {
-      if (!cargoGrid || Boolean.TRUE.equals(miningOnly)) {
+      if (!cargoGrid || Boolean.TRUE.equals(miningOnly.value())) {
         return true;
       }
-      return miningOnly != null && maximum != null && interior != null && !minimumUnreadable;
+      return miningOnly.value() != null
+          && maximum != null
+          && interior != null
+          && !minimumUnreadable;
     }
 
     /**
@@ -132,7 +147,7 @@ final class P4kReducedCargoGrids {
      * @return {@code true} for a cargo grid that is not mining-only
      */
     boolean holdsContainers() {
-      return cargoGrid && Boolean.FALSE.equals(miningOnly);
+      return cargoGrid && Boolean.FALSE.equals(miningOnly.value());
     }
   }
 
@@ -152,9 +167,11 @@ final class P4kReducedCargoGrids {
    */
   void accept(@NotNull String path, @NotNull JsonNode row) {
     if (FACILITIES.equals(path)) {
+      Facility facility = facility(row);
+      byItem.accept(row, facility);
       Key key = key(row);
       if (key != null) {
-        facilities.putIfAbsent(key, facility(row));
+        facilities.putIfAbsent(key, facility);
       }
       return;
     }
@@ -208,16 +225,116 @@ final class P4kReducedCargoGrids {
         continue;
       }
       origin = origin.and(mount.origin()).and(facility.origin());
-      for (Map.Entry<P4kCargoShape, P4kValueOrigin> shape : shapes.entrySet()) {
-        if (facility.takes(shape.getKey().box())) {
-          sizes.merge(shape.getKey().scu(), shape.getValue(), P4kValueOrigin::and);
-        }
+      collectSizes(facility, shapes, sizes);
+    }
+    return joined(sizes, origin);
+  }
+
+  /**
+   * Derives what an item holds as a cargo grid (REQ-P4K-119).
+   *
+   * @param itemGuid the item's GUID, or {@code null}
+   * @param shapes the freight containers' shapes, one per size, with their origin
+   * @return the grid's capacity, mining flag and container sizes with their strictest origin, the
+   *     sizes unknown without shapes and for a grid the catalogue does not state enough of; {@code
+   *     null} for an item that is no cargo grid
+   */
+  @Nullable
+  P4kItemValue<CargoGridValues> grid(
+      @Nullable String itemGuid, @NotNull Map<P4kCargoShape, P4kValueOrigin> shapes) {
+    Facility facility = byItem.of(itemGuid);
+    if (facility == null || facility.capacity() == null) {
+      return null;
+    }
+    P4kItemValue<Double> capacity = facility.capacity();
+    P4kSourced<List<Double>> containers = containers(facility, shapes);
+    P4kValueOrigin origin = capacity.origin();
+    P4kSourced<Boolean> miningOnly = facility.miningOnly();
+    if (miningOnly.value() != null) {
+      origin = origin.and(miningOnly.origin());
+    }
+    if (containers.value() != null) {
+      origin = origin.and(containers.origin());
+    }
+    return new P4kItemValue<>(
+        capacity.value() == null
+            ? null
+            : new CargoGridValues(capacity.value(), miningOnly.value(), containers.value()),
+        origin,
+        capacity.unreadable());
+  }
+
+  /**
+   * Derives the container sizes one grid takes.
+   *
+   * @param facility the grid
+   * @param shapes the freight containers' shapes with their origin
+   * @return the sizes, empty for a mining-only grid; the absent value without shapes and for a grid
+   *     that cannot be judged
+   */
+  @NotNull
+  private static P4kSourced<List<Double>> containers(
+      @NotNull Facility facility, @NotNull Map<P4kCargoShape, P4kValueOrigin> shapes) {
+    if (shapes.isEmpty() || !facility.isJudged()) {
+      return P4kSourced.absent();
+    }
+    Map<Double, P4kValueOrigin> sizes = new TreeMap<>();
+    if (facility.holdsContainers()) {
+      collectSizes(facility, shapes, sizes);
+    }
+    return joined(sizes, facility.origin());
+  }
+
+  /**
+   * Adds the container sizes a grid takes.
+   *
+   * @param facility the grid
+   * @param shapes the freight containers' shapes with their origin
+   * @param sizes receives each size with the strictest origin of its shapes
+   */
+  private static void collectSizes(
+      @NotNull Facility facility,
+      @NotNull Map<P4kCargoShape, P4kValueOrigin> shapes,
+      @NotNull Map<Double, P4kValueOrigin> sizes) {
+    shapes.forEach((shape, origin) -> {
+      if (facility.takes(shape.box())) {
+        sizes.merge(shape.scu(), origin, P4kValueOrigin::and);
       }
-    }
-    for (P4kValueOrigin shapeOrigin : sizes.values()) {
-      origin = origin.and(shapeOrigin);
-    }
+    });
+  }
+
+  /**
+   * Joins the collected sizes.
+   *
+   * @param sizes the sizes, ascending, with the origin of their shapes
+   * @param grids the strictest origin of the grids they were judged by
+   * @return the sizes with the strictest origin of the grids and shapes
+   */
+  @NotNull
+  private static P4kSourced<List<Double>> joined(
+      @NotNull Map<Double, P4kValueOrigin> sizes, @NotNull P4kValueOrigin grids) {
+    P4kValueOrigin origin = sizes.values().stream().reduce(grids, P4kValueOrigin::and);
     return new P4kSourced<>(List.copyOf(sizes.keySet()), origin);
+  }
+
+  /**
+   * Reads a grid's capacity.
+   *
+   * @param row the {@code configurations.facilities} row
+   * @return the capacity in SCU; a cell that is stated but holds no finite number of at least zero
+   *     is unreadable
+   */
+  @NotNull
+  private static P4kItemValue<Double> capacity(@NotNull JsonNode row) {
+    JsonNode cell = P4kReducedCells.child(row.get("capacity"), "scu");
+    Double scu = P4kReducedCells.number(cell);
+    if (scu == null || scu < 0) {
+      return new P4kItemValue<>(
+          null,
+          P4kValueOrigin.ENCRYPTED,
+          P4kReducedCells.isUnstated(cell) ? Set.of() : Set.of(CAPACITY));
+    }
+    return new P4kItemValue<>(scu, P4kReducedCells.strictest(cell), Set.of());
   }
 
   /**
@@ -261,11 +378,12 @@ final class P4kReducedCargoGrids {
     }
     return new Facility(
         true,
+        capacity(row),
         lowerLimit,
         minimumStated && lowerLimit == null,
         P4kCargoBox.read(maximum),
         P4kCargoBox.read(interior),
-        P4kReducedCells.bool(miningOnly),
+        P4kReducedCells.sourcedBool(miningOnly),
         origin);
   }
 }

@@ -21,15 +21,19 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoGridValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /** The container sizes a ship's cargo grids take (REQ-P4K-104). */
 class P4kReducedCargoGridsTest {
@@ -181,6 +185,71 @@ class P4kReducedCargoGridsTest {
     readable.accept(P4kReducedCargoGrids.MOUNTS, mounts(1));
     assertThat(readable.containerSizes(SHIP, Map.of(ONE, P4kValueOrigin.ENCRYPTED), true).origin())
         .isEqualTo(P4kValueOrigin.ENCRYPTED);
+  }
+
+  @Test
+  void aGridItem_statesItsCapacityMiningFlagAndSizes() {
+    grids.accept(
+        P4kReducedCargoGrids.FACILITIES,
+        withCapacity(
+            grid(1, SMALLEST, vector(1.25, 2.5, 1.25, false), vector(5, 5, 5, false), "false"),
+            cell(number(12), false)));
+
+    assertThat(grids.grid(OWNER, SHAPES))
+        .isEqualTo(
+            new P4kItemValue<>(
+                new CargoGridValues(12.0, false, List.of(1.0, 2.0)),
+                P4kValueOrigin.UNENCRYPTED,
+                Set.of()));
+    assertThat(grids.grid(SHIP, SHAPES)).isNull();
+  }
+
+  @Test
+  void aMiningOnlyGridItem_takesNoContainer_andOneTheCatalogueCannotJudgeHasUnknownSizes() {
+    grids.accept(
+        P4kReducedCargoGrids.FACILITIES,
+        withCapacity(
+            grid(1, SMALLEST, vector(5, 5, 5, false), vector(5, 5, 5, false), "true"),
+            cell(number(32), false)));
+    assertThat(grids.grid(OWNER, SHAPES).value())
+        .isEqualTo(new CargoGridValues(32.0, true, List.of()));
+
+    P4kReducedCargoGrids unjudged = new P4kReducedCargoGrids();
+    unjudged.accept(
+        P4kReducedCargoGrids.FACILITIES,
+        withCapacity(
+            grid(1, SMALLEST, vector(5, 5, 5, false), vector(5, 5, 5, false), null),
+            cell(number(32), true)));
+    P4kItemValue<CargoGridValues> grid = unjudged.grid(OWNER, SHAPES);
+    assertThat(grid.value()).isEqualTo(new CargoGridValues(32.0, null, null));
+    assertThat(grid.origin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+  }
+
+  @Test
+  void aCapacityTheCatalogueCannotRead_isReported_andNeverZero() {
+    grids.accept(
+        P4kReducedCargoGrids.FACILITIES,
+        withCapacity(
+            grid(1, SMALLEST, vector(5, 5, 5, false), vector(5, 5, 5, false), "false"),
+            "{'state':'unreadable','value':null,'containsEncryptedSource':null}"));
+
+    P4kItemValue<CargoGridValues> grid = grids.grid(OWNER, SHAPES);
+
+    assertThat(grid.value()).isNull();
+    assertThat(grid.unreadable()).containsExactly("capacity.scu");
+  }
+
+  /**
+   * Adds a capacity to a grid row.
+   *
+   * @param row the row
+   * @param scu the capacity cell's JSON, with single quotes
+   * @return the row
+   */
+  @NotNull
+  private static JsonNode withCapacity(@NotNull JsonNode row, @NotNull String scu) {
+    ((ObjectNode) row).putObject("capacity").set("scu", json(scu));
+    return row;
   }
 
   /**

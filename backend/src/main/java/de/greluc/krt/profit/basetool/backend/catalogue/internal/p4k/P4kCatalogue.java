@@ -132,6 +132,13 @@ public record P4kCatalogue(
   public static final String CARGO_CONTAINERS = "cargoContainers";
 
   /**
+   * The completeness key of the items' cargo grids ({@link P4kItemLoadoutValues#cargoGrid()}):
+   * complete when the catalogue lists every facility and every item definition, whose cargo items
+   * give the container sizes (REQ-P4K-119).
+   */
+  public static final String CARGO_GRIDS = "cargoGrids";
+
+  /**
    * The completeness key of the starmap objects' storage registrations (REQ-P4K-083), which only
    * the reduced catalogue states.
    */
