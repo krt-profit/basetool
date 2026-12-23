@@ -116,7 +116,7 @@ public class LoadoutService {
   @Transactional
   public @NotNull LoadoutDto copy(
       @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutCopyRequest request) {
-    Ship ship = ships.lockCarrying(userId, shipOf(loadoutId));
+    Ship ship = ships.lockCarryingOf(userId, loadoutId);
     Loadout source = loadout(loadoutId);
     return add(ship, request.name(), source.getErkulUrl(), Origin.COPIED);
   }
@@ -136,7 +136,7 @@ public class LoadoutService {
   @Transactional
   public @NotNull LoadoutDto changeLabel(
       @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutLabelRequest request) {
-    Ship ship = ships.lockCarrying(userId, shipOf(loadoutId));
+    Ship ship = ships.lockCarryingOf(userId, loadoutId);
     Loadout loadout = loadout(loadoutId);
     long seen = request.labelVersion();
     OptimisticLock.checkRequired(loadout.getLabelVersion(), seen, Loadout.class, loadoutId);
@@ -170,7 +170,7 @@ public class LoadoutService {
    */
   @Transactional
   public void delete(@NotNull UUID userId, @NotNull UUID loadoutId) {
-    Ship ship = ships.lock(userId, shipOf(loadoutId));
+    Ship ship = ships.lockOf(userId, loadoutId);
     Loadout loadout = loadout(loadoutId);
     activeLoadouts.release(ship.getId(), loadoutId);
     loadouts.delete(loadout);
@@ -240,16 +240,6 @@ public class LoadoutService {
     if (loadouts.findIdByShipIdAndName(shipId, name).filter(id -> !id.equals(self)).isPresent()) {
       throw new LoadoutRefusedException(LoadoutProblemCode.LOADOUT_NAME_TAKEN);
     }
-  }
-
-  /**
-   * Finds the ship of a loadout, before that ship is locked.
-   *
-   * @param loadoutId the loadout
-   * @return the ship's id
-   */
-  private @NotNull UUID shipOf(@NotNull UUID loadoutId) {
-    return Entities.require(loadouts.findShipIdById(loadoutId), LOADOUT_NOT_FOUND);
   }
 
   /**

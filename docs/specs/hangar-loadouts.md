@@ -47,7 +47,11 @@ places 1 to 10, unique per ship, and a unique index covers the lower-cased name.
 ship first, so racing creations wait and the loser gets `LOADOUT_LIMIT_REACHED` or
 `LOADOUT_NAME_TAKEN` (`409`).
 
-**Tests:** `LoadoutServiceTest`, `LoadoutConcurrencyTest`, `LoadoutRequestValidationTest`
+A member reaches only their own ships and loadouts. Another member's ship or loadout answers `404`
+with the same body as an id that does not exist, so no answer tells that an id is taken.
+
+**Tests:** `LoadoutServiceTest`, `LoadoutConcurrencyTest`, `LoadoutRequestValidationTest`,
+`LoadoutAccessMvcTest`
 
 #### REQ-LOADOUT-002 — None or one loadout is active, and only the member says so
 

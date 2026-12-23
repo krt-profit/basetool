@@ -45,6 +45,7 @@ class LoadoutShips {
   private static final String SHIP_NOT_FOUND = "Ship not found";
 
   private final ShipRepository ships;
+  private final LoadoutRepository loadouts;
   private final LoadoutShipTypes shipTypes;
 
   /**
@@ -84,7 +85,47 @@ class LoadoutShips {
    */
   @NotNull
   Ship lockCarrying(@NotNull UUID userId, @NotNull UUID shipId) {
-    Ship ship = lock(userId, shipId);
+    return requireCarrying(lock(userId, shipId));
+  }
+
+  /**
+   * Locks the ship of one of the member's loadouts.
+   *
+   * @param userId the member
+   * @param loadoutId the loadout
+   * @return the locked ship
+   * @throws NotFoundException when no ship of the member has such a loadout; the answer does not
+   *     tell whether another member's has
+   */
+  @NotNull
+  Ship lockOf(@NotNull UUID userId, @NotNull UUID loadoutId) {
+    return Entities.require(
+        loadouts.lockShipOf(loadoutId, userId), LoadoutService.LOADOUT_NOT_FOUND);
+  }
+
+  /**
+   * Locks the ship of one of the member's loadouts for a write that a dormant loadout refuses.
+   *
+   * @param userId the member
+   * @param loadoutId the loadout
+   * @return the locked ship
+   * @throws NotFoundException when no ship of the member has such a loadout
+   * @throws LoadoutRefusedException when the ship's type carries no loadouts
+   */
+  @NotNull
+  Ship lockCarryingOf(@NotNull UUID userId, @NotNull UUID loadoutId) {
+    return requireCarrying(lockOf(userId, loadoutId));
+  }
+
+  /**
+   * Refuses a ship whose loadouts are dormant.
+   *
+   * @param ship the ship
+   * @return the ship
+   * @throws LoadoutRefusedException when the ship's type carries no loadouts
+   */
+  @NotNull
+  private Ship requireCarrying(@NotNull Ship ship) {
     if (!carriesLoadouts(ship)) {
       throw new LoadoutRefusedException(LoadoutProblemCode.LOADOUT_SHIP_TYPE_CARRIES_NONE);
     }

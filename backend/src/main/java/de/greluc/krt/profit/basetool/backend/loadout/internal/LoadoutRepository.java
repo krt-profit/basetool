@@ -19,12 +19,15 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
+import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -52,13 +55,18 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
   boolean existsByIdAndShipId(UUID id, UUID shipId);
 
   /**
-   * Finds the ship a loadout belongs to.
+   * Locks the ship a loadout of a member belongs to; another member's loadout is neither told from
+   * a missing one nor locked.
    *
    * @param id the loadout
-   * @return the ship's id
+   * @param ownerId the member's {@code app_user.id}
+   * @return the ship, locked for this transaction, if the member holds one with that loadout
    */
-  @Query("SELECT l.shipId FROM Loadout l WHERE l.id = :id")
-  Optional<UUID> findShipIdById(@Param("id") UUID id);
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query(
+      "SELECT s FROM Ship s WHERE s.owner.id = :ownerId"
+          + " AND s.id = (SELECT l.shipId FROM Loadout l WHERE l.id = :id)")
+  Optional<Ship> lockShipOf(@Param("id") UUID id, @Param("ownerId") UUID ownerId);
 
   /**
    * Finds a loadout of a ship whose name differs from the given one at most in case, by the
