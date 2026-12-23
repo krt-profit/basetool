@@ -1587,9 +1587,10 @@ applications passes `PiiMasker`, every URL attribute `ObservationPrivacy`.
 
 - Any member who may use the route tool opens a shared route by its code, across all org units; a shared
   loadout opens for every signed-in member (REQ-LOADOUT-037).
-- Every lookup, found or not, costs one token of a Bucket4j budget per member: 30 a minute
-  (`app.sharing.lookup-budget`), shared by both kinds of share, the web and the exchange. The budget
-  refills once a period, not token by token. Beyond it the answer is `429` with `Retry-After`.
+- Every lookup, found or not, spends one call of a budget per member: at most 30 within any 60
+  seconds (`app.sharing.lookup-budget`), shared by both kinds of share, the web and the exchange. A
+  call comes back exactly one period after it was made. Beyond the budget the answer is `429` with
+  `Retry-After`; a refused lookup spends nothing.
 - An unknown and a revoked code answer alike: `404`, and the page "Signal verloren – Dieser Code
   wurde widerrufen oder ist unbekannt." with a code field and "Zum Routenplaner". The page is titled
   "Code öffnen", since an unknown code does not say what it was for.
@@ -1601,9 +1602,9 @@ applications passes `PiiMasker`, every URL attribute `ObservationPrivacy`.
 - [x] A revoked and an unknown code give the same answer.
 
 The budget holds for the web's lookup of both kinds; the exchange's lookup joins with its resource and
-calls the same `sharing.api.ShareLookup`. A malformed code costs a token and answers as an unknown one.
+calls the same `sharing.api.ShareLookup`. A malformed code spends a call and answers as an unknown one.
 
-**Tests:** `ShareLookupServiceTest`, `ShareCodeControllerTest`, `KeyedTokenBudgetTest`
+**Tests:** `ShareLookupServiceTest`, `ShareCodeControllerTest`, `KeyedWindowBudgetTest`
 
 #### REQ-TRADE-091 — A recipient re-plans a shared route and writes nothing back
 

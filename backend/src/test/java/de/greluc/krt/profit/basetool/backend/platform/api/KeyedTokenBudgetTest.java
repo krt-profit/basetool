@@ -31,7 +31,7 @@ class KeyedTokenBudgetTest {
 
   @Test
   void aKeySpendsItsCapacity_andIsThenToldToWait() {
-    KeyedTokenBudget<String> budget = KeyedTokenBudget.refilledPerPeriod(2, PERIOD);
+    KeyedTokenBudget<String> budget = KeyedTokenBudget.refilledGradually(2, 2, PERIOD);
 
     assertThat(budget.spend("a")).isZero();
     assertThat(budget.spend("a")).isZero();
@@ -40,7 +40,7 @@ class KeyedTokenBudgetTest {
 
   @Test
   void keysDoNotShareTokens() {
-    KeyedTokenBudget<String> budget = KeyedTokenBudget.refilledPerPeriod(1, PERIOD);
+    KeyedTokenBudget<String> budget = KeyedTokenBudget.refilledGradually(1, 1, PERIOD);
     budget.spend("a");
 
     assertThat(budget.spend("b")).isZero();
@@ -48,15 +48,12 @@ class KeyedTokenBudgetTest {
   }
 
   @Test
-  void aGradualRefill_asksForTheTimeOfOneToken_andAPeriodRefillForTheRestOfThePeriod() {
-    KeyedTokenBudget<String> gradual = KeyedTokenBudget.refilledGradually(10, 10, PERIOD);
-    KeyedTokenBudget<String> perPeriod = KeyedTokenBudget.refilledPerPeriod(10, PERIOD);
+  void theWait_isTheTimeOfOneToken() {
+    KeyedTokenBudget<String> budget = KeyedTokenBudget.refilledGradually(10, 10, PERIOD);
     for (int call = 0; call < 10; call++) {
-      gradual.spend("a");
-      perPeriod.spend("a");
+      budget.spend("a");
     }
 
-    assertThat(gradual.spend("a")).isLessThanOrEqualTo(PERIOD.toSeconds() / 10);
-    assertThat(perPeriod.spend("a")).isGreaterThan(PERIOD.toSeconds() / 2);
+    assertThat(budget.spend("a")).isBetween(1L, PERIOD.toSeconds() / 10);
   }
 }

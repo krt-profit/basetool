@@ -37,20 +37,18 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class KeyedTokenBudget<K> {
 
+  /** The nanoseconds of the seconds a refused call is told to wait. */
+  static final long NANOS_PER_SECOND = TimeUnit.SECONDS.toNanos(1);
+
   private static final long MAX_TRACKED_KEYS = 50_000L;
   private static final Duration MIN_IDLE_EXPIRY = Duration.ofHours(1);
-  private static final long NANOS_PER_SECOND = TimeUnit.SECONDS.toNanos(1);
 
   private final Bandwidth limit;
   private final Cache<K, Bucket> buckets;
 
   private KeyedTokenBudget(@NotNull Bandwidth limit, @NotNull Duration period) {
     this.limit = limit;
-    this.buckets =
-        Caffeine.newBuilder()
-            .expireAfterAccess(period.compareTo(MIN_IDLE_EXPIRY) > 0 ? period : MIN_IDLE_EXPIRY)
-            .maximumSize(MAX_TRACKED_KEYS)
-            .build();
+    this.buckets = boundedCache(period);
   }
 
   /**
@@ -69,18 +67,19 @@ public final class KeyedTokenBudget<K> {
   }
 
   /**
-   * Creates a budget whose tokens come back together, one period after a key's first call and at
-   * every period after that.
+   * Creates the bounded cache of what each key of one budget spent; a key that rests for an hour,
+   * or for one period of the budget if that is longer, is dropped.
    *
-   * @param capacity the tokens a key can spend per period
-   * @param period the refill period
+   * @param period the budget's period
    * @param <K> the type of the key
-   * @return the budget, full for every key
+   * @param <V> what is held per key
+   * @return the empty cache
    */
-  public static <K> @NotNull KeyedTokenBudget<K> refilledPerPeriod(
-      int capacity, @NotNull Duration period) {
-    return new KeyedTokenBudget<>(
-        Bandwidth.builder().capacity(capacity).refillIntervally(capacity, period).build(), period);
+  static <K, V> @NotNull Cache<K, V> boundedCache(@NotNull Duration period) {
+    return Caffeine.newBuilder()
+        .expireAfterAccess(period.compareTo(MIN_IDLE_EXPIRY) > 0 ? period : MIN_IDLE_EXPIRY)
+        .maximumSize(MAX_TRACKED_KEYS)
+        .build();
   }
 
   /**

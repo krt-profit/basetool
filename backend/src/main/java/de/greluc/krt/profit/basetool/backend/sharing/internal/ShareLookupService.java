@@ -21,7 +21,7 @@ package de.greluc.krt.profit.basetool.backend.sharing.internal;
 
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.RateLimitExceededException;
-import de.greluc.krt.profit.basetool.backend.platform.api.KeyedTokenBudget;
+import de.greluc.krt.profit.basetool.backend.platform.api.KeyedWindowBudget;
 import de.greluc.krt.profit.basetool.backend.sharing.api.OpenedShare;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCode;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareKind;
@@ -53,7 +53,7 @@ class ShareLookupService implements ShareLookup {
   private final ShareRepository shares;
   private final ShareLookupMetrics metrics;
   private final Map<ShareKind, ShareKindOwner> owners;
-  private final KeyedTokenBudget<UUID> budget;
+  private final KeyedWindowBudget<UUID> budget;
 
   /**
    * Creates the lookup with a full budget for every member.
@@ -74,7 +74,7 @@ class ShareLookupService implements ShareLookup {
         owners.stream()
             .collect(Collectors.toUnmodifiableMap(ShareKindOwner::kind, Function.identity()));
     this.budget =
-        KeyedTokenBudget.refilledPerPeriod(
+        new KeyedWindowBudget<>(
             properties.lookupBudget().capacity(), properties.lookupBudget().period());
   }
 

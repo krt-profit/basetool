@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.sharing.internal;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import java.time.Duration;
@@ -41,10 +42,10 @@ public record SharingProperties(@DefaultValue @Valid @NotNull LookupBudget looku
   /**
    * The budget of lookups per member, found or not (REQ-TRADE-090).
    *
-   * @param capacity the lookups within one period, default 30
-   * @param period the period after which the whole budget is back, default one minute
+   * @param capacity the lookups within any span of the period's length, default 30
+   * @param period after how long a lookup comes back, default one minute
    */
   public record LookupBudget(
-      @DefaultValue("30") @Min(1) int capacity,
+      @DefaultValue("30") @Min(1) @Max(1000) int capacity,
       @DefaultValue("1m") @NotNull @DurationMin(seconds = 1) Duration period) {}
 }
