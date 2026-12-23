@@ -106,12 +106,13 @@ sync time.
 #### REQ-TRADE-005 — "Probably available" is a fresh row whose grade leaves room
 
 A price row is probably available when it is fresh and its grade leaves room: buy side grade at
-least 3, sell side grade at most 5 (`traderoute.availability.min-buy-grade`,
-`traderoute.availability.max-sell-grade`).
+least 3, sell side grade from 1 to at most 5 (`traderoute.availability.min-buy-grade`,
+`traderoute.availability.max-sell-grade`). Grade 0, a side that is not traded (REQ-TRADE-003), and an
+unknown grade never are.
 
 **Acceptance**
 
-- [x] The predicate holds at both grade limits and rejects a stale row.
+- [x] The predicate holds at both grade limits and rejects a stale row, grade 0 and an unknown grade.
 
 **Enforced by:** `PriceRulesTest`, `TradeRoutePropertiesTest`
 
@@ -719,7 +720,8 @@ Stops, loading and cargo stay in `traderoute`.
 - Buy side: `scu_buy` is a hard cap; a row without it does not enter a route.
 - Sell side: the reported demand (`scu_sell`, without it `scu_sell_stock`) is a cap where present; where it is missing only the hold caps the
   sale and the stop is marked **demand unknown**.
-- Buy grade 1 and sell grade 7 never enter a route.
+- Buy grade 1 and sell grade 7 never enter a route, nor does a side of grade 0, which the terminal
+  does not trade (REQ-TRADE-003), whatever price UEX still lists for it.
 
 **Acceptance**
 
@@ -742,6 +744,7 @@ Stops, loading and cargo stay in `traderoute`.
 
 #### REQ-TRADE-037 — A search returns the best route and up to four alternatives
 
+- [x] A side of grade 0 is no offer though it has a price.
 - Up to 4 alternatives (`traderoute.search.alternatives`). An alternative differs from every
   better-ranked route in its set of stop terminals.
 - **Ties** on the rounded objective value: the other main measure (shorter duration under profit

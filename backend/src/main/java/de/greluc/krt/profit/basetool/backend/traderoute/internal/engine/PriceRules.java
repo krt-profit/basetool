@@ -25,8 +25,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Judges a price row by UEX's report time and its inventory grade, 1 for empty to 7 for full
- * (REQ-TRADE-004, REQ-TRADE-005).
+ * Judges a price row by UEX's report time and its inventory grade, 1 for empty to 7 for full, 0 for
+ * a side that is not traded (REQ-TRADE-004, REQ-TRADE-005).
  *
  * @param fresh up to which age a price is fresh
  * @param expire up to which age a price is used at all
@@ -35,6 +35,9 @@ import org.jetbrains.annotations.Nullable;
  */
 public record PriceRules(
     @NotNull Duration fresh, @NotNull Duration expire, int minBuyGrade, int maxSellGrade) {
+
+  /** The inventory grade of a side the terminal does not trade (REQ-TRADE-003). */
+  public static final int NOT_TRADED = 0;
 
   /**
    * Puts a price into its age band.
@@ -70,6 +73,6 @@ public record PriceRules(
    * @return {@code true} for a fresh price whose grade leaves room
    */
   public boolean isSaleLikely(@NotNull PriceAge age, @Nullable Integer grade) {
-    return age == PriceAge.FRESH && grade != null && grade <= maxSellGrade;
+    return age == PriceAge.FRESH && grade != null && grade > NOT_TRADED && grade <= maxSellGrade;
   }
 }

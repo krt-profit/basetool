@@ -84,6 +84,11 @@ class RouteOffersTest {
     assertThat(offers.of(row(null, null, null, "20", 90L, null, 7, FRESH))).isEmpty();
   }
 
+  @Test
+  void aSideUexDoesNotTradeIsNoOfferThoughItHasAPrice() {
+    assertThat(offers.of(row("12", 40L, 0, "20", 90L, 70L, 0, FRESH))).isEmpty();
+  }
+
   @ParameterizedTest
   @CsvSource({"90,70,90", ",70,70", "0,70,70", ",,", "0,0,"})
   void theReportedDemandCapsASaleAndIsUnknownWithoutAFigure(

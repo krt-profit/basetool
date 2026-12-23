@@ -75,6 +75,12 @@ class PriceRulesTest {
   }
 
   @Test
+  void aSideThatIsNotTradedIsNotProbablyAvailable() {
+    assertThat(rules.isPurchaseLikely(PriceAge.FRESH, 0)).isFalse();
+    assertThat(rules.isSaleLikely(PriceAge.FRESH, 0)).isFalse();
+  }
+
+  @Test
   void aPriceWithoutGradeIsNotProbablyAvailable() {
     assertThat(rules.isPurchaseLikely(PriceAge.FRESH, null)).isFalse();
     assertThat(rules.isSaleLikely(PriceAge.FRESH, null)).isFalse();

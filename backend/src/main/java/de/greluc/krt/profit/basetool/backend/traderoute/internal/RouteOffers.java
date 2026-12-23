@@ -37,7 +37,8 @@ import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * Turns price rows into offers of the engine (REQ-TRADE-004, REQ-TRADE-005, REQ-TRADE-035). An
- * expired row, an empty terminal's purchase side and a full terminal's sale side give none.
+ * expired row, a side the terminal does not trade, an empty terminal's purchase side and a full
+ * terminal's sale side give none.
  *
  * @param rules the age limits and grades
  * @param now the time to judge by
@@ -93,7 +94,7 @@ record RouteOffers(@NotNull PriceRules rules, @NotNull Instant now) {
   private RouteOffer sale(@NotNull TradeOfferFacts row, @NotNull PriceAge age) {
     Long price = hundredths(row.salePrice());
     Integer grade = row.saleGrade();
-    if (price == null || (grade != null && grade >= FULL)) {
+    if (price == null || (grade != null && (grade == PriceRules.NOT_TRADED || grade >= FULL))) {
       return null;
     }
     Integer demand = reported(row.demand());
