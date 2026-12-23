@@ -1911,24 +1911,32 @@ REQ-API-003, REQ-API-015, REQ-XCH-021
 A decimal number is read only when its scale lies between -325 and 325, the range a double needs
 when it is written as a decimal, so no number a browser can hold is refused. The limit applies
 before validation and before any arithmetic, so the cost of a number depends on the digits sent and
-never on its exponent. The limit is `DecimalLimits` in `technical-support`:
+never on its exponent. The limit is `DecimalLimits` in `technical-support`. It covers:
 
-- **JSON (backend):** every `BigDecimal` of a body, sent as a number or as a string, in a property,
-  a list or a map (`LimitedBigDecimalDeserializer`).
-- **Form binding (frontend):** every `BigDecimal` form field and request parameter
-  (`LimitedBigDecimalEditor` through `GlobalBindingAdvice`). The text also has at most 1 000
-  characters, the length Jackson allows a JSON number.
-- **JSON (ingest gateway):** no limit of its own. The gateway reads every body as a JSON tree, whose
-  decimals are doubles, and relays that tree.
-- **JSON (frontend):** no limit of its own. The frontend relays a decimal of a JSON body unchanged,
-  and the backend refuses it.
+- **Request bodies (backend):** every `BigDecimal` of a JSON body, sent as a number or as a string,
+  in a property, a list or a map (`DecimalLimitModule` on the primary mapper).
+- **Forms and request parameters (frontend and backend):** every `BigDecimal` bound from text
+  (`LimitedBigDecimalEditor` through each application's `GlobalBindingAdvice`). The text also has at
+  most 1 000 characters, the length Jackson allows a JSON number.
+- **Answers of UEX and the SC Wiki:** `DecimalLimitModule` on the JSON converter of the external
+  `RestClient` builder and on the mapper of `ScWikiClient`. A number beyond the limit fails that
+  read like any other undecodable answer.
+- **The transfer-fee rate of the settings store,** read from text (`DecimalLimits.parse`,
+  REQ-BANK-033).
+
+It does not cover:
+
+- **The ingest gateway:** it reads every body as a JSON tree, whose decimals are doubles, and relays
+  that tree.
+- **JSON bodies of the frontend:** it relays their decimals unchanged, and the backend refuses them.
+- **JSON columns** (`JsonColumnFormatConfig`): they hold what the application wrote from values that
+  were already limited, and a limit on reading could make a stored row unreadable.
 
 A number beyond the limit answers `400` as an unreadable body, in a form as a binding error of its
 field. A number within the limit reaches the ordinary validation (REQ-API-003), so a field keeps its
 own bounds.
 
-A number read from text by hand is outside this limit and needs its own bound. So is a body read as
-a JSON tree, whose decimals are doubles.
+A number the code reads from text itself goes through `DecimalLimits.parse` or has its own bound.
 
 **Acceptance**
 
@@ -1938,12 +1946,17 @@ a JSON tree, whose decimals are doubles.
   (`JacksonConfigTest`).
 - [x] A bank deposit with an amount beyond the limit answers `400` as an unreadable body
   (`BankControllerSecurityTest`).
-- [x] A form decimal within the limit binds unchanged and an empty one as `null`; one beyond the
-  limit, or longer than 1 000 characters, is a binding error (`GlobalBindingAdviceTest`).
+- [x] A bound decimal within the limit keeps its value and an empty one is `null`; one beyond the
+  limit, or longer than 1 000 characters, is a binding error (`GlobalBindingAdviceTest` of both
+  applications).
+- [x] A price of an outside service within the limit keeps its value; one beyond it fails the read
+  (`RestClientConfigTest`, `ScWikiClientTest`).
 
 **Enforced by:** `JacksonConfigTest`, `BankControllerSecurityTest`, `GlobalBindingAdviceTest`,
-`DecimalLimitsTest` · **Code:** `DecimalLimits`, `LimitedBigDecimalDeserializer`, `JacksonConfig`,
-`LimitedBigDecimalEditor`, `GlobalBindingAdvice` · **Related:** REQ-API-003, REQ-API-024
+`RestClientConfigTest`, `ScWikiClientTest`, `DecimalLimitsTest`, `LimitedBigDecimalEditorTest` ·
+**Code:** `DecimalLimits`, `LimitedBigDecimalEditor`, `DecimalLimitModule`, `JacksonConfig`,
+`RestClientConfig`, `ScWikiClient`, `GlobalBindingAdvice` · **Related:** REQ-API-003, REQ-API-024,
+REQ-BANK-033
 
 ---
 

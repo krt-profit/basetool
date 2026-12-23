@@ -43,7 +43,10 @@ uses the class ships both, and the library's own runtime dependency stays Microm
 
 ## Amendment 2 — the limit on inbound decimal numbers (2026-12-23)
 
-The backend's JSON mapper and the frontend's form binding refuse a decimal number whose scale is
-beyond the range of a double (REQ-API-030). Both must apply the same limit, so its rule,
-`DecimalLimits`, lives in this library beside the inbound-string normalization. It uses the JDK
-only. The deserializer and the property editor stay in their applications, as the string ones do.
+The backend's JSON mappers and the form and parameter binding of both applications refuse a
+decimal number whose scale is beyond the range of a double (REQ-API-030). All of them must apply the
+same limit, so its rule, `DecimalLimits`, lives in this library beside the inbound-string
+normalization. So does `LimitedBigDecimalEditor`: the applications bind it identically, unlike the
+string editors, whose caps differ. Spring Beans is `compileOnly`, since each application that binds
+ships it. The Jackson module stays in the backend, its only user, and each application registers the
+editor itself.

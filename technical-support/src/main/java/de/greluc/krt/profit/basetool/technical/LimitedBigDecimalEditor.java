@@ -17,16 +17,16 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.frontend.kernel.web;
+package de.greluc.krt.profit.basetool.technical;
 
-import de.greluc.krt.profit.basetool.technical.DecimalLimits;
 import java.math.BigDecimal;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.propertyeditors.CustomNumberEditor;
+import org.springframework.util.StringUtils;
 
 /**
- * Property editor that binds a {@link BigDecimal} form value, a blank one as {@code null}, and
- * refuses a text or a scale beyond {@link DecimalLimits} as a binding error (REQ-API-030).
+ * Property editor that binds a {@link BigDecimal} value, a blank one as {@code null}, and refuses a
+ * text or a scale beyond {@link DecimalLimits} as a binding error (REQ-API-030).
  */
 public class LimitedBigDecimalEditor extends CustomNumberEditor {
 
@@ -37,14 +37,9 @@ public class LimitedBigDecimalEditor extends CustomNumberEditor {
 
   @Override
   public void setAsText(@Nullable String text) throws IllegalArgumentException {
-    if (text != null && text.length() > DecimalLimits.MAX_TEXT_LENGTH) {
-      throw new IllegalArgumentException(
-          "Number exceeds the maximum length of " + DecimalLimits.MAX_TEXT_LENGTH);
-    }
-    super.setAsText(text);
-    if (getValue() instanceof BigDecimal value && !DecimalLimits.isWithinScale(value)) {
-      throw new IllegalArgumentException(
-          "Number exceeds the maximum scale of " + DecimalLimits.MAX_SCALE_MAGNITUDE);
-    }
+    setValue(
+        StringUtils.hasText(text)
+            ? DecimalLimits.parse(StringUtils.trimAllWhitespace(text))
+            : null);
   }
 }

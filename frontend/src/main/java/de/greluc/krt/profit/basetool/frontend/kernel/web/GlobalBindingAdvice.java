@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.kernel.web;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
+import de.greluc.krt.profit.basetool.technical.LimitedBigDecimalEditor;
 import jakarta.validation.constraints.Size;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;

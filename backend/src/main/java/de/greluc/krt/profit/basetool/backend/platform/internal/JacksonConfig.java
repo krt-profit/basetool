@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.platform.internal;
 
-import java.math.BigDecimal;
+import de.greluc.krt.profit.basetool.backend.platform.api.DecimalLimitModule;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
@@ -31,16 +31,16 @@ import tools.jackson.databind.module.SimpleModule;
  * Customizes Spring Boot's primary Jackson 3 {@code JsonMapper} for the REST layer.
  *
  * <p>Registers {@link NormalizedStringDeserializer}, so JSON strings are normalized like form posts
- * in {@link GlobalBindingAdvice}, registers {@link LimitedBigDecimalDeserializer}, so a decimal
- * number has a bounded scale, and sets {@code FAIL_ON_NULL_FOR_PRIMITIVES = false}, so an absent
- * primitive in a request body takes its type default instead of failing with 400.
+ * in {@link GlobalBindingAdvice}, registers {@link DecimalLimitModule}, so a decimal number has a
+ * bounded scale, and sets {@code FAIL_ON_NULL_FOR_PRIMITIVES = false}, so an absent primitive in a
+ * request body takes its type default instead of failing with 400.
  */
 @Configuration
 public class JacksonConfig {
 
   /**
-   * Registers the inbound-value module and disables {@code FAIL_ON_NULL_FOR_PRIMITIVES} on the
-   * builder of the primary {@code JsonMapper}.
+   * Registers the normalized-string and the decimal-limit module and disables {@code
+   * FAIL_ON_NULL_FOR_PRIMITIVES} on the builder of the primary {@code JsonMapper}.
    *
    * @return the customizer applied to the primary mapper's builder
    */
@@ -48,21 +48,21 @@ public class JacksonConfig {
   public JsonMapperBuilderCustomizer appJsonMapperBuilderCustomizer() {
     return builder ->
         builder
-            .addModule(inboundValueModule())
+            .addModule(normalizedStringModule())
+            .addModule(new DecimalLimitModule())
             .configure(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES, false);
   }
 
   /**
    * Builds the Jackson 3 module that installs {@link NormalizedStringDeserializer} for every JSON
-   * {@code String} and {@link LimitedBigDecimalDeserializer} for every {@link BigDecimal}.
+   * {@code String} field.
    *
-   * @return the module wiring both deserializers
+   * @return a module wiring {@link NormalizedStringDeserializer} as the {@code String} deserializer
    */
   @NotNull
-  private static SimpleModule inboundValueModule() {
+  private static SimpleModule normalizedStringModule() {
     SimpleModule module = new SimpleModule();
     module.addDeserializer(String.class, new NormalizedStringDeserializer());
-    module.addDeserializer(BigDecimal.class, new LimitedBigDecimalDeserializer());
     return module;
   }
 }

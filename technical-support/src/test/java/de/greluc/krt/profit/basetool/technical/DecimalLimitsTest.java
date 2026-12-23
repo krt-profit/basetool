@@ -20,9 +20,11 @@
 package de.greluc.krt.profit.basetool.technical;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /** Verifies the scale limit of an inbound decimal number (REQ-API-030). */
@@ -50,6 +52,17 @@ class DecimalLimitsTest {
   void theExtremeScalesOfTheTypeAreBeyondTheLimit() {
     assertThat(withScale(Integer.MAX_VALUE)).isFalse();
     assertThat(withScale(Integer.MIN_VALUE)).isFalse();
+  }
+
+  @Test
+  void aTextIsReadWithinBothLimitsOnly() {
+    assertThat(DecimalLimits.parse("0.0050")).isEqualTo(new BigDecimal("0.0050"));
+    assertThat(DecimalLimits.parse("1".repeat(DecimalLimits.MAX_TEXT_LENGTH))).isPositive();
+    for (String refused :
+        List.of("1E+326", "1E-326", "abc", "", "1".repeat(DecimalLimits.MAX_TEXT_LENGTH + 1))) {
+      assertThatExceptionOfType(NumberFormatException.class)
+          .isThrownBy(() -> DecimalLimits.parse(refused));
+    }
   }
 
   private static boolean withScale(int scale) {

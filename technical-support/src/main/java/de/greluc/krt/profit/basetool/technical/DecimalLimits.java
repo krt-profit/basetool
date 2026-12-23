@@ -24,8 +24,8 @@ import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * The limits of an inbound decimal number, applied by both the JSON and the form-binding path
- * before anything computes with it (REQ-API-030).
+ * The limits of an inbound decimal number, applied to JSON, bound form values and numbers read from
+ * text before anything computes with them (REQ-API-030).
  */
 public final class DecimalLimits {
 
@@ -51,5 +51,24 @@ public final class DecimalLimits {
   @Contract(pure = true)
   public static boolean isWithinScale(@NotNull BigDecimal value) {
     return value.scale() >= -MAX_SCALE_MAGNITUDE && value.scale() <= MAX_SCALE_MAGNITUDE;
+  }
+
+  /**
+   * Reads a number from text within both limits.
+   *
+   * @param text the number without surrounding blanks
+   * @return the number with the scale it was written in
+   * @throws NumberFormatException when the text is no number, is longer than {@value
+   *     #MAX_TEXT_LENGTH} characters or has a scale beyond the limit
+   */
+  public static @NotNull BigDecimal parse(@NotNull String text) {
+    if (text.length() > MAX_TEXT_LENGTH) {
+      throw new NumberFormatException("Number exceeds the maximum length of " + MAX_TEXT_LENGTH);
+    }
+    BigDecimal value = new BigDecimal(text);
+    if (!isWithinScale(value)) {
+      throw new NumberFormatException("Number exceeds the maximum scale of " + MAX_SCALE_MAGNITUDE);
+    }
+    return value;
   }
 }
