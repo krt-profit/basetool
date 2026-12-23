@@ -1921,14 +1921,17 @@ never on its exponent. The limit is `DecimalLimits` in `technical-support`. It c
 - **Answers of UEX and the SC Wiki:** `DecimalLimitModule` on the JSON converter of the external
   `RestClient` builder and on the mapper of `ScWikiClient`. A number beyond the limit fails that
   read like any other undecodable answer.
-- **The transfer-fee rate of the settings store,** read from text (`DecimalLimits.parse`,
-  REQ-BANK-033).
+- **Numbers the code reads from text itself** (`DecimalLimits.parse`): the transfer-fee rate in the
+  settings store and on the settings page, form and JSON body alike (REQ-BANK-033), the rate of an
+  order's money movement and the prices of an uploaded hangar CSV, where a price beyond the limits
+  counts as unreadable.
 
 It does not cover:
 
 - **The ingest gateway:** it reads every body as a JSON tree, whose decimals are doubles, and relays
   that tree.
-- **JSON bodies of the frontend:** it relays their decimals unchanged, and the backend refuses them.
+- **Decimal fields in JSON bodies of the frontend:** it relays them unchanged, and the backend
+  refuses them.
 - **JSON columns** (`JsonColumnFormatConfig`): they hold what the application wrote from values that
   were already limited, and a limit on reading could make a stored row unreadable.
 
@@ -1951,9 +1954,13 @@ A number the code reads from text itself goes through `DecimalLimits.parse` or h
   applications).
 - [x] A price of an outside service within the limit keeps its value; one beyond it fails the read
   (`RestClientConfigTest`, `ScWikiClientTest`).
+- [x] A transfer fee on the settings page and a price in a hangar CSV beyond the limits are refused
+  before anything computes with them (`AdminSettingsPageControllerTest`,
+  `HangarExtensionCsvParserTest`).
 
 **Enforced by:** `JacksonConfigTest`, `BankControllerSecurityTest`, `GlobalBindingAdviceTest`,
-`RestClientConfigTest`, `ScWikiClientTest`, `DecimalLimitsTest`, `LimitedBigDecimalEditorTest` ·
+`RestClientConfigTest`, `ScWikiClientTest`, `DecimalLimitsTest`, `LimitedBigDecimalEditorTest`,
+`AdminSettingsPageControllerTest`, `HangarExtensionCsvParserTest` ·
 **Code:** `DecimalLimits`, `LimitedBigDecimalEditor`, `DecimalLimitModule`, `JacksonConfig`,
 `RestClientConfig`, `ScWikiClient`, `GlobalBindingAdvice` · **Related:** REQ-API-003, REQ-API-024,
 REQ-BANK-033
