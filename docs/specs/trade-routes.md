@@ -3065,6 +3065,9 @@ Each is a documented exception of REQ-AUDIT-001:
 - The notice names the mission and the route's position in its order, never the route's name, and
   opens `/missions/{id}?tab=routes`. Its subject is the mission route, so that only a notice of the
   same route is replaced; the mission's id travels in the stored parameters.
+- A plan notice goes stale with its route: cancelling or deleting the mission clears the open plan
+  notices of every route of the mission (REQ-MISSION-021), removing a route those of that route. They
+  are stored under the route, so the routes' ids are read before the rows go.
 - **State:** the type, its rule, its texts and its link exist; nothing raises the event yet, and the
   profile's notification card does not offer the type until something does.
 
@@ -3073,6 +3076,9 @@ Each is a documented exception of REQ-AUDIT-001:
 - [ ] Adopting a recomputation notifies each registered participant of the fleet's units once; a
   guest without an account gets nothing.
 - [ ] A second plan change replaces the unread first notice.
+- [ ] Cancelling a mission clears the open plan notices of all its routes (REQ-MISSION-021).
+- [ ] Deleting a mission clears them too, although its routes are gone when the notice is raised.
+- [ ] Removing a route from a mission clears that route's open plan notices and no other route's.
 
 ### Monitoring
 
