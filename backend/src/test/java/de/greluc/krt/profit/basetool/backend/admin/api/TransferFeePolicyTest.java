@@ -75,7 +75,7 @@ class TransferFeePolicyTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"", "   ", "invalid", "-0.01", "1", "1.5"})
+  @ValueSource(strings = {"", "   ", "invalid", "-0.01", "1", "1.5", "1E-326"})
   void invalidConfiguredRatesUseTheExistingHalfPercentDefault(String configuredRate) {
     setRate(configuredRate);
 
@@ -110,10 +110,18 @@ class TransferFeePolicyTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"-0.01", "1", "1.5"})
+  @ValueSource(strings = {"-0.01", "1", "1.5", "1E-326", "0E-326"})
   void restoredSnapshotsRejectInvalidRates(String storedRate) {
     assertThatIllegalArgumentException()
         .isThrownBy(() -> new TransferFeePolicy.RateSnapshot(new BigDecimal(storedRate)));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"0.0000001", "0.123456789012"})
+  void aStoredRateWithMoreDecimalsThanTheFormAllowsKeepsItsValue(String storedRate) {
+    setRate(storedRate);
+
+    assertThat(transferFeePolicy.snapshot().rate()).isEqualByComparingTo(storedRate);
   }
 
   private void setRate(String value) {

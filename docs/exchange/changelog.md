@@ -3,6 +3,13 @@
 Changes to the Exchange API contract, newest first. Every change within `v1` is additive, except
 the one narrowing on a transition named in [versioning](versioning.md).
 
+## 2026-12-23
+
+- **Fixed: the standings of a scope in `factions` come lowest first.** The schema
+  `catalog-factions` promises that order, but a ladder the game files list highest first, such as
+  Wikelo Emporium's, was delivered in that order. No schema changes
+  ([catalogue domains](resources/catalog-domains.md)).
+
 ## 2026-12-22
 
 - **Clarified: a starmap object is identified by its `guid`.** In the catalogue domain `starmap`

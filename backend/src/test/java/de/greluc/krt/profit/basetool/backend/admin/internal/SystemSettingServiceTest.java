@@ -23,11 +23,14 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -35,6 +38,8 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 @ExtendWith(MockitoExtension.class)
 class SystemSettingServiceTest {
+
+  private static final String FEE_RATE = "operation.transfer_fee_rate";
 
   @Mock private SystemSettingRepository systemSettingRepository;
 
@@ -116,6 +121,33 @@ class SystemSettingServiceTest {
         ObjectOptimisticLockingFailureException.class,
         () -> systemSettingService.updateSetting("test_key", updateDto));
     verify(systemSettingRepository, never()).save(any());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"0", "0.005", "0.000001", "0.999999", " 0.00500000 "})
+  void updateSetting_storesATransferFeeRateTheFormCanProduce(String rate) {
+    setting.setId(FEE_RATE);
+    when(systemSettingRepository.findById(FEE_RATE)).thenReturn(Optional.of(setting));
+    when(systemSettingRepository.saveAndFlush(setting)).thenReturn(setting);
+
+    systemSettingService.updateSetting(FEE_RATE, new SystemSettingUpdateDto(rate, 1L));
+
+    assertEquals(rate, setting.getValue());
+    verify(systemSettingRepository).saveAndFlush(setting);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"-0.01", "1", "0.0000001", "1E-326", "0E-326", "half"})
+  void updateSetting_refusesAnyOtherTransferFeeRate(String rate) {
+    setting.setId(FEE_RATE);
+    lenient().when(systemSettingRepository.findById(FEE_RATE)).thenReturn(Optional.of(setting));
+
+    assertThrows(
+        BadRequestException.class,
+        () -> systemSettingService.updateSetting(FEE_RATE, new SystemSettingUpdateDto(rate, 1L)));
+
+    assertEquals("test_value", setting.getValue());
+    verify(systemSettingRepository, never()).saveAndFlush(any());
   }
 
   @Test

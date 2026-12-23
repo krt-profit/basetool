@@ -21,11 +21,14 @@ package de.greluc.krt.profit.basetool.backend.platform.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.observation.DefaultMeterObservationHandler;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -36,8 +39,11 @@ import okhttp3.mockwebserver.RecordedRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.http.client.FilteredHostException;
 import org.springframework.boot.http.client.InetAddressFilter;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 /**
  * Pins the wire behaviour of the backend's {@code RestClient} on the JDK client (ADR-0204): the
@@ -146,6 +152,38 @@ class RestClientConfigTest {
       assertThat(internal.get().uri("/ping").retrieve().body(String.class)).isEqualTo("ok");
     }
   }
+
+  /**
+   * An external service's decimal keeps its value and scale up to the limit; a number beyond it
+   * fails the read, and the other default converters stay registered.
+   */
+  @Test
+  void theExternalBuilderLimitsTheDecimalsOfAnAnswer() {
+    RestClient.Builder builder =
+        new RestClientConfig().externalRestClientBuilder(ObservationRegistry.NOOP);
+    MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+    server
+        .expect(requestTo("/within"))
+        .andRespond(withSuccess("{\"price\":999999999999999.9999}", MediaType.APPLICATION_JSON));
+    server
+        .expect(requestTo("/beyond"))
+        .andRespond(withSuccess("{\"price\":1E+326}", MediaType.APPLICATION_JSON));
+    server.expect(requestTo("/text")).andRespond(withSuccess("ok", MediaType.TEXT_PLAIN));
+    RestClient client = builder.build();
+
+    assertThat(client.get().uri("/within").retrieve().body(Price.class))
+        .isEqualTo(new Price(new BigDecimal("999999999999999.9999")));
+    assertThatThrownBy(() -> client.get().uri("/beyond").retrieve().body(Price.class))
+        .isInstanceOf(RestClientException.class);
+    assertThat(client.get().uri("/text").retrieve().body(String.class)).isEqualTo("ok");
+  }
+
+  /**
+   * An answer with one decimal.
+   *
+   * @param price the decimal
+   */
+  record Price(BigDecimal price) {}
 
   /**
    * Two pages of the same endpoint share one {@code uri} tag on the timer and on the {@code
