@@ -176,14 +176,19 @@ final class LegEnds {
     return jumpPoint == null ? null : jumpPoint.largestShipSize();
   }
 
+  /** Names the object itself while the place that gives its position is hidden. */
   @NotNull
   private LegEnd ofObject(@NotNull UUID objectId) {
-    PathPoint point = new PathPoint.MapObject(objectId);
+    PathPoint own = new PathPoint.MapObject(objectId);
     TravelObjectFacts object = objects.get(objectId);
     return object == null
-        ? new LegEnd(point, null, null, null, null, null, null)
+        ? new LegEnd(own, null, null, null, null, null, null)
         : located(
-            point, object, object.surroundingObjectIds(), object.starSystemId(), object.orbitId());
+            own,
+            Stream.concat(Stream.of(objectId), object.enclosingObjectIds().stream()).toList(),
+            object.surroundingObjectIds(),
+            object.starSystemId(),
+            object.orbitId());
   }
 
   /** Never names an object players do not see, but keeps its position. */
@@ -191,26 +196,21 @@ final class LegEnds {
   private LegEnd ofTerminal(@NotNull UUID terminalId) {
     PathPoint unlinked = new PathPoint.UnlinkedTerminal(terminalId);
     TravelTerminalFacts terminal = terminals.get(terminalId);
-    if (terminal == null) {
-      return new LegEnd(unlinked, null, null, null, null, null, null);
-    }
-    TravelObjectFacts place =
-        firstPlaced(terminal.placeObjectIds())
-            .or(() -> known(terminal.placeObjectIds()).findFirst())
-            .orElse(null);
-    return located(
-        place == null || !place.visible() ? unlinked : new PathPoint.MapObject(place.id()),
-        place,
-        terminal.surroundingObjectIds(),
-        terminal.starSystemId(),
-        terminal.orbitId());
+    return terminal == null
+        ? new LegEnd(unlinked, null, null, null, null, null, null)
+        : located(
+            unlinked,
+            terminal.placeObjectIds(),
+            terminal.surroundingObjectIds(),
+            terminal.starSystemId(),
+            terminal.orbitId());
   }
 
   /**
    * Gives an end its position (REQ-TRADE-010): that of its place, else of what surrounds it.
    *
-   * @param point what stands for the end in the leg's path
-   * @param place the object that is its place, or {@code null} without one
+   * @param unnamed what stands for the end in the leg's path when players do not see its place
+   * @param placeIds the objects that are its place, the nearest first
    * @param surroundingIds the objects its place lies at, the nearest first
    * @param starSystemId the star system UEX names, or {@code null}
    * @param orbitId the orbit UEX names, or {@code null}
@@ -218,11 +218,15 @@ final class LegEnds {
    */
   @NotNull
   private LegEnd located(
-      @NotNull PathPoint point,
-      @Nullable TravelObjectFacts place,
+      @NotNull PathPoint unnamed,
+      @NotNull List<UUID> placeIds,
       @NotNull List<UUID> surroundingIds,
       @Nullable UUID starSystemId,
       @Nullable UUID orbitId) {
+    TravelObjectFacts place =
+        firstPlaced(placeIds).or(() -> known(placeIds).findFirst()).orElse(null);
+    PathPoint point =
+        place == null || !place.visible() ? unnamed : new PathPoint.MapObject(place.id());
     UUID placeId = place == null ? null : place.id();
     if (place != null && isPlaced(place)) {
       return new LegEnd(

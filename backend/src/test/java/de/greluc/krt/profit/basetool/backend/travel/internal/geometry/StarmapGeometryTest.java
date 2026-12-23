@@ -107,6 +107,7 @@ class StarmapGeometryTest {
         system,
         null,
         List.of(),
+        List.of(),
         position,
         5.0,
         6.0,

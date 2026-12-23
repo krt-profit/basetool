@@ -175,6 +175,7 @@ public final class TravelFactsBuilder {
             system,
             null,
             List.of(),
+            List.of(),
             new StarmapPosition(x, 0, 0),
             null,
             null,
@@ -282,6 +283,20 @@ public final class TravelFactsBuilder {
    * @return this builder
    */
   public TravelFactsBuilder unplaced(String name, @Nullable String orbit, String... surroundings) {
+    return unplacedIn(name, orbit, List.of(), List.of(surroundings));
+  }
+
+  /**
+   * Adds an object the game data places nowhere inside other places.
+   *
+   * @param name the object's name
+   * @param orbit the name of its orbit, or {@code null}
+   * @param enclosing the names of the places it lies in, the nearest first
+   * @param surroundings the names of the objects it lies at, the nearest first
+   * @return this builder
+   */
+  public TravelFactsBuilder unplacedIn(
+      String name, @Nullable String orbit, List<String> enclosing, List<String> surroundings) {
     return object(
         new TravelObjectFacts(
             id(name),
@@ -289,7 +304,8 @@ public final class TravelFactsBuilder {
             TravelObjectKind.OTHER,
             system,
             orbit == null ? null : id(orbit),
-            Arrays.stream(surroundings).map(TravelFactsBuilder::id).toList(),
+            enclosing.stream().map(TravelFactsBuilder::id).toList(),
+            surroundings.stream().map(TravelFactsBuilder::id).toList(),
             null,
             null,
             null,
@@ -313,6 +329,7 @@ public final class TravelFactsBuilder {
                 object.kind(),
                 object.starSystemId(),
                 object.orbitId(),
+                object.enclosingObjectIds(),
                 object.surroundingObjectIds(),
                 object.position(),
                 object.obstructionRadius(),
@@ -395,6 +412,7 @@ public final class TravelFactsBuilder {
             kind,
             system,
             null,
+            List.of(),
             List.of(),
             position,
             obstructionRadius,

@@ -95,6 +95,8 @@ class MeasurementServiceTest {
               .unplaced("orbiting", "far orbit")
               .unplaced("circling", "near orbit")
               .unplaced("outpost", null, "moon")
+              .unplacedIn("shop", null, List.of("east"), List.of("moon"))
+              .terminal("shop desk", null, List.of("shop", "east"), List.of("moon"))
               .terminal("west desk", null, "west")
               .terminal("outpost desk", null, List.of("outpost"), List.of("moon"))
               .orbitDistance("near orbit", "far orbit", 3)
@@ -247,7 +249,7 @@ class MeasurementServiceTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"west, ruin", "outpost, ruin", "outpost, west"})
+  @CsvSource({"west, ruin", "outpost, ruin", "outpost, west", "shop, west"})
   @DisplayName("a section equals the trade-route leg between terminals at the same places")
   void aSectionIsTheTradeRouteLegOfItsPlaces(String from, String to) {
     fliesWith(known(Set.of()), LandingPadSize.S);
@@ -458,6 +460,7 @@ class MeasurementServiceTest {
         kind,
         TravelFactsBuilder.STANTON,
         null,
+        List.of(),
         List.of(),
         new StarmapPosition(0, 0, 900 * MM),
         null,

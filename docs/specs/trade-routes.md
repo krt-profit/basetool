@@ -161,8 +161,9 @@ shown as an estimate ("≈") with its breakdown.
 - **A position taken from the moon, planet or orbit around a place** is not the place's own: the leg
   is marked estimated with a reason of its own. Two ends are the same place only when they share
   the same real place; two places known only by the same body take the fallback below.
-- **A terminal and a starmap object of the same place have one position.** For an object the moon,
-  planet and orbit are those UEX names for the places linked to it, as far as they agree; the terminals
+- **A terminal and a starmap object of the same place have one position.** An object
+  without a position takes that of the placed station, city or outpost around it, then that of the moon,
+  planet or orbit: those UEX names for the places linked to it, as far as they agree. The terminals
   linked to it count only where no place says anything. Its orbit is found the same way.
 - **Two places on the surface of the same body** are joined by the **arc over its surface**; that arc
   is the leg's distance, for its length and its time. The time is marked estimated, since jumps

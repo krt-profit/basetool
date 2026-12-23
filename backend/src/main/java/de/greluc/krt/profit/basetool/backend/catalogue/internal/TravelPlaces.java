@@ -101,23 +101,39 @@ final class TravelPlaces {
   }
 
   /**
+   * Finds the places every starmap object a row links to lies in.
+   *
+   * @return the objects of the city, space station and outpost all its rows agree on, nearest first
+   */
+  @NotNull
+  Map<UUID, List<UUID>> enclosingByObject() {
+    return parentsByObject(PLACES);
+  }
+
+  /**
    * Finds what UEX names around every starmap object a row links to.
    *
    * @return the objects of the moon, planet and orbit all its rows agree on, nearest first
    */
   @NotNull
   Map<UUID, List<UUID>> surroundingsByObject() {
-    Map<StarmapPlaceKind, Map<String, UUID>> links = linksOf(SURROUNDINGS);
-    Map<UUID, List<UUID>> surroundings = new HashMap<>();
+    return parentsByObject(SURROUNDINGS);
+  }
+
+  @NotNull
+  private Map<UUID, List<UUID>> parentsByObject(@NotNull Set<StarmapPlaceKind> kinds) {
+    Map<StarmapPlaceKind, Map<String, UUID>> links = linksOf(kinds);
+    Map<UUID, List<UUID>> parents = new HashMap<>();
     statementsByObject(
-            row -> Optional.of(row.linkedParents(links)).filter(around -> !around.isEmpty()))
+            row -> Optional.of(row.linkedParents(links)).filter(named -> !named.isEmpty()))
         .forEach((object, named) ->
-            surroundings.put(
+            parents.put(
                 object,
                 named.getFirst().stream()
-                    .filter(around -> named.stream().allMatch(one -> one.contains(around)))
+                    .filter(parent -> !parent.equals(object))
+                    .filter(parent -> named.stream().allMatch(one -> one.contains(parent)))
                     .toList()));
-    return surroundings;
+    return parents;
   }
 
   /**

@@ -130,6 +130,7 @@ class StoredTravelCatalogueIntegrationTest {
                 system.getId(),
                 null,
                 List.of(),
+                List.of(),
                 new StarmapPosition(1, 2, 3),
                 275_000.0,
                 330_000.0,
@@ -375,6 +376,8 @@ class StoredTravelCatalogueIntegrationTest {
                 orbit.getId()));
     assertThat(read(station).surroundingObjectIds()).containsExactly(planet.getId());
     assertThat(read(desk).surroundingObjectIds()).containsExactly(planet.getId());
+    assertThat(read(desk).enclosingObjectIds()).containsExactly(station.getId());
+    assertThat(read(station).enclosingObjectIds()).isEmpty();
     assertThat(read(desk).orbitId()).isEqualTo(orbit.getId());
     assertThat(read(station).orbitId()).isEqualTo(orbit.getId());
     assertThat(read(planet).orbitId()).isEqualTo(orbit.getId());

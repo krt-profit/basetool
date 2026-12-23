@@ -144,14 +144,22 @@ class LegWithinSystemTest {
             .moon("moon", MOON, null, null)
             .unplaced("c", "oc", "moon")
             .unplaced("d", "od", "moon")
+            .unplacedIn("e", "oe", List.of("b"), List.of("moon"))
             .terminal("ta", "oa", "a")
             .terminal("tb", "ob", "b")
             .terminal("tc", "oc", List.of("c"), List.of("moon"))
             .terminal("td", "od", List.of("d"), List.of("moon"))
+            .terminal("te", "oe", List.of("e", "b"), List.of("moon"))
             .orbitDistance("oa", "ob", 99)
             .orbitDistance("oc", "od", 2);
 
-    for (List<String> ends : List.of(List.of("a", "b"), List.of("a", "c"), List.of("c", "d"))) {
+    for (List<String> ends :
+        List.of(
+            List.of("a", "b"),
+            List.of("a", "c"),
+            List.of("c", "d"),
+            List.of("a", "e"),
+            List.of("e", "b"))) {
       TravelPlace from = object(ends.getFirst());
       TravelPlace to = object(ends.getLast());
       assertThat(
@@ -159,6 +167,26 @@ class LegWithinSystemTest {
           .isInstanceOf(TravelLeg.Known.class)
           .isEqualTo(leg(map, from, to, WITH_TS_2));
     }
+  }
+
+  @Test
+  @DisplayName("the placed station around an unplaced object is its place before the planet")
+  void anUnplacedObjectLiesInItsStation() {
+    TravelFactsBuilder map =
+        new TravelFactsBuilder()
+            .station("station", 10, 0)
+            .station("b", 0, 0)
+            .planet("planet", 99, null)
+            .unplacedIn("shop", null, List.of("station"), List.of("planet"));
+
+    TravelLeg.Known leg = known(map, object("shop"), object("b"));
+
+    assertThat(leg.path()).containsExactly(point("station"), point("b"));
+    assertThat(leg.metres()).isEqualTo(10);
+    assertThat(leg.estimates()).isEmpty();
+    TravelLeg.Known hidden = known(map.hide("station"), object("shop"), object("b"));
+    assertThat(hidden.path()).containsExactly(point("shop"), point("b"));
+    assertThat(hidden.metres()).isEqualTo(10);
   }
 
   @Test
