@@ -3616,8 +3616,11 @@ id lets one object carry at most one place. A place's name is unique, ignoring c
 the only `409` with the code `DUPLICATE_ENTITY`, for a new place and for a renamed one.
 
 Many objects share a name, so the dialog that creates a place shows the object's class name and star
-system beside its name. A taken name is told at the name field, and the dialog keeps the input. A fresh installation has no storage places before its
-first P4K import; demo and E2E data create their own starmap objects.
+system beside its name. A taken name is told at the name field, where a screen reader announces it, and the
+dialog keeps the input; when the dialog was closed meanwhile, a toast tells it. Two admins who save one
+name at the same moment get the same answer, because the unique constraint on the name is mapped to
+that code. A fresh installation has no storage places before its first P4K import; demo and E2E data
+create their own starmap objects.
 
 **Enforced by:** `LocationStarmapNodeTest`, `LocationServiceTest`, `P4kStarmapImportTest`,
 `UexSyncStoragePlacesTest`, `StoragePlaceRelinkTest`, `P4kStoragePlaceFollowTest`,

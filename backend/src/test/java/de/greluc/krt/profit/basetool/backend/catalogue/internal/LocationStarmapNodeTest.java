@@ -36,13 +36,17 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepositor
 import de.greluc.krt.profit.basetool.backend.catalogue.api.StoragePlaceCreateRequest;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
+import de.greluc.krt.profit.basetool.backend.kernel.ConstraintViolations;
 import de.greluc.krt.profit.basetool.backend.kernel.DuplicateEntityException;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.MessageSource;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.node.ObjectNode;
@@ -73,6 +77,7 @@ class LocationStarmapNodeTest {
   @Autowired private LocationService locationService;
   @Autowired private LocationRepository locationRepository;
   @Autowired private AuditService auditService;
+  @Autowired private MessageSource messageSource;
 
   private P4kStarmapFixtures fixtures;
 
@@ -190,6 +195,25 @@ class LocationStarmapNodeTest {
     assertThatThrownBy(() -> locationService.updateLocation(other.getId(), renamed))
         .isInstanceOf(DuplicateEntityException.class)
         .hasMessage("error.location.name.duplicate");
+    assertThat(messageSource.getMessage("error.location.name.duplicate", null, Locale.GERMAN))
+        .isEqualTo("Ein Lagerort mit diesem Namen existiert bereits.");
+    assertThat(messageSource.getMessage("error.location.name.duplicate", null, Locale.ENGLISH))
+        .isEqualTo("A storage place with this name already exists.");
+  }
+
+  @Test
+  void aNameTakenPastTheCheck_isRefusedByTheConstraintTheServiceKnows() {
+    locationService.createLocation(onNode(OUTPOST, "Krt Mine Depot"));
+    Location racing = new Location();
+    racing.setId(objectRepository.findByP4kUuid(CITY).orElseThrow().getId());
+    racing.setName("Krt Mine Depot");
+
+    assertThatThrownBy(() -> locationRepository.saveAndFlush(racing))
+        .isInstanceOfSatisfying(
+            DataIntegrityViolationException.class,
+            failure ->
+                assertThat(ConstraintViolations.isOf(failure, LocationService.UNIQUE_NAME))
+                    .isTrue());
   }
 
   @Test
