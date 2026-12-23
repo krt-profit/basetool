@@ -210,12 +210,14 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
   abstract void counted(int ports);
 
   /**
-   * Builds and, on an APPLY, queues the tree of one loadout when it belongs to an owner the run
-   * knows; a repeated owner keeps its first tree.
+   * Counts the unknown flags and types of one loadout, whoever owns it, then builds and, on an
+   * APPLY, queues its tree when it belongs to an owner the run knows; a repeated owner keeps its
+   * first tree.
    *
    * @param loadout the loadout
    */
   final void accept(@NotNull P4kLoadoutDto loadout) {
+    countUnknown(listOf(loadout.ports()), loadout.entityGuid());
     UUID ownerId = owners.id(loadout.entityGuid());
     if (ownerId == null || !stored.add(ownerId)) {
       return;
@@ -241,6 +243,41 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
     writePending();
     report(P4kImportReport.PORT_FLAG_FIELD, unknownFlags);
     report(P4kImportReport.PORT_TYPE_FIELD, unknownTypes);
+  }
+
+  /**
+   * Counts the flags p4kx does not interpret and the types the loadouts neither offer nor leave
+   * out, nested ports included.
+   *
+   * @param ports the ports
+   * @param ownerGuid the GUID text of their owner
+   */
+  private void countUnknown(@NotNull List<P4kLoadoutPortDto> ports, @Nullable String ownerGuid) {
+    for (P4kLoadoutPortDto port : ports) {
+      P4kMountFlags flags = port.mountFlags();
+      if (flags != null) {
+        flags.unknownWords().forEach(word -> count(unknownFlags, word, ownerGuid));
+      }
+      listOf(port.types()).stream()
+          .map(P4kPortTypeDto::type)
+          .filter(StringUtils::hasText)
+          .filter(type -> !LoadoutPortTypes.isKnown(type))
+          .distinct()
+          .forEach(type -> count(unknownTypes, type, ownerGuid));
+      countUnknown(listOf(port.ports()), ownerGuid);
+    }
+  }
+
+  /**
+   * Counts one more port with a value.
+   *
+   * @param counts the counts by value
+   * @param value the value
+   * @param ownerGuid the GUID text of the port's owner
+   */
+  private void count(
+      @NotNull Map<String, PortCount> counts, @NotNull String value, @Nullable String ownerGuid) {
+    counts.computeIfAbsent(value, _ -> new PortCount(record(ownerGuid))).ports++;
   }
 
   /**
@@ -477,7 +514,6 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
       port.setMinSize(P4kFields.nonNegative(dto.minSize()));
       port.setMaxSize(P4kFields.nonNegative(dto.maxSize()));
       port.setTypes(types(listOf(dto.types())));
-      countUnknownTypes(listOf(dto.types()));
       port.setFlags(List.copyOf(listOf(dto.flags())));
       port.setVisibility(known(P4kPortVisibility.class, VISIBILITY, dto.visibility().value()));
       port.setVisibilityValueOrigin(
@@ -496,8 +532,7 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
     }
 
     /**
-     * Sets what a port's flags say about mounting an item and counts the flags p4kx does not
-     * interpret.
+     * Sets what a port's flags say about mounting an item.
      *
      * @param port the port
      * @param flags the mount flags, or {@code null} when the catalogue states none
@@ -508,31 +543,6 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
       }
       port.setMountEditability(known(P4kPortEditability.class, EDITABILITY, flags.editability()));
       port.setMountSwapOnly(flags.swapOnly());
-      flags.unknownWords().forEach(word -> count(unknownFlags, word));
-    }
-
-    /**
-     * Counts a port's types the loadouts neither offer nor leave out.
-     *
-     * @param types the port's types
-     */
-    private void countUnknownTypes(@NotNull List<P4kPortTypeDto> types) {
-      types.stream()
-          .map(P4kPortTypeDto::type)
-          .filter(StringUtils::hasText)
-          .filter(type -> !LoadoutPortTypes.isKnown(type))
-          .distinct()
-          .forEach(type -> count(unknownTypes, type));
-    }
-
-    /**
-     * Counts one more port with a value.
-     *
-     * @param counts the counts by value
-     * @param value the value
-     */
-    private void count(@NotNull Map<String, PortCount> counts, @NotNull String value) {
-      counts.computeIfAbsent(value, _ -> new PortCount(owner)).ports++;
     }
 
     /**

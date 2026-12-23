@@ -3694,7 +3694,7 @@ catalogue's GUID, kept for an entity without a row, a docked vehicle included), 
 are `null` when the export omits them, an item port's (REQ-P4K-101) the same. A word in
 `unknownWords` is never interpreted: each is one `UNKNOWN_VALUE` row per run and kind (field
 `mountFlags.unknownWords`, `new_value` the word, `old_value` the ports that carry it) on the first
-ship or item with such a port. An unknown `editability` or `visibility` reads as `null` and counts
+listed ship or item with such a port, whether the Basetool holds its row or not. An unknown `editability` or `visibility` reads as `null` and counts
 like an unknown `source`. An unknown `source` reads as `null` and counts as an `UNKNOWN_VALUE` (REQ-P4K-003); a negative
 `minSize` or `maxSize`, which the contract declares unsigned, is stored as `null`. A ship loadout
 with `issues` or unresolved ports is one `LOADOUT_ISSUES` report row (`old_value` the issue codes,

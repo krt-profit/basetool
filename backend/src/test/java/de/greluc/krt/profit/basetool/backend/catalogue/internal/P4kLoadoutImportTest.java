@@ -530,6 +530,17 @@ class P4kLoadoutImportTest {
   }
 
   @Test
+  void aPreviewReportsTheUnknownFlagsOfAShipTheApplyWouldCreate() {
+    List<P4kImportChange> changes =
+        runs.previewWithReport(P4kTestCatalogues.fixtureBytes()).changes();
+
+    assertThat(changes)
+        .filteredOn(c -> P4kImportReport.PORT_FLAG_FIELD.equals(c.getFieldName()))
+        .extracting(P4kImportChange::getGuid, P4kImportChange::getNewValue)
+        .containsExactly(tuple(P4kTestCatalogues.PLAYER_SHIP, "left"));
+  }
+
+  @Test
   void aPortTypeOnNeitherListIsReportedByNameAndCounted() {
     ship("Avenger Titan", "AEGS_Avenger_Titan");
     ObjectNode root = P4kTestCatalogues.tree();
