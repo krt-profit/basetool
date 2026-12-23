@@ -3,7 +3,7 @@ name: E2E
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened, labeled, ready_for_review]
   schedule:
     - cron: '37 2 * * *'
   workflow_dispatch:
@@ -12,9 +12,10 @@ concurrency:
   group: >-
     e2e-${{ github.workflow }}-${{ github.ref }}-${{
     (github.event_name != 'pull_request' ||
-    (github.event.action == 'labeled' && github.event.label.name == 'e2e') ||
+    (!github.event.pull_request.draft &&
+    ((github.event.action == 'labeled' && github.event.label.name == 'e2e') ||
     (github.event.action != 'labeled' &&
-    contains(github.event.pull_request.labels.*.name, 'e2e')))
+    contains(github.event.pull_request.labels.*.name, 'e2e')))))
     && 'suite' || format('noop-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -32,7 +33,7 @@ jobs:
   exchange-label:
     name: Exchange changes carry the e2e label
     if: >-
-      github.event_name == 'pull_request' &&
+      github.event_name == 'pull_request' && github.event.action != 'ready_for_review' &&
       (github.event.action != 'labeled' || github.event.label.name == 'e2e')
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -67,9 +68,10 @@ jobs:
     name: Build E2E images
     if: >-
       (github.event_name != 'pull_request' ||
-      (github.event.action == 'labeled' && github.event.label.name == 'e2e') ||
+      (!github.event.pull_request.draft &&
+      ((github.event.action == 'labeled' && github.event.label.name == 'e2e') ||
       (github.event.action != 'labeled' &&
-      contains(github.event.pull_request.labels.*.name, 'e2e'))) &&
+      contains(github.event.pull_request.labels.*.name, 'e2e'))))) &&
       !(github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -88,14 +90,16 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           cache-write: 'false'
+          aot-training: ${{ github.event_name != 'pull_request' }}
 
   build-stack-main:
     name: Build E2E images (cache writer)
     if: >-
       (github.event_name != 'pull_request' ||
-      (github.event.action == 'labeled' && github.event.label.name == 'e2e') ||
+      (!github.event.pull_request.draft &&
+      ((github.event.action == 'labeled' && github.event.label.name == 'e2e') ||
       (github.event.action != 'labeled' &&
-      contains(github.event.pull_request.labels.*.name, 'e2e'))) &&
+      contains(github.event.pull_request.labels.*.name, 'e2e'))))) &&
       (github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -114,28 +118,38 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           cache-write: 'true'
+          aot-training: 'true'
 
   e2e:
-    name: E2E flows (${{ matrix.browser }}, ${{ matrix.device }}, shard ${{ matrix.shard }})
+    name: E2E flows (${{ matrix.browser }}, shard ${{ matrix.shard }}/${{ matrix.shards }})
     needs: [build-stack, build-stack-main]
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' ||
-      (github.event.action == 'labeled' && github.event.label.name == 'e2e') ||
+      (!github.event.pull_request.draft &&
+      ((github.event.action == 'labeled' && github.event.label.name == 'e2e') ||
       (github.event.action != 'labeled' &&
-      contains(github.event.pull_request.labels.*.name, 'e2e'))) &&
+      contains(github.event.pull_request.labels.*.name, 'e2e'))))) &&
       (needs.build-stack.result == 'success' || needs.build-stack-main.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env:
-      E2E_SHARDS: 2
     strategy:
       fail-fast: false
-      max-parallel: 18
       matrix:
-        browser: [chromium, firefox, webkit]
-        device: ${{ fromJSON(github.event_name == 'pull_request' && '["375x812", "1600x900"]' || '["375x812", "810x1080", "1024x768", "1180x820", "1280x800", "1600x900"]') }}
-        shard: [1, 2]
+        include: >-
+          ${{ fromJSON(github.event_name == 'pull_request' && '[
+          {"browser": "chromium", "shard": 1, "shards": 2, "tag": "", "layout-devices": ""},
+          {"browser": "chromium", "shard": 2, "shards": 2, "tag": "", "layout-devices": ""},
+          {"browser": "firefox", "shard": 1, "shards": 1, "tag": "browser-sensitive", "layout-devices": "375x812,1600x900"},
+          {"browser": "webkit", "shard": 1, "shards": 1, "tag": "browser-sensitive", "layout-devices": "375x812,1600x900"}
+          ]' || '[
+          {"browser": "chromium", "shard": 1, "shards": 2, "tag": "", "layout-devices": ""},
+          {"browser": "chromium", "shard": 2, "shards": 2, "tag": "", "layout-devices": ""},
+          {"browser": "firefox", "shard": 1, "shards": 2, "tag": "", "layout-devices": ""},
+          {"browser": "firefox", "shard": 2, "shards": 2, "tag": "", "layout-devices": ""},
+          {"browser": "webkit", "shard": 1, "shards": 2, "tag": "", "layout-devices": ""},
+          {"browser": "webkit", "shard": 2, "shards": 2, "tag": "", "layout-devices": ""}
+          ]') }}
 
     steps:
       - name: Checkout
@@ -146,7 +160,7 @@ jobs:
       - name: Set up JDK 27 and Gradle
         uses: ./.github/actions/setup-jdk-gradle
         with:
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          cache-read-only: 'true'
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Cache Playwright browsers
@@ -174,15 +188,15 @@ jobs:
       - name: Run e2e flows
         env:
           BROWSER: ${{ matrix.browser }}
-          DEVICE: ${{ matrix.device }}
-          SHARD: ${{ matrix.shard }}
-          LAYOUT_ALL_DEVICES: ${{ matrix.browser == 'chromium' && matrix.device == '1600x900' }}
+          SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
+          TAG: ${{ matrix.tag }}
+          LAYOUT_DEVICES: ${{ matrix.layout-devices }}
         run: >-
           ./gradlew :frontend:e2eTest
           -Pe2e.browser="$BROWSER"
-          -Pe2e.device="$DEVICE"
-          -Pe2e.shard="$SHARD/$E2E_SHARDS"
-          -Pe2e.layoutAllDevices="$LAYOUT_ALL_DEVICES"
+          -Pe2e.shard="$SHARD"
+          -Pe2e.tag="$TAG"
+          -Pe2e.layoutDevices="$LAYOUT_DEVICES"
           -Pe2e.prebuilt=true
           --stacktrace
           --configuration-cache
@@ -191,7 +205,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: e2e-artifacts-${{ matrix.browser }}-${{ matrix.device }}-shard-${{ matrix.shard }}
+          name: e2e-artifacts-${{ matrix.browser }}-shard-${{ matrix.shard }}
           path: |
             frontend/build/e2e/**
             frontend/build/test-results/e2eTest/**

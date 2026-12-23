@@ -76,7 +76,14 @@ RUN set -eu; \
     ln -s "$1" /app/tls-support.jar
 
 ARG MODULE
+# "false" leaves the image without its AOT cache; only a pull request's E2E stack is built that way.
+ARG AOT_TRAINING=true
 RUN set -eu; \
+    case "$AOT_TRAINING" in \
+        true) ;; \
+        false) echo "[AOT] No training run: this image has no AOT cache and must not be released"; exit 0 ;; \
+        *) echo "AOT_TRAINING must be true or false (got '${AOT_TRAINING}')" >&2; exit 1 ;; \
+    esac; \
     env > /tmp/aot-env; \
     while IFS='=' read -r name _; do \
         case "$name" in OTEL_*) unset "$name" ;; esac; \

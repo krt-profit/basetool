@@ -28,7 +28,7 @@ jobs:
       - name: Set up JDK 27 and Gradle
         uses: ./.github/actions/setup-jdk-gradle
         with:
-          cache-read-only: 'false'
+          cache-read-only: 'true'
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Run refreshVersions

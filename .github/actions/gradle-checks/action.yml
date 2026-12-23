@@ -1,0 +1,150 @@
+name: Run the Gradle checks
+
+description: >
+  Runs a part of `./gradlew build` with the checks that belong to it and uploads the reports. A
+  merge group hands the build-cache entries it wrote to the push of the same commit to main, which
+  takes them over, so main runs the full build without repeating the work (REQ-OPS-074).
+
+inputs:
+  tasks:
+    description: The Gradle task arguments, separated by spaces.
+    required: true
+  artifact-suffix:
+    description: Distinguishes the artifacts of the jobs of one run.
+    required: false
+    default: main
+  repository-checks:
+    description: >
+      'true' also fetches the previous release's exchange schemas, which the ingest tests compare
+      against, and checks the SBOMs and the configuration cache.
+    required: false
+    default: 'false'
+  cache-write:
+    description: "'true' saves the Gradle caches; only a push to main may set it."
+    required: false
+    default: 'false'
+  hand-over-build-cache:
+    description: "'true' uploads the build-cache entries this run added."
+    required: false
+    default: 'false'
+  take-over-build-cache:
+    description: "'true' seeds the build cache from the merge group that tested this commit."
+    required: false
+    default: 'false'
+  token:
+    description: 'Token with `actions: read`; needed with take-over-build-cache.'
+    required: false
+    default: ''
+  cache-encryption-key:
+    description: Passed to setup-jdk-gradle.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Set up JDK 27 and Gradle
+      uses: ./.github/actions/setup-jdk-gradle
+      with:
+        cache-read-only: ${{ inputs.cache-write != 'true' }}
+        cache-encryption-key: ${{ inputs.cache-encryption-key }}
+
+    - name: Take over the merge group's build cache
+      if: inputs.take-over-build-cache == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        GH_REPO: ${{ github.repository }}
+      run: bash .github/scripts/take_over_build_cache.sh "$GITHUB_SHA" "$HOME/.gradle/caches/build-cache-1"
+
+    - name: Mark the start of the build
+      if: inputs.hand-over-build-cache == 'true'
+      shell: bash
+      run: touch "$RUNNER_TEMP/build-cache-marker"
+
+    - name: Fetch the previous release's exchange schemas
+      if: inputs.repository-checks == 'true'
+      shell: bash
+      run: bash .github/scripts/fetch_exchange_baseline.sh
+
+    - name: Build, run tests and lint
+      shell: bash
+      env:
+        TASKS: ${{ inputs.tasks }}
+      run: |
+        read -r -a tasks <<< "$TASKS"
+        ./gradlew "${tasks[@]}" --continue --stacktrace --configuration-cache
+
+    - name: Fail if a committed OpenAPI document is stale
+      shell: bash
+      run: |
+        if ! git diff --exit-code --stat -- '*/src/main/resources/api/openapi.json' \
+          backend/src/main/resources/api/exchange-relay.openapi.json; then
+          echo "::error::an OpenAPI document is stale -- run ./gradlew :backend:test --tests '*.OpenApiGeneratorTest' and commit the result"
+          exit 1
+        fi
+
+    - name: Check the SBOMs against the resolved runtime classpath
+      if: inputs.repository-checks == 'true'
+      shell: bash
+      run: >-
+        ./gradlew :backend:cyclonedxBom :frontend:cyclonedxBom
+        :ingest:cyclonedxBom :keycloak-spi:cyclonedxBom
+        --no-build-cache --stacktrace --configuration-cache
+
+    - name: Check the frontend stores its configuration cache without git on PATH
+      if: inputs.repository-checks == 'true'
+      shell: bash
+      run: scripts/check-gitless-config-cache.sh
+
+    - name: Collect the build-cache entries this run added
+      if: inputs.hand-over-build-cache == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        target="$RUNNER_TEMP/build-cache"
+        mkdir -p "$target"
+        find "$HOME/.gradle/caches/build-cache-1" -maxdepth 1 -type f -newer "$RUNNER_TEMP/build-cache-marker" \
+          -regextype posix-extended -regex '.*/[0-9a-f]{32}' -exec cp -t "$target" {} +
+        printf 'build-cache entries: %d, %s\n' "$(find "$target" -type f | wc -l)" "$(du -sh "$target" | cut -f1)"
+
+    - name: Hand over the build cache
+      if: inputs.hand-over-build-cache == 'true'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: build-cache-${{ inputs.artifact-suffix }}
+        path: ${{ runner.temp }}/build-cache
+        compression-level: 0
+        retention-days: 1
+        if-no-files-found: ignore
+
+    - name: Upload JUnit test reports
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: test-reports-${{ inputs.artifact-suffix }}
+        path: |
+          **/build/reports/tests/**
+          **/build/test-results/**
+        retention-days: 14
+        if-no-files-found: ignore
+
+    - name: Upload JaCoCo coverage reports
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: jacoco-reports-${{ inputs.artifact-suffix }}
+        path: '**/build/reports/jacoco/**'
+        retention-days: 14
+        if-no-files-found: ignore
+
+    - name: Upload Checkstyle and SpotBugs reports
+      if: failure()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: lint-reports-${{ inputs.artifact-suffix }}
+        path: |
+          **/build/reports/checkstyle/**
+          **/build/reports/spotbugs/**
+        retention-days: 14
+        if-no-files-found: ignore

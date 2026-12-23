@@ -1,6 +1,6 @@
 # ADR-0425 — The E2E suite runs in two shards per matrix cell
 
-- **Status:** Accepted
+- **Status:** Accepted — amended by [ADR-0498](0498-pull-requests-run-the-whole-e2e-suite-on-chromium-and-the-browser-sensitive-part-on-the-others.md) (2026-12-23: shards belong to an engine, there is no device axis and no `max-parallel`)
 - **Date:** 2026-11-30
 - **Deciders:** Repository owner (@greluc)
 - **Related:** spec REQ-OPS-066, REQ-OPS-027 ([`deployment-delivery.md`](../specs/deployment-delivery.md)) · amends [ADR-0312](0312-pull-requests-run-the-e2e-suite-on-two-device-classes.md) · [ADR-0310](0310-the-superseded-check-runs-only-on-a-main-push.md) (runner budget) · [ADR-0200](0200-e2e-images-are-built-once-per-run-and-shared-as-an-artifact.md)
