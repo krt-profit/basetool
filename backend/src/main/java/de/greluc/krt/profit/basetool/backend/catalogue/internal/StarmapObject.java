@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.kernel.AbstractEntity;
@@ -32,6 +33,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -122,6 +124,78 @@ public class StarmapObject extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Nullable
   @GameText
   private String nameDe;
+
+  /** The radius in metres a quantum jump must not cross, {@code null} when unstated. */
+  @Column(name = "obstruction_radius")
+  @Nullable
+  private Double obstructionRadius;
+
+  /** The distance in metres at which a quantum jump to the object ends. */
+  @Column(name = "arrival_radius")
+  @Nullable
+  private Double arrivalRadius;
+
+  /** The radius in metres within which the object is the traveller's location. */
+  @Column(name = "adoption_radius")
+  @Nullable
+  private Double adoptionRadius;
+
+  /** Whether objects of this type are quantum-travel destinations, {@code null} when unstated. */
+  @Column(name = "quantum_destination")
+  @Nullable
+  private Boolean quantumDestination;
+
+  /** Whether routing ignores objects of this type as obstacles, {@code null} when unstated. */
+  @Column(name = "ignored_as_obstacle")
+  @Nullable
+  private Boolean ignoredAsObstacle;
+
+  /** Whether the object is closed to quantum travel, {@code null} when unstated. */
+  @Column(name = "block_travel")
+  @Nullable
+  private Boolean blockTravel;
+
+  /** The largest ship the object's jump gate admits (REQ-TRADE-031). */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "largest_ship_size", length = 2)
+  @Nullable
+  private LandingPadSize largestShipSize;
+
+  /**
+   * The names of the amenities the game lists for the object, in its order; empty for an object
+   * without any, {@code null} when the catalogue has not stated them.
+   */
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(name = "amenities", columnDefinition = "jsonb")
+  @Nullable
+  private List<String> amenities;
+
+  /** The record of the object's faction, e.g. {@code headhunters}; no name to show. */
+  @Column(name = "affiliation")
+  @Nullable
+  private String affiliation;
+
+  /** The record of the object's jurisdiction, e.g. {@code crusaderindustries}; no name to show. */
+  @Column(name = "jurisdiction")
+  @Nullable
+  private String jurisdiction;
+
+  /** The radius of a celestial body's surface in metres (REQ-MAP-003). */
+  @Column(name = "body_radius")
+  @Nullable
+  private Double bodyRadius;
+
+  /** The English description, a game text. */
+  @GameText
+  @Column(name = "description", columnDefinition = "TEXT")
+  @Nullable
+  private String description;
+
+  /** The German description, a game text. */
+  @GameText
+  @Column(name = "description_de", columnDefinition = "TEXT")
+  @Nullable
+  private String descriptionDe;
 
   /** How many storage slots the game registers for the object (REQ-P4K-083), or {@code null}. */
   @Column(name = "storage_slots")

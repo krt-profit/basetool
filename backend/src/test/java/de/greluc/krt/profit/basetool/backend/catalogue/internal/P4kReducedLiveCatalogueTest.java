@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kFireModes.baseValues;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
@@ -53,11 +54,11 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The trimmed reduced LIVE export of p4kx 0.5.2 reads into the import's model with the facts its
- * records carry: a complete LIVE head, the exosuit as a vehicle, resource types with their group,
- * the stat values recorded in {@code p4k/catalogue-reduced-live-stats.json}, its weapons' values
- * per fire mode and ammunition, the stat gaps where a source is missing and the subtypes of vehicle
- * ports (REQ-P4K-001, REQ-P4K-030, REQ-P4K-031, REQ-P4K-040).
+ * The trimmed reduced LIVE export in the profile of p4kx 0.5.6 reads into the import's model with
+ * the facts its records carry: a complete LIVE head, the exosuit as a vehicle, resource types with
+ * their group, the stat values recorded in {@code p4k/catalogue-reduced-live-stats.json}, its
+ * weapons' values per fire mode and ammunition, the stat gaps where a source is missing and the
+ * subtypes of vehicle ports (REQ-P4K-001, REQ-P4K-030, REQ-P4K-031, REQ-P4K-040).
  */
 class P4kReducedLiveCatalogueTest {
 
@@ -260,7 +261,7 @@ class P4kReducedLiveCatalogueTest {
   void aShotgun_listsEachAmmunitionOfItsModeWithPelletsAndDamagePerPellet_thePrimaryFirst() {
     P4kItemStats stats = byGuid(read().items(), P4kItemDto::guid).get(SHOTGUN).stats();
 
-    assertThat(P4kItemStatExtractor.fireModes(stats))
+    assertThat(baseValues(P4kItemStatExtractor.fireModes(stats)))
         .containsExactly(
             new FireMode(
                 0,
@@ -271,7 +272,8 @@ class P4kReducedLiveCatalogueTest {
                 385.0,
                 null,
                 null,
-                SHOTGUN_FLIGHT_DISTANCE),
+                SHOTGUN_FLIGHT_DISTANCE,
+                null),
             new FireMode(
                 0,
                 WeaponFireModeKind.CONDITIONAL,
@@ -281,7 +283,8 @@ class P4kReducedLiveCatalogueTest {
                 200.0,
                 null,
                 null,
-                SHOTGUN_FLIGHT_DISTANCE));
+                SHOTGUN_FLIGHT_DISTANCE,
+                null));
   }
 
   @Test
@@ -290,7 +293,7 @@ class P4kReducedLiveCatalogueTest {
     for (P4kItemDto item : read().items()) {
       List<FireMode> listed = P4kItemStatExtractor.fireModes(item.stats());
       if (!listed.isEmpty()) {
-        modes.put(item.guid(), listed);
+        modes.put(item.guid(), baseValues(listed));
       }
     }
 
@@ -324,7 +327,8 @@ class P4kReducedLiveCatalogueTest {
                     350.0,
                     null,
                     null,
-                    LASER_CANNON_FLIGHT_DISTANCE)))
+                    LASER_CANNON_FLIGHT_DISTANCE,
+                    null)))
         .containsEntry(
             MINING_LASER,
             List.of(
@@ -337,6 +341,7 @@ class P4kReducedLiveCatalogueTest {
                     null,
                     new Beam(MINING_BEAM_POWER, null, null),
                     null,
+                    null,
                     null),
                 new FireMode(
                     1,
@@ -346,6 +351,7 @@ class P4kReducedLiveCatalogueTest {
                     null,
                     null,
                     new Beam(EXTRACTION_BEAM_POWER, null, null),
+                    null,
                     null,
                     null)));
   }

@@ -1,0 +1,146 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapTravel;
+import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
+import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/** The facts of a starmap object the import mirrors column by column (REQ-P4K-034). */
+final class P4kStarmapFacts {
+
+  /** The mirrored columns. */
+  static final P4kMirroredFacts<P4kStarmapObjectDto, StarmapObject> FACTS =
+      new P4kMirroredFacts<>(
+          List.of(
+              travel(
+                  "obstruction_radius",
+                  StarmapObject::getObstructionRadius,
+                  StarmapObject::setObstructionRadius,
+                  P4kStarmapTravel::obstructionRadius),
+              travel(
+                  "arrival_radius",
+                  StarmapObject::getArrivalRadius,
+                  StarmapObject::setArrivalRadius,
+                  P4kStarmapTravel::arrivalRadius),
+              travel(
+                  "adoption_radius",
+                  StarmapObject::getAdoptionRadius,
+                  StarmapObject::setAdoptionRadius,
+                  P4kStarmapTravel::adoptionRadius),
+              travel(
+                  "quantum_destination",
+                  StarmapObject::getQuantumDestination,
+                  StarmapObject::setQuantumDestination,
+                  P4kStarmapTravel::destination),
+              travel(
+                  "ignored_as_obstacle",
+                  StarmapObject::getIgnoredAsObstacle,
+                  StarmapObject::setIgnoredAsObstacle,
+                  P4kStarmapTravel::ignoredAsObstacle),
+              travel(
+                  "block_travel",
+                  StarmapObject::getBlockTravel,
+                  StarmapObject::setBlockTravel,
+                  P4kStarmapTravel::blocked),
+              new P4kMirroredFacts.Fact<>(
+                      "largest_ship_size",
+                      StarmapObject::getLargestShipSize,
+                      StarmapObject::setLargestShipSize,
+                      P4kStarmapFacts::largestShipSize)
+                  .keepingUnstated(),
+              new P4kMirroredFacts.Fact<P4kStarmapObjectDto, StarmapObject, List<String>>(
+                      "amenities",
+                      StarmapObject::getAmenities,
+                      StarmapObject::setAmenities,
+                      record -> record.profile().amenities(),
+                      names -> String.join(", ", names))
+                  .keepingUnstated(),
+              new P4kMirroredFacts.Fact<>(
+                  "affiliation",
+                  StarmapObject::getAffiliation,
+                  StarmapObject::setAffiliation,
+                  record -> record.profile().affiliation()),
+              new P4kMirroredFacts.Fact<>(
+                  "jurisdiction",
+                  StarmapObject::getJurisdiction,
+                  StarmapObject::setJurisdiction,
+                  record -> record.profile().jurisdiction()),
+              new P4kMirroredFacts.Fact<>(
+                  "body_radius",
+                  StarmapObject::getBodyRadius,
+                  StarmapObject::setBodyRadius,
+                  record -> record.profile().bodyRadius())));
+
+  /** Non-instantiable holder of the columns. */
+  private P4kStarmapFacts() {}
+
+  /**
+   * Reads the English description.
+   *
+   * @param record the record
+   * @return the text, or {@code null} when the catalogue states none
+   */
+  @Nullable
+  static String descriptionEn(@NotNull P4kStarmapObjectDto record) {
+    return StringNormalization.blankToNull(P4kLocalisedText.enOf(record.profile().description()));
+  }
+
+  /**
+   * Reads the German description.
+   *
+   * @param record the record
+   * @return the text, or {@code null} when the catalogue states none
+   */
+  @Nullable
+  static String descriptionDe(@NotNull P4kStarmapObjectDto record) {
+    return StringNormalization.blankToNull(P4kLocalisedText.deOf(record.profile().description()));
+  }
+
+  /**
+   * Reads the largest ship a jump gate admits.
+   *
+   * @param record the record
+   * @return the size, the absent value for a code the Basetool does not know
+   */
+  @NotNull
+  static P4kSourced<LandingPadSize> largestShipSize(@NotNull P4kStarmapObjectDto record) {
+    P4kSourced<String> code = record.largestShipSizeCode();
+    return P4kSourced.of(LandingPadSize.parse(code.value()), code.origin());
+  }
+
+  @NotNull
+  private static <V> P4kMirroredFacts.Fact<P4kStarmapObjectDto, StarmapObject, V> travel(
+      @NotNull String column,
+      @NotNull Function<StarmapObject, V> stored,
+      @NotNull BiConsumer<StarmapObject, V> setter,
+      @NotNull Function<P4kStarmapTravel, P4kSourced<V>> stated) {
+    return new P4kMirroredFacts.Fact<>(
+        column, stored, setter, record -> stated.apply(record.travel()));
+  }
+}

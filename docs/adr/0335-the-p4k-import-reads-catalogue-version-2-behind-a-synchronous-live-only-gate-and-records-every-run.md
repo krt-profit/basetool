@@ -7,7 +7,7 @@
   the pure-Java aircompressor cannot read the 128 MiB window of the LIVE export (@greluc).
 - **Amended by [ADR-0446](0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md)**
   (2026-12-13): the gate and the import also read the reduced Basetool catalogue of p4kx 0.5,
-  refuse an incomplete one, and the held limit is 256,000,000 bytes.
+  refuse an incomplete one, and the held limit is 512,000,000 bytes.
 - **Amended:** 2026-12-19, Amendment 1: the same Build applies again only on the admin's override,
   and the admin page flags a preview of an applied or older Build (@greluc).
 - **Date:** 2026-11-05

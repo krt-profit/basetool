@@ -19,9 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponModeDetails;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -141,6 +143,7 @@ public record P4kItemStats(
    *     none or one that states no value
    * @param flightDistance the metres a projectile flies before it expires, its speed times its
    *     lifetime, or {@code null} when unstated
+   * @param details what the mode states besides, or {@code null} for nothing
    */
   public record FireMode(
       int modeIndex,
@@ -151,7 +154,8 @@ public record P4kItemStats(
       @Nullable Double fireRate,
       @Nullable Beam beam,
       @Nullable Tool tool,
-      @Nullable Double flightDistance) {}
+      @Nullable Double flightDistance,
+      @Nullable WeaponModeDetails details) {}
 
   /**
    * The values of one tool beam: a salvage or repair beam's two repair rates and its material
@@ -196,32 +200,16 @@ public record P4kItemStats(
    * @param damagePerSecond the beam's damage per second, the power of a mining laser
    */
   public record FireAction(
-      @Nullable Double fireRate, @Nullable String hitType, @Nullable Damage damagePerSecond) {}
+      @Nullable Double fireRate,
+      @Nullable String hitType,
+      @Nullable DamageByType damagePerSecond) {}
 
   /**
    * The ammunition of a weapon.
    *
    * @param damage the damage of one projectile
    */
-  public record Ammo(@Nullable Damage damage) {}
-
-  /**
-   * A damage object, one amount per damage type.
-   *
-   * @param physical {@code DamagePhysical}
-   * @param energy {@code DamageEnergy}
-   * @param distortion {@code DamageDistortion}
-   * @param thermal {@code DamageThermal}
-   * @param biochemical {@code DamageBiochemical}
-   * @param stun {@code DamageStun}
-   */
-  public record Damage(
-      @Nullable Double physical,
-      @Nullable Double energy,
-      @Nullable Double distortion,
-      @Nullable Double thermal,
-      @Nullable Double biochemical,
-      @Nullable Double stun) {}
+  public record Ammo(@Nullable DamageByType damage) {}
 
   /**
    * The shield block.

@@ -31,7 +31,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponBurst;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponModeDetails;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.Beam;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.FireMode;
@@ -63,6 +65,7 @@ class GameItemWeaponModeWriterTest {
           385.0,
           null,
           null,
+          null,
           null);
 
   private static final FireMode SLUG =
@@ -75,10 +78,11 @@ class GameItemWeaponModeWriterTest {
           200.0,
           null,
           null,
+          null,
           null);
 
   private static final FireMode CHARGED =
-      new FireMode(1, WeaponFireModeKind.CHARGED, null, null, null, null, null, null, null);
+      new FireMode(1, WeaponFireModeKind.CHARGED, null, null, null, null, null, null, null, null);
 
   private static final FireMode BEAM =
       new FireMode(
@@ -89,6 +93,7 @@ class GameItemWeaponModeWriterTest {
           null,
           null,
           new Beam(1750.0, 60.0, 180.0),
+          null,
           null,
           null);
 
@@ -102,6 +107,7 @@ class GameItemWeaponModeWriterTest {
           null,
           null,
           new P4kItemStats.Tool(10.0, 12.0, 0.8, null, null),
+          null,
           null);
 
   @Mock private GameItemWeaponModeRepository repository;
@@ -169,6 +175,7 @@ class GameItemWeaponModeWriterTest {
             null,
             null,
             new P4kItemStats.Tool(null, null, null, 8.0, null),
+            null,
             null);
     assertThat(writer.write(item, List.of(REPAIR), ORIGIN, List.of(row), false)).isFalse();
     assertThat(writer.write(item, List.of(healing), ORIGIN, List.of(row), false)).isTrue();
@@ -212,6 +219,7 @@ class GameItemWeaponModeWriterTest {
             null,
             new Beam(2000.0, 60.0, 180.0),
             null,
+            null,
             null);
 
     assertThat(writer.write(item, List.of(BEAM), ORIGIN, List.of(beam), false)).isFalse();
@@ -233,6 +241,7 @@ class GameItemWeaponModeWriterTest {
             null,
             new Beam(1750.0, 60.0, 200.0),
             null,
+            null,
             null);
 
     assertThat(writer.write(item, List.of(farther), ORIGIN, List.of(beam), false)).isTrue();
@@ -246,7 +255,7 @@ class GameItemWeaponModeWriterTest {
   void anEntryThatNoLongerFiresABeam_dropsTheBeamValues() {
     GameItemWeaponMode beam = stored(0, BEAM);
     FireMode unstated =
-        new FireMode(0, WeaponFireModeKind.BEAM, null, null, null, null, null, null, null);
+        new FireMode(0, WeaponFireModeKind.BEAM, null, null, null, null, null, null, null, null);
 
     assertThat(writer.write(item, List.of(unstated), ORIGIN, List.of(beam), false)).isTrue();
     assertThat(beam)
@@ -320,6 +329,7 @@ class GameItemWeaponModeWriterTest {
             400.0,
             null,
             null,
+            null,
             null);
 
     boolean changed = writer.write(item, List.of(faster), ORIGIN, List.of(plasma), false);
@@ -363,5 +373,18 @@ class GameItemWeaponModeWriterTest {
 
     assertThat(writer.write(item, List.of(), ORIGIN, List.of(plasma), true)).isTrue();
     verify(repository).delete(plasma);
+  }
+
+  @Test
+  void changedDetails_areUpdatedInPlace() {
+    WeaponModeDetails details =
+        new WeaponModeDetails(null, new WeaponBurst(3, 0.3), null, null, null, null);
+    FireMode burst =
+        new FireMode(0, WeaponFireModeKind.BURST, null, 1, 40.0, 900.0, null, null, null, details);
+    GameItemWeaponMode row = stored(0, burst);
+
+    assertThat(writer.write(item, List.of(burst), ORIGIN, List.of(row), false)).isTrue();
+    assertThat(row.getDetails()).isEqualTo(details);
+    assertThat(writer.write(item, List.of(burst), ORIGIN, List.of(row), false)).isFalse();
   }
 }

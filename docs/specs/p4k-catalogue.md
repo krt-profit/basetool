@@ -16,7 +16,7 @@ the SC Wiki fills gaps and cross-checks, and disagreements are reported, never o
 silence (REQ-DATA-015's `external_sync_report`).
 
 The catalogue's shape is its contract, read and not restated here. The import reads one format
-(ADR-0446): the reduced Basetool catalogue p4kx 0.5.2 and later write with `p4kx catalog
+(ADR-0446): the reduced Basetool catalogue p4kx 0.5.6 and later write with `p4kx catalog
 basetool`, an envelope `{format: "p4kx-basetool-catalog", formatVersion: 1, catalog}` whose
 `catalog` is `schemaVersion` 3 and holds only the datasets the Basetool reads. Field names below
 name the import's model; REQ-P4K-082 says which datasets of the reduced catalogue fill it.
@@ -50,15 +50,15 @@ the page-walking syncs stays REQ-DATA-014; the P4K sweep has its own rule here (
 
 ## Upload and import runs
 
-### REQ-P4K-001 — the upload gate accepts only a complete LIVE reduced catalogue of p4kx 0.5.2 or later that names its Build
+### REQ-P4K-001 — the upload gate accepts only a complete LIVE reduced catalogue of p4kx 0.5.6 or later that names its Build
 
 The upload endpoint reads only the head of the file with a streaming parser and answers `400`
 problem+json, creating no job and storing no payload, when the head is no reduced Basetool
 catalogue (`format` `p4kx-basetool-catalog` and `formatVersion` `1` ahead of `catalog`, whose
 `schemaVersion` is `3`, then its `source` and `exportHealth`), when `source.channel` is not
-`LIVE`, or when `source.build` is `null`. The catalogue is read only when p4kx 0.5.2 or later
-wrote it: `source.toolVersion` is a semantic version not older than `0.5.2`, a pre-release of
-0.5.2 counting as older, and `exportHealth.scope` lists the dataset
+`LIVE`, or when `source.build` is `null`. The catalogue is read only when p4kx 0.5.6 or later
+wrote it: `source.toolVersion` is a semantic version not older than `0.5.6`, a pre-release of
+0.5.6 counting as older, and `exportHealth.scope` lists the dataset
 `placements.locationInventories`, which marks the reduced profile. A reduced catalogue of an
 older p4kx, or one that names no version, is refused as `schema_version`, and so is every other format, the version-2 catalogue of p4kx 0.4 included. A
 catalogue is also refused when p4kx did not read the whole archive: `exportHealth.status` is not
@@ -80,8 +80,8 @@ REQ-OBS-023).
   `catalog.schemaVersion` 2 or 4 is a `400` `schema_version`.
 - [x] A reduced catalogue whose `exportHealth.scope` does not list `placements.locationInventories`,
   or that has no scope, is a `400` `schema_version`.
-- [x] A reduced catalogue whose `source.toolVersion` is `0.5.1`, a pre-release of `0.5.2`, no
-  semantic version or absent is a `400` `schema_version`; one of `0.5.3`, `0.6.0` or `1.0.0` is
+- [x] A reduced catalogue whose `source.toolVersion` is `0.5.5`, a pre-release of `0.5.6`, no
+  semantic version or absent is a `400` `schema_version`; one of `0.5.7`, `0.6.0` or `1.0.0` is
   accepted.
 - [x] A reduced catalogue read without the archive key, with encrypted entries unread or with an
   export health other than `complete` is a `400` `incomplete_export`.
@@ -107,7 +107,7 @@ every image platform (`linux/amd64`, `linux/arm64`, glibc and musl), with a wind
 2^27 = 128 MiB, the window p4kx writes (`--long=27`); a larger window is unreadable and refused as
 `schema_version`. A file above either limit is refused by the gate with reason `too_large`. In practice a
 LIVE catalogue arrives as `.json.zst` (p4kx writes level 19 with long-distance matching): the
-reduced LIVE export of p4kx 0.5.2 is 555 MB as JSON and 6.0 MB as `.json.zst`.
+reduced LIVE export of p4kx 0.5.6 is 767 MB as JSON and 7.2 MB as `.json.zst`.
 
 The upload limit is the contract's `UPLOAD_LIMIT`, 64,000,000 bytes (`P4kUploadGate`), and the
 multipart `max-file-size` of the frontend and the backend is the same 64,000,000 bytes, so a larger
@@ -115,20 +115,20 @@ file is refused by the frontend as `413` and the admin page names the limit in i
 decompressed limit is `krt.p4k-import.decompressed-limit-bytes` (`P4kImportProperties`,
 1,000,000,000 bytes). A third limit bounds what the import holds in memory: the datasets the
 reader holds (everything but the streamed loadouts and the skipped datasets) may span at most
-`krt.p4k-import.held-limit-bytes` of catalogue JSON (`P4kImportProperties`, 256,000,000 bytes).
+`krt.p4k-import.held-limit-bytes` of catalogue JSON (`P4kImportProperties`, 512,000,000 bytes).
 The reader counts them after every row, so a preview or APPLY never holds more than that plus one
-row. The reduced LIVE export of p4kx 0.5.2 (change 13220821, 555 MB decompressed) spells every
-value out as a sourced cell: its held datasets span 160 to 192 MB of JSON, of which the reader
-keeps only the fields it maps, about 30 MB of heap; its loadouts stream and do not count. Of
-`projections.contracts` (42.6 MB) the reader reads and counts only each row's reputation gains
-and release flags, 3.0 MB (REQ-P4K-089). Its head fields `source`, `exportHealth`
+row. The reduced LIVE export of p4kx 0.5.6 (change 13468618, 767 MB decompressed) spells every
+value out as a sourced cell: its held datasets span about 311 MB of JSON, of which the reader
+keeps only the fields it maps, about 150 MB of heap; its loadouts stream and do not count. Of
+`projections.contracts` (45.6 MB) and `projections.missionTitles` (8.0 MB) the reader reads and
+counts only the fields its parts keep (REQ-P4K-089). Its head fields `source`, `exportHealth`
 and each `completeness` row are bound to the fields the gate and the completeness read; everything
 else in them is skipped unread, and only the rows of datasets a kind is built from are kept.
 A fourth limit bounds one loadout of the reduced catalogue: an APPLY builds each streamed loadout
 row whole, so every row of `catalog.loadouts` may span at most
 `krt.p4k-import.loadout-row-limit-bytes` of catalogue JSON (`P4kImportProperties`, 16,000,000
-bytes). On the reduced LIVE export of change 13220821 by p4kx 0.5.2 the largest loadout row is
-1,735,922 bytes, the median 161,158; the limit leaves about nine times the largest. A row counts
+bytes). On the reduced LIVE export of change 13468618 by p4kx 0.5.6 the largest loadout row is
+2,198,144 bytes, the median 6,600; the limit leaves about seven times the largest. A row counts
 from its first byte up to the token after it (`P4kStreamedRowLimit`), so a string row counts in
 full although it is skipped unread.
 The gate drains the decompressed stream once to enforce the decompressed limit and, in the same
@@ -183,7 +183,7 @@ An unknown value is an `UNKNOWN_VALUE` report row (field and value) and counts i
 `unknownValues`. The reduced
 fixtures `p4k/catalogue-reduced-live-trimmed.json` and `p4k/catalogue-reduced-import-trimmed.json`,
 the one the import tests share, validate against `p4k/basetool-catalog-reduced.schema.json`, the
-output of `p4kx catalog schema --profile basetool` of p4kx 0.5.2.
+output of `p4kx catalog schema --profile basetool` of p4kx 0.5.6.
 
 **Enforced by:** `P4kCatalogueContractTest`, `P4kImportServiceSeedingTest`, `P4kReducedCellsTest`,
 `P4kReducedLiveCatalogueTest`, `P4kReducedFixtureSchemaTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) · **Issues:** #2885,
@@ -283,7 +283,9 @@ states:
   another brand's name (REQ-P4K-058) attests only `abbreviation` and withdraws the other four.
 - **A ship type** attests `class_name`, `name`, `name_de`, `manufacturer_id`, `crew_max`, `role`,
   `career`, `mass`, `health`, `size_class`, `vehicle_kind`, `item_port_tags`,
-  `required_item_tags`, `cargo_container_scu`, the five insurance facts, `fuel_hydrogen`, `fuel_quantum`, `description_en`, `description_de`, `name_key` and `scu`. Its manufacturer (REQ-P4K-059) takes
+  `required_item_tags`, `cargo_container_scu`, `freight_scu`, `freight_complete`, `power_pools`, the
+  five insurance facts, `fuel_hydrogen`, `fuel_quantum`, `description_en`, `description_de`, `name_key` and `scu`. Its
+  manufacturer (REQ-P4K-059) takes
   the stricter origin of the ship's name, which decides between brand and GUID, and of the value
   that names the manufacturer: the GUID, or every manufacturer name, code and class name that
   carries the brand word. The insurance facts take the strictest origin of the insurance cell; a
@@ -351,8 +353,10 @@ states:
   import writes them, so every fact has one, and an APPLY rewrites a changed origin of an
   unchanged value.
 - **Loadout ports** keep in `ship_type_loadout_port.p4k_value_origin` the strictest origin of the
-  cells the port stores (`name`, `minSize`, `maxSize`, `types`, `flags`, `portTags`,
-  `requiredTags`, `displayNameKey`, `itemGuid`), its nested ports left out; an empty port whose absent item p4kx
+  cells the port stores (`name`, `minSize`, `maxSize`, `types`, `flags`, `mountFlags`, `portTags`,
+  `requiredTags`, `displayNameKey`, `itemGuid`), its nested ports left out; its `visibility` keeps an
+  origin of its own in `visibility_value_origin`, since p4kx states it for every port and leaves its
+  marker open where no file does; an empty port whose absent item p4kx
   leaves unmarked is `ENCRYPTED`. The origin enters the tree digest of REQ-P4K-040, so a changed
   origin rewrites the tree; a port stored before has none.
 - **Link rows only the P4K import writes** keep their origin in `p4k_value_origin`: a shop's item
@@ -361,7 +365,8 @@ states:
   `fieldOrigins`; an item's default mounts (`game_item_default_mount`) the strictest origin of its
   `defaultMountEditability` cell; a fuel tank's capacity (`game_item_fuel_capacity`) the strictest
   origin of its containers' capacity cells; a mining laser's values (`game_item_mining_laser`,
-  REQ-P4K-105) the strictest origin of the cells they are read from; an item's tags
+  REQ-P4K-105) and the values of REQ-P4K-119 the strictest origin of the cells they are read from;
+  an item's tags
   (`game_item_tags`, REQ-P4K-102) the stricter origin of its two tag texts; a ship variant
   (`ship_type_p4k_variant`) the stricter origin of the variant's identity and its `variantOf` link.
   An APPLY sets the origin of a row it keeps as
@@ -2313,14 +2318,18 @@ REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-
   tanks left out; an unresolved tank port, an unnamed occupant of one or an unreadable tank
   capacity leaves the fuel unstated, and the stored value stays.
 - [x] A UEX sync leaves a ship's fuel as it is.
+- [x] A ship takes its freight capacity while the catalogue states it complete; one that turns
+  incomplete is marked so, and its stored capacity no longer counts (REQ-TRADE-018).
 
 The columns: `crewSize` → `crew_max` (the game has no minimum crew, so `crew_min` stays with UEX;
 the UEX sync and an APPLY lower a `crew_min` above `crew_max` to it), `role` and `career` → `role` and `career` (the English label), `mass` → `mass`, `hullHealth` →
 `health`, `size` → `size_class`, `vehicleKind` → `vehicle_kind` (`SPACESHIP`, `GROUND_VEHICLE`,
 `EXOSUIT`; another value is an unknown closed-set value of REQ-P4K-003), `itemPortTags` and
 `requiredItemTags` → `item_port_tags` and `required_item_tags` (REQ-P4K-102), the container sizes
-its cargo grids take → `cargo_container_scu` (REQ-P4K-104), `insurance` → `insurance_*`,
-`cargoScu` → `scu` (`projections.shipBaseFacts[].cargo.scu`), the fuel sums → `fuel_hydrogen` and
+its cargo grids take → `cargo_container_scu` (REQ-P4K-104), its power pools → `power_pools`
+(REQ-P4K-119), `insurance` → `insurance_*`,
+`cargoScu` → `scu` (`projections.shipBaseFacts[].cargo.scu`), `cargo.freight` → `freight_scu` and
+`freight_complete` (`V549`), the fuel sums → `fuel_hydrogen` and
 `fuel_quantum`; `name_de` comes with REQ-P4K-023. On a matched row the import writes a non-null
 catalogue value over a different stored one and logs it as `CHANGED`; a `null` never clears. A
 name another ship type already holds is not taken (`name` is unique) and is reported instead. The
@@ -3027,7 +3036,7 @@ nobody's).
 
 - [x] Every entity field filled from a game-text field of the reduced catalogue carries
   `@GameText`. *The schema vendored at
-  `backend/src/test/resources/p4k/basetool-catalog-reduced.schema.json` (p4kx `v0.5.2`,
+  `backend/src/test/resources/p4k/basetool-catalog-reduced.schema.json` (p4kx `v0.5.6`,
   provenance in the `README.md` beside it) marks the table `texts.gameTexts`; every record field
   of the reduced fixtures that holds an id of it is mapped to the fields it fills or listed as not
   imported, so a new one fails the test until it is classified.*
@@ -3054,19 +3063,51 @@ UEX row linked to it stays usable.
 
 - [x] An object whose parent is imported in the same run gets its parent link, whatever the order.
 - [x] A jump point without a UEX counterpart is imported and is no trade place.
-- [ ] An APPLY stores `navIcon`, the amenities in the catalogue's order, affiliation, jurisdiction and
-  the description of an object, and a changed one is a `CHANGED` row.
+- [ ] An APPLY stores the `navIcon` of an object and the name of its jurisdiction, and a changed one
+  is a `CHANGED` row. *The reduced catalogue of p4kx 0.5.6 holds neither.*
+- [x] An APPLY stores the amenities in the catalogue's order, the records of the affiliation and the
+  jurisdiction, the body radius and the description of an object, and a changed one is a `CHANGED`
+  row.
+- [x] An APPLY stores an object's quantum travel radii, the routing rules of its type and its travel
+  block with their origins; an absent radius stays unstated, an explicit zero stays zero.
+- [x] A jump gate stores the largest ship its configuration admits; a catalogue that states none
+  keeps the stored size, and an unknown code is reported.
+
+For routing (REQ-TRADE-012) an object stores `obstruction_radius`, `arrival_radius` and
+`adoption_radius` in metres (`quantumTravelData`), `block_travel` (`blockTravel`) and from its type
+`quantum_destination` (`validQuantumTravelDestination`) and `ignored_as_obstacle`
+(`ignoreAsRoutingObstacle`). A radius counts only when present and finite. Each carries its origin
+(REQ-P4K-085), a value of the type the stricter one of the value and the link.
+
+For the starmap (REQ-MAP-003, REQ-MAP-016) an object stores:
+
+- `amenities`, the names of the `definitions.starmapAmenities` it links to in the catalogue's order,
+  repeats included. An object without any holds an empty list; when a link leads to no name, the list
+  counts as unstated and the stored one stays without its attestation;
+- `affiliation` and `jurisdiction`, the linked record (the last segment of its path, e.g.
+  `headhunters`), which is no name to show. The catalogue names no affiliation, so the starmap takes
+  the faction's name from UEX (REQ-MAP-016);
+- `body_radius`, the surface radius of a celestial body in metres (`planetRadius` of its placement);
+- `description` and `description_de`, game texts like the name.
+
+A jump gate stores `largest_ship_size` (`XS` to `XL`, REQ-TRADE-031): the `largestShipSizeCode` of
+the `configurations.jumpPointConfigurations` its gate entities operate, joined through
+`placements.jumpEndpoints`. An object without a joined configuration, or with several that disagree,
+states no size; the stored size then stays without its attestation, because the catalogue can fail
+to read a placement. A code outside `XS` to `XL` is an unknown value (REQ-P4K-003).
 
 Every record with a GUID is matched by that GUID or added (`ADDED`); the P4K writes every column
 but the admin's visibility override, a `null` included, and a changed column is a `CHANGED` report
 row. The parent is set once the whole kind is read; a `parentGuid` the catalogue does not list
-leaves the parent `null`. A GUID the catalogue repeats is read once. `name` and `name_de` are game
-texts (`@GameText`): a report row names the object by its class name only. A catalogue without
+leaves the parent `null`. A GUID the catalogue repeats is read once. `name`, `name_de` and the
+descriptions are game texts (`@GameText`): a report row names the object by its class name only. A catalogue without
 starmap objects leaves the tree and the links as they are. The result's `starmapObjects` counts the
 objects (`matched`, `enriched`, `created`) and the UEX rows left unlinked (`unmatched`, `review`).
 
-**Enforced by:** `P4kStarmapImportTest`, `GameTextClassificationTest` · **Code:**
-`P4kStarmapReconciler`, `StarmapObject` (V352) · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) · **Issues:** #2896, #3044
+**Enforced by:** `P4kStarmapImportTest`, `P4kReducedStarmapTest`, `P4kReducedJumpPointsTest`,
+ `GameTextClassificationTest` ·
+**Code:** `P4kStarmapReconciler`, `P4kStarmapFacts`, `P4kMirroredFacts`, `P4kReducedStarmap`,
+`P4kReducedJumpPoints`, `P4kReducedStarmapAmenities`, `StarmapObject` (V352, V546, V550, V551) · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) · **Issues:** #2896, #3044, #4182, #4185, #4387
 
 ### REQ-P4K-083 — a starmap object carries the player storage the game registers for it
 
@@ -3674,18 +3715,19 @@ The tree is `ship_type_loadout_port` (`V353`): one row per port with its ship ty
 place among its siblings, `types` as `Type` or `Type.SubType` per entry (the reduced catalogue
 also names the subtypes of vehicle ports), `item_guid` (the
 catalogue's GUID, kept for an entity without a row, a docked vehicle included), `game_item_id` and
-`p4k_value_origin` (REQ-P4K-085). An unknown `source` reads as `null` and counts as an `UNKNOWN_VALUE` (REQ-P4K-003); a negative
+`p4k_value_origin` (REQ-P4K-085). `V541` adds what p4kx reads from the port's flags,
+`mount_editability` (`EDITABLE`, `UNEDITABLE`, `CONFLICTING` or `PRESENT_UNMARKED`) and
+`mount_swap_only`, from `mountFlags`, and `visibility` (`VISIBLE`, `INVISIBLE` or `UNSPECIFIED`); all
+are `null` when the export omits them, an item port's (REQ-P4K-101) the same. A word in
+`unknownWords` is never interpreted: each is one `UNKNOWN_VALUE` row per run and kind (field
+`mountFlags.unknownWords`, `new_value` the word, `old_value` the ports that carry it) on the first
+listed ship or item with such a port, whether the Basetool holds its row or not. An unknown `editability` or `visibility` reads as `null` and counts
+like an unknown `source`. An unknown `source` reads as `null` and counts as an `UNKNOWN_VALUE` (REQ-P4K-003); a negative
 `minSize` or `maxSize`, which the contract declares unsigned, is stored as `null`. A ship loadout
 with `issues` or unresolved ports is one `LOADOUT_ISSUES` report row (`old_value` the issue codes,
 `new_value` the unresolved ports). A complete but empty kind removes nothing, as the sweep skips an
 empty kind. The import streams the kind in a second pass over the upload, one loadout at a time,
 because it is most of the file. An item merge moves the default item of a port onto the survivor.
-
-> [!note] Specified, not implemented
-> For the loadouts of hangar ships ([#4316](https://github.com/krt-profit/basetool/issues/4316)), a ship port also stores
-> p4kx's `mountFlags` (`editability` and `swapOnly`) and `visibility`, both `null` when the export
-> omits them; an item port does the same (REQ-P4K-101). A word in `unknownWords` is counted in the
-> change report and never interpreted. The digest covers both, and REQ-P4K-103 reads them.
 
 **Acceptance**
 
@@ -3696,10 +3738,13 @@ because it is most of the file. An item merge moves the default item of a port o
 - [x] The digest covers every stored value of a port and its place in the tree, not the row ids.
 - [x] A ship port stores the display names of its key with their origin; a changed text rewrites
   the tree.
-- [ ] A ship port and an item port store `mountFlags` and `visibility`; an export without them leaves
+- [x] A ship port and an item port store `mountFlags` and `visibility`; an export without them leaves
   both `null`.
+- [x] A flag p4kx does not interpret is one report row per run and kind with its ports; an unknown
+  editability or visibility is stored as `null` and reported.
 
-**Enforced by:** `P4kLoadoutImportTest`, `LoadoutTreeDigestTest`, `CanonicalDigestTest` ·
+**Enforced by:** `P4kLoadoutImportTest`, `P4kItemLoadoutImportTest`, `LoadoutTreeDigestTest`,
+`CanonicalDigestTest`, `P4kEnumCheckConstraintTest` ·
 **Related:** ADR-0447, ADR-0457 · **Issues:** #3027, #3045, #2822
 
 ### REQ-P4K-041 — a paint is an item, and its ships are a link table
@@ -4420,7 +4465,7 @@ Amendment 2
 
 The `loadouts` kind also lists the default loadout of items (`entityKind = item`). The import stores
 each listed item's tree in `game_item_loadout_port` (`V510`) with the columns of
-`ship_type_loadout_port` (REQ-P4K-040), the item as `owner_item_id`, and the port's display name
+`ship_type_loadout_port` (REQ-P4K-040; mount flags and visibility included), the item as `owner_item_id`, and the port's display name
 in `display_name_en` and `display_name_de`: the catalogue names it by localisation key
 (`displayNameKey`), which the import resolves through the text tables, case-insensitively. The names
 are game texts (REQ-P4K-033); a resolved name's origin joins the port's (REQ-P4K-085), and a key
@@ -5021,6 +5066,36 @@ the selection `all`), keyed by the type's GUID, in `resource_type` (`V536`).
 `P4kResourceTypeCargoContainer`, `P4kResourceTypeReconciler`, `ResourceType`,
 `ResourceTypeCargoContainer`, V536 · **Issues:** #3102
 
+### REQ-P4K-120 — the game's cargo loading times and fees are imported
+
+The game keeps the times and fees of loading cargo in two global records: `cargoLoadingGlobals` and
+`shopCommodityGlobals`. The import stores each as the kind `CARGO_LOADING_RULE` (completeness key
+`cargoLoadingRules`, complete while both datasets are listed with the selection `all`), keyed by its
+GUID, in `cargo_loading_rule` (`V548`), for the loading time and the auto-load fee of a trade route
+(REQ-TRADE-015).
+
+- **Times**, in seconds: `base_loading_seconds` and `base_unloading_seconds` of a job, the seconds
+  each box adds (`box_loading_seconds`, `box_unloading_seconds`) and `deck_seconds_per_scu` at a
+  cargo deck.
+- **Fee**, in aUEC: `base_fee` of a job and what each box adds (`box_fees`).
+- **Per box size.** Such a column holds one entry per size the record states, by ascending size,
+  from 0.125 to 32 SCU. A stated zero is a value; a size without a value has no entry.
+- **One record, its own columns.** The columns of the other record stay `NULL`. Each mirrors the
+  record, an unstated value as `NULL`, and carries its origin in `p4k_value_origins` (REQ-P4K-085).
+- **Runs.** A record is matched by its GUID, reported, stamped and swept like the other kinds
+  (REQ-P4K-011), opens no review case and can be corrected (REQ-P4K-108).
+
+**Acceptance**
+
+- [x] An APPLY stores the times and the fee per box size in order, an explicit zero included, and
+  leaves what a record does not state `NULL`.
+- [x] Each column is attested with the origin of its cells.
+- [x] A second APPLY changes nothing, and a changed time is one `CHANGED` row.
+
+**Enforced by:** `P4kCargoLoadingImportTest`, `P4kEnumCheckConstraintTest` · **Code:**
+`P4kReducedCargoLoading`, `P4kCargoLoadingRuleDto`, `P4kCargoLoadingReconciler`,
+`CargoLoadingRule`, `CargoBoxValue`, V548 · **Issues:** #4183
+
 ### REQ-P4K-114 — the reputation records, the perk lists and the game factions keep their origins
 
 The records of REQ-P4K-089 and REQ-P4K-090 keep, beside their values, whether each value comes
@@ -5069,6 +5144,119 @@ import has not attested yet.
 `P4kGameFactionImportTest` · **Code:** `P4kReducedReputation`, `P4kReducedPerkLists`,
 `P4kReducedGameFactions`, `P4kReputationReconciler`, `P4kPerkListReconciler`,
 `P4kGameFactionReconciler`, `ReputationPerk`, `GameFactionFriendlyFire`, V538 · **Issues:** #3104
+
+### REQ-P4K-119 — the values a ship loadout adds up are stored per item
+
+The loadout calculator (REQ-LCALC-003) reads values the catalogue states about a part and no page
+shows on its own. The import stores each kind in a table of its own, written by the import only.
+
+| Value | Table | Dataset | Completeness key |
+| --- | --- | --- | --- |
+| Cargo grid | `game_item_cargo_grid` (`V542`) | `configurations.facilities` | `cargoGrids` |
+| Missile and torpedo | `game_item_missile` (`V543`) | `configurations.explosives` | `missiles` |
+| Generated power and coolant | `game_item_resource_output` (`V543`) | `configurations.resourceComponents` | `resourceOutput` |
+| Signature | `game_item_signature` (`V544`) | `configurations.resourceComponents` | `signatures` |
+| Flight controller | `game_item_flight_controller` (`V545`) | `configurations.ifcs` | `flightControllers` |
+| Pilot control | `game_item_pilot_control` (`V547`) | `configurations.turretHealth` | `pilotControl` |
+| Power pools of a ship | `ship_type.power_pools` (`V544`, JSON) | `declarations.resourceNetworkLinks` | the ships' |
+| Fire mode | `game_item_weapon_mode.details` (`V543`, JSON) | the stat sources of REQ-P4K-030 | the items' |
+
+- **One row per item** that states a value, with the strictest origin of the cells read
+  (REQ-P4K-085). An item with several components of a kind takes the one with the lowest
+  `componentOrdinal`. An absent or `null` value is stored as `NULL`, a present zero as zero.
+- **Cargo grid.** A `cargoGrid` facility states its capacity in SCU (`capacity.scu`) and whether it
+  holds only mined material (`miningOnly`). Its container sizes are judged by the rule of
+  REQ-P4K-104 for this one grid: empty for a mining-only grid, `NULL` where the catalogue states no
+  mining flag, no limits or no container shape.
+- **Missile and torpedo.** The damage of one explosion in damage points, one column per damage type,
+  and its radii in metres, from the `missile` configuration's `explosionParams`. The selection
+  `missileItems` lists every one. A damage payload other than `info` is unreadable.
+- **Generated power and coolant.** The first generation flow of each, the one the blueprint stat
+  reads (REQ-P4K-030), with the unit it is stated in: power segments, or standard, hundredth or
+  millionth resource units per second. Amounts of different units are never converted. An unknown
+  unit is unreadable. What a component draws is an item fact (REQ-P4K-111).
+- **Signature.** The nominal electromagnetic and infrared signature of the resource component while
+  `Online` and while `Travelling`, the only states with one; the first state of a name counts. The
+  decay rate is not stored, since no value is calculated from it.
+- **Flight controller.** Its speed limits in metres per second (`scmSpeed`, `maxSpeed`,
+  `boostSpeedForward`, `boostSpeedBackward`) and its highest rotation rate per axis
+  (`maxAngularVelocity`) in degrees per second: `x` is pitch, `y` roll and `z` yaw (evidence below).
+  A ship's values are those of the controller its loadout mounts. The two afterburner blocks are not
+  stored: REQ-LCALC-003 shows the plain rotation, and the catalogue does not state which block the
+  game uses.
+- **Pilot control.** Whether a turret or mount lets the vehicle's pilot fire it
+  (`allowVehiclePilot`), the mark the preset of the weapon groups reads (REQ-LCALC-006). A turret
+  whose mark is `null` or absent has no row, which differs from `false`.
+- **Power pools of a ship.** Whether the ship distributes power at most by default and its pools in
+  slot order: the kind (`FixedPowerPool`, `DynamicPowerPool`), the item type it feeds, a fixed
+  pool's size and a dynamic pool's most items, negative for no limit. An empty slot has no pool; the
+  others keep their slot number. The column is a fact the P4K leads (REQ-P4K-031), so an unstated or
+  unreadable value keeps the stored one; an unknown kind is reported on the ship (field
+  `powerPools.<path>`).
+- **Fire mode.** Beside its base values (REQ-P4K-030) a fire-mode entry states the damage of one
+  projectile per damage type, with the launcher's multiplier; of a burst the discharges and the
+  cooldown in seconds; of a charged mode the charge time and cooldown in seconds, whether a partial
+  charge counts, whether it fires at full charge only and the damage multiplier. A charged entry's
+  damage is the one at full charge. From the action that fires it states the heat of a discharge and
+  a rapid mode's spin-up, spin-down and whether it fires meanwhile; from the ammunition's record the
+  penetration (`penetrationParams`, `maxPenetrationThickness`) and the damage falloff per damage type
+  (`damageDropParams`), as the ammunition states it and before any multiplier. Heat and times are in
+  the game's own units. Of several rows of one entry the first counts. The details carry the entry's origin, follow its writes and
+  never decide which entries a weapon lists.
+- **Unreadable.** Every run, a preview too, reports each value it cannot read as an
+  `UNKNOWN_VALUE` row of the item (field `<key>.<path>`, such as `cargoGrids.capacity.scu`,
+  REQ-P4K-003) and keeps the item's stored row.
+- **Writes.** An APPLY writes a table only while the catalogue lists its dataset completely. It
+  stores changed values, removes the row of a listed item that states none, and a complete item
+  kind also removes the rows of items it no longer lists. An item merge moves a row onto a survivor
+  that has none.
+- **Not on the exchange.** The exchange's `stats` do not carry these values.
+
+**Evidence for the axes and the unit of the rotation.** Neither the game records nor the p4kx
+documentation name them. The publisher's ship matrix
+(`https://robertsspaceindustries.com/ship-matrix`) lists pitch, yaw and roll per ship in `deg/s`. Of
+its 258 ships 195 state speeds and rotation. For each of them a flight controller of the LIVE export
+(`sc-alpha-5.0.0`, change 13468618) with the same `scmSpeed` and `maxSpeed` holds exactly those
+numbers under `x` = pitch, `y` = roll and `z` = yaw. For the 112 ships whose three rates differ no
+other assignment fits, for example:
+
+| Ship | Pitch, roll, yaw in the ship matrix | `x`, `y`, `z` in the export |
+| --- | --- | --- |
+| Gladius | 68, 200, 52 | 68, 200, 52 |
+| Avenger Titan | 53, 190, 48 | 53, 190, 48 |
+| Cutlass Black | 39, 110, 35 | 39, 110, 35 |
+
+**Acceptance**
+
+- [x] A cargo grid's capacity, mining flag and container sizes are read with their origin; a
+  mining-only grid takes no container, and one the catalogue does not state enough of has unknown
+  sizes.
+- [x] A capacity the catalogue cannot read is reported, never zero, and keeps the stored row.
+- [x] A missile's damage per type and its radii are read; another damage payload and an unreadable
+  type are reported.
+- [x] What a component generates keeps its unit; a zero is a value, an unknown unit is reported.
+- [x] The signature online and travelling is stored, a zero included; other states have none.
+- [x] A flight controller's speed and rotation limits are stored; a missing one is unstated.
+- [x] A ship's power pools are stored in slot order with their origin; an unknown kind is reported
+  and keeps the stored pools.
+- [x] A burst's and a charge's timing and the damage per type are stored with the fire mode, at full
+  charge for a charged one; a changed detail updates the entry.
+- [x] A mode's heat and spin-up are those of its action, its penetration and falloff those of its
+  ammunition; a projectile without a falloff has none, and rows differing in these values alone stay
+  one entry.
+- [x] A turret's mark is stored with `true` and `false`; one without a mark has no row.
+- [x] A second APPLY updates a changed value and removes the row of an item without the component; a
+  partial dataset and a preview change nothing.
+- [x] An item merge moves a row onto a survivor without one and keeps a survivor's own.
+
+**Enforced by:** `P4kLoadoutValueImportTest`, `P4kReducedCargoGridsTest`,
+`P4kReducedLoadoutValuesTest`, `P4kReducedPowerPoolsTest`, `P4kPowerPoolImportTest`,
+`P4kReducedWeaponModesTest`, `P4kWeaponModeImportTest`,
+`GameItemWeaponModeWriterTest` · **Code:** `P4kItemLoadoutValues`, `P4kReducedLoadoutValues`,
+`P4kReducedFields`, `P4kReducedComponents`, `P4kItemValueReconciler`, `P4kLoadoutValueReconciler`,
+`P4kReducedPowerPools`, `GameItemCargoGrid`, `GameItemMissile`, `GameItemResourceOutput`,
+`GameItemSignature`, `GameItemFlightController`, `GameItemPilotControl`, `ShipPowerPools`,
+`WeaponModeDetails`, V542–V545, V547 · **Issues:** #4447, #4448, #4449, #4450, #4451
 
 ## Out of scope
 

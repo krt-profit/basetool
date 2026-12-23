@@ -96,6 +96,8 @@ exception; it belongs to the trade routes and the starmap.
 - A value with a crafting rule is computed at the qualities of the entry (REQ-INV-074); any other
   value of a crafted part is its stored value.
 - Fixed parts count like any other.
+- The rotation is pitch, yaw and roll in degrees per second, without boost; REQ-P4K-119 holds the
+  assignment of the stored axes and its evidence.
 - The data the import does not hold yet is added to [`p4k-catalogue.md`](p4k-catalogue.md) by the
   change that imports it. Until its data is there, a value is absent.
 

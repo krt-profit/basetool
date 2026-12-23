@@ -65,6 +65,7 @@ public class ItemReconciliationService {
   private final GameItemRepository items;
   private final GameItemRedirectRepository redirects;
   private final CatalogueItemReassignmentRepository recipes;
+  private final P4kLoadoutValueReconciler loadoutValues;
   private final GameItemPriceRepository prices;
   private final GameItemStatRepository stats;
   private final GameItemWeaponModeRepository weaponModes;
@@ -317,6 +318,7 @@ public class ItemReconciliationService {
     references += recipes.defaultMounts(retiredId, survivorId);
     references += recipes.fuelCapacity(retiredId, survivorId);
     references += recipes.miningLaser(retiredId, survivorId);
+    references += loadoutValues.reassign(retiredId, survivorId);
     references += recipes.itemTags(retiredId, survivorId);
     references += recipes.itemPorts(retiredId, survivorId);
     references += recipes.itemFacts(retiredId, survivorId);

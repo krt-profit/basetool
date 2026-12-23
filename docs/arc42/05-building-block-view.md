@@ -281,6 +281,8 @@ REQ-INV-029). `P4kFuelCapacityReconciler` stores each fuel tank's capacity
 over the tanks of its default loadout before the ships are reconciled (REQ-P4K-031).
 `P4kMiningLaserReconciler` stores each mining laser's throttle minimum and modifiers
 (`GameItemMiningLaser`, REQ-P4K-105), which a mining laser blueprint's recipe shows.
+`P4kLoadoutValueReconciler` keeps one table per kind of value a ship loadout adds up, such as a
+cargo grid's capacity (`GameItemCargoGrid`, REQ-P4K-119), each through a `P4kItemValueReconciler`.
 `P4kReducedCargoGrids` derives the container sizes a ship's cargo grids take from the grids it
 mounts and the freight containers `P4kCargoContainers` picks from the space the cargo items occupy
 (`P4kCargoBox`, REQ-P4K-104, ADR-0459).
@@ -291,6 +293,8 @@ with their texts, rules and lists, and the contract scenarios with their reward 
 (`GameContract`, `GameContractScenario`, REQ-P4K-109).
 `P4kResourceTypeReconciler` stores the resource types with their default cargo containers
 (`ResourceType`, REQ-P4K-113).
+`P4kCargoLoadingReconciler` stores the game's cargo loading times and fees (`CargoLoadingRule`,
+REQ-P4K-120).
 `P4kItemTagReconciler` stores the tags of each item's attachment (`GameItemTags`), and the loadout
 ports keep the tags they offer beside those they require (REQ-P4K-102).
 These three keep one row per item and share `P4kItemRowReconciler`, which owns the unknown-value

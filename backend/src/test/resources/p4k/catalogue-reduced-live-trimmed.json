@@ -16,7 +16,7 @@
    "archiveModified": "2026-12-02T14:50:13Z",
    "archiveKey": "given",
    "encryptedEntriesUnread": 0,
-   "toolVersion": "0.5.2",
+   "toolVersion": "0.5.6",
    "exportedAt": "2026-12-14T05:28:42Z"
   },
   "exportHealth": {
@@ -24,29 +24,38 @@
    "scope": [
     "completeness",
     "configurations",
+    "configurations.ammoContainers",
     "configurations.attachableModifiers",
     "configurations.blueprintTiers",
     "configurations.cargoLoadingGlobals",
     "configurations.clothing",
     "configurations.craftingGlobal",
     "configurations.durability",
+    "configurations.explosives",
     "configurations.facilities",
+    "configurations.ifcs",
     "configurations.itemAttachmentConstraints",
     "configurations.itemPorts",
     "configurations.itemRadars",
     "configurations.jumpPointConfigurations",
+    "configurations.miningLasers",
+    "configurations.missileConfigurations",
     "configurations.missionBoards",
     "configurations.quantumDrives",
     "configurations.resourceComponents",
+    "configurations.resourceContainers",
     "configurations.shieldGenerators",
     "configurations.shopCommodityGlobals",
     "configurations.suitArmor",
+    "configurations.thrusters",
+    "configurations.turretHealth",
     "configurations.vehicleArmor",
     "configurations.weaponActions",
     "contractScenarios",
     "declarations",
     "declarations.blueprintRewardSources",
     "declarations.resourceGroupMembers",
+    "declarations.resourceNetworkLinks",
     "declarations.shopInventoryResolution",
     "definitions",
     "definitions.ammoDefinitions",
@@ -62,11 +71,13 @@
     "definitions.gameplayProperties",
     "definitions.items",
     "definitions.manufacturers",
+    "definitions.missionLocalities",
     "definitions.reputationContexts",
     "definitions.reputationPerks",
     "definitions.reputationScopes",
     "definitions.reputationStandings",
     "definitions.resourceGroups",
+    "definitions.resourceNetworkGlobals",
     "definitions.resourceTypes",
     "definitions.shopInventories",
     "definitions.starmapAmenities",
@@ -6736,6 +6747,11 @@
   },
   "completeness": [
    {
+    "path": "configurations.ammoContainers",
+    "rows": 0,
+    "selection": "all"
+   },
+   {
     "path": "configurations.attachableModifiers",
     "rows": 3,
     "selection": "all"
@@ -6766,7 +6782,17 @@
     "selection": "all"
    },
    {
+    "path": "configurations.explosives",
+    "rows": 0,
+    "selection": "missileItems"
+   },
+   {
     "path": "configurations.facilities",
+    "rows": 0,
+    "selection": "all"
+   },
+   {
+    "path": "configurations.ifcs",
     "rows": 0,
     "selection": "all"
    },
@@ -6791,6 +6817,16 @@
     "selection": "all"
    },
    {
+    "path": "configurations.miningLasers",
+    "rows": 0,
+    "selection": "miningLaserItems"
+   },
+   {
+    "path": "configurations.missileConfigurations",
+    "rows": 0,
+    "selection": "all"
+   },
+   {
     "path": "configurations.missionBoards",
     "rows": 0,
     "selection": "all"
@@ -6806,6 +6842,11 @@
     "selection": "all"
    },
    {
+    "path": "configurations.resourceContainers",
+    "rows": 0,
+    "selection": "fuelTankOwners"
+   },
+   {
     "path": "configurations.shieldGenerators",
     "rows": 1,
     "selection": "all"
@@ -6818,6 +6859,16 @@
    {
     "path": "configurations.suitArmor",
     "rows": 1,
+    "selection": "all"
+   },
+   {
+    "path": "configurations.thrusters",
+    "rows": 0,
+    "selection": "all"
+   },
+   {
+    "path": "configurations.turretHealth",
+    "rows": 0,
     "selection": "all"
    },
    {
@@ -6842,6 +6893,11 @@
    },
    {
     "path": "declarations.resourceGroupMembers",
+    "rows": 0,
+    "selection": "all"
+   },
+   {
+    "path": "declarations.resourceNetworkLinks",
     "rows": 0,
     "selection": "all"
    },
@@ -6916,6 +6972,11 @@
     "selection": "all"
    },
    {
+    "path": "definitions.missionLocalities",
+    "rows": 0,
+    "selection": "contractLocalities"
+   },
+   {
     "path": "definitions.reputationContexts",
     "rows": 2,
     "selection": "all"
@@ -6938,6 +6999,11 @@
    {
     "path": "definitions.resourceGroups",
     "rows": 3,
+    "selection": "all"
+   },
+   {
+    "path": "definitions.resourceNetworkGlobals",
+    "rows": 0,
     "selection": "all"
    },
    {
@@ -6973,7 +7039,7 @@
    {
     "path": "loadouts",
     "rows": 2,
-    "selection": "shipAndVehicleRoots"
+    "selection": "all"
    },
    {
     "path": "paints",
@@ -10789,6 +10855,20 @@
        ],
        "containsEncryptedSource": false
       },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": false
+      },
+      "visibility": {
+       "state": "present",
+       "value": "unspecified",
+       "containsEncryptedSource": null
+      },
       "portTags": {
        "state": "present",
        "value": [],
@@ -10858,6 +10938,20 @@
         "uneditable"
        ],
        "containsEncryptedSource": false
+      },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": false
+      },
+      "visibility": {
+       "state": "present",
+       "value": "unspecified",
+       "containsEncryptedSource": null
       },
       "portTags": {
        "state": "present",
@@ -10935,6 +11029,25 @@
         "uneditable"
        ],
        "containsEncryptedSource": false
+      },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": [
+         {
+          "word": "select",
+          "suggestedEditability": null
+         }
+        ]
+       },
+       "containsEncryptedSource": false
+      },
+      "visibility": {
+       "state": "present",
+       "value": "unspecified",
+       "containsEncryptedSource": null
       },
       "portTags": {
        "state": "present",
@@ -11027,6 +11140,25 @@
        ],
        "containsEncryptedSource": false
       },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": [
+         {
+          "word": "select",
+          "suggestedEditability": null
+         }
+        ]
+       },
+       "containsEncryptedSource": false
+      },
+      "visibility": {
+       "state": "present",
+       "value": "unspecified",
+       "containsEncryptedSource": null
+      },
       "portTags": {
        "state": "present",
        "value": [
@@ -11104,6 +11236,20 @@
          ],
          "containsEncryptedSource": false
         },
+        "mountFlags": {
+         "state": "present",
+         "value": {
+          "editability": "uneditable",
+          "swapOnly": false,
+          "unknownWords": []
+         },
+         "containsEncryptedSource": false
+        },
+        "visibility": {
+         "state": "present",
+         "value": "unspecified",
+         "containsEncryptedSource": null
+        },
         "portTags": {
          "state": "present",
          "value": [],
@@ -11179,6 +11325,20 @@
           "uneditable"
          ],
          "containsEncryptedSource": false
+        },
+        "mountFlags": {
+         "state": "present",
+         "value": {
+          "editability": "uneditable",
+          "swapOnly": false,
+          "unknownWords": []
+         },
+         "containsEncryptedSource": false
+        },
+        "visibility": {
+         "state": "present",
+         "value": "unspecified",
+         "containsEncryptedSource": null
         },
         "portTags": {
          "state": "present",
@@ -11256,6 +11416,20 @@
          ],
          "containsEncryptedSource": false
         },
+        "mountFlags": {
+         "state": "present",
+         "value": {
+          "editability": "uneditable",
+          "swapOnly": false,
+          "unknownWords": []
+         },
+         "containsEncryptedSource": false
+        },
+        "visibility": {
+         "state": "present",
+         "value": "unspecified",
+         "containsEncryptedSource": null
+        },
         "portTags": {
          "state": "present",
          "value": [],
@@ -11332,6 +11506,20 @@
          ],
          "containsEncryptedSource": false
         },
+        "mountFlags": {
+         "state": "present",
+         "value": {
+          "editability": "uneditable",
+          "swapOnly": false,
+          "unknownWords": []
+         },
+         "containsEncryptedSource": false
+        },
+        "visibility": {
+         "state": "present",
+         "value": "unspecified",
+         "containsEncryptedSource": null
+        },
         "portTags": {
          "state": "present",
          "value": [],
@@ -11390,6 +11578,20 @@
         "uneditable"
        ],
        "containsEncryptedSource": false
+      },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": false
+      },
+      "visibility": {
+       "state": "present",
+       "value": "unspecified",
+       "containsEncryptedSource": null
       },
       "portTags": {
        "state": "present",
@@ -11461,6 +11663,20 @@
        ],
        "containsEncryptedSource": false
       },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": false
+      },
+      "visibility": {
+       "state": "present",
+       "value": "unspecified",
+       "containsEncryptedSource": null
+      },
       "portTags": {
        "state": "present",
        "value": [],
@@ -11527,6 +11743,20 @@
          "state": "present",
          "value": [],
          "containsEncryptedSource": false
+        },
+        "mountFlags": {
+         "state": "present",
+         "value": {
+          "editability": "presentUnmarked",
+          "swapOnly": false,
+          "unknownWords": []
+         },
+         "containsEncryptedSource": false
+        },
+        "visibility": {
+         "state": "present",
+         "value": "unspecified",
+         "containsEncryptedSource": null
         },
         "portTags": {
          "state": "present",
@@ -11596,6 +11826,20 @@
          "value": [],
          "containsEncryptedSource": false
         },
+        "mountFlags": {
+         "state": "present",
+         "value": {
+          "editability": "presentUnmarked",
+          "swapOnly": false,
+          "unknownWords": []
+         },
+         "containsEncryptedSource": false
+        },
+        "visibility": {
+         "state": "present",
+         "value": "unspecified",
+         "containsEncryptedSource": null
+        },
         "portTags": {
          "state": "present",
          "value": [
@@ -11654,6 +11898,20 @@
          "state": "present",
          "value": [],
          "containsEncryptedSource": false
+        },
+        "mountFlags": {
+         "state": "present",
+         "value": {
+          "editability": "presentUnmarked",
+          "swapOnly": false,
+          "unknownWords": []
+         },
+         "containsEncryptedSource": false
+        },
+        "visibility": {
+         "state": "present",
+         "value": "unspecified",
+         "containsEncryptedSource": null
         },
         "portTags": {
          "state": "present",
@@ -11726,6 +11984,20 @@
         "editable"
        ],
        "containsEncryptedSource": false
+      },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "editable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": false
+      },
+      "visibility": {
+       "state": "present",
+       "value": "unspecified",
+       "containsEncryptedSource": null
       },
       "portTags": {
        "state": "present",
@@ -11801,6 +12073,20 @@
        ],
        "containsEncryptedSource": false
       },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": false
+      },
+      "visibility": {
+       "state": "present",
+       "value": "unspecified",
+       "containsEncryptedSource": null
+      },
       "portTags": {
        "state": "present",
        "value": [],
@@ -11871,6 +12157,20 @@
        ],
        "containsEncryptedSource": false
       },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": false
+      },
+      "visibility": {
+       "state": "present",
+       "value": "unspecified",
+       "containsEncryptedSource": null
+      },
       "portTags": {
        "state": "present",
        "value": [],
@@ -11940,6 +12240,20 @@
         "uneditable"
        ],
        "containsEncryptedSource": false
+      },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": false
+      },
+      "visibility": {
+       "state": "present",
+       "value": "unspecified",
+       "containsEncryptedSource": null
       },
       "portTags": {
        "state": "present",
@@ -12016,6 +12330,20 @@
          ],
          "containsEncryptedSource": false
         },
+        "mountFlags": {
+         "state": "present",
+         "value": {
+          "editability": "editable",
+          "swapOnly": false,
+          "unknownWords": []
+         },
+         "containsEncryptedSource": false
+        },
+        "visibility": {
+         "state": "present",
+         "value": "unspecified",
+         "containsEncryptedSource": null
+        },
         "portTags": {
          "state": "present",
          "value": [],
@@ -12088,6 +12416,20 @@
        ],
        "containsEncryptedSource": false
       },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": false
+      },
+      "visibility": {
+       "state": "present",
+       "value": "unspecified",
+       "containsEncryptedSource": null
+      },
       "portTags": {
        "state": "present",
        "value": [],
@@ -12157,6 +12499,20 @@
         "uneditable"
        ],
        "containsEncryptedSource": false
+      },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": false
+      },
+      "visibility": {
+       "state": "present",
+       "value": "unspecified",
+       "containsEncryptedSource": null
       },
       "portTags": {
        "state": "present",
@@ -12228,6 +12584,20 @@
        ],
        "containsEncryptedSource": false
       },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": false
+      },
+      "visibility": {
+       "state": "present",
+       "value": "unspecified",
+       "containsEncryptedSource": null
+      },
       "portTags": {
        "state": "present",
        "value": [],
@@ -12297,6 +12667,20 @@
         "uneditable"
        ],
        "containsEncryptedSource": false
+      },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": false
+      },
+      "visibility": {
+       "state": "present",
+       "value": "unspecified",
+       "containsEncryptedSource": null
       },
       "portTags": {
        "state": "present",
@@ -12368,6 +12752,20 @@
        ],
        "containsEncryptedSource": false
       },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": false
+      },
+      "visibility": {
+       "state": "present",
+       "value": "unspecified",
+       "containsEncryptedSource": null
+      },
       "portTags": {
        "state": "present",
        "value": [],
@@ -12437,6 +12835,20 @@
         "uneditable"
        ],
        "containsEncryptedSource": false
+      },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": false
+      },
+      "visibility": {
+       "state": "present",
+       "value": "unspecified",
+       "containsEncryptedSource": null
       },
       "portTags": {
        "state": "present",
@@ -12508,6 +12920,20 @@
        ],
        "containsEncryptedSource": false
       },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": false
+      },
+      "visibility": {
+       "state": "present",
+       "value": "unspecified",
+       "containsEncryptedSource": null
+      },
       "portTags": {
        "state": "present",
        "value": [],
@@ -12577,6 +13003,20 @@
         "uneditable"
        ],
        "containsEncryptedSource": false
+      },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": false
+      },
+      "visibility": {
+       "state": "present",
+       "value": "unspecified",
+       "containsEncryptedSource": null
       },
       "portTags": {
        "state": "present",
@@ -12668,6 +13108,20 @@
        ],
        "containsEncryptedSource": true
       },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "editable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": true
+      },
+      "visibility": {
+       "state": "present",
+       "value": "visible",
+       "containsEncryptedSource": true
+      },
       "portTags": {
        "state": "absent",
        "value": null,
@@ -12740,6 +13194,20 @@
        ],
        "containsEncryptedSource": true
       },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": true
+      },
+      "visibility": {
+       "state": "present",
+       "value": "visible",
+       "containsEncryptedSource": true
+      },
       "portTags": {
        "state": "absent",
        "value": null,
@@ -12806,6 +13274,20 @@
          "state": "present",
          "value": [],
          "containsEncryptedSource": false
+        },
+        "mountFlags": {
+         "state": "present",
+         "value": {
+          "editability": "presentUnmarked",
+          "swapOnly": false,
+          "unknownWords": []
+         },
+         "containsEncryptedSource": false
+        },
+        "visibility": {
+         "state": "present",
+         "value": "unspecified",
+         "containsEncryptedSource": null
         },
         "portTags": {
          "state": "present",
@@ -12879,6 +13361,20 @@
        ],
        "containsEncryptedSource": true
       },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": true
+      },
+      "visibility": {
+       "state": "present",
+       "value": "visible",
+       "containsEncryptedSource": true
+      },
       "portTags": {
        "state": "absent",
        "value": null,
@@ -12947,6 +13443,20 @@
        "value": [
         "uneditable"
        ],
+       "containsEncryptedSource": true
+      },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": true
+      },
+      "visibility": {
+       "state": "present",
+       "value": "visible",
        "containsEncryptedSource": true
       },
       "portTags": {
@@ -13020,6 +13530,20 @@
        ],
        "containsEncryptedSource": true
       },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": true
+      },
+      "visibility": {
+       "state": "present",
+       "value": "invisible",
+       "containsEncryptedSource": true
+      },
       "portTags": {
        "state": "absent",
        "value": null,
@@ -13089,6 +13613,20 @@
         "invisible",
         "uneditable"
        ],
+       "containsEncryptedSource": true
+      },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": true
+      },
+      "visibility": {
+       "state": "present",
+       "value": "invisible",
        "containsEncryptedSource": true
       },
       "portTags": {
@@ -13162,6 +13700,20 @@
        ],
        "containsEncryptedSource": true
       },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "editable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": true
+      },
+      "visibility": {
+       "state": "present",
+       "value": "invisible",
+       "containsEncryptedSource": true
+      },
       "portTags": {
        "state": "absent",
        "value": null,
@@ -13231,6 +13783,20 @@
         "invisible",
         "uneditable"
        ],
+       "containsEncryptedSource": true
+      },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": true
+      },
+      "visibility": {
+       "state": "present",
+       "value": "invisible",
        "containsEncryptedSource": true
       },
       "portTags": {
@@ -13304,6 +13870,20 @@
        ],
        "containsEncryptedSource": true
       },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": true
+      },
+      "visibility": {
+       "state": "present",
+       "value": "invisible",
+       "containsEncryptedSource": true
+      },
       "portTags": {
        "state": "absent",
        "value": null,
@@ -13373,6 +13953,20 @@
         "invisible",
         "uneditable"
        ],
+       "containsEncryptedSource": true
+      },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": true
+      },
+      "visibility": {
+       "state": "present",
+       "value": "invisible",
        "containsEncryptedSource": true
       },
       "portTags": {
@@ -13446,6 +14040,20 @@
        ],
        "containsEncryptedSource": true
       },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "editable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": true
+      },
+      "visibility": {
+       "state": "present",
+       "value": "invisible",
+       "containsEncryptedSource": true
+      },
       "portTags": {
        "state": "absent",
        "value": null,
@@ -13515,6 +14123,20 @@
         "invisible",
         "uneditable"
        ],
+       "containsEncryptedSource": true
+      },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": true
+      },
+      "visibility": {
+       "state": "present",
+       "value": "invisible",
        "containsEncryptedSource": true
       },
       "portTags": {
@@ -13588,6 +14210,20 @@
        ],
        "containsEncryptedSource": true
       },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": true
+      },
+      "visibility": {
+       "state": "present",
+       "value": "invisible",
+       "containsEncryptedSource": true
+      },
       "portTags": {
        "state": "absent",
        "value": null,
@@ -13657,6 +14293,20 @@
         "invisible",
         "uneditable"
        ],
+       "containsEncryptedSource": true
+      },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": true
+      },
+      "visibility": {
+       "state": "present",
+       "value": "invisible",
        "containsEncryptedSource": true
       },
       "portTags": {
@@ -13735,6 +14385,20 @@
        ],
        "containsEncryptedSource": true
       },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "editable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": true
+      },
+      "visibility": {
+       "state": "present",
+       "value": "visible",
+       "containsEncryptedSource": true
+      },
       "portTags": {
        "state": "absent",
        "value": null,
@@ -13811,6 +14475,20 @@
        ],
        "containsEncryptedSource": true
       },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "editable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": true
+      },
+      "visibility": {
+       "state": "present",
+       "value": "visible",
+       "containsEncryptedSource": true
+      },
       "portTags": {
        "state": "absent",
        "value": null,
@@ -13881,6 +14559,20 @@
         "uneditable"
        ],
        "containsEncryptedSource": false
+      },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": false
+      },
+      "visibility": {
+       "state": "present",
+       "value": "invisible",
+       "containsEncryptedSource": null
       },
       "portTags": {
        "state": "present",
@@ -13956,6 +14648,20 @@
           "editable"
          ],
          "containsEncryptedSource": false
+        },
+        "mountFlags": {
+         "state": "present",
+         "value": {
+          "editability": "editable",
+          "swapOnly": false,
+          "unknownWords": []
+         },
+         "containsEncryptedSource": false
+        },
+        "visibility": {
+         "state": "present",
+         "value": "unspecified",
+         "containsEncryptedSource": null
         },
         "portTags": {
          "state": "present",
@@ -14035,6 +14741,20 @@
          ],
          "containsEncryptedSource": false
         },
+        "mountFlags": {
+         "state": "present",
+         "value": {
+          "editability": "editable",
+          "swapOnly": false,
+          "unknownWords": []
+         },
+         "containsEncryptedSource": false
+        },
+        "visibility": {
+         "state": "present",
+         "value": "unspecified",
+         "containsEncryptedSource": null
+        },
         "portTags": {
          "state": "present",
          "value": [],
@@ -14110,6 +14830,20 @@
        ],
        "containsEncryptedSource": false
       },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": false
+      },
+      "visibility": {
+       "state": "present",
+       "value": "invisible",
+       "containsEncryptedSource": null
+      },
       "portTags": {
        "state": "present",
        "value": [],
@@ -14181,6 +14915,20 @@
        ],
        "containsEncryptedSource": true
       },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": true
+      },
+      "visibility": {
+       "state": "present",
+       "value": "invisible",
+       "containsEncryptedSource": true
+      },
       "portTags": {
        "state": "absent",
        "value": null,
@@ -14249,6 +14997,20 @@
        "value": [
         "uneditable"
        ],
+       "containsEncryptedSource": true
+      },
+      "mountFlags": {
+       "state": "present",
+       "value": {
+        "editability": "uneditable",
+        "swapOnly": false,
+        "unknownWords": []
+       },
+       "containsEncryptedSource": true
+      },
+      "visibility": {
+       "state": "present",
+       "value": "visible",
        "containsEncryptedSource": true
       },
       "portTags": {
@@ -15303,6 +16065,10 @@
    }
   ],
   "configurations": {
+   "ammoContainers": {
+    "availability": "available",
+    "rows": []
+   },
    "attachableModifiers": {
     "availability": "available",
     "rows": [
@@ -16287,7 +17053,15 @@
      }
     ]
    },
+   "explosives": {
+    "availability": "available",
+    "rows": []
+   },
    "facilities": {
+    "availability": "available",
+    "rows": []
+   },
+   "ifcs": {
     "availability": "available",
     "rows": []
    },
@@ -16383,6 +17157,14 @@
     ]
    },
    "jumpPointConfigurations": {
+    "availability": "available",
+    "rows": []
+   },
+   "miningLasers": {
+    "availability": "available",
+    "rows": []
+   },
+   "missileConfigurations": {
     "availability": "available",
     "rows": []
    },
@@ -18653,6 +19435,10 @@
      }
     ]
    },
+   "resourceContainers": {
+    "availability": "available",
+    "rows": []
+   },
    "shieldGenerators": {
     "availability": "available",
     "rows": [
@@ -19121,6 +19907,14 @@
       }
      }
     ]
+   },
+   "thrusters": {
+    "availability": "available",
+    "rows": []
+   },
+   "turretHealth": {
+    "availability": "available",
+    "rows": []
    },
    "vehicleArmor": {
     "availability": "available",
@@ -20734,6 +21528,10 @@
     ]
    },
    "resourceGroupMembers": {
+    "availability": "available",
+    "rows": []
+   },
+   "resourceNetworkLinks": {
     "availability": "available",
     "rows": []
    },
@@ -27267,6 +28065,10 @@
      }
     ]
    },
+   "missionLocalities": {
+    "availability": "available",
+    "rows": []
+   },
    "reputationContexts": {
     "availability": "available",
     "rows": [
@@ -30153,6 +30955,10 @@
       }
      }
     ]
+   },
+   "resourceNetworkGlobals": {
+    "availability": "available",
+    "rows": []
    },
    "resourceTypes": {
     "availability": "available",
@@ -37768,10 +38574,14 @@
            "state": "present",
            "value": 84963,
            "containsEncryptedSource": false
+          },
+          "declaredContainer": {
+           "type": "primary"
           }
          }
         ],
-        "defaultAttachmentsComplete": true
+        "defaultAttachmentsComplete": true,
+        "unplacedAttachments": []
        },
        "containsEncryptedSource": false
       }

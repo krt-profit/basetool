@@ -66,6 +66,8 @@ import org.jetbrains.annotations.Nullable;
  *     stored before contract scenarios were imported
  * @param resourceTypes the resource-type counts (REQ-P4K-113); {@code null} in a result stored
  *     before resource types were imported
+ * @param cargoLoadingRules the cargo-loading-record counts (REQ-P4K-120); {@code null} in a result
+ *     stored without them
  * @param ingredientsResolved blueprint ingredient lines whose material or item the run resolved:
  *     the lines of the recipes the P4K delivers, and the newly linked lines of a recipe the Wiki
  *     wrote
@@ -100,6 +102,7 @@ public record P4kImportResultDto(
     @Nullable Counts contracts,
     @Nullable Counts contractScenarios,
     @Nullable Counts resourceTypes,
+    @Nullable Counts cargoLoadingRules,
     int ingredientsResolved,
     @Nullable UUID runId,
     @Nullable List<Sweep> sweeps,

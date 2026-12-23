@@ -538,12 +538,16 @@ A slot is listed when one of its port types is equipment:
   refused.
 - The list is one place in the backend, which the editor, the read views and the exchange follow.
 - A second list holds the types known to be left out. **A type on neither list** is not shown and is
-  reported after the import that brings it. A change of the code then puts it on one of the lists.
+  reported after the import that brings it: one `UNKNOWN_VALUE` row per type and kind in the change
+  report (`field_name` `types`), with the number of ports, and the gauge
+  `basetool_catalogue_port_types_unknown`. A change of the code then puts it on one of the lists.
+- The lists are `LoadoutSlotKind` and `LoadoutPortTypes` in `catalogue.api`. A port with several
+  equipment types is the kind of the first one.
 
 **Acceptance**
 
 - [ ] A display port and a battery port are not listed and take no entry.
-- [ ] An import with a type on neither list reports it by name.
+- [x] An import with a type on neither list reports it by name.
 
 #### REQ-LOADOUT-030 — A slot's name is derived, in German and English
 

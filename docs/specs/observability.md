@@ -4834,7 +4834,8 @@ alerts never carry `source="P4K"`.
   `"FACTION_REPUTATION"` (REQ-P4K-089), `"REPUTATION_PERK_LIST"` and `"GAME_FACTION"`
   (REQ-P4K-090); the blueprint pools are `kind="BLUEPRINT_POOL"` (REQ-P4K-106); the contracts and contract
   scenarios are `kind="CONTRACT"` and `kind="CONTRACT_SCENARIO"` (REQ-P4K-109); the resource types
-  are `kind="RESOURCE_TYPE"` (REQ-P4K-113). None of them opens a review case, so their
+  are `kind="RESOURCE_TYPE"` (REQ-P4K-113), the cargo loading records
+  `kind="CARGO_LOADING_RULE"` (REQ-P4K-120). None of them opens a review case, so their
   `basetool_p4k_review_cases_open` reads 0. The pledge dataset is `kind="SHIP_PLEDGE"`
   (REQ-P4K-087): its rows count the dataset's entries, `basetool_p4k_review_cases_open` its open
   review cases (`PLEDGE_AMBIGUOUS`, `PLEDGE_NOT_CREATABLE`, `PLEDGE_PLAYABLE_SHIP`,
@@ -5493,7 +5494,9 @@ Every label is a fixed enumeration (REQ-OBS-006).
   `basetool_loadout_disputed_values`.
 - `basetool_share_code_lookups_total{outcome}` with `loadout`, `route`, `unknown`, `limited`, and
   `basetool_sharing_bans`.
-- `basetool_catalogue_weapons_several_fire_modes` and `basetool_catalogue_port_types_unknown`.
+- `basetool_catalogue_weapons_several_fire_modes`.
+- `basetool_catalogue_port_types_unknown` (implemented, `P4kCatalogueBusinessGauges`): the distinct
+  port types of the last APPLY run's `UNKNOWN_VALUE` rows with `field_name` `types`.
 - `loadout_report_cleanup` (daily) reports through `TaskMetrics` and joins `ScheduledJobStale`.
 
 Alerts, all `warning`: **`LoadoutCalculatorSlow`**, **`LoadoutCalculatorFailures`**,
