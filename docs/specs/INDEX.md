@@ -111,6 +111,7 @@ where one exists. Architecture decisions have a separate [ADR register](../adr/R
 | [Refinery-order pagination and refinery locations](refinery-orders-overview.md) | REFINERY | Current |
 | [Loadouts of hangar ships](hangar-loadouts.md) | LOADOUT | Specified · [#2820](https://github.com/krt-profit/basetool/issues/2820) |
 | [Loadout calculator](loadout-calculator.md) | LCALC | Specified · [#2820](https://github.com/krt-profit/basetool/issues/2820) |
+| [Loadouts on the exchange](loadouts-exchange.md) | LXCH | Specified · [#2820](https://github.com/krt-profit/basetool/issues/2820) |
 | [Game patches, wipes and home locations](patch-change.md) | PATCH | Current · [#3328](https://github.com/krt-profit/basetool/issues/3328) |
 | [Member faction reputation](member-reputation.md) | REP | Current · [#3601](https://github.com/krt-profit/basetool/issues/3601) |
 
@@ -201,7 +202,7 @@ REQ-<AREA>-<NNN>     e.g. REQ-MOD-002, REQ-SEC-088
 `<AREA>` is drawn from the same vocabulary as the issue "Affected Area" and the labels:
 `AUTH`, `SEC`, `ORG`, `ORDERS`, `INV`, `MISSION`, `REFINERY`, `HANGAR`, `BANK`,
 `ADMIN`, `UEX`, `UI`, `BE`, `FE`, `I18N`, `DATA`, `OPS`, `OBS`, `API`, `NOTIF`, `INGEST`,
-`AUDIT`, `ROLE`, `MARKET`, `XCH` (the external client exchange), `BXCH` (the Kartellbank on the exchange), `OXCH` (job orders on the exchange), `SUP` (Bedarf & Spenden), `PUR` (Ankauf), `MOD` (backend module boundaries), `P4K` (the P4K catalogue import), `PATCH` (the patch change), `REP` (the members' faction reputation), `TRADE` (trade routes), `TXCH` (trade routes on the exchange), `MAP` (the starmap), `LOADOUT` (loadouts of hangar ships), `LCALC` (the loadout calculator). Numbers are never reused, even
+`AUDIT`, `ROLE`, `MARKET`, `XCH` (the external client exchange), `BXCH` (the Kartellbank on the exchange), `OXCH` (job orders on the exchange), `SUP` (Bedarf & Spenden), `PUR` (Ankauf), `MOD` (backend module boundaries), `P4K` (the P4K catalogue import), `PATCH` (the patch change), `REP` (the members' faction reputation), `TRADE` (trade routes), `TXCH` (trade routes on the exchange), `MAP` (the starmap), `LOADOUT` (loadouts of hangar ships), `LCALC` (the loadout calculator), `LXCH` (loadouts on the exchange). Numbers are never reused, even
 after a requirement is removed — mark it superseded instead: keep the heading, suffix it with
 `*(superseded)*` and open the body with a dated callout naming what replaced it (the convention
 `security-and-access.md` uses for REQ-SEC-018 / REQ-SEC-021). `REQ-APP-*` (e.g. `REQ-APP-SYNC-*`)

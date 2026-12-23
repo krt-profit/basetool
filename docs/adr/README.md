@@ -556,3 +556,4 @@ either end.
 | [0492](0492-erkul-is-linked-and-never-read.md) | Erkul is linked and never read | Accepted |
 | [0493](0493-the-calculator-shows-evidenced-values-and-p4kx-owns-every-formula.md) | The calculator shows evidenced values and p4kx owns every formula | Accepted |
 | [0494](0494-shared-loadouts-are-live-and-one-module-owns-every-share-code.md) | Shared loadouts are live and one module owns every share code | Accepted |
+| [0495](0495-loadouts-are-a-resource-of-their-own-on-the-exchange.md) | Loadouts are a resource of their own on the exchange | Accepted |

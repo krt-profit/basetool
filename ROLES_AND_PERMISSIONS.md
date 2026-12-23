@@ -1331,7 +1331,9 @@ is assigned to, until the mission ends; „Officer reach" is REQ-SEC-015 in the 
 | Read and close reports (page „Loadout-Meldungen") | — | — | — | — | ✅ |
 | Set and lift a sharing ban, for routes as well | — | — | — | — | ✅ (the member is told) |
 
-An admin's rights over their own loadouts are the owner's. Writes are audited under
+An admin's rights over their own loadouts are the owner's. A connected application acts for the owner with
+the scopes `exchange.loadouts.read`, `.write`, `.notes` and `.share`
+([`loadouts-exchange.md`](docs/specs/loadouts-exchange.md), REQ-LXCH-002). Writes are audited under
 `AuditDomain.LOADOUT`, the choice for a mission under `AuditDomain.MISSION`; notes, making a report and
 reads are documented exceptions (REQ-LOADOUT-045, REQ-LOADOUT-046).
 

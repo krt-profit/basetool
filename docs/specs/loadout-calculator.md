@@ -249,8 +249,7 @@ An admin takes a confirmed one to p4kx as an issue by hand; the Basetool sends n
 - [ ] The mark shows on that ship type only, and goes with a new Build or formula version.
 - [ ] After its confirmed reports are deleted, the mark stays.
 
-## Follows in later sections
+## Specified elsewhere
 
 Audit, metrics, alerts, the limit's number, retention, export and erasure of the reports are in
-REQ-LOADOUT-045 to REQ-LOADOUT-054; the scopes for connected applications follow with the exchange
-spec.
+REQ-LOADOUT-045 to REQ-LOADOUT-054. Connected applications get no computed values (REQ-LXCH-004).

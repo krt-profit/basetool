@@ -87,7 +87,8 @@ The guiding rules:
   that breaks a pair.
 - **Routes needing two scopes.** Opening a saved route needs `.plan` and `.read`; an edit step whose
   base is the flight needs `.plan` and `.fly`; a ship list with a hangar ship also needs
-  `exchange.hangar.read`. The backend checks the second scope where the body decides it, with the
+  `exchange.hangar.read`; one that names a stored loadout, and a saved route or flight in which one
+  counts, also `exchange.loadouts.read` (REQ-LXCH-010). The backend checks the second scope where the body decides it, with the
   same `403 SCOPE_MISSING`.
 - No client is granted a trade-route scope before its approval amendment in
   `docs/legal/approved-clients.md` (REQ-TXCH-019).
@@ -265,11 +266,13 @@ those, otherwise the stored ones.
 
 `POST …/jobs/search` carries every field of the web's form, validated as the web validates
 (REQ-TRADE-017…031): the ship list (types with a count, or hangar ships; drive, reserve and starting
-capital per ship), n from 2 to the search limit, round trip, start and end terminal, the objective
+capital per ship; per hangar ship optionally the loadout: the active one, the default one or a stored
+one by its id), n from 2 to the search limit, round trip, start and end terminal, the objective
 with its time limit or minimum profit, the place and commodity filters, forced and excluded
 terminals, avoided jump connections and systems, illegal and warning commodities, probably
 available, the rating thresholds and planned runs. A field left out takes the value of a fresh form
-(REQ-TRADE-027), never the browser's last values.
+(REQ-TRADE-027), never the browser's last values. For the loadout that is the active one with
+`exchange.loadouts.read` and the default one without (REQ-LXCH-010).
 
 **Acceptance**
 
@@ -283,7 +286,9 @@ stops as trade places with their terminals, the cargo plan per stop and per ship
 profit, duration, aUEC/h, the data version and the price age per planned commodity, the rating
 aggregates at every stop, the detour markers with their gateway sequence and extra time
 (REQ-TRADE-030), "demand unknown", runs covered and the deadline hint, each route with its index
-(0 for the best). It carries no member data.
+(0 for the best). It carries no member data. For a client with `exchange.loadouts.read` it carries the
+marks that come from a loadout; for one without, that hangar ships count with their default loadout
+(REQ-LXCH-010).
 
 **Acceptance**
 
@@ -297,6 +302,7 @@ aggregates at every stop, the detour markers with their gateway sequence and ext
   (`.plan`) carries a share code. Each starts a re-plan-cargo job on the stored stops with current
   data (fast lane), with the deviations against the stored snapshot marked, as the web opens them.
 - An optional ship list replaces the stored one ("compute with my ship"); it changes no stop.
+- A saved route in which a stored loadout counts needs `exchange.loadouts.read` (REQ-LXCH-010).
 - Opening a saved route refreshes its snapshot and "last opened" with the conditional write-back of
   REQ-TRADE-086; opening a shared route writes nothing.
 - The share-code lookup budget is shared by the web and the exchange. An unknown or revoked code
@@ -383,6 +389,8 @@ one search), `…/jobs/candidates` (candidates for a position, optionally for on
 - **Content only from a job result.** A save or a content replacement names a job and a route index
   while the job is readable; the server takes request, stops and snapshot from it. This is also how
   a shared route opened by its code, an edited result (index 0) or a build becomes the member's.
+- **Without `exchange.loadouts.read`** a saved route in which a stored loadout counts stands in the list
+  without figures; every other route on it answers `403 SCOPE_MISSING` (REQ-LXCH-010).
 - The member's limit of 50 saved routes answers `409 TRADE_ROUTE_SAVED_LIMIT`. Name and note are
   member free text and never enter audit details or logs.
 - Audited in the `TRADE_ROUTE` domain with the client id (REQ-AUDIT-005).
@@ -432,6 +440,8 @@ Under `exchange.traderoutes.fly`, for the member's personal flight
 - **One flight per member, on every channel.** A start while a flight runs answers
   `409 TRADE_ROUTE_FLIGHT_RUNNING`; a client abandons it first. Mission flights stay off the
   exchange.
+- **A flight in which a stored loadout counts** answers `403 SCOPE_MISSING` without
+  `exchange.loadouts.read`, for reads, writes and its history entry (REQ-LXCH-010).
 - **Writes.** Each carries an `Idempotency-Key` and counts one unit of the daily write quota (a
   five-stop flight takes about 30 to 60); no exchange journal and no undo in „Verbundene
   Anwendungen". Versions travel in the body: a stale row version or route counter is
@@ -520,7 +530,8 @@ Besides the exchange's gate contract (`404 NOT_FOUND`, `403 SCOPE_MISSING`, `403
 | `TRADE_ROUTE_NO_FLIGHT` | 404 | no personal flight runs |
 | `TRADE_ROUTE_FLIGHT_RUNNING` | 409 | a start while a personal flight runs |
 
-A hangar ship without `exchange.hangar.read` is `403 SCOPE_MISSING`. A job outcome is not a refusal:
+A hangar ship without `exchange.hangar.read` and a stored loadout without `exchange.loadouts.read` are
+`403 SCOPE_MISSING`. A job outcome is not a refusal:
 `FLIGHT_CHANGED`, `DEADLINE`, `STOPPED`, `DISCARDED` and `ABORTED` are statuses of the job answer.
 
 **Acceptance**
