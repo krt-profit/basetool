@@ -20,7 +20,6 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kEntryCorrection;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kRecordCorrections;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
@@ -35,6 +34,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.With;
 import org.jetbrains.annotations.NotNull;
@@ -95,16 +95,17 @@ class P4kItemPortReconciler extends P4kItemListReconciler<P4kItemPortReconciler.
     if (reading == null) {
       return new Listing<>(List.of(), true, corrected);
     }
-    if (reading.isKnown() || corrections.replace(PORTS)) {
-      return new Listing<>(
-          reading.ports().stream().map(Port::of).toList(), reading.isKnown(), corrected);
+    if (reading.isKnown()) {
+      return new Listing<>(reading.ports().stream().map(Port::of).toList(), true, corrected);
     }
-    List<P4kEntryCorrection<Port>> entries =
-        corrections.entries(PORTS, P4kItemPort.class).stream()
-            .map(correction -> correction.as(Port::of))
-            .toList();
-    return new Listing<>(
-        ordered(P4kEntryCorrection.over(stored, entries, this::key)), false, corrected);
+    List<P4kItemPort> ports =
+        corrections.settle(
+            PORTS,
+            reading.ports(),
+            stored.stream().map(Port::stated).toList(),
+            P4kItemPort.class,
+            port -> key(Port.of(port)));
+    return new Listing<>(ordered(ports.stream().map(Port::of).toList()), false, corrected);
   }
 
   @Override
@@ -236,6 +237,29 @@ class P4kItemPortReconciler extends P4kItemListReconciler<P4kItemPortReconciler.
           row.getPortTags(),
           row.getRequiredTags(),
           row.getP4kValueOrigin());
+    }
+
+    /**
+     * Returns the port as the catalogue states it, so a correction can change one of its values.
+     *
+     * @return the catalogue port, of the strictest origin when the row is unattested
+     */
+    @NotNull
+    private P4kItemPort stated() {
+      P4kValueOrigin stated = Objects.requireNonNullElse(origin, P4kValueOrigin.ENCRYPTED);
+      boolean named = displayNameKey != null || displayNameEn != null || displayNameDe != null;
+      return new P4kItemPort(
+          container,
+          ordinal,
+          name,
+          named ? new P4kLocalisedText(displayNameKey, displayNameEn, displayNameDe, stated) : null,
+          minSize,
+          maxSize,
+          LoadoutTrees.portTypes(types),
+          flags,
+          portTags,
+          requiredTags,
+          stated);
     }
 
     /**

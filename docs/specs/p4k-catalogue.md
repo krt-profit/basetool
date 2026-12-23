@@ -5143,7 +5143,9 @@ their leading `$`, the port's tags and its required tags as the catalogue spells
 - **Unreadable.** A port container or a port whose ordinal, name, size, type, flag or tag cell the
   import cannot read, or two ports on one place, make the item's reading unknown: every run reports
   it as an `UNKNOWN_VALUE` row of the item with the field `itemPorts` and the unreadable value, and
-  an APPLY keeps the item's stored ports. No unknown reading is ever stored as empty.
+  an APPLY keeps the item's stored ports. No unknown reading is ever stored as empty. A port keeps
+  its index for a correction (REQ-P4K-092) while its place and name can be read; without one of them
+  no index of the item is certain, so a correction by index rests and the run reports it.
 - **Origins.** A port's origin is the strictest of every cell read for it, its container's and the
   port list's included; a resolved display name joins its text's origin, as REQ-P4K-101 does
   (REQ-P4K-085). A display name id without a text stores no name and keeps the port's origin.

@@ -28,7 +28,9 @@ import org.jetbrains.annotations.Unmodifiable;
  * The port definitions of one item (REQ-P4K-112). A reading with an unreadable value is unknown: it
  * states nothing about the item's ports, so the import keeps what it stored.
  *
- * @param ports the ports in the order of container and ordinal
+ * @param ports the ports in the order of container and ordinal; an unknown reading lists a port
+ *     with what could be read of it, so a correction finds each at its index, and none at all when
+ *     a port's place or name could not be read
  * @param unreadable the fields of the catalogue the import could not read, empty for a known
  *     reading
  */

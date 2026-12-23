@@ -214,6 +214,28 @@ class P4kItemPortImportTest {
   }
 
   @Test
+  void aCorrectionOfThePortWithTheUnreadableSize_changesOnlyItsOwnValue() throws IOException {
+    runs.apply(P4kTestCatalogues.bytes(withPorts()), true);
+    final GameItemPort before = stored(LASER).getFirst();
+    ObjectNode broken = withPortsTable();
+    ObjectNode row = addRow(broken, LASER, LASER_RECORD);
+    ((ObjectNode) row.at("/ports/value/0/value/restrictions"))
+        .set("minSize", json(cell("{'sourceText':'big'}")));
+    correctionRepository.saveAndFlush(
+        P4kTestCorrections.curators(P4kKind.ITEM, LASER, "ports.ports[0].maxSize", null, "5"));
+
+    runs.apply(P4kTestCatalogues.bytes(broken), true);
+
+    assertThat(stored(LASER))
+        .extracting(GameItemPort::getOrdinal, GameItemPort::getMinSize, GameItemPort::getMaxSize)
+        .containsExactly(tuple(0, 1, 5), tuple(1, 2, null));
+    assertThat(stored(LASER).getFirst())
+        .usingRecursiveComparison()
+        .ignoringFields("id", "maxSize", "p4kValueOrigin")
+        .isEqualTo(before);
+  }
+
+  @Test
   void aPreview_writesNothing() throws IOException {
     runs.preview(P4kTestCatalogues.bytes(withPorts()));
 

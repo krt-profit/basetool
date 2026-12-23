@@ -508,6 +508,34 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
     return List.copyOf(flat);
   }
 
+  /**
+   * Reads flattened item types back into the catalogue's, the reverse of {@link #types(List)}.
+   *
+   * @param flat the stored types, in stored order
+   * @return the types, neighbouring subtypes of one type joined
+   */
+  @NotNull
+  static List<P4kPortTypeDto> portTypes(@NotNull List<String> flat) {
+    List<P4kPortTypeDto> types = new ArrayList<>();
+    for (String stored : flat) {
+      int separator = stored.indexOf(SUB_TYPE_SEPARATOR);
+      if (separator < 0) {
+        types.add(new P4kPortTypeDto(stored, List.of()));
+        continue;
+      }
+      String type = stored.substring(0, separator);
+      List<String> subTypes = new ArrayList<>();
+      if (!types.isEmpty()
+          && type.equals(types.getLast().type())
+          && !listOf(types.getLast().subTypes()).isEmpty()) {
+        subTypes.addAll(listOf(types.removeLast().subTypes()));
+      }
+      subTypes.add(stored.substring(separator + SUB_TYPE_SEPARATOR.length()));
+      types.add(new P4kPortTypeDto(type, List.copyOf(subTypes)));
+    }
+    return List.copyOf(types);
+  }
+
   /** The ports of one owner's tree while it is built. */
   private final class Tree {
 

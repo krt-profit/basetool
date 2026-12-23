@@ -39,20 +39,6 @@ public record P4kEntryCorrection<E>(
     @NotNull E before, @Nullable E after, @NotNull UnaryOperator<E> redo) {
 
   /**
-   * Converts the entry; a correction of a converted entry replaces it as a whole.
-   *
-   * @param conversion the conversion
-   * @param <V> the converted type
-   * @return the correction of the converted entry
-   */
-  @NotNull
-  public <V> P4kEntryCorrection<V> as(@NotNull Function<E, V> conversion) {
-    V converted = after == null ? null : conversion.apply(after);
-    return new P4kEntryCorrection<>(
-        conversion.apply(before), converted, entry -> converted == null ? entry : converted);
-  }
-
-  /**
    * Applies corrections to a stored list: each to the entry with the key of the one it corrected; a
    * corrected entry the list lacks is added.
    *

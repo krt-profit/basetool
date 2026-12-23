@@ -204,6 +204,9 @@ final class P4kReducedItemPorts {
     /** The fields that could not be read. */
     private final Set<String> unreadable = new HashSet<>();
 
+    /** Whether a port could not be placed, so no index of the list is certain. */
+    private boolean unplaced;
+
     /**
      * Reads one row of the owner.
      *
@@ -213,7 +216,7 @@ final class P4kReducedItemPorts {
       JsonNode containerCell = row.get(CONTAINER);
       Integer container = P4kReducedCells.integer(containerCell);
       if (container == null || container < 0) {
-        unreadable.add(CONTAINER);
+        displace(CONTAINER);
         return;
       }
       JsonNode portsCell = row.get(PORTS_FIELD);
@@ -221,7 +224,7 @@ final class P4kReducedItemPorts {
         return;
       }
       if (!P4kReducedCells.value(portsCell).isArray()) {
-        unreadable.add(PORTS_FIELD);
+        displace(PORTS_FIELD);
         return;
       }
       P4kValueOrigin rowOrigin =
@@ -234,21 +237,35 @@ final class P4kReducedItemPorts {
         if (places.add(((long) container << Integer.SIZE) | port.ordinal())) {
           ports.add(port);
         } else {
-          unreadable.add(ORDINAL);
+          displace(ORDINAL);
         }
       }
+    }
+
+    /**
+     * Records a field without which a port has no certain place.
+     *
+     * @param field the field
+     */
+    private void displace(@NotNull String field) {
+      unplaced = true;
+      unreadable.add(field);
     }
 
     /**
      * Builds the reading.
      *
      * @param texts the text tables
-     * @return the ports in the order of container and ordinal, with the unreadable fields
+     * @return the ports in the order of container and ordinal, none when one has no certain place,
+     *     with the unreadable fields
      */
     @NotNull
     private P4kItemPorts build(@NotNull P4kReducedTexts texts) {
-      return new P4kItemPorts(
-          ports.stream().sorted(ORDER).map(port -> port.resolve(texts)).toList(), unreadable);
+      List<P4kItemPort> placed =
+          unplaced
+              ? List.of()
+              : ports.stream().sorted(ORDER).map(port -> port.resolve(texts)).toList();
+      return new P4kItemPorts(placed, unreadable);
     }
 
     /** Reads the fields of one port, gathering their origin and the fields it cannot read. */
@@ -265,9 +282,6 @@ final class P4kReducedItemPorts {
 
       /** The container's ordinal. */
       private final int container;
-
-      /** Whether a field of the port could not be read. */
-      private boolean failed;
 
       /** The strictest origin of the cells read so far. */
       private P4kValueOrigin origin = P4kValueOrigin.UNENCRYPTED;
@@ -289,12 +303,13 @@ final class P4kReducedItemPorts {
        * Reads the port.
        *
        * @param rowOrigin the origin of the row's container ordinal and ports array
-       * @return the port, or {@code null} when a field could not be read
+       * @return the port with the values that could be read, or {@code null} when its ordinal or
+       *     its name could not
        */
       @Nullable
       private Pending read(@NotNull P4kValueOrigin rowOrigin) {
         if (!port.isObject() || !restrictions.isObject()) {
-          fail(PORTS_FIELD);
+          displace(PORTS_FIELD);
           return null;
         }
         origin = rowOrigin.and(P4kReducedCells.origin(element));
@@ -306,7 +321,8 @@ final class P4kReducedItemPorts {
         List<String> flags = tags(restrictions.get(FLAGS), FLAGS);
         List<String> portTags = tags(restrictions.get(PORT_TAGS), PORT_TAGS);
         List<String> requiredTags = tags(restrictions.get(REQUIRED_PORT_TAGS), REQUIRED_PORT_TAGS);
-        if (failed || ordinal == null || name == null) {
+        if (ordinal == null || name == null) {
+          unplaced = true;
           return null;
         }
         return new Pending(
@@ -469,7 +485,6 @@ final class P4kReducedItemPorts {
        * @param field the field
        */
       private void fail(@NotNull String field) {
-        failed = true;
         unreadable.add(field);
       }
     }
