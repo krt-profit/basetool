@@ -3721,8 +3721,10 @@ catalogue's GUID, kept for an entity without a row, a docked vehicle included), 
 are `null` when the export omits them, an item port's (REQ-P4K-101) the same. A word in
 `unknownWords` is never interpreted: each is one `UNKNOWN_VALUE` row per run and kind (field
 `mountFlags.unknownWords`, `new_value` the word, `old_value` the ports that carry it) on the first
-listed ship or item with such a port, whether the Basetool holds its row or not. An unknown `editability` or `visibility` reads as `null` and counts
-like an unknown `source`. An unknown `source` reads as `null` and counts as an `UNKNOWN_VALUE` (REQ-P4K-003); a negative
+listed ship or item with such a port, whether the Basetool holds its row or not. An unknown `source`,
+`editability` or `visibility` reads as `null` and is one `UNKNOWN_VALUE` row (REQ-P4K-003) per listed ship
+or item and value, whether the Basetool holds its row or not, so a preview shows what the APPLY that
+creates the ship reports; a negative
 `minSize` or `maxSize`, which the contract declares unsigned, is stored as `null`. A ship loadout
 with `issues` or unresolved ports is one `LOADOUT_ISSUES` report row (`old_value` the issue codes,
 `new_value` the unresolved ports). A complete but empty kind removes nothing, as the sweep skips an
@@ -3741,7 +3743,9 @@ because it is most of the file. An item merge moves the default item of a port o
 - [x] A ship port and an item port store `mountFlags` and `visibility`; an export without them leaves
   both `null`.
 - [x] A flag p4kx does not interpret is one report row per run and kind with its ports; an unknown
-  editability or visibility is stored as `null` and reported.
+  source, editability or visibility is stored as `null` and reported once per ship.
+- [x] A preview reports the unknown source, editability and visibility of a ship the APPLY would
+  create, as the APPLY does.
 
 **Enforced by:** `P4kLoadoutImportTest`, `P4kItemLoadoutImportTest`, `LoadoutTreeDigestTest`,
 `CanonicalDigestTest`, `P4kEnumCheckConstraintTest` ·

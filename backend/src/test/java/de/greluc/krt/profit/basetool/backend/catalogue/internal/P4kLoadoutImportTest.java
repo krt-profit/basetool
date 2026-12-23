@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.assertj.core.groups.Tuple;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -71,6 +72,10 @@ class P4kLoadoutImportTest {
 
   /** The cooler the Titan's left cooler port holds; the fixture has no item row for it. */
   private static final UUID BRACER = UUID.fromString("4ec3037b-4b6f-4837-b00d-cd9b4836a82a");
+
+  /** The port fields whose value comes from a closed set. */
+  private static final Set<String> CLOSED_PORT_FIELDS =
+      Set.of("source", "mountFlags.editability", "visibility");
 
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
@@ -538,6 +543,52 @@ class P4kLoadoutImportTest {
         .filteredOn(c -> P4kImportReport.PORT_FLAG_FIELD.equals(c.getFieldName()))
         .extracting(P4kImportChange::getGuid, P4kImportChange::getNewValue)
         .containsExactly(tuple(P4kTestCatalogues.PLAYER_SHIP, "left"));
+  }
+
+  @Test
+  void aPreviewReportsTheUnknownPortValuesOfAShipTheApplyWouldCreate_asTheApplyDoes() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode port = titanPort(root, "hardpoint_paint");
+    port.put("source", "inherited");
+    ((ObjectNode) port.get("mountFlags").get("value")).put("editability", "someday");
+    ((ObjectNode) port.get("visibility")).put("value", "blurred");
+
+    List<P4kImportChange> preview = runs.previewWithReport(P4kTestCatalogues.bytes(root)).changes();
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), true).runId();
+
+    assertThat(unknownClosedValues(preview))
+        .containsExactlyInAnyOrder(
+            tuple(P4kTestCatalogues.PLAYER_SHIP, "source", "inherited"),
+            tuple(P4kTestCatalogues.PLAYER_SHIP, "mountFlags.editability", "someday"),
+            tuple(P4kTestCatalogues.PLAYER_SHIP, "visibility", "blurred"));
+    assertThat(unknownClosedValues(P4kImportRuns.report(changeRepository, runId)))
+        .containsExactlyInAnyOrderElementsOf(unknownClosedValues(preview));
+  }
+
+  @Test
+  void anUnknownPortValueIsReportedOncePerShip() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    titanPort(root, "hardpoint_paint").put("source", "inherited");
+    titanPort(root, "hardpoint_scanner").put("source", "inherited");
+
+    List<P4kImportChange> preview = runs.previewWithReport(P4kTestCatalogues.bytes(root)).changes();
+
+    assertThat(unknownClosedValues(preview))
+        .containsExactly(tuple(P4kTestCatalogues.PLAYER_SHIP, "source", "inherited"));
+  }
+
+  /**
+   * Lists the unknown closed-set values a report holds for ports.
+   *
+   * @param changes the report's rows
+   * @return the owner, the field and the value of each row
+   */
+  private static @NotNull List<Tuple> unknownClosedValues(@NotNull List<P4kImportChange> changes) {
+    return changes.stream()
+        .filter(c -> c.getChangeType() == P4kChangeType.UNKNOWN_VALUE)
+        .filter(c -> CLOSED_PORT_FIELDS.contains(c.getFieldName()))
+        .map(c -> tuple(c.getGuid(), c.getFieldName(), c.getNewValue()))
+        .toList();
   }
 
   @Test
