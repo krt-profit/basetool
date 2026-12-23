@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MapCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapSystemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapUexName;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraphSource;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -31,6 +32,9 @@ import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -45,22 +49,32 @@ import tools.jackson.databind.json.JsonMapper;
 public class StarmapService {
 
   private final MapCatalogueReader catalogue;
+  private final SystemGraphSource systemGraph;
   private final StarmapProperties properties;
   private final JsonMapper jsonMapper;
 
   /**
-   * Reads the star systems with their map objects.
+   * Reads the star systems with their map objects and the jump connections between them.
    *
-   * @return the starmap
+   * @return the starmap; a connection to a system it does not show is left out
    */
   @NotNull
   public StarmapResponse read() {
     MapCatalogueFacts facts = catalogue.read();
-    return new StarmapResponse(
+    List<StarmapSystemDto> systems =
         facts.systems().stream()
             .map(system -> build(system, facts.objects()))
             .filter(Objects::nonNull)
             .sorted(Comparator.comparing(StarmapSystemDto::name))
+            .toList();
+    Set<UUID> shown = systems.stream().map(StarmapSystemDto::id).collect(Collectors.toSet());
+    return new StarmapResponse(
+        systems,
+        systemGraph.current().connections().stream()
+            .map(StarmapConnectionDto::of)
+            .filter(connection ->
+                shown.contains(connection.firstSystemId())
+                    && shown.contains(connection.secondSystemId()))
             .toList());
   }
 
@@ -84,7 +98,11 @@ public class StarmapService {
             properties.grouping().maxDistanceMetres());
     List<StarmapObjectDto> objects = shown.stream().map(one -> object(one, groups)).toList();
     return new StarmapSystemDto(
-        system.id(), system.name(), checksum(system.name(), objects), objects);
+        system.id(),
+        system.name(),
+        checksum(system.name(), objects),
+        StarmapKindCountDto.countsOf(objects),
+        objects);
   }
 
   @NotNull

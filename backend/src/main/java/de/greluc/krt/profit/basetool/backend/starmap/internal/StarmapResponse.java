@@ -27,11 +27,15 @@ import org.jetbrains.annotations.Unmodifiable;
  * Everything the starmap draws and lists, the same for every member (REQ-MAP-013).
  *
  * @param systems the star systems with their objects, by name
+ * @param connections one entry per jump connection between two of these systems (REQ-MAP-011)
  */
-public record StarmapResponse(@NotNull @Unmodifiable List<StarmapSystemDto> systems) {
+public record StarmapResponse(
+    @NotNull @Unmodifiable List<StarmapSystemDto> systems,
+    @NotNull @Unmodifiable List<StarmapConnectionDto> connections) {
 
-  /** Copies the systems. */
+  /** Copies both lists. */
   public StarmapResponse {
     systems = List.copyOf(systems);
+    connections = List.copyOf(connections);
   }
 }

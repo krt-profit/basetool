@@ -53,7 +53,8 @@ class StarmapControllerTest {
     mockMvc
         .perform(get("/api/v1/starmap").with(jwt()))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.systems").isArray());
+        .andExpect(jsonPath("$.systems").isArray())
+        .andExpect(jsonPath("$.connections").isArray());
   }
 
   @Test

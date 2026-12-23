@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MapShopFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapSystemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTerminalFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapUexName;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraph;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -154,6 +155,20 @@ class StarmapServiceTest {
   }
 
   @Test
+  @DisplayName("each system counts its objects by kind")
+  void eachSystemCountsItsObjects() {
+    assertThat(
+            read(
+                    object("Outpost", "One").facts(),
+                    object("Planet", "Hurston").facts(),
+                    object("Outpost", "Two").withPosition(null).linked().facts())
+                .counts())
+        .containsExactly(
+            new StarmapKindCountDto(MapObjectKind.CELESTIAL_BODY, 1),
+            new StarmapKindCountDto(MapObjectKind.OUTPOST, 2));
+  }
+
+  @Test
   @DisplayName("the systems come by name")
   void theSystemsComeByName() {
     StarmapService service =
@@ -187,6 +202,7 @@ class StarmapServiceTest {
   private static StarmapService service(List<MapSystemFacts> systems, MapObjectFacts... objects) {
     return new StarmapService(
         () -> new MapCatalogueFacts(systems, Arrays.asList(objects)),
+        () -> new SystemGraph(List.of()),
         PROPERTIES,
         JsonMapper.builder().build());
   }

@@ -118397,6 +118397,38 @@
           }
         }
       },
+      "StarmapConnectionDto" : {
+        "type" : "object",
+        "properties" : {
+          "firstGateway" : {
+            "type" : "string"
+          },
+          "firstSystemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "secondGateway" : {
+            "type" : "string"
+          },
+          "secondSystemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "StarmapKindCountDto" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "CELESTIAL_BODY", "LANDING_ZONE", "GATEWAY", "STATION", "OUTPOST", "LAGRANGE_POINT", "ASTEROID_BASE", "INSTALLATION", "SPECIAL_SITE" ]
+          }
+        }
+      },
       "StarmapLinkRequest" : {
         "type" : "object",
         "properties" : {
@@ -118626,6 +118658,12 @@
       "StarmapResponse" : {
         "type" : "object",
         "properties" : {
+          "connections" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StarmapConnectionDto"
+            }
+          },
           "systems" : {
             "type" : "array",
             "items" : {
@@ -118703,6 +118741,12 @@
         "properties" : {
           "checksum" : {
             "type" : "string"
+          },
+          "counts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StarmapKindCountDto"
+            }
           },
           "id" : {
             "type" : "string",

@@ -31,16 +31,19 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param name its name
  * @param checksum a digest of the name and the objects; it changes with either and with nothing
  *     else
+ * @param counts how many objects of each kind it holds, without the kinds it holds none of
  * @param objects the objects, in the order of their ids
  */
 public record StarmapSystemDto(
     @NotNull UUID id,
     @NotNull String name,
     @NotNull String checksum,
+    @NotNull @Unmodifiable List<StarmapKindCountDto> counts,
     @NotNull @Unmodifiable List<StarmapObjectDto> objects) {
 
-  /** Copies the objects. */
+  /** Copies the counts and the objects. */
   public StarmapSystemDto {
+    counts = List.copyOf(counts);
     objects = List.copyOf(objects);
   }
 }

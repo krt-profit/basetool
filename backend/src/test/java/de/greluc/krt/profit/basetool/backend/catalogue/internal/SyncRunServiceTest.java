@@ -329,6 +329,24 @@ class SyncRunServiceTest {
   }
 
   @Test
+  void aJumpPointRunThatChangedAnEdgeNamesTheMapObjects() {
+    LiveSyncTopic room = LiveSyncTopic.global(LiveSyncTopicClass.CATALOGUE);
+
+    service.run(SyncSourceSystem.UEX, SyncAggregate.JUMP_POINT, null, () -> 0);
+    verify(catalogueUpdates, never()).publishAfterCommit(any(), any());
+
+    service.run(
+        SyncSourceSystem.UEX,
+        SyncAggregate.JUMP_POINT,
+        null,
+        () -> {
+          progress.applied(2);
+          return 2;
+        });
+    verify(catalogueUpdates).publishAfterCommit(room, List.of("starmap"));
+  }
+
+  @Test
   void aUexSweepNamesTheMapObjects_aWikiSweepDoesNot() {
     LiveSyncTopic room = LiveSyncTopic.global(LiveSyncTopicClass.CATALOGUE);
 
