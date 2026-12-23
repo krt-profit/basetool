@@ -692,7 +692,9 @@ protection for a host that has not got the check yet, and it is how the first in
 > It is mandatory, and a mismatch blocks the promotion.
 
 > [!note] A release whose PRs need more than this path gets its own runbook
-> Read the release-specific runbook before promoting when additional host steps are required.
+> Read the release-specific runbook before promoting when additional host steps are required. The
+> next one is the [1.31.0 upgrade](RELEASE_1.31.0_PRODUCTION_RUNBOOK.md) from 1.30.4, whose data check
+> comes days before the promotion.
 > Executed ones are in [the archive](archive/README.md#one-time-runbooks), the latest being the
 > [1.27.4 upgrade](archive/RELEASE_1.27.4_PRODUCTION_RUNBOOK.md) from 1.27.3.
 
