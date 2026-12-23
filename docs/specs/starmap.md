@@ -339,6 +339,9 @@ accepted this.
 
 - Without a search it lists the area on screen, grouped by celestial body; with a filter the matches;
   with a search the hits of all systems.
+- A body stands first in its own group, followed by its places, ordered by kind and then by name. A
+  moon is a group of its own after its planet. Places without a body stand first, under „Frei im
+  System".
 - Everything the map offers for a place works from the list by keyboard and screen reader. Places
   without a marker stand in it. In 3D it names a place on the far side „auf der Rückseite".
 
