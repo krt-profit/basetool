@@ -942,6 +942,36 @@ await test('a taken name is told at the name field and keeps the dialog with its
     assert.equal(name.classes.has('input-error'), false);
 });
 
+await test('a taken name is told in a toast once its dialog is closed', async () => {
+    const { page, error } = storageDialogPage();
+    page.fn('onStorageSubmit')({ preventDefault() {} });
+    page.fn('krtModal').close('starmap-storage-modal');
+
+    assert.equal(page.net.writes[0].onConflict({ code: 'DUPLICATE_ENTITY' }), true);
+    assert.deepEqual(page.ui.errors, ['nameTaken']);
+    assert.equal(error.textContent, '');
+});
+
+await test('an answer for one object leaves the dialog opened for another one alone', async () => {
+    const { page, name, error } = storageDialogPage();
+    page.net.writeResult = { ok: true, body: { id: 'loc-1' } };
+    page.fn('onStorageSubmit')({ preventDefault() {} });
+    page.fn('openStorageDialog')({ id: 'o-other', guid: 'g-other', name: 'Other' });
+    name.value = 'Krt Other Depot';
+    await settled();
+
+    assert.deepEqual(page.ui.successes, ['toastStorage']);
+    page.net.writes[0].onConflict({ code: 'DUPLICATE_ENTITY' });
+    page.net.writes[0].onConflict({ code: 'BUSINESS_CONFLICT' });
+    assert.deepEqual(page.ui.errors, ['nameTaken', 'conflict']);
+    assert.equal(error.textContent, '');
+    assert.deepEqual(page.ui.closed, [], 'the other dialog stays open');
+
+    page.fn('onStorageSubmit')({ preventDefault() {} });
+    assert.equal(page.net.writes[1].payload.name, 'Krt Other Depot');
+    assert.equal(page.net.writes[1].payload.starmapObjectGuid, 'g-other');
+});
+
 await test('an object that changed meanwhile closes the dialog with the conflict toast', async () => {
     const { page, error } = storageDialogPage();
     page.fn('onStorageSubmit')({ preventDefault() {} });
