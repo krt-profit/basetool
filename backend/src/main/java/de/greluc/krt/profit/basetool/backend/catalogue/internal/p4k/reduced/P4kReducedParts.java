@@ -63,6 +63,7 @@ final class P4kReducedParts {
   private final P4kReducedCargoGrids cargoGrids = new P4kReducedCargoGrids();
   private final P4kReducedShips ships = new P4kReducedShips();
   private final P4kReducedResources resources = new P4kReducedResources();
+  private final P4kReducedCargoLoading cargoLoading = new P4kReducedCargoLoading();
   private final P4kReducedStarmap starmap = new P4kReducedStarmap();
   private final P4kReducedStorage storage = new P4kReducedStorage();
   private final P4kReducedBlueprints blueprints = new P4kReducedBlueprints();
@@ -150,6 +151,8 @@ final class P4kReducedParts {
       ships.accept(path, row);
     } else if (P4kReducedResources.PATHS.contains(path)) {
       resources.accept(path, row);
+    } else if (P4kReducedCargoLoading.PATHS.contains(path)) {
+      cargoLoading.accept(row);
     } else if (P4kReducedStarmap.PATHS.contains(path)) {
       starmap.accept(path, row);
     } else if (P4kReducedStorage.INVENTORIES.equals(path)) {
@@ -213,6 +216,7 @@ final class P4kReducedParts {
         listings.paints(),
         resources.groups(texts),
         resources.types(texts),
+        cargoLoading.build(),
         blueprints.categories(texts),
         blueprintPools.build(texts),
         blueprints.references(texts),
@@ -255,6 +259,7 @@ final class P4kReducedParts {
     held.addAll(P4kReducedShips.PATHS);
     held.addAll(P4kReducedPledges.PATHS);
     held.addAll(P4kReducedResources.PATHS);
+    held.addAll(P4kReducedCargoLoading.PATHS);
     held.addAll(P4kReducedStarmap.PATHS);
     held.add(P4kReducedStorage.INVENTORIES);
     held.addAll(P4kReducedBlueprints.PATHS);

@@ -26,6 +26,7 @@ blueprint_pool_slot catalogue
 blueprint_requirement_group catalogue
 blueprint_requirement_modifier catalogue
 blueprint_summary_property catalogue
+cargo_loading_rule catalogue
 city catalogue
 default_blueprint blueprint
 deletion_request identity

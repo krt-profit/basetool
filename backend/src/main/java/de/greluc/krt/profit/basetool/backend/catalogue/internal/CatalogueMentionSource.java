@@ -142,6 +142,7 @@ public class CatalogueMentionSource implements PersonMentionSource {
         "blueprint_pool",
         "blueprint_pool_reward_source",
         "blueprint_pool_slot",
+        "cargo_loading_rule",
         "city",
         "faction",
         "faction_reputation",

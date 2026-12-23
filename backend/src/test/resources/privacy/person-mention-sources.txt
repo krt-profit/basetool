@@ -346,6 +346,7 @@ exempt-table|blueprint_former_name
 exempt-table|blueprint_pool
 exempt-table|blueprint_pool_reward_source
 exempt-table|blueprint_pool_slot
+exempt-table|cargo_loading_rule
 exempt-table|city
 exempt-table|faction
 exempt-table|faction_reputation

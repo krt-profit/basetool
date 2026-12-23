@@ -5037,6 +5037,36 @@ the selection `all`), keyed by the type's GUID, in `resource_type` (`V536`).
 `P4kResourceTypeCargoContainer`, `P4kResourceTypeReconciler`, `ResourceType`,
 `ResourceTypeCargoContainer`, V536 · **Issues:** #3102
 
+### REQ-P4K-120 — the game's cargo loading times and fees are imported
+
+The game keeps the times and fees of loading cargo in two global records: `cargoLoadingGlobals` and
+`shopCommodityGlobals`. The import stores each as the kind `CARGO_LOADING_RULE` (completeness key
+`cargoLoadingRules`, complete while both datasets are listed with the selection `all`), keyed by its
+GUID, in `cargo_loading_rule` (`V548`), for the loading time and the auto-load fee of a trade route
+(REQ-TRADE-015).
+
+- **Times**, in seconds: `base_loading_seconds` and `base_unloading_seconds` of a job, the seconds
+  each box adds (`box_loading_seconds`, `box_unloading_seconds`) and `deck_seconds_per_scu` at a
+  cargo deck.
+- **Fee**, in aUEC: `base_fee` of a job and what each box adds (`box_fees`).
+- **Per box size.** Such a column holds one entry per size the record states, by ascending size,
+  from 0.125 to 32 SCU. A stated zero is a value; a size without a value has no entry.
+- **One record, its own columns.** The columns of the other record stay `NULL`. Each mirrors the
+  record, an unstated value as `NULL`, and carries its origin in `p4k_value_origins` (REQ-P4K-085).
+- **Runs.** A record is matched by its GUID, reported, stamped and swept like the other kinds
+  (REQ-P4K-011), opens no review case and can be corrected (REQ-P4K-108).
+
+**Acceptance**
+
+- [x] An APPLY stores the times and the fee per box size in order, an explicit zero included, and
+  leaves what a record does not state `NULL`.
+- [x] Each column is attested with the origin of its cells.
+- [x] A second APPLY changes nothing, and a changed time is one `CHANGED` row.
+
+**Enforced by:** `P4kCargoLoadingImportTest`, `P4kEnumCheckConstraintTest` · **Code:**
+`P4kReducedCargoLoading`, `P4kCargoLoadingRuleDto`, `P4kCargoLoadingReconciler`,
+`CargoLoadingRule`, `CargoBoxValue`, V548 · **Issues:** #4183
+
 ### REQ-P4K-114 — the reputation records, the perk lists and the game factions keep their origins
 
 The records of REQ-P4K-089 and REQ-P4K-090 keep, beside their values, whether each value comes
