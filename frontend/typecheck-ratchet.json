@@ -367,6 +367,9 @@
       "supply/supply-mine.js",
       "supply/supply-needs.js",
       "supply/supply-stats.js"
+    ],
+    "traderoute": [
+      "traderoute/trade-route-admin.js"
     ]
   }
 }

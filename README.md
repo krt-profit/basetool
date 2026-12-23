@@ -455,16 +455,31 @@ travel-data jobs:
 | `traderoute.prices.initial-delay` | `PT1M` | Wait after the boot before the first price run, which then waits for the boot's UEX sweep. |
 | `krt.uex.travel-data-initial-delay` | `600000` | Wait after the boot before the first run of the daily travel-data jobs (the jump points and the orbit distances), so the UEX sweep has stored the orbits they bind to (ms). |
 
-### Trade-route stop limits
+### Trade routes
 
-The trade-route module reads its stop limits at startup and refuses to start when the search limit
-exceeds the route limit ([REQ-TRADE-033](docs/specs/trade-routes.md#req-trade-033--a-search-plans-up-to-the-search-limit-a-route-holds-up-to-the-route-limit)).
-These canonical Spring properties set them:
+The route tool is off until an admin switches it on under *Handelsrouten*
+(`/admin/trade-routes`, [REQ-TRADE-167](docs/specs/trade-routes.md#req-trade-167--the-switch-traderoutesenabled-is-a-system-setting-off-by-default)).
+The trade-route module checks these canonical Spring properties at startup and refuses to start on a
+value outside its contract:
 
 | Property | Default | Contract |
 | --- | --- | --- |
-| `traderoute.limits.search` | `10` | Most stops a search plans; at least 2 and at most the route limit. |
+| `traderoute.limits.search` | `10` | Most stops a search plans; at least 2 and at most the route limit ([REQ-TRADE-033](docs/specs/trade-routes.md#req-trade-033--a-search-plans-up-to-the-search-limit-a-route-holds-up-to-the-route-limit)). |
 | `traderoute.limits.route` | `10` | Most stops any route holds, through editing, stored or flown; at least 2. |
+| `traderoute.search.alternatives` | `4` | Most routes a search shows beside the best one (`0`–`9`). |
+| `traderoute.prices.fresh-days` | `7` | Up to which age in days a price is fresh; at least 1 and at most the expiry. |
+| `traderoute.prices.expire-days` | `15` | Up to which age in days a price enters a route; at least 1. |
+| `traderoute.availability.min-buy-grade` | `3` | Lowest UEX stock grade at which goods are probably there (`1`–`7`). |
+| `traderoute.availability.max-sell-grade` | `5` | Highest UEX stock grade at which goods are probably taken (`1`–`7`). |
+| `traderoute.snapshot.max-age` | `PT15M` | How long a replica computes on its data before it reads them again without an announced change; at least one second. |
+| `traderoute.snapshot.check-interval` | `PT1M` | Pause between two checks whether the data in memory is current and the switch is on. |
+| `traderoute.time.stop-overhead.space-station`, `.outpost`, `.city`, `.other` | `4`, `5`, `10`, `5` | Minutes a stop costs beside the loading, per kind of place, unless the member sets their own (`0`–`120`). |
+| `traderoute.time.convoy-surcharge.space-station`, `.outpost`, `.city`, `.other` | `1`, `1`, `2`, `1` | Minutes each further loading ship of a convoy adds (`0`–`120`). |
+| `traderoute.time.elevator-per-box` | `PT20S` | What a box takes at a freight elevator; one second to one hour. |
+| `traderoute.time.dock-per-transfer` | `PT5M` | What a job takes at a loading dock; one second to one hour. |
+| `traderoute.time.auto-load.base-seconds`, `.base-fee` | `120`, `150` | Seconds and aUEC of an automatic loading job while the game's values are not imported; not negative. |
+| `traderoute.time.auto-load.box-seconds` | `2,3,5,8,12,15,18` | Seconds per box of 1, 2, 4, 8, 16, 24 and 32 SCU; exactly seven values. |
+| `traderoute.time.auto-load.box-fees` | `30,55,100,190,360,495,680` | aUEC per box of the same sizes; exactly seven values. |
 
 ### Travel model
 

@@ -713,7 +713,11 @@ public class NavigationRegistry {
             "admin.items",
             "admin.syncreports"),
         NavigationPageTabs.of(
-            "admin.settings.general", "admin.supply", "admin.purchasing", "admin.dangerzone"));
+            "admin.settings.general",
+            "admin.supply",
+            "admin.purchasing",
+            "admin.traderoutes",
+            "admin.dangerzone"));
   }
 
   @NotNull

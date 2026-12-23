@@ -1,0 +1,11 @@
+@layer base, components, page, utilities;
+
+@layer page {
+    .trade-route-jobs {
+        margin-top: var(--space-6);
+    }
+
+    .trade-route-jobs > .form-hint {
+        margin-bottom: var(--space-3);
+    }
+}

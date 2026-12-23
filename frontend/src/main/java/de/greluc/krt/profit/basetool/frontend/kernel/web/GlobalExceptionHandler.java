@@ -730,6 +730,7 @@ public class GlobalExceptionHandler {
     m.put("CATALOGUE_LOANER_PAIR_OVERRIDE_REFUSED", "error.catalogue.loanerPairOverrideRefused");
     m.put(BackendServiceException.CODE_HANGAR_LOANERS_BUSY, "error.hangar.loanersBusy");
     m.put("SUPPLY_DISABLED", "error.supply.disabled");
+    m.put("TRADE_ROUTES_DISABLED", "error.traderoute.disabled");
     m.put("SUPPLY_UNIT_CANNOT_RAISE", "error.supply.unitCannotRaise");
     m.put("SUPPLY_UNIT_CANNOT_RECEIVE", "error.supply.unitCannotReceive");
     m.put("SUPPLY_NEED_NOT_OPEN", "error.supply.needNotOpen");

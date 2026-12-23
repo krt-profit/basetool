@@ -201,6 +201,9 @@ final class AdminNavigationGroups {
                 of("admin.purchasing", "/admin/purchasing", "nav.admin.purchasing")
                     .testId("nav-admin-purchasing")
                     .with(PALETTE_ONLY),
+                of("admin.traderoutes", "/admin/trade-routes", "nav.admin.tradeRoutes")
+                    .testId("nav-admin-trade-routes")
+                    .with(PALETTE_ONLY),
                 of("admin.dangerzone", "/admin/settings/danger-zone", "nav.admin.tab.dangerZone")
                     .with(PALETTE_ONLY))
             .gate(adminOnly)

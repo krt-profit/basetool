@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{kernel/fragments/layout :: page(pageDates=false, pageFocus=false, pageTitle=~{::title}, pageLinks=~{::extraLinks}, pageContent=~{::pageContent}, pageToast=true, pageTail=~{::pageTail})}">
+<head>
+    <title th:text="#{traderoute.admin.title} + ' - ' + ${appTitle}">Handelsrouten - Profit Basetool</title>
+    <th:block th:fragment="extraLinks">
+<link rel="stylesheet" th:href="@{/css/pages/traderoute/trade-route-settings.css}">
+    </th:block>
+</head>
+<body>
+<th:block th:fragment="pageContent">
+<main>
+    <th:block th:replace="~{kernel/fragments/page-head :: pageHead(tabsKey='admin.traderoutes', eyebrowKey='nav.admin.group.system', titleText=#{traderoute.admin.title}, count=null, actions=null)}"></th:block>
+
+    <form id="trade-route-settings-form" class="form-layout card no-track" novalidate
+          th:data-version="${settings != null ? settings.version() : ''}"
+          th:data-enabled="${settings != null and settings.enabled()}">
+        <fieldset class="form-section">
+            <legend class="form-section__head" th:text="#{traderoute.admin.section.switch}">Routenplaner</legend>
+            <p>
+                <span class="chip chip--success" id="trade-route-state-on" data-testid="trade-route-state-on"
+                      th:hidden="${settings == null or !settings.enabled()}" th:text="#{traderoute.admin.state.on}">Eingeschaltet</span>
+                <span class="chip chip--off" id="trade-route-state-off" data-testid="trade-route-state-off"
+                      th:hidden="${settings != null and settings.enabled()}" th:text="#{traderoute.admin.state.off}">Ausgeschaltet</span>
+            </p>
+            <label class="check-row">
+                <input type="checkbox" id="trade-route-enabled" data-testid="trade-route-enabled"
+                       aria-describedby="trade-route-enabled-hint"
+                       th:checked="${settings != null and settings.enabled()}">
+                <span th:text="#{traderoute.admin.enabled}">Handelsrouten einschalten</span>
+            </label>
+            <p class="form-hint" id="trade-route-enabled-hint" th:text="#{traderoute.admin.enabled.hint}">Ausgeschaltet ist der Routenplaner f&uuml;r niemanden erreichbar.</p>
+        </fieldset>
+
+        <div class="form-actions--sticky">
+            <button type="submit" class="btn btn--cta" data-testid="trade-route-settings-save"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-save"/></svg> <span th:text="#{traderoute.admin.save}">Speichern</span></button>
+        </div>
+    </form>
+
+    <section class="trade-route-jobs" aria-labelledby="trade-route-jobs-title">
+        <div class="card-head">
+            <h2 class="card-title" id="trade-route-jobs-title" th:text="#{traderoute.admin.jobs}">Datenjobs</h2>
+        </div>
+        <p class="form-hint" th:text="#{traderoute.admin.jobs.hint}">Die Datenjobs laufen immer.</p>
+        <div class="card card--flush">
+            <div class="table-responsive">
+                <table class="data-table data-table--stack" data-testid="trade-route-jobs">
+                    <thead>
+                        <tr>
+                            <th th:text="#{traderoute.admin.job}">Datenjob</th>
+                            <th th:text="#{traderoute.admin.job.interval}">Intervall</th>
+                            <th th:text="#{traderoute.admin.job.status}">Status</th>
+                            <th th:text="#{traderoute.admin.job.lastRun}">Letzter Lauf</th>
+                            <th th:text="#{traderoute.admin.job.result}">Ergebnis</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="job : ${jobs}" th:data-job="${job.job()}">
+                            <td th:text="#{${'traderoute.admin.job.' + job.job()}}">Rohstoffpreise</td>
+                            <td th:attr="data-label=#{traderoute.admin.job.interval}"
+                                th:text="#{traderoute.admin.job.interval.minutes(${job.intervalMinutes()})}">alle 60 Minuten</td>
+                            <td th:attr="data-label=#{traderoute.admin.job.status}">
+                                <span class="chip" th:classappend="${job.enabled()} ? 'chip--success' : 'chip--off'"
+                                      th:text="${job.enabled()} ? #{traderoute.admin.job.active} : #{traderoute.admin.job.inactive}">Aktiv</span>
+                            </td>
+                            <td th:attr="data-label=#{traderoute.admin.job.lastRun}">
+                                <span th:if="${job.lastStartedAt() != null}" class="utc-time" th:text="${job.lastStartedAt()}"></span>
+                                <span th:if="${job.lastStartedAt() == null}" th:text="#{traderoute.admin.job.never}">Noch kein Lauf</span>
+                            </td>
+                            <td th:attr="data-label=#{traderoute.admin.job.result}">
+                                <th:block th:if="${job.lastResult() != null}">
+                                    <span class="chip" th:classappend="${job.lastResult() == 'FAILED'} ? 'chip--danger' : (${job.lastResult() == 'PARTIAL'} ? 'chip--warning' : (${job.lastResult() == 'RUNNING'} ? 'chip--info' : 'chip--success'))"
+                                          th:text="#{${'admin.syncReports.status.' + job.lastResult()}}">Erfolgreich</span>
+                                    <span class="chip chip--data" th:text="#{traderoute.admin.job.rows(${job.rowsStored()})}">2.120 gespeichert</span>
+                                </th:block>
+                                <span th:if="${job.lastResult() == null}">&ndash;</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</main>
+</th:block>
+
+<th:block th:fragment="pageTail">
+<script th:inline="javascript" th:attr="nonce=${cspNonce}">
+    var tradeRouteAdminI18n = {
+        saved:            /*[[#{traderoute.admin.saved}]]*/ 'Gespeichert.',
+        error:            /*[[#{traderoute.admin.error}]]*/ 'Speichern fehlgeschlagen.',
+        switchOffTitle:   /*[[#{traderoute.admin.off.confirm.title}]]*/ 'Handelsrouten ausschalten?',
+        switchOffText:    /*[[#{traderoute.admin.off.confirm.text}]]*/ 'Der Routenplaner ist danach nicht mehr erreichbar.',
+        switchOffAction:  /*[[#{traderoute.admin.off.confirm.action}]]*/ 'Ausschalten'
+    };
+    var tradeRouteAdminConflict = {
+        title:                /*[[#{frontend.ajax.conflict.title}]]*/ 'Konflikt',
+        reloadDetailFallback: /*[[#{frontend.ajax.conflict.detail}]]*/ 'Bitte neu laden.',
+        reloadLabel:          /*[[#{frontend.ajax.conflict.reload}]]*/ 'Aktuelle Werte laden',
+        dismissLabel:         /*[[#{frontend.ajax.conflict.dismiss}]]*/ 'Schliessen',
+        reloadQuestion:       /*[[#{frontend.ajax.conflict.question}]]*/ 'Aktuelle Werte laden?'
+    };
+</script>
+<script type="module" th:src="@{/js/traderoute/trade-route-admin.js}" th:attr="nonce=${cspNonce}"></script>
+</th:block>
+</body>
+</html>

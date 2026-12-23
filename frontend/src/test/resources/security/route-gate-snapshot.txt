@@ -219,6 +219,7 @@
 /admin/sync-reports/scwiki GET -> AdminSyncReportsPageController#scwiki gate=class:hasRole('ADMIN') layout=yes
 /admin/sync-reports/uex GET -> AdminSyncReportsPageController#uex gate=class:hasRole('ADMIN') layout=yes
 /admin/terms GET -> AdminTermsPageController#showOverview gate=class:hasRole('ADMIN') layout=yes
+/admin/trade-routes GET -> TradeRouteAdminPageController#settings gate=class:hasRole('ADMIN') layout=yes
 /admin/uex-data GET -> AdminUexPageController#listData gate=class:hasRole('ADMIN') layout=yes
 /admin/uex-data/terminals/{id}/auto-load POST -> AdminUexPageController#updateTerminalAutoLoadOverride gate=method:hasRole('ADMIN') layout=yes
 /admin/uex-data/terminals/{id}/auto-load POST headers=[X-Requested-With=XMLHttpRequest] -> AdminUexPageController#updateTerminalAutoLoadOverrideAjax gate=method:hasRole('ADMIN') layout=yes
@@ -315,6 +316,7 @@
 /api/proxy/supply/needs/{id}/resume POST -> SupplyProxyController#resumeNeed gate=class:isAuthenticated() layout=no
 /api/proxy/supply/needs/{id}/withdraw POST -> SupplyProxyController#withdrawNeed gate=class:isAuthenticated() layout=no
 /api/proxy/supply/units GET -> SupplyProxyController#units gate=class:isAuthenticated() layout=no
+/api/proxy/trade-routes/admin/settings PUT -> TradeRouteProxyController#updateSettings gate=method:hasRole('ADMIN') layout=no
 /api/proxy/users/{id}/roles/{role} POST -> UserRoleProxyController#assignRole gate=class:isAuthenticated() layout=no
 /api/proxy/users/{id}/roles/{role} PUT -> UserRoleProxyController#changeRole gate=class:isAuthenticated() layout=no
 /api/v1/orders/{jobOrderId}/handovers/report/preview POST -> JobOrderHandoverReportProxyController#previewHandoverReport gate=method:isAuthenticated() layout=no
