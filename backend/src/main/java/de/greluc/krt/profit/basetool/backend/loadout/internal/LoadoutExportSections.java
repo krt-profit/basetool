@@ -43,15 +43,36 @@ public class LoadoutExportSections implements PersonalDataExportSection {
                 "Entered by the member for a ship of their hangar.",
                 """
                 SELECT t.name AS ship_type, s.name AS ship_name, l.name, l.erkul_url,
-                       a.marked_at AS active_since, l.created_at, l.updated_at
+                       p.name AS paint, l.build_version, a.marked_at AS active_since,
+                       l.created_at, l.updated_at
                 FROM ship_loadout l
                   JOIN ship s ON s.id = l.ship_id
                   JOIN ship_type t ON t.id = s.ship_type_id
                   LEFT JOIN ship_active_loadout a ON a.loadout_id = l.id
+                  LEFT JOIN game_item p ON p.id = l.paint_item_id
                 WHERE s.owner_id = :userId ORDER BY l.created_at, l.id
                 """)
             .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER)
             .scrubbing("ship_name", "name", "erkul_url")
-            .keeping("ship_type", "ship_type.name: a hull from the synced catalogue."));
+            .keeping("ship_type", "ship_type.name: a hull from the synced catalogue.")
+            .keeping("paint", "game_item.name: a paint from the synced catalogue.")
+            .keeping("build_version", "The game build of the last P4K import, no personal text."),
+        new Section(
+                116,
+                "loadoutSlots",
+                ART_15_20,
+                "Set by the member on a slot of a ship's loadout; no part means left empty.",
+                """
+                SELECT l.name AS loadout, e.slot_path, i.name AS part
+                FROM ship_loadout_entry e
+                  JOIN ship_loadout l ON l.id = e.loadout_id
+                  JOIN ship s ON s.id = l.ship_id
+                  LEFT JOIN game_item i ON i.id = e.item_id
+                WHERE s.owner_id = :userId ORDER BY l.created_at, l.id, e.slot_path
+                """)
+            .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER)
+            .scrubbing("loadout")
+            .keeping("slot_path", "The port names of the hull from the synced catalogue.")
+            .keeping("part", "game_item.name: a part from the synced catalogue."));
   }
 }

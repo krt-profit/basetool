@@ -51,6 +51,7 @@ class LoadoutCatalogueService implements LoadoutCatalogueReader {
   private final ShipTypeLoadoutPortRepository shipPorts;
   private final GameItemLoadoutPortRepository itemPorts;
   private final LoadoutItemRepository items;
+  private final ShipTypePaintRepository shipPaints;
 
   @Override
   public @NotNull LoadoutCatalogue read(
@@ -65,7 +66,13 @@ class LoadoutCatalogueService implements LoadoutCatalogueReader {
         trees(storedShipPorts, ShipTypeLoadoutPort::getShipTypeId, LoadoutPortForest::ofShip),
         trees(storedItemPorts, GameItemLoadoutPort::getOwnerItemId, LoadoutPortForest::ofItem),
         facts(named, storedShipPorts, storedItemPorts),
-        vehicleTags(ships));
+        vehicleTags(ships),
+        shipPaints.findByShipTypeIdIn(ships).stream()
+            .collect(
+                Collectors.groupingBy(
+                    ShipTypePaint::getShipTypeId,
+                    Collectors.mapping(
+                        ShipTypePaint::getGameItemId, Collectors.toUnmodifiableSet()))));
   }
 
   /**

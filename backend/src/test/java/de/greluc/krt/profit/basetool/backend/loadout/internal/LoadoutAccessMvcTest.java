@@ -95,6 +95,11 @@ class LoadoutAccessMvcTest {
         request(
             "label",
             id -> json(put(LOADOUTS + "/label", id), "{\"name\":\"Other\",\"labelVersion\":0}")),
+        request("read equipment", id -> get(LOADOUTS + "/equipment", id)),
+        request(
+            "save equipment",
+            id ->
+                json(put(LOADOUTS + "/equipment", id), "{\"equipmentVersion\":0,\"entries\":[]}")),
         request("delete", id -> delete(LOADOUTS, id)));
   }
 

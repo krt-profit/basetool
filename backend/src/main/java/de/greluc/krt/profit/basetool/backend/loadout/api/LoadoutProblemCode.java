@@ -42,7 +42,19 @@ public enum LoadoutProblemCode implements ProblemCode {
    * The ship's type carries no loadouts: it is a concept ship or has no port tree
    * (REQ-LOADOUT-014).
    */
-  LOADOUT_SHIP_TYPE_CARRIES_NONE(HttpStatus.CONFLICT);
+  LOADOUT_SHIP_TYPE_CARRIES_NONE(HttpStatus.CONFLICT),
+
+  /**
+   * A path names no slot a member can set: the ship has no such port, the port is no equipment, or
+   * several ports share the path (REQ-LOADOUT-004, REQ-LOADOUT-029).
+   */
+  LOADOUT_SLOT_NOT_SETTABLE(HttpStatus.BAD_REQUEST),
+
+  /** The fit rule refuses a part on its slot, or an empty fixed slot (REQ-LOADOUT-005). */
+  LOADOUT_PART_DOES_NOT_FIT(HttpStatus.BAD_REQUEST),
+
+  /** The paint is none of the ship type's paints (REQ-LOADOUT-011). */
+  LOADOUT_PAINT_NOT_OF_SHIP_TYPE(HttpStatus.BAD_REQUEST);
 
   /** The status the code is answered with. */
   private final HttpStatus status;

@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -59,6 +60,16 @@ public interface LoadoutCatalogue {
    */
   @Nullable
   LoadoutItem item(@NotNull UUID itemId);
+
+  /**
+   * Returns the paints of a ship type (REQ-P4K-041), retired ones included.
+   *
+   * @param shipTypeId the ship type
+   * @return the paint items, empty when it has none or was not read
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> paints(@NotNull UUID shipTypeId);
 
   /**
    * Judges an item against a port of a ship or of an item mounted on it.

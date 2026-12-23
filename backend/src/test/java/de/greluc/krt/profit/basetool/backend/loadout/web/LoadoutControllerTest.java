@@ -29,6 +29,9 @@ import de.greluc.krt.profit.basetool.backend.loadout.internal.ActiveLoadoutServi
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutCopyRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutEquipmentDto;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutEquipmentRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutEquipmentService;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutLabelRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutService;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.ShipLoadoutsDto;
@@ -55,12 +58,13 @@ class LoadoutControllerTest {
 
   @Mock private LoadoutService service;
   @Mock private ActiveLoadoutService activeLoadouts;
+  @Mock private LoadoutEquipmentService equipment;
 
   private LoadoutController controller;
 
   @BeforeEach
   void setUp() {
-    controller = new LoadoutController(service, activeLoadouts);
+    controller = new LoadoutController(service, activeLoadouts, equipment);
   }
 
   @Test
@@ -80,6 +84,17 @@ class LoadoutControllerTest {
     when(activeLoadouts.change(CALLER, SHIP, request)).thenReturn(ACTIVE);
 
     assertThat(controller.changeActiveLoadout(SHIP, request, CALLER)).isSameAs(ACTIVE);
+  }
+
+  @Test
+  void theEquipment_isReadAndSavedOnTheCallersLoadout() {
+    LoadoutEquipmentDto stored = new LoadoutEquipmentDto(LOADOUT, SHIP, 1L, null, null, List.of());
+    LoadoutEquipmentRequest request = new LoadoutEquipmentRequest(0L, List.of(), null);
+    when(equipment.view(CALLER, LOADOUT)).thenReturn(stored);
+    when(equipment.save(CALLER, LOADOUT, request)).thenReturn(stored);
+
+    assertThat(controller.readLoadoutEquipment(LOADOUT, CALLER)).isSameAs(stored);
+    assertThat(controller.changeLoadoutEquipment(LOADOUT, request, CALLER)).isSameAs(stored);
   }
 
   @Test

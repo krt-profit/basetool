@@ -24,6 +24,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
+import java.util.Collections;
+import java.util.List;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -105,6 +107,26 @@ class LoadoutRequestValidationTest {
     String link = "https://erkul.games/" + "x".repeat(ErkulLink.MAX_LENGTH);
 
     assertThat(validator.validate(new LoadoutCreateRequest("Escort", link))).hasSize(1);
+  }
+
+  @Test
+  void anEquipmentSave_isBoundedInSlotsAndPathLength_andNeedsItsCounter() {
+    SlotEntryRequest slot = new SlotEntryRequest("nose", null);
+    int most = LoadoutEquipmentRequest.MAX_ENTRIES;
+
+    assertThat(validator.validate(equipment(0L, Collections.nCopies(most, slot)))).isEmpty();
+    assertThat(validator.validate(equipment(0L, Collections.nCopies(most + 1, slot)))).hasSize(1);
+    assertThat(validator.validate(equipment(null, List.of(slot)))).hasSize(1);
+    assertThat(validator.validate(equipment(0L, null))).hasSize(1);
+    assertThat(validator.validate(equipment(0L, Collections.singletonList(null)))).hasSize(1);
+    for (String path : new String[] {null, " ", "x".repeat(SlotEntry.MAX_PATH + 1)}) {
+      assertThat(validator.validate(equipment(0L, List.of(new SlotEntryRequest(path, null)))))
+          .hasSize(1);
+    }
+  }
+
+  private static LoadoutEquipmentRequest equipment(Long version, List<SlotEntryRequest> entries) {
+    return new LoadoutEquipmentRequest(version, entries, null);
   }
 
   @Test

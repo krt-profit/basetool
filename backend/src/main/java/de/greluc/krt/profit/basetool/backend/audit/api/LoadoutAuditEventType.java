@@ -30,13 +30,18 @@ import org.jetbrains.annotations.NotNull;
 public enum LoadoutAuditEventType implements AuditEventType {
   /**
    * A loadout was created; the subject is the loadout labelled by its ship type, the target user
-   * its owner, the details say whether it was created empty or copied.
+   * its owner, the details say whether it was created empty or copied and how many slots it sets.
    */
   LOADOUT_CREATED,
-  /** A loadout was deleted. */
+  /** A loadout was deleted; the details carry how many slots it set. */
   LOADOUT_DELETED,
   /** A loadout's name or Erkul link changed; the details say which of the two. */
   LOADOUT_LABEL_CHANGED,
+  /**
+   * A save changed a loadout's slots or paint; one row per save, whose details carry how many slots
+   * were set, emptied and reset, whether the paint changed and the counter written.
+   */
+  LOADOUT_EQUIPMENT_CHANGED,
   /**
    * The member marked a loadout active or cleared the mark; the subject is the loadout that holds
    * the mark or held it last, the details say which of the two happened.

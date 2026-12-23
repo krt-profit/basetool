@@ -66,6 +66,8 @@ requires it and duplicating it into further files spreads personal data for no g
   `ship_loadout` (the loadouts a member keeps for a ship: the name the member gave, free text, and an
   optional link to a build on erkul.games, which the Basetool never calls; read by the member alone and
   found by the admin name search; exported, erased with the ship or the account, REQ-LOADOUT-050),
+  `ship_loadout_entry` (the parts the member set on the ship's slots, no free text; read, exported and
+  erased like the loadout, whose row names the paint),
   `ship_active_loadout` (which of them the member marked active, and when; read, exported and erased
   like the loadout),
   `share_code` (the code that opens a loadout or route the member shares, and since when; exported,

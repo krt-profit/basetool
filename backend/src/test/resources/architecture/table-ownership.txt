@@ -244,6 +244,7 @@ share_code sharing
 ship hangar
 ship_active_loadout loadout
 ship_loadout loadout
+ship_loadout_entry loadout
 ship_type catalogue
 ship_type_loadout_digest catalogue
 ship_type_loadout_port catalogue

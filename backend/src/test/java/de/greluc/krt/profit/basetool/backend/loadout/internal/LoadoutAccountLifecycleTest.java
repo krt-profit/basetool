@@ -52,6 +52,7 @@ class LoadoutAccountLifecycleTest {
 
   @Autowired private LoadoutService service;
   @Autowired private ActiveLoadoutService activeLoadouts;
+  @Autowired private LoadoutEquipmentService equipment;
   @Autowired private LoadoutUserErasure erasure;
   @Autowired private UserAccountMergeService mergeService;
   @Autowired private ShipRepository ships;
@@ -79,6 +80,7 @@ class LoadoutAccountLifecycleTest {
     User admin = hangar.user("admin", RANKED_OUTSIDE_KEYCLOAK);
     Ship ship = hangar.ship(member, type);
     LoadoutDto loadout = create(ship, "Escort");
+    LoadoutEquipmentDto equipped = emptyShieldSlot(loadout);
     ActiveLoadoutDto active =
         activeLoadouts.change(
             member.getId(), ship.getId(), new ActiveLoadoutRequest(loadout.id(), 0L));
@@ -87,7 +89,8 @@ class LoadoutAccountLifecycleTest {
     entityManager.flush();
 
     ShipLoadoutsDto moved = service.view(target.getId(), ship.getId());
-    assertThat(moved.loadouts()).containsExactly(loadout);
+    assertThat(moved.loadouts()).extracting(LoadoutDto::id).containsExactly(loadout.id());
+    assertThat(equipment.view(target.getId(), loadout.id())).isEqualTo(equipped);
     assertThat(moved.active().loadoutId()).isEqualTo(active.loadoutId());
     assertThat(moved.active().activeVersion()).isEqualTo(active.activeVersion());
   }
@@ -96,6 +99,7 @@ class LoadoutAccountLifecycleTest {
   void anErasure_leavesNoLoadout_andRecordsOneSummary() {
     Ship ship = hangar.ship(member, type);
     LoadoutDto escort = create(ship, "Escort");
+    emptyShieldSlot(escort);
     activeLoadouts.change(member.getId(), ship.getId(), new ActiveLoadoutRequest(escort.id(), 0L));
     create(hangar.ship(member, type), "Racing");
     entityManager.flush();
@@ -112,6 +116,12 @@ class LoadoutAccountLifecycleTest {
           .as(table)
           .isZero();
     }
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM ship_loadout_entry WHERE loadout_id = ?",
+                Long.class,
+                escort.id()))
+        .isZero();
     List<Map<String, Object>> rows = fixtures.audits(member.getId());
     assertThat(rows).hasSize(before + 1);
     assertThat(rows.getLast())
@@ -127,6 +137,14 @@ class LoadoutAccountLifecycleTest {
     entityManager.flush();
 
     assertThat(fixtures.audits(member.getId())).isEmpty();
+  }
+
+  private LoadoutEquipmentDto emptyShieldSlot(LoadoutDto loadout) {
+    return equipment.save(
+        member.getId(),
+        loadout.id(),
+        new LoadoutEquipmentRequest(
+            0L, List.of(new SlotEntryRequest("hardpoint_shield", null)), null));
   }
 
   private LoadoutDto create(Ship ship, String name) {

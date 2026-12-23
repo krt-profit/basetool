@@ -58,10 +58,12 @@ public class LoadoutService {
   static final String LOADOUT_NOT_FOUND = "Loadout not found";
 
   private static final String ORIGIN = "origin";
+  private static final String ENTRIES = "entries";
 
   private final LoadoutRepository loadouts;
   private final LoadoutShips ships;
   private final ActiveLoadoutService activeLoadouts;
+  private final LoadoutEquipmentStore equipment;
   private final AuditRecorder auditRecorder;
 
   /**
@@ -99,11 +101,12 @@ public class LoadoutService {
   public @NotNull LoadoutDto create(
       @NotNull UUID userId, @NotNull UUID shipId, @NotNull LoadoutCreateRequest request) {
     Ship ship = ships.lockCarrying(userId, shipId);
-    return add(ship, request.name(), request.erkulUrl(), Origin.CREATED);
+    return add(ship, request.name(), request.erkulUrl(), null);
   }
 
   /**
-   * Copies a loadout onto the same ship under a new name; the copy is not active.
+   * Copies a loadout with everything it sets onto the same ship under a new name; the copy is not
+   * active.
    *
    * @param userId the member's {@code app_user.id}
    * @param loadoutId the loadout to copy
@@ -118,7 +121,7 @@ public class LoadoutService {
       @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutCopyRequest request) {
     Ship ship = ships.lockCarryingOf(userId, loadoutId);
     Loadout source = loadout(loadoutId);
-    return add(ship, request.name(), source.getErkulUrl(), Origin.COPIED);
+    return add(ship, request.name(), source.getErkulUrl(), source);
   }
 
   /**
@@ -172,6 +175,7 @@ public class LoadoutService {
   public void delete(@NotNull UUID userId, @NotNull UUID loadoutId) {
     Ship ship = ships.lockOf(userId, loadoutId);
     Loadout loadout = loadout(loadoutId);
+    long entries = equipment.count(loadoutId);
     activeLoadouts.release(ship.getId(), loadoutId);
     loadouts.delete(loadout);
     auditRecorder.record(
@@ -179,7 +183,7 @@ public class LoadoutService {
         loadoutId,
         ship.getShipType().getName(),
         userId,
-        null);
+        AuditDetails.of(ENTRIES, entries));
   }
 
   /**
@@ -188,11 +192,15 @@ public class LoadoutService {
    * @param ship the locked ship
    * @param name the name
    * @param erkulUrl the Erkul link, or {@code null}
-   * @param origin where the loadout comes from
+   * @param source the loadout whose slots, paint and Build it takes along, or {@code null} for an
+   *     empty one
    * @return the stored loadout
    */
   private @NotNull LoadoutDto add(
-      @NotNull Ship ship, @NotNull String name, @Nullable String erkulUrl, @NotNull Origin origin) {
+      @NotNull Ship ship,
+      @NotNull String name,
+      @Nullable String erkulUrl,
+      @Nullable Loadout source) {
     int place = freePlace(ship.getId());
     requireFreeName(ship.getId(), name, null);
     Loadout loadout = new Loadout();
@@ -200,13 +208,19 @@ public class LoadoutService {
     loadout.setPlace(place);
     loadout.setName(name);
     loadout.setErkulUrl(erkulUrl);
+    if (source != null) {
+      loadout.setPaintItemId(source.getPaintItemId());
+      loadout.setBuildVersion(source.getBuildVersion());
+    }
     Loadout saved = loadouts.saveAndFlush(loadout);
+    int entries = source == null ? 0 : equipment.copy(source.getId(), saved.getId());
     auditRecorder.record(
         LoadoutAuditEventType.LOADOUT_CREATED,
         saved.getId(),
         ship.getShipType().getName(),
         ship.getOwner().getId(),
-        AuditDetails.of(ORIGIN, origin));
+        AuditDetails.of(ORIGIN, source == null ? Origin.CREATED : Origin.COPIED)
+            .with(ENTRIES, entries));
     return LoadoutDto.of(saved);
   }
 

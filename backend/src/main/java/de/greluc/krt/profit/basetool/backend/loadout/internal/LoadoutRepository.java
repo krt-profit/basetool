@@ -105,6 +105,43 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
       @Param("now") Instant now);
 
   /**
+   * Finds a loadout of a member's ship.
+   *
+   * @param id the loadout
+   * @param ownerId the member's {@code app_user.id}
+   * @return the loadout, if a ship of the member has it
+   */
+  @Query(
+      "SELECT l FROM Loadout l JOIN Ship s ON s.id = l.shipId"
+          + " WHERE l.id = :id AND s.owner.id = :ownerId")
+  Optional<Loadout> findHeldBy(@Param("id") UUID id, @Param("ownerId") UUID ownerId);
+
+  /**
+   * Changes a loadout's paint, stamps the Build and raises the equipment counter, when the counter
+   * is the one the caller last saw. Clears the persistence context.
+   *
+   * @param id the loadout
+   * @param paintItemId the paint, or {@code null} for the factory one
+   * @param buildVersion the Build of the last applied P4K import, or {@code null} without one
+   * @param expectedVersion the counter the caller last saw
+   * @param now the time of the change
+   * @return {@code 1} when the loadout was changed, {@code 0} when the counter did not match
+   */
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Query(
+      """
+      UPDATE Loadout l SET l.paintItemId = :paintItemId, l.buildVersion = :buildVersion,
+        l.equipmentVersion = l.equipmentVersion + 1, l.updatedAt = :now
+      WHERE l.id = :id AND l.equipmentVersion = :expectedVersion
+      """)
+  int changeEquipmentIfVersionMatches(
+      @Param("id") UUID id,
+      @Param("paintItemId") @Nullable UUID paintItemId,
+      @Param("buildVersion") @Nullable String buildVersion,
+      @Param("expectedVersion") long expectedVersion,
+      @Param("now") Instant now);
+
+  /**
    * Counts the loadouts of every ship of a member, loaners included.
    *
    * @param ownerId the member's {@code app_user.id}

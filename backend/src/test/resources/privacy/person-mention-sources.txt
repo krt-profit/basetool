@@ -330,6 +330,7 @@ exempt-column|ship.insurance
 exempt-column|ship.origin
 exempt-column|ship.pledge_cost_currency
 exempt-column|ship.pledge_id
+exempt-column|ship_loadout.build_version
 exempt-column|supply_donation.decline_reason
 exempt-column|supply_donation.status
 exempt-column|supply_need.priority
@@ -427,6 +428,7 @@ exempt-table|reputation_standing
 exempt-table|resource_type
 exempt-table|resource_type_cargo_container
 exempt-table|share_code
+exempt-table|ship_loadout_entry
 exempt-table|ship_type
 exempt-table|ship_type_loadout_digest
 exempt-table|ship_type_loadout_port

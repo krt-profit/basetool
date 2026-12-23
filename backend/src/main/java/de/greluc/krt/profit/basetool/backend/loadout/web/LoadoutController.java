@@ -25,6 +25,9 @@ import de.greluc.krt.profit.basetool.backend.loadout.internal.ActiveLoadoutServi
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutCopyRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutEquipmentDto;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutEquipmentRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutEquipmentService;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutLabelRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutService;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.ShipLoadoutsDto;
@@ -63,6 +66,7 @@ public class LoadoutController {
 
   private final LoadoutService service;
   private final ActiveLoadoutService activeLoadouts;
+  private final LoadoutEquipmentService equipment;
 
   /**
    * Lists the loadouts of one of the caller's ships.
@@ -190,6 +194,62 @@ public class LoadoutController {
       @Valid @RequestBody LoadoutLabelRequest request,
       @CurrentUserId UUID userId) {
     return service.changeLabel(userId, loadoutId, request);
+  }
+
+  /**
+   * Reads what one of the caller's loadouts sets.
+   *
+   * @param loadoutId the loadout
+   * @param userId the caller, from the token
+   * @return the slots the member set, the paint and their counter
+   */
+  @GetMapping("/{loadoutId}/equipment")
+  @Operation(summary = "Read the slots and the paint one of the caller's loadouts sets.")
+  @ApiResponses({
+    @ApiResponse(
+        responseCode = "200",
+        description = "The slots the member set; every other slot follows the default loadout."),
+    @ApiResponse(responseCode = "404", description = "The caller has no such loadout.")
+  })
+  public LoadoutEquipmentDto readLoadoutEquipment(
+      @PathVariable UUID loadoutId, @CurrentUserId UUID userId) {
+    return equipment.view(userId, loadoutId);
+  }
+
+  /**
+   * Replaces what one of the caller's loadouts sets.
+   *
+   * @param loadoutId the loadout
+   * @param request every slot the member sets, the paint and the counter the caller last saw
+   * @param userId the caller, from the token
+   * @return what the loadout sets after the save
+   */
+  @PutMapping("/{loadoutId}/equipment")
+  @Operation(
+      summary = "Replace the slots and the paint one of the caller's loadouts sets.",
+      description =
+          "A slot that is not named follows the default loadout; one without an item is left"
+              + " empty. Only new and changed entries are judged by the fit rule. Guarded by the"
+              + " loadout's equipmentVersion only.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "What the loadout sets after the save."),
+    @ApiResponse(
+        responseCode = "400",
+        description =
+            "A slot is named twice, or LOADOUT_SLOT_NOT_SETTABLE, LOADOUT_PART_DOES_NOT_FIT (both"
+                + " with the slots), LOADOUT_PAINT_NOT_OF_SHIP_TYPE or CATALOGUE_ITEM_RETIRED."),
+    @ApiResponse(
+        responseCode = "404",
+        description = "The caller has no such loadout, or the catalogue no such item."),
+    @ApiResponse(
+        responseCode = "409",
+        description = "Stale equipmentVersion or LOADOUT_SHIP_TYPE_CARRIES_NONE.")
+  })
+  public LoadoutEquipmentDto changeLoadoutEquipment(
+      @PathVariable UUID loadoutId,
+      @Valid @RequestBody LoadoutEquipmentRequest request,
+      @CurrentUserId UUID userId) {
+    return equipment.save(userId, loadoutId, request);
   }
 
   /**

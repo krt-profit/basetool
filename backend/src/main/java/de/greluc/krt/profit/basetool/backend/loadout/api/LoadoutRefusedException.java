@@ -20,8 +20,11 @@
 package de.greluc.krt.profit.basetool.backend.loadout.api;
 
 import de.greluc.krt.profit.basetool.backend.kernel.DomainProblem;
+import java.util.List;
+import java.util.Map;
 import lombok.Getter;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.http.HttpStatus;
 
 /**
@@ -34,14 +37,29 @@ public final class LoadoutRefusedException extends DomainProblem {
   /** The problem code the response carries. */
   private final LoadoutProblemCode problemCode;
 
+  /** The paths of the slots the rule refuses, as the request spells them; empty for none. */
+  @NotNull @Unmodifiable private final List<String> slots;
+
   /**
    * Creates the refusal; the message is the i18n key of the localized detail.
    *
    * @param problemCode the code, which fixes the status and the detail
    */
   public LoadoutRefusedException(@NotNull LoadoutProblemCode problemCode) {
+    this(problemCode, List.of());
+  }
+
+  /**
+   * Creates the refusal of some slots of the request.
+   *
+   * @param problemCode the code, which fixes the status and the detail
+   * @param slots the paths of the refused slots
+   */
+  public LoadoutRefusedException(
+      @NotNull LoadoutProblemCode problemCode, @NotNull List<String> slots) {
     super(problemCode.detailKey());
     this.problemCode = problemCode;
+    this.slots = List.copyOf(slots);
   }
 
   /**
@@ -64,6 +82,18 @@ public final class LoadoutRefusedException extends DomainProblem {
   @Override
   public String code() {
     return problemCode.code();
+  }
+
+  /**
+   * Adds the refused slots to the problem body.
+   *
+   * @return {@code slots}, or nothing when the rule names none
+   */
+  @NotNull
+  @Unmodifiable
+  @Override
+  public Map<String, Object> extraProperties() {
+    return slots.isEmpty() ? Map.of() : Map.of("slots", slots);
   }
 
   /**

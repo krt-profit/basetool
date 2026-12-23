@@ -103,7 +103,7 @@ them.
 
 **Acceptance**
 
-- [ ] Paths that differ only in case name the same slot.
+- [x] Paths that differ only in case name the same slot.
 - [ ] An entry on a path that two ports share is refused, and both show their factory part.
 
 #### REQ-LOADOUT-005 — Saving is judged by the fit rule, for new and changed entries only
@@ -113,12 +113,18 @@ them.
 - A nested slot is judged against the part that is mounted above it.
 - An unchanged entry is not judged again: one that went stale blocks no other change.
 - An entry on a paint port is refused; the paint has its own field (REQ-LOADOUT-011).
+- A save carries every slot the member sets, at most 500; a slot it does not name follows the default
+  loadout again. It is all or nothing: the refusal names the slots, and nothing is stored.
+- A new or changed entry with an item the catalogue retired is refused, the slot's own factory part
+  apart. A fixed slot takes no entry but its factory part.
 
 **Acceptance**
 
 - [ ] An entry the rule refuses is not saved; an unverified one is saved and marked.
-- [ ] A loadout with a stale entry takes a change to another slot.
-- [ ] A part below a swapped part is judged by the swapped part's ports.
+- [x] A loadout with a stale entry takes a change to another slot.
+- [x] A part below a swapped part is judged by the swapped part's ports.
+
+**Tests:** `LoadoutEquipmentServiceTest`, `LoadoutRequestValidationTest`
 
 #### REQ-LOADOUT-006 — Swapping a part carries over what still fits below it
 
@@ -210,7 +216,9 @@ the factory paint.
 
 **Acceptance**
 
-- [ ] A paint that does not belong to the ship type is refused.
+- [x] A paint that does not belong to the ship type is refused.
+
+**Tests:** `LoadoutEquipmentServiceTest`
 
 #### REQ-LOADOUT-012 — A loadout can link to an Erkul build
 
@@ -234,7 +242,9 @@ loadout shows it as the Build it was last saved with.
 
 **Acceptance**
 
-- [ ] Saving an entry stamps the current Build; renaming and activating keep the old stamp.
+- [x] Saving an entry stamps the current Build; renaming and activating keep the old stamp.
+
+**Tests:** `LoadoutEquipmentServiceTest`
 
 #### REQ-LOADOUT-014 — Every flight-ready ship type with a port tree carries loadouts
 
@@ -267,10 +277,10 @@ swap changes the slots below it. A stale counter answers `409`.
 
 - [ ] Renaming a loadout while another tab saves its slots, notes or active mark conflicts with
   none of them.
-- [ ] Two edits of slots on one version: the second is refused.
+- [x] Two edits of slots on one version: the second is refused.
 - [x] Editing the ship's location while a loadout is saved conflicts with nothing.
 
-**Tests:** `LoadoutServiceTest`
+**Tests:** `LoadoutServiceTest`, `LoadoutEquipmentServiceTest`, `LoadoutConcurrencyTest`
 
 ### When something around it changes
 
@@ -350,12 +360,15 @@ qualities, its note and everything below it to another slot of the same loadout.
 
 #### REQ-LOADOUT-020 — Catalogue merges move entries
 
-An item merge moves slot entries and paints onto the surviving item. A ship-type merge follows
-REQ-LOADOUT-019.
+An item merge moves slot entries and paints onto the surviving item and raises the equipment counter of
+each loadout it touches, so an open editor's save that still names the retired item answers `409`. A
+ship-type merge follows REQ-LOADOUT-019.
 
 **Acceptance**
 
-- [ ] After an item merge every entry of the retired item names the survivor.
+- [x] After an item merge every entry of the retired item names the survivor.
+
+**Tests:** `LoadoutItemReassignmentTest`
 
 #### REQ-LOADOUT-021 — Account merge and erasure
 

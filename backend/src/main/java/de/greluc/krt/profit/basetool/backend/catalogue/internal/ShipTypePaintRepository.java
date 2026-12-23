@@ -19,9 +19,21 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 /** Spring Data repository for the links of paint items to the ship types they fit (REQ-P4K-041). */
 @Repository
-public interface ShipTypePaintRepository extends JpaRepository<ShipTypePaint, ShipTypePaint.Key> {}
+public interface ShipTypePaintRepository extends JpaRepository<ShipTypePaint, ShipTypePaint.Key> {
+
+  /**
+   * Lists the paints of some ship types.
+   *
+   * @param shipTypeIds the ship types
+   * @return one link per ship type and paint
+   */
+  List<ShipTypePaint> findByShipTypeIdIn(Collection<UUID> shipTypeIds);
+}

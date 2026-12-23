@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPort;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.LoadoutFitRule.VehicleTags;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -38,12 +39,14 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param itemTrees the items' trees by item
  * @param items the items' facts by item
  * @param vehicleTags the vehicle tags by ship type, without a ship type whose tags are not stated
+ * @param paints the paint items by ship type
  */
 record LoadoutCatalogueSnapshot(
     @NotNull @Unmodifiable Map<UUID, List<LoadoutPort>> shipTrees,
     @NotNull @Unmodifiable Map<UUID, List<LoadoutPort>> itemTrees,
     @NotNull @Unmodifiable Map<UUID, LoadoutItem> items,
-    @NotNull @Unmodifiable Map<UUID, VehicleTags> vehicleTags)
+    @NotNull @Unmodifiable Map<UUID, VehicleTags> vehicleTags,
+    @NotNull @Unmodifiable Map<UUID, Set<UUID>> paints)
     implements LoadoutCatalogue {
 
   /**
@@ -53,12 +56,14 @@ record LoadoutCatalogueSnapshot(
    * @param itemTrees the items' trees
    * @param items the items' facts
    * @param vehicleTags the vehicle tags
+   * @param paints the paint items
    */
   LoadoutCatalogueSnapshot {
     shipTrees = Map.copyOf(shipTrees);
     itemTrees = Map.copyOf(itemTrees);
     items = Map.copyOf(items);
     vehicleTags = Map.copyOf(vehicleTags);
+    paints = Map.copyOf(paints);
   }
 
   @Override
@@ -74,6 +79,11 @@ record LoadoutCatalogueSnapshot(
   @Override
   public @Nullable LoadoutItem item(@NotNull UUID itemId) {
     return items.get(itemId);
+  }
+
+  @Override
+  public @NotNull @Unmodifiable Set<UUID> paints(@NotNull UUID shipTypeId) {
+    return paints.getOrDefault(shipTypeId, Set.of());
   }
 
   @Override

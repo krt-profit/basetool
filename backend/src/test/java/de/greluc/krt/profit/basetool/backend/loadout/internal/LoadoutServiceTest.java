@@ -285,10 +285,10 @@ class LoadoutServiceTest {
     assertThat(rows)
         .extracting(row -> row.get("event_type"), row -> row.get("details"))
         .containsExactly(
-            tuple("LOADOUT_CREATED", "origin=CREATED"),
-            tuple("LOADOUT_CREATED", "origin=COPIED"),
+            tuple("LOADOUT_CREATED", "origin=CREATED entries=0"),
+            tuple("LOADOUT_CREATED", "origin=COPIED entries=0"),
             tuple("LOADOUT_LABEL_CHANGED", "nameChanged=true erkulLinkChanged=false"),
-            tuple("LOADOUT_DELETED", null));
+            tuple("LOADOUT_DELETED", "entries=0"));
     assertThat(rows)
         .allSatisfy(row -> {
           assertThat(row.get("subject_label")).isEqualTo(type.getName());

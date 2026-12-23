@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.PersonMentionSource;
 import java.util.List;
+import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
@@ -39,5 +40,20 @@ public class LoadoutMentionSource implements PersonMentionSource {
     return List.of(
         new Target(AREA, TABLE, "name", "id", null),
         new Target(AREA, TABLE, "erkul_url", "id", null));
+  }
+
+  @Override
+  public @NotNull Set<String> exemptColumns() {
+    return Set.of("ship_loadout.build_version");
+  }
+
+  /**
+   * Exempts the slots, whose text columns hold port names of the catalogue.
+   *
+   * @return the table of the slots
+   */
+  @Override
+  public @NotNull Set<String> exemptTables() {
+    return Set.of("ship_loadout_entry");
   }
 }

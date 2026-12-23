@@ -45,6 +45,9 @@ import org.jetbrains.annotations.Nullable;
 @NoArgsConstructor
 public class Loadout extends AbstractEntity<UUID> {
 
+  /** The longest Build version, as the import runs store it. */
+  private static final int MAX_BUILD_VERSION = 64;
+
   /** Surrogate primary key, assigned by Hibernate before insert. */
   @Getter(onMethod_ = @__(@Override))
   @Id
@@ -71,4 +74,21 @@ public class Loadout extends AbstractEntity<UUID> {
   /** The counter of {@link #name} and {@link #erkulUrl}. */
   @Column(name = "label_version", nullable = false)
   private long labelVersion;
+
+  /** The paint, a {@code game_item.id}, or {@code null} for the factory one. */
+  @Column(name = "paint_item_id")
+  @Nullable
+  private UUID paintItemId;
+
+  /**
+   * The Build of the last applied P4K import when slots or paint were last saved, or {@code null}
+   * before the first save.
+   */
+  @Column(name = "build_version", length = MAX_BUILD_VERSION)
+  @Nullable
+  private String buildVersion;
+
+  /** The counter of {@link #paintItemId} and the rows of {@link LoadoutEntry}. */
+  @Column(name = "equipment_version", nullable = false)
+  private long equipmentVersion;
 }

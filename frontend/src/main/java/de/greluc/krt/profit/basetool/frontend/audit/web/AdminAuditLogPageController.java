@@ -602,6 +602,7 @@ public class AdminAuditLogPageController {
                   "LOADOUT_CREATED",
                   "LOADOUT_DELETED",
                   "LOADOUT_LABEL_CHANGED",
+                  "LOADOUT_EQUIPMENT_CHANGED",
                   "LOADOUT_ACTIVE_CHANGED",
                   "LOADOUT_ACTIVE_CLEARED_BY_PATCH",
                   "LOADOUTS_PURGED_ON_USER_DELETION",

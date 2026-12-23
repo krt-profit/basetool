@@ -60,6 +60,7 @@ class LoadoutConcurrencyTest {
 
   @Autowired private LoadoutService service;
   @Autowired private ActiveLoadoutService activeLoadouts;
+  @Autowired private LoadoutEquipmentService equipment;
   @Autowired private ApplicationContext context;
 
   /** Removes the member and the ship type with the ship and its loadouts. */
@@ -120,6 +121,32 @@ class LoadoutConcurrencyTest {
     ActiveLoadoutDto active = activeLoadouts.of(ship.getId());
     assertThat(active.loadoutId()).isEqualTo(stored.get(won.indexOf(true)));
     assertThat(active.activeVersion()).isEqualTo(1);
+  }
+
+  @Test
+  void racingSavesOfTheSlots_storeOne_andRefuseTheOthersAsStale() throws Exception {
+    UUID loadout =
+        service.create(member.getId(), ship.getId(), new LoadoutCreateRequest("Escort", null)).id();
+
+    List<Boolean> won = race(writer -> empties(loadout, 0L));
+
+    assertThat(won).filteredOn(Boolean::booleanValue).hasSize(1);
+    LoadoutEquipmentDto stored = equipment.view(member.getId(), loadout);
+    assertThat(stored.equipmentVersion()).isEqualTo(1);
+    assertThat(stored.entries()).hasSize(1);
+  }
+
+  private boolean empties(UUID loadoutId, long version) {
+    try {
+      equipment.save(
+          member.getId(),
+          loadoutId,
+          new LoadoutEquipmentRequest(
+              version, List.of(new SlotEntryRequest("hardpoint_shield", null)), null));
+      return true;
+    } catch (ObjectOptimisticLockingFailureException _) {
+      return false;
+    }
   }
 
   private static <T> List<T> race(IntFunction<T> write) throws Exception {

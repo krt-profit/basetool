@@ -5287,7 +5287,8 @@ Beyond the sections above, the export therefore carries:
 |---|---|---|
 | `hangarLoaners` | the member's loaners (REQ-HANGAR-034), which `hangar` leaves out | loaner type, location, fitted mark, unit, the member's own ship types that grant it under the applied loaner matrix, when added and last changed |
 | `hangarLoanerHideMarks` | the loaner types the member hid (REQ-HANGAR-044), held or not | loaner type, when hidden |
-| `loadouts` | the loadouts of the member's ships (REQ-LOADOUT-050) | ship type, the ship's and the loadout's name, Erkul link, since when it is active, when created and last changed |
+| `loadouts` | the loadouts of the member's ships (REQ-LOADOUT-050) | ship type, the ship's and the loadout's name, Erkul link, paint, the Build it was last equipped with, since when it is active, when created and last changed |
+| `loadoutSlots` | the slots the member set in their loadouts (REQ-LOADOUT-050) | loadout, slot, part |
 | `shares` | the member's running shares of loadouts and routes (REQ-LOADOUT-050) | kind, code, since when |
 | further loadout sections (specified, not implemented) | REQ-LOADOUT-050 | notes, choices for missions, own reports, reports about the member without reporter and text, a sharing ban |
 | `refineryOrderGoods` | ores of the member's refinery orders | ore and yield material, quantities, quality |

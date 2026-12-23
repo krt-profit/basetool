@@ -54,9 +54,11 @@ class PersonalDataExportOwnershipTest {
 
   /**
    * Sections of a table without a member column, each with the foreign parent table through which
-   * its rows reach the member (REQ-DATA-020). A ship's loadouts follow the ship's owner.
+   * its rows reach the member (REQ-DATA-020). A ship's loadouts and their slots follow the ship's
+   * owner.
    */
-  private static final Map<String, String> PARENT_KEYS = Map.of("loadouts", "ship");
+  private static final Map<String, String> PARENT_KEYS =
+      Map.of("loadouts", "ship", "loadoutSlots", "ship");
 
   private static final String PLANTED_CLASS =
       "de.greluc.krt.profit.basetool.backend.mission.internal.PlantedExportSections";

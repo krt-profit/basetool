@@ -332,6 +332,8 @@
       "ship_name" : "Schiff von ZzzExportSubjectZzz und #OTHER_MEMBER#",
       "name" : "Loadout von #OTHER_MEMBER#",
       "erkul_url" : "https://www.erkul.games/loadout/#OTHER_MEMBER#",
+      "paint" : null,
+      "build_version" : null,
       "active_since" : "<instant>",
       "created_at" : "<instant>",
       "updated_at" : "<instant>"
@@ -362,6 +364,18 @@
       "relocated_at" : "<instant>",
       "rows_moved" : 3,
       "ships_moved" : 1
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "loadoutSlots",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "loadout" : "Loadout von #OTHER_MEMBER#",
+      "slot_path" : "hardpoint_shield",
+      "part" : null
     } ],
     "truncated" : false
   }, {

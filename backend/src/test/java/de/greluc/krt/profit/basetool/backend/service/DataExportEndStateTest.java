@@ -421,6 +421,11 @@ class DataExportEndStateTest {
         "Loadout von " + OTHER,
         "https://www.erkul.games/loadout/" + OTHER);
     jdbc.update(
+        "INSERT INTO ship_loadout_entry (id, loadout_id, slot_path) VALUES (?, ?, ?)",
+        UUID.randomUUID(),
+        loadout,
+        "hardpoint_shield");
+    jdbc.update(
         "INSERT INTO ship_active_loadout (ship_id, loadout_id, marked_at) VALUES (?, ?, now())",
         ship.getId(),
         loadout);

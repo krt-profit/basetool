@@ -1,0 +1,88 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.loadout.internal;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
+
+/**
+ * A loadout resolved against the current Build (REQ-LOADOUT-024).
+ *
+ * @param slots the ship's top-level ports in game order
+ * @param withoutSlot the entries whose slot the ship no longer has, by path
+ */
+record ResolvedLoadout(
+    @NotNull @Unmodifiable List<ResolvedSlot> slots,
+    @NotNull @Unmodifiable List<SlotEntry> withoutSlot) {
+
+  /**
+   * Copies the lists.
+   *
+   * @param slots the ship's top-level ports
+   * @param withoutSlot the entries without a slot
+   */
+  ResolvedLoadout {
+    slots = List.copyOf(slots);
+    withoutSlot = List.copyOf(withoutSlot);
+  }
+
+  /**
+   * Lists every entry of the member that has a slot, stale ones included.
+   *
+   * @return the entries in game order of their slots
+   */
+  @NotNull
+  List<PlacedEntry> placedEntries() {
+    List<PlacedEntry> found = new ArrayList<>();
+    walk(slot -> {
+      JudgedEntry judged = slot.entry();
+      if (judged != null) {
+        found.add(new PlacedEntry(slot.path(), judged));
+      }
+    });
+    return found;
+  }
+
+  /**
+   * Visits every port, each before the ones below it.
+   *
+   * @param visitor takes the ports in game order
+   */
+  void walk(@NotNull Consumer<ResolvedSlot> visitor) {
+    walk(slots, visitor);
+  }
+
+  /**
+   * Visits some siblings and the ports below them.
+   *
+   * @param siblings the siblings
+   * @param visitor takes the ports
+   */
+  private static void walk(
+      @NotNull List<ResolvedSlot> siblings, @NotNull Consumer<ResolvedSlot> visitor) {
+    for (ResolvedSlot slot : siblings) {
+      visitor.accept(slot);
+      walk(slot.slots(), visitor);
+    }
+  }
+}

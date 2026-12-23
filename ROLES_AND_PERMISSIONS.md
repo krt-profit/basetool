@@ -1311,8 +1311,8 @@ show it. ² Also the `Catalogue Curator`, as today (REQ-SEC-095).
 ### 3.17 Loadouts of hangar ships (REQ-LOADOUT-\*, REQ-LCALC-\*)
 
 > **In progress** ([`hangar-loadouts.md`](docs/specs/hangar-loadouts.md),
-> [`loadout-calculator.md`](docs/specs/loadout-calculator.md)). Built: the owner creates, reads, copies,
-> renames, links, activates and deletes the loadouts of an own ship (`/api/v1/loadouts/**`, `isAuthenticated()`,
+> [`loadout-calculator.md`](docs/specs/loadout-calculator.md)). Built: the owner creates, reads, equips,
+> copies, renames, links, activates and deletes the loadouts of an own ship (`/api/v1/loadouts/**`, `isAuthenticated()`,
 > the caller from the token); another member's ship or loadout answers `404`. Every signed-in member looks
 > up a share code (`/api/v1/share-codes/lookup`, `isAuthenticated()`, 30 a minute per member,
 > REQ-TRADE-090). The other rows are the
