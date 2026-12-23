@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectVisibility;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapShopFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapSystemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTerminalFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTerminalKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapUexName;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SurfaceType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraph;
@@ -54,7 +55,9 @@ class StarmapServiceTest {
   @Test
   @DisplayName("an object carries what the page searches, filters and draws")
   void anObjectCarriesItsFacts() {
-    MapTerminalFacts terminal = new MapTerminalFacts(OTHER, "Admin", "ADM", "commodity");
+    MapTerminalFacts terminal =
+        new MapTerminalFacts(OTHER, "Admin", "ADM", MapTerminalKind.COMMODITY);
+    MapTerminalFacts fuel = new MapTerminalFacts(SYSTEM, "Pumps", null, MapTerminalKind.FUEL);
     MapShopFacts shop = new MapShopFacts(OTHER, "Platinum Bay", "SERVICE", null);
     MapObjectFacts planet = object("Planet", "Hurston").at(1_000).facts();
     MapObjectFacts zone =
@@ -65,7 +68,7 @@ class StarmapServiceTest {
             .withStoragePlace("Lager Lorville")
             .withUexNames(List.of(new MapUexName("Lorville City", "LOR", "LV")))
             .withEquipment(List.of(new MapEquipmentFact(MapEquipment.REFINERY, MapFactOrigin.UEX)))
-            .withTerminals(List.of(terminal))
+            .withTerminals(List.of(terminal, fuel))
             .withShops(List.of(shop))
             .facts();
 
@@ -87,8 +90,9 @@ class StarmapServiceTest {
                 null,
                 true,
                 List.of(MapEquipment.REFINERY),
-                List.of(terminal),
-                List.of(shop)));
+                List.of(terminal, fuel),
+                List.of(shop),
+                1));
   }
 
   @Test

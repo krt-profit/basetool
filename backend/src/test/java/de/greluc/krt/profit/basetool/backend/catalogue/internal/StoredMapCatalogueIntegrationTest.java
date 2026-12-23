@@ -35,20 +35,18 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MapShopFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapStationLink;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapSystemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTerminalFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTerminalKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapUexName;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.RefineryYield;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SurfaceType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopKind;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -61,27 +59,23 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class StoredMapCatalogueIntegrationTest {
 
-  private static final String SYSTEM = "Maptest";
-  private static final String FOLDER = "maptest";
-
   @Autowired private StoredMapCatalogue catalogue;
   @Autowired private MapPlaceReader places;
   @Autowired private EntityManager entities;
 
+  private StoredMapRows rows;
   private StarSystem system;
 
   @BeforeEach
   void setUp() {
-    system = new StarSystem();
-    system.setName(SYSTEM);
-    system.setIsAvailableLive(true);
-    entities.persist(system);
+    rows = new StoredMapRows(entities);
+    system = rows.system();
   }
 
   @Test
   @DisplayName("an object carries its names, position and star system")
   void anObjectCarriesItsNamesAndPosition() {
-    StarmapObject object = stored(row -> row.setBodyRadius(1_000_000.5));
+    StarmapObject object = rows.stored(row -> row.setBodyRadius(1_000_000.5));
 
     MapObjectFacts facts = read(object);
 
@@ -98,14 +92,14 @@ class StoredMapCatalogueIntegrationTest {
     assertThat(facts.linked()).isFalse();
     assertThat(facts.storage()).isFalse();
     assertThat(catalogue.read().systems())
-        .contains(new MapSystemFacts(system.getId(), SYSTEM, true));
+        .contains(new MapSystemFacts(system.getId(), StoredMapRows.SYSTEM, true));
   }
 
   @Test
   @DisplayName("a planet carries the surface type an admin set")
   void aPlanetCarriesItsSurfaceType() {
     StarmapObject planet =
-        stored(row -> {
+        rows.stored(row -> {
           row.setType("Planet");
           row.setSurfaceType(SurfaceType.GAS);
         });
@@ -116,12 +110,12 @@ class StoredMapCatalogueIntegrationTest {
   @Test
   @DisplayName("the reasons an object is not visible stay apart")
   void theReasonsStayApart() {
-    StarmapObject byGame = stored(object -> object.setHideInStarmap(true));
+    StarmapObject byGame = rows.stored(object -> object.setHideInStarmap(true));
     StarmapObject byAdmin =
-        stored(object -> object.setVisibilityOverride(StarmapVisibilityOverride.HIDDEN));
-    StarmapObject retired = stored(object -> object.setP4kDeletedAt(Instant.now()));
+        rows.stored(object -> object.setVisibilityOverride(StarmapVisibilityOverride.HIDDEN));
+    StarmapObject retired = rows.stored(object -> object.setP4kDeletedAt(Instant.now()));
     StarmapObject unplaced =
-        stored(object -> {
+        rows.stored(object -> {
           object.setPositionX(null);
           object.setPositionY(null);
           object.setPositionZ(null);
@@ -136,8 +130,8 @@ class StoredMapCatalogueIntegrationTest {
   @Test
   @DisplayName("a linked station gives its names, its equipment and the station itself")
   void aLinkedStationGivesItsEquipment() {
-    StarmapObject object = stored(_ -> {});
-    station(
+    StarmapObject object = rows.stored(_ -> {});
+    rows.station(
         object,
         station -> {
           station.setCode("MTS");
@@ -161,8 +155,8 @@ class StoredMapCatalogueIntegrationTest {
   @Test
   @DisplayName("only a live refinery terminal makes a refinery")
   void aRefineryNeedsItsTerminal() {
-    StarmapObject object = stored(_ -> {});
-    station(object, station -> station.setHasRefineryTerminal(true));
+    StarmapObject object = rows.stored(_ -> {});
+    rows.station(object, station -> station.setHasRefineryTerminal(true));
 
     assertThat(read(object).equipment())
         .containsExactly(new MapEquipmentFact(MapEquipment.REFINERY, MapFactOrigin.UEX));
@@ -171,8 +165,8 @@ class StoredMapCatalogueIntegrationTest {
   @Test
   @DisplayName("a place UEX no longer has live keeps its name and loses its equipment")
   void aPlaceThatIsNotLiveHasNoEquipment() {
-    StarmapObject object = stored(_ -> {});
-    station(
+    StarmapObject object = rows.stored(_ -> {});
+    rows.station(
         object,
         station -> {
           station.setHasRefuel(true);
@@ -186,8 +180,8 @@ class StoredMapCatalogueIntegrationTest {
   @Test
   @DisplayName("a station UEX marks as a jump point is a gateway")
   void aJumpPointStationIsAGateway() {
-    StarmapObject object = stored(_ -> {});
-    station(object, station -> station.setIsJumpPoint(true));
+    StarmapObject object = rows.stored(_ -> {});
+    rows.station(object, station -> station.setIsJumpPoint(true));
 
     assertThat(read(object).station()).isEqualTo(MapStationLink.GATEWAY);
   }
@@ -195,18 +189,18 @@ class StoredMapCatalogueIntegrationTest {
   @Test
   @DisplayName("terminals and shops stand at the object of their place, without the hidden ones")
   void terminalsAndShopsStandAtTheirPlace() {
-    StarmapObject object = stored(_ -> {});
-    station(object, _ -> {});
+    StarmapObject object = rows.stored(_ -> {});
+    rows.station(object, _ -> {});
     Terminal inherited =
-        terminal(terminal -> terminal.setSpaceStationName("Map Station"), "A desk");
-    Terminal own = terminal(_ -> {}, "B desk");
-    link("terminal", own.getId(), object);
-    Terminal hidden = terminal(terminal -> terminal.setHidden(true), "C desk");
-    link("terminal", hidden.getId(), object);
-    Shop placed = shop("a-shop", shop -> shop.setStarmapObjectId(object.getId()));
-    Shop byTerminal = shop("b-shop", _ -> {});
-    update("UPDATE shop SET terminal_id = ?1 WHERE id = ?2", own.getId(), byTerminal.getId());
-    shop(
+        rows.terminal(terminal -> terminal.setSpaceStationName("Map Station"), "A desk");
+    Terminal own = rows.terminal(_ -> {}, "B desk");
+    rows.link("terminal", own.getId(), object);
+    Terminal hidden = rows.terminal(terminal -> terminal.setHidden(true), "C desk");
+    rows.link("terminal", hidden.getId(), object);
+    Shop placed = rows.shop("a-shop", shop -> shop.setStarmapObjectId(object.getId()));
+    Shop byTerminal = rows.shop("b-shop", _ -> {});
+    rows.update("UPDATE shop SET terminal_id = ?1 WHERE id = ?2", own.getId(), byTerminal.getId());
+    rows.shop(
         "c-shop",
         shop -> {
           shop.setStarmapObjectId(object.getId());
@@ -217,8 +211,8 @@ class StoredMapCatalogueIntegrationTest {
 
     assertThat(facts.terminals())
         .containsExactly(
-            new MapTerminalFacts(inherited.getId(), "A desk", "DSK", "commodity"),
-            new MapTerminalFacts(own.getId(), "B desk", "DSK", "commodity"));
+            new MapTerminalFacts(inherited.getId(), "A desk", "DSK", MapTerminalKind.COMMODITY),
+            new MapTerminalFacts(own.getId(), "B desk", "DSK", MapTerminalKind.COMMODITY));
     assertThat(facts.shops())
         .containsExactly(
             new MapShopFacts(placed.getId(), "a-shop", "BAR", null),
@@ -229,12 +223,12 @@ class StoredMapCatalogueIntegrationTest {
   @DisplayName("the details carry what UEX states, the game's texts and the refinery's yields")
   void theDetailsOfAPlace() {
     StarmapObject object =
-        stored(row -> {
+        rows.stored(row -> {
           row.setDescription("A station");
           row.setDescriptionDe("Eine Station");
           row.setAmenities(List.of("Hospital", "Zoo"));
         });
-    station(
+    rows.station(
         object,
         station -> {
           station.setHasRefineryTerminal(true);
@@ -242,8 +236,8 @@ class StoredMapCatalogueIntegrationTest {
           station.setFactionName("UEE");
           station.setJurisdictionName("Hurston Dynamics");
         });
-    Terminal desk = terminal(_ -> {}, "Refinery desk");
-    link("terminal", desk.getId(), object);
+    Terminal desk = rows.terminal(_ -> {}, "Refinery desk");
+    rows.link("terminal", desk.getId(), object);
     Material gold = yieldAt(desk, "Map Gold", 3);
     Material iron = yieldAt(desk, "Map Iron", 9);
     entities.flush();
@@ -269,9 +263,9 @@ class StoredMapCatalogueIntegrationTest {
   @Test
   @DisplayName("a place without a refinery has no yields, and an unknown object no details")
   void onlyARefineryHasYields() {
-    StarmapObject object = stored(_ -> {});
-    Terminal desk = terminal(_ -> {}, "Closed desk");
-    link("terminal", desk.getId(), object);
+    StarmapObject object = rows.stored(_ -> {});
+    Terminal desk = rows.terminal(_ -> {}, "Closed desk");
+    rows.link("terminal", desk.getId(), object);
     yieldAt(desk, "Map Tin", 5);
     entities.flush();
 
@@ -296,7 +290,7 @@ class StoredMapCatalogueIntegrationTest {
   @Test
   @DisplayName("a storage place taken out of the pickers still names its object")
   void aHiddenStoragePlaceNamesItsObject() {
-    StarmapObject object = stored(_ -> {});
+    StarmapObject object = rows.stored(_ -> {});
     Location location = new Location();
     location.setId(object.getId());
     location.setName("Lager Maptest");
@@ -309,18 +303,18 @@ class StoredMapCatalogueIntegrationTest {
   @Test
   @DisplayName("an object outside every system folder lies where UEX or its parent does")
   void theSystemComesFromUexOrTheParent() {
-    StarmapObject linked = stored(object -> object.setStarSystem(null));
+    StarmapObject linked = rows.stored(object -> object.setStarSystem(null));
     City city = new City();
     city.setName("Map City");
-    city.setStarSystemName(SYSTEM);
+    city.setStarSystemName(StoredMapRows.SYSTEM);
     entities.persist(city);
-    link("city", city.getId(), linked);
+    rows.link("city", city.getId(), linked);
     StarmapObject child =
-        stored(object -> {
+        rows.stored(object -> {
           object.setStarSystem("nowhere");
           object.setParentId(linked.getId());
         });
-    StarmapObject lost = stored(object -> object.setStarSystem(null));
+    StarmapObject lost = rows.stored(object -> object.setStarSystem(null));
 
     assertThat(read(linked).systemId()).isEqualTo(system.getId());
     assertThat(read(child).systemId()).isEqualTo(system.getId());
@@ -337,68 +331,5 @@ class StoredMapCatalogueIntegrationTest {
             .orElseThrow();
     assertThat(catalogue.find(object.getId())).contains(facts);
     return facts;
-  }
-
-  private StarmapObject stored(Consumer<StarmapObject> changes) {
-    StarmapObject object = new StarmapObject();
-    object.setP4kUuid(UUID.randomUUID());
-    object.setClassName("MapTest");
-    object.setName("Map Test");
-    object.setNameDe("Kartentest");
-    object.setType("Manmade");
-    object.setStarSystem(FOLDER);
-    object.setPositionX(1.0);
-    object.setPositionY(2.0);
-    object.setPositionZ(3.0);
-    object.setHideInStarmap(false);
-    changes.accept(object);
-    entities.persist(object);
-    entities.flush();
-    return object;
-  }
-
-  private void station(StarmapObject object, Consumer<SpaceStation> changes) {
-    SpaceStation station = new SpaceStation();
-    station.setName("Map Station");
-    station.setStarSystemName(SYSTEM);
-    changes.accept(station);
-    entities.persist(station);
-    link("space_station", station.getId(), object);
-  }
-
-  private void link(String table, UUID id, StarmapObject object) {
-    update("UPDATE " + table + " SET starmap_object_id = ?1 WHERE id = ?2", object.getId(), id);
-  }
-
-  private void update(String sql, UUID value, UUID id) {
-    entities.flush();
-    assertThat(
-            entities
-                .createNativeQuery(sql)
-                .setParameter(1, value)
-                .setParameter(2, id)
-                .executeUpdate())
-        .isEqualTo(1);
-  }
-
-  private Terminal terminal(Consumer<Terminal> changes, String name) {
-    Terminal terminal = new Terminal();
-    terminal.setName(name);
-    terminal.setCode("DSK");
-    terminal.setType("commodity");
-    terminal.setStarSystemName(SYSTEM);
-    changes.accept(terminal);
-    entities.persist(terminal);
-    return terminal;
-  }
-
-  private Shop shop(String key, Consumer<Shop> changes) {
-    Shop shop = new Shop();
-    shop.setShopKey(key);
-    shop.setP4kUuid(UUID.randomUUID());
-    shop.setKind(P4kShopKind.BAR);
-    changes.accept(shop);
-    entities.persist(shop);
-    return shop;
   }
 }

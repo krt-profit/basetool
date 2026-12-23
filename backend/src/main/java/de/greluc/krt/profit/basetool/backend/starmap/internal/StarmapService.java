@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MapCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapEquipmentFact;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapSystemFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTerminalKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapUexName;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraphSource;
 import java.security.MessageDigest;
@@ -149,7 +150,11 @@ public class StarmapService {
         kind.showsAtFirst(facts),
         facts.equipment().stream().map(MapEquipmentFact::equipment).toList(),
         facts.terminals(),
-        facts.shops());
+        facts.shops(),
+        (int)
+            facts.terminals().stream()
+                .filter(terminal -> terminal.kind() == MapTerminalKind.COMMODITY)
+                .count());
   }
 
   /**

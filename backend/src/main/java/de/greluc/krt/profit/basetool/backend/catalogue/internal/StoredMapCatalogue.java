@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MapShopFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapStationLink;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapSystemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTerminalFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTerminalKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapUexName;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MapPlaceRepository.LinkedPlaceRow;
@@ -187,7 +188,10 @@ class StoredMapCatalogue implements MapCatalogueReader {
             .computeIfAbsent(place, _ -> new ArrayList<>())
             .add(
                 new MapTerminalFacts(
-                    terminal.getId(), terminal.getName(), terminal.getCode(), terminal.getType()));
+                    terminal.getId(),
+                    terminal.getName(),
+                    terminal.getCode(),
+                    MapTerminalKind.of(terminal.getType())));
       }
     }
     return byPlace;

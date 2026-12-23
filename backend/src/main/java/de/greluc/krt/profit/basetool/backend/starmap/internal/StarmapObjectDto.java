@@ -50,6 +50,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param equipment its equipment
  * @param terminals its terminals
  * @param shops its shops
+ * @param tradeCount how many of its terminals trade commodities
  */
 public record StarmapObjectDto(
     @NotNull UUID id,
@@ -68,4 +69,5 @@ public record StarmapObjectDto(
     boolean shownAtFirst,
     @NotNull @Unmodifiable List<MapEquipment> equipment,
     @NotNull @Unmodifiable List<MapTerminalFacts> terminals,
-    @NotNull @Unmodifiable List<MapShopFacts> shops) {}
+    @NotNull @Unmodifiable List<MapShopFacts> shops,
+    int tradeCount) {}

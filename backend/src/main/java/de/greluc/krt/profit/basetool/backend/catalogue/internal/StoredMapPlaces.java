@@ -62,6 +62,12 @@ class StoredMapPlaces implements MapPlaceReader {
 
   @NotNull
   @Override
+  public Optional<MapObjectFacts> facts(@NotNull UUID objectId) {
+    return catalogue.find(objectId);
+  }
+
+  @NotNull
+  @Override
   public Optional<MapPlaceDetails> details(@NotNull UUID objectId) {
     return catalogue
         .find(objectId)

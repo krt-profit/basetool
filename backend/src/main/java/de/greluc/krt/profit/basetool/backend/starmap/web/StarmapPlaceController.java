@@ -22,8 +22,12 @@ package de.greluc.krt.profit.basetool.backend.starmap.web;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapPlaceDto;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapPlaceService;
+import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapTradeDto;
+import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapTradeService;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -38,6 +42,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class StarmapPlaceController {
 
   private final StarmapPlaceService places;
+  private final StarmapTradeService trade;
 
   /**
    * Returns a place's head and overview.
@@ -47,8 +52,30 @@ public class StarmapPlaceController {
    */
   @GetMapping("/{id}")
   public StarmapPlaceDto getPlace(@PathVariable UUID id) {
-    return places
-        .read(id)
-        .orElseThrow(() -> new NotFoundException("Place not found on the starmap"));
+    return found(places.read(id));
+  }
+
+  /**
+   * Returns the commodity terminals of a place with their prices.
+   *
+   * @param id the starmap object
+   * @return the terminals; {@code 404} for an object the starmap neither shows nor lists, or one
+   *     that is no longer in the game
+   */
+  @GetMapping("/{id}/trade")
+  public StarmapTradeDto getTrade(@PathVariable UUID id) {
+    return found(trade.read(id));
+  }
+
+  /**
+   * Hands out what was read about a place.
+   *
+   * @param answer the answer, empty for an object without a place on the starmap
+   * @return the answer
+   * @throws NotFoundException when it is empty
+   */
+  @NotNull
+  private static <T> T found(@NotNull Optional<T> answer) {
+    return answer.orElseThrow(() -> new NotFoundException("Place not found on the starmap"));
   }
 }

@@ -64,6 +64,9 @@ class StarmapControllerTest {
   @DisplayName("an object that is nowhere on the starmap is not found")
   void anUnknownPlaceIsNotFound() throws Exception {
     mockMvc.perform(get(PLACE, UUID.randomUUID()).with(jwt())).andExpect(status().isNotFound());
+    mockMvc
+        .perform(get(PLACE + "/trade", UUID.randomUUID()).with(jwt()))
+        .andExpect(status().isNotFound());
   }
 
   @Test
@@ -71,5 +74,6 @@ class StarmapControllerTest {
   void anAnonymousCallIsRefused() throws Exception {
     mockMvc.perform(get("/api/v1/starmap")).andExpect(status().isUnauthorized());
     mockMvc.perform(get(PLACE, UUID.randomUUID())).andExpect(status().isUnauthorized());
+    mockMvc.perform(get(PLACE + "/trade", UUID.randomUUID())).andExpect(status().isUnauthorized());
   }
 }

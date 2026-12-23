@@ -88586,6 +88586,126 @@
         "x-domain" : "starmap"
       }
     },
+    "/api/v1/starmap/places/{id}/trade" : {
+      "get" : {
+        "operationId" : "getTrade",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StarmapTradeDto"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "tags" : [ "starmap" ],
+        "x-domain" : "starmap"
+      }
+    },
     "/api/v1/supply/admin/settings" : {
       "get" : {
         "operationId" : "settings",
@@ -107638,6 +107758,43 @@
         },
         "required" : [ "scwikiUuid", "version" ]
       },
+      "MapCommodityOffer" : {
+        "type" : "object",
+        "properties" : {
+          "age" : {
+            "type" : "string",
+            "enum" : [ "FRESH", "STALE", "EXPIRED" ]
+          },
+          "buyPrice" : {
+            "type" : "number"
+          },
+          "demand" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "materialId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "nameDe" : {
+            "type" : "string"
+          },
+          "reportedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "sellPrice" : {
+            "type" : "number"
+          },
+          "stock" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "MapEquipmentFact" : {
         "type" : "object",
         "properties" : {
@@ -107707,11 +107864,43 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "COMMODITY", "ITEM", "REFINERY", "FUEL", "VEHICLE_DEALER", "VEHICLE_RENTAL", "OTHER" ]
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "MapTradeTerminal" : {
+        "type" : "object",
+        "properties" : {
+          "autoLoad" : {
+            "type" : "boolean"
+          },
+          "freightElevator" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "largestBox" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "loadingDock" : {
+            "type" : "boolean"
+          },
           "name" : {
             "type" : "string"
           },
-          "type" : {
-            "type" : "string"
+          "offers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MapCommodityOffer"
+            }
           }
         }
       },
@@ -118939,6 +119128,10 @@
               "$ref" : "#/components/schemas/MapTerminalFacts"
             }
           },
+          "tradeCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "uexNames" : {
             "type" : "array",
             "items" : {
@@ -119202,6 +119395,17 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/StarmapObjectDto"
+            }
+          }
+        }
+      },
+      "StarmapTradeDto" : {
+        "type" : "object",
+        "properties" : {
+          "terminals" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MapTradeTerminal"
             }
           }
         }

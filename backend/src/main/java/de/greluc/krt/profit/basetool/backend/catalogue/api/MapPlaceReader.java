@@ -27,6 +27,15 @@ import org.jetbrains.annotations.NotNull;
 public interface MapPlaceReader {
 
   /**
+   * Reads an object as {@link MapCatalogueReader#read()} does, whether the map shows it or not.
+   *
+   * @param objectId the starmap object
+   * @return the object, or empty when there is none
+   */
+  @NotNull
+  Optional<MapObjectFacts> facts(@NotNull UUID objectId);
+
+  /**
    * Reads an object's details, whether the map shows it or not.
    *
    * @param objectId the starmap object
