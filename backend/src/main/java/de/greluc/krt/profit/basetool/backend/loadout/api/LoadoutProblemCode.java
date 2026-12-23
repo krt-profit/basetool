@@ -77,7 +77,16 @@ public enum LoadoutProblemCode implements ProblemCode {
   /**
    * A weapon assignment is on a slot that is no top mount, or on point defence (REQ-LOADOUT-010).
    */
-  LOADOUT_SLOT_NOT_ASSIGNABLE(HttpStatus.BAD_REQUEST);
+  LOADOUT_SLOT_NOT_ASSIGNABLE(HttpStatus.BAD_REQUEST),
+
+  /**
+   * The target of a move holds entries the member did not confirm to replace, or the target of a
+   * note alone holds a note (REQ-LOADOUT-018).
+   */
+  LOADOUT_TARGET_OCCUPIED(HttpStatus.CONFLICT),
+
+  /** A note that has a slot is to be moved without its entry (REQ-LOADOUT-018). */
+  LOADOUT_NOTE_HAS_SLOT(HttpStatus.CONFLICT);
 
   /** The status the code is answered with. */
   private final HttpStatus status;

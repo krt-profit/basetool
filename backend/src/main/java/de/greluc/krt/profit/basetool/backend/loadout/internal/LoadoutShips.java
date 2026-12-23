@@ -62,6 +62,20 @@ class LoadoutShips {
   }
 
   /**
+   * Reads a ship of the member for something a dormant loadout refuses.
+   *
+   * @param userId the member
+   * @param shipId the ship
+   * @return the ship
+   * @throws NotFoundException when the member has no such ship
+   * @throws LoadoutRefusedException when the ship's type carries no loadouts
+   */
+  @NotNull
+  Ship heldCarrying(@NotNull UUID userId, @NotNull UUID shipId) {
+    return requireCarrying(held(userId, shipId));
+  }
+
+  /**
    * Locks a ship of the member.
    *
    * @param userId the member

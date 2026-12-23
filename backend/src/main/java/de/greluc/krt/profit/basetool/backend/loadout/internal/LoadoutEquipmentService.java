@@ -19,10 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
-import de.greluc.krt.profit.basetool.backend.audit.api.LoadoutAuditEventType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueFreshness;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueFreshnessReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.RetiredGameItemException;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
@@ -30,7 +26,6 @@ import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
-import java.time.Instant;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -51,8 +46,7 @@ public class LoadoutEquipmentService {
   private final LoadoutEquipmentStore store;
   private final LoadoutEquipmentRules rules;
   private final LoadoutProvenanceRules provenance;
-  private final CatalogueFreshnessReader catalogueFreshness;
-  private final AuditRecorder auditRecorder;
+  private final LoadoutEquipmentWriter writer;
 
   /**
    * Reads what one of the member's loadouts sets, a dormant one included.
@@ -89,7 +83,8 @@ public class LoadoutEquipmentService {
   public @NotNull LoadoutEquipmentDto save(
       @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutEquipmentRequest request) {
     final Ship ship = ships.lockCarryingOf(userId, loadoutId);
-    Loadout loadout = loadout(loadoutId);
+    Loadout loadout =
+        Entities.require(loadouts.findById(loadoutId), LoadoutService.LOADOUT_NOT_FOUND);
     long seen = request.equipmentVersion();
     OptimisticLock.checkRequired(loadout.getEquipmentVersion(), seen, Loadout.class, loadoutId);
     LoadoutEquipment stored = store.of(loadout);
@@ -98,33 +93,7 @@ public class LoadoutEquipmentService {
     if (asked.isEmpty()) {
       return LoadoutEquipmentDto.of(loadout, stored);
     }
-    String shipTypeName = ship.getShipType().getName();
     LoadoutEquipmentChange change = rules.checked(ship.getShipType().getId(), wanted, asked);
-    String build =
-        catalogueFreshness.latestApplied().map(CatalogueFreshness::buildVersion).orElse(null);
-    if (loadouts.changeEquipmentIfVersionMatches(
-            loadoutId, change.paintItemId(), build, seen, Instant.now())
-        == 0) {
-      throw new ObjectOptimisticLockingFailureException(Loadout.class, loadoutId);
-    }
-    store.write(loadoutId, change);
-    Loadout saved = loadout(loadoutId);
-    auditRecorder.record(
-        LoadoutAuditEventType.LOADOUT_EQUIPMENT_CHANGED,
-        loadoutId,
-        shipTypeName,
-        userId,
-        change.auditDetails(saved.getEquipmentVersion()));
-    return LoadoutEquipmentDto.of(saved, store.of(saved));
-  }
-
-  /**
-   * Reads a loadout of a locked ship.
-   *
-   * @param loadoutId the loadout
-   * @return the loadout
-   */
-  private @NotNull Loadout loadout(@NotNull UUID loadoutId) {
-    return Entities.require(loadouts.findById(loadoutId), LoadoutService.LOADOUT_NOT_FOUND);
+    return writer.write(userId, ship, loadoutId, seen, change);
   }
 }

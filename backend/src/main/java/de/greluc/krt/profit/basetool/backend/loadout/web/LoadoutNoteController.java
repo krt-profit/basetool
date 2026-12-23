@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.loadout.web;
 
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutNoteCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutNoteDto;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutNoteMoveRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutNoteRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutNoteService;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutNotesDto;
@@ -131,6 +132,35 @@ public class LoadoutNoteController {
       @Valid @RequestBody LoadoutNoteRequest request,
       @CurrentUserId UUID userId) {
     return service.change(userId, loadoutId, noteId, request);
+  }
+
+  /**
+   * Moves a note whose slot is gone to another slot.
+   *
+   * @param loadoutId the loadout
+   * @param noteId the note
+   * @param request the slot and the counter the caller last saw
+   * @param userId the caller, from the token
+   * @return the note on its new slot
+   */
+  @PutMapping("/{noteId}/slot")
+  @Operation(summary = "Move a private note without a slot to a slot of the caller's loadout.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "The note on its new slot."),
+    @ApiResponse(responseCode = "400", description = "LOADOUT_SLOT_NOT_SETTABLE."),
+    @ApiResponse(responseCode = "404", description = "The caller has no such loadout or note."),
+    @ApiResponse(
+        responseCode = "409",
+        description =
+            "The note changed meanwhile, LOADOUT_NOTE_HAS_SLOT, LOADOUT_TARGET_OCCUPIED or"
+                + " LOADOUT_SHIP_TYPE_CARRIES_NONE.")
+  })
+  public LoadoutNoteDto moveLoadoutNote(
+      @PathVariable UUID loadoutId,
+      @PathVariable UUID noteId,
+      @Valid @RequestBody LoadoutNoteMoveRequest request,
+      @CurrentUserId UUID userId) {
+    return service.move(userId, loadoutId, noteId, request);
   }
 
   /**

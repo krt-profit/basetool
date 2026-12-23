@@ -150,6 +150,40 @@ final class EquipmentFixtures {
   }
 
   /**
+   * Stores a turret that takes guns.
+   *
+   * @param name its name after the fixture's tag
+   * @param gunSize the size of its ports
+   * @param ports the names of its ports
+   * @return its id
+   */
+  @NotNull
+  UUID turretWith(@NotNull String name, int gunSize, @NotNull String... ports) {
+    UUID id = item(name, "Turret", 3);
+    for (String port : ports) {
+      itemPort(id, port, gunSize);
+    }
+    return id;
+  }
+
+  /**
+   * Changes the size a port of an item takes, as an import does.
+   *
+   * @param owner the item
+   * @param name the port's name
+   * @param size the size it takes
+   */
+  void resizeItemPort(@NotNull UUID owner, @NotNull String name, int size) {
+    jdbc.update(
+        "UPDATE game_item_loadout_port SET min_size = ?, max_size = ?"
+            + " WHERE owner_item_id = ? AND name = ?",
+        size,
+        size,
+        owner,
+        name);
+  }
+
+  /**
    * Stores a point-defence turret.
    *
    * @param name its name after the fixture's tag

@@ -144,6 +144,22 @@ class LoadoutRequestValidationTest {
   }
 
   @Test
+  void aSwapAndAMove_nameTheirSlots_andAreBounded() {
+    SlotEntryRequest swap = EquipmentFixtures.entry("nose", null);
+    int most = LoadoutEquipmentRequest.MAX_ENTRIES;
+
+    assertThat(validator.validate(new LoadoutSwapRequest(Collections.nCopies(most, swap), swap)))
+        .isEmpty();
+    assertThat(
+            validator.validate(new LoadoutSwapRequest(Collections.nCopies(most + 1, swap), swap)))
+        .hasSize(1);
+    assertThat(validator.validate(new LoadoutSwapRequest(null, null))).hasSize(2);
+    assertThat(validator.validate(new LoadoutMoveRequest(0L, "nose", "tail", false))).isEmpty();
+    assertThat(validator.validate(new LoadoutMoveRequest(null, " ", null, false))).hasSize(3);
+    assertThat(validator.validate(new LoadoutNoteMoveRequest(" ", null))).hasSize(2);
+  }
+
+  @Test
   void aNotesText_isNotInTheTextFormOfItsRecords() {
     assertThat(
             List.of(

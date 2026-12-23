@@ -304,11 +304,12 @@ hierarchy (a sealed kernel of kinds plus one `ProblemCode` enum per module) land
   `LOADOUT_PAINT_NOT_OF_SHIP_TYPE`, REQ-LOADOUT-005, REQ-LOADOUT-011;
   `LOADOUT_ACQUISITION_NOT_ALLOWED`, `LOADOUT_BLUEPRINT_NOT_OF_PART`, `LOADOUT_BLUEPRINT_NOT_NAMED` and
   `LOADOUT_QUALITY_NOT_ALLOWED`, each with the refused path in `slots`, REQ-LOADOUT-007;
-  `LOADOUT_SLOT_NOT_ASSIGNABLE`, with the refused paths, REQ-LOADOUT-010) and
+  `LOADOUT_SLOT_NOT_ASSIGNABLE`, with the refused paths, REQ-LOADOUT-010; `LOADOUT_TARGET_OCCUPIED` and
+  `LOADOUT_NOTE_HAS_SLOT`, `409` with the paths concerned, REQ-LOADOUT-018) and
   `patchchange.api.PatchChangeProblemCode` (`HOME_LOCATION_REQUIRED`, REQ-PATCH-020;
   `RELOCATION_PENDING`, REQ-PATCH-023; `HOME_LOCATION_NOT_ASKED`, `HOME_LOCATION_ALREADY_CHOSEN`,
   `HOME_LOCATION_NOT_OFFERED`, REQ-PATCH-052; `HOME_LOCATION_PHASE_CHANGED`, REQ-PATCH-062). Names
-  and wire values did not change when they left `CoreProblemCode`; the registry holds 114 codes
+  and wire values did not change when they left `CoreProblemCode`; the registry holds 116 codes
   across the sixteen enums. Two are
   **reserved**, registered but not emitted: `BANK_HOLDER_OVERDRAFT` (ADR-0039) and
   `BANK_CARTEL_APPROVAL_REQUIRED` (ADR-0109). `APP_UPDATE_REQUIRED` left the registry with the app

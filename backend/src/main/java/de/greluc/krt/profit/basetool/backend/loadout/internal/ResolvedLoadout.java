@@ -19,8 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
-import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -55,15 +55,15 @@ record ResolvedLoadout(
   /**
    * Lists every entry of the member that has a slot, stale ones included.
    *
-   * @return the entries in game order of their slots
+   * @return the entries by the key of their slots, in game order
    */
   @NotNull
-  List<PlacedEntry> placedEntries() {
-    List<PlacedEntry> found = new ArrayList<>();
+  Map<String, PlacedEntry> placedByKey() {
+    Map<String, PlacedEntry> found = new LinkedHashMap<>();
     walk(slot -> {
       JudgedEntry judged = slot.entry();
       if (judged != null) {
-        found.add(new PlacedEntry(slot.path(), judged));
+        found.put(SlotEntry.key(slot.path()), new PlacedEntry(slot.path(), judged));
       }
     });
     return found;

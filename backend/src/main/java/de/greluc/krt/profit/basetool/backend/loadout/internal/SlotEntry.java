@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPort;
 import java.util.Locale;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -50,6 +52,41 @@ record SlotEntry(@NotNull String slot, @Nullable UUID itemId, @Nullable Provenan
   @Override
   public @NotNull SlotEntry spelled(@NotNull String spelling) {
     return new SlotEntry(spelling, itemId, provenance);
+  }
+
+  /**
+   * Tells whether a slot is another one or hangs somewhere below it.
+   *
+   * @param key the slot's key
+   * @param upperKey the other slot's key
+   * @return {@code true} for the slot itself and every one below it
+   */
+  static boolean atOrBelow(@NotNull String key, @NotNull String upperKey) {
+    return key.equals(upperKey) || key.startsWith(upperKey + LoadoutPort.PATH_SEPARATOR);
+  }
+
+  /**
+   * Returns the path a slot at or below one slot has at or below another.
+   *
+   * @param path the slot's path
+   * @param from the path of the slot it is at or below
+   * @param to the path of the other slot
+   * @return the path there
+   */
+  static @NotNull String relocated(@NotNull String path, @NotNull String from, @NotNull String to) {
+    return to + path.substring(from.length());
+  }
+
+  /**
+   * Names the entry's part.
+   *
+   * @param catalogue a snapshot that holds it
+   * @return the slot with its part
+   */
+  @NotNull
+  SlotPartDto named(@NotNull LoadoutCatalogue catalogue) {
+    return new SlotPartDto(
+        slot, LoadoutPartDto.ofNullable(itemId == null ? null : catalogue.item(itemId)));
   }
 
   /**

@@ -20,7 +20,10 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
@@ -61,6 +64,39 @@ class LoadoutNoteStore {
             .map(note -> note(targetId, note.getSlotPath(), note.getText()))
             .toList();
     notes.saveAllAndFlush(copies);
+  }
+
+  /**
+   * Moves the notes at and below a slot along with its entry. A note stays with an entry that
+   * stayed, where the target has a note, and where it has no such slot.
+   *
+   * @param loadoutId the loadout
+   * @param from the path the entry had
+   * @param to the path it has now
+   * @param staying the keys of the entries that stayed
+   * @param slots the slots a note can stand on after the move, by key
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void relocate(
+      @NotNull UUID loadoutId,
+      @NotNull String from,
+      @NotNull String to,
+      @NotNull Set<String> staying,
+      @NotNull Map<String, ResolvedSlot> slots) {
+    List<LoadoutNote> stored = notes.findByLoadoutIdOrderBySlotPath(loadoutId);
+    Set<String> taken =
+        stored.stream().map(note -> SlotEntry.key(note.getSlotPath())).collect(Collectors.toSet());
+    for (LoadoutNote note : stored) {
+      String key = SlotEntry.key(note.getSlotPath());
+      if (!SlotEntry.atOrBelow(key, SlotEntry.key(from)) || staying.contains(key)) {
+        continue;
+      }
+      String target = SlotEntry.key(SlotEntry.relocated(note.getSlotPath(), from, to));
+      if (slots.containsKey(target) && !taken.contains(target)) {
+        note.setSlotPath(slots.get(target).path());
+      }
+    }
+    notes.saveAllAndFlush(stored);
   }
 
   /**

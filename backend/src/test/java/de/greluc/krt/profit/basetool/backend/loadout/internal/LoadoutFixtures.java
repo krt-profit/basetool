@@ -53,13 +53,25 @@ final class LoadoutFixtures {
    */
   @NotNull
   ShipType withPorts(@NotNull ShipType type) {
+    withPort(type, "hardpoint_shield");
+    return type;
+  }
+
+  /**
+   * Stores one more shield port of a ship type.
+   *
+   * @param type the saved ship type
+   * @param name the port's name
+   */
+  void withPort(@NotNull ShipType type, @NotNull String name) {
     jdbc.update(
         "INSERT INTO ship_type_loadout_port (id, ship_type_id, position, name, types, flags,"
-            + " port_tags, required_tags) VALUES (?, ?, 0, 'hardpoint_shield', '{Shield}', '{}',"
-            + " '{}', '{}')",
+            + " port_tags, required_tags) VALUES (?, ?, (SELECT count(*) FROM"
+            + " ship_type_loadout_port WHERE ship_type_id = ?), ?, '{Shield}', '{}', '{}', '{}')",
         UUID.randomUUID(),
-        type.getId());
-    return type;
+        type.getId(),
+        type.getId(),
+        name);
   }
 
   /**

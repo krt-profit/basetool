@@ -113,6 +113,21 @@ class LoadoutAccessMvcTest {
             "change note",
             id -> json(put(NOTES + "/" + NOTE, id), "{\"text\":\"Note\",\"version\":0}")),
         request("delete note", id -> delete(NOTES + "/" + NOTE + "?version=0", id)),
+        request(
+            "move note",
+            id -> json(put(NOTES + "/" + NOTE + "/slot", id), "{\"slot\":\"nose\",\"version\":0}")),
+        request(
+            "plan swap",
+            id ->
+                json(
+                    post(LOADOUTS + "/swap-plan", id),
+                    "{\"entries\":[],\"swap\":{\"slot\":\"nose\"}}")),
+        request(
+            "move entry",
+            id ->
+                json(
+                    post(LOADOUTS + "/moves", id),
+                    "{\"equipmentVersion\":0,\"from\":\"nose\",\"to\":\"tail\",\"replace\":false}")),
         request("delete", id -> delete(LOADOUTS, id)));
   }
 

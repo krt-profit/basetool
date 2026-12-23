@@ -137,11 +137,20 @@ port exists by name on the new part and accepts it, and saves each as an entry w
 and qualities. What does not fit is dropped from the slots and named to the member. A slot below the
 new part that takes nothing over follows REQ-LOADOUT-003.
 
+The server works this out on the slots as the editor holds them, unsaved changes included
+(`POST /api/v1/loadouts/{id}/swap-plan`), and stores nothing. A factory part is carried over with the
+acquisition `unknown`. A slot the member emptied holds no part to carry over, and an entry that had no slot
+before the swap stays as it is.
+
 **Acceptance**
 
-- [ ] After a turret is swapped for one with the same port names, its guns are entries of the new
+- [x] After a turret is swapped for one with the same port names, its guns are entries of the new
   one, with acquisition and qualities.
 - [ ] A gun the new turret refuses is not carried over, and the member sees which.
+
+The answer names the dropped parts; the second box closes with the editor that shows them.
+
+**Tests:** `LoadoutSwapServiceTest`
 
 #### REQ-LOADOUT-007 — An entry records how the member got the part, and the qualities of a crafted one
 
@@ -348,15 +357,21 @@ qualities, its note and everything below it to another slot of the same loadout.
 
 - The fit rule judges each part at the target. What does not fit or finds no slot there stays where
   it was.
-- An entry at the target is replaced after a confirmation.
+- An entry at the target is replaced after a confirmation, and so is every entry below it.
 - A note at the target stays, and the moved entry's note then stays at its old slot. A note without a
   slot can be moved alone.
 - The Basetool proposes no target.
+- A target that refuses the entry itself refuses the move. A note on a slot below moves with its slot's
+  entry; where the slot has none, it moves when the target has such a slot without a note.
+- A move works on the saved loadout, raises its equipment counter and leaves one
+  `LOADOUT_EQUIPMENT_CHANGED` row, like a save.
 
 **Acceptance**
 
-- [ ] Moving a turret moves its guns; a gun that does not fit stays and is named.
-- [ ] Moving onto a slot with a note keeps both notes.
+- [x] Moving a turret moves its guns; a gun that does not fit stays and is named.
+- [x] Moving onto a slot with a note keeps both notes.
+
+**Tests:** `LoadoutMoveServiceTest`, `LoadoutConcurrencyTest`
 
 #### REQ-LOADOUT-019 — What a change of the ship does to its loadouts
 
@@ -854,7 +869,7 @@ A new `AuditDomain` `LOADOUT` („Loadouts"), `ADMIN` only like every area, with
 | `LOADOUT_CREATED` | a loadout is created, copied or taken over from a share | which of the three; number of entries |
 | `LOADOUT_DELETED` | the owner or an admin deletes it | number of entries |
 | `LOADOUT_LABEL_CHANGED` | name or Erkul link changed | which of the two, never the value |
-| `LOADOUT_EQUIPMENT_CHANGED` | a save changed slots, paint or weapon assignment, one row per save | slots set, emptied and reset; whether paint or assignment changed; the version written |
+| `LOADOUT_EQUIPMENT_CHANGED` | a save changed slots, paint or weapon assignment, or an entry was moved, one row each | slots set, emptied and reset; whether paint or assignment changed; the version written |
 | `LOADOUT_ACTIVE_CHANGED` | the member sets or clears the active mark | set or cleared |
 | `LOADOUT_SHARED`, `LOADOUT_SHARE_ENDED` | a share starts, ends | who ended it: owner, admin, ban or an undo |
 | `LOADOUT_REPORTS_CLOSED` | an admin closes reports | kind, `confirmed` or `rejected`, number of reports |

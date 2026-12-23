@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -90,18 +91,65 @@ public class LoadoutNoteService {
   public @NotNull LoadoutNoteDto create(
       @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutNoteCreateRequest request) {
     Ship ship = ships.lockCarryingOf(userId, loadoutId);
-    ResolvedSlot slot = slots(ship, loadout(loadoutId)).get(SlotEntry.key(request.slot()));
+    ResolvedSlot slot = settable(request.slot(), slots(ship, loadout(loadoutId)));
+    noteOn(loadoutId, slot.path())
+        .ifPresent(other -> {
+          throw new ObjectOptimisticLockingFailureException(LoadoutNote.class, other.getId());
+        });
+    return LoadoutNoteDto.of(store.add(loadoutId, slot.path(), request.text()), false);
+  }
+
+  /**
+   * Moves a note whose slot is gone to a slot without one (REQ-LOADOUT-018).
+   *
+   * @param userId the member's {@code app_user.id}
+   * @param loadoutId the loadout
+   * @param noteId the note
+   * @param request the slot and the counter the caller last saw
+   * @return the note on its new slot
+   * @throws NotFoundException when no ship of the member has such a loadout, or the loadout no such
+   *     note
+   * @throws LoadoutRefusedException when the loadout is dormant, the note has a slot, the path is
+   *     no slot a member can set, or that slot has a note
+   * @throws ObjectOptimisticLockingFailureException when the counter is stale
+   */
+  @Transactional
+  public @NotNull LoadoutNoteDto move(
+      @NotNull UUID userId,
+      @NotNull UUID loadoutId,
+      @NotNull UUID noteId,
+      @NotNull LoadoutNoteMoveRequest request) {
+    Ship ship = ships.lockCarryingOf(userId, loadoutId);
+    LoadoutNote note = seen(loadoutId, noteId, request.version());
+    Map<String, ResolvedSlot> slots = slots(ship, loadout(loadoutId));
+    if (slots.containsKey(SlotEntry.key(note.getSlotPath()))) {
+      throw new LoadoutRefusedException(
+          LoadoutProblemCode.LOADOUT_NOTE_HAS_SLOT, List.of(note.getSlotPath()));
+    }
+    String target = settable(request.slot(), slots).path();
+    if (noteOn(loadoutId, target).isPresent()) {
+      throw new LoadoutRefusedException(
+          LoadoutProblemCode.LOADOUT_TARGET_OCCUPIED, List.of(target));
+    }
+    note.setSlotPath(target);
+    return LoadoutNoteDto.of(notes.saveAndFlush(note), false);
+  }
+
+  private static @NotNull ResolvedSlot settable(
+      @NotNull String path, @NotNull Map<String, ResolvedSlot> slots) {
+    ResolvedSlot slot = slots.get(SlotEntry.key(path));
     if (slot == null) {
       throw new LoadoutRefusedException(
-          LoadoutProblemCode.LOADOUT_SLOT_NOT_SETTABLE, List.of(request.slot()));
+          LoadoutProblemCode.LOADOUT_SLOT_NOT_SETTABLE, List.of(path));
     }
-    String key = SlotEntry.key(slot.path());
-    for (LoadoutNote other : notes.findByLoadoutIdOrderBySlotPath(loadoutId)) {
-      if (SlotEntry.key(other.getSlotPath()).equals(key)) {
-        throw new ObjectOptimisticLockingFailureException(LoadoutNote.class, other.getId());
-      }
-    }
-    return LoadoutNoteDto.of(store.add(loadoutId, slot.path(), request.text()), false);
+    return slot;
+  }
+
+  private @NotNull Optional<LoadoutNote> noteOn(@NotNull UUID loadoutId, @NotNull String path) {
+    String key = SlotEntry.key(path);
+    return notes.findByLoadoutIdOrderBySlotPath(loadoutId).stream()
+        .filter(note -> SlotEntry.key(note.getSlotPath()).equals(key))
+        .findFirst();
   }
 
   /**

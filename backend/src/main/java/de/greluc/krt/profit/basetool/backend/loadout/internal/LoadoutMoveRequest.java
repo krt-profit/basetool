@@ -19,13 +19,21 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 /**
- * An entry whose slot the ship no longer has; it counts nowhere (REQ-LOADOUT-016).
+ * Write DTO that moves an entry with everything below it to another slot (REQ-LOADOUT-018).
  *
- * @param slot the slot's path as it was saved
- * @param part the part the member set, or {@code null} for a slot left explicitly empty
+ * @param equipmentVersion the counter of slots and paint the caller last saw; a stale one is a 409
+ * @param from the slot of the entry, which the ship may no longer have
+ * @param to the slot it moves to
+ * @param replace whether the member confirmed that the entries at the target go
  */
-public record UnplacedEntryDto(@NotNull String slot, @Nullable LoadoutPartDto part) {}
+public record LoadoutMoveRequest(
+    @NotNull @Min(0) Long equipmentVersion,
+    @NotBlank @Size(max = SlotEntry.MAX_PATH) String from,
+    @NotBlank @Size(max = SlotEntry.MAX_PATH) String to,
+    boolean replace) {}

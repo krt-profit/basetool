@@ -1312,7 +1312,7 @@ show it. ² Also the `Catalogue Curator`, as today (REQ-SEC-095).
 
 > **In progress** ([`hangar-loadouts.md`](docs/specs/hangar-loadouts.md),
 > [`loadout-calculator.md`](docs/specs/loadout-calculator.md)). Built: the owner creates, reads, equips,
-> copies, renames, links, activates and deletes the loadouts of an own ship and writes private notes on their slots
+> copies, renames, links, activates and deletes the loadouts of an own ship , moves its parts between slots and writes private notes on them
 > (`/api/v1/loadouts/**`, `isAuthenticated()`,
 > the caller from the token); another member's ship or loadout answers `404`. Every signed-in member looks
 > up a share code (`/api/v1/share-codes/lookup`, `isAuthenticated()`, 30 a minute per member,

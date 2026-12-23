@@ -200,7 +200,7 @@ class LoadoutViewServiceTest {
     entityManager.clear();
 
     assertThat(without.slots()).extracting(ResolvedSlotDto::path).doesNotContain(SHIELD);
-    assertThat(without.withoutSlot()).extracting(UnplacedEntryDto::slot).containsExactly(SHIELD);
+    assertThat(without.withoutSlot()).extracting(SlotPartDto::slot).containsExactly(SHIELD);
     assertThat(partAt(SHIELD)).isEqualTo(parts.otherShield);
     assertThat(view().withoutSlot()).isEmpty();
     assertThat(equipment.view(member.getId(), loadout.id())).isEqualTo(saved);
@@ -246,7 +246,7 @@ class LoadoutViewServiceTest {
 
     assertThat(view.dormant()).isTrue();
     assertThat(view.slots()).isEmpty();
-    assertThat(view.withoutSlot()).extracting(UnplacedEntryDto::slot).containsExactly(SHIELD);
+    assertThat(view.withoutSlot()).extracting(SlotPartDto::slot).containsExactly(SHIELD);
   }
 
   @Test

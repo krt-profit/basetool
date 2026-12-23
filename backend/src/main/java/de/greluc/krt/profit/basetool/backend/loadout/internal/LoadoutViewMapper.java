@@ -69,11 +69,8 @@ final class LoadoutViewMapper {
    * @return the DTOs in the same order
    */
   @NotNull
-  List<UnplacedEntryDto> unplaced(@NotNull List<SlotEntry> entries) {
-    return entries.stream()
-        .map(entry ->
-            new UnplacedEntryDto(entry.slot(), LoadoutPartDto.ofNullable(item(entry.itemId()))))
-        .toList();
+  List<SlotPartDto> unplaced(@NotNull List<SlotEntry> entries) {
+    return entries.stream().map(entry -> entry.named(catalogue)).toList();
   }
 
   /**

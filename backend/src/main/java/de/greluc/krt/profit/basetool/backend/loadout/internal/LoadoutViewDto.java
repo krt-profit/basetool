@@ -48,7 +48,7 @@ public record LoadoutViewDto(
     boolean dormant,
     @Nullable LoadoutPaintDto paint,
     @NotNull @Unmodifiable List<ResolvedSlotDto> slots,
-    @NotNull @Unmodifiable List<UnplacedEntryDto> withoutSlot) {
+    @NotNull @Unmodifiable List<SlotPartDto> withoutSlot) {
 
   /**
    * Copies the lists.

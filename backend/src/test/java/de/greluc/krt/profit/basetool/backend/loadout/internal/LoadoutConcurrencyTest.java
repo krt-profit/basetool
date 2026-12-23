@@ -62,6 +62,7 @@ class LoadoutConcurrencyTest {
   @Autowired private ActiveLoadoutService activeLoadouts;
   @Autowired private LoadoutEquipmentService equipment;
   @Autowired private LoadoutNoteService notes;
+  @Autowired private LoadoutMoveService moves;
   @Autowired private ApplicationContext context;
 
   /** Removes the member and the ship type with the ship and its loadouts. */
@@ -148,6 +149,43 @@ class LoadoutConcurrencyTest {
     assertThat(notes.view(member.getId(), loadout).notes())
         .extracting(LoadoutNoteDto::text)
         .containsExactly("Notiz " + won.indexOf(true));
+  }
+
+  @Test
+  void movesRacingWithASave_storeOne_andRefuseTheOthersAsStale() throws Exception {
+    LoadoutFixtures.of(context).withPort(ship.getShipType(), "hardpoint_shield_aft");
+    UUID loadout =
+        service.create(member.getId(), ship.getId(), new LoadoutCreateRequest("Escort", null)).id();
+    empties(loadout, 0L);
+
+    List<Boolean> won = race(writer -> writer == 0 ? resets(loadout) : movesAft(loadout));
+
+    assertThat(won).filteredOn(Boolean::booleanValue).hasSize(1);
+    LoadoutEquipmentDto stored = equipment.view(member.getId(), loadout);
+    assertThat(stored.equipmentVersion()).isEqualTo(2);
+    assertThat(stored.entries()).hasSize(won.getFirst() ? 0 : 1);
+  }
+
+  private boolean resets(UUID loadoutId) {
+    try {
+      equipment.save(
+          member.getId(), loadoutId, new LoadoutEquipmentRequest(1L, List.of(), null, List.of()));
+      return true;
+    } catch (ObjectOptimisticLockingFailureException _) {
+      return false;
+    }
+  }
+
+  private boolean movesAft(UUID loadoutId) {
+    try {
+      moves.move(
+          member.getId(),
+          loadoutId,
+          new LoadoutMoveRequest(1L, "hardpoint_shield", "hardpoint_shield_aft", false));
+      return true;
+    } catch (ObjectOptimisticLockingFailureException _) {
+      return false;
+    }
   }
 
   private boolean writesNote(UUID loadoutId, int writer) {

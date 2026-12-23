@@ -26,7 +26,6 @@ import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -63,19 +62,48 @@ class LoadoutEquipmentRules {
       @NotNull UUID shipTypeId,
       @NotNull LoadoutEquipment wanted,
       @NotNull LoadoutEquipmentChange change) {
-    LoadoutCatalogue catalogue = catalogueReader.read(Set.of(shipTypeId), wanted.itemIds());
-    if (wanted.itemIds().stream().anyMatch(itemId -> catalogue.item(itemId) == null)) {
-      throw new NotFoundException("Game item not found");
-    }
-    ResolvedLoadout resolved = LoadoutResolver.resolve(shipTypeId, wanted, catalogue);
+    ResolvedLoadout resolved =
+        LoadoutResolver.resolve(shipTypeId, wanted, catalogueOf(shipTypeId, wanted));
     if (change.paintChanged() && resolved.paint() != null) {
       requirePaint(resolved.paint());
     }
-    List<PlacedEntry> placed = placed(change.entries().written(), resolved.placedEntries());
-    requireFits(placed);
     return change.writing(
-        placed.stream().map(PlacedEntry::spelled).toList(),
+        fitting(change.entries().written(), resolved),
         assignable(change.assignments().written(), resolved));
+  }
+
+  /**
+   * Reads the catalogue as far as some equipment names it.
+   *
+   * @param shipTypeId the ship's type
+   * @param equipment the equipment
+   * @return a snapshot that holds the ship type and every named item
+   * @throws NotFoundException when the equipment names an item the catalogue does not hold
+   */
+  @NotNull
+  LoadoutCatalogue catalogueOf(@NotNull UUID shipTypeId, @NotNull LoadoutEquipment equipment) {
+    Set<UUID> itemIds = equipment.itemIds();
+    LoadoutCatalogue catalogue = catalogueReader.read(Set.of(shipTypeId), itemIds);
+    if (itemIds.stream().anyMatch(itemId -> catalogue.item(itemId) == null)) {
+      throw new NotFoundException("Game item not found");
+    }
+    return catalogue;
+  }
+
+  /**
+   * Refuses entries that are on no slot a member can set, or do not fit there.
+   *
+   * @param entries the entries, which the resolved loadout holds
+   * @param resolved the loadout with them
+   * @return the entries with their slots spelled as the catalogue spells them
+   * @throws RetiredGameItemException when an entry names a retired item
+   * @throws LoadoutRefusedException when an entry has no such slot or does not fit
+   */
+  static @NotNull List<SlotEntry> fitting(
+      @NotNull List<SlotEntry> entries, @NotNull ResolvedLoadout resolved) {
+    List<PlacedEntry> placed = placed(entries, resolved.placedByKey());
+    requireFits(placed);
+    return placed.stream().map(PlacedEntry::spelled).toList();
   }
 
   /**
@@ -109,14 +137,12 @@ class LoadoutEquipmentRules {
    * Finds the slots of the changed entries and refuses a path that is no slot a member can set.
    *
    * @param written the changed entries
-   * @param all every entry that has a slot
+   * @param byKey every entry that has a slot, by its key
    * @return the changed entries with their slots
    * @throws LoadoutRefusedException when a changed entry found no slot
    */
   private static @NotNull List<PlacedEntry> placed(
-      @NotNull List<SlotEntry> written, @NotNull List<PlacedEntry> all) {
-    Map<String, PlacedEntry> byKey = new HashMap<>();
-    all.forEach(entry -> byKey.put(SlotEntry.key(entry.path()), entry));
+      @NotNull List<SlotEntry> written, @NotNull Map<String, PlacedEntry> byKey) {
     List<PlacedEntry> found = new ArrayList<>(written.size());
     List<String> missing = new ArrayList<>();
     for (SlotEntry entry : written) {
