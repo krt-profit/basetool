@@ -19,6 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.travel.internal.geometry;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GatewayFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpConnection;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpEdge;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpGateway;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OrbitDistanceFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraph;
@@ -36,12 +41,15 @@ import org.jetbrains.annotations.Nullable;
 /** Builds the data of a made-up starmap; every id is derived from a name. */
 public final class TravelFactsBuilder {
 
-  /** The system the objects lie in unless said otherwise. */
+  /** The system the objects lie in until {@link #in} names another one. */
   public static final UUID STANTON = id("stanton");
 
   private final List<TravelObjectFacts> objects = new ArrayList<>();
   private final List<TravelTerminalFacts> terminals = new ArrayList<>();
   private final List<OrbitDistanceFacts> orbitDistances = new ArrayList<>();
+  private final List<JumpEdge> edges = new ArrayList<>();
+  private final List<GatewayFacts> gateways = new ArrayList<>();
+  private UUID system = STANTON;
 
   /**
    * Derives an id from a name.
@@ -51,6 +59,98 @@ public final class TravelFactsBuilder {
    */
   public static UUID id(String name) {
     return UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8));
+  }
+
+  /**
+   * Names the connection of a tunnel this builder adds.
+   *
+   * @param from the name of the one system
+   * @param to the name of the other system
+   * @return the connection
+   */
+  public static JumpConnection connection(String from, String to) {
+    return JumpConnection.of(new JumpEdge(gatewayOf(from, to), gatewayOf(to, from)));
+  }
+
+  /**
+   * Names the orbit of a gateway this builder adds.
+   *
+   * @param system the name of the system it lies in
+   * @param to the name of the system behind the tunnel
+   * @return the orbit's name
+   */
+  public static String gate(String system, String to) {
+    return system + ">" + to;
+  }
+
+  private static JumpGateway gatewayOf(String system, String to) {
+    return new JumpGateway(id(gate(system, to)), gate(system, to), id(system), system);
+  }
+
+  /**
+   * Places what is added next in a system.
+   *
+   * @param name the system's name
+   * @return this builder
+   */
+  public TravelFactsBuilder in(String name) {
+    system = id(name);
+    return this;
+  }
+
+  /**
+   * Adds a tunnel in both directions.
+   *
+   * @param from the name of the one system
+   * @param to the name of the other system
+   * @return this builder
+   */
+  public TravelFactsBuilder tunnel(String from, String to) {
+    edges.add(new JumpEdge(gatewayOf(from, to), gatewayOf(to, from)));
+    edges.add(new JumpEdge(gatewayOf(to, from), gatewayOf(from, to)));
+    return this;
+  }
+
+  /**
+   * Adds the objects at a gateway.
+   *
+   * @param orbit the name of the gateway's orbit
+   * @param jumpPoint the name of the jump point, or {@code null}
+   * @param stations the names of its stations
+   * @return this builder
+   */
+  public TravelFactsBuilder gateway(
+      String orbit, @Nullable String jumpPoint, String... stations) {
+    gateways.add(
+        new GatewayFacts(
+            id(orbit),
+            jumpPoint == null ? null : id(jumpPoint),
+            Arrays.stream(stations).map(TravelFactsBuilder::id).toList()));
+    return this;
+  }
+
+  /**
+   * Adds a jump point that obstructs nothing.
+   *
+   * @param name its name
+   * @param x its x coordinate in metres
+   * @param largestShipSize the largest ship its tunnel takes, or {@code null}
+   * @return this builder
+   */
+  public TravelFactsBuilder jumpPoint(
+      String name, double x, @Nullable LandingPadSize largestShipSize) {
+    return object(
+        new TravelObjectFacts(
+            id(name),
+            null,
+            TravelObjectKind.OTHER,
+            system,
+            null,
+            new StarmapPosition(x, 0, 0),
+            null,
+            null,
+            false,
+            largestShipSize));
   }
 
   /**
@@ -140,16 +240,17 @@ public final class TravelFactsBuilder {
             id(name),
             null,
             TravelObjectKind.OTHER,
-            STANTON,
+            system,
             orbit == null ? null : id(orbit),
             null,
             null,
             null,
-            false));
+            false,
+            null));
   }
 
   /**
-   * Adds a terminal in Stanton.
+   * Adds a terminal.
    *
    * @param name the terminal's name
    * @param orbit the name of its orbit, or {@code null}
@@ -161,7 +262,7 @@ public final class TravelFactsBuilder {
         new TravelTerminalFacts(
             id(name),
             Arrays.stream(objects).map(TravelFactsBuilder::id).toList(),
-            STANTON,
+            system,
             orbit == null ? null : id(orbit)));
     return this;
   }
@@ -182,10 +283,11 @@ public final class TravelFactsBuilder {
   /**
    * Returns the data.
    *
-   * @return what was added so far, without a jump tunnel
+   * @return what was added so far
    */
   public TravelCatalogueFacts build() {
-    return new TravelCatalogueFacts(objects, terminals, orbitDistances, new SystemGraph(List.of()));
+    return new TravelCatalogueFacts(
+        objects, terminals, orbitDistances, new SystemGraph(edges), gateways);
   }
 
   private TravelFactsBuilder placed(
@@ -201,11 +303,12 @@ public final class TravelFactsBuilder {
             id(name),
             parent == null ? null : id(parent),
             kind,
-            STANTON,
+            system,
             null,
             position,
             obstructionRadius,
             arrivalRadius,
-            waypoint));
+            waypoint,
+            null));
   }
 }

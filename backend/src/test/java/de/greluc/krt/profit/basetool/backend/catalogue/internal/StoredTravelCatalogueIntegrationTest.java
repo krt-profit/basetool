@@ -21,6 +21,8 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GatewayFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OrbitDistanceFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
@@ -62,6 +64,7 @@ class StoredTravelCatalogueIntegrationTest {
   @Autowired private StarSystemRepository starSystems;
   @Autowired private OrbitRepository orbits;
   @Autowired private OrbitDistanceRepository distances;
+  @Autowired private JumpPointEdgeRepository edges;
   @Autowired private SpaceStationRepository stations;
   @Autowired private TerminalRepository terminals;
   @Autowired private EntityManager entityManager;
@@ -101,7 +104,42 @@ class StoredTravelCatalogueIntegrationTest {
                 new StarmapPosition(1, 2, 3),
                 275_000.0,
                 330_000.0,
-                true));
+                true,
+                null));
+  }
+
+  @Test
+  @DisplayName("a jump point carries the largest ship its tunnel takes")
+  void aJumpPointCarriesItsLargestShip() {
+    assertThat(read(stored(object -> object.setLargestShipSize(LandingPadSize.XL))))
+        .extracting(TravelObjectFacts::largestShipSize)
+        .isEqualTo(LandingPadSize.XL);
+  }
+
+  @Test
+  @DisplayName("a gateway names its jump point and the linked stations in its orbit")
+  void aGatewayNamesItsObjects() {
+    StarSystem beyond = new StarSystem();
+    beyond.setName("Traveltest-Beyond");
+    starSystems.save(beyond);
+    Orbit here = orbit("Travel-Gate");
+    Orbit there = orbit("Travel-Gate-Beyond");
+    StarmapObject jumpPoint = stored(object -> object.setType("JumpPoint"));
+    StarmapObject station = stored(_ -> {});
+    link("orbit", here.getId(), jumpPoint);
+    link("space_station", station("Travel-Gate-Station", here).getId(), station);
+    station("Travel-Unlinked-Station", here);
+    JumpPointEdge edge = new JumpPointEdge();
+    edge.setOriginStarSystem(system);
+    edge.setOriginOrbit(here);
+    edge.setDestinationStarSystem(beyond);
+    edge.setDestinationOrbit(there);
+    edges.saveAndFlush(edge);
+
+    assertThat(catalogue.read().gateways())
+        .contains(
+            new GatewayFacts(here.getId(), jumpPoint.getId(), List.of(station.getId())),
+            new GatewayFacts(there.getId(), null, List.of()));
   }
 
   @ParameterizedTest

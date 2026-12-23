@@ -44,7 +44,7 @@ import org.junit.jupiter.api.Test;
 /** How a leg passes the bodies in its way (REQ-TRADE-012, REQ-TRADE-187). */
 class DetourTest {
 
-  private static final TravelTimes TIMES = new TravelTimes(10);
+  private static final TravelTimes TIMES = new TravelTimes(10, 300);
 
   @Test
   @DisplayName("a leg through a planet takes the waypoint with the shortest way")
@@ -71,7 +71,7 @@ class DetourTest {
     TravelFactsBuilder map =
         ends(new TravelFactsBuilder().planet("planet", 0, 10.0)).station("near", 0, 30);
 
-    TravelLeg.Known leg = known(map, new TravelConditions(List.of(TestDrives.TS_2)));
+    TravelLeg.Known leg = known(map, TravelConditions.with(List.of(TestDrives.TS_2)));
 
     assertThat(leg.seconds()).isEqualTo(TIMES.seconds(leg.sections(), TestDrives.TS_2));
     assertThat(Objects.requireNonNull(leg.seconds())).isGreaterThan(6.3 + 13.9 + 2 * 10);

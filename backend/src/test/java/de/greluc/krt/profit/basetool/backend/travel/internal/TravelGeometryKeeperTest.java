@@ -150,6 +150,6 @@ class TravelGeometryKeeperTest {
   }
 
   private static String versionOf(TravelCatalogueFacts facts) {
-    return StarmapGeometry.of(facts, new TravelTimes(10)).version();
+    return StarmapGeometry.of(facts, new TravelTimes(10, 300)).version();
   }
 }

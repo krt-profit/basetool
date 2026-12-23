@@ -31,17 +31,20 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param terminals every UEX terminal, ordered by id
  * @param orbitDistances the distances between the orbits, ordered by their two orbits
  * @param systemGraph the jump tunnels between the systems
+ * @param gateways the ends of the tunnels, ordered by orbit
  */
 public record TravelCatalogueFacts(
     @NotNull @Unmodifiable List<TravelObjectFacts> objects,
     @NotNull @Unmodifiable List<TravelTerminalFacts> terminals,
     @NotNull @Unmodifiable List<OrbitDistanceFacts> orbitDistances,
-    @NotNull SystemGraph systemGraph) {
+    @NotNull SystemGraph systemGraph,
+    @NotNull @Unmodifiable List<GatewayFacts> gateways) {
 
   /** Copies the lists. */
   public TravelCatalogueFacts {
     objects = List.copyOf(objects);
     terminals = List.copyOf(terminals);
     orbitDistances = List.copyOf(orbitDistances);
+    gateways = List.copyOf(gateways);
   }
 }

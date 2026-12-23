@@ -231,7 +231,10 @@ shown as an estimate ("≈") with its breakdown.
 #### REQ-TRADE-013 — A jump-tunnel crossing costs one global constant
 
 A crossing costs `travel.time.crossing` (5 min: approach, tuning, tunnel, exit). There is no
-per-connection value; queues at a jump point are not modelled.
+per-connection value; queues at a jump point are not modelled. A crossing adds no distance and is no
+quantum jump: the first jump after it counts as a further one when the leg has jumped before.
+
+**Enforced by:** `TravelTimesTest`, `TravelPropertiesTest`, `CrossSystemLegTest`
 
 #### REQ-TRADE-014 — A stop costs an overhead per stop kind, which a member may override
 
@@ -543,6 +546,9 @@ far. One ship's money never funds another ship's purchase. No member balance pre
   ships over the graph without avoided connections, avoided systems and connections closed by ship
   size. Without a known drive it takes the fewest crossings, then the shortest distance. A leg
   between two stops in one system never leaves it.
+- A path with an unknown part (REQ-TRADE-010) is taken for none; when no other one is left, the leg
+  is unknown. A leg to a system the open connections do not lead to is **unreachable** and says what
+  is closed; when no known connection leads there at all, it is unknown.
 - An **avoided jump connection** closes its tunnel in both directions and takes both gateways out
   of every route: no terminal of a gateway station is a stop and no gateway is a waypoint. Their
   terminals count as excluded terminals.
@@ -575,15 +581,18 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 #### REQ-TRADE-031 — Gateways are positioned by the distance chain; large ships may find a tunnel closed
 
 - A gateway's position is, in order: the P4K position of the jump-point starmap object linked to
-  the gateway orbit; else the gateway station's position; else UEX `/orbits_distances` with the
-  gateway orbit as an end, marked estimated; else the leg is unknown.
+  the gateway orbit; else the gateway station's position (a space station in that orbit linked to a
+  placed object); else UEX `/orbits_distances` with the gateway orbit as an end, marked estimated;
+  else the leg is unknown.
 - When both are known, a jump point's `largestShipSizeCode` is compared with each ship's `pad_type`
   (XS < S < M < L < XL). A larger ship closes the tunnel, not the gateway stations, for the request;
   in a convoy the largest ship decides. A missing value leaves the tunnel open.
 
 **Acceptance**
 
-- [ ] Each step of the chain is taken in order; an XL ship at an L gate gets the closure marker.
+- [x] Each step of the chain is taken in order; an XL ship at an L gate gets the closure marker.
+
+**Enforced by:** `CrossSystemLegTest`, `StoredTravelCatalogueIntegrationTest`
 
 ### Engine
 

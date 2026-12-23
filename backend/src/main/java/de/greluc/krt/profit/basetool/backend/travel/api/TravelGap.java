@@ -26,5 +26,8 @@ public enum TravelGap {
   NO_DISTANCE,
 
   /** No waypoint leads past the bodies between the two ends. */
-  NO_PATH
+  NO_PATH,
+
+  /** No known jump tunnel leads from one system to the other. */
+  NO_TUNNEL
 }

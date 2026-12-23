@@ -37,13 +37,16 @@ public sealed interface TravelLeg {
    *     has no position
    * @param seconds the travel time of the slowest ship in seconds, or {@code null} without a ship
    * @param estimates why the leg is an estimate, empty when it is none
+   * @param detour how it differs from the leg without a closure, or {@code null} when that leg
+   *     would take no closed tunnel
    */
   record Known(
       @NotNull @Unmodifiable List<PathPoint> path,
       @NotNull @Unmodifiable List<PathSection> sections,
       @Nullable Double straightMetres,
       @Nullable Double seconds,
-      @NotNull @Unmodifiable Set<TravelEstimate> estimates)
+      @NotNull @Unmodifiable Set<TravelEstimate> estimates,
+      @Nullable Detour detour)
       implements TravelLeg {
 
     /**
@@ -79,4 +82,23 @@ public sealed interface TravelLeg {
    */
   record Unknown(@NotNull PathPoint from, @NotNull PathPoint to, @NotNull TravelGap gap)
       implements TravelLeg {}
+
+  /**
+   * A leg that cannot be flown because of what is closed.
+   *
+   * @param from where it starts
+   * @param to where it leads
+   * @param reasons why tunnels or an end are closed, never empty
+   */
+  record Unreachable(
+      @NotNull PathPoint from,
+      @NotNull PathPoint to,
+      @NotNull @Unmodifiable Set<ClosureReason> reasons)
+      implements TravelLeg {
+
+    /** Copies the reasons. */
+    public Unreachable {
+      reasons = Set.copyOf(reasons);
+    }
+  }
 }

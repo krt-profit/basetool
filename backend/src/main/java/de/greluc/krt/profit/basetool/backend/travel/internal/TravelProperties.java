@@ -51,7 +51,9 @@ public record TravelProperties(
    * What the game states no value for (ADR-0471).
    *
    * @param alignment the allowance per quantum jump for alignment and calibration (REQ-TRADE-011)
+   * @param crossing what one jump tunnel costs: approach, tuning, tunnel and exit (REQ-TRADE-013)
    */
   public record Time(
-      @DefaultValue("PT10S") @NotNull @DurationMin(seconds = 0) Duration alignment) {}
+      @DefaultValue("PT10S") @NotNull @DurationMin(seconds = 0) Duration alignment,
+      @DefaultValue("PT5M") @NotNull @DurationMin(seconds = 0) Duration crossing) {}
 }

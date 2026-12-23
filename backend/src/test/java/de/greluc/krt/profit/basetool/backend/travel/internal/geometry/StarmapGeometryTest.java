@@ -90,16 +90,17 @@ class StarmapGeometryTest {
   void theVersionFollowsTheSettings() {
     TravelCatalogueFacts facts = new TravelFactsBuilder().planet("a", 1, 1.0).build();
 
-    assertThat(StarmapGeometry.of(facts, new TravelTimes(10)).version())
-        .isNotEqualTo(StarmapGeometry.of(facts, new TravelTimes(11)).version());
+    assertThat(StarmapGeometry.of(facts, new TravelTimes(10, 300)).version())
+        .isNotEqualTo(StarmapGeometry.of(facts, new TravelTimes(11, 300)).version())
+        .isNotEqualTo(StarmapGeometry.of(facts, new TravelTimes(10, 301)).version());
   }
 
   private static StarmapGeometry geometry(TravelCatalogueFacts facts) {
-    return StarmapGeometry.of(facts, new TravelTimes(10));
+    return StarmapGeometry.of(facts, new TravelTimes(10, 300));
   }
 
   private static TravelObjectFacts planet(String name, UUID system, StarmapPosition position) {
     return new TravelObjectFacts(
-        id(name), null, TravelObjectKind.PLANET, system, null, position, 5.0, 6.0, true);
+        id(name), null, TravelObjectKind.PLANET, system, null, position, 5.0, 6.0, true, null);
   }
 }

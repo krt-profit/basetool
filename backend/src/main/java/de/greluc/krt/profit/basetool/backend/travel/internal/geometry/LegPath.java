@@ -24,8 +24,10 @@ import de.greluc.krt.profit.basetool.backend.travel.api.PathPoint;
 import de.greluc.krt.profit.basetool.backend.travel.api.PathSection;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelEstimate;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -57,6 +59,47 @@ record LegPath(
       @NotNull PathSection section,
       @NotNull Set<TravelEstimate> estimates) {
     return new LegPath(List.of(from.point(), to.point()), List.of(section), estimates);
+  }
+
+  /**
+   * Builds the way that stays at a place.
+   *
+   * @param point the place
+   * @return the way without a section
+   */
+  @NotNull
+  static LegPath at(@NotNull PathPoint point) {
+    return new LegPath(List.of(point), List.of(), Set.of());
+  }
+
+  /**
+   * Adds up the sections.
+   *
+   * @return the distance in metres
+   */
+  double metres() {
+    return sections.stream().mapToDouble(PathSection::metres).sum();
+  }
+
+  /**
+   * Continues the way with another one.
+   *
+   * @param next the way that starts where this one ends
+   * @return both ways in one
+   */
+  @NotNull
+  LegPath then(@NotNull LegPath next) {
+    Set<TravelEstimate> all = new HashSet<>(estimates);
+    all.addAll(next.estimates);
+    return new LegPath(
+        joined(points, next.points.subList(1, next.points.size())),
+        joined(sections, next.sections),
+        all);
+  }
+
+  @NotNull
+  private static <T> List<T> joined(@NotNull List<T> first, @NotNull List<T> second) {
+    return Stream.concat(first.stream(), second.stream()).toList();
   }
 
   /**

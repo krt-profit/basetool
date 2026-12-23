@@ -19,6 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.travel.api;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpConnection;
+import org.jetbrains.annotations.NotNull;
+
 /** The way from one point of a leg's path to the next. */
 public sealed interface PathSection {
 
@@ -42,4 +45,17 @@ public sealed interface PathSection {
    * @param metres the length of the arc in metres
    */
   record Arc(double metres) implements PathSection {}
+
+  /**
+   * The way through a jump tunnel. It adds time but no distance.
+   *
+   * @param connection the tunnel's jump connection
+   */
+  record Crossing(@NotNull JumpConnection connection) implements PathSection {
+
+    @Override
+    public double metres() {
+      return 0;
+    }
+  }
 }

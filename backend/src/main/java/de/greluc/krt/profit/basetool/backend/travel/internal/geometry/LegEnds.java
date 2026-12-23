@@ -19,6 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.travel.internal.geometry;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GatewayFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpConnection;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpGateway;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelCatalogueFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectFacts;
@@ -35,6 +39,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -43,6 +48,9 @@ final class LegEnds {
 
   private final Map<UUID, TravelObjectFacts> objects;
   private final Map<UUID, TravelTerminalFacts> terminals;
+
+  /** The gateways by orbit. */
+  private final Map<UUID, GatewayFacts> gateways;
 
   /** The placed planets and moons of each star system. */
   private final Map<UUID, List<Body>> bodies;
@@ -59,6 +67,9 @@ final class LegEnds {
     terminals =
         facts.terminals().stream()
             .collect(Collectors.toMap(TravelTerminalFacts::terminalId, Function.identity()));
+    gateways =
+        facts.gateways().stream()
+            .collect(Collectors.toMap(GatewayFacts::orbitId, Function.identity()));
     bodies =
         facts.objects().stream()
             .filter(LegEnds::isPlacedBody)
@@ -80,6 +91,68 @@ final class LegEnds {
       case TravelPlace.MapObject(UUID objectId) -> ofObject(objectId);
       case TravelPlace.Terminal(UUID terminalId) -> ofTerminal(terminalId);
     };
+  }
+
+  /**
+   * Finds what is known of a gateway (REQ-TRADE-031): the position of its jump point, else of a
+   * station in its orbit, else only its orbit.
+   *
+   * @param gateway the gateway
+   * @param connection the jump connection it belongs to
+   * @return the end
+   */
+  @NotNull
+  LegEnd ofGateway(@NotNull JumpGateway gateway, @NotNull JumpConnection connection) {
+    List<TravelObjectFacts> linked =
+        objectsAt(gateway.orbitId()).stream()
+            .map(objects::get)
+            .filter(Objects::nonNull)
+            .filter(object -> gateway.starSystemId().equals(object.starSystemId()))
+            .toList();
+    TravelObjectFacts shown =
+        linked.stream()
+            .filter(LegEnds::isPlaced)
+            .findFirst()
+            .orElse(linked.isEmpty() ? null : linked.getFirst());
+    return new LegEnd(
+        shown == null
+            ? new PathPoint.UnlinkedGateway(connection, gateway.orbitId())
+            : new PathPoint.MapObject(shown.id()),
+        gateway.starSystemId(),
+        gateway.orbitId(),
+        shown == null ? null : shown.position(),
+        null);
+  }
+
+  /**
+   * Lists the starmap objects at a gateway.
+   *
+   * @param orbitId the gateway's orbit
+   * @return the jump point, then the stations
+   */
+  @NotNull
+  List<UUID> objectsAt(@NotNull UUID orbitId) {
+    GatewayFacts gateway = gateways.get(orbitId);
+    return gateway == null
+        ? List.of()
+        : Stream.concat(Stream.ofNullable(gateway.jumpPointId()), gateway.stationIds().stream())
+            .toList();
+  }
+
+  /**
+   * Returns the largest ship the jump tunnel at a gateway takes.
+   *
+   * @param orbitId the gateway's orbit
+   * @return the size, or {@code null} when it is unknown
+   */
+  @Nullable
+  LandingPadSize largestShipAt(@NotNull UUID orbitId) {
+    GatewayFacts gateway = gateways.get(orbitId);
+    TravelObjectFacts jumpPoint =
+        gateway == null || gateway.jumpPointId() == null
+            ? null
+            : objects.get(gateway.jumpPointId());
+    return jumpPoint == null ? null : jumpPoint.largestShipSize();
   }
 
   @NotNull

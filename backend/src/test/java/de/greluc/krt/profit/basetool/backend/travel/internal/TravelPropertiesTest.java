@@ -49,6 +49,21 @@ class TravelPropertiesTest {
   }
 
   @Test
+  @DisplayName("a jump tunnel costs five minutes")
+  void theCrossingDefaultsToFiveMinutes() {
+    assertThat(BoundProperties.defaults(TravelProperties.class).time().crossing())
+        .isEqualTo(Duration.ofMinutes(5));
+  }
+
+  @Test
+  @DisplayName("startup refuses a negative tunnel time")
+  void startupRefusesANegativeCrossing() {
+    startup
+        .withPropertyValues("travel.time.crossing=-1s")
+        .run(context -> assertThat(context).hasFailed());
+  }
+
+  @Test
   @DisplayName("startup refuses a negative alignment allowance")
   void startupRefusesANegativeAlignment() {
     startup

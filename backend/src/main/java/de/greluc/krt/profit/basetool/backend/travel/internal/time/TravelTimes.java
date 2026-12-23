@@ -25,11 +25,13 @@ import java.util.List;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Times the way along a leg's path: the jumps with their overheads (REQ-TRADE-011).
+ * Times the way along a leg's path: the jumps with their overheads (REQ-TRADE-011) and the jump
+ * tunnels (REQ-TRADE-013).
  *
  * @param alignmentSeconds the allowance per jump for alignment and calibration, in seconds
+ * @param crossingSeconds what one jump tunnel costs from approach to exit, in seconds
  */
-public record TravelTimes(double alignmentSeconds) {
+public record TravelTimes(double alignmentSeconds, double crossingSeconds) {
 
   /**
    * Computes a ship's travel time.
@@ -43,13 +45,12 @@ public record TravelTimes(double alignmentSeconds) {
     double seconds = 0;
     boolean first = true;
     for (PathSection section : sections) {
-      double flight =
-          switch (section) {
-            case PathSection.Jump(double metres) -> model.seconds(metres);
-            case PathSection.Arc(double metres) -> model.seconds(metres);
-          };
-      seconds += overhead(drive, first) + flight;
-      first = false;
+      if (section instanceof PathSection.Crossing) {
+        seconds += crossingSeconds;
+      } else {
+        seconds += overhead(drive, first) + model.seconds(section.metres());
+        first = false;
+      }
     }
     return seconds;
   }

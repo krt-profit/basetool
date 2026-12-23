@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraph;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraphSource;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelCatalogueFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelCatalogueReader;
@@ -65,8 +66,9 @@ class StoredTravelCatalogue implements TravelCatalogueReader {
                     orbits.get(object.getId()),
                     StarmapVisibility.isVisible(object, liveSystems)))
             .toList();
+    SystemGraph graph = systemGraph.current();
     return new TravelCatalogueFacts(
-        facts, places.terminals(), orbitDistances.findAllFacts(), systemGraph.current());
+        facts, places.terminals(), orbitDistances.findAllFacts(), graph, places.gateways(graph));
   }
 
   @NotNull
@@ -86,7 +88,8 @@ class StoredTravelCatalogue implements TravelCatalogueReader {
         finite(object.getArrivalRadius()),
         visible
             && Boolean.TRUE.equals(object.getQuantumDestination())
-            && !Boolean.TRUE.equals(object.getBlockTravel()));
+            && !Boolean.TRUE.equals(object.getBlockTravel()),
+        object.getLargestShipSize());
   }
 
   private static boolean obstructs(@NotNull StarmapObject object) {

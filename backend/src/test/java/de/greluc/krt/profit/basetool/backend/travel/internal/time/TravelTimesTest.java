@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.within;
 
 import de.greluc.krt.profit.basetool.backend.travel.api.PathSection;
 import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
+import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.TravelFactsBuilder;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,7 +37,10 @@ class TravelTimesTest {
 
   private static final PathSection JUMP = new PathSection.Jump(1_000);
 
-  private final TravelTimes times = new TravelTimes(10);
+  private static final PathSection TUNNEL =
+      new PathSection.Crossing(TravelFactsBuilder.connection("stanton", "pyro"));
+
+  private final TravelTimes times = new TravelTimes(10, 300);
 
   @Test
   @DisplayName("the first jump adds spooling and alignment")
@@ -57,6 +61,15 @@ class TravelTimesTest {
   void anArcIsTimedLikeAJump() {
     assertThat(times.seconds(List.of(new PathSection.Arc(1_000)), DRIVE))
         .isCloseTo(34, within(1e-9));
+  }
+
+  @Test
+  @DisplayName("a tunnel costs its constant and is no jump")
+  void aTunnelCostsItsConstant() {
+    assertThat(times.seconds(List.of(TUNNEL), DRIVE)).isEqualTo(300);
+    assertThat(times.seconds(List.of(TUNNEL, JUMP), DRIVE)).isCloseTo(300 + 34, within(1e-9));
+    assertThat(times.seconds(List.of(JUMP, TUNNEL, JUMP), DRIVE))
+        .isCloseTo(34 + 300 + 42, within(1e-9));
   }
 
   @Test

@@ -46,7 +46,7 @@ class LegWithinSystemTest {
   private static final double ALIGNMENT_SECONDS = 10;
   private static final Offset<Double> MILLIMETRE = within(1e-3);
   private static final StarmapPosition MOON = new StarmapPosition(5_000, 0, 0);
-  private static final TravelConditions WITH_TS_2 = new TravelConditions(List.of(TestDrives.TS_2));
+  private static final TravelConditions WITH_TS_2 = TravelConditions.with(List.of(TestDrives.TS_2));
 
   @Test
   @DisplayName("a leg is the straight line between two positions")
@@ -268,7 +268,7 @@ class LegWithinSystemTest {
                 map,
                 object("a"),
                 object("b"),
-                new TravelConditions(List.of(TestDrives.TS_2, TestDrives.BEACON)));
+                TravelConditions.with(List.of(TestDrives.TS_2, TestDrives.BEACON)));
 
     assertThat(Objects.requireNonNull(leg.seconds()))
         .isCloseTo(755.1 + 4.4 + ALIGNMENT_SECONDS, within(0.06));
@@ -280,7 +280,7 @@ class LegWithinSystemTest {
 
   private static TravelLeg leg(
       TravelFactsBuilder map, TravelPlace from, TravelPlace to, TravelConditions conditions) {
-    return StarmapGeometry.of(map.build(), new TravelTimes(ALIGNMENT_SECONDS))
+    return StarmapGeometry.of(map.build(), new TravelTimes(ALIGNMENT_SECONDS, 300))
         .leg(from, to, conditions);
   }
 

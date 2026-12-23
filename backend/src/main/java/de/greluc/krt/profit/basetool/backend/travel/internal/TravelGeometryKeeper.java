@@ -93,7 +93,9 @@ class TravelGeometryKeeper implements TravelGeometrySource {
     this.ownSnapshot.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     this.ownSnapshot.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
     this.ownSnapshot.setReadOnly(true);
-    this.times = new TravelTimes(seconds(properties.time().alignment()));
+    this.times =
+        new TravelTimes(
+            seconds(properties.time().alignment()), seconds(properties.time().crossing()));
   }
 
   @NotNull

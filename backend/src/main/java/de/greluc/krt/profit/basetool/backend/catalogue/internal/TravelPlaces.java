@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GatewayFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraph;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelTerminalFacts;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -29,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -117,6 +120,41 @@ final class TravelPlaces {
                 objectsOf(row, belowTheStar),
                 starSystemId(row.starSystem()),
                 orbitId(row)))
+        .toList();
+  }
+
+  /**
+   * Finds what stands at the ends of the jump tunnels.
+   *
+   * @param graph the tunnels
+   * @return one entry per gateway orbit, ordered by orbit
+   */
+  @NotNull
+  @Unmodifiable
+  List<GatewayFacts> gateways(@NotNull SystemGraph graph) {
+    Map<UUID, UUID> jumpPoints = new HashMap<>();
+    for (StarmapPlaceRow orbit : places.of(StarmapPlaceKind.ORBIT)) {
+      if (orbit.starmapObjectId() != null) {
+        jumpPoints.put(orbit.id(), orbit.starmapObjectId());
+      }
+    }
+    Map<UUID, List<UUID>> stations = new HashMap<>();
+    places.of(StarmapPlaceKind.SPACE_STATION).stream()
+        .filter(station -> station.starmapObjectId() != null)
+        .sorted(Comparator.comparing(StarmapPlaceRow::id))
+        .forEach(station -> {
+          UUID orbit = orbitId(station);
+          if (orbit != null) {
+            stations.computeIfAbsent(orbit, _ -> new ArrayList<>()).add(station.starmapObjectId());
+          }
+        });
+    return graph.edges().stream()
+        .flatMap(edge -> Stream.of(edge.from().orbitId(), edge.to().orbitId()))
+        .distinct()
+        .sorted()
+        .map(orbit ->
+            new GatewayFacts(
+                orbit, jumpPoints.get(orbit), stations.getOrDefault(orbit, List.of())))
         .toList();
   }
 

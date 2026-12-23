@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.travel.api;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpConnection;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
@@ -38,4 +39,13 @@ public sealed interface PathPoint {
    * @param terminalId the terminal
    */
   record UnlinkedTerminal(@NotNull UUID terminalId) implements PathPoint {}
+
+  /**
+   * A gap at a gateway no starmap object stands for.
+   *
+   * @param connection the jump connection it belongs to
+   * @param orbitId the gateway's orbit, which tells the end of the connection
+   */
+  record UnlinkedGateway(@NotNull JumpConnection connection, @NotNull UUID orbitId)
+      implements PathPoint {}
 }

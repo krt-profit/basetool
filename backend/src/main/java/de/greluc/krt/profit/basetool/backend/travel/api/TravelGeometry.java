@@ -20,7 +20,11 @@
 package de.greluc.krt.profit.basetool.backend.travel.api;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraph;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * One state of the starmap's geometry (REQ-TRADE-043). It never changes, so everything computed on
@@ -55,4 +59,28 @@ public interface TravelGeometry {
   @NotNull
   TravelLeg leg(
       @NotNull TravelPlace from, @NotNull TravelPlace to, @NotNull TravelConditions conditions);
+
+  /**
+   * Finds the terminals that are no stop because of what is avoided (REQ-TRADE-029): those of an
+   * avoided system and those at a gateway of an avoided connection.
+   *
+   * @param avoided what is avoided
+   * @return the terminals
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> avoidedTerminals(@NotNull Avoidances avoided);
+
+  /**
+   * Finds the star systems that keep a journey from visiting all of some systems: each avoided one,
+   * and each one no way leads to and back from the first of the others.
+   *
+   * @param starSystemIds the systems, the most important first
+   * @param conditions what the journey is flown with
+   * @return the systems out of reach in the given order, empty when all reach each other
+   */
+  @NotNull
+  @Unmodifiable
+  List<UUID> unreachableSystems(
+      @NotNull List<UUID> starSystemIds, @NotNull TravelConditions conditions);
 }
