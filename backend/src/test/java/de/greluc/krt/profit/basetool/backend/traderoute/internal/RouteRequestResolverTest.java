@@ -305,7 +305,7 @@ class RouteRequestResolverTest {
         () -> SNAPSHOT,
         ships,
         new RouteReferenceResolver(catalogue),
-        new TradeRouteProperties(new TradeRouteProperties.Limits(searchLimit, 10)));
+        TradeRouteSettings.withSearchLimit(searchLimit));
   }
 
   private static void hasCode(Throwable thrown, String code) {

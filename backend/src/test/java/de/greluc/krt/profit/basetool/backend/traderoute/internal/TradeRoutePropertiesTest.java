@@ -22,12 +22,19 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceRules;
+import java.time.Duration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-/** The stop limits of the trade-route module and what startup refuses (REQ-TRADE-033). */
+/**
+ * The settings of the trade-route module and what startup refuses (REQ-TRADE-004, REQ-TRADE-005,
+ * REQ-TRADE-033).
+ */
 class TradeRoutePropertiesTest {
 
   private final ApplicationContextRunner startup =
@@ -70,6 +77,39 @@ class TradeRoutePropertiesTest {
         .run(context ->
             assertThat(context.getBean(TradeRouteProperties.class).limits())
                 .isEqualTo(new TradeRouteProperties.Limits(5, 5)));
+  }
+
+  @Test
+  @DisplayName("prices are fresh for a week and used for fifteen days by default")
+  void thePriceRulesHaveTheirDefaults() {
+    TradeRouteProperties defaults = BoundProperties.defaults(TradeRouteProperties.class);
+
+    assertThat(defaults.priceRules())
+        .isEqualTo(new PriceRules(Duration.ofDays(7), Duration.ofDays(15), 3, 5));
+  }
+
+  @Test
+  @DisplayName("startup refuses a price that expires before it turns stale")
+  void startupRefusesAnExpiryBelowTheFreshLimit() {
+    startup
+        .withPropertyValues("traderoute.prices.fresh-days=8", "traderoute.prices.expire-days=7")
+        .run(context ->
+            assertThat(context)
+                .getFailure()
+                .rootCause()
+                .hasMessageContaining(
+                    "traderoute.prices.fresh-days must not exceed traderoute.prices.expire-days"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "traderoute.availability.min-buy-grade=0",
+        "traderoute.availability.max-sell-grade=8",
+      })
+  @DisplayName("startup refuses a grade UEX does not report")
+  void startupRefusesAGradeOffTheScale(String property) {
+    startup.withPropertyValues(property).run(context -> assertThat(context).hasFailed());
   }
 
   /** Binds the properties the way the application does. */

@@ -101,6 +101,8 @@ sync time.
 
 - [ ] A row is classified by `uexUpdatedAt` at both limits; an expired row never reaches the engine.
 
+**Enforced by (the classification):** `PriceRulesTest`, `TradeRoutePropertiesTest`
+
 #### REQ-TRADE-005 — "Probably available" is a fresh row whose grade leaves room
 
 A price row is probably available when it is fresh and its grade leaves room: buy side grade at
@@ -109,7 +111,9 @@ least 3, sell side grade at most 5 (`traderoute.availability.min-buy-grade`,
 
 **Acceptance**
 
-- [ ] The predicate holds at both grade limits and rejects a stale row.
+- [x] The predicate holds at both grade limits and rejects a stale row.
+
+**Enforced by:** `PriceRulesTest`, `TradeRoutePropertiesTest`
 
 #### REQ-TRADE-006 — Sold out and no demand come from the data or from the member
 

@@ -20,9 +20,12 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequestLimits;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceRules;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import java.time.Duration;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
@@ -32,10 +35,35 @@ import org.springframework.validation.annotation.Validated;
  * Settings of the trade-route module, bound from {@code traderoute.*} and checked at startup.
  *
  * @param limits how many stops a route has at most
+ * @param prices up to which age a price is used
+ * @param availability which grades make a price row probably available
  */
 @Validated
 @ConfigurationProperties(prefix = "traderoute")
-public record TradeRouteProperties(@DefaultValue @NotNull @Valid Limits limits) {
+public record TradeRouteProperties(
+    @DefaultValue @NotNull @Valid Limits limits,
+    @DefaultValue @NotNull @Valid Prices prices,
+    @DefaultValue @NotNull @Valid Availability availability) {
+
+  /** The lowest inventory grade UEX reports, an empty terminal. */
+  private static final int LOWEST_GRADE = 1;
+
+  /** The highest inventory grade UEX reports, a full terminal. */
+  private static final int HIGHEST_GRADE = 7;
+
+  /**
+   * Returns the rules a price row is judged by.
+   *
+   * @return the age limits and the grades
+   */
+  @NotNull
+  PriceRules priceRules() {
+    return new PriceRules(
+        Duration.ofDays(prices.freshDays()),
+        Duration.ofDays(prices.expireDays()),
+        availability.minBuyGrade(),
+        availability.maxSellGrade());
+  }
 
   /**
    * The two stop limits (REQ-TRADE-033). A round trip's return counts towards neither.
@@ -57,4 +85,35 @@ public record TradeRouteProperties(@DefaultValue @NotNull @Valid Limits limits) 
       return search <= route;
     }
   }
+
+  /**
+   * The age limits of a price in days (REQ-TRADE-004).
+   *
+   * @param freshDays up to which age a price is fresh
+   * @param expireDays up to which age a price enters a route
+   */
+  public record Prices(
+      @DefaultValue("7") @Min(1) int freshDays, @DefaultValue("15") @Min(1) int expireDays) {
+
+    /**
+     * Whether a price turns stale before it expires; startup fails when it does not.
+     *
+     * @return {@code true} when the fresh limit does not exceed the expiry
+     */
+    @AssertTrue(
+        message = "traderoute.prices.fresh-days must not exceed traderoute.prices.expire-days")
+    public boolean isFreshBeforeExpiry() {
+      return freshDays <= expireDays;
+    }
+  }
+
+  /**
+   * The grades at which stock and demand are probably there (REQ-TRADE-005).
+   *
+   * @param minBuyGrade the lowest stock grade to buy at
+   * @param maxSellGrade the highest stock grade to sell at
+   */
+  public record Availability(
+      @DefaultValue("3") @Min(LOWEST_GRADE) @Max(HIGHEST_GRADE) int minBuyGrade,
+      @DefaultValue("5") @Min(LOWEST_GRADE) @Max(HIGHEST_GRADE) int maxSellGrade) {}
 }
