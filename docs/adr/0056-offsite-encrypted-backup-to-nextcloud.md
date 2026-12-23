@@ -1,6 +1,8 @@
 # ADR-0056 — Off-site encrypted backups to Nextcloud via restic over rclone WebDAV
 
-- **Status:** Accepted — amended 2026-11-25 (the nightly dump runs online, see amendment 1)
+- **Status:** Accepted — amended 2026-11-25 (the nightly dump runs online, see amendment 1). The target
+  (Nextcloud over rclone) and the retention are superseded by
+  [ADR-0496](0496-backups-go-to-an-append-only-store-one-repository-per-month.md)
 - **Date:** 2026-06-30
 - **Deciders:** @greluc
 - **Related:** spec `REQ-OPS-008..012` ([`backup-recovery.md`](../specs/backup-recovery.md)) · runbook [`docs/backup.md`](../backup.md) · builds on `REQ-OPS-001` (pull-only host) and `REQ-OPS-005` (no secrets in the config bundle)

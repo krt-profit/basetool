@@ -102,13 +102,13 @@ groups:
           description: "The production GHCR pull token's recorded expiry is under 14 days away — rotate it and update its .expiry file (docs/deployment.md → Token rotation). A lapsed token silently stops all deploys. If the expiry itself looks wrong, deploy.sh logs an unparseable sidecar as a WARN: `{app=\"ops-deploy\"} |~ \"expiry\"` in Grafana -> Explore -> Loki."
 
       - alert: BackupRetentionNotApplied
-        expr: basetool_backup_snapshots > basetool_backup_retention_limit
+        expr: basetool_backup_overdue_repositories > 0
         for: 1h
         labels:
           severity: warning
         annotations:
-          summary: "Backup repository keeps more snapshots than its retention allows ({{ $value }})"
-          description: "After the last successful backup the off-site restic repository held more snapshots than the GFS retention (BASETOOL_KEEP_DAILY + BASETOOL_KEEP_WEEKLY + BASETOOL_KEEP_MONTHLY) can keep, so `restic forget` removed nothing it should have. The repository grows every night, and every run then reads more files from the store — a burst large enough to be blocked as a crawler by the store's edge. `{app=\"ops-backup\"} |~ \"retention|snapshots kept\"` in Grafana -> Explore -> Loki shows what forget kept; `backup.sh --dry-run` lists the snapshots and their paths. Not visible via `journalctl -u basetool-backup.service` (stdout/stderr are appended to /var/log/basetool/backup.log)."
+          summary: "Backup store still holds {{ $value }} month(s) past their retention"
+          description: "The last successful backup asked the store for monthly repositories that must be deleted by now, and {{ $value }} still exist. The clean-up on the store (backup-store-expire.sh) is not running, or it refuses because it saw no database snapshot within 48 hours. Expired backups hold data the privacy policy promises to be gone, and the store fills up. Check the clean-up's timer and log on the store; the host cannot delete anything there. See docs/backup.md -> Expired months stay at the store. `{app=\"ops-backup\"} |~ \"past their retention\"` in Grafana -> Explore -> Loki shows since when."
 
       - alert: ContainerCleanupStaleOrMissing
         expr: |
