@@ -19,15 +19,20 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.AcceptedItemTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDrivePort;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveSupport;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipComponentType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Service;
@@ -43,8 +48,14 @@ class StoredQuantumDriveCatalogue implements QuantumDriveCatalogue {
   private static final String DRIVE_TYPE =
       ShipComponentType.QUANTUM_DRIVE.getWikiType().toLowerCase(Locale.ROOT);
 
+  /** Orders the drive ports of a tree: with an item first, then the ship's own, then by name. */
+  private static final Comparator<ShipTypeLoadoutPort> MOST_LIKELY_FIRST =
+      Comparator.<ShipTypeLoadoutPort, Boolean>comparing(port -> port.getGameItemId() == null)
+          .thenComparing(port -> port.getParentId() != null)
+          .thenComparing(ShipTypeLoadoutPort::getName)
+          .thenComparing(ShipTypeLoadoutPort::getId);
+
   private final ShipTypeLoadoutPortRepository ports;
-  private final GameItemRepository gameItems;
   private final QuantumDriveRepository drives;
 
   @NotNull
@@ -61,19 +72,38 @@ class StoredQuantumDriveCatalogue implements QuantumDriveCatalogue {
         : QuantumDriveSupport.NONE;
   }
 
+  @NotNull
   @Override
-  public boolean isQuantumDrive(@NotNull UUID gameItemId) {
-    return gameItems
-        .findById(gameItemId)
-        .filter(item ->
-            ShipComponentType.fromWikiType(item.getWikiType()) == ShipComponentType.QUANTUM_DRIVE)
-        .isPresent();
+  public Map<UUID, QuantumDrivePort> portsOf(@NotNull Collection<UUID> shipTypeIds) {
+    if (shipTypeIds.isEmpty()) {
+      return Map.of();
+    }
+    return ports.findByShipTypeIdIn(shipTypeIds).stream()
+        .collect(
+            Collectors.groupingBy(
+                ShipTypeLoadoutPort::getShipTypeId,
+                Collectors.collectingAndThen(
+                    Collectors.toList(), StoredQuantumDriveCatalogue::drivePortOf)));
   }
 
   @NotNull
   @Override
   public List<QuantumDriveFacts> drives() {
     return drives.findAllOfType(ShipComponentType.QUANTUM_DRIVE.getWikiType());
+  }
+
+  @NotNull
+  private static QuantumDrivePort drivePortOf(@NotNull List<ShipTypeLoadoutPort> tree) {
+    return tree.stream()
+        .filter(StoredQuantumDriveCatalogue::takesDrive)
+        .min(MOST_LIKELY_FIRST)
+        .map(port ->
+            new QuantumDrivePort(
+                new AcceptedItemTypes(port.getTypes()),
+                port.getMinSize(),
+                port.getMaxSize(),
+                port.getGameItemId()))
+        .orElse(QuantumDrivePort.NONE);
   }
 
   private static boolean takesDrive(@NotNull ShipTypeLoadoutPort port) {

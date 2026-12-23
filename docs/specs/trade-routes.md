@@ -349,13 +349,18 @@ a row cost their loading only, no second overhead.
   minimum and maximum (item size 0 is not held against it, a maximum of 0 means none); tags are not
   checked. The type's default drive always fits.
 - A known port whose default item is missing or lacks a model field takes the size median of
-  REQ-TRADE-016, marked estimated. A type without a port tree has an unknown duration until the
+  REQ-TRADE-016, marked estimated; without a default item the size is the port's largest. Of several
+  drive ports the one with a default item counts. A type without a port tree has an unknown duration
+  until the
   member picks a drive; the picker then offers every size without a fit check, with a note.
 
 **Acceptance**
 
-- [ ] The precedence holds; a non-fitting drive is refused; a missing default takes the median.
-- [ ] A stale entry and an empty slot each use the factory drive and name their reason.
+- [x] The precedence holds; a non-fitting drive is refused; a missing default takes the median.
+- [x] A stale entry and an empty slot each use the factory drive and name their reason.
+
+**Enforced by:** `EffectiveShipDrivesTest`, `DrivePortFitTest`, `RouteShipResolverTest`,
+`StoredQuantumDriveCatalogueTest`
 
 ### Route request
 

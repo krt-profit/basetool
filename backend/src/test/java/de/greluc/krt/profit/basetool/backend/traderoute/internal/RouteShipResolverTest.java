@@ -39,10 +39,18 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCod
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.UnknownRouteReference;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
+import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveRefusal;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
+import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrive;
+import de.greluc.krt.profit.basetool.backend.travel.api.ShipDriveQuery;
+import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrives;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -60,10 +68,14 @@ class RouteShipResolverTest {
 
   private static final UUID MEMBER = UUID.randomUUID();
   private static final int CAPACITY = 96;
+  private static final ShipDrive UNKNOWN = new ShipDrive.Unknown();
+  private static final ShipDrive KNOWN =
+      new ShipDrive.Known(TestDrives.TS_2, null, DriveSource.FACTORY, false, Set.of());
 
   @Mock private ShipTypeRepository shipTypes;
   @Mock private ShipRepository hangarShips;
   @Mock private QuantumDriveCatalogue quantumDrives;
+  @Mock private ShipDrives shipDrives;
   @InjectMocks private RouteShipResolver resolver;
 
   private ShipType type;
@@ -77,6 +89,7 @@ class RouteShipResolverTest {
     type.setScu(new BigDecimal("96.7"));
     lenient().when(shipTypes.findById(type.getId())).thenReturn(Optional.of(type));
     lenient().when(quantumDrives.supportOf(type)).thenReturn(QuantumDriveSupport.KNOWN_PORT);
+    drives(_ -> KNOWN);
   }
 
   @Test
@@ -194,28 +207,55 @@ class RouteShipResolverTest {
   }
 
   @Test
-  @DisplayName("a chosen drive makes the drive of a type without a port tree known")
-  void aChosenDriveIsKnown() {
+  @DisplayName("the effective drive of type, hangar ship and choice says whether times are known")
+  void theEffectiveDriveSaysWhetherTimesAreKnown() {
     UUID drive = UUID.randomUUID();
+    UUID shipId = hangarShip(MEMBER);
     when(quantumDrives.supportOf(type)).thenReturn(QuantumDriveSupport.UNKNOWN_DRIVE);
-    when(quantumDrives.isQuantumDrive(drive)).thenReturn(true);
+    drives(query -> query.equals(new ShipDriveQuery(type.getId(), null, null)) ? UNKNOWN : KNOWN);
 
     List<RouteShip> ships =
-        resolver.resolve(List.of(ofType(type.getId(), null), ofType(type.getId(), drive)), MEMBER);
+        resolver.resolve(
+            List.of(ofType(type.getId(), null), ofType(type.getId(), drive), fromHangar(shipId)),
+            MEMBER);
 
-    assertThat(ships).extracting(RouteShip::driveKnown).containsExactly(false, true);
+    assertThat(ships).extracting(RouteShip::driveKnown).containsExactly(false, true, true);
+    verify(shipDrives)
+        .effectiveOf(
+            List.of(
+                new ShipDriveQuery(type.getId(), null, null),
+                new ShipDriveQuery(type.getId(), null, drive),
+                new ShipDriveQuery(type.getId(), shipId, null)));
+  }
+
+  @Test
+  @DisplayName("a chosen drive that does not fit the ship is refused")
+  void aDriveThatDoesNotFitIsRefused() {
+    drives(_ -> new ShipDrive.Refused(DriveRefusal.DOES_NOT_FIT));
+
+    refuses("error.traderoute.ship.driveDoesNotFit");
   }
 
   @Test
   @DisplayName("a drive id that names no quantum drive is unknown")
   void anotherItemIsNoDrive() {
-    when(quantumDrives.isQuantumDrive(any())).thenReturn(false);
     UUID item = UUID.randomUUID();
+    drives(query ->
+        query.chosenDriveId() == null
+            ? KNOWN
+            : new ShipDrive.Refused(DriveRefusal.NO_QUANTUM_DRIVE));
     List<RouteShipEntry> entries = List.of(ofType(type.getId(), null), ofType(type.getId(), item));
 
     assertThatThrownBy(() -> resolver.resolve(entries, MEMBER))
         .satisfies(thrown -> isUnknownReference(thrown, "/ships/1/quantumDriveId", item))
         .hasMessage("error.traderoute.unknown.quantumDrive");
+  }
+
+  private void drives(Function<ShipDriveQuery, ShipDrive> answer) {
+    lenient()
+        .doAnswer(call -> call.<List<ShipDriveQuery>>getArgument(0).stream().map(answer).toList())
+        .when(shipDrives)
+        .effectiveOf(any());
   }
 
   private void refuses(String messageKey) {

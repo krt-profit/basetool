@@ -31,6 +31,10 @@ import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveRefusal;
+import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrive;
+import de.greluc.krt.profit.basetool.backend.travel.api.ShipDriveQuery;
+import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrives;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -58,6 +62,7 @@ class RouteShipResolver {
   private final ShipTypeRepository shipTypes;
   private final ShipRepository hangarShips;
   private final QuantumDriveCatalogue quantumDrives;
+  private final ShipDrives shipDrives;
 
   /**
    * Resolves the ship list.
@@ -73,16 +78,62 @@ class RouteShipResolver {
   @Transactional(readOnly = true)
   List<RouteShip> resolve(@NotNull List<RouteShipEntry> entries, @NotNull UUID memberId) {
     Map<UUID, QuantumDriveSupport> supportByType = new HashMap<>();
+    List<ShipType> types = new ArrayList<>();
+    for (int index = 0; index < entries.size(); index++) {
+      ShipType type = typeOf(entries.get(index), pointerTo(index), memberId);
+      requireQuantumDrive(
+          supportByType.computeIfAbsent(type.getId(), _ -> quantumDrives.supportOf(type)));
+      types.add(type);
+    }
+    List<ShipDrive> drives = effectiveDrives(entries, types);
     List<RouteShip> ships = new ArrayList<>();
     for (int index = 0; index < entries.size(); index++) {
       RouteShipEntry entry = entries.get(index);
-      ShipType type = typeOf(entry, "/ships/" + index, memberId);
-      QuantumDriveSupport support =
-          supportByType.computeIfAbsent(type.getId(), _ -> quantumDrives.supportOf(type));
-      ships.addAll(
-          Collections.nCopies(entry.ships(), ship(entry, "/ships/" + index, type, support)));
+      boolean driveKnown = isDriveKnown(drives.get(index), entry, pointerTo(index));
+      ships.addAll(Collections.nCopies(entry.ships(), ship(entry, types.get(index), driveKnown)));
     }
     return List.copyOf(ships);
+  }
+
+  @NotNull
+  private List<ShipDrive> effectiveDrives(
+      @NotNull List<RouteShipEntry> entries, @NotNull List<ShipType> types) {
+    List<ShipDriveQuery> queries = new ArrayList<>();
+    for (int index = 0; index < entries.size(); index++) {
+      RouteShipEntry entry = entries.get(index);
+      queries.add(
+          new ShipDriveQuery(
+              types.get(index).getId(), entry.hangarShipId(), entry.quantumDriveId()));
+    }
+    return shipDrives.effectiveOf(queries);
+  }
+
+  private static boolean isDriveKnown(
+      @NotNull ShipDrive drive, @NotNull RouteShipEntry entry, @NotNull String pointer) {
+    return switch (drive) {
+      case ShipDrive.Known _ -> true;
+      case ShipDrive.Unknown() -> false;
+      case ShipDrive.Refused(DriveRefusal refusal) ->
+          throw switch (refusal) {
+            case NO_QUANTUM_DRIVE ->
+                TradeRouteProblemException.unknownReference(
+                    "error.traderoute.unknown.quantumDrive",
+                    pointer + "/quantumDriveId",
+                    Objects.requireNonNull(entry.quantumDriveId()));
+            case DOES_NOT_FIT -> new BadRequestException("error.traderoute.ship.driveDoesNotFit");
+          };
+    };
+  }
+
+  @NotNull
+  private static String pointerTo(int index) {
+    return "/ships/" + index;
+  }
+
+  private static void requireQuantumDrive(@NotNull QuantumDriveSupport support) {
+    if (support == QuantumDriveSupport.NONE) {
+      throw new BadRequestException("error.traderoute.ship.noQuantumDrive");
+    }
   }
 
   @NotNull
@@ -97,19 +148,8 @@ class RouteShipResolver {
   }
 
   @NotNull
-  private RouteShip ship(
-      @NotNull RouteShipEntry entry,
-      @NotNull String pointer,
-      @NotNull ShipType type,
-      @NotNull QuantumDriveSupport support) {
-    if (support == QuantumDriveSupport.NONE) {
-      throw new BadRequestException("error.traderoute.ship.noQuantumDrive");
-    }
-    UUID driveId = entry.quantumDriveId();
-    if (driveId != null && !quantumDrives.isQuantumDrive(driveId)) {
-      throw TradeRouteProblemException.unknownReference(
-          "error.traderoute.unknown.quantumDrive", pointer + "/quantumDriveId", driveId);
-    }
+  private static RouteShip ship(
+      @NotNull RouteShipEntry entry, @NotNull ShipType type, boolean driveKnown) {
     int capacity = capacityOf(type);
     if (capacity == 0) {
       throw new BadRequestException("error.traderoute.ship.noCargo");
@@ -123,8 +163,8 @@ class RouteShipResolver {
         capacity,
         entry.reservedScu(),
         entry.startingCapital(),
-        driveId,
-        driveId != null || support == QuantumDriveSupport.KNOWN_PORT);
+        entry.quantumDriveId(),
+        driveKnown);
   }
 
   @NotNull
