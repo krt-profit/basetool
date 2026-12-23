@@ -25,6 +25,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -32,7 +33,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarSystem;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
+import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryCatalog;
 import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryItem;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.MembershipRole;
@@ -102,6 +105,7 @@ class StarmapStockIntegrationTest {
   private MockMvc mockMvc;
   private HangarFixtures hangar;
   private ShipType shipType;
+  private GameItem rifle;
   private Squadron alpha;
   private Squadron beta;
   private Material gold;
@@ -125,6 +129,9 @@ class StarmapStockIntegrationTest {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     hangar = HangarFixtures.of(context).withTag("Stock" + UUID.randomUUID());
     shipType = hangar.shipType("Hauler", false);
+    rifle = new GameItem();
+    rifle.setName("Stock Rifle");
+    entities.persist(rifle);
     alpha = OrgUnitFixtures.persistedProfitSquadron(squadrons, orgUnits, "Stock Alpha", "SKA");
     beta = OrgUnitFixtures.persistedProfitSquadron(squadrons, orgUnits, "Stock Beta", "SKB");
     gold = material("Stock Gold");
@@ -198,6 +205,20 @@ class StarmapStockIntegrationTest {
     assertThat(shared.get("ownAmount").asDouble()).isEqualTo(100);
     assertThat(shared.get("orgUnit").asString()).isEqualTo("SKA");
     assertThat(shared.get("unit").asString()).isEqualTo("SCU");
+  }
+
+  @Test
+  @DisplayName("an entry marked stolen and an item count, a loaner its holder hid does not")
+  void aHiddenLoanerStaysHidden() throws Exception {
+    stored(Caller.MEMBER, gold, alpha, item -> item.setStolen(true));
+    stored(Caller.MEMBER, null, alpha, item -> item.setGameItem(rifle));
+    hiddenLoaner(Caller.MEMBER);
+
+    JsonNode stock = stock(Caller.MEMBER, null, place);
+
+    assertThat(sections(stock)).containsExactly("OWN_LAGER", "UNIT_LAGER");
+    assertThat(names(stock, "OWN_LAGER")).isEqualTo(Map.of("Stock Gold", 1.0, "Stock Rifle", 1.0));
+    assertThat(stock.toString()).doesNotContainIgnoringCase("stolen");
   }
 
   @Test
@@ -302,6 +323,16 @@ class StarmapStockIntegrationTest {
       personal(owner, "Medpen of " + owner);
       order(owner, unit, RefineryOrderStatus.IN_PROGRESS, Duration.ofHours(2));
       order(owner, unit, RefineryOrderStatus.COMPLETED, Duration.ofHours(-2));
+      stored(owner, gold, unit, item -> item.setStolen(true));
+      stored(
+          owner,
+          null,
+          unit,
+          item -> {
+            item.setGameItem(rifle);
+            item.setAmount(2.0);
+          });
+      hiddenLoaner(owner);
     }
     place = before;
   }
@@ -334,15 +365,51 @@ class StarmapStockIntegrationTest {
 
   private void lager(
       Caller owner, Material material, double amount, @Nullable OrgUnit unit, boolean personal) {
+    stored(
+        owner,
+        material,
+        unit,
+        item -> {
+          item.setAmount(amount);
+          item.setPersonal(personal);
+        });
+  }
+
+  private void stored(
+      Caller owner,
+      @Nullable Material material,
+      @Nullable OrgUnit unit,
+      Consumer<InventoryItem> details) {
     InventoryItem item = new InventoryItem();
     item.setUser(users.get(owner));
     item.setMaterial(material);
     item.setLocation(place);
-    item.setQuality(500);
-    item.setAmount(amount);
-    item.setPersonal(personal);
+    item.setQuality(material == null ? null : 500);
+    item.setAmount(1.0);
     item.setOwningOrgUnit(unit);
+    details.accept(item);
     entities.persist(item);
+  }
+
+  /** Puts a loaner at the place that its holder hid. */
+  private void hiddenLoaner(Caller owner) {
+    User holder = users.get(owner);
+    ShipType loanerType = hangar.shipType("Loaner of " + owner + " at " + place.getId(), false);
+    hangar.ship(
+        holder,
+        loanerType,
+        ship -> {
+          ship.setOrigin(ShipOrigin.LOANER);
+          ship.setInsurance(null);
+          ship.setName(null);
+          ship.setLocation(place);
+        });
+    entities.flush();
+    jdbc.update(
+        "INSERT INTO hangar_loaner_hidden (owner_id, ship_type_id, hidden_at)"
+            + " VALUES (?, ?, now()) ON CONFLICT DO NOTHING",
+        holder.getId(),
+        loanerType.getId());
   }
 
   private void ship(Caller owner, OrgUnit unit) {
@@ -385,17 +452,25 @@ class StarmapStockIntegrationTest {
     return read(as(caller, pin, get(STOCK, at.getId())));
   }
 
-  /** Reads the amounts a Lager page shows at the place, by material. */
+  /** Reads the amounts a Lager page shows at the place, by material and game item. */
   private Map<String, Double> lagerPage(Caller caller, @Nullable UUID pin, String page)
       throws Exception {
     Map<String, Double> amounts = new TreeMap<>();
-    read(as(caller, pin, get(page).param("locationIds", place.getId().toString())))
-        .valueStream()
-        .forEach(group ->
-            amounts.merge(
-                group.get("material").get("name").asString(),
-                group.get("totalAmount").asDouble(),
-                Double::sum));
+    for (InventoryCatalog catalog : InventoryCatalog.values()) {
+      String subject = catalog == InventoryCatalog.ITEM ? "gameItem" : "material";
+      read(as(
+              caller,
+              pin,
+              get(page)
+                  .param("catalog", catalog.name())
+                  .param("locationIds", place.getId().toString())))
+          .valueStream()
+          .forEach(group ->
+              amounts.merge(
+                  group.get(subject).get("name").asString(),
+                  group.get("totalAmount").asDouble(),
+                  Double::sum));
+    }
     return amounts;
   }
 
