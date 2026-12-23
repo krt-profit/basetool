@@ -28,16 +28,16 @@
                     <th:block th:ref="hangar-more-items">
                         <button type="button" id="set-home-location-btn" class="overflow-menu__item" role="menuitem"
                                 data-trigger="hangar-open-home" data-testid="hangar-home-location"
-                                th:data-ship-count="${totalShipCount}"
+                                th:data-ship-count="${mineTabCount}"
                                 th:data-empty-title="#{hangar.empty}"
-                                th:disabled="${totalShipCount == 0}"
-                                th:title="${totalShipCount == 0} ? #{hangar.empty} : null"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-bookout"/></svg> <span th:text="#{hangar.home_location.menu}">Home-Location f&uuml;r alle setzen</span></button>
+                                th:disabled="${mineTabCount == 0}"
+                                th:title="${mineTabCount == 0} ? #{hangar.empty} : null"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-bookout"/></svg> <span th:text="#{hangar.home_location.menu}">Home-Location f&uuml;r alle setzen</span></button>
                         <div class="overflow-menu__sep" role="separator"></div>
                         <button type="button" id="delete-all-ships-btn" class="overflow-menu__item overflow-menu__item--danger" role="menuitem"
                                 data-testid="hangar-delete-all"
                                 th:data-empty-title="#{hangar.empty}"
-                                th:disabled="${totalShipCount == 0}"
-                                th:title="${totalShipCount == 0} ? #{hangar.empty} : null"
+                                th:disabled="${mineTabCount == 0}"
+                                th:title="${mineTabCount == 0} ? #{hangar.empty} : null"
                                 th:data-error-failed="#{hangar.delete_all.error.failed}"
                                 th:data-success="#{hangar.delete_all.success}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-trash"/></svg> <span th:text="#{hangar.delete_all.menu}">Hangar leeren &hellip;</span></button>
                     </th:block>
@@ -96,7 +96,7 @@
         <div id="hangar-results" class="card card--flush" th:data-live-sync-topic="${hangarLiveSyncTopic}">
         <th:block th:fragment="hangarResults">
             <div hidden id="hangar-stats" data-testid="hangar-stats"
-                 th:data-total="${totalShipCount}" th:data-fitted="${fittedShipCount}"
+                 th:data-total="${mineTabCount}" th:data-fitted="${fittedShipCount}"
                  th:data-readiness-total="${readinessShipCount}"
                  th:data-unknown-origin="${unknownOriginCount}"
                  th:data-kind-ship="${shipKindCount}" th:data-kind-loaner="${loanerKindCount}"
@@ -588,7 +588,7 @@
                             <option th:each="loc : ${homeLocations}" th:value="${loc.id}" th:text="${loc.name}"></option>
                         </select>
                     </div>
-                    <p id="home-location-body" class="m-0" th:text="#{hangar.home_location.modal.body(${totalShipCount})}">Setzt den Ort aller Schiffe auf die gewählte Home-Location.</p>
+                    <p id="home-location-body" class="m-0" th:text="${mineTabCount != null} ? #{hangar.home_location.modal.body(${mineTabCount})} : #{hangar.home_location.modal.body.all}">Setzt den Ort aller Schiffe auf die gewählte Home-Location.</p>
                 </div>
                 <div class="krt-modal-foot">
                     <button type="button" class="btn btn-ghost close-home-cancel" th:text="#{general.cancel}">Abbrechen</button>
@@ -682,6 +682,7 @@
         bulkOriginNone:           /*[[#{hangar.origin.bulk.none}]]*/ 'Keine Aenderung.',
         bulkOriginError:          /*[[#{error.hangar.ship.bulk_origin_change}]]*/ 'Aendern fehlgeschlagen.',
         originHintTemplate: /*[[#{hangar.origin.hint}]]*/ '{0} Schiffe haben noch keine Herkunft.',
+        homeBodyAll: /*[[#{hangar.home_location.modal.body.all}]]*/ 'Setzt den Ort aller deiner Schiffe auf die gewaehlte Home-Location.',
         homeBodyTemplate: /*[[#{hangar.home_location.modal.body}]]*/ 'Setzt den Ort von {0} Schiff(en) auf die gewaehlte Home-Location.',
         fitSummaryTemplate: /*[[#{hangar.fitSummary}]]*/ '{0} von {1} einsatzbereit'
     };

@@ -231,7 +231,7 @@ public class HangarPageController {
             listed,
             shipsFuture.thenApply(p -> shipsFailed.get() ? null : p.totalElements()));
     ShipListQuery shown = listed.withFitted(null).withKind(null).withVisibility(null);
-    CompletableFuture<Long> allFuture = counter.count(shown, "shown entries");
+    CompletableFuture<Long> fleetFuture = counter.count(ShipListQuery.ALL, "whole fleet");
     CompletableFuture<Long> readyFuture =
         counter.count(shown.withFitted(Boolean.TRUE), "fitted entries");
     CompletableFuture<Long> notReadyFuture =
@@ -277,7 +277,7 @@ public class HangarPageController {
     CompletableFuture.allOf(
             shipsFuture,
             shipLocationsFuture,
-            allFuture,
+            fleetFuture,
             readyFuture,
             notReadyFuture,
             shipKindFuture,
@@ -307,8 +307,6 @@ public class HangarPageController {
     model.addAttribute("homeLocations", homeLocationsFuture.join());
 
     PageResponse<ShipDto> myShipsPage = shipsFuture.join();
-    Long allShips = allFuture.join();
-    long totalShipCount = allShips != null ? allShips : myShipsPage.totalElements();
     Long readyShips = readyFuture.join();
     Long notReadyShips = notReadyFuture.join();
     boolean readinessKnown = !shipsFailed.get() && readyShips != null && notReadyShips != null;
@@ -317,10 +315,9 @@ public class HangarPageController {
     model.addAttribute(
         "myShips", myShipsPage.content() != null ? myShipsPage.content() : List.of());
     model.addAttribute("myShipsPage", myShipsPage);
-    model.addAttribute("totalShipCount", totalShipCount);
     model.addAttribute("fittedShipCount", readinessKnown ? readyShips : null);
     model.addAttribute("readinessShipCount", readinessKnown ? readyShips + notReadyShips : null);
-    model.addAttribute("mineTabCount", shipsFailed.get() ? null : totalShipCount);
+    model.addAttribute("mineTabCount", fleetFuture.join());
     model.addAttribute("unitTabCount", unitTypeCountFuture.join());
     model.addAttribute("pageSizes", HANGAR_PAGE_SIZES);
     model.addAttribute("pageSize", effectiveSize);

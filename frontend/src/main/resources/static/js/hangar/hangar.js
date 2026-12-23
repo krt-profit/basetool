@@ -123,7 +123,7 @@ document.addEventListener('DOMContentLoaded', () => {
      * Copies the swapped list's totals into everything outside the list that shows them: the tab
      * count, the readiness counter, which leaves concept ships and hidden loaners out, the origin
      * hint, the kind counts, the hidden-loaner count, the home-location ship count and the enabled
-     * state of the two hangar-wide menu entries.
+     * state of the two hangar-wide menu entries, which close only on a fleet known to be empty.
      */
     function syncHangarStats() {
         const stats = document.getElementById('hangar-stats');
@@ -156,21 +156,23 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        const count = total === null ? 0 : total;
+        const empty = total === 0;
         ['set-home-location-btn', 'delete-all-ships-btn'].forEach((id) => {
             const item = /** @type {HTMLButtonElement | null} */ (document.getElementById(id));
             if (!item) return;
-            const empty = count === 0;
             item.disabled = empty;
             if (empty) {
                 item.title = item.getAttribute('data-empty-title') || '';
             } else {
                 item.removeAttribute('title');
             }
-            if (id === 'set-home-location-btn') {
-                item.setAttribute('data-ship-count', String(count));
-            }
         });
+        const homeItem = document.getElementById('set-home-location-btn');
+        if (homeItem && total !== null) {
+            homeItem.setAttribute('data-ship-count', String(total));
+        } else if (homeItem) {
+            homeItem.removeAttribute('data-ship-count');
+        }
     }
 
     document.addEventListener('krt:swapped', (e) => {
@@ -764,8 +766,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const body = document.getElementById('home-location-body');
             const trigger = document.querySelector('[data-trigger="hangar-open-home"]');
             if (body && trigger && hangarI18n.homeBodyTemplate) {
-                const count = trigger.getAttribute('data-ship-count') || '';
-                body.textContent = hangarI18n.homeBodyTemplate.replace('{0}', count);
+                const count = trigger.getAttribute('data-ship-count');
+                body.textContent = count
+                    ? hangarI18n.homeBodyTemplate.replace('{0}', count)
+                    : hangarI18n.homeBodyAll || '';
             }
         }
 

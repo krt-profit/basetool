@@ -30,8 +30,10 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LocationDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.support.LocationFilterMarkup;
@@ -78,6 +80,8 @@ class HangarLocationFilterMvcTest {
             List.of(
                 new LocationReferenceDto(AREA18, "Area18"),
                 new LocationReferenceDto(ORISON, "Orison")));
+    when(backendApiClient.getCached(eq(CachedCatalog.LOCATIONS_HOME), anyTypeRef()))
+        .thenReturn(List.of(new LocationDto(ORISON, "Orison", null, false, true, 0L)));
   }
 
   @Test
@@ -97,6 +101,44 @@ class HangarLocationFilterMvcTest {
         .contains("/hangar?locationId=" + ORISON + "&amp;page=0&amp;size=10");
     assertThat(LocationFilterMarkup.control(page).chosen())
         .containsExactly(new LocationFilterMarkup.Option(ORISON.toString(), "Orison", true));
+  }
+
+  /**
+   * Moving every ship and emptying the hangar act on the whole fleet, so the dialog, the tab and
+   * the two menu entries go by its size, also at a place no ship lies at any more.
+   */
+  @Test
+  @WithMockUser
+  void theActionsOnTheWholeHangarGoByTheFleetWhateverIsFiltered() throws Exception {
+    when(backendApiClient.get(contains("locationId=" + ORISON), anyTypeRef()))
+        .thenReturn(new PageResponse<ShipDto>(List.of(), 0, 50, 0, 0, List.of()));
+
+    String page =
+        page(get("/hangar").param("locationId", ORISON.toString()).param("search", "Cutlass"));
+
+    assertThat(page)
+        .containsPattern("id=\"hangar-tab-count-mine\">300<")
+        .contains("data-ship-count=\"300\"")
+        .contains("data-total=\"300\"")
+        .contains("Setzt den Ort von 300 Schiff(en)")
+        .doesNotContainPattern("id=\"set-home-location-btn\"[^>]* disabled")
+        .doesNotContainPattern("id=\"delete-all-ships-btn\"[^>]* disabled");
+  }
+
+  /** A fleet whose size could not be read counts as not empty, and the dialog names no number. */
+  @Test
+  @WithMockUser
+  void anUnknownFleetSizeKeepsTheActionsOpen() throws Exception {
+    when(backendApiClient.get(eq("/api/v1/hangar/my-ships?page=0&size=1"), anyTypeRef()))
+        .thenThrow(new IllegalStateException("no answer"));
+
+    String page = page(get("/hangar").param("locationId", ORISON.toString()));
+
+    assertThat(page)
+        .doesNotContain("id=\"hangar-tab-count-mine\"")
+        .contains("Setzt den Ort aller deiner Schiffe")
+        .doesNotContainPattern("id=\"set-home-location-btn\"[^>]* disabled")
+        .doesNotContainPattern("id=\"delete-all-ships-btn\"[^>]* disabled");
   }
 
   @Test

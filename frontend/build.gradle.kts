@@ -1483,6 +1483,39 @@ val testLocationFilterJs =
     )
   }
 
+val testHangarPageJs =
+  registerNodeScriptTest(
+    "testHangarPageJs",
+    "Regression tests for the page of the own ships: the actions on the whole hangar follow the fleet's size, and a write keeps the list's filters.",
+    "scripts/hangar-page.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/fake-page.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/hangar/hangar.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-page-sections.js"),
+    )
+  }
+
+val testPersonalInventoryWritesJs =
+  registerNodeScriptTest(
+    "testPersonalInventoryWritesJs",
+    "Regression tests for the writes of the personal inventory: each reloads the list under its place, search and page (REQ-INV-076).",
+    "scripts/personal-inventory-writes.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/fake-page.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/personalinventory/personal-inventory.js",
+      ),
+    )
+  }
+
 val testRefineryOrdersFilterJs =
   registerNodeScriptTest(
     "testRefineryOrdersFilterJs",
@@ -1844,6 +1877,8 @@ tasks.named("check").configure {
     testShipTypePickerJs,
     testListFilterJs,
     testLocationFilterJs,
+    testHangarPageJs,
+    testPersonalInventoryWritesJs,
     testRefineryOrdersFilterJs,
     testReputationUnitJs,
     testLoanerMatrixJs,

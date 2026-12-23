@@ -122,7 +122,8 @@ mirrored to the address, so the starmap links to it (REQ-MAP-034).
 
 - [x] The filter swaps the list in place, survives a write and combines with the search.
   *`PersonalInventoryItemRepositoryTest`, `PersonalInventoryPageControllerMvcTest`,
-  `krt-list-filter.test.mjs`, `krt-location-filter.test.mjs`.*
+  `krt-list-filter.test.mjs`, `krt-location-filter.test.mjs`,
+  `personal-inventory-writes.test.mjs`.*
 - [x] A link with a `locationId` beats the remembered choice. *`krt-list-filter.test.mjs`.*
 
 **Enforced by:** `PersonalInventoryItemRepositoryTest`, `PersonalInventoryItemServiceTest`,
