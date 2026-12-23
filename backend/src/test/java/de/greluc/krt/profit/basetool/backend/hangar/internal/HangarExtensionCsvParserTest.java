@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.technical.DecimalLimits;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -82,6 +83,15 @@ class HangarExtensionCsvParserTest {
     assertThat(HangarExtensionCsvParser.parseCost("free")).isNull();
     assertThat(HangarExtensionCsvParser.parseCost("99999999999.00 USD")).isNull();
     assertThat(HangarExtensionCsvParser.parseCost(null)).isNull();
+  }
+
+  @Test
+  void parseCost_rejectsAPriceBeyondTheNumberLimits() {
+    String zeros = "0".repeat(DecimalLimits.MAX_TEXT_LENGTH);
+
+    assertThat(HangarExtensionCsvParser.parseCost(zeros.substring(1) + "5 USD"))
+        .isEqualByComparingTo("5");
+    assertThat(HangarExtensionCsvParser.parseCost(zeros + "5 USD")).isNull();
   }
 
   @Test

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.admin.api;
 
+import de.greluc.krt.profit.basetool.technical.DecimalLimits;
 import java.math.BigDecimal;
 import org.jetbrains.annotations.NotNull;
 
@@ -46,7 +47,7 @@ public interface TransferFeePolicy {
   /**
    * Immutable, numerically normalized rate basis for retained monetary terms.
    *
-   * @param rate the transfer-fee fraction in {@code [0, 1)}
+   * @param rate the transfer-fee fraction in {@code [0, 1)}, within {@link DecimalLimits}
    */
   record RateSnapshot(@NotNull BigDecimal rate) {
 
@@ -54,11 +55,14 @@ public interface TransferFeePolicy {
      * Validates and normalizes a configured or restored rate basis.
      *
      * @param rate the transfer-fee fraction
-     * @throws IllegalArgumentException when the rate is outside {@code [0, 1)}
+     * @throws IllegalArgumentException when the rate is outside {@code [0, 1)} or its scale beyond
+     *     {@link DecimalLimits}
      */
     public RateSnapshot {
-      if (rate.signum() < 0 || rate.compareTo(BigDecimal.ONE) >= 0) {
-        throw new IllegalArgumentException("Transfer-fee rate must be in [0, 1)");
+      if (!DecimalLimits.isWithinScale(rate)
+          || rate.signum() < 0
+          || rate.compareTo(BigDecimal.ONE) >= 0) {
+        throw new IllegalArgumentException("Transfer-fee rate must be a bounded number in [0, 1)");
       }
       rate = rate.stripTrailingZeros();
     }

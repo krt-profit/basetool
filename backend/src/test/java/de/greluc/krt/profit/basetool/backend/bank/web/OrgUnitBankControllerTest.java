@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.bank.web;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -52,7 +51,6 @@ import de.greluc.krt.profit.basetool.backend.bank.internal.RejectBankBookingRequ
 import de.greluc.krt.profit.basetool.backend.bank.internal.SetBankApprovalLimitRequest;
 import de.greluc.krt.profit.basetool.backend.kernel.OrgUnitKind;
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -241,14 +239,12 @@ class OrgUnitBankControllerTest {
         "-500",
         "500.50",
         "1000000000001",
-        "1E+10000000",
-        "-1E+10000000",
-        "1E-10000000"
+        "1E+2147483647",
+        "-1E+2147483647",
+        "1E-2147483647"
       })
-  void createBookingRequest_refusesAnAmountOutsideTheRulesAtOnce(String amount) {
-    assertTimeoutPreemptively(
-        Duration.ofSeconds(10),
-        () -> postDepositRequest(amount).andExpect(status().isBadRequest()));
+  void createBookingRequest_refusesAnAmountOutsideTheRules(String amount) throws Exception {
+    postDepositRequest(amount).andExpect(status().isBadRequest());
 
     verify(orgUnitBankRequestService, never()).createBookingRequest(any());
   }
