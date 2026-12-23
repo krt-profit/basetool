@@ -388,19 +388,23 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 - **Location kinds:** space station, city, outpost, other; all by default. The kind is derived from
   the terminal's place: a terminal linked under a space station (jump-point stations included), a
   city or an outpost takes that kind; any other terminal (directly under a planet, moon, orbit or
-  point of interest) is "other". Where the starmap link is missing, UEX's `space_station_name`,
-  `city_name` and `outpost_name` decide in that order.
+  point of interest) is "other". The nearest linked station, city or outpost up the starmap tree
+  counts. Where the link leads to none, the terminal's or the place's starmap link is missing, and
+  UEX's `space_station_name`, `city_name` and `outpost_name` decide in that order.
 - **Allowed loading modes:** auto-load, loading dock, freight elevator; all by default. A stop needs
   one allowed mode its terminal offers.
 - **Refuelling:** "only stops with refuelling", off by default; reads `terminal.is_refuel`, else the
   place's `has_refuel`; unknown counts as no.
 - **Armistice:** "only armistice stops", off by default. **Monitoring:** any / monitored only /
-  unmonitored only, any by default. Both read the place's UEX `is_armistice` and `is_monitored`.
+  unmonitored only, any by default. Both read the place's UEX `is_armistice` and `is_monitored`. A
+  place whose value is unknown is neither an armistice stop, nor monitored, nor unmonitored.
 - Every stop shows its refuelling, armistice and monitoring symbols whatever the filters.
 
 **Acceptance**
 
 - [ ] Each filter removes exactly the terminals it names; the kind derivation covers every branch.
+
+**Enforced by (the derivation):** `TradePlacesTest`, `StoredTradeCatalogueIntegrationTest`
 
 #### REQ-TRADE-024 — Exclusions beat everything; forced terminals beat the place filters
 

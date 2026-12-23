@@ -1,0 +1,135 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCommodityFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.UexKeyRef;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Serves trade routes the terminals and commodities as the last syncs and imports left them. */
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+class StoredTradeCatalogue implements TradeCatalogueReader {
+
+  /** UEX's {@code 0/1} flags on a commodity: set. */
+  private static final Integer SET = 1;
+
+  private final TradeCatalogueRepository trade;
+  private final StarSystemRepository starSystems;
+  private final MaterialCategoryRepository categories;
+  private final CatalogueCommodityFactsRepository commodityFacts;
+
+  @NotNull
+  @Unmodifiable
+  @Override
+  public Set<UUID> liveStarSystemIds() {
+    return starSystems.findLiveUexRefs().stream()
+        .map(UexKeyRef::getId)
+        .collect(Collectors.toUnmodifiableSet());
+  }
+
+  @NotNull
+  @Unmodifiable
+  @Override
+  public List<TradeTerminalFacts> terminals() {
+    TradePlaces places =
+        new TradePlaces(
+            trade.findPlaces(),
+            trade.findStarmapParents().stream()
+                .collect(Collectors.toMap(StarmapParentRow::getId, StarmapParentRow::getParentId)));
+    return trade.findTerminals().stream()
+        .map(terminal -> facts(terminal, places.placeOf(terminal)))
+        .toList();
+  }
+
+  @NotNull
+  @Unmodifiable
+  @Override
+  public Set<UUID> resourceGroupIds() {
+    return categories
+        .findByP4kUuidIsNotNullAndP4kDeletedAtIsNullAndP4kHiddenAtIsNull(Sort.unsorted())
+        .stream()
+        .map(MaterialCategory::getId)
+        .collect(Collectors.toUnmodifiableSet());
+  }
+
+  @NotNull
+  @Unmodifiable
+  @Override
+  public List<TradeCommodityFacts> commodities() {
+    Map<UUID, MaterialCategory> groups =
+        commodityFacts.findAllResourceGroups().stream()
+            .collect(Collectors.toMap(MaterialCategory::getId, Function.identity()));
+    return trade.findCommodities().stream().map(commodity -> facts(commodity, groups)).toList();
+  }
+
+  @NotNull
+  private static TradeTerminalFacts facts(
+      @NotNull TradeTerminalRow terminal, TradePlaces.@NotNull Place place) {
+    Boolean ownRefuelling = terminal.getRefuelling();
+    return new TradeTerminalFacts(
+        terminal.getId(),
+        terminal.getStarSystemId(),
+        place.kind(),
+        Boolean.TRUE.equals(terminal.getAutoLoad()),
+        Boolean.TRUE.equals(terminal.getLoadingDock()),
+        Boolean.TRUE.equals(terminal.getFreightElevator()),
+        ownRefuelling == null ? place.refuelling() : ownRefuelling,
+        place.armistice(),
+        place.monitored());
+  }
+
+  @NotNull
+  private static TradeCommodityFacts facts(
+      @NotNull Material commodity, @NotNull Map<UUID, MaterialCategory> groups) {
+    UUID groupId = commodity.getCategory() == null ? null : commodity.getCategory().getId();
+    return new TradeCommodityFacts(
+        commodity.getId(),
+        ResourceGroupTree.pathOf(groupId, groups).stream()
+            .map(MaterialCategory::getId)
+            .collect(Collectors.toUnmodifiableSet()),
+        isSet(commodity.getIsIllegal()),
+        isSet(commodity.getIsVolatileQt()),
+        isSet(commodity.getIsVolatileTime()),
+        isSet(commodity.getIsExplosive()),
+        isSet(commodity.getIsBuggy()));
+  }
+
+  private static boolean isSet(@Nullable Integer flag) {
+    return SET.equals(flag);
+  }
+}

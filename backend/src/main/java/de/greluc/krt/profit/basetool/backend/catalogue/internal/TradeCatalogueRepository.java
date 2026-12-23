@@ -1,0 +1,109 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SelectableMaterialJpql;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+
+/** Reads what trade routes need of terminals, their places and commodities, a query per table. */
+interface TradeCatalogueRepository extends Repository<Terminal, UUID> {
+
+  /**
+   * Reads the commodity terminals of the live game that UEX shows and no admin hid. The starmap
+   * link is not mapped on the entity, so the query is native.
+   *
+   * @return the terminals
+   */
+  @Query(
+      value =
+          """
+          SELECT t.id AS "id",
+                 s.id AS "starSystemId",
+                 t.starmap_object_id AS "starmapObjectId",
+                 t.star_system_name AS "starSystemName",
+                 t.space_station_name AS "spaceStationName",
+                 t.city_name AS "cityName",
+                 t.outpost_name AS "outpostName",
+                 t.is_auto_load AS "autoLoad",
+                 t.has_loading_dock AS "loadingDock",
+                 t.has_freight_elevator AS "freightElevator",
+                 t.is_refuel AS "refuelling"
+          FROM terminal t
+          LEFT JOIN star_system s
+            ON s.name = t.star_system_name AND s.is_available_live = TRUE
+          WHERE t.type = 'commodity'
+            AND t.is_available_live = TRUE
+            AND t.is_visible IS NOT FALSE
+            AND t.hidden IS NOT TRUE
+          """,
+      nativeQuery = true)
+  List<TradeTerminalRow> findTerminals();
+
+  /**
+   * Reads every space station, city, outpost and point of interest.
+   *
+   * @return the places
+   */
+  @Query(
+      value =
+          """
+          SELECT 'SPACE_STATION' AS "kind", starmap_object_id AS "starmapObjectId",
+                 star_system_name AS "starSystemName", name AS "name",
+                 is_armistice AS "armistice", is_monitored AS "monitored",
+                 has_refuel AS "refuelling"
+          FROM space_station
+          UNION ALL
+          SELECT 'CITY', starmap_object_id, star_system_name, name, is_armistice, is_monitored,
+                 has_refuel
+          FROM city
+          UNION ALL
+          SELECT 'OUTPOST', starmap_object_id, star_system_name, name, is_armistice, is_monitored,
+                 has_refuel
+          FROM outpost
+          UNION ALL
+          SELECT 'POI', starmap_object_id, star_system_name, name, is_armistice, is_monitored,
+                 has_refuel
+          FROM poi
+          """,
+      nativeQuery = true)
+  List<TradePlaceRow> findPlaces();
+
+  /**
+   * Reads the starmap tree.
+   *
+   * @return every object that has a parent, with that parent
+   */
+  @Query(
+      "SELECT o.id AS id, o.parentId AS parentId FROM StarmapObject o WHERE o.parentId IS NOT NULL")
+  List<StarmapParentRow> findStarmapParents();
+
+  /**
+   * Reads the commodities the pickers offer.
+   *
+   * @return the commodities
+   */
+  @Query("SELECT m FROM Material m WHERE" + SelectableMaterialJpql.SELECTABLE_MATERIAL)
+  List<Material> findCommodities();
+}
