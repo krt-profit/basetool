@@ -47,6 +47,7 @@ class CatalogueRouteSnapshotsTest {
   private static final UUID SYSTEM = UUID.randomUUID();
   private static final UUID GROUP = UUID.randomUUID();
   private static final UUID ID = UUID.randomUUID();
+  private static final UUID PLACE = UUID.randomUUID();
 
   private final TradeCatalogueReader catalogue = mock(TradeCatalogueReader.class);
   private final CatalogueRouteSnapshots snapshots = new CatalogueRouteSnapshots(catalogue);
@@ -59,7 +60,7 @@ class CatalogueRouteSnapshotsTest {
         .thenReturn(
             List.of(
                 new TradeTerminalFacts(
-                    ID, SYSTEM, TradePlaceKind.CITY, true, false, true, true, null, false)));
+                    ID, SYSTEM, PLACE, TradePlaceKind.CITY, true, false, true, true, null, false)));
 
     RouteSnapshot snapshot = snapshots.current();
 
@@ -70,6 +71,7 @@ class CatalogueRouteSnapshotsTest {
             new RouteTerminal(
                 ID,
                 SYSTEM,
+                PLACE,
                 LocationKind.CITY,
                 Set.of(LoadingMode.AUTO_LOAD, LoadingMode.FREIGHT_ELEVATOR),
                 true,
@@ -100,7 +102,8 @@ class CatalogueRouteSnapshotsTest {
     when(catalogue.terminals())
         .thenReturn(
             List.of(
-                new TradeTerminalFacts(ID, null, kind, false, false, false, false, null, null)));
+                new TradeTerminalFacts(
+                    ID, null, null, kind, false, false, false, false, null, null)));
 
     assertThat(snapshots.current().terminals().get(ID).locationKind().name())
         .isEqualTo(kind.name());

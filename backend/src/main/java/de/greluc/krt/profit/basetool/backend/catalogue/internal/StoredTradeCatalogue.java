@@ -75,8 +75,13 @@ class StoredTradeCatalogue implements TradeCatalogueReader {
     Map<UUID, UUID> objects =
         terminalPlaces.byTerminal().entrySet().stream()
             .collect(Collectors.toMap(entry -> entry.getKey().id(), Map.Entry::getValue));
+    Map<UUID, UUID> placeObjects = terminalPlaces.placeByTerminal();
     return trade.findTerminals().stream()
-        .map(terminal -> facts(terminal, places.placeOf(terminal, objects.get(terminal.getId()))))
+        .map(terminal ->
+            facts(
+                terminal,
+                placeObjects.get(terminal.getId()),
+                places.placeOf(terminal, objects.get(terminal.getId()))))
         .toList();
   }
 
@@ -117,10 +122,13 @@ class StoredTradeCatalogue implements TradeCatalogueReader {
 
   @NotNull
   private static TradeTerminalFacts facts(
-      @NotNull TradeTerminalRow terminal, TradePlaces.@NotNull Place place) {
+      @NotNull TradeTerminalRow terminal,
+      @Nullable UUID placeObjectId,
+      TradePlaces.@NotNull Place place) {
     return new TradeTerminalFacts(
         terminal.getId(),
         terminal.getStarSystemId(),
+        placeObjectId,
         place.kind(),
         Boolean.TRUE.equals(terminal.getAutoLoad()),
         Boolean.TRUE.equals(terminal.getLoadingDock()),

@@ -42,8 +42,7 @@ final class SystemReach {
    * @return the systems, the start included
    */
   @NotNull
-  static Set<UUID> of(
-      @NotNull SystemGraph graph, @NotNull Closures closures, @NotNull UUID from) {
+  static Set<UUID> of(@NotNull SystemGraph graph, @NotNull Closures closures, @NotNull UUID from) {
     Set<UUID> reached = new HashSet<>(Set.of(from));
     Deque<UUID> open = new ArrayDeque<>(reached);
     while (!open.isEmpty()) {

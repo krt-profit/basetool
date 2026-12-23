@@ -163,8 +163,8 @@ public final class StarmapGeometry implements TravelGeometry {
     Closures closures =
         Closures.of(TravelConditions.WITHOUT_SHIP.withAvoided(avoided), systemGraph, ends);
     return terminalIds.stream()
-        .filter(terminal ->
-            closureOf(ends.of(new TravelPlace.Terminal(terminal)), closures) != null)
+        .filter(
+            terminal -> closureOf(ends.of(new TravelPlace.Terminal(terminal)), closures) != null)
         .collect(Collectors.toUnmodifiableSet());
   }
 

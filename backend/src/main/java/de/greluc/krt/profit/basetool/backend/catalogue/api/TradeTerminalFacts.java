@@ -28,6 +28,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param id the terminal's id
  * @param starSystemId the live star system it lies in, or {@code null} when UEX names none
+ * @param placeObjectId the starmap object of its place, or {@code null} when none is linked
+ *     (REQ-TRADE-116)
  * @param placeKind the kind of its place
  * @param autoLoad whether it loads ships itself
  * @param loadingDock whether it has a loading dock
@@ -39,6 +41,7 @@ import org.jetbrains.annotations.Nullable;
 public record TradeTerminalFacts(
     @NotNull UUID id,
     @Nullable UUID starSystemId,
+    @Nullable UUID placeObjectId,
     @NotNull TradePlaceKind placeKind,
     boolean autoLoad,
     boolean loadingDock,

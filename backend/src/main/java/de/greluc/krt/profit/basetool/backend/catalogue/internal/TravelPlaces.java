@@ -153,8 +153,7 @@ final class TravelPlaces {
         .distinct()
         .sorted()
         .map(orbit ->
-            new GatewayFacts(
-                orbit, jumpPoints.get(orbit), stations.getOrDefault(orbit, List.of())))
+            new GatewayFacts(orbit, jumpPoints.get(orbit), stations.getOrDefault(orbit, List.of())))
         .toList();
   }
 

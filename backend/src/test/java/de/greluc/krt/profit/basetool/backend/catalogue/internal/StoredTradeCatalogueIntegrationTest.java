@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePlaceKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalFacts;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -101,6 +102,7 @@ class StoredTradeCatalogueIntegrationTest {
             new TradeTerminalFacts(
                 terminal,
                 system.getId(),
+                roomObject,
                 TradePlaceKind.SPACE_STATION,
                 true,
                 false,
@@ -140,6 +142,42 @@ class StoredTradeCatalogueIntegrationTest {
         .get()
         .extracting(TradeTerminalFacts::placeKind, TradeTerminalFacts::armistice)
         .containsExactly(TradePlaceKind.OTHER, null);
+  }
+
+  @Test
+  @DisplayName("terminals of one station share its starmap object as their place")
+  void terminalsOfOneStationShareItsObject() {
+    UUID stationObject = starmapObject(null);
+    link("space_station", station().getId(), stationObject);
+    UUID first = terminal(row -> row.setSpaceStationName(STATION));
+    UUID second = terminal(row -> row.setSpaceStationName(STATION));
+
+    assertThat(List.of(facts(first).orElseThrow(), facts(second).orElseThrow()))
+        .extracting(TradeTerminalFacts::placeObjectId)
+        .containsExactly(stationObject, stationObject);
+  }
+
+  @Test
+  @DisplayName(
+      "a terminal hanging on a moon alone has no place, whichever of them carries the link")
+  void aBodyIsNeverAPlace() {
+    station();
+    Moon moon = new Moon();
+    moon.setName(MOON);
+    moon.setStarSystemName(SYSTEM);
+    UUID moonObject = starmapObject(null);
+    link("moon", moons.save(moon).getId(), moonObject);
+    UUID below =
+        terminal(row -> {
+          row.setSpaceStationName(STATION);
+          row.setMoonName(MOON);
+        });
+    UUID linked = terminal(_ -> {});
+    link("terminal", linked, moonObject);
+
+    assertThat(List.of(facts(below).orElseThrow(), facts(linked).orElseThrow()))
+        .extracting(TradeTerminalFacts::placeObjectId)
+        .containsOnlyNulls();
   }
 
   @ParameterizedTest

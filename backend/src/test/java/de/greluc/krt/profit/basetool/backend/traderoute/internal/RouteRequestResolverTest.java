@@ -77,7 +77,8 @@ class RouteRequestResolverTest {
           Set.of(SYSTEM),
           TERMINALS.stream()
               .map(id ->
-                  new RouteTerminal(id, SYSTEM, LocationKind.CITY, Set.of(), false, null, null))
+                  new RouteTerminal(
+                      id, SYSTEM, null, LocationKind.CITY, Set.of(), false, null, null))
               .collect(Collectors.toMap(RouteTerminal::id, Function.identity())),
           Set.of(CATEGORY),
           Map.of(COMMODITY, new RouteCommodity(COMMODITY, Set.of(CATEGORY), false, Set.of())));

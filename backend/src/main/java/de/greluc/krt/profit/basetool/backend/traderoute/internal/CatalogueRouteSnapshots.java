@@ -76,6 +76,7 @@ class CatalogueRouteSnapshots implements RouteSnapshotSource {
     return new RouteTerminal(
         facts.id(),
         facts.starSystemId(),
+        facts.placeObjectId(),
         locationKind(facts.placeKind()),
         modes,
         facts.refuelling(),

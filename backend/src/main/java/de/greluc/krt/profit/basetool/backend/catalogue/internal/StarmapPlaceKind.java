@@ -162,6 +162,18 @@ public enum StarmapPlaceKind {
   }
 
   /**
+   * Whether a row of this table is a place on or at a body instead of a body, orbit or system.
+   *
+   * @return {@code true} for a city, station, outpost, point of interest and terminal
+   */
+  boolean isPlace() {
+    return switch (this) {
+      case CITY, SPACE_STATION, OUTPOST, POI, TERMINAL -> true;
+      case STAR_SYSTEM, PLANET, ORBIT, MOON -> false;
+    };
+  }
+
+  /**
    * Whether a starmap type belongs to one of this kind's families.
    *
    * @param type the object's type, or {@code null}

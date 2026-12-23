@@ -2176,6 +2176,9 @@ spec).
 - [ ] A terminal whose station is unlinked shows "Ort nicht verknüpft" and stays in a route with a
   danger threshold.
 
+**Enforced by (the place):** `StoredTradeCatalogueIntegrationTest` · **Code:**
+`TerminalPlaceObjects.placeByTerminal`
+
 #### REQ-TRADE-117 — A rating report is one member's observation on one visit
 
 - A **rating report** holds the object, the scale, the value, the member, the time and the

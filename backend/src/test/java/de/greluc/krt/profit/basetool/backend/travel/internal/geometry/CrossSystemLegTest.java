@@ -53,8 +53,7 @@ class CrossSystemLegTest {
 
   private static final double GM = 1e9;
   private static final TravelTimes TIMES = new TravelTimes(10, 300);
-  private static final TravelConditions WITH_TS_2 =
-      TravelConditions.with(List.of(TestDrives.TS_2));
+  private static final TravelConditions WITH_TS_2 = TravelConditions.with(List.of(TestDrives.TS_2));
 
   @Test
   @DisplayName("a leg names its gateways in order; the tunnel adds five minutes and no distance")
@@ -63,10 +62,7 @@ class CrossSystemLegTest {
 
     assertThat(leg.path())
         .containsExactly(
-            point("a"),
-            point(gate("stanton", "nyx")),
-            point(gate("nyx", "stanton")),
-            point("b"));
+            point("a"), point(gate("stanton", "nyx")), point(gate("nyx", "stanton")), point("b"));
     assertThat(leg.sections())
         .containsExactly(
             new PathSection.Jump(4 * GM),
@@ -77,9 +73,7 @@ class CrossSystemLegTest {
     assertThat(leg.estimates()).isEmpty();
     assertThat(leg.detour()).isNull();
     TravelLeg.Known withoutTunnel =
-        known(
-            new TravelFactsBuilder().station("a", 0, 0).station("b", 4 * GM, 0),
-            WITH_TS_2);
+        known(new TravelFactsBuilder().station("a", 0, 0).station("b", 4 * GM, 0), WITH_TS_2);
     assertThat(leg.seconds())
         .isEqualTo(TIMES.seconds(leg.sections(), TestDrives.TS_2))
         .isGreaterThan(Objects.requireNonNull(withoutTunnel.seconds()) + 300);
@@ -104,8 +98,7 @@ class CrossSystemLegTest {
         .satisfies(detour -> {
           assertThat(detour.closed())
               .containsExactly(
-                  new ClosedTunnel(
-                      connection("stanton", "nyx"), ClosureReason.AVOIDED_CONNECTION));
+                  new ClosedTunnel(connection("stanton", "nyx"), ClosureReason.AVOIDED_CONNECTION));
           assertThat(detour.extraMetres()).isCloseTo(leg.metres() - free.metres(), within(1.0));
           assertThat(detour.extraSeconds())
               .isEqualTo(
@@ -118,8 +111,7 @@ class CrossSystemLegTest {
   void withoutAShipADetourHasNoExtraTime() {
     TravelLeg.Known leg =
         known(
-            threeSystems(),
-            TravelConditions.WITHOUT_SHIP.withAvoided(avoiding("stanton", "nyx")));
+            threeSystems(), TravelConditions.WITHOUT_SHIP.withAvoided(avoiding("stanton", "nyx")));
 
     assertThat(leg.detour())
         .isNotNull()
@@ -211,8 +203,7 @@ class CrossSystemLegTest {
 
     if (closes) {
       assertThat(Objects.requireNonNull(leg.detour()).closed())
-          .containsExactly(
-              new ClosedTunnel(connection("stanton", "nyx"), ClosureReason.SHIP_SIZE));
+          .containsExactly(new ClosedTunnel(connection("stanton", "nyx"), ClosureReason.SHIP_SIZE));
     } else {
       assertThat(crossings(leg)).containsExactly(connection("stanton", "nyx"));
       assertThat(leg.detour()).isNull();
@@ -319,9 +310,7 @@ class CrossSystemLegTest {
                 TravelConditions.WITHOUT_SHIP.withAvoided(avoided)))
         .isEqualTo(
             new TravelLeg.Unreachable(
-                point("a"),
-                point("gateway station"),
-                Set.of(ClosureReason.AVOIDED_CONNECTION)));
+                point("a"), point("gateway station"), Set.of(ClosureReason.AVOIDED_CONNECTION)));
     assertThat(geometry.avoidedTerminals(avoided))
         .containsExactlyInAnyOrder(id("at gateway"), id("in orbit"));
     assertThat(geometry.avoidedTerminals(new Avoidances(Set.of(), Set.of(id("nyx")))))
@@ -339,8 +328,7 @@ class CrossSystemLegTest {
     List<UUID> all = List.of(id("pyro"), id("stanton"), id("nyx"));
 
     assertThat(geometry.unreachableSystems(all, WITH_TS_2)).isEmpty();
-    assertThat(
-            geometry.unreachableSystems(all, WITH_TS_2.withAvoided(avoiding("pyro", "nyx"))))
+    assertThat(geometry.unreachableSystems(all, WITH_TS_2.withAvoided(avoiding("pyro", "nyx"))))
         .containsExactly(id("nyx"));
     assertThat(geometry.unreachableSystems(all, avoidingSystem("pyro")))
         .containsExactly(id("pyro"), id("nyx"));

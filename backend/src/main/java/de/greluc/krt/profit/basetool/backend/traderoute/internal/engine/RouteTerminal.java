@@ -33,6 +33,8 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param id the terminal's id
  * @param starSystemId the live star system it lies in, or {@code null} when that is unknown
+ * @param placeId the starmap object of its place, or {@code null} when none is linked; terminals
+ *     with the same one lie at one place
  * @param locationKind the kind of its place
  * @param loadingModes the loading modes it offers
  * @param refuelling whether a ship can refuel there; unknown counts as no
@@ -42,6 +44,7 @@ import org.jetbrains.annotations.Unmodifiable;
 public record RouteTerminal(
     @NotNull UUID id,
     @Nullable UUID starSystemId,
+    @Nullable UUID placeId,
     @NotNull LocationKind locationKind,
     @NotNull @Unmodifiable Set<LoadingMode> loadingModes,
     boolean refuelling,
