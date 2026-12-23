@@ -341,6 +341,19 @@ public class SyncRunService {
     public boolean complete() {
       return status == SyncRunStatus.SUCCESS || status == SyncRunStatus.UNCHANGED;
     }
+
+    /**
+     * Fails the calling job when the attempt applied its slice only in part.
+     *
+     * @param aggregate the slice named in the failure
+     * @throws IllegalStateException when the attempt is not {@link #complete()}
+     */
+    public void requireComplete(@NotNull SyncAggregate aggregate) {
+      if (!complete()) {
+        throw new IllegalStateException(
+            "The sync did not completely apply a catalogue slice: " + aggregate + "=" + status);
+      }
+    }
   }
 
   /** Bounded metric identity shared by one source and catalogue slice. */
