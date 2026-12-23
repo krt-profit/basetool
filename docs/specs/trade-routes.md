@@ -3358,6 +3358,7 @@ backend's registry where the backend publishes, under the section-map parity of 
   computed the leg over, from the object that gives the departure stop its position
   (REQ-TRADE-010) over the quantum-travel waypoints (REQ-TRADE-012) and the gateways
   (REQ-TRADE-029) to the object of the next stop. A round trip's return is a leg like the others.
+  The travel model computes it once per leg, with its duration; the result takes both together.
 - The leg path is the one the leg's duration was computed on, so a map draws it without computing a
   path of its own.
 - Between two surface places of one body the leg path names both places and marks the leg as an
