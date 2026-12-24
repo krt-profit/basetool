@@ -25,6 +25,7 @@
         display: inline-flex;
         align-items: center;
         gap: var(--space-2);
+        max-width: 100%;
         min-height: 44px;
         padding: var(--space-2) var(--space-3);
         background: var(--control-bg);
@@ -34,7 +35,8 @@
         text-decoration: none;
     }
     .lo-tab > span:first-child {
-        overflow-wrap: anywhere;
+        min-width: 0;
+        overflow-wrap: break-word;
     }
     .lo-tab.is-active {
         background: var(--control-selected-bg);
@@ -100,10 +102,10 @@
     .lo-row {
         --lo-indent: 0;
         display: grid;
-        grid-template-columns:
-            minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1fr)
-            minmax(0, 1.4fr);
-        gap: var(--space-1) var(--space-3);
+        grid-template:
+            'slot part values' auto
+            'slot chips values' auto / 11rem minmax(0, 1fr) minmax(0, auto);
+        gap: 0 var(--space-3);
         align-items: center;
         min-height: 46px;
         padding: var(--space-2) var(--space-3);
@@ -128,19 +130,42 @@
         box-shadow: inset 3px 0 0 var(--color-warning-text);
     }
     .lo-run > summary {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        padding-right: var(--space-3);
         cursor: pointer;
+        list-style: none;
+    }
+    .lo-run > summary::-webkit-details-marker {
+        display: none;
+    }
+    .lo-run[open] > summary > .krt-icon {
+        transform: rotate(180deg);
     }
     .lo-run > summary:hover {
         background: var(--surface-card);
     }
+    .lo-row > .lo-chips {
+        grid-area: chips;
+        margin-top: var(--space-1);
+    }
+    .lo-row > .lo-chips:not(:has(*)) {
+        display: none;
+    }
     .lo-row__slot {
+        grid-area: slot;
         color: var(--color-gray-2-text);
         font-size: var(--fs-sm);
     }
     .lo-row__part {
+        grid-area: part;
         color: var(--color-text-strong);
         font-weight: var(--fw-bold);
         overflow-wrap: anywhere;
+    }
+    .lo-row > .lo-row__part:first-child {
+        grid-area: 1 / 1 / -1 / -1;
     }
     .lo-empty {
         color: var(--color-gray-2-text);
@@ -148,6 +173,7 @@
     }
     .lo-row__values {
         display: flex;
+        grid-area: values;
         flex-wrap: wrap;
         justify-content: flex-end;
         gap: 0 var(--space-3);
@@ -217,15 +243,19 @@
     }
 
     @media (width <= 768px) {
+        .lo-bar {
+            flex-flow: column nowrap;
+            align-items: stretch;
+        }
+        .lo-actions > .btn {
+            flex: 1 1 auto;
+        }
         .lo-row {
-            grid-template-columns: minmax(0, 1fr);
+            grid-template: 'slot' auto 'part' auto 'chips' auto 'values' auto / minmax(0, 1fr);
             padding-left: calc(var(--space-3) + var(--lo-indent) * 12px);
         }
         .lo-row__values {
             justify-content: flex-start;
-        }
-        .lo-chips:not(:has(*)) {
-            display: none;
         }
     }
 }

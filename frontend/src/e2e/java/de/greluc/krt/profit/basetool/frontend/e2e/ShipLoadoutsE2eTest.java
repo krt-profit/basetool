@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
@@ -54,6 +55,7 @@ class ShipLoadoutsE2eTest {
   private static final String PASSWORD = System.getProperty("e2e.password", "test-admin-pw");
   private static final int PHONE_WIDTH = 375;
   private static final int PHONE_HEIGHT = 812;
+  private static final int TWO_LINES = 72;
   private static final int DESKTOP_WIDTH = 1280;
   private static final int DESKTOP_HEIGHT = 800;
   private static final Pattern CHOSEN = Pattern.compile(".*/loadouts\\?loadout=[0-9a-f-]{36}$");
@@ -158,6 +160,14 @@ class ShipLoadoutsE2eTest {
       Page page = context.newPage();
       try {
         open(page, shipId);
+        assertTrue(
+            page.getByTestId("loadout-tab-default").boundingBox().height <= TWO_LINES,
+            "the name in the switcher is not broken letter by letter");
+        assertTrue(
+            page.getByTestId("loadout-create").boundingBox().y
+                >= page.getByTestId("loadout-tabs").boundingBox().y
+                    + page.getByTestId("loadout-tabs").boundingBox().height,
+            "the action does not cover the switcher");
         Locator run = page.getByTestId("loadout-run");
         run.locator("summary").focus();
         page.keyboard().press("Enter");

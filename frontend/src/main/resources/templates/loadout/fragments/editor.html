@@ -87,7 +87,8 @@
                             <div th:replace="~{loadout/fragments/editor :: slotRow(${row}, 1)}"></div>
                         </th:block>
                         <details th:unless="${#lists.isEmpty(row.members())}" class="lo-run" data-testid="loadout-run">
-                            <summary><th:block th:insert="~{loadout/fragments/editor :: slotRow(${row}, ${#lists.size(row.members())})}"></th:block></summary>
+                            <summary><th:block th:insert="~{loadout/fragments/editor :: slotRow(${row}, ${#lists.size(row.members())})}"></th:block><svg
+                                class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-down"/></svg></summary>
                             <ul class="lo-rows">
                                 <li th:each="member : ${row.members()}"><div th:replace="~{loadout/fragments/editor :: slotRow(${member}, 1)}"></div></li>
                             </ul>
