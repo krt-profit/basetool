@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItemValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItemValuesReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.UnstatedDrawValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import jakarta.persistence.EntityManager;
@@ -61,6 +62,16 @@ class P4kFactoryPartImportTest {
   /** The gatling on the gimbal mount, which the fixture mounts without defining it. */
   private static final UUID GATLING = UUID.fromString("df89e9ca-8a11-477c-8abd-f4837a277dbe");
 
+  /** The player ship of the reduced fixture. */
+  private static final UUID REDUCED_PLAYER_SHIP =
+      UUID.fromString("41ff82e7-ce4e-4dbc-ad7c-7ef52fbe569c");
+
+  /** A laser cannon of the reduced fixture. */
+  private static final UUID CANNON = UUID.fromString("00ab31a0-7de2-44f7-a567-7ff88fdbad49");
+
+  /** A salvage head of the reduced fixture. */
+  private static final UUID SALVAGE_HEAD = UUID.fromString("f8aabcb1-83b9-4b08-8846-acc77082cd4d");
+
   private static final String RESOURCES = "configurations.resourceComponents";
 
   @Autowired private P4kImportService service;
@@ -81,7 +92,7 @@ class P4kFactoryPartImportTest {
   @Test
   void anApply_storesTheDefinedAndTheUndefinedPartsOfAPlayerShip() {
     ObjectNode root = P4kTestCatalogues.tree();
-    grid(root, BRACER);
+    P4kValueRows.grid(root, BRACER, P4kCells.number(12), P4kCells.cell("false"));
 
     apply(root);
 
@@ -105,15 +116,87 @@ class P4kFactoryPartImportTest {
   }
 
   @Test
+  void thePartsAnItemOfAShipSlotBrings_areStored_downToTheLast() {
+    UUID gun = UUID.randomUUID();
+    UUID barrel = UUID.randomUUID();
+    UUID undefined = UUID.randomUUID();
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kItemsWithParts.playerItem(root, gun, "WeaponGun", 4);
+    P4kItemsWithParts.part(root, barrel, "WeaponAttachment");
+    P4kItemsWithParts.mounting(root, gun, List.of(barrel, undefined));
+
+    runs.apply(P4kTestCatalogues.bytes(root), true);
+    entityManager.clear();
+
+    assertThat(row(barrel).getType()).isEqualTo("WeaponAttachment");
+    assertThat(row(undefined).isDefined()).isFalse();
+  }
+
+  @Test
+  void thePartsOfAnItemNoShipSlotTakes_andOfOneTheBasetoolDoesNotHold_haveNoRow() {
+    UUID armour = UUID.randomUUID();
+    UUID unheldGun = UUID.randomUUID();
+    UUID pocket = UUID.randomUUID();
+    UUID barrel = UUID.randomUUID();
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kItemsWithParts.playerItem(root, armour, "Char_Armor_Arms", 1);
+    P4kItemsWithParts.part(root, unheldGun, "WeaponGun");
+    P4kItemsWithParts.part(root, pocket, "WeaponAttachment");
+    P4kItemsWithParts.part(root, barrel, "WeaponAttachment");
+    P4kItemsWithParts.mounting(root, armour, List.of(pocket));
+    P4kItemsWithParts.mounting(root, unheldGun, List.of(barrel));
+
+    runs.apply(P4kTestCatalogues.bytes(root), true);
+
+    assertThat(parts.findAll())
+        .extracting(LoadoutFactoryPartRow::getItemGuid)
+        .contains(GIMBAL)
+        .doesNotContain(pocket, barrel);
+  }
+
+  @Test
   void theValuesOfAPart_areThoseItWouldHaveAsAnItem() {
-    apply(P4kTestCatalogues.tree());
-    LoadoutItemValues ofPart = values.readFactoryParts(Set.of(BRACER)).get(BRACER);
-    UUID item = item(BRACER).getId();
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    List<ObjectNode> ports = slotsOf(P4kReducedRecords.loadout(root, REDUCED_PLAYER_SHIP));
+    ports.getFirst().put("itemGuid", CANNON.toString());
+    ports.getLast().put("itemGuid", SALVAGE_HEAD.toString());
+    P4kReducedRecords.rows(root, "configurations.explosives").add(P4kValueRows.missile(CANNON));
+    P4kReducedRecords.rows(root, RESOURCES).add(P4kValueRows.generator(CANNON));
+    P4kReducedRecords.rows(root, RESOURCES).add(P4kValueRows.idleConsumer(SALVAGE_HEAD));
+    P4kReducedRecords.rows(root, "configurations.ifcs").add(P4kValueRows.controller(SALVAGE_HEAD));
+    P4kValueRows.grid(root, SALVAGE_HEAD, P4kCells.number(46), P4kCells.cell("false"));
+
+    apply(root);
+
+    LoadoutItemValues cannon = values.readFactoryParts(Set.of(CANNON)).get(CANNON);
+    assertThat(cannon.stats()).isNotEmpty();
+    assertThat(cannon.fireModes()).isNotEmpty();
+    assertThat(cannon.missile()).isNotNull();
+    assertThat(cannon.output()).isNotNull();
+    assertThat(cannon.signature()).isNotNull();
+    LoadoutItemValues head = values.readFactoryParts(Set.of(SALVAGE_HEAD)).get(SALVAGE_HEAD);
+    assertThat(head.flight()).isNotNull();
+    assertThat(head.cargoGrid()).isNotNull();
+    assertThat(head.unstatedDraw()).isEqualTo(new UnstatedDrawValues(true, false));
+    UUID cannonItem = item(CANNON).getId();
+    UUID headItem = item(SALVAGE_HEAD).getId();
     entityManager.flush();
 
-    apply(P4kTestCatalogues.tree());
+    apply(root);
 
-    assertThat(ofPart).isEqualTo(values.read(Set.of(item)).get(item));
+    assertThat(values.read(Set.of(cannonItem, headItem)))
+        .containsEntry(cannonItem, cannon)
+        .containsEntry(headItem, head);
+  }
+
+  /**
+   * Lists the top ports of a loadout.
+   *
+   * @param loadout the loadout
+   * @return the ports
+   */
+  private static @NotNull List<ObjectNode> slotsOf(@NotNull ObjectNode loadout) {
+    return P4kReducedRecords.ports(loadout).valueStream().map(ObjectNode.class::cast).toList();
   }
 
   @Test
@@ -253,19 +336,5 @@ class P4kFactoryPartImportTest {
 
   private static void resourceless(@NotNull ObjectNode root) {
     P4kReducedRecords.remove(root, RESOURCES, "ownerGuid", BRACER.toString());
-  }
-
-  private static void grid(@NotNull ObjectNode root, @NotNull UUID owner) {
-    P4kReducedRecords.rows(root, P4kReducedRecords.FACILITIES)
-        .add(
-            P4kCells.component(
-                owner.toString(),
-                1,
-                "kind",
-                "\"cargoGrid\"",
-                "capacity",
-                P4kCells.object("scu", P4kCells.number(12), "status", "\"available\""),
-                "miningOnly",
-                P4kCells.cell("false")));
   }
 }

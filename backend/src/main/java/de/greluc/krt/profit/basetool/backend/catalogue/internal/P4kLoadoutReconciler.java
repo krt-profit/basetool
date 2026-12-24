@@ -99,14 +99,14 @@ class P4kLoadoutReconciler {
             entityManager,
             itemPortRepository,
             itemDigestRepository);
-    P4kMountedParts mounted = new P4kMountedParts(catalogue.ships(), items);
+    P4kMountedParts mounted = new P4kMountedParts(catalogue.ships(), catalogue.items(), items);
     loadouts.forEach(loadout -> {
       if (loadout.isShip()) {
         ships.accept(loadout);
-        mounted.accept(loadout);
       } else if (loadout.isItem()) {
         itemTrees.accept(loadout);
       }
+      mounted.accept(loadout);
     });
     ships.finish();
     itemTrees.finish();

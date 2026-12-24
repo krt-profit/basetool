@@ -38,7 +38,7 @@ import org.springframework.stereotype.Component;
 /**
  * Keeps what the catalogue states about the factory parts of player ships that are no item
  * (REQ-P4K-123): one row per part, written while the catalogue lists every loadout, every item and
- * every value. A part that became an item or that no player ship mounts loses its row.
+ * every value. A part that became an item or that nothing mounts any more loses its row.
  */
 @Slf4j
 @Component
@@ -51,6 +51,7 @@ class P4kFactoryPartReconciler {
           P4kKind.ITEM.getCatalogueField(),
           P4kKind.SHIP.getCatalogueField(),
           P4kCatalogue.LOADOUTS,
+          P4kCatalogue.ITEM_LOADOUTS,
           P4kCatalogue.CARGO_GRIDS,
           P4kCatalogue.MISSILES,
           P4kCatalogue.RESOURCE_OUTPUT,
@@ -64,8 +65,7 @@ class P4kFactoryPartReconciler {
   /**
    * Reconciles the rows of a run.
    *
-   * @param mounted the parts the loadouts of the player ships mount that are neither an item nor a
-   *     vehicle
+   * @param mounted the parts of {@link P4kMountedParts}
    * @param catalogue the catalogue
    * @param context the run
    */

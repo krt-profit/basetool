@@ -20,8 +20,9 @@ no record.
 ## Decision
 
 1. **The import stores what the catalogue states about such a part in `loadout_factory_part`**, keyed by
-   its game GUID, without creating a `game_item`. Only parts the default loadout of a player ship mounts
-   get a row.
+   its game GUID, without creating a `game_item`. Only parts the default loadout of a player ship mounts,
+   or that of an item a ship slot takes, get a row. A swapped-in item brings its own port tree, so without
+   the second group every gun with barrel ports would leave the sums incomplete.
 2. **The values are one JSON document** in the form the calculator reads. Nothing searches, joins or
    edits them, and the import writes them whole.
 3. **Where a `game_item` exists, it counts**, and the row goes with the import that resolves the part.
@@ -33,12 +34,26 @@ no record.
 ## Consequences
 
 - On the LIVE export (`sc-alpha-5.0.0`, change 13468618) 299 of 327 player ships have a complete power
-  sum and 305 a complete coolant sum, 173 and 176 of them by the assumption. What stays incomplete holds
-  a docked vehicle, a part named without a GUID or an EMP device.
+  sum and 305 a complete coolant sum, 173 and 176 of them by the assumption. These figures describe the
+  factory loadouts. What stays incomplete holds a docked vehicle, a part named without a GUID or an EMP
+  device.
+- **After a swap**, with every item a player gets put once on a slot it fits by type and size, and what it
+  adds to the sums looked at alone. The figures are the same for power and for coolant, and none rests on
+  the assumption:
+
+  | Item | Fitting a slot | Incomplete without the parts of items | Incomplete with them |
+  | --- | --- | --- | --- |
+  | Ship guns | 180 | 39 | 1, which names a part without a GUID |
+  | Coolers | 71 | 0 | 0 |
+  | Shields | 62 | 0 | 0 |
+  | Power plants | 84 | 0 | 0 |
+  | Modules, those without a stated playability included | 54 | 15 | 0 |
+
+- The table grows by at most 233 rows to at most 6,097.
 - If a display turns out to draw power, the sum is too low until the export describes it. The assumption
   beside the sum says so.
 - A new value the calculator reads has to be written in two places: the item's table and the row's
-  document. `P4kFactoryPartImportTest` compares the two for one part.
+  document. `P4kFactoryPartImportTest` compares the two for every kind of value.
 
 ## Alternatives considered
 

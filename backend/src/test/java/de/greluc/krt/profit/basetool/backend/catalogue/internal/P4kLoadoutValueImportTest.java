@@ -110,7 +110,7 @@ class P4kLoadoutValueImportTest {
   @Test
   void anApply_storesACargoGridsCapacityAndFlag_withTheirOrigin() {
     ObjectNode root = P4kTestCatalogues.reducedTree();
-    grid(root, CANNON, P4kCells.number(46), P4kCells.cell("false"));
+    P4kValueRows.grid(root, CANNON, P4kCells.number(46), P4kCells.cell("false"));
 
     apply(root);
 
@@ -122,8 +122,9 @@ class P4kLoadoutValueImportTest {
   @Test
   void anApply_storesAMissilesExplosion_andWhatAComponentGeneratesAndEmits() {
     ObjectNode root = P4kTestCatalogues.reducedTree();
-    P4kReducedRecords.rows(root, "configurations.explosives").add(missile(CANNON));
-    P4kReducedRecords.rows(root, "configurations.resourceComponents").add(generator(SALVAGE_HEAD));
+    P4kReducedRecords.rows(root, "configurations.explosives").add(P4kValueRows.missile(CANNON));
+    P4kReducedRecords.rows(root, "configurations.resourceComponents")
+        .add(P4kValueRows.generator(SALVAGE_HEAD));
 
     apply(root);
 
@@ -139,7 +140,7 @@ class P4kLoadoutValueImportTest {
   @Test
   void anApply_storesThatAnItemDrawsPowerWithoutAStatedAmount() {
     ObjectNode root = P4kTestCatalogues.reducedTree();
-    P4kReducedRecords.rows(root, RESOURCES).add(idleConsumer(CANNON));
+    P4kReducedRecords.rows(root, RESOURCES).add(P4kValueRows.idleConsumer(CANNON));
 
     apply(root);
 
@@ -148,61 +149,15 @@ class P4kLoadoutValueImportTest {
     assertThat(unstatedDraws.findById(itemId(SALVAGE_HEAD))).isEmpty();
   }
 
-  /**
-   * Writes the resource component of an item that draws power while idle and has no online state.
-   *
-   * @param owner the item
-   * @return the row
-   */
-  @NotNull
-  private static ObjectNode idleConsumer(@NotNull UUID owner) {
-    String amount =
-        P4kCells.object("kind", "\"powerSegmentResourceUnit\"", "units", P4kCells.cell("1"));
-    String consumed =
-        P4kCells.object(
-            "resource", P4kCells.text("Power"), "resourceAmountPerSecond", P4kCells.cell(amount));
-    String delta =
-        P4kCells.object("kind", "\"consumption\"", "consumption", P4kCells.cell(consumed));
-    String state =
-        P4kCells.object("name", P4kCells.text("Idle"), "deltas", P4kCells.cell("[" + delta + "]"));
-    return P4kCells.component(owner.toString(), 0, "states", P4kCells.cell("[" + state + "]"));
-  }
-
   @Test
   void anApply_storesTheLimitsOfAFlightController() {
     ObjectNode root = P4kTestCatalogues.reducedTree();
-    P4kReducedRecords.rows(root, "configurations.ifcs").add(controller(CANNON));
+    P4kReducedRecords.rows(root, "configurations.ifcs").add(P4kValueRows.controller(CANNON));
 
     apply(root);
 
     assertThat(controllers.findById(itemId(CANNON)).orElseThrow().getValues())
         .isEqualTo(new FlightValues(212.0, 1200.0, 450.0, 240.0, 38.0, 110.0, 32.0));
-  }
-
-  /**
-   * Writes the flight controller of an item.
-   *
-   * @param owner the item
-   * @return the row
-   */
-  @NotNull
-  private static ObjectNode controller(@NotNull UUID owner) {
-    String rates =
-        P4kCells.object(
-            "x", P4kCells.number(38), "y", P4kCells.number(110), "z", P4kCells.number(32));
-    return P4kCells.component(
-        owner.toString(),
-        4,
-        "scmSpeed",
-        P4kCells.number(212),
-        "maxSpeed",
-        P4kCells.number(1200),
-        "boostSpeedForward",
-        P4kCells.number(450),
-        "boostSpeedBackward",
-        P4kCells.number(240),
-        "maxAngularVelocity",
-        P4kCells.cell(rates));
   }
 
   @Test
@@ -238,12 +193,12 @@ class P4kLoadoutValueImportTest {
   @Test
   void aSecondApply_updatesAChangedValue_andDropsTheRowOfAnItemWithoutTheComponent() {
     ObjectNode first = P4kTestCatalogues.reducedTree();
-    grid(first, CANNON, P4kCells.number(46), P4kCells.cell("false"));
-    grid(first, SALVAGE_HEAD, P4kCells.number(8), P4kCells.cell("true"));
+    P4kValueRows.grid(first, CANNON, P4kCells.number(46), P4kCells.cell("false"));
+    P4kValueRows.grid(first, SALVAGE_HEAD, P4kCells.number(8), P4kCells.cell("true"));
     apply(first);
     assertThat(cargoGrid(SALVAGE_HEAD).getValues().containerScu()).isNull();
     ObjectNode second = P4kTestCatalogues.reducedTree();
-    grid(second, CANNON, P4kCells.number(0), P4kCells.cell("false"));
+    P4kValueRows.grid(second, CANNON, P4kCells.number(0), P4kCells.cell("false"));
 
     applyOverridingTheMassGuard(second);
 
@@ -254,10 +209,10 @@ class P4kLoadoutValueImportTest {
   @Test
   void anUnreadableValue_isReported_andKeepsTheStoredRow() {
     ObjectNode first = P4kTestCatalogues.reducedTree();
-    grid(first, CANNON, P4kCells.number(46), P4kCells.cell("false"));
+    P4kValueRows.grid(first, CANNON, P4kCells.number(46), P4kCells.cell("false"));
     apply(first);
     ObjectNode second = P4kTestCatalogues.reducedTree();
-    grid(second, CANNON, P4kCells.UNREADABLE, P4kCells.ABSENT);
+    P4kValueRows.grid(second, CANNON, P4kCells.UNREADABLE, P4kCells.ABSENT);
 
     UUID runId = runs.apply(P4kTestCatalogues.bytes(second), true).runId();
 
@@ -275,10 +230,10 @@ class P4kLoadoutValueImportTest {
   @Test
   void anUnreadableMiningMark_isReported_andKeepsTheStoredGrid() {
     ObjectNode first = P4kTestCatalogues.reducedTree();
-    grid(first, CANNON, P4kCells.number(46), P4kCells.cell("true"));
+    P4kValueRows.grid(first, CANNON, P4kCells.number(46), P4kCells.cell("true"));
     apply(first);
     ObjectNode second = P4kTestCatalogues.reducedTree();
-    grid(second, CANNON, P4kCells.number(50), P4kCells.UNREADABLE);
+    P4kValueRows.grid(second, CANNON, P4kCells.number(50), P4kCells.UNREADABLE);
 
     UUID runId = runs.apply(P4kTestCatalogues.bytes(second), true).runId();
 
@@ -293,12 +248,13 @@ class P4kLoadoutValueImportTest {
   @Test
   void aSecondApplyWithoutAChange_leavesTheRowsOfEveryTableAlone() {
     ObjectNode root = P4kTestCatalogues.reducedTree();
-    grid(root, CANNON, P4kCells.number(46), P4kCells.cell("false"));
-    P4kReducedRecords.rows(root, "configurations.explosives").add(missile(CANNON));
-    P4kReducedRecords.rows(root, "configurations.resourceComponents").add(generator(SALVAGE_HEAD));
-    P4kReducedRecords.rows(root, "configurations.ifcs").add(controller(CANNON));
+    P4kValueRows.grid(root, CANNON, P4kCells.number(46), P4kCells.cell("false"));
+    P4kReducedRecords.rows(root, "configurations.explosives").add(P4kValueRows.missile(CANNON));
+    P4kReducedRecords.rows(root, "configurations.resourceComponents")
+        .add(P4kValueRows.generator(SALVAGE_HEAD));
+    P4kReducedRecords.rows(root, "configurations.ifcs").add(P4kValueRows.controller(CANNON));
     P4kReducedRecords.rows(root, TURRETS).add(turret(CANNON, P4kCells.cell("false")));
-    P4kReducedRecords.rows(root, RESOURCES).add(idleConsumer(CANNON));
+    P4kReducedRecords.rows(root, RESOURCES).add(P4kValueRows.idleConsumer(CANNON));
     apply(root);
     Map<String, List<String>> before = rowVersions();
     assertThat(before.values()).noneMatch(List::isEmpty);
@@ -338,7 +294,7 @@ class P4kLoadoutValueImportTest {
   @Test
   void aPartialDataset_andAPreview_keepTheStoredRows() {
     ObjectNode first = P4kTestCatalogues.reducedTree();
-    grid(first, CANNON, P4kCells.number(46), P4kCells.cell("false"));
+    P4kValueRows.grid(first, CANNON, P4kCells.number(46), P4kCells.cell("false"));
     apply(first);
     ObjectNode partial = P4kTestCatalogues.reducedTree();
     P4kReducedRecords.partial(partial, P4kReducedRecords.FACILITIES);
@@ -500,108 +456,6 @@ class P4kLoadoutValueImportTest {
     runs.apply(P4kTestCatalogues.bytes(root), true, true);
     entityManager.flush();
     entityManager.clear();
-  }
-
-  /**
-   * Writes the explosive of a missile with physical and energy damage alone.
-   *
-   * @param owner the missile
-   * @return the row
-   */
-  @NotNull
-  private static ObjectNode missile(@NotNull UUID owner) {
-    String damage =
-        P4kCells.object(
-            "physical",
-            P4kCells.number(100),
-            "energy",
-            P4kCells.number(0),
-            "distortion",
-            P4kCells.ABSENT,
-            "thermal",
-            P4kCells.ABSENT,
-            "biochemical",
-            P4kCells.ABSENT,
-            "stun",
-            P4kCells.ABSENT);
-    String explosion =
-        P4kCells.object(
-            "damage",
-            P4kCells.cell(P4kCells.object("type", "\"info\"", "value", damage)),
-            "minRadius",
-            P4kCells.number(2),
-            "maxRadius",
-            P4kCells.number(3.5));
-    return P4kCells.component(
-        owner.toString(),
-        1,
-        "configuration",
-        P4kCells.cell(
-            P4kCells.object(
-                "type",
-                "\"missile\"",
-                "value",
-                P4kCells.object("explosionParams", P4kCells.cell(explosion)))));
-  }
-
-  /**
-   * Writes the resource component of an item that generates 20 power segments and has a signature
-   * of 700.
-   *
-   * @param owner the item
-   * @return the row
-   */
-  @NotNull
-  private static ObjectNode generator(@NotNull UUID owner) {
-    String amount =
-        P4kCells.object("kind", "\"powerSegmentResourceUnit\"", "units", P4kCells.cell("20"));
-    String delta =
-        P4kCells.object(
-            "kind",
-            "\"generation\"",
-            "generation",
-            P4kCells.cell(
-                P4kCells.object(
-                    "resource",
-                    P4kCells.text("Power"),
-                    "resourceAmountPerSecond",
-                    P4kCells.cell(amount))));
-    String signature = P4kCells.cell(P4kCells.object("nominalSignature", P4kCells.number(700)));
-    String state =
-        P4kCells.object(
-            "name",
-            P4kCells.text("Online"),
-            "deltas",
-            P4kCells.cell("[" + delta + "]"),
-            "signatureParams",
-            P4kCells.cell(P4kCells.object("EMSignature", signature, "IRSignature", signature)));
-    return P4kCells.component(owner.toString(), 0, "states", P4kCells.cell("[" + state + "]"));
-  }
-
-  /**
-   * Adds a cargo grid component to an item.
-   *
-   * @param root the catalogue
-   * @param owner the item
-   * @param capacity the capacity's cell
-   * @param miningOnly the mining flag's cell
-   */
-  private static void grid(
-      @NotNull ObjectNode root,
-      @NotNull UUID owner,
-      @NotNull String capacity,
-      @NotNull String miningOnly) {
-    P4kReducedRecords.rows(root, P4kReducedRecords.FACILITIES)
-        .add(
-            P4kCells.component(
-                owner.toString(),
-                1,
-                "kind",
-                "\"cargoGrid\"",
-                "capacity",
-                P4kCells.object("scu", capacity, "status", "\"available\""),
-                "miningOnly",
-                miningOnly));
   }
 
   @Nullable

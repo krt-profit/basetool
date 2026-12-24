@@ -19,8 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutPortDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
@@ -35,13 +37,17 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnmodifiableView;
 
 /**
- * Collects the parts the default loadouts of player ships mount that are neither an item nor a
- * vehicle (REQ-P4K-123), one loadout at a time.
+ * Collects the parts a member's loadout can hold that are neither an item nor a vehicle
+ * (REQ-P4K-123), one loadout at a time: those a player ship mounts, and those an item a ship slot
+ * takes brings along.
  */
 final class P4kMountedParts {
 
   private final P4kRowIds items;
-  private final Set<UUID> playerShips = new HashSet<>();
+
+  /** The ships and items whose loadouts count. */
+  private final Set<UUID> owners = new HashSet<>();
+
   private final Set<UUID> vehicles = new HashSet<>();
   private final Set<UUID> guids = new HashSet<>();
 
@@ -49,9 +55,11 @@ final class P4kMountedParts {
    * Starts the collection.
    *
    * @param ships the catalogue's ships
+   * @param listed the catalogue's items
    * @param items the items by P4K GUID
    */
-  P4kMountedParts(@NotNull List<P4kShipDto> ships, @NotNull P4kRowIds items) {
+  P4kMountedParts(
+      @NotNull List<P4kShipDto> ships, @NotNull List<P4kItemDto> listed, @NotNull P4kRowIds items) {
     this.items = items;
     for (P4kShipDto ship : ships) {
       UUID guid = ship.parsedGuid();
@@ -61,19 +69,31 @@ final class P4kMountedParts {
       vehicles.add(guid);
       if (P4kClosedSet.parse(P4kShipPlayability.class, ship.playability())
           == P4kShipPlayability.PLAYER) {
-        playerShips.add(guid);
+        owners.add(guid);
+      }
+    }
+    for (P4kItemDto item : listed) {
+      UUID guid = item.parsedGuid();
+      if (guid != null && fitsShipSlot(item) && items.id(item.guid()) != null) {
+        owners.add(guid);
       }
     }
   }
 
+  private static boolean fitsShipSlot(@NotNull P4kItemDto item) {
+    String type = item.type().value();
+    return type != null && LoadoutSlotKind.ofType(type) != null;
+  }
+
   /**
-   * Takes the loadout of a ship; that of any other ship than a player's is ignored.
+   * Takes the loadout of a ship or an item; one that is neither a player ship's nor that of an item
+   * a member can put on a slot is ignored.
    *
-   * @param loadout the ship's loadout
+   * @param loadout the loadout
    */
   void accept(@NotNull P4kLoadoutDto loadout) {
-    UUID ship = P4kGuids.parse(loadout.entityGuid());
-    if (ship != null && playerShips.contains(ship)) {
+    UUID owner = P4kGuids.parse(loadout.entityGuid());
+    if (owner != null && owners.contains(owner)) {
       collect(loadout.ports());
     }
   }

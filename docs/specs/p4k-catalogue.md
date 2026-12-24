@@ -5413,8 +5413,13 @@ and turrets no player can get. The loadout calculator (REQ-LCALC-003) and the we
 (REQ-LOADOUT-010) need to know what they are. `loadout_factory_part` (`V610`) holds one row per
 such part, keyed by its game GUID (ADR-0501).
 
-- **Which parts.** Every part the default loadout of a **player** ship mounts, nested ports included,
-  that resolves to no `game_item` and is no ship or vehicle. A part of any other ship has no row.
+- **Which parts.** Every part that resolves to no `game_item`, is no ship or vehicle, and is mounted,
+  nested ports included, by the default loadout
+  - of a **player** ship, or
+  - of an **item a ship slot takes**: one the Basetool holds, of a type `LoadoutSlotKind` names
+    (REQ-LOADOUT-029). A gun brings its barrel parts along, a cargo module its grid.
+
+  A part of any other ship and of any other item, such as clothing, has no row.
 - **What it holds.** The type, subtype and size, and as JSON (`part_values`) what an item keeps in the
   tables of REQ-P4K-119 and beside the blueprint stats: the base values (REQ-P4K-030), the facts
   (REQ-P4K-111), the fire modes, the cargo grid, the missile, the output, the signature, the flight
@@ -5427,8 +5432,8 @@ such part, keyed by its game GUID (ADR-0501).
   part to an item, the row goes.
 - **It stays internal.** No list, search, picker, exchange route or page shows such a part, and it fits no
   slot. A loadout names it by its slot alone.
-- **Writes.** An APPLY writes the table only while the catalogue lists every ship, loadout, item and value
-  dataset a row rests on completely. The rest follows REQ-P4K-119: only a changed row is written, a
+- **Writes.** An APPLY writes the table only while the catalogue lists every ship, ship and item loadout, item
+  and value dataset a row rests on completely. The rest follows REQ-P4K-119: only a changed row is written, a
   removal past the mass guard needs the admin's box, and rows that were kept are one `SWEEP_SKIPPED`
   report row with `factoryParts` as its record.
 - **A part without a GUID.** A port whose default item the export names without finding its GUID has
@@ -5436,21 +5441,28 @@ such part, keyed by its game GUID (ADR-0501).
   empty.
 
 The LIVE export (`sc-alpha-5.0.0`, change 13468618) mounts 5,864 distinct parts on its 327 player
-ships, 36 of them undefined. That is the most rows the table can hold; each one with an item has none.
+ships, 36 of them undefined, and 233 more in the items of a slot type, one of them undefined. These
+6,097 are the most rows the table can hold; each one with an item has none. The 1,558 parts of all other
+items stay out.
 The items are in memory when the table is written, so the import reads nothing twice.
 
 **Acceptance**
 
 - [x] The parts of a player ship without an item are stored with type, size and values; one the export
   does not define is stored as undefined.
-- [x] The values of a part are those the import stores for the same part as an item.
+- [x] The parts of an item a ship slot takes are stored down to the last nested port; those of
+  another item, and of one the Basetool does not hold, are not.
+- [x] A gun with barrel parts, swapped in, leaves the power and coolant sums complete, and a cargo
+  module brings the capacity of its grid.
+- [x] The values of a part, each kind of them, are those the import stores for the same part as an item.
 - [x] A part that is or becomes an item, a mounted vehicle and a part of any other ship have no row.
 - [x] A changed part is rewritten; an unchanged APPLY and a preview write nothing.
 - [x] An incomplete dataset, no mounted part at all and a removal past the mass guard keep the rows, and
   the report says so.
 - [x] A port whose item the export names without a GUID is stored as unresolved.
 
-**Enforced by:** `P4kFactoryPartImportTest`, `P4kLoadoutImportTest`, `LoadoutCalculationServiceTest` ·
+**Enforced by:** `P4kFactoryPartImportTest`, `P4kLoadoutImportTest`, `SwappedInItemCalculationTest`,
+`LoadoutCalculationServiceTest` ·
 **Code:** `P4kFactoryPartReconciler`, `P4kFactoryPartFacts`, `P4kMountedParts`,
 `LoadoutFactoryPartRow`, V610, V611 · **ADR:**
 [ADR-0501](../adr/0501-a-factory-part-without-an-item-keeps-its-values-by-game-guid.md)
