@@ -109,7 +109,9 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - Celestial bodies, landing zones, stations and gateways always show their name, shortened or left out
   only where there is no room. Other places show it when chosen or touched, or when there is room.
 - The whole level and the names keep out from under the buttons and the filter chips on the map, on a
-  phone too. The tree of the *Schema* begins below them.
+  phone too. What lies over the map is cut off at the side where that costs the least room. Where the
+  chips would leave less than 200 × 120 px, the level takes the room beside the buttons alone, and the
+  chips may lie over it.
 - A name beside a mark starts 5 px beyond its outermost ring, so nothing touches its first letter.
 - The badges and signs of a layer stand at a corner of their marker, the upper right one first, or
   beside it, where they cover no other marker, badge, sign or button. Badges take their spot first. A
@@ -130,8 +132,10 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   name, sign, badge or foreign marker (`starmap-ways.test.mjs`).
 - [x] In all three views, on a phone and a desktop, the text of a way and the mark where it leaves the
   level lie on no name, marker, badge or button (`starmap-ways.test.mjs`).
-- [x] No button and no filter chip lies on a marker or name of a level as it opens, in all three views
-  (`starmap-scene.test.mjs`, `starmap-steps.test.mjs`).
+- [x] No button lies on a marker or name of a level as it opens, and no filter chip while enough room
+  stays, in all three views (`starmap-scene.test.mjs`, `starmap-steps.test.mjs`).
+- [x] With one, three and five rows of chips on a phone, more than the root of a level has a place on the
+  map beside the buttons, in all three views (`starmap-scene.test.mjs`).
 - [x] In *Schema* a badge at the root lies whole on the map, also before a way exists
   (`starmap-ways.test.mjs`).
 

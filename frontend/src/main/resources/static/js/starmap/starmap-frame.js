@@ -41,6 +41,7 @@ import { freeRoom } from '/js/starmap/starmap-room.js';
  * @property {number} height its height in pixels
  * @property {boolean} touch whether it is used by finger
  * @property {ScreenBox[]} [covered] the boxes its buttons cover, none by default
+ * @property {ScreenBox[]} [chips] the boxes its filter chips cover, none by default
  */
 
 /** @typedef {[number, number]} ScreenPoint */

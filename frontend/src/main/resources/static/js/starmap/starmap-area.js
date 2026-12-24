@@ -53,6 +53,7 @@ import { describeNode } from '/js/starmap/starmap-voice.js';
  * @property {HTMLElement} controls the buttons on the map
  * @property {HTMLElement[]} buttons every element with buttons that lies over the map; the view
  *     fits its level beside them
+ * @property {HTMLElement} chips the filter chips, beside which the level stands while room stays
  * @property {HTMLElement} up the button that goes one level up
  * @property {HTMLElement} voice the live region that says where the keyboard stands
  */

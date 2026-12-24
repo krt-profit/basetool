@@ -446,6 +446,8 @@ const BUTTONS = [
 /** The button that wraps into a second row, and the chip of a filter below it. */
 const SECOND_ROW = [[12, 72, 119, 116]];
 const CHIP = [12, 128, 304, 172];
+/** The box of some rows of filter chips below the buttons. */
+const chipRows = (rows) => [12, 128, 304, 128 + 52 * rows - 8];
 const COVERED = { width: 375, height: 300, touch: true, covered: BUTTONS };
 
 /** The box a name takes on screen, as wide as the widest letters. */
@@ -477,16 +479,17 @@ function nameBox({ x, y, anchor, text, count }) {
         }),
     ]);
     for (const [name, View] of Object.entries({ TopView, GlobeView, SchemaView })) {
-        for (const [focus, buttons] of [null, 'stanton', 'hurston'].flatMap((level) =>
-            [BUTTONS, [...BUTTONS, ...SECOND_ROW], [...BUTTONS, ...SECOND_ROW, CHIP]].map((all) => [
-                level,
-                all,
-            ]),
+        for (const [focus, buttons, chips] of [null, 'stanton', 'hurston'].flatMap((level) =>
+            [
+                [level, BUTTONS, []],
+                [level, [...BUTTONS, ...SECOND_ROW], []],
+                [level, [...BUTTONS, ...SECOND_ROW], [CHIP]],
+            ],
         )) {
-            const size = { ...COVERED, covered: buttons };
+            const size = { ...COVERED, covered: buttons, chips };
             const scene = compose(new View().frame(under, focus, size), size, NOTHING);
             assert.ok(scene.nodes.length > 1);
-            for (const button of buttons) {
+            for (const button of [...buttons, ...chips]) {
                 for (const { id, x, y, r } of scene.nodes) {
                     const reach = r / Math.SQRT2;
                     const box = [x - reach, y - reach, x + reach, y + reach];
@@ -495,6 +498,27 @@ function nameBox({ x, y, anchor, text, count }) {
                 for (const label of scene.labels) {
                     assert.equal(overlap(nameBox(label), button), 0, `${name}: ${label.text}`);
                 }
+            }
+        }
+    }
+    for (const [name, View] of Object.entries({ TopView, GlobeView, SchemaView })) {
+        for (const height of [300, 667]) {
+            for (const rows of [1, 3, 5]) {
+                const covered = [...BUTTONS, ...SECOND_ROW];
+                const size = { ...COVERED, height, covered, chips: [chipRows(rows)] };
+                const at = `${name}, ${height} px, ${rows} rows of chips`;
+                const { nodes } = compose(new View().frame(under, 'hurston', size), size, NOTHING);
+                const shown = nodes.filter(
+                    ({ x, y, r }) =>
+                        x - r >= 0 &&
+                        x + r <= size.width &&
+                        y - r >= 0 &&
+                        y + r <= height &&
+                        covered.every((box) => overlap([x - r, y - r, x + r, y + r], box) === 0),
+                );
+                assert.ok(shown.length > 1, `${at}: only ${shown.map(({ id }) => id)}`);
+                const own = nodes.find(({ id }) => id === 'hurston');
+                assert.ok(own.r >= 10 && shown.includes(own), `${at}: the planet`);
             }
         }
     }

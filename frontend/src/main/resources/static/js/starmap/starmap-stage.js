@@ -33,6 +33,7 @@ import { exitAt } from '/js/starmap/starmap-ways.js';
 /** @import { MapNode, MapSize, MapView, ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { GlobeDrawing } from '/js/starmap/starmap-globe.js' */
 /** @import { LayerView } from '/js/starmap/starmap-layers.js' */
+/** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
 /** @import { MapScene } from '/js/starmap/starmap-scene.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
 
@@ -74,6 +75,7 @@ const COARSE_POINTER = '(pointer: coarse)';
  *     star field and the scene
  * @property {HTMLCanvasElement} backdrop what the 3D drawing draws on, behind the map area
  * @property {HTMLElement[]} buttons the buttons over the map area
+ * @property {HTMLElement} chips the filter chips over the map area
  */
 
 /** Draws the map. */
@@ -84,9 +86,10 @@ export class MapStage {
      * @param {() => StageState} read what to draw
      * @param {StageHandlers} handlers hears drawings and sizes
      */
-    constructor({ canvas, backdrop, buttons }, view, read, { onDrawn, onResize }) {
+    constructor({ canvas, backdrop, buttons, chips }, view, read, { onDrawn, onResize }) {
         this.canvas = canvas;
         this.buttons = buttons;
+        this.chips = chips;
         this.backdrop = backdrop;
         this.stars = /** @type {SVGGElement} */ (canvas.querySelector('.map-starfield'));
         this.drawing = /** @type {SVGGElement} */ (canvas.querySelector('[data-map-scene]'));
@@ -119,18 +122,21 @@ export class MapStage {
     /**
      * Measures the map area.
      *
-     * @returns {MapSize} its size, its pointer and what the buttons cover
+     * @returns {MapSize} its size, its pointer and what buttons and chips cover
      */
     size() {
         const area = this.canvas.getBoundingClientRect();
+        /** @type {(part: HTMLElement) => ScreenBox} */
+        const boxOf = (part) => {
+            const { left, top, right, bottom } = part.getBoundingClientRect();
+            return [left - area.left, top - area.top, right - area.left, bottom - area.top];
+        };
         return {
             width: this.canvas.clientWidth,
             height: this.canvas.clientHeight,
             touch: window.matchMedia(COARSE_POINTER).matches,
-            covered: this.buttons.map((button) => {
-                const { left, top, right, bottom } = button.getBoundingClientRect();
-                return [left - area.left, top - area.top, right - area.left, bottom - area.top];
-            }),
+            covered: this.buttons.map(boxOf),
+            chips: [boxOf(this.chips)],
         };
     }
 

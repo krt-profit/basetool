@@ -53,6 +53,12 @@ export function overlap(a, b) {
 /** The gap between what is drawn and the edge of the map area, in pixels. */
 const EDGE = 2;
 
+/**
+ * The least room a level needs, in pixels: the root of the *Schema* and two rows. Chips that leave
+ * less lie over the map.
+ */
+const LEAST_ROOM = { width: 200, height: 120 };
+
 /** What a box outside the map area or under a button costs; more than any overlap. */
 const OUTSIDE = 5000;
 
@@ -64,13 +70,14 @@ const OUTSIDE = 5000;
  * @param {ScreenBox[]} taken the taken boxes, to which more can be added
  * @returns {(box: ScreenBox) => number} the measure, 0 for a free spot
  */
-export function roomCost({ width, height, covered = [] }, taken) {
+export function roomCost({ width, height, covered = [], chips = [] }, taken) {
+    const hidden = [...covered, ...chips];
     const isCut = (/** @type {ScreenBox} */ box) =>
         box[0] < EDGE ||
         box[1] < EDGE ||
         box[2] > width - EDGE ||
         box[3] > height - EDGE ||
-        covered.some((button) => overlap(box, button) > 0);
+        hidden.some((other) => overlap(box, other) > 0);
     return (box) =>
         taken.reduce((sum, other) => sum + overlap(box, other), 0) + (isCut(box) ? OUTSIDE : 0);
 }
@@ -110,16 +117,28 @@ function without(free, covered) {
 }
 
 /**
- * Finds the free part of the map area.
+ * Whether a box has room for a level.
+ *
+ * @param {ScreenBox} box the box
+ * @returns {boolean} true from the least room on
+ */
+function isRoomy([left, top, right, bottom]) {
+    return right - left >= LEAST_ROOM.width && bottom - top >= LEAST_ROOM.height;
+}
+
+/**
+ * Finds the free part of the map area. The filter chips are cut off only while enough room stays.
  *
  * @param {MapSize} size the map area
  * @returns {FreeRoom} the largest part that no button covers, cut from the sides
  */
-export function freeRoom({ width, height, covered = [] }) {
-    const [left, top, right, bottom] = covered.reduce(
+export function freeRoom({ width, height, covered = [], chips = [] }) {
+    const besideButtons = covered.reduce(
         without,
         /** @type {ScreenBox} */ ([0, 0, width, height]),
     );
+    const besideChips = chips.reduce(without, besideButtons);
+    const [left, top, right, bottom] = isRoomy(besideChips) ? besideChips : besideButtons;
     return {
         x: (left + right) / 2,
         y: (top + bottom) / 2,
