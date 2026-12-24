@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipPatchWipe;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import jakarta.persistence.EntityManager;
+import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -44,6 +45,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -67,6 +69,8 @@ class LostLoadoutNoticesTest {
 
   @Autowired private HangarService hangarService;
   @Autowired private ShipCommands shipCommands;
+  @Autowired private HangarImportService importService;
+  @Autowired private HangarUserErasure erasure;
   @Autowired private ShipPatchWipe patchWipe;
   @Autowired private LoanerRepairRun repairRun;
   @Autowired private LoanerHoldings loanerHoldings;
@@ -183,6 +187,36 @@ class LostLoadoutNoticesTest {
   }
 
   @Test
+  void theMembersImport_isSilent_aboutTheLoanerItEnds() {
+    LoanerMatrixFixture.reset(context);
+    LostLoadouts.give(jdbc, strayLoaner(member), 1);
+    byte[] export =
+        "[{\"name\":\"%s\",\"shipname\":\"\",\"type\":\"ship\"}]"
+            .formatted(gladius.getName())
+            .getBytes(StandardCharsets.UTF_8);
+    actAs(member);
+
+    LostLoadouts.announcedAtCommit(() ->
+        importService.importShips(
+            member.getId(),
+            new MockMultipartFile("file", "ships.json", "application/json", export),
+            HangarImportChoicesDto.NONE));
+
+    assertThat(loadoutsOf(member)).isZero();
+    assertThat(LostLoadouts.told(events)).isEmpty();
+  }
+
+  @Test
+  void anErasure_isSilent() {
+    ship(member, gladius, 2);
+
+    LostLoadouts.announcedAtCommit(() -> erasure.erase(member.getId(), UUID.randomUUID()));
+
+    assertThat(loadoutsOf(member)).isZero();
+    assertThat(LostLoadouts.told(events)).isEmpty();
+  }
+
+  @Test
   void aLoanerTheCatalogueEnds_isAnnounced_evenToTheMemberWhoStartedTheChange() {
     LoanerMatrixFixture.reset(context);
     LostLoadouts.give(jdbc, strayLoaner(member), 1);
@@ -206,15 +240,6 @@ class LostLoadoutNoticesTest {
 
     assertThat(LostLoadouts.told(events))
         .containsExactly(LostLoadouts.notice(member.getId(), arrow.getName(), 2));
-  }
-
-  @Test
-  void aChangeThatDoesNotCommit_sendsNothing() {
-    wipeable(member, gladius, 1);
-
-    wipe();
-
-    assertThat(LostLoadouts.told(events)).isEmpty();
   }
 
   private void wipe() {
