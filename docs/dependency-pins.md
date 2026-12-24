@@ -83,8 +83,28 @@ Use this record to decide whether to move a dependency or drop an override. The 
 | `COSIGN_RELEASE` | [Release](../.github/workflows/release-images.yml), [retag action](../.github/actions/retag-verified-digest/action.yml), [verify action](../.github/actions/verify-one-release/action.yml), [host role](../ansible/roles/basetool_host/defaults/main.yml) | Passed as `cosign-release` to `sigstore/cosign-installer`, which verifies that release's signature with its own bootstrap cosign. Dependabot bumps the installer, never this value. Bump on a cosign release, all four together: the host takes the `cosign-linux-amd64` SHA-256 from the release's `cosign_checksums.txt`. |
 | `LOKITOOL_VERSION`, `LOKITOOL_SHA256` | [Loki rule checker](../scripts/check-loki-rules.sh), [monitoring Compose](../docker-compose.monitoring.yml) | The `lokitool-linux-amd64.zip` asset of the grafana/loki release and its SHA-256 from the release's `SHA256SUMS`. Keep the version equal to the `grafana/loki` image in `docker-compose.monitoring.yml`, so the rules are linted with the LogQL parser the server runs. lokitool replaced the archived cortex-tools; `grafana/mimirtool` lints Mimir rules only. |
 | `RUNNER_IMAGE` | [Loki rule checker](../scripts/check-loki-rules.sh) | The sealed container (`--network none`) lokitool runs in. Re-resolve the `alpine:3` index digest with `docker buildx imagetools inspect`. |
-| Adoptium signing key | Bundled with `actions/setup-java` ([setup action](../.github/actions/setup-jdk-gradle/action.yml), [dependency submission](../.github/workflows/dependency-submission.yml)) | `verify-signature: true` ends the job when the JDK's signature does not match the bundled key (REQ-OPS-034). When Adoptium changes the key, compare the new fingerprint with [Adoptium's own publication](https://adoptium.net/installation/gpg-verification/), then move the pin of `actions/setup-java` to a release that bundles it. Until one exists, pass the key as `verify-signature-public-key`, but only after that comparison; it replaces the bundled key, so drop it with the next pin. Do the same when Adoptium withdraws the key, because the action does not look up revocations. Never drop `verify-signature`. |
+| Adoptium signing key | Bundled with `actions/setup-java` ([setup action](../.github/actions/setup-jdk-gradle/action.yml), [dependency submission](../.github/workflows/dependency-submission.yml)) | Moves with the pin of `actions/setup-java`. `verify-signature: true` ends the job when the JDK's signature does not match the bundled key (REQ-OPS-034). [What to do when the key changes](#when-adoptium-changes-its-signing-key). |
 | Ansible collections | [Galaxy requirements](../ansible/requirements.yml) | Exact versions; Galaxy publishes no hash a requirements file could pin, and Dependabot has no Galaxy ecosystem. |
+
+### When Adoptium changes its signing key
+
+Every job that sets up Java stops. Never drop `verify-signature` or `force-download` to get past it.
+
+1. **Confirm the new fingerprint with two sources.** One is
+   [Adoptium's own publication](https://adoptium.net/installation/gpg-verification/). The other lies
+   outside Adoptium's site and API, because whoever controls those can swap the published
+   fingerprint too: a security announcement of the Eclipse Foundation, a release of
+   `actions/setup-java` that bundles the new key, or a signature of the old key on the new one, which
+   counts only if the old key did not leak.
+2. **A changed fingerprint without an announcement means stop.** Change nothing; the owner decides.
+3. **Then move the key, depending on why it changed:**
+   - **Planned rotation:** move the pin of `actions/setup-java` to a release that bundles the new
+     key. Until one exists, pass `verify-signature-public-key`, which replaces the bundled key. It
+     may hold the old and the new key for the transition. Drop it with the next pin.
+   - **Withdrawn or leaked key:** accept only the new key, never both, whether through the pin or
+     through `verify-signature-public-key`. Do this even while the jobs are green, because the action
+     does not look up revocations. The jobs stay red until Adoptium has signed the release again with
+     the new key.
 
 ## Proposals refused on the 2026-09-28 sweep
 

@@ -38,6 +38,7 @@ jobs:
           distribution: temurin
           java-version: '27'
           verify-signature: true
+          force-download: true
 
       - name: Submit the resolved dependencies
         uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb

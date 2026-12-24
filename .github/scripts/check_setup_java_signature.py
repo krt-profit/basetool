@@ -7,7 +7,9 @@
 """Fail when a use of ``actions/setup-java`` does not enforce the JDK's signature (REQ-OPS-034).
 
 Without ``verify-signature: true`` the action only warns about a wrong signature and installs the
-JDK. Reads every workflow and composite action below ``.github``.
+JDK; without ``force-download: true`` it takes a JDK from the runner's tool cache unchecked. Reads
+every workflow and composite action below ``.github``; the values stay strings, so only a literal
+``true`` counts.
 
 Usage: ``check_setup_java_signature.py [--selftest]``. Exit 1 on a problem.
 """
@@ -23,7 +25,7 @@ import yaml
 REPO = Path(__file__).resolve().parents[2]
 SOURCES = ("workflows", "actions")
 ACTION = "actions/setup-java@"
-INPUT = "verify-signature"
+REQUIRED_INPUTS = ("verify-signature", "force-download")
 
 
 def setup_java_steps(node: object) -> Iterator[dict]:
@@ -37,9 +39,12 @@ def setup_java_steps(node: object) -> Iterator[dict]:
             yield from setup_java_steps(child)
 
 
-def enforces_signature(step: dict) -> bool:
-    """Return whether the step sets the input to a literal ``true``."""
-    return str((step.get("with") or {}).get(INPUT)).lower() == "true"
+def step_problems(step: dict) -> list[str]:
+    """Return what keeps the step from checking the signature of every JDK it installs."""
+    inputs = step.get("with") or {}
+    if not isinstance(inputs, dict):
+        return ["has a `with` that is no mapping"]
+    return [f"needs `{name}: true`" for name in REQUIRED_INPUTS if inputs.get(name) != "true"]
 
 
 def check(documents: dict[str, str]) -> list[str]:
@@ -47,14 +52,14 @@ def check(documents: dict[str, str]) -> list[str]:
     steps = [
         (name, step)
         for name, text in documents.items()
-        for step in setup_java_steps(yaml.safe_load(text))
+        for step in setup_java_steps(yaml.load(text, Loader=yaml.BaseLoader))
     ]
     if not steps:
         return [f"no use of {ACTION} found, so this check reads nothing"]
     return [
-        f"{name}: step {step.get('name', step['uses'])!r} needs `{INPUT}: true`"
+        f"{name}: step {step.get('name', step['uses'])!r} {problem}"
         for name, step in steps
-        if not enforces_signature(step)
+        for problem in step_problems(step)
     ]
 
 
@@ -69,21 +74,37 @@ def repository_documents() -> dict[str, str]:
 
 def selftest() -> int:
     """Check enforcing and non-enforcing steps of both file kinds; return the exit code."""
-    step = "{uses: actions/setup-java@0123abc, with: {java-version: '27'%s}}"
+    action = "{uses: %s, with: {java-version: '27'%s}}"
+    pinned = "actions/setup-java@0123abc"
+    both = ", verify-signature: true, force-download: true"
     workflow = "jobs: {build: {steps: [{run: 'true'}, %s]}}"
     composite = "runs: {using: composite, steps: [%s]}"
-    enforced = step % ", verify-signature: true"
+    enforced = action % (pinned, both)
+    bare = action % (pinned, "")
+
+    def signature(value: str) -> str:
+        """Return a workflow that forces the download and sets the signature input to a value."""
+        return workflow % action % (pinned, f", force-download: true, verify-signature: {value}")
+
     cases = [
         ("workflow enforces", workflow % enforced, False),
         ("composite action enforces", composite % enforced, False),
-        ("quoted value", workflow % step % ", verify-signature: 'true'", False),
-        ("workflow without the input", workflow % step % "", True),
-        ("composite action without the input", composite % step % "", True),
-        ("switched off", workflow % step % ", verify-signature: false", True),
-        ("empty value", workflow % step % ", verify-signature: ", True),
-        ("expression", workflow % step % ", verify-signature: '${{ inputs.verify }}'", True),
-        ("step without inputs", workflow % "{uses: actions/setup-java@0123abc}", True),
-        ("one of two steps", workflow % f"{enforced}, {step % ''}", True),
+        ("quoted value", signature("'true'"), False),
+        ("tag ref enforces", workflow % action % ("actions/setup-java@v6", both), False),
+        ("workflow without the inputs", workflow % bare, True),
+        ("composite action without the inputs", composite % bare, True),
+        ("tag ref without the inputs", workflow % action % ("actions/setup-java@v6", ""), True),
+        ("mixed-case action", workflow % action % ("Actions/Setup-Java@0123abc", ""), True),
+        ("no forced download", workflow % action % (pinned, ", verify-signature: true"), True),
+        ("no signature check", workflow % action % (pinned, ", force-download: true"), True),
+        ("switched off", signature("false"), True),
+        ("empty value", signature(""), True),
+        ("yes", signature("yes"), True),
+        ("on", signature("on"), True),
+        ("expression", signature("'${{ inputs.verify }}'"), True),
+        ("step without inputs", workflow % f"{{uses: {pinned}}}", True),
+        ("inputs are no mapping", workflow % f"{{uses: {pinned}, with: [a]}}", True),
+        ("one of two steps", workflow % f"{enforced}, {bare}", True),
         ("no use at all", workflow % "{uses: actions/checkout@0123abc}", True),
     ]
     failures = 0
@@ -102,7 +123,7 @@ def main() -> int:
         return selftest()
     problems = check(repository_documents())
     if problems:
-        print("FAIL: a wrong JDK signature would only raise a warning:")
+        print("FAIL: CI could install a JDK whose signature is wrong or unchecked:")
         for problem in problems:
             print(f"  - {problem}")
         return 1

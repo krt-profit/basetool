@@ -2895,9 +2895,10 @@ that has no entry at all, before it is used.
 - **CI refuses a JDK whose signature is wrong.** Every use of `actions/setup-java` sets
   `verify-signature: true`, so the downloaded archive must carry a signature of the Adoptium key
   bundled with the pinned action; a wrong or missing one ends the job, where the action's default
-  only warns. The action checks what it downloads, not a JDK it finds in the runner's tool cache.
-  [`dependency-pins.md`](../dependency-pins.md#pins-outside-dependabot) says what to do when
-  Adoptium changes the key.
+  only warns. It also sets `force-download: true`, because the action does not check a JDK it finds
+  in the runner's tool cache.
+  [`dependency-pins.md`](../dependency-pins.md#when-adoptium-changes-its-signing-key) says what to
+  do when Adoptium changes the key.
 - **The CI tools outside Gradle are pinned the same way** (CI-SEC-12): pip installs read
   `--require-hashes` requirement files under `.github/requirements/`, markdownlint-cli is installed
   with `npm ci` from `.github/tools/markdownlint/package-lock.json`, and the Ansible collections are
@@ -2929,7 +2930,8 @@ that has no entry at all, before it is used.
 - [x] An artifact whose checksum is edited in the file fails the build with
   "Dependency verification failed" (the negative case, run once at introduction).
 - [x] `check_setup_java_signature.py` fails on a use of `actions/setup-java` in a workflow or
-  composite action that leaves `verify-signature` out or sets anything but `true`.
+  composite action that leaves `verify-signature` or `force-download` out or sets anything but a
+  literal `true`.
 
 **Enforced by:** `gradle/verification-metadata.xml` (every Gradle invocation) · `ci.yml`,
 `e2e.yml`, `pitest.yml`, `release-images.yml`, `docker/app/Dockerfile` (strict by default) ·

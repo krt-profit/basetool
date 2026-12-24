@@ -133,9 +133,14 @@ version and compares it with a checksum from the same Adoptium API that names th
 reviewed checksum covers that step, so there the signature is the only check against a key from
 outside the API. By default the action only warns when it does not match.
 
-Every use of `actions/setup-java` therefore sets `verify-signature: true`, and
-`check_setup_java_signature.py` keeps it so (REQ-OPS-034). The key is the one the pinned action
-bundles, which avoids the keyserver that decision 2 rejects. The cost is accepted: a change of
+Every use of `actions/setup-java` therefore sets `verify-signature: true`, and also
+`force-download: true`: the action checks only what it downloads, and a JDK of the right version in
+the runner's tool cache would be installed unchecked. `check_setup_java_signature.py` keeps both
+inputs in place (REQ-OPS-034). The key is the one the pinned action bundles, which avoids the
+keyserver that decision 2 rejects. The cost is accepted: every job downloads the JDK, and a change of
 Adoptium's key stops every job that sets up Java until the pin or the key has moved
-([`dependency-pins.md`](../dependency-pins.md#pins-outside-dependabot)). The signature protects only
-as long as Adoptium's private key does.
+([`dependency-pins.md`](../dependency-pins.md#when-adoptium-changes-its-signing-key)).
+
+Two limits remain. The signature protects only as long as Adoptium's private key does. And it proves
+that Adoptium's key signed the file, not which release the file is: an altered API answer could
+still offer an older, genuinely signed JDK.
