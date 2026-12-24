@@ -5,6 +5,7 @@ import { krtI18nText } from '/js/kernel/krt-i18n.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { openReport, refreshAfterApply } from '/js/catalogue/p4k-report.js';
 import { formatTimestamp } from '/js/catalogue/catalogue-time.js';
+import { countText } from '/js/catalogue/p4k-counts.js';
 import { createJobPoll } from '/js/catalogue/p4k-job-poll.js';
 
 /** @typedef {ApiDto<'P4kImportJobDto'>} P4kJob */
@@ -594,7 +595,7 @@ function failureText(job) {
 function summaryText(job) {
     if (job.status === 'FAILED') return failureText(job);
     if (job.status === 'SUCCEEDED')
-        return `${String(createdTotal(job.result))} ${krtI18nText(
+        return `${countText(createdTotal(job.result))} ${krtI18nText(
             i18n().colCreated,
             'krtP4kImportI18n.colCreated',
         )}`;
@@ -756,7 +757,7 @@ function renderResult(result) {
             c.unmatched,
             c.review,
             c.unknownValues,
-        ].map((v) => krtHtml`<td>${v == null ? 0 : v}</td>`);
+        ].map((v) => krtHtml`<td>${countText(v)}</td>`);
         return krtHtml`<tr><th scope="row">${pair[0]}</th><td>${completenessLabel(
             c.completeness,
         )}</td>${cells}</tr>`;
@@ -768,7 +769,7 @@ function renderResult(result) {
     renderSweeps(result.sweeps || []);
 
     const ingredientsEl = $('krt-p4k-ingredients');
-    if (ingredientsEl) ingredientsEl.textContent = String(result.ingredientsResolved || 0);
+    if (ingredientsEl) ingredientsEl.textContent = countText(result.ingredientsResolved);
 
     const runIdLine = $('krt-p4k-runid-line');
     const runIdEl = $('krt-p4k-runid');
@@ -830,7 +831,7 @@ function heldBaseText(sweep) {
         ? ''
         : krtI18nText(i18n()['sweep.heldBase'], 'krtP4kImportI18n[sweep.heldBase]').replace(
               '{0}',
-              String(sweep.stored),
+              countText(sweep.stored),
           );
 }
 
@@ -849,11 +850,11 @@ function renderSweeps(sweeps) {
             (s) =>
                 krtHtml`<tr><th scope="row">${sweepName(s)}</th><td>${sweepText(
                     s.outcome,
-                )}</td><td>${s.known}<span class="cell-sub">${heldBaseText(
+                )}</td><td>${countText(s.known)}<span class="cell-sub">${heldBaseText(
                     s,
-                )}</span></td><td>${s.toStamp}</td><td>${s.vanished}</td><td>${
-                    s.reappeared
-                }</td></tr>`,
+                )}</span></td><td>${countText(s.toStamp)}</td><td>${countText(
+                    s.vanished,
+                )}</td><td>${countText(s.reappeared)}</td></tr>`,
         ),
     );
 }
@@ -881,7 +882,7 @@ function renderMassGuard(result) {
         'krt-p4k-mass-guard',
         held.map(
             (s) =>
-                krtHtml`<li>${sweepName(s)}: <span class="data-value">${s.toStamp}</span> / ${s.known} <span class="cell-sub">${heldBaseText(s)}</span></li>`,
+                krtHtml`<li>${sweepName(s)}: <span class="data-value">${countText(s.toStamp)}</span> / ${countText(s.known)} <span class="cell-sub">${heldBaseText(s)}</span></li>`,
         ),
     );
     renderGuarded(
@@ -914,7 +915,7 @@ function renderGuarded(id, entries) {
 function standingText(hold) {
     return krtI18nText(i18n()['massGuard.before'], 'krtP4kImportI18n[massGuard.before]').replace(
         '{0}',
-        String(hold.known),
+        countText(hold.known),
     );
 }
 
@@ -949,7 +950,7 @@ function showApply(job) {
     if (markAnywayEl) markAnywayEl.checked = false;
     if (reapplyEl) reapplyEl.checked = false;
     renderMassGuard(job.result);
-    if (wouldCreateEl) wouldCreateEl.textContent = String(wouldCreate(job.result));
+    if (wouldCreateEl) wouldCreateEl.textContent = countText(wouldCreate(job.result));
     renderApplyBuild(job.result ? job.result.build : null);
     renderBuildNotice(job.buildCheck || null);
     krtModal.open(APPLY_MODAL);

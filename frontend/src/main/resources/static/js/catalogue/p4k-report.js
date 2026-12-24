@@ -9,6 +9,7 @@ import {
 } from '/js/catalogue/catalogue-pager.js';
 import { byId as $, dictionaryLabels, jsonReader } from '/js/catalogue/catalogue-link-admin.js';
 import { formatDate, formatTimestamp } from '/js/catalogue/catalogue-time.js';
+import { countText } from '/js/catalogue/p4k-counts.js';
 import { correctionsHref } from '/js/catalogue/p4k-corrections-link.js';
 import { P4K_KINDS, UNCORRECTABLE_KIND } from '/js/catalogue/p4k-kinds.js';
 import { createReviewWorkspace } from '/js/catalogue/p4k-review.js';
@@ -123,11 +124,11 @@ function runCounts(run) {
         sum.reappeared += k.reappeared || 0;
     });
     return [
-        `${t('countMatched')} ${sum.matched}`,
-        `${t('countAdded')} ${sum.added}`,
-        `${t('countChanged')} ${sum.changed}`,
-        `${t('countVanished')} ${sum.vanished}`,
-        `${t('countReappeared')} ${sum.reappeared}`,
+        `${t('countMatched')} ${countText(sum.matched)}`,
+        `${t('countAdded')} ${countText(sum.added)}`,
+        `${t('countChanged')} ${countText(sum.changed)}`,
+        `${t('countVanished')} ${countText(sum.vanished)}`,
+        `${t('countReappeared')} ${countText(sum.reappeared)}`,
     ].join(' · ');
 }
 
@@ -372,12 +373,12 @@ function fieldLabel(row) {
 function valueChange(row) {
     if (row.changeType === 'SWEEP_SKIPPED') {
         return t('sweepCounts')
-            .replace('{0}', row.newValue || '0')
-            .replace('{1}', row.oldValue || '0');
+            .replace('{0}', countText(row.newValue))
+            .replace('{1}', countText(row.oldValue));
     }
     if (row.changeType === 'LOADOUT_ISSUES') {
         return t('loadoutIssues')
-            .replace('{0}', row.newValue || '0')
+            .replace('{0}', countText(row.newValue))
             .replace('{1}', row.oldValue || '–');
     }
     if (row.changeType === 'CONCEPT_OVERRIDE_CONTRADICTED') {

@@ -380,7 +380,7 @@ public class P4kShipReconciler {
 
   /**
    * Creates an unmatched ship when the run's checkbox and the seeding rule allow it and its name is
-   * free, else reports it unmatched.
+   * free, else reports it unmatched. A preview keeps the unsaved row for the rest of its run.
    *
    * @param ship the record
    * @param guid the record's GUID, or {@code null}
@@ -403,23 +403,34 @@ public class P4kShipReconciler {
       return;
     }
     manufacturerReconciler.seed(ship.manufacturerGuid().value(), context);
-    if (context.isApply()) {
-      ShipType row = new ShipType();
-      row.setName(name.strip());
-      row.setNameDe(P4kFields.germanName(ship.name()));
-      row.setClassName(StringNormalization.blankToNull(ship.className()));
-      row.setManufacturer(context.shipManufacturer(ship).value());
-      row.setDescriptionEn(
-          StringNormalization.blankToNull(P4kLocalisedText.enOf(ship.description())));
-      row.setDescriptionDe(
-          StringNormalization.blankToNull(P4kLocalisedText.deOf(ship.description())));
-      baseData.seed(row, ship);
-      row.setSourceSystems(GameItemSourceSystem.P4K);
-      row.setNameKey(P4kFields.storedNameKey(P4kLocalisedText.keyOf(ship.name())));
-      attest(row, ship, context);
-      context.stamp(P4kKind.SHIP, ship, row, guid);
-      context.shipRows().add(shipTypeRepository.save(row));
-    }
+    ShipType row = newRow(ship, context);
+    context.stamp(P4kKind.SHIP, ship, row, guid);
+    context.shipRows().add(context.isApply() ? shipTypeRepository.save(row) : row);
     context.getReport().added(P4kKind.SHIP, ship);
+  }
+
+  /**
+   * Builds the row of a ship the run creates.
+   *
+   * @param ship the record, whose English name is usable
+   * @param context the run
+   * @return the row, neither stamped nor saved
+   */
+  @NotNull
+  private ShipType newRow(@NotNull P4kShipDto ship, @NotNull P4kImportContext context) {
+    ShipType row = new ShipType();
+    row.setName(Objects.requireNonNull(ship.nameEn()).strip());
+    row.setNameDe(P4kFields.germanName(ship.name()));
+    row.setClassName(StringNormalization.blankToNull(ship.className()));
+    row.setManufacturer(context.shipManufacturer(ship).value());
+    row.setDescriptionEn(
+        StringNormalization.blankToNull(P4kLocalisedText.enOf(ship.description())));
+    row.setDescriptionDe(
+        StringNormalization.blankToNull(P4kLocalisedText.deOf(ship.description())));
+    baseData.seed(row, ship);
+    row.setSourceSystems(GameItemSourceSystem.P4K);
+    row.setNameKey(P4kFields.storedNameKey(P4kLocalisedText.keyOf(ship.name())));
+    attest(row, ship, context);
+    return row;
   }
 }

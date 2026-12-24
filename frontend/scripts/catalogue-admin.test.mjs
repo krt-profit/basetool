@@ -1209,6 +1209,55 @@ await test('the pledge dataset counts towards the created rows and the would-be 
     assert.equal(page.fn('wouldCreate')({ ...result, shipPledges: null }), 3);
 });
 
+await test('the counts of an import carry the thousands separators of the page language', () => {
+    const elements = Object.fromEntries(
+        [
+            'krt-p4k-rows',
+            'krt-p4k-sweeps',
+            'krt-p4k-ingredients',
+            'krt-p4k-mass-guard',
+            'krt-p4k-mass-guard-standing',
+        ].map((id) => [id, new FakeElement(id)]),
+    );
+    const page = p4kImport(undefined, elements);
+    const i18n = page.fn('window.krtP4kImportI18n');
+    i18n.colCreated = 'created';
+    i18n['massGuard.before'] = '{0} rows before';
+    i18n['sweep.heldBase'] = '{0} stored';
+    const sweep = {
+        kind: 'ITEM',
+        outcome: 'SKIPPED_MASS_GUARD',
+        known: 24606,
+        toStamp: 1234,
+        stored: 30500,
+    };
+    const result = {
+        items: { created: 8457, matched: 16149 },
+        ships: { created: 117 },
+        ingredientsResolved: 5021,
+        sweeps: [sweep],
+        standingHolds: [{ kind: 'SHIP', known: 1049 }],
+    };
+
+    assert.equal(page.fn('summaryText')({ status: 'SUCCEEDED', result }), '8.574 created');
+    page.fn('wouldCreateEl = { textContent: "" }');
+    page.fn('showApply')({ id: 'p-1', result });
+    assert.equal(page.fn('wouldCreateEl.textContent'), '8.574');
+    assert.match(JSON.stringify(elements['krt-p4k-mass-guard'].markup), /1\.234.*24\.606.*30\.500/);
+    assert.match(
+        JSON.stringify(elements['krt-p4k-mass-guard-standing'].markup),
+        /1\.049 rows before/,
+    );
+    page.fn('renderSweeps')(result.sweeps);
+    assert.match(
+        JSON.stringify(elements['krt-p4k-sweeps'].markup),
+        /24\.606.*30\.500 stored.*1\.234/,
+    );
+    page.fn('renderResult')(result);
+    assert.match(JSON.stringify(elements['krt-p4k-rows'].markup), /16\.149.*8\.457/);
+    assert.equal(elements['krt-p4k-ingredients'].textContent, '5.021');
+});
+
 await test('a sweep measured against the rows before a held import says so beside the number', () => {
     const rows = new FakeElement('krt-p4k-sweeps');
     const list = new FakeElement('krt-p4k-mass-guard');

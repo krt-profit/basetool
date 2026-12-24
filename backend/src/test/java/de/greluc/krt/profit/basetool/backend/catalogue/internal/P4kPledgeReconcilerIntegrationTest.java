@@ -741,6 +741,114 @@ class P4kPledgeReconcilerIntegrationTest {
   }
 
   @Test
+  void aPreviewOfARunThatGivesARowItsGuid_reportsWhatItsApplyReports() {
+    UUID guid = UUID.randomUUID();
+    ShipType stamped = row("Stamped");
+    ShipType former = row("Former");
+    ShipTypeRsiIdentity moved = identity(former);
+    P4kShipDto record = ship(guid, "player");
+    P4kCatalogue catalogue =
+        catalogue(
+            List.of(record),
+            List.of(binding(moved.getRsiId(), guid, false)),
+            dataset(List.of(entry(slug("Stamped"), null, null, IN_CONCEPT))),
+            true);
+    P4kImportContext preview = P4kImportContext.forPreview(catalogue, NOW, Set.of());
+    preview.stamp(P4kKind.SHIP, record, stamped, guid);
+
+    pledgeReconciler.reconcile(catalogue, preview);
+
+    P4kImportContext applied = apply(catalogue, true);
+    applied.stamp(P4kKind.SHIP, record, stamped, guid);
+    pledgeReconciler.reconcile(catalogue, applied);
+    assertThat(applied.getReport().reviews())
+        .extracting(ReviewFinding::reason)
+        .containsExactly(P4kReviewReason.PLEDGE_PLAYABLE_SHIP);
+    assertThat(preview.getReport().reviews()).isEqualTo(applied.getReport().reviews());
+    assertThat(reported(preview)).isEqualTo(reported(applied)).isNotEmpty();
+    assertThat(counts(preview)).isEqualTo(counts(applied));
+  }
+
+  @Test
+  void aPreviewOfARunThatCreatesTheShip_reportsWhatItsApplyReports() {
+    UUID guid = UUID.randomUUID();
+    P4kShipDto record = ship(guid, "special");
+    int rsiId = nextRsiId();
+    P4kShipStorePledge entry =
+        new P4kShipStorePledge(rsiId, "slug-" + rsiId, "Store " + rsiId, null, IN_CONCEPT);
+    P4kCatalogue catalogue =
+        catalogue(
+            List.of(record), List.of(binding(rsiId, guid, false)), dataset(List.of(entry)), true);
+    P4kImportContext preview = P4kImportContext.forPreview(catalogue, NOW, Set.of());
+    preview.stamp(P4kKind.SHIP, record, newShip("Created"), guid);
+
+    pledgeReconciler.reconcile(catalogue, preview);
+
+    assertThat(shipTypeRepository.findByNameIgnoreCase(TAG + " Created")).isEmpty();
+    P4kImportContext applied = apply(catalogue, true);
+    ShipType created = newShip("Created");
+    applied.stamp(P4kKind.SHIP, record, created, guid);
+    shipTypeRepository.saveAndFlush(created);
+    pledgeReconciler.reconcile(catalogue, applied);
+    assertThat(mark(created)).isEqualTo(new Mark(true, "IN_CONCEPT"));
+    assertThat(reported(preview)).isEqualTo(reported(applied)).hasSize(3);
+    assertThat(counts(preview)).isEqualTo(counts(applied));
+    assertThat(sweep(preview)).isEqualTo(sweep(applied));
+  }
+
+  @Test
+  void aPreviewOfARunThatCreatesTheManufacturer_reportsWhatItsApplyReports() {
+    String code = "R" + HEX.substring(0, 6).toUpperCase(Locale.ROOT);
+    P4kCatalogue catalogue =
+        catalogue(List.of(entry(slug("First"), TAG + " First", code, IN_CONCEPT)), true);
+    P4kImportContext preview = P4kImportContext.forPreview(catalogue, NOW, Set.of());
+    Manufacturer unsaved = new Manufacturer();
+    unsaved.setName(TAG + " Newcomers");
+    unsaved.setAbbreviation(code);
+    preview.stamp(P4kKind.MANUFACTURER, ship(UUID.randomUUID(), "ai"), unsaved, UUID.randomUUID());
+
+    pledgeReconciler.reconcile(catalogue, preview);
+
+    P4kImportContext applied = apply(catalogue, true);
+    manufacturer(TAG + " Newcomers", code);
+    pledgeReconciler.reconcile(catalogue, applied);
+    assertThat(shipTypeRepository.findByNameIgnoreCase(TAG + " First")).isPresent();
+    assertThat(reported(preview)).isEqualTo(reported(applied));
+    assertThat(preview.getReport().reviews()).isEmpty();
+    assertThat(counts(preview)).isEqualTo(counts(applied));
+  }
+
+  @Test
+  void aPreviewOfARunThatRenamesOrRetiresARow_reportsWhatItsApplyReports() {
+    ShipType renamed = row("Before");
+    ShipType retired = row("Retired");
+    String after = TAG + " After";
+    P4kCatalogue catalogue =
+        catalogue(
+            List.of(
+                entry(null, after, null, IN_CONCEPT),
+                entry(slug("Retired"), null, null, IN_CONCEPT)),
+            true);
+    P4kImportContext preview = P4kImportContext.forPreview(catalogue, NOW, Set.of());
+    preview.writeKey(P4kKind.SHIP, renamed, P4kRowKey.NAME, after);
+    preview.retire(P4kKind.SHIP, retired.getId());
+
+    pledgeReconciler.reconcile(catalogue, preview);
+
+    P4kImportContext applied = apply(catalogue, true);
+    renamed.setName(after);
+    applied.retire(P4kKind.SHIP, retired.getId());
+    retired.setP4kHiddenAt(NOW);
+    pledgeReconciler.reconcile(catalogue, applied);
+    assertThat(applied.getReport().reviews())
+        .extracting(ReviewFinding::reason)
+        .containsExactly(P4kReviewReason.PLEDGE_RETIRED_ROW);
+    assertThat(preview.getReport().reviews()).isEqualTo(applied.getReport().reviews());
+    assertThat(reported(preview)).isEqualTo(reported(applied)).isNotEmpty();
+    assertThat(counts(preview)).isEqualTo(counts(applied));
+  }
+
+  @Test
   void aPreviewOfACreation_reportsWhatItsApplyReports_andCreatesNothing() {
     String code = "Q" + HEX.substring(0, 6).toUpperCase(Locale.ROOT);
     manufacturer(TAG + " Yards", code);
@@ -835,6 +943,20 @@ class P4kPledgeReconcilerIntegrationTest {
     row.setUrlStore(STORE_URL + slug(name));
     setup.accept(row);
     return shipTypeRepository.saveAndFlush(row);
+  }
+
+  /**
+   * Builds a ship type named after this class as a run creates it.
+   *
+   * @param name the name after the tag
+   * @return the unsaved row
+   */
+  @NotNull
+  private static ShipType newShip(@NotNull String name) {
+    ShipType row = new ShipType();
+    row.setName(TAG + " " + name);
+    row.setSourceSystems(GameItemSourceSystem.P4K);
+    return row;
   }
 
   @NotNull

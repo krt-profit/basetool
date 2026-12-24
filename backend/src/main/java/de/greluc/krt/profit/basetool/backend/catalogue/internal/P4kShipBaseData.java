@@ -559,9 +559,7 @@ class P4kShipBaseData {
     if (target == null || target.equals(current)) {
       return;
     }
-    boolean held =
-        context.shipRows().byName(target).stream()
-            .anyMatch(other -> !other.getId().equals(row.getId()));
+    boolean held = context.shipRows().byName(target).stream().anyMatch(other -> !other.equals(row));
     if (held) {
       disagreement(row, ship, context, P4kFields.disagreement("name", current, target));
       return;

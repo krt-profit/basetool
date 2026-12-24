@@ -46,7 +46,7 @@ class P4kPledgeMatcherTest {
     ShipType held = row("Esperia Talon", null, esperia);
     ShipType other = row("Prowler", STORE_URL + "esperia/Prowler", null);
     P4kPledgeMatcher matcher =
-        P4kPledgeMatcher.of(List.of(held, other), List.of(identity(101, held)));
+        P4kPledgeMatcher.of(List.of(held, other), List.of(identity(101, held)), ShipType::getName);
 
     assertThat(matcher.find(entry(101, "Prowler", "Prowler")))
         .isEqualTo(new P4kPledgeMatcher.One(held, P4kPledgeMatchKey.RSI_ID));
@@ -57,7 +57,8 @@ class P4kPledgeMatcherTest {
     ShipType sold =
         row("Prowler Utility", STORE_URL + "esperia/Prowler-Utility/?ref=pledge#top", null);
     ShipType named = row("Esperia Talon", null, esperia);
-    P4kPledgeMatcher matcher = P4kPledgeMatcher.of(List.of(sold, named), List.of());
+    P4kPledgeMatcher matcher =
+        P4kPledgeMatcher.of(List.of(sold, named), List.of(), ShipType::getName);
 
     assertThat(matcher.find(entry(202, " PROWLER-UTILITY ", "Talon")))
         .isEqualTo(new P4kPledgeMatcher.One(sold, P4kPledgeMatchKey.SLUG));
@@ -67,7 +68,8 @@ class P4kPledgeMatcherTest {
   void withoutIdentityAndSlug_theShortStoreNameMatches_withOrWithoutTheManufacturerWord() {
     ShipType talon = row("Esperia Talon", null, esperia);
     ShipType prowler = row("Prowler", null, null);
-    P4kPledgeMatcher matcher = P4kPledgeMatcher.of(List.of(talon, prowler), List.of());
+    P4kPledgeMatcher matcher =
+        P4kPledgeMatcher.of(List.of(talon, prowler), List.of(), ShipType::getName);
 
     assertThat(matcher.find(entry(303, "no-such-slug", "Talon")))
         .isEqualTo(new P4kPledgeMatcher.One(talon, P4kPledgeMatchKey.STORE_NAME));
@@ -84,7 +86,7 @@ class P4kPledgeMatcherTest {
     ShipType branded = row("Esperia Glaive", null, esperia);
     ShipType plain = row("Glaive", null, null);
     P4kPledgeMatcher matcher =
-        P4kPledgeMatcher.of(List.of(first, second, branded, plain), List.of());
+        P4kPledgeMatcher.of(List.of(first, second, branded, plain), List.of(), ShipType::getName);
 
     assertSeveral(matcher.find(entry(401, "Hull-A", null)), P4kPledgeMatchKey.SLUG, first, second);
     assertSeveral(
@@ -96,7 +98,8 @@ class P4kPledgeMatcherTest {
     ShipType first = row("Reclaimer", STORE_URL + "aegis/Reclaimer", null);
     ShipType second = row("Reclaimer Best In Show", STORE_URL + "aegis/reclaimer", null);
     ShipType named = row("Esperia Talon", null, esperia);
-    P4kPledgeMatcher matcher = P4kPledgeMatcher.of(List.of(first, second, named), List.of());
+    P4kPledgeMatcher matcher =
+        P4kPledgeMatcher.of(List.of(first, second, named), List.of(), ShipType::getName);
 
     assertSeveral(
         matcher.find(entry(501, "Reclaimer", "Talon")), P4kPledgeMatchKey.SLUG, first, second);
@@ -125,7 +128,8 @@ class P4kPledgeMatcherTest {
   @Test
   void anEntryNoStepFinds_isNone() {
     ShipType talon = row("Esperia Talon", STORE_URL + "esperia/Talon", esperia);
-    P4kPledgeMatcher matcher = P4kPledgeMatcher.of(List.of(talon), List.of(identity(601, talon)));
+    P4kPledgeMatcher matcher =
+        P4kPledgeMatcher.of(List.of(talon), List.of(identity(601, talon)), ShipType::getName);
 
     assertThat(matcher.find(entry(602, "unknown-slug", "Unknown Ship")))
         .isEqualTo(new P4kPledgeMatcher.None());
@@ -140,7 +144,8 @@ class P4kPledgeMatcherTest {
     orphan.setRsiId(701);
     orphan.setShipTypeId(UUID.randomUUID());
     orphan.setSource(RsiIdentitySource.PLEDGE_DATASET);
-    P4kPledgeMatcher matcher = P4kPledgeMatcher.of(List.of(sold), List.of(orphan));
+    P4kPledgeMatcher matcher =
+        P4kPledgeMatcher.of(List.of(sold), List.of(orphan), ShipType::getName);
 
     assertThat(matcher.find(entry(701, null, null))).isEqualTo(new P4kPledgeMatcher.None());
     assertThat(matcher.find(entry(701, "Prowler", null)))

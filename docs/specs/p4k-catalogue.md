@@ -709,8 +709,10 @@ matched exactly as in the APPLY, and the preview reports the same rows. A previe
 name or name either, so the class-name and name steps, the kinds' rules and a blueprint's output
 name read a row's class name (a blueprint's SC Wiki key) and name as the run led them
 (`P4kImportContext.key`): a later record finds, covers or passes over a row under the name an
-earlier record gave it, and leaves the name that row gave up free, as the APPLY does. A row that two P4K GUIDs
-would claim, or a P4K GUID that
+earlier record gave it, and leaves the name that row gave up free, as the APPLY does. A preview keeps
+each manufacturer, item and ship it would create as an unsaved row for the rest of its run, so the
+later records and the pledge dataset (REQ-P4K-087) find it as the APPLY finds the saved one. A row
+that two P4K GUIDs would claim, or a P4K GUID that
 two rows would claim (also two catalogue records sharing a name), is not resolved by the import:
 the conflict goes to the review list (REQ-P4K-016) and the admin merges or splits; the import never
 merges. A ship record a stored ship type already stands for is covered instead and opens no case
@@ -3183,7 +3185,8 @@ by its identities' store names before the name matching (REQ-HANGAR-028); and an
 - [x] A binding gives its GUID's row the identity and moves it on a new GUID; a merge moves the
   identities to the survivor.
 - [x] The mass guard holds the dataset part as a whole and the override releases it with its audit
-  event; a preview writes nothing and reports the same rows.
+  event; a preview writes nothing and reports the same rows, also for a ship type that gets its GUID,
+  its name or its retirement in the same run and for a ship type or manufacturer the run creates.
 - [x] A pledge case cannot be hidden.
 
 **Enforced by:** `P4kPledgeReconcilerIntegrationTest`, `P4kPledgeMatcherTest`,
@@ -3192,7 +3195,7 @@ by its identities' store names before the name matching (REQ-HANGAR-028); and an
 `RsiProductionStatusTest`, `ShipTypeP4kSeededTest`, `P4kShipTwinsRsiSlugTest`,
 `P4kRowMatcherRsiStepTest`, `P4kSeededShipRetirementImportTest`, `ShipTypeMergeServiceTest`,
 `UexVehicleServiceUuidMatchTest`, `LoanerTextProposalsTest`, `P4kCatalogueBusinessGaugesTest` ·
-**Code:** `P4kPledgeReconciler`, `P4kPledgeMatcher`,
+**Code:** `P4kPledgeReconciler`, `P4kPledgeShips`, `P4kPledgeMatcher`,
 `P4kShipRsiBinding`, `ShipTypeRsiIdentity`, `P4kReducedPledges`, `P4kShipStorePledges`,
 `RsiProductionStatus`, `ConceptShips`, V492 · **ADR:**
 [ADR-0451](../adr/0451-ship-types-carry-rsi-identities-from-p4kxs-curated-sources.md) ·
