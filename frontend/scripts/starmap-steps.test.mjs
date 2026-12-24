@@ -29,6 +29,9 @@ import { flattenModule } from './flatten-module.mjs';
 
 const source = flattenModule('starmap/starmap.js', {
     '/js/kernel/krt-fetch.js': 'const krtFetch = window.krtFetch;',
+    '/js/kernel/krt-catalog-search.js': '',
+    '/js/kernel/krt-combobox-sources.js': 'const krtComboboxRemoteSources = window.goodSources;',
+    '/js/kernel/krt-searchable-select.js': 'const krtSearchableSelect = window.offerGoods;',
     '/js/starmap/starmap-globe-loader.js':
         'const offersGlobe = () => window.loadGlobe !== null; const loadGlobe = () => window.loadGlobe();',
 });
@@ -146,6 +149,7 @@ async function open({
     readPlace = () => Promise.resolve({}),
     readStock = () => Promise.resolve({ entries: 0, sections: [] }),
     readMatches = () => Promise.resolve({ sections: [] }),
+    goodSources = {},
     loadGlobe = null,
     stored = null,
     onStore = () => {},
@@ -175,11 +179,18 @@ async function open({
             '[data-map-kinds]',
         ].map((selector) => [selector, new PagePart(selector)]),
     );
+    const sides = ['BUY', 'SELL'].map((value) =>
+        Object.assign(new PagePart(value), { value, checked: value === 'BUY', disabled: false }),
+    );
+    const picked = { value: '', label: '' };
     const drawing = new PagePart('drawing');
     const observers = [];
     const elements = {
         'starmap-menu': new PagePart('starmap-menu', menu),
         'starmap-filter': new PagePart('starmap-filter', filter),
+        'starmap-sides': Object.assign(new PagePart('starmap-sides'), {
+            querySelectorAll: () => sides,
+        }),
         'starmap-canvas': new PagePart('starmap-canvas', {
             '.map-starfield': new PagePart('stars'),
             '[data-map-surfaces]': new PagePart('surfaces'),
@@ -238,11 +249,24 @@ async function open({
             setItem: (_key, value) => onStore(JSON.parse(value)),
         },
         loadGlobe,
+        goodSources,
+        offerGoods: (select, { remoteSource }) => {
+            select.searchGoods = remoteSource;
+            select.krtCombobox = {
+                setValue: (value, label = '') =>
+                    Object.assign(
+                        picked,
+                        value && label ? { value, label } : { value: '', label: '' },
+                    ),
+                selection: () => ({ ...picked }),
+            };
+        },
     });
     const clock = { now: 0 };
     const context = vm.createContext({
         ...globals,
         performance: { now: () => clock.now },
+        URLSearchParams,
         HTMLElement: FakeElement,
         ResizeObserver: class {
             constructor(run) {
@@ -350,6 +374,22 @@ async function open({
             target.dataset = { mapView: view };
             target.closest = () => target;
             menu['.map-menu__panel'].fire('click', { target });
+            await rest();
+        },
+        /** What the field for a commodity or item shows, and its two directions. */
+        picked,
+        sides,
+        findGoods: (query) => element('starmap-good').searchGoods(query),
+        /** Chooses a commodity or item in the field, or none. */
+        pick: async (value, label = '') => {
+            Object.assign(picked, { value, label });
+            element('starmap-good').fire('change', {});
+            await rest();
+        },
+        /** Chooses to buy or to sell. */
+        turn: async (side) => {
+            for (const radio of sides) radio.checked = radio.value === side;
+            element('starmap-sides').fire('change', {});
             await rest();
         },
         /** Switches a layer in the menu. */
@@ -1169,4 +1209,104 @@ const loadGlobe = () =>
     });
     assert.match(later.element('starmap-chips').markup, /equipment\.CLINIC/, 'it is remembered');
     assert.match(later.row('stanton'), />1</, 'the overview counts the matches');
+}
+
+{
+    const gold = { name: 'Gold', nameDe: null };
+    const offer = (placeId, price, age = 'FRESH', reportedAt = '2020-01-01T00:00:00Z') => ({
+        placeId,
+        price,
+        age,
+        reportedAt,
+    });
+    const reads = [];
+    let answer = () =>
+        Promise.resolve({
+            ...gold,
+            offers: [
+                offer('twin-b', 60),
+                offer('lorville', 55, 'STALE'),
+                offer('derelict', 50),
+                offer('twin-a', 90, 'EXPIRED'),
+                offer('twin-c', null, 'EXPIRED', null),
+                offer('unknown-place', 10),
+            ],
+        });
+    const page = await open({
+        readMatches: (what) => {
+            reads.push(what);
+            return answer(what);
+        },
+        goodSources: {
+            'remote-materials': async (query) => [{ value: 'g1', label: `Gold ${query}` }],
+            'remote-game-items': async () => [{ value: 'i1', label: 'Rifle' }],
+        },
+    });
+    const chips = page.element('starmap-chips');
+    const heading = page.element('starmap-list-heading');
+    const listed = () => [...page.list().matchAll(/data-map-id="([^"]+)"/g)].map(([, id]) => id);
+    assert.deepEqual(JSON.parse(JSON.stringify(await page.findGoods('x'))), [
+        { value: 'commodity:g1', label: 'Gold x' },
+        { value: 'item:i1', label: 'Rifle' },
+    ]);
+
+    await page.turn('SELL');
+    assert.deepEqual(reads, [], 'a direction without a commodity asks for nothing');
+    await page.pick('commodity:g1', 'Gold');
+    assert.deepEqual(reads, ['commodity?id=g1&side=SELL']);
+    assert.deepEqual(
+        listed(),
+        ['twin-b', 'lorville', 'twin-a', 'twin-c'],
+        'the list keeps the order of the backend, over all systems',
+    );
+    assert.equal(heading.textContent, 'good.places.SELL4');
+    assert.equal(page.voice(), 'good.places.SELL4', 'a new answer is said');
+    assert.match(page.list(), /good\.hint\.SELL/);
+    assert.match(page.row('lorville'), /auec55[^]*age\.STALE/);
+    assert.doesNotMatch(page.row('twin-b'), /text-muted/);
+    assert.match(page.row('twin-a'), /text-muted[^]*auec90[^]*age\.EXPIRED/);
+    assert.match(page.row('twin-c'), /text-muted">shop\.unpriced/);
+    assert.match(page.list(), /filter\.offKind\{0\}/, 'a match of a kind that is off is told');
+    assert.match(chips.markup, /good\.SELLGold <button[^>]*data-map-filter="good"/);
+    await page.click('starmap-list', { mapId: 'lorville' });
+    assert.equal(heading.textContent, 'good.places.SELL4', 'a choice leaves the list');
+
+    reads.length = 0;
+    answer = () => Promise.reject(new Error('down'));
+    await page.turn('BUY');
+    assert.deepEqual(reads, ['commodity?id=g1&side=BUY']);
+    const alerts = page.element('starmap-alerts');
+    assert.match(alerts.markup, /failedgood\.searchGold[^]*data-map-retry="good"/);
+    assert.equal(listed().length, 4, 'a failed read keeps the last state');
+    assert.equal(heading.textContent, 'good.places.SELL4', 'and says whose it is');
+    answer = () => Promise.resolve({ ...gold, offers: [offer('lorville', 5)] });
+    await page.click('starmap-alerts', { mapRetry: 'good' });
+    assert.equal(alerts.markup, '');
+    assert.deepEqual(listed(), ['lorville']);
+    assert.equal(heading.textContent, 'good.place.BUYGold');
+    const said = page.voice();
+    page.element('starmap-voice').textContent = '';
+    page.windowFocused();
+    await page.rest();
+    assert.equal(reads.length, 3, 'a return reads the prices again');
+    assert.notEqual(page.voice(), said, 'without saying them again');
+
+    answer = () => Promise.resolve({ name: 'Rifle', offers: [offer('lorville', 5, 'EXPIRED')] });
+    await page.turn('SELL');
+    await page.pick('item:i1', 'Rifle');
+    assert.equal(reads.at(-1), 'item?id=i1');
+    assert.deepEqual([page.sides[0].checked, page.sides[1].disabled], [true, true]);
+    assert.match(page.row('lorville'), /shop\.old/);
+    assert.match(page.list(), /good\.hint\.item/);
+
+    await page.click('starmap-chips', { mapFilter: 'good' });
+    assert.equal(page.picked.value, '', 'the field follows the chip');
+    assert.equal(page.sides[1].disabled, false);
+    assert.doesNotMatch(page.list(), /good\.hint/);
+    assert.equal(chips.markup, '');
+    answer = () => Promise.resolve({ ...gold, offers: [] });
+    await page.pick('commodity:g1', 'Gold');
+    assert.match(page.list(), /noHits/);
+    await page.pick('');
+    assert.doesNotMatch(page.list(), /noHits/);
 }

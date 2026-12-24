@@ -26,6 +26,7 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { filterStep } from '/js/starmap/starmap-filter-actions.js';
 import { filterNote } from '/js/starmap/starmap-filter-note.js';
+import { offersHeading, renderOffers } from '/js/starmap/starmap-good-list.js';
 import { symbolOf } from '/js/starmap/starmap-kinds.js';
 import { isPlace } from '/js/starmap/starmap-model.js';
 import { placeGroups } from '/js/starmap/starmap-place-groups.js';
@@ -35,6 +36,7 @@ import { hitsInWords, renderHits } from '/js/starmap/starmap-search-list.js';
 import { countText, mapText } from '/js/starmap/starmap-text.js';
 import { applyTones } from '/js/starmap/starmap-tones.js';
 
+/** @import { OffersState } from '/js/starmap/starmap-good-list.js' */
 /** @import { SearchState } from '/js/starmap/starmap-search-list.js' */
 /** @import { MapObject, StarmapModel } from '/js/starmap/starmap-model.js' */
 /** @import { LayerView } from '/js/starmap/starmap-layers.js' */
@@ -52,6 +54,7 @@ import { applyTones } from '/js/starmap/starmap-tones.js';
  * @property {(object: MapObject) => boolean} [visible] whether a member of the level is on screen
  * @property {Set<string>} [behind] the objects on the far side of the globe
  * @property {SearchState | null} [search] the search, whose hits replace the places
+ * @property {OffersState | null} [offers] the good of the filter, whose places replace the level
  * @property {LayerView['lists']} [lists] the lists of the layers, shown above the places
  * @property {RowSigns} [signs] the stock signs of the layers
  */
@@ -149,10 +152,11 @@ function filterNotes(model, focus) {
  * Describes what the list shows, for its heading and the grip of the sheet.
  *
  * @param {ListState} state what the list shows
- * @returns {string} the number of hits, else the level
+ * @returns {string} the number of hits or of the places of a good, else the level
  */
 export function listHeading(state) {
-    return state.search ? hitsInWords(state.search.hits.length) : levelHeading(state);
+    if (state.search) return hitsInWords(state.search.hits.length);
+    return state.offers ? offersHeading(state.offers, state.model) : levelHeading(state);
 }
 
 /**
@@ -180,6 +184,13 @@ export function renderPlaceList(target, state) {
     if (state.search) {
         target.setAttribute('aria-busy', String(state.search.loading.length > 0));
         if (updateRegion(target, renderHits(state.search, state))) applyTones(target);
+        return;
+    }
+    if (state.offers) {
+        target.setAttribute('aria-busy', String(state.offers.loading.length > 0));
+        const notes = filterNotes(state.model, null);
+        const markup = krtHtml`${notes}${renderOffers(state.offers, state)}`;
+        if (updateRegion(target, markup)) applyTones(target);
         return;
     }
     const { model, focus, loading } = state;

@@ -22,22 +22,42 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { filterStep } from '/js/starmap/starmap-filter-actions.js';
 import { filterNote } from '/js/starmap/starmap-filter-note.js';
-import { objectRow, rowItem } from '/js/starmap/starmap-rows.js';
+import { objectRow, pathOf, rowItem } from '/js/starmap/starmap-rows.js';
 import { countText, mapText } from '/js/starmap/starmap-text.js';
 
-/** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
+/** @import { RowState } from '/js/starmap/starmap-rows.js' */
 /** @import { SearchHit } from '/js/starmap/starmap-search.js' */
 
 /**
- * What a search found.
+ * The star systems that are missing in a list of all systems.
  *
- * @typedef {object} SearchState
- * @property {SearchHit[]} hits the hits, those in the area on screen first
- * @property {number} [outside] how many hits the filters leave out
- * @property {string | null} area the name of the area that was on screen, or null for the overview
+ * @typedef {object} Pending
  * @property {string[]} loading the names of the systems that are still to come
  * @property {string[]} failed the names of the systems that failed to load
  */
+
+/**
+ * What a search found besides the missing systems.
+ *
+ * @typedef {object} Found
+ * @property {SearchHit[]} hits the hits, those in the area on screen first
+ * @property {number} [outside] how many hits the filters leave out
+ * @property {string | null} area the name of the area that was on screen, or null for the overview
+ */
+
+/** @typedef {Found & Pending} SearchState */
+
+/**
+ * Renders the systems a list of all systems could not cover.
+ *
+ * @param {Pending} pending the systems
+ * @returns {KrtHtml} one line per system
+ */
+export function pendingNotes({ loading, failed }) {
+    return krtHtml`${loading.map(
+        (name) => krtHtml`<p class="empty-state">${mapText('loading', name)}</p>`,
+    )}${failed.map((name) => krtHtml`<p class="empty-state">${mapText('failed', name)}</p>`)}`;
+}
 
 /**
  * Counts hits in words.
@@ -53,17 +73,15 @@ export function hitsInWords(count) {
  * Renders a hit: what it is, where it lies, and which terminal or shop was found.
  *
  * @param {SearchHit} hit the hit
- * @param {{ model: StarmapModel, selected: string | null, behind?: Set<string> }} state the loaded
- *     objects and the chosen one
+ * @param {RowState} state the loaded objects and the chosen one
  * @returns {KrtHtml} the row
  */
 function hitRow({ object, by }, state) {
     const row = objectRow(state, object);
-    const where = state.model.pathTo(state.model.parentOf(object.id)).map(({ name }) => name);
     const sub = [
         ...(by ? [mapText(`by.${by.part}`, by.name)] : []),
         row.sub,
-        ...where.reverse(),
+        ...pathOf(state.model, object),
     ].join(' · ');
     return rowItem({ ...row, sub, count: undefined }, state.selected);
 }
@@ -73,8 +91,7 @@ function hitRow({ object, by }, state) {
  * was searched.
  *
  * @param {SearchState} search what was found
- * @param {{ model: StarmapModel, selected: string | null, behind?: Set<string> }} state the loaded
- *     objects and the chosen one
+ * @param {RowState} state the loaded objects and the chosen one
  * @returns {KrtHtml} the list
  */
 export function renderHits({ hits, outside = 0, area, loading, failed }, state) {
@@ -86,9 +103,7 @@ export function renderHits({ hits, outside = 0, area, loading, failed }, state) 
         },
     ].filter(({ rows }) => rows.length > 0);
     const complete = loading.length === 0 && failed.length === 0;
-    return krtHtml`${loading.map(
-        (name) => krtHtml`<p class="empty-state">${mapText('loading', name)}</p>`,
-    )}${failed.map((name) => krtHtml`<p class="empty-state">${mapText('failed', name)}</p>`)}${
+    return krtHtml`${pendingNotes({ loading, failed })}${
         hits.length === 0 && complete
             ? krtHtml`<p class="empty-state">${mapText('noHits')}</p>`
             : ''

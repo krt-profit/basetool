@@ -23,14 +23,11 @@ import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
 import { mapText } from '/js/starmap/starmap-text.js';
-import { ageText, amountText, priceText } from '/js/starmap/starmap-values.js';
+import { amountText, priceText, reportText } from '/js/starmap/starmap-values.js';
 
 /** @import { DetailsTab } from '/js/starmap/starmap-details.js' */
 
 /** @typedef {ApiDto<'MapCommodityOffer'>} Offer */
-
-/** The ages of a price that are named beside its time. */
-const NAMED_AGES = new Set(['STALE', 'EXPIRED']);
 
 /**
  * Tells how much a terminal sells or buys.
@@ -70,7 +67,6 @@ function offerRow({
         buyPrice == null ? null : mapText('trade.buy', priceText(buyPrice)),
         sellPrice == null ? null : mapText('trade.sell', priceText(sellPrice)),
     ].filter(Boolean);
-    const told = ageText(reportedAt);
     return krtHtml`<li><a class="master-row" href="/materials/${materialId}"><span class="place-list__main">${localisedName(
         name,
         nameDe,
@@ -80,9 +76,7 @@ function offerRow({
             : krtHtml`<span class="place-list__sub">${amounts.join(' · ')}</span>`
     }</span><span class="place-list__value${age === 'EXPIRED' ? ' text-muted' : ''}">${prices.map(
         (price) => krtHtml`<span class="place-list__price">${price}</span>`,
-    )}<span class="place-list__sub">${
-        NAMED_AGES.has(age) ? mapText(`age.${age}`, told) : told
-    }</span></span></a></li>`;
+    )}<span class="place-list__sub">${reportText(age, reportedAt)}</span></span></a></li>`;
 }
 
 /**

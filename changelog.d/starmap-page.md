@@ -15,6 +15,8 @@
   Ausrüstung mit der Herkunft jeder Angabe, die Raffinerieausbeute und die Beschreibung des Spiels.
 - Die Orte der Sternenkarte lassen sich nach Art und Ausrüstung filtern. Die Filter gelten für alle
   Systeme, stehen als Chips auf der Karte und werden je Browser gemerkt.
+- Die Sternenkarte findet alle Orte, die eine Ware kaufen oder verkaufen oder einen Gegenstand führen,
+  den besten Preis zuerst und mit dem Alter des Preises.
 - Der Reiter *Handel* eines Ortes nennt je Warenterminal Verladung, größte Kiste und die Preise mit
   Angebot, Nachfrage und Alter. Ein abgelaufener Preis bleibt gedämpft stehen.
 - Der Reiter *Läden* zeigt die Läden eines Ortes und ihre Artikel mit Preis und Alter, durchsuchbar und

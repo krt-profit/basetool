@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.frontend.starmap.client;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapOffersDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapPlaceDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopItemDto;
@@ -50,6 +51,9 @@ public class StarmapPageBackendClient {
   private static final String STOCK = PLACE + "/stock";
   private static final String STOCK_SECTION = STOCK + "/{section}?page={page}";
   private static final String STOCK_PLACES = "/api/v1/starmap/matches/stock?block={block}";
+  private static final String COMMODITY_OFFERS =
+      "/api/v1/starmap/matches/commodity?id={id}&side={side}";
+  private static final String ITEM_OFFERS = "/api/v1/starmap/matches/item?id={id}";
 
   /** How many items of a shop one page holds. */
   private static final int ITEMS_PER_PAGE = 50;
@@ -136,6 +140,29 @@ public class StarmapPageBackendClient {
   @Nullable
   public StarmapStockPlacesDto stockPlaces(@NotNull String block) {
     return backendApiClient.get(STOCK_PLACES, StarmapStockPlacesDto.class, block);
+  }
+
+  /**
+   * Reads the places that trade a commodity.
+   *
+   * @param id the commodity
+   * @param side whether to buy or to sell it, the backend's {@code MapTradeSide}
+   * @return one offer per place, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public StarmapOffersDto commodityOffers(@NotNull UUID id, @NotNull String side) {
+    return backendApiClient.get(COMMODITY_OFFERS, StarmapOffersDto.class, id, side);
+  }
+
+  /**
+   * Reads the places with a shop that sells an item.
+   *
+   * @param id the item
+   * @return one offer per place, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public StarmapOffersDto itemOffers(@NotNull UUID id) {
+    return backendApiClient.get(ITEM_OFFERS, StarmapOffersDto.class, id);
   }
 
   /**

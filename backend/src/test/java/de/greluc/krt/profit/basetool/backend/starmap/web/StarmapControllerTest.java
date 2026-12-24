@@ -46,6 +46,8 @@ class StarmapControllerTest {
   private static final String PLACE = "/api/v1/starmap/places/{id}";
   private static final String ITEMS = PLACE + "/shops/{shopId}/items";
   private static final String STOCK_PLACES = "/api/v1/starmap/matches/stock";
+  private static final String COMMODITY = "/api/v1/starmap/matches/commodity";
+  private static final String ITEM = "/api/v1/starmap/matches/item";
 
   @Autowired private WebApplicationContext context;
 
@@ -99,6 +101,17 @@ class StarmapControllerTest {
   }
 
   @Test
+  @DisplayName("a commodity or item the game does not have is not found")
+  void anUnknownGoodIsNotFound() throws Exception {
+    String id = UUID.randomUUID().toString();
+    mockMvc
+        .perform(get(COMMODITY).param("id", id).param("side", "BUY").with(jwt()))
+        .andExpect(status().isNotFound());
+    mockMvc.perform(get(ITEM).param("id", id).with(jwt())).andExpect(status().isNotFound());
+    mockMvc.perform(get(COMMODITY).param("id", id).with(jwt())).andExpect(status().isBadRequest());
+  }
+
+  @Test
   @DisplayName("the 121st filter read within a minute is refused with Retry-After")
   void filterReadsHaveABudget() throws Exception {
     RequestPostProcessor member = jwt().jwt(token -> token.subject(UUID.randomUUID().toString()));
@@ -127,5 +140,7 @@ class StarmapControllerTest {
         .andExpect(status().isUnauthorized());
     mockMvc.perform(get(PLACE + "/stock", UUID.randomUUID())).andExpect(status().isUnauthorized());
     mockMvc.perform(get(STOCK_PLACES).param("block", "OWN")).andExpect(status().isUnauthorized());
+    mockMvc.perform(get(COMMODITY)).andExpect(status().isUnauthorized());
+    mockMvc.perform(get(ITEM)).andExpect(status().isUnauthorized());
   }
 }

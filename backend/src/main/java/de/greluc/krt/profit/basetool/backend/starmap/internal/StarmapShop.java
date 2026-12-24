@@ -95,6 +95,20 @@ record StarmapShop(
   }
 
   /**
+   * Whether a shop's items are listed.
+   *
+   * @param terminal the kind of its shown terminal, or {@code null} without one
+   * @return {@code true} unless its terminal trades commodities, fuel or vehicles
+   */
+  static boolean listsItems(@Nullable MapTerminalKind terminal) {
+    return switch (terminal) {
+      case ITEM, REFINERY, OTHER -> true;
+      case COMMODITY, FUEL, VEHICLE_DEALER, VEHICLE_RENTAL -> false;
+      case null -> true;
+    };
+  }
+
+  /**
    * Tells where its items are listed.
    *
    * @return the lists, or {@code null} for a shop that shows by name only

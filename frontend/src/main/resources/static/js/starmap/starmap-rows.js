@@ -38,6 +38,7 @@ import { mapText } from '/js/starmap/starmap-text.js';
  * @property {string | null} [tone] the planet tone of a body
  * @property {boolean} [body] whether it is a star, planet or moon
  * @property {number} [count] how many places it holds
+ * @property {KrtHtml} [value] what stands at its end instead of the count
  * @property {Iterable<string>} [signs] the stock signs
  */
 
@@ -82,15 +83,40 @@ export function rowItem(row, selected) {
     }>${rowSymbol(row)}<span class="place-list__main">${row.name}<span class="place-list__sub">${
         row.sub
     }</span></span>${[...(row.signs ?? [])].map(stockSign)}${
-        row.count === undefined ? '' : krtHtml`<span class="place-list__value">${row.count}</span>`
+        row.count === undefined
+            ? (row.value ?? '')
+            : krtHtml`<span class="place-list__value">${row.count}</span>`
     }</button></li>`;
+}
+
+/**
+ * What the rows are rendered with.
+ *
+ * @typedef {object} RowState
+ * @property {StarmapModel} model the loaded objects
+ * @property {string | null} selected the chosen object
+ * @property {Set<string>} [behind] the objects on the far side of the globe
+ * @property {RowSigns} [signs] the stock signs
+ */
+
+/**
+ * Names what an object lies on, from the nearest body to the system.
+ *
+ * @param {StarmapModel} model the loaded objects
+ * @param {MapObject} object the object
+ * @returns {string[]} the names
+ */
+export function pathOf(model, object) {
+    return model
+        .pathTo(model.parentOf(object.id))
+        .map(({ name }) => name)
+        .reverse();
 }
 
 /**
  * Describes a map object as a row.
  *
- * @param {{ model: StarmapModel, behind?: Set<string>, signs?: RowSigns }} state the loaded objects,
- *     those on the far side of the globe and the stock signs
+ * @param {RowState} state what the rows are rendered with
  * @param {MapObject} object the object
  * @returns {ListRow} the row
  */

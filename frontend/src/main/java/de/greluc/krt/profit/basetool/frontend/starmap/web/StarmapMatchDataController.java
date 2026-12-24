@@ -22,7 +22,9 @@ package de.greluc.krt.profit.basetool.frontend.starmap.web;
 import static de.greluc.krt.profit.basetool.frontend.starmap.web.FreshAnswers.fresh;
 
 import de.greluc.krt.profit.basetool.frontend.starmap.client.StarmapPageBackendClient;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapOffersDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockPlacesDto;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.http.ResponseEntity;
@@ -52,5 +54,32 @@ public class StarmapMatchDataController {
   @NotNull
   public ResponseEntity<StarmapStockPlacesDto> stockPlaces(@RequestParam @NotNull String block) {
     return fresh(() -> starmapClient.stockPlaces(block));
+  }
+
+  /**
+   * Reads the places that trade a commodity.
+   *
+   * @param id the commodity
+   * @param side whether to buy or to sell it
+   * @return one offer per place; {@code 404} for an unknown commodity, {@code 400} for an unknown
+   *     side
+   */
+  @GetMapping("/commodity")
+  @NotNull
+  public ResponseEntity<StarmapOffersDto> commodityOffers(
+      @RequestParam @NotNull UUID id, @RequestParam @NotNull String side) {
+    return fresh(() -> starmapClient.commodityOffers(id, side));
+  }
+
+  /**
+   * Reads the places with a shop that sells an item.
+   *
+   * @param id the item
+   * @return one offer per place; {@code 404} for an unknown item
+   */
+  @GetMapping("/item")
+  @NotNull
+  public ResponseEntity<StarmapOffersDto> itemOffers(@RequestParam @NotNull UUID id) {
+    return fresh(() -> starmapClient.itemOffers(id));
   }
 }

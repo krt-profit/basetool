@@ -355,11 +355,14 @@ accepted this.
 - The matches are all places that trade the commodity in the chosen direction, best price first, with
   the price's age. Expired prices and „Preis unbekannt" follow at the end, muted. An item filter lists
   the places whose shops sell it the same way.
+- A place stands in the list once, with its best terminal. An item's price counts as expired after the
+  days of REQ-MAP-018 (`starmap.shops.old-after-days`). The list covers all systems, whatever level is
+  on screen, and names the systems that are not loaded.
 - The filter starts empty on every visit and is not remembered.
 
 **Acceptance**
 
-- [ ] A better but expired price stands below every price that is not expired.
+- [x] A better but expired price stands below every price that is not expired.
 
 #### REQ-MAP-025 — One place list is the result list and the text alternative
 

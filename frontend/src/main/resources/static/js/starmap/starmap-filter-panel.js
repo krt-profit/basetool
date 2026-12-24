@@ -22,6 +22,7 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { ALL_EQUIPMENT } from '/js/starmap/starmap-equipment.js';
 import { filterStep } from '/js/starmap/starmap-filter-actions.js';
+import { goodText } from '/js/starmap/starmap-good.js';
 import { ALL_KINDS, BODY_KIND } from '/js/starmap/starmap-kinds.js';
 import { updateRegion } from '/js/starmap/starmap-region.js';
 import { mapText } from '/js/starmap/starmap-text.js';
@@ -56,10 +57,11 @@ function kindsInWords(filter) {
  * Lists the filters that are set.
  *
  * @param {MapFilter} filter the filters
- * @returns {FilterChip[]} one chip per equipment and one for the kinds
+ * @returns {FilterChip[]} one chip for the good, one per equipment and one for the kinds
  */
 function chipsOf(filter) {
     return [
+        ...(filter.good ? [{ text: goodText(filter.good), step: filterStep('good') }] : []),
         ...ALL_EQUIPMENT.filter((part) => filter.equipment.has(part)).map((part) => ({
             text: mapText(`equipment.${part}`),
             step: filterStep('equipment', part),

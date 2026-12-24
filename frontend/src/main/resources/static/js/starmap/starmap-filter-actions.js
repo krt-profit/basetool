@@ -41,6 +41,8 @@ const FILTER_STEPS = {
     /** Asks for a piece of equipment, or no longer. */
     equipment: (/** @type {MapFilter} */ filter, /** @type {string} */ part) =>
         filter.toggleEquipment(part),
+    /** Filters by no commodity or item any more. */
+    good: (/** @type {MapFilter} */ filter) => filter.setGood(null),
     /** Brings the kinds back to their starting state. */
     kinds: (/** @type {MapFilter} */ filter) => filter.resetKinds(),
     /** Clears every filter besides the kinds. */

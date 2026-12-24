@@ -18,12 +18,13 @@
  */
 
 /**
- * What the member filters the map by (REQ-MAP-010, REQ-MAP-023): the kinds they switched and the
- * equipment a place must have. It knows nothing of the page.
+ * What the member filters the map by (REQ-MAP-010, REQ-MAP-023): the kinds they switched, the
+ * equipment a place must have, and the commodity or item it must trade. It knows nothing of the page.
  */
 
 import { startsOn } from '/js/starmap/starmap-kinds.js';
 
+/** @import { Good } from '/js/starmap/starmap-good.js' */
 /** @import { MapObject } from '/js/starmap/starmap-model.js' */
 
 /**
@@ -40,6 +41,14 @@ export class MapFilter {
     constructor({ kinds, equipment } = { kinds: {}, equipment: [] }) {
         this.kinds = new Map(Object.entries(kinds));
         this.equipment = new Set(equipment);
+        /** @type {Good | null} */
+        this.good = null;
+        /**
+         * The places the backend found for a good, null while it has not answered.
+         *
+         * @type {ReadonlySet<string> | null}
+         */
+        this.goodPlaces = null;
     }
 
     /** @returns {FilterChoices} what the browser remembers */
@@ -49,12 +58,12 @@ export class MapFilter {
 
     /** @returns {boolean} whether a filter besides the kinds is set */
     get narrows() {
-        return this.equipment.size > 0;
+        return this.equipment.size > 0 || this.goodPlaces !== null;
     }
 
     /** @returns {boolean} whether anything differs from the starting state */
     get changed() {
-        return this.narrows || this.kinds.size > 0;
+        return this.narrows || this.good !== null || this.kinds.size > 0;
     }
 
     /**
@@ -84,8 +93,11 @@ export class MapFilter {
      * @param {MapObject} object the object
      * @returns {boolean} true for a match, also while no such filter is set
      */
-    matches({ equipment }) {
-        return [...this.equipment].every((part) => equipment.has(part));
+    matches({ id, equipment }) {
+        return (
+            (this.goodPlaces?.has(id) ?? true) &&
+            [...this.equipment].every((part) => equipment.has(part))
+        );
     }
 
     /**
@@ -113,9 +125,20 @@ export class MapFilter {
         this.kinds.clear();
     }
 
+    /**
+     * Filters by a good, or no longer.
+     *
+     * @param {Good | null} good the good
+     */
+    setGood(good) {
+        this.good = good;
+        if (good === null) this.goodPlaces = null;
+    }
+
     /** Clears every filter besides the kinds. */
     clearMatches() {
         this.equipment.clear();
+        this.setGood(null);
     }
 
     /** Brings everything back to the starting state. */

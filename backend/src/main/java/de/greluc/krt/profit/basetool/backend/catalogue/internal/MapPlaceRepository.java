@@ -241,6 +241,15 @@ interface MapPlaceRepository extends Repository<StarmapObject, UUID> {
       @Param("objectId") UUID objectId, @Param("terminalIds") Collection<UUID> terminalIds);
 
   /**
+   * Reads those of some shops that the starmap shows.
+   *
+   * @param ids the shops; never empty
+   * @return the shown ones by name
+   */
+  @Query(SHOWN_SHOPS + " AND s.id IN :ids" + BY_SHOP_NAME)
+  List<ShopRow> findShownShopsAmong(@Param("ids") Collection<UUID> ids);
+
+  /**
    * Reads the names of the storage places, whose ids are those of their starmap objects.
    *
    * @return the storage places, those taken out of the pickers included

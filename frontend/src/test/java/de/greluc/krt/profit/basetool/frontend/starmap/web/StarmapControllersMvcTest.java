@@ -43,6 +43,8 @@ import de.greluc.krt.profit.basetool.frontend.starmap.model.MapEquipmentFact;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MapStockCount;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MapStockRow;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MapTradeTerminal;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapOfferDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapOffersDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapPlaceDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopDto;
@@ -53,6 +55,7 @@ import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockPlacesDt
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockPlacesSectionDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockSectionDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapTradeDto;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -353,6 +356,41 @@ class StarmapControllersMvcTest {
     mockMvc
         .perform(get(STOCK_PLACES).param("block", "OWN").accept(MediaType.TEXT_HTML))
         .andExpect(status().is3xxRedirection());
+  }
+
+  @Test
+  void theOffersOfAGoodAreReadFresh() throws Exception {
+    StarmapOffersDto offers =
+        new StarmapOffersDto(
+            "Gold",
+            null,
+            List.of(new StarmapOfferDto(LORVILLE, new BigDecimal("12.5"), null, "EXPIRED")));
+    when(backendApiClient.get(
+            "/api/v1/starmap/matches/commodity?id={id}&side={side}",
+            StarmapOffersDto.class,
+            LORVILLE,
+            "SELL"))
+        .thenReturn(offers);
+    when(backendApiClient.get(
+            "/api/v1/starmap/matches/item?id={id}", StarmapOffersDto.class, LORVILLE))
+        .thenThrow(new BackendServiceException("gone", null, 404));
+
+    mockMvc
+        .perform(
+            get("/starmap/matches/commodity")
+                .param("id", LORVILLE.toString())
+                .param("side", "SELL")
+                .with(oidcLogin()))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+        .andExpect(jsonPath("$.offers[0].price").value(12.5));
+    mockMvc
+        .perform(
+            get("/starmap/matches/item")
+                .param("id", LORVILLE.toString())
+                .accept(MediaType.APPLICATION_JSON)
+                .with(oidcLogin()))
+        .andExpect(status().isNotFound());
   }
 
   @Test

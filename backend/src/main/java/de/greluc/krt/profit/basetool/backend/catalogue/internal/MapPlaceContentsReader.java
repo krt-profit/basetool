@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopKind;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -93,6 +94,26 @@ class MapPlaceContentsReader {
         shops,
         placeByTerminal,
         places.findStoragePlace(objectId).stream());
+  }
+
+  /**
+   * Reads where some terminals and shops stand.
+   *
+   * @param terminalIds the terminals
+   * @param shopIds the shops
+   * @return the shown ones, and the shown terminals of the shops, by object
+   */
+  @NotNull
+  MapPlaceContents among(@NotNull Collection<UUID> terminalIds, @NotNull Collection<UUID> shopIds) {
+    List<ShopRow> shops = shopIds.isEmpty() ? List.of() : places.findShownShopsAmong(shopIds);
+    Set<UUID> terminals = new HashSet<>(terminalIds);
+    shops.stream().map(ShopRow::getTerminalId).filter(Objects::nonNull).forEach(terminals::add);
+    return contentsOf(
+        List.of(),
+        terminals.isEmpty() ? List.of() : places.findShownTerminalsAmong(terminals),
+        shops,
+        terminalPlaces.of(terminals),
+        Stream.empty());
   }
 
   @NotNull

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:replace="~{kernel/fragments/layout :: page(pagePickers=false, pageDates=false, pageFocus=false, pageStarmap=true, pageTitle=~{::title}, pageLinks=~{::extraLinks}, pageContent=~{::pageContent}, pageTail=~{::pageTail})}">
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{kernel/fragments/layout :: page(pagePickers=true, pageDates=false, pageFocus=false, pageStarmap=true, pageTitle=~{::title}, pageLinks=~{::extraLinks}, pageContent=~{::pageContent}, pageTail=~{::pageTail})}">
 <head>
     <title th:text="#{starmap.page.title} + ' - ' + ${appTitle}">Sternenkarte - Profit Basetool</title>
     <th:block th:fragment="extraLinks">
@@ -36,6 +36,17 @@
                         <div class="map-menu map-filter" id="starmap-filter">
                             <button type="button" class="btn btn-ghost" aria-expanded="false" aria-controls="starmap-filter-panel" th:aria-label="#{starmap.page.filter}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-filter"/></svg> <span th:text="#{starmap.page.filter}">Filter</span> <span class="filter-count" data-map-filter-count hidden></span></button>
                             <div class="map-menu__panel" id="starmap-filter-panel" role="group" th:aria-label="#{starmap.page.filter}" hidden>
+                                <h3 class="map-menu__title" th:text="#{starmap.page.good.title}">Ware</h3>
+                                <div class="map-filter__good">
+                                    <div class="form-group">
+                                        <label class="visually-hidden" for="starmap-good" th:text="#{starmap.page.good.label}">Ware oder Gegenstand</label>
+                                        <select id="starmap-good" th:data-combobox-placeholder="#{starmap.page.good.placeholder}"><option value="" th:text="#{starmap.page.good.any}">Keine Ware</option></select>
+                                    </div>
+                                    <div class="krt-segmented krt-segmented--sm" id="starmap-sides" role="radiogroup" th:aria-label="#{starmap.page.good.sides}">
+                                        <label class="krt-segmented__item"><input type="radio" name="starmap-side" value="BUY" checked><span th:text="#{starmap.page.good.buy}">Kaufen</span></label>
+                                        <label class="krt-segmented__item"><input type="radio" name="starmap-side" value="SELL"><span th:text="#{starmap.page.good.sell}">Verkaufen</span></label>
+                                    </div>
+                                </div>
                                 <h3 class="map-menu__title" id="starmap-equipment-title" th:text="#{starmap.page.equipment}">Ausrüstung</h3>
                                 <p class="form-hint" th:text="#{starmap.page.filter.all}">Ein Ort muss alles Gewählte haben.</p>
                                 <ul class="count-tiles" aria-labelledby="starmap-equipment-title" data-map-equipment></ul>
@@ -140,6 +151,17 @@
         'kinds.ASTEROID_BASE': /*[[#{starmap.page.kinds.ASTEROID_BASE}]]*/ 'Asteroidenbasen',
         'kinds.INSTALLATION': /*[[#{starmap.page.kinds.INSTALLATION}]]*/ 'Anlagen',
         'kinds.SPECIAL_SITE': /*[[#{starmap.page.kinds.SPECIAL_SITE}]]*/ 'Besondere Orte',
+        'good.unnamed': /*[[#{starmap.page.good.unnamed}]]*/ 'Ware',
+        'good.search': /*[[#{starmap.page.good.search}]]*/ 'Die Suche nach {0}',
+        'good.BUY': /*[[#{starmap.page.good.BUY}]]*/ '{0} kaufen',
+        'good.SELL': /*[[#{starmap.page.good.SELL}]]*/ '{0} verkaufen',
+        'good.place.BUY': /*[[#{starmap.page.good.place.BUY}]]*/ '1 Ort verkauft {0}',
+        'good.places.BUY': /*[[#{starmap.page.good.places.BUY}]]*/ '{0} Orte verkaufen {1}',
+        'good.place.SELL': /*[[#{starmap.page.good.place.SELL}]]*/ '1 Ort kauft {0}',
+        'good.places.SELL': /*[[#{starmap.page.good.places.SELL}]]*/ '{0} Orte kaufen {1}',
+        'good.hint.BUY': /*[[#{starmap.page.good.hint.BUY}]]*/ 'Niedrigster Preis zuerst, aUEC je SCU, alle Systeme.',
+        'good.hint.SELL': /*[[#{starmap.page.good.hint.SELL}]]*/ 'Höchster Preis zuerst, aUEC je SCU, alle Systeme.',
+        'good.hint.item': /*[[#{starmap.page.good.hint.item}]]*/ 'Niedrigster Preis zuerst, alle Systeme.',
         'body.SYSTEM': /*[[#{starmap.page.body.SYSTEM}]]*/ 'Sternensystem',
         'body.STAR': /*[[#{starmap.page.body.STAR}]]*/ 'Stern',
         'body.PLANET': /*[[#{starmap.page.body.PLANET}]]*/ 'Planet',
