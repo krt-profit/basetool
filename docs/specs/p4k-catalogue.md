@@ -3487,7 +3487,9 @@ name of its place. A place whose GUID moves in the same run (REQ-P4K-116) is che
 game data, and one whose link case that requirement opens gets no second case. A run closes the case
 once the storage is back or no offered place sits on the object, and reopens a case it closed; a run
 that does not state the registrations checks only the objects a complete starmap catalogue no longer
-lists, and a partial starmap catalogue settles only the objects it lists. The import never deletes
+lists, and a partial starmap catalogue settles only the objects it lists. A registration or redirect the
+catalogue states and cannot give (REQ-P4K-003) is no missing one: it opens no case and, unless the other
+one offers storage, settles none. The import never deletes
 or hides a place.
 
 An admin resolves the case as **keep**, which leaves the places offered and is never reopened, or
@@ -3509,6 +3511,7 @@ path. V494 adds the reason to `p4k_review_case`; the open cases count in
 - [x] An object a complete starmap catalogue no longer lists opens the case for the place on it.
 - [x] A run that does not state the registrations opens no case for an object it lists and leaves an
   open one open.
+- [x] A registration or a redirect the catalogue cannot read opens no case and leaves an open one open.
 - [x] Hide hides the places, not the object, and audits the case and each place; keep leaves them
   offered, and the next APPLY does not reopen the case.
 - [x] The workspace shows the object's starmap path, offers no proposal and asks for a decision.
