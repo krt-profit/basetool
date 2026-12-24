@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" th:replace="~{kernel/fragments/layout :: page(pagePickers=false, pageNumbers=false, pageDates=false, pageFilters=false, pageOverflow=false, pageFocus=false, pageTitle=~{::title}, pageLinks=~{::extraLinks}, pageBare=true, pageContent=~{::pageContent})}">
 <head>
-    <title th:text="#{error.generic.title} + ' - ' + ${appTitle}">System Error - Profit Basetool</title>
+    <title th:text="(${status} == '404' ? #{error.404.title} : #{error.generic.title}) + ' - ' + ${appTitle}">System Error - Profit Basetool</title>
     <th:block th:fragment="extraLinks">
 <link rel="stylesheet" th:href="@{/css/pages/shell/error-error.css}">
     </th:block>
@@ -20,7 +20,7 @@
     <div class="greeting hud-box error-container">
         <div class="error-code" th:text="${status} ?: 'ERROR'">ERROR</div>
         
-        <div class="error-title" th:text="#{error.generic.title}">System Malfunction</div>
+        <div class="error-title" th:text="${status} == '404' ? #{error.404.title} : #{error.generic.title}">System Malfunction</div>
         
         <p class="error-message" th:text="${message} ?: #{error.generic.message}">
             Critical system failure detected. Technical personnel notified.

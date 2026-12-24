@@ -35,6 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeDataJob;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeRouteSettingsResponse;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeRouteSettingsUpdateRequest;
@@ -120,6 +121,46 @@ class TradeRouteAdminPageRenderTest {
         .contains("Entfernungen")
         .contains("Abgeschaltet")
         .contains("Noch kein Lauf");
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void aFinishedRunReloadsTheDataJobsAlone() throws Exception {
+    String fragment =
+        mockMvc
+            .perform(get(PAGE).param("fragment", "jobs").locale(Locale.GERMAN))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(fragment).doesNotContain("trade-route-settings-form").doesNotContain("<main");
+    assertThat(row(fragment, "uex_price_sync")).contains("Rohstoffpreise");
+    verify(backendApiClient, never()).get(eq(BACKEND_SETTINGS), anyClass());
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void aRefusalOfTheSwitchedOffToolShowsSignalLostAndTheWayBack() throws Exception {
+    when(backendApiClient.get(eq(BACKEND_SETTINGS), anyClass()))
+        .thenThrow(
+            new BackendServiceException(
+                "off", null, 404, "TRADE_ROUTES_DISABLED", null, List.of(), null));
+
+    String page =
+        mockMvc
+            .perform(get(PAGE).locale(Locale.GERMAN).accept(MediaType.TEXT_HTML))
+            .andExpect(status().isNotFound())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(page)
+        .contains("<title>Signal verloren - ")
+        .containsPattern("class=\"error-title\">Signal verloren<")
+        .contains("Der Routenplaner ist derzeit nicht eingeschaltet.")
+        .contains("Zur\u00fcck zur Basis")
+        .doesNotContain("Systemst\u00f6rung");
   }
 
   @Test

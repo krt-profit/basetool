@@ -1,0 +1,142 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * Tests for the admin page „Handelsrouten" (REQ-TRADE-167): switching off asks first, a cancelled
+ * question writes nothing, a save moves the echoed version and a refused one keeps the input.
+ */
+
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { fakePage } from './fake-page.mjs';
+import { flattenModule } from './flatten-module.mjs';
+
+const SOURCE = flattenModule('traderoute/trade-route-admin.js', {
+    '/js/kernel/krt-fetch.js': `const krtFetch = {
+        write(opts) {
+            __ui.writes.push(opts.payload);
+            if (__ui.answer) opts.onSuccess(__ui.answer);
+            return Promise.resolve(Boolean(__ui.answer));
+        },
+    };`,
+    '/js/kernel/toast.js': `function showKrtConfirm() {
+        __ui.questions += 1;
+        return Promise.resolve(__ui.confirms);
+    }`,
+    '/js/kernel/krt-page-sections.js': `const krtPageSections = {
+        create(config) { __ui.sections = config; return {}; },
+    };`,
+});
+
+let failures = 0;
+
+/**
+ * Runs one named case, recording rather than throwing so every case reports.
+ *
+ * @param {string} name the case
+ * @param {() => Promise<void>} fn the case body
+ */
+async function test(name, fn) {
+    try {
+        await fn();
+        console.log(`ok - ${name}`);
+    } catch (e) {
+        failures += 1;
+        console.error(`not ok - ${name}\n${e.stack}`);
+    }
+}
+
+/**
+ * Saves the form over a stored switch.
+ *
+ * @param {{ stored: boolean, chosen: boolean, confirms?: boolean, answer?: object }} save the
+ *     stored and the chosen switch, the answer to the question and to the write
+ * @returns {Promise<{ ui: object, form: object, checkbox: object }>} what the save did
+ */
+async function save({ stored, chosen, confirms = true, answer }) {
+    const page = fakePage({ path: '/admin/trade-routes' });
+    const ui = { writes: [], questions: 0, confirms, answer, sections: null };
+    const form = page.element('trade-route-settings-form');
+    const checkbox = page.element('trade-route-enabled');
+    form.setAttribute('data-version', '4');
+    form.setAttribute('data-enabled', String(stored));
+    checkbox.checked = chosen;
+    vm.runInContext(
+        SOURCE,
+        vm.createContext({
+            __ui: ui,
+            tradeRouteAdminI18n: {},
+            tradeRouteAdminConflict: {},
+            ...page.globals,
+        }),
+    );
+    form.fire('submit');
+    await new Promise((resolve) => setImmediate(resolve));
+    return { ui, form, checkbox, page };
+}
+
+/**
+ * Copies a payload out of the script's realm.
+ *
+ * @param {object[]} writes the payloads
+ * @returns {object[]} the copies
+ */
+const plain = (writes) => JSON.parse(JSON.stringify(writes));
+
+await test('switching on writes the seen version without a question', async () => {
+    const { ui, form, page } = await save({
+        stored: false,
+        chosen: true,
+        answer: { enabled: true, version: 5 },
+    });
+    assert.equal(ui.questions, 0);
+    assert.deepEqual(plain(ui.writes), [{ enabled: true, version: 4 }]);
+    assert.equal(form.getAttribute('data-version'), '5');
+    assert.equal(form.getAttribute('data-enabled'), 'true');
+    assert.equal(page.element('trade-route-state-on').hidden, false);
+    assert.equal(page.element('trade-route-state-off').hidden, true);
+});
+
+await test('switching off asks first and writes after the yes', async () => {
+    const { ui, page } = await save({
+        stored: true,
+        chosen: false,
+        answer: { enabled: false, version: 5 },
+    });
+    assert.equal(ui.questions, 1);
+    assert.deepEqual(plain(ui.writes), [{ enabled: false, version: 4 }]);
+    assert.equal(page.element('trade-route-state-off').hidden, false);
+});
+
+await test('a cancelled question writes nothing and shows the stored switch', async () => {
+    const { ui, checkbox } = await save({ stored: true, chosen: false, confirms: false });
+    assert.equal(ui.writes.length, 0);
+    assert.equal(checkbox.checked, true);
+});
+
+await test('a refused save keeps the choice and the seen version', async () => {
+    const { form, checkbox } = await save({ stored: false, chosen: true });
+    assert.equal(checkbox.checked, true);
+    assert.equal(form.getAttribute('data-version'), '4');
+    assert.equal(form.getAttribute('data-enabled'), 'false');
+});
+
+if (failures > 0) {
+    process.exitCode = 1;
+}

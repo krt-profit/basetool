@@ -31,28 +31,28 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * AJAX proxy of the trade-route pages ({@code /api/proxy/trade-routes/**}); the backend decides all
- * authorization.
- */
+/** AJAX proxy of the admin page „Handelsrouten", which works whatever the switch. */
 @RestController
-@RequestMapping("/api/proxy/trade-routes")
+@AnswersWhileSwitchedOff
+@RequestMapping("/api/proxy/trade-routes/admin")
 @RequiredArgsConstructor
-@PreAuthorize("isAuthenticated()")
-public class TradeRouteProxyController {
+@PreAuthorize("hasRole('ADMIN')")
+public class TradeRouteAdminProxyController {
 
   private final TradeRouteBackendClient tradeRoutes;
+  private final TradeRouteFeatureState featureState;
 
   /**
-   * Forwards the switch of the route tool.
+   * Forwards the switch of the route tool and forgets the remembered one.
    *
    * @param request the switch and the version the page last saw
    * @return the stored switch and its new version
    */
-  @PutMapping("/admin/settings")
-  @PreAuthorize("hasRole('ADMIN')")
+  @PutMapping("/settings")
   public TradeRouteSettingsResponse updateSettings(
       @RequestBody @Valid @NotNull TradeRouteSettingsUpdateRequest request) {
-    return tradeRoutes.updateSettings(request);
+    TradeRouteSettingsResponse stored = tradeRoutes.updateSettings(request);
+    featureState.evict();
+    return stored;
   }
 }

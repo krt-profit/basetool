@@ -20,6 +20,7 @@
 /* global tradeRouteAdminI18n, tradeRouteAdminConflict */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { showKrtConfirm } from '/js/kernel/toast.js';
 
 /**
@@ -89,4 +90,20 @@ function initTradeRouteSettings() {
     });
 }
 
+/** Re-renders the data jobs when a sync run ends. */
+function initDataJobs() {
+    krtPageSections.create({
+        topicClass: 'ADMIN_DASHBOARD',
+        topic: 'admin-dashboard',
+        sections: {
+            'sync-status': { container: '#trade-route-jobs', fragmentValue: 'jobs' },
+        },
+        pageUrl() {
+            return window.location.pathname;
+        },
+        receiver: { coalesceMs: 1500 },
+    });
+}
+
 initTradeRouteSettings();
+initDataJobs();

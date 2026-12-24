@@ -41,8 +41,8 @@
             <h2 class="card-title" id="trade-route-jobs-title" th:text="#{traderoute.admin.jobs}">Datenjobs</h2>
         </div>
         <p class="form-hint" th:text="#{traderoute.admin.jobs.hint}">Die Datenjobs laufen immer.</p>
-        <div class="card card--flush">
-            <div class="table-responsive">
+        <div class="card card--flush" id="trade-route-jobs">
+            <div class="table-responsive" th:fragment="jobs">
                 <table class="data-table data-table--stack" data-testid="trade-route-jobs">
                     <thead>
                         <tr>

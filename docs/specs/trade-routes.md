@@ -3130,7 +3130,8 @@ On top of REQ-TRADE-165:
   "Speichern"; switching off asks first in the confirm dialog that names the consequence. Below, the
   card "Datenjobs" lists the price, distance and jump-point jobs and the rating and flight cleanups
   (REQ-TRADE-177) with interval, status, last run and result, and notes that the route snapshot is
-  built only while the switch is on.
+  built only while the switch is on. The card follows the section `sync-status` of the room
+  `admin-dashboard` (REQ-FE-015), so a finished run shows without a reload.
 - Every flip is audited (`TRADE_ROUTE_SETTINGS_CHANGED`, REQ-TRADE-170). The general settings
   endpoint `PUT /api/v1/settings/{key}` therefore refuses the key.
 
@@ -3141,7 +3142,8 @@ On top of REQ-TRADE-165:
 - [x] A stale version of the setting answers `409`.
 
 **Enforced by:** `TradeRouteGateTest`, `TradeRouteSettingsServiceTest`, `SystemSettingServiceTest`,
-`StoredTradeDataJobsTest`, `TradeRouteAdminPageRenderTest` · **Code:** `TradeRouteSwitch`,
+`StoredTradeDataJobsTest`, `TradeRouteAdminPageRenderTest`, `TradeRouteBackendClientTest`,
+`trade-route-admin.test.mjs` · **Code:** `TradeRouteSwitch`,
 `TradeRouteSettingsService`, `ModuleOwnedSettings`, `/admin/trade-routes`, V655 · **State:** the
 card "Datenjobs" lists the price, distance and jump-point jobs; the two cleanups join it with the
 jobs themselves
@@ -3152,6 +3154,10 @@ jobs themselves
   `404 TRADE_ROUTES_DISABLED`: route jobs, saved, shared, unit and mission routes, stop ratings,
   flights and the history, web and exchange (REQ-TXCH-001). One guard before every controller of the
   module decides this, so a new endpoint is closed unless it is marked to answer.
+- The web pages have the same guard before every controller of their domain. It closes them only when
+  the backend says that the tool is off; while the switch cannot be read, the backend's guard
+  decides. The web app remembers the answer for 30 seconds, so a flip reaches every running copy
+  within that time.
 - The navigation group "Handel" shows none of the route tool's pages, the quick access included;
   the mission page shows no tab "Routen"; no running-flight bar shows.
 - Every route-tool address shows "Signal verloren – Der Routenplaner ist derzeit nicht
@@ -3169,8 +3175,11 @@ jobs themselves
 - [ ] Switching off and on again keeps every stored route, report and flight.
 - [ ] With the switch off a starmap link with a route opens the map and its note, and measuring works.
 
-**Enforced by (the backend):** `TradeRouteGateTest`, which calls every endpoint of the module ·
-**Code:** `TradeRouteGate`, `AnswersWhileSwitchedOff`
+**Enforced by (the backend):** `TradeRouteGateTest`, which calls every endpoint of the module and
+finds a route-tool path another module serves ungated · **Enforced by (the web pages):**
+`TradeRoutePageGateTest`, `TradeRouteAdminPageRenderTest` (the page "Signal verloren"),
+`NavigationTradeRoutesTest`, `TradeRouteNavigationAdviceTest`, `RememberedSwitchTest` · **Code:**
+`TradeRouteGate`, `TradeRoutePageGate`, `TradeRouteFeatureState`, `AnswersWhileSwitchedOff`
 
 #### REQ-TRADE-169 — The data jobs run whatever the switch; the snapshot is built only while it is on
 
@@ -3298,7 +3307,8 @@ ceiling of REQ-AUDIT-006.
 
 - [x] An hourly price run records one `CATALOGUE_SYNC_RUN_FINISHED` with `job=prices`.
 
-**Enforced by:** `SyncRunServiceTest`, `UexCommodityPriceSchedulerTest`
+**Enforced by:** `SyncRunServiceTest`, `UexCommodityPriceSchedulerTest`,
+`AdminAuditLogModalRenderMvcTest` (the detail in the viewer's catalogue tab)
 
 #### REQ-TRADE-175 — Route jobs, reading, personal settings, single reports and personal flights are not audited
 
@@ -3320,6 +3330,8 @@ Each is a documented exception of REQ-AUDIT-001:
 **Acceptance**
 
 - [ ] A search, a report and a personal flight's tick each record no audit row.
+
+**Enforced by (the search and the stop overheads):** `TradeRouteUnauditedActionsTest`
 
 ### Notice
 

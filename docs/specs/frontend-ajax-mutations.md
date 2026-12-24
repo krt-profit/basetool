@@ -662,7 +662,8 @@ conflicts through the shared reload-confirm. And
 **notification-rules** dropped its `location.reload()` after save / delete: it re-swaps its
 `admin/notification-rules :: rules` table fragment (`?fragment=rules`) instead (REQ-NOTIF-007).
 Neither page takes part in the live multi-user sync. Of the admin pages above, the P4K import page
-joins the `catalogue-admin` room and the sync reports page the `admin-dashboard` room; the room
+joins the `catalogue-admin` room, the sync reports page and the trade-route page (`/admin/trade-routes`)
+the `admin-dashboard` room; the room
 table of REQ-FE-015 lists every admin page that joins one.
 
 The **exchange registry** page (`/admin/exchange-clients`, REQ-XCH-003) follows the same shape: every
@@ -1403,7 +1404,7 @@ is the same either way. Covered topics and their section whitelists:
 | `members` (global)       | roster                                                                                                                        | no            | `ROLE_ADMIN` (local check — the `/members` class-level page gate)                                     |
 | `member:{userId}`        | roles (the role tab of `/members/{id}/edit`, REQ-SEC-088)                                                                     | no            | `ROLE_ADMIN` (local check, no probe; the member is admitted only as an admin)                         |
 | `exchange-clients` (global) | registry, undoRuns (the admin bulk undo runs, REQ-XCH-034)                                                                    | no            | `ROLE_ADMIN` (local check — the `/admin/exchange-clients` class-level page gate)                      |
-| `admin-dashboard` (global) | deletion-requests, discord-registrations, terms, sync-status (the admin dashboard widgets, REQ-UI-034, ADR-0328; the sync reports page follows sync-status, the Discord registration queue discord-registrations, REQ-SEC-090) | no            | `ROLE_ADMIN` (local check; the backend publishes it after the commit)                                 |
+| `admin-dashboard` (global) | deletion-requests, discord-registrations, terms, sync-status (the admin dashboard widgets, REQ-UI-034, ADR-0328; the sync reports page and the data jobs of `/admin/trade-routes` follow sync-status, the Discord registration queue discord-registrations, REQ-SEC-090) | no            | `ROLE_ADMIN` (local check; the backend publishes it after the commit)                                 |
 | `org-structure` (global) | units, forms | no | authenticated (the admin sections stay protected per fragment) |
 | `hangar:{userId}`        | ships                                                                                                                         | no            | the member whose id it is, or `ROLE_ADMIN` for the admin member hangar (local check against the socket's subject and authorities, fails closed) |
 | `hangar-unit:{orgUnitId}` | ships (the unit tab with a pinned unit, ADR-0260)                                                                            | no            | `GET /api/v1/hangar/units/{id}/overview-access` (the unit-overview scope, REQ-HANGAR-003)             |
@@ -2331,9 +2332,9 @@ the JSON proxies every `krtFetch` call goes through — must not invoke them, be
 serialised by Jackson and can never read a model attribute.
 
 The scope selector is the marker annotation `UsesLayoutModel`, applied alongside `@Controller` on
-every view controller; the nine layout advices (six in `kernel.layout`, `NavigationAdvice`,
-`SupplyNavigationAdvice`, `PurchasingNavigationAdvice`) declare `@ControllerAdvice(annotations =
-UsesLayoutModel.class)`. The layout model is therefore **opt-in**: a controller added without the
+every view controller; the ten layout advices (six in `kernel.layout`, `NavigationAdvice`,
+`SupplyNavigationAdvice`, `PurchasingNavigationAdvice`, `TradeRouteNavigationAdvice`) declare
+`@ControllerAdvice(annotations = UsesLayoutModel.class)`. The layout model is therefore **opt-in**: a controller added without the
 marker costs nothing, which is the correct default for this spec's JSON surface. See ADR-0165 for
 why the two obvious selectors — the `@Controller` stereotype, and a base package — both fail.
 
@@ -3129,7 +3130,7 @@ A backend failure is mapped once, by `BackendErrorMapper` (REQ-FE-029), and answ
   joined session gate's refusal to the gate's hand-off. Only code where a gate's refusal must not
   propagate keeps the reauthentication-only `SectionFallback.rethrowIfReauthenticationRequired`: a
   servlet filter, a gate's own status read, the error handler and the layout chrome
-  (`LayoutContextLoader`, `OrgUnitContextAdvice`, `SupplyFeatureState`), which also renders on the
+  (`LayoutContextLoader`, `OrgUnitContextAdvice`, `RememberedSwitch`), which also renders on the
   pages a gate leaves open.
 - **A page reader is the place a page's section fallbacks live.** Where a page has section
   fallbacks, defaults or parallel loads, a per-domain page reader above the typed client reads it as
