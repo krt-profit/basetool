@@ -188,6 +188,22 @@ class P4kCargoContainerImportTest {
   }
 
   @Test
+  void anUnresolvedLoadout_keepsTheStoredSizes_unlessTheFreightIsComplete() {
+    ShipType titan = titan();
+    runs.apply(P4kTestCatalogues.bytes(withSmallGrid()), false);
+    ObjectNode open = withLargeGrid();
+    ObjectNode cargo = P4kReducedRecords.cargo(open, P4kTestCatalogues.PLAYER_SHIP);
+    cargo.put("unresolvedLoadout", true);
+
+    runs.apply(P4kTestCatalogues.bytes(open), false);
+    assertThat(reload(titan).getCargoContainerScu()).containsExactly(1.0);
+
+    ((ObjectNode) cargo.get("freight")).put("scu", 8.0).put("complete", true);
+    runs.apply(P4kTestCatalogues.bytes(open), false);
+    assertThat(reload(titan).getCargoContainerScu()).containsExactly(1.0, 2.0, 32.0);
+  }
+
+  @Test
   void aCatalogueWithoutPurposes_keepsTheStoredSizes() {
     ShipType titan = titan();
     runs.apply(P4kTestCatalogues.bytes(withSmallGrid()), false);

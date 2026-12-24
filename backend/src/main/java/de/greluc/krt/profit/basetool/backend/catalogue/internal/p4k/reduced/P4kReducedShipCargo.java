@@ -102,8 +102,8 @@ final class P4kReducedShipCargo {
    * Lists the freight grids a ship mounts, several of one definition one by one.
    *
    * @param shipGuid the ship's GUID
-   * @return the freight mounts; {@code null} when the catalogue does not list every mount or leaves
-   *     the purpose of one open
+   * @return the freight mounts; {@code null} when the purpose of a mount is open, and when the
+   *     loadout is unresolved while the freight total is incomplete
    */
   @Nullable
   List<FreightMount> freightMounts(@NotNull String shipGuid) {
@@ -125,7 +125,10 @@ final class P4kReducedShipCargo {
     List<JsonNode> rows = P4kReducedCells.list(cargo.get("mounts"));
     List<P4kCargoMount> mounts = new ArrayList<>(rows.size());
     List<FreightMount> freight = new ArrayList<>();
-    boolean told = Boolean.FALSE.equals(P4kReducedCells.bool(cargo.get("unresolvedLoadout")));
+    Boolean freightComplete = P4kReducedCells.bool(cargo.path("freight").get("complete"));
+    boolean told =
+        Boolean.TRUE.equals(freightComplete)
+            || Boolean.FALSE.equals(P4kReducedCells.bool(cargo.get("unresolvedLoadout")));
     for (JsonNode cell : rows) {
       P4kReducedPortPosition position = P4kReducedPortPosition.read(ship, cell.get("position"));
       P4kCargoMount mount =
@@ -142,7 +145,7 @@ final class P4kReducedShipCargo {
     return new Facts(
         role(cargo.path("freight")),
         new P4kShipCargo(
-            P4kReducedCells.bool(cargo.path("freight").get("complete")),
+            freightComplete,
             installedComplete
                 ? P4kReducedCells.sourcedNumber(cargo.get("scu"))
                 : P4kSourced.absent(),

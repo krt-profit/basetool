@@ -5029,9 +5029,10 @@ loadout record and port ordinals, and from there by owner GUID and component ord
   list). The sizes do not depend on the totals of REQ-P4K-031 being complete.
 - **Unknown.** The import states no sizes, so the stored ones stay (REQ-P4K-031), while the
   catalogue lists one of the three datasets with a restricted selection or states no container,
-  and for a ship with an unresolved loadout, a grid of missing, unreadable or unknown purpose, or a
-  freight grid whose port leads to no placement, to several grids, or to one whose owner, mining
-  flag, interior or limits it cannot read. An export without purposes therefore states none.
+  and for a ship with an unresolved loadout and an incomplete freight total, a grid of missing,
+  unreadable or unknown purpose, or a freight grid whose port leads to no placement, to several
+  grids, or to one whose owner, mining flag, interior or limits it cannot read. An export without
+  purposes therefore states none.
 - **Origin.** The sizes take the strictest origin of the mounts, grids and container shapes they
   rest on (REQ-P4K-085); a shape several items state takes the most open of their origins.
 - **Read.** The ship catalogue projection carries the sizes (`ShipCatalogueFacts.cargoContainerScu`,
@@ -5045,6 +5046,7 @@ loadout record and port ordinals, and from there by owner GUID and component ord
   ship's grids join ascending and distinct, with their origin.
 - [x] A smallest permitted size leaves out smaller containers; a mining-only grid and another
   facility take none; a ship without a freight grid stores an empty list.
+- [x] A complete freight total gives the sizes also while another part of the loadout is unresolved.
 - [x] A workbench's grid adds no size, also while the ship's totals are incomplete; a freight grid
   without a placement or with two, an unreadable purpose and an export without purposes keep the
   stored sizes.
