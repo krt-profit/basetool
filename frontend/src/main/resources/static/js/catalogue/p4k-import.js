@@ -277,7 +277,8 @@ function loadJobs() {
     readJobs(jobsUrl())
         .then((jobs) => {
             if (!Array.isArray(jobs)) {
-                if (!gated) keepPolling(false);
+                if (awaitsApply() && !gated) keepPolling(false);
+                else stopPolling();
                 return;
             }
             lastJobs = jobs;
