@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-22.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-24.
 > **Owner area:** LXCH · **Related ADRs:** [ADR-0495](../adr/0495-loadouts-are-a-resource-of-their-own-on-the-exchange.md),
 > [ADR-0216](../adr/0216-the-exchange-api-is-a-separate-contract-on-the-ingest-gateway.md),
 > [ADR-0219](../adr/0219-the-exchange-contract-grows-additively-under-a-path-major-version.md),
@@ -20,7 +20,7 @@ the error contract stay in [`external-exchange.md`](external-exchange.md).
 - **A client gets no computed values.** It computes by p4kx's contract.
 - **Without a loadout scope a client learns nothing about loadouts,** not through a trade route either.
 
-It was written before VerseKit answered the plan; the answers amend it.
+VerseKit, the first client, accepted this contract unchanged on 2026-12-24.
 
 ## Requirements
 
@@ -97,6 +97,10 @@ Each entry has a **status**: fits, unverified, slot gone, no longer fits, or ite
 comes again in the feed when an import changes a status, and when the active mark, a share or its
 dormancy changes.
 
+**A patch change that clears an active mark leaves the loadout.** A ship that a wipe takes takes its
+loadouts along (REQ-LOADOUT-019); their tombstones name the patch change, and a client may keep a
+copy of its own.
+
 **Acceptance**
 
 - [ ] An import that makes one entry stale brings that loadout into the next delta and no other.
@@ -148,7 +152,9 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 - The state after the op is judged by the rules of the web (REQ-LOADOUT-005, REQ-LOADOUT-007,
   REQ-LOADOUT-010). **One refused slot refuses the whole op,** which names every slot concerned.
 - Moving an entry has no op: a client sets the target and resets the source.
-- A first sync links before it creates, as for ships (REQ-XCH-017).
+- A first sync links before it creates, as for ships (REQ-XCH-017). It may span several sets, and then
+  links across all of them before it creates. It never sets the active mark.
+- Creating a loadout again that a wipe took needs `override`, like one deleted elsewhere.
 - A set holds at most 100 ops and 2,000 slot changes, and costs one unit of the daily quota. Both numbers
   are estimates; a load test before the release checks them.
 
@@ -262,9 +268,10 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   resource pages and one changelog entry come with the slice that builds a route (REQ-XCH-026,
   REQ-XCH-036).
 - Name, Erkul link and note are member free text.
-- No client gets a scope before its amendment in `docs/legal/approved-clients.md`. VerseKit's also needs
-  `exchange.catalog.loadouts.read`. Amendment and registry grant follow the release, each with a yes from
-  the owner.
+- No client gets a scope before its amendment in `docs/legal/approved-clients.md`. VerseKit's first one
+  covers `exchange.loadouts.read`, `exchange.loadouts.write` and `exchange.catalog.loadouts.read`; notes
+  and sharing need another one. Amendment and registry grant follow the release, each with a yes from the
+  owner.
 
 **Acceptance**
 
