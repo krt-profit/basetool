@@ -247,6 +247,20 @@ await test('a page rendered as a gate page keeps the browser where it is', async
     assert.deepEqual(h.navigations, []);
 });
 
+await test('only a gate that takes the browser over calls onGate', async () => {
+    const gates = [];
+    const answers = {
+        login: reply(401, '{}', { ...JSON_TYPE, 'X-Reauthenticate': '/oauth2/login' }),
+        terms: reply(403, '', { 'X-Terms-Acceptance-Required': '/terms' }),
+        redirected: reply(200, '<html></html>', {}, true),
+        ok: reply(200, '{}', JSON_TYPE),
+    };
+    for (const [name, answer] of Object.entries(answers)) {
+        await harness([answer]).krtFetch.get('/x', { onGate: () => gates.push(name) });
+    }
+    assert.deepEqual(gates, ['login', 'terms']);
+});
+
 await test('a redirected answer is refused, not parsed', async () => {
     const h = harness([reply(200, '<html>login</html>', { 'Content-Type': 'text/html' }, true)]);
     assert.equal(await h.krtFetch.get('/a'), null);

@@ -78,6 +78,8 @@ import java.util.List;
  *     back, or {@code null} when the result names none
  * @param standingHolds what the mass guard holds back since an earlier run and the run leaves
  *     standing, or {@code null} in a result stored without them
+ * @param basedOnRunId the newest applied run when the run was computed, or {@code null}
+ * @param massGuardIgnored why the ticked mass-guard box released nothing, or {@code null}
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @DtoMirror
@@ -110,7 +112,9 @@ public record P4kImportResultDto(
     String runId,
     List<Sweep> sweeps,
     Integer massGuardPercent,
-    List<Hold> standingHolds) {
+    List<Hold> standingHolds,
+    String basedOnRunId,
+    @BackendEnumAsString String massGuardIgnored) {
 
   /**
    * What the mass guard still holds back since an earlier run (REQ-P4K-012).

@@ -192,6 +192,18 @@ test('a job listed between the request and its lost answer is the awaited one', 
     assert.deepEqual(page.ends, []);
 });
 
+test('two APPLYs without an answer are both awaited, and a missing one is told', async () => {
+    const page = new Page();
+    page.poll.awaitUnconfirmed(page.poll.attempt('p-1'));
+    await page.answer([]);
+    page.poll.awaitUnconfirmed(page.poll.attempt('p-2'));
+    await page.answer([{ ...DONE, id: 'a-2', previewJobId: 'p-2' }]);
+    assert.equal(page.poll.state(), 'awaiting', 'the first is still missing');
+    page.time = WAIT_MS;
+    page.tick();
+    assert.deepEqual(page.ends, ['UNCONFIRMED']);
+});
+
 test('the wait expires, stops the poll and says so', async () => {
     const page = new Page();
     page.poll.awaitUnconfirmed(page.poll.attempt('p-1'));

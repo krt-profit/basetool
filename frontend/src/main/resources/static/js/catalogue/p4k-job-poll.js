@@ -81,8 +81,8 @@ export function createJobPoll(config) {
     let left = false;
     let active = true;
     let failedReads = 0;
-    /** @type {(ApplyAttempt & { until: number }) | null} */
-    let awaited = null;
+    /** @type {(ApplyAttempt & { until: number })[]} */
+    let awaited = [];
     /** @type {Set<string>} */
     let listedApplies = new Set();
     /** @type {Set<string> | null} */
@@ -97,7 +97,7 @@ export function createJobPoll(config) {
      */
     function state() {
         if (active && failedReads < JOB_POLL_MAX_FAILED_READS) return 'active';
-        return awaited && now() < awaited.until ? 'awaiting' : 'idle';
+        return awaited.some((attempt) => now() < attempt.until) ? 'awaiting' : 'idle';
     }
 
     function startPolling() {
@@ -112,8 +112,8 @@ export function createJobPoll(config) {
         }
         /** @type {JobPollEnd | null} */
         let end = active ? 'UNREADABLE' : null;
-        if (awaited) end = 'UNCONFIRMED';
-        awaited = null;
+        if (awaited.length > 0) end = 'UNCONFIRMED';
+        awaited = [];
         active = false;
         failedReads = 0;
         if (end && !left) config.onEnd(end);
@@ -168,16 +168,13 @@ export function createJobPoll(config) {
         const applies = jobs.filter((job) => job.kind === 'APPLY');
         listedApplies = new Set(applies.map((job) => job.id || ''));
         active = jobs.some(isActiveJob);
-        const attempt = awaited;
-        if (
-            attempt &&
-            applies.some(
-                (job) =>
-                    job.previewJobId === attempt.previewId && !attempt.listed.has(job.id || ''),
-            )
-        ) {
-            awaited = null;
-        }
+        awaited = awaited.filter(
+            (attempt) =>
+                !applies.some(
+                    (job) =>
+                        job.previewJobId === attempt.previewId && !attempt.listed.has(job.id || ''),
+                ),
+        );
         const finished = applies.filter((job) => !isActiveJob(job)).map((job) => job.id || '');
         const known = finishedApplies || new Set(finished);
         finishedApplies = new Set([...known, ...finished]);
@@ -214,13 +211,13 @@ export function createJobPoll(config) {
         },
 
         /**
-         * Waits for an APPLY nobody confirmed; a job of its preview the list did not hold when it
-         * was sent ends the wait.
+         * Waits for an APPLY nobody confirmed, beside those already awaited; a job of its preview
+         * the list did not hold when it was sent ends its wait.
          *
          * @param {ApplyAttempt} attempt the attempt
          */
         awaitUnconfirmed(attempt) {
-            awaited = { ...attempt, until: now() + JOB_POLL_WAIT_MS };
+            awaited.push({ ...attempt, until: now() + JOB_POLL_WAIT_MS });
             expect();
         },
 

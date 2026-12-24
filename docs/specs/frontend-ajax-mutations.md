@@ -254,8 +254,9 @@ behaves on session loss and at the consent gate exactly like a write. There is o
   navigated away or when the answer came through a redirect, which for a background read is a login
   or consent page rather than the resource. Any other answer is resolved as the `Response`, ok or
   not; a transport failure or an abort rejects, as `fetch` does. `opts`: `accept`, extra `headers`,
-  an `AbortSignal` (`signal`), and a supersede `key` — a later read with the same key aborts the
-  earlier one still in flight.
+  an `AbortSignal` (`signal`), a supersede `key` — a later read with the same key aborts the
+  earlier one still in flight — and `onGate`, called only when a gate took the browser over, so a poll
+  can tell a page being left from a refused answer.
 - **`krtFetch.getJson(url, opts)`** reads through `get` with `Accept: application/json` and resolves
   the parsed body of a 2xx JSON answer (null for a `204`). Anything else rejects with a
   `KrtReadError` (`reason` `refused` / `status` / `not-json`, the `status`, and the parsed problem

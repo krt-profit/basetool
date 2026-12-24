@@ -17,7 +17,7 @@ success, leaves a sibling/peer view stale, or hand-rolls a `fetch`/CSRF write ou
 incomplete — extend the standard to cover it, don't fall back to a reload.
 
 **Reads go through `krtFetch` too (REQ-FE-031).** `krtFetch.getJson(url)` for JSON,
-`krtFetch.get(url, {accept, headers, signal, key})` for a fragment, a blob or a status the caller
+`krtFetch.get(url, {accept, headers, signal, key, onGate})` for a fragment, a blob or a status the caller
 reads itself. Both send the background marker, hand a lost session or the consent gate to the
 navigation, and refuse a redirected answer (`get` resolves null, `getJson` rejects). A raw `fetch`
 or `XMLHttpRequest` fails `:frontend:lintJs` outside `krt-fetch.js` and `krt-client-error.js`, and

@@ -38,7 +38,8 @@ class P4kImportResultDtoTest {
           "sweeps": [
             {"kind": "ITEM", "outcome": "SKIPPED_MASS_GUARD", "known": 15, "toStamp": 1, "stored": 30}
           ],
-          "standingHolds": [{"kind": "ITEM", "dataset": "itemTags", "known": 15}]
+          "standingHolds": [{"kind": "ITEM", "dataset": "itemTags", "known": 15}],
+          "massGuardIgnored": "PREVIEW_OUTDATED"
         }
         """;
 
@@ -48,5 +49,6 @@ class P4kImportResultDtoTest {
     assertThat(page.at("/standingHolds/0/kind").asString()).isEqualTo("ITEM");
     assertThat(page.at("/standingHolds/0/dataset").asString()).isEqualTo("itemTags");
     assertThat(page.at("/standingHolds/0/known").asInt()).isEqualTo(15);
+    assertThat(page.at("/massGuardIgnored").asString()).isEqualTo("PREVIEW_OUTDATED");
   }
 }
