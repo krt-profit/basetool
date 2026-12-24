@@ -2462,7 +2462,8 @@ REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-
   `scu` as the installed total of all three. A role counts only while its `complete` is `true`.
   - The complete freight leads `scu` and `freight_scu`; crafting and mining go into `crafting_scu`
     and `mining_scu`, the installed total, while `scuComplete`, into `installed_scu` (`V556`), each
-    with the origin of its own marker. No planning reads those three.
+    with the origin of its own marker; an empty marker counts as encrypted and leaves the value
+    confirmed. No planning reads those three.
   - An incomplete or missing role changes no stored value of it; a confirmed freight stays confirmed
     and loses its origin (REQ-P4K-085). An export without roles therefore writes the installed total
     alone. A stored `scu` that differs from the installed total goes to `external_sync_report` with

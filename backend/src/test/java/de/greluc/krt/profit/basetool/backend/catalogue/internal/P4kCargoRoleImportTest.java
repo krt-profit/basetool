@@ -104,17 +104,26 @@ class P4kCargoRoleImportTest {
 
   @ParameterizedTest
   @CsvSource({
-    "freight,scu;freight_scu;freight_complete",
-    "crafting,crafting_scu",
-    "mining,mining_scu"
+    "freight,true,scu;freight_scu;freight_complete",
+    "freight,,scu;freight_scu;freight_complete",
+    "crafting,true,crafting_scu",
+    "crafting,,crafting_scu",
+    "mining,true,mining_scu",
+    "mining,,mining_scu"
   })
-  void eachRole_marksItsOwnColumnsAlone(@NotNull String role, @NotNull String encryptedColumns) {
+  void eachRole_marksItsOwnColumnsAlone_andStaysConfirmed(
+      @NotNull String role, @Nullable Boolean marker, @NotNull String encryptedColumns) {
     ObjectNode root = cargo(12.0, 2.0, 0.0, 14.0);
     ((ObjectNode) P4kReducedRecords.cargo(root, SHIP).get(role))
-        .put("containsEncryptedSource", true);
+        .put("containsEncryptedSource", marker);
 
-    P4kValueOrigins origins = apply(root).getP4kValueOrigins();
+    ShipType ship = apply(root);
+    P4kValueOrigins origins = ship.getP4kValueOrigins();
 
+    assertThat(ship.getScu()).isEqualByComparingTo("12");
+    assertThat(ship.getFreightComplete()).isTrue();
+    assertThat(ship.getCraftingScu()).isEqualByComparingTo("2");
+    assertThat(ship.getMiningScu()).isEqualByComparingTo("0");
     List<String> encrypted = List.of(encryptedColumns.split(";"));
     assertThat(CARGO_COLUMNS)
         .allSatisfy(column ->
