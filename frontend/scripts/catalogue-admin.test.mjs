@@ -925,6 +925,30 @@ await test('the storage-place dialog tells objects of one name apart by class na
     );
 });
 
+await test('a link candidate separates only the facts it has', () => {
+    const candidateRow = load('catalogue/starmap.js', {}, undefined, STARMAP_STUBS).fn(
+        'candidateRow',
+    );
+    const facts = (/** @type {Record<string, string | null>} */ o) =>
+        /data-value--mono">([^<]*)</.exec(
+            rendered(candidateRow({ id: 'o-1', name: 'A', ...o })),
+        )?.[1];
+
+    assert.equal(
+        facts({ className: 'Stanton3', type: 'Planet', starSystem: 'stanton' }),
+        'Stanton3 · Planet · stanton',
+    );
+    assert.equal(
+        facts({ className: 'Stanton3', type: 'Planet', starSystem: null }),
+        'Stanton3 · Planet',
+    );
+    assert.equal(
+        facts({ className: 'Stanton3', type: null, starSystem: 'stanton' }),
+        'Stanton3 · stanton',
+    );
+    assert.equal(facts({ className: null, type: null, starSystem: null }), '');
+});
+
 await test('a taken name is told at the name field and keeps the dialog with its input', async () => {
     const { page, name, error } = storageDialogPage();
     name.value = 'QV Extraction Station';
