@@ -883,7 +883,7 @@
         gap: var(--space-2);
     }
     .map-top__row--chips {
-        max-width: calc(100% + 2 * var(--space-2));
+        max-width: calc(100% - var(--touch-target));
         margin-inline: calc(-1 * var(--space-2));
         padding-inline: var(--space-2);
     }
@@ -903,6 +903,9 @@
     .map-top > .map-note {
         pointer-events: auto;
     }
+    .map-top > .map-note {
+        max-width: min(34rem, 100% - var(--touch-target) - var(--space-2));
+    }
     .map-top .filter-chip {
         display: inline-flex;
         align-items: center;
@@ -919,6 +922,7 @@
         cursor: default;
     }
     .map-top .filter-chips__reset {
+        min-height: var(--touch-target-dense);
         padding-inline: var(--space-2);
         background-color: color-mix(in srgb, var(--color-primary) 16%, var(--surface-panel));
         border-radius: var(--radius-sm);
@@ -1016,18 +1020,17 @@
             max-width: calc(100% + 2 * var(--space-2) - 2 * var(--clip-fade));
         }
     }
-    @container map-page ((width < 768px) and (height >= 520px)) or ((width >= 768px) and (height < 520px)) {
-        .map-top__row--chips {
-            max-width: calc(100% - var(--touch-target));
-        }
-
-        .map-top > .map-note {
-            max-width: min(34rem, 100% - var(--touch-target) - var(--space-2));
-        }
-    }
     @container map-page (width < 768px) and (height < 520px) {
         .map-top {
             top: var(--space-1);
+        }
+
+        .map-top__row--chips {
+            max-width: calc(100% + 2 * var(--space-2));
+        }
+
+        .map-top > .map-note {
+            max-width: 34rem;
         }
 
         .map-controls {
@@ -1152,16 +1155,16 @@
             row-gap: var(--space-4);
         }
 
-        .map-top .filter-chip__remove {
+        .map-top :is(.filter-chip__remove, .filter-chips__reset) {
             position: relative;
         }
 
-        .map-top .filter-chip__remove::before {
+        .map-top :is(.filter-chip__remove, .filter-chips__reset)::before {
             content: '';
             position: absolute;
             top: 50%;
             left: 50%;
-            width: var(--touch-target);
+            width: max(100%, var(--touch-target));
             height: var(--touch-target);
             transform: translate(-50%, -50%);
         }

@@ -58,14 +58,14 @@
                                 <h3 class="map-menu__title" id="starmap-kinds-title" th:text="#{starmap.page.filter.kindsTitle}">Arten</h3>
                                 <ul class="count-tiles" aria-labelledby="starmap-kinds-title" data-map-kinds></ul>
                                 <div class="map-filter__foot">
-                                    <button type="button" class="btn btn-ghost" data-map-filter="reset" th:text="#{starmap.page.filter.reset}">Zurücksetzen</button>
+                                    <button type="button" class="btn btn-ghost" data-map-filter="reset" th:text="#{filter.resetAll}">Alle zurücksetzen</button>
                                     <button type="button" class="btn btn-ghost" data-map-filter-done th:text="#{starmap.page.filter.done}">Fertig</button>
                                 </div>
                             </div>
                         </div>
                         <button type="button" class="btn btn-ghost" id="starmap-measure-toggle" aria-pressed="false"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-ruler"/></svg> <span th:text="#{starmap.page.measure}">Messen</span></button>
                     </div>
-                    <div class="map-top__row map-top__row--chips" id="starmap-chips" role="group" th:aria-label="#{starmap.page.filter.chips}"></div>
+                    <div class="map-top__row map-top__row--chips" id="starmap-chips" role="group" hidden th:aria-label="#{starmap.page.filter.chips}"></div>
                 </div>
                 <div class="map-bottom">
                     <div id="starmap-status" role="status"></div>
@@ -170,7 +170,7 @@
         'filter': /*[[#{starmap.page.filter}]]*/ 'Filter',
         'filter.active': /*[[#{starmap.page.filter.active}]]*/ 'Filter, {0} aktiv',
         'filter.remove': /*[[#{starmap.page.filter.remove}]]*/ 'Filter {0} entfernen',
-        'filter.reset': /*[[#{starmap.page.filter.reset}]]*/ 'Zurücksetzen',
+        'filter.resetAll': /*[[#{filter.resetAll}]]*/ 'Alle zurücksetzen',
         'filter.only': /*[[#{starmap.page.filter.only}]]*/ 'Nur {0}',
         'filter.kinds': /*[[#{starmap.page.filter.kinds}]]*/ '{0} von 9 Arten',
         'filter.withStock': /*[[#{starmap.page.filter.withStock}]]*/ 'Nur mit Bestand',

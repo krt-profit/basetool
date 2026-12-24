@@ -97,7 +97,7 @@ function chipRow(chips, added) {
         return krtHtml`<span class="filter-chip${added.has(text) ? ' is-added' : ''}"><span class="filter-chip__text" title="${text}">${text}</span> <button type="button" class="filter-chip__remove" data-map-filter="${step}" aria-label="${remove}" title="${remove}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-close"></use></svg></button></span>`;
     })}${
         chips.length > 1
-            ? krtHtml`<button type="button" class="filter-chips__reset" data-map-filter="${filterStep('reset')}">${mapText('filter.reset')}</button>`
+            ? krtHtml`<button type="button" class="filter-chips__reset" data-map-filter="${filterStep('reset')}">${mapText('filter.resetAll')}</button>`
             : ''
     }`;
 }
@@ -135,6 +135,7 @@ export function renderFilter({ menu, chips: row }, filter, model, system, stockL
     const badge = find('[data-map-filter-count]');
     badge.hidden = chips.length === 0;
     badge.textContent = String(chips.length);
+    row.hidden = chips.length === 0;
     updateRegion(row, chipRow(chips, added));
     for (const input of /** @type {NodeListOf<HTMLInputElement>} */ (
         menu.querySelectorAll('[data-map-layer]')

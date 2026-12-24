@@ -75,7 +75,7 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   and a station is known by its UEX link alone. Landing zones show as special sites until then.
 - In the **starting state** a single object of a kind that is off still shows when it has a UEX link
   or a storage place. Once a member switches a kind, off means off for all its objects.
-  *Zurücksetzen* restores the starting state.
+  *Alle zurücksetzen* restores the starting state.
 
 **Acceptance**
 
@@ -410,8 +410,8 @@ accepted this.
   holds its longest name and a number of three digits, on two lines where it is narrow.
 - A match whose kind is off stays off, and the list says „5 weitere Treffer in ausgeschalteten Arten:
   einblenden".
-- Active filters show as removable chips and are counted on the filter button. *Zurücksetzen* restores
-  the kinds' starting state and clears the rest.
+- Active filters show as removable chips and are counted on the filter button. *Alle
+  zurücksetzen* restores the kinds' starting state and clears the rest.
 - Commodity, item and stock are asked from the backend, which returns the matching places only. A
   failed request is shown as one, never as „Keine Treffer".
 

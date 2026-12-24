@@ -1842,8 +1842,11 @@ for (const view of ['top', 'schema', 'globe']) {
     assert.equal(button.focused, focused);
     assert.deepEqual(await remove('equipment:REFUEL'), []);
     assert.deepEqual([button.focused, row.markup], [focused + 1, ''], 'at last the filter button');
+    assert.equal(row.hidden, true, 'a row without chips is gone');
     await page.step('equipment:CLINIC');
     await page.step('equipment:REFUEL');
+    assert.equal(row.hidden, false);
+    assert.match(row.markup, /filter\.resetAll/);
     assert.deepEqual(await remove('reset'), []);
     assert.equal(button.focused, focused + 2, 'so does the reset');
 }
