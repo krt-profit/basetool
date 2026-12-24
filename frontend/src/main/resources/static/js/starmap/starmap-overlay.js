@@ -22,9 +22,13 @@
  * the group, body or system that holds it on this level. It knows nothing of the page.
  */
 
+import { lineUp } from '/js/starmap/starmap-node-signs.js';
+
 /** @import { MapNode, ScreenPoint } from '/js/starmap/starmap-frame.js' */
-/** @import { LayerPath, LayerState, LayerView } from '/js/starmap/starmap-layers.js' */
+/** @import { LayerPath, LayerSign, LayerState, LayerView } from '/js/starmap/starmap-layers.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
+/** @import { NodeSigns } from '/js/starmap/starmap-node-signs.js' */
+/** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
 
 /**
  * The placed data of the layers.
@@ -34,8 +38,8 @@
  *     label: string }[]} paths the ways
  * @property {{ at: ScreenPoint, text: string, state: LayerState, look: LayerPath['look'] }[]} badges
  *     the short texts, one per node and look
- * @property {{ at: ScreenPoint, sign: string, angle: number }[]} signs the signs; `angle` turns one on
- *     a way, in degrees
+ * @property {{ at: ScreenPoint, sign: LayerSign['sign'], angle: number }[]} signs the signs with their
+ *     middles; `angle` turns one on a way, in degrees
  */
 
 /** How many short texts a node shows before the rest is counted. */
@@ -43,9 +47,6 @@ const BADGE_TEXTS = 2;
 
 /** From how many short texts on the rest is counted. */
 const BADGE_COUNT_FROM = 4;
-
-/** Where the signs of a node stand beside its middle, and how far apart. */
-const SIGN_PLACE = { x: 7, y: -7, apart: 13 };
 
 /** Where the short text of a node stands beside its middle, in pixels. */
 const BADGE_PLACE = { x: 13, y: -13 };
@@ -109,9 +110,11 @@ export function joinBadges(texts) {
  * @param {LayerView} layers the data
  * @param {MapNode[]} nodes the nodes on screen
  * @param {StarmapModel} model the loaded objects
- * @returns {MapOverlay} the placed data
+ * @param {(rows: NodeSigns[]) => Map<MapNode, ScreenBox>} placeSigns finds the boxes of the signs that
+ *     stand beside nodes
+ * @returns {{ overlay: MapOverlay, signBoxes: Map<MapNode, ScreenBox> }} the placed data and the boxes
  */
-export function placeOverlay(layers, nodes, model) {
+export function placeOverlay(layers, nodes, model, placeSigns) {
     const shown = new Map(
         nodes.flatMap((node) =>
             (node.type === 'group' ? node.members : [node.id]).map((id) => [id, node]),
@@ -142,13 +145,14 @@ export function placeOverlay(layers, nodes, model) {
     const standing = layers.signs.flatMap(({ on, sign }) =>
         typeof on === 'string' ? [{ on, sign }] : [],
     );
-    const onNodes = [...byNode(standing, ({ on }) => anchor(on))].flatMap(([node, entries]) =>
-        [...new Set(entries.map(({ sign }) => sign))].map((sign, index) => ({
-            at: /** @type {ScreenPoint} */ ([
-                node.x + (SIGN_PLACE.x + index * SIGN_PLACE.apart) * besideOf(node),
-                node.y + SIGN_PLACE.y * besideOf(node),
-            ]),
-            sign,
+    const rows = [...byNode(standing, ({ on }) => anchor(on))].map(([node, entries]) => ({
+        node,
+        signs: [...new Set(entries.map(({ sign }) => sign))],
+    }));
+    const signBoxes = placeSigns(rows);
+    const onNodes = rows.flatMap(({ node, signs }) =>
+        lineUp(signs, /** @type {ScreenBox} */ (signBoxes.get(node))).map((placed) => ({
+            ...placed,
             angle: 0,
         })),
     );
@@ -164,7 +168,8 @@ export function placeOverlay(layers, nodes, model) {
             },
         ];
     });
-    return {
+    /** @type {MapOverlay} */
+    const overlay = {
         paths: layers.paths.flatMap((path) => {
             const found = way(path);
             if (!found) return [];
@@ -175,14 +180,5 @@ export function placeOverlay(layers, nodes, model) {
         badges,
         signs: [...onNodes, ...onWays],
     };
-}
-
-/**
- * Moves the signs of a large body out to its edge.
- *
- * @param {MapNode} node the node
- * @returns {number} how much farther out they stand than at a marker
- */
-function besideOf({ r }) {
-    return Math.max(1, r / 11);
+    return { overlay, signBoxes };
 }

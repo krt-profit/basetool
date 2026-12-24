@@ -24,6 +24,7 @@
 
 import { groupPlaces, pushApart } from '/js/starmap/starmap-crowding.js';
 import { placeLabels, placeRowLabels } from '/js/starmap/starmap-labels.js';
+import { placeNodeSigns } from '/js/starmap/starmap-node-signs.js';
 import { placeOverlay } from '/js/starmap/starmap-overlay.js';
 
 /** @import { MapFrame, MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
@@ -86,18 +87,22 @@ export function composeScene(frame, size, { selected, cursor }, { layers, model 
     const seen = frame.nodes.filter((node) => onScreen(node, size));
     const nodes =
         frame.nameWidth !== null ? seen : pushApart(groupPlaces(seen, size, single), size);
+    const arranged = frame.nameWidth !== null;
+    const { overlay, signBoxes } = placeOverlay(layers, nodes, model, (rows) =>
+        placeNodeSigns(rows, nodes, size, { selected, cursor }, arranged),
+    );
     return {
         nodes,
         labels:
             frame.nameWidth === null
-                ? placeLabels(nodes, size, { selected, cursor, single, front })
-                : placeRowLabels(nodes, frame.nameWidth, { selected, cursor, front }),
+                ? placeLabels(nodes, size, { selected, cursor, single, front }, signBoxes)
+                : placeRowLabels(nodes, frame.nameWidth, { selected, cursor, front }, signBoxes),
         lines: frame.lines,
         orbits: frame.orbits,
         equator: frame.equator,
         behind: frame.behind ?? new Set(),
         globe: frame.globe,
-        overlay: placeOverlay(layers, nodes, model),
+        overlay,
         state: { selected, cursor, front },
     };
 }

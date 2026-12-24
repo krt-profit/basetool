@@ -50,6 +50,31 @@ export function overlap(a, b) {
     );
 }
 
+/** The gap between what is drawn and the edge of the map area, in pixels. */
+const EDGE = 2;
+
+/** What a box outside the map area or under a button costs; more than any overlap. */
+const OUTSIDE = 5000;
+
+/**
+ * Makes a measure for how badly a box fits: what it shares with taken boxes, and a high price for one
+ * that leaves the map area or lies under a button.
+ *
+ * @param {MapSize} size the map area
+ * @param {ScreenBox[]} taken the taken boxes, to which more can be added
+ * @returns {(box: ScreenBox) => number} the measure, 0 for a free spot
+ */
+export function roomCost({ width, height, covered = [] }, taken) {
+    const isCut = (/** @type {ScreenBox} */ box) =>
+        box[0] < EDGE ||
+        box[1] < EDGE ||
+        box[2] > width - EDGE ||
+        box[3] > height - EDGE ||
+        covered.some((button) => overlap(box, button) > 0);
+    return (box) =>
+        taken.reduce((sum, other) => sum + overlap(box, other), 0) + (isCut(box) ? OUTSIDE : 0);
+}
+
 /**
  * Cuts a covered box off the side where that costs the least room.
  *
