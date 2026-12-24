@@ -974,7 +974,9 @@ case can add rows a run would remove without any run in between. So a named kind
 only while its removal is not larger than the number the preview showed; for a hold the preview only
 listed as standing that number is 0. A larger removal stays held, the other named ones are still
 released, and the result says so (`massGuardIgnored` = `REMOVAL_GREW`). Both conditions hold
-together: the same newest run, and no larger removal.
+together: the same newest run, and no larger removal. The pledge dataset is also held for too many
+new marks (REQ-P4K-087); the preview shows no number for them, and the same file and the same newest
+run bound them.
 
 While the smaller number counts, the preview and the
 result name it with a note and the stored number beside it, and the row's reason is
