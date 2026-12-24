@@ -17,11 +17,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.loadout.internal;
+package de.greluc.krt.profit.basetool.backend.loadout.api;
 
 import java.time.Instant;
 import java.util.UUID;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -32,17 +31,4 @@ import org.jetbrains.annotations.Nullable;
  * @param activeVersion the ship's counter of the mark, echoed by {@link ActiveLoadoutRequest}
  */
 public record ActiveLoadoutDto(
-    @Nullable UUID loadoutId, @Nullable Instant markedAt, long activeVersion) {
-
-  /**
-   * Maps a ship's mark.
-   *
-   * @param active the mark
-   * @return the DTO
-   */
-  static @NotNull ActiveLoadoutDto of(@NotNull ActiveLoadout active) {
-    boolean marked = active.getLoadoutId() != null;
-    return new ActiveLoadoutDto(
-        active.getLoadoutId(), marked ? active.getMarkedAt() : null, active.getMarkVersion());
-  }
-}
+    @Nullable UUID loadoutId, @Nullable Instant markedAt, long activeVersion) {}

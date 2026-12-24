@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.loadout.internal;
+package de.greluc.krt.profit.basetool.backend.loadout.api;
 
 import java.util.List;
 import java.util.UUID;
@@ -61,24 +61,5 @@ public record LoadoutEquipmentDto(
   public LoadoutEquipmentDto {
     entries = List.copyOf(entries);
     assignments = List.copyOf(assignments);
-  }
-
-  /**
-   * Maps a loadout.
-   *
-   * @param loadout the stored loadout
-   * @param equipment what it sets
-   * @return the DTO
-   */
-  static @NotNull LoadoutEquipmentDto of(
-      @NotNull Loadout loadout, @NotNull LoadoutEquipment equipment) {
-    return new LoadoutEquipmentDto(
-        loadout.getId(),
-        loadout.getShipId(),
-        loadout.getEquipmentVersion(),
-        loadout.getBuildVersion(),
-        equipment.paintItemId(),
-        equipment.entries().values().stream().map(SlotEntryDto::of).toList(),
-        equipment.assignments().values().stream().map(SlotAssignmentDto::of).toList());
   }
 }

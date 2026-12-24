@@ -23,6 +23,8 @@ import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftingRecipe;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPort;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutPartDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotPartDto;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;

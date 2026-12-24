@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.loadout.internal;
+package de.greluc.krt.profit.basetool.backend.loadout.api;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -39,25 +39,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public record LoadoutEquipmentRequest(
     @NotNull @Min(0) Long equipmentVersion,
-    @NotNull @Size(max = LoadoutEquipmentRequest.MAX_ENTRIES)
-        List<@NotNull @Valid SlotEntryRequest> entries,
+    @NotNull @Size(max = LoadoutLimits.MAX_ENTRIES) List<@NotNull @Valid SlotEntryRequest> entries,
     @Nullable UUID paintItemId,
-    @NotNull @Size(max = LoadoutEquipmentRequest.MAX_ENTRIES)
-        List<@NotNull @Valid SlotAssignmentDto> assignments) {
-
-  /** The most slots a save may set; no ship has as many. */
-  static final int MAX_ENTRIES = 500;
-
-  /**
-   * Returns the equipment asked for.
-   *
-   * @return the equipment
-   */
-  @org.jetbrains.annotations.NotNull
-  LoadoutEquipment equipment() {
-    return LoadoutEquipment.of(
-        entries.stream().map(SlotEntryRequest::entry).toList(),
-        assignments.stream().map(SlotAssignmentDto::toAssignment).toList(),
-        paintItemId);
-  }
-}
+    @NotNull @Size(max = LoadoutLimits.MAX_ENTRIES)
+        List<@NotNull @Valid SlotAssignmentDto> assignments) {}

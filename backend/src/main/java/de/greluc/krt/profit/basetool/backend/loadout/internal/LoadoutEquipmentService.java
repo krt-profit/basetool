@@ -25,6 +25,8 @@ import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -60,7 +62,7 @@ public class LoadoutEquipmentService {
   public @NotNull LoadoutEquipmentDto view(@NotNull UUID userId, @NotNull UUID loadoutId) {
     Loadout loadout =
         Entities.require(loadouts.findHeldBy(loadoutId, userId), LoadoutService.LOADOUT_NOT_FOUND);
-    return LoadoutEquipmentDto.of(loadout, store.of(loadout));
+    return LoadoutDtos.equipment(loadout, store.of(loadout));
   }
 
   /**
@@ -88,10 +90,10 @@ public class LoadoutEquipmentService {
     long seen = request.equipmentVersion();
     OptimisticLock.checkRequired(loadout.getEquipmentVersion(), seen, Loadout.class, loadoutId);
     LoadoutEquipment stored = store.of(loadout);
-    LoadoutEquipment wanted = provenance.completed(stored, request.equipment());
+    LoadoutEquipment wanted = provenance.completed(stored, LoadoutRequests.equipment(request));
     LoadoutEquipmentChange asked = LoadoutEquipmentChange.between(stored, wanted);
     if (asked.isEmpty()) {
-      return LoadoutEquipmentDto.of(loadout, stored);
+      return LoadoutDtos.equipment(loadout, stored);
     }
     LoadoutEquipmentChange change = rules.checked(ship.getShipType().getId(), wanted, asked);
     return writer.write(userId, ship, loadoutId, seen, change);

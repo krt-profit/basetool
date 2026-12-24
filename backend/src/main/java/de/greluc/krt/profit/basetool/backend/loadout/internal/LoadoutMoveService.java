@@ -25,6 +25,9 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMoveDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMoveRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
 import java.util.ArrayList;
@@ -112,7 +115,7 @@ public class LoadoutMoveService {
             LoadoutEquipment.of(wanted, stored.assignments().values(), stored.paintItemId()));
     LoadoutEquipmentDto written =
         change.isEmpty()
-            ? LoadoutEquipmentDto.of(loadout, stored)
+            ? LoadoutDtos.equipment(loadout, stored)
             : writer.write(userId, ship, loadoutId, seen, change);
     Set<String> staying = stayed.stream().map(SlotEntry::key).collect(Collectors.toSet());
     noteStore.relocate(loadoutId, root.slot(), request.to(), staying, resolved.settableSlots());

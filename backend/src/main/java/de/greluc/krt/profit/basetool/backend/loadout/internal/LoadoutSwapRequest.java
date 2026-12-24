@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLimits;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -31,6 +33,5 @@ import java.util.List;
  * @param swap the slot with its new part
  */
 public record LoadoutSwapRequest(
-    @NotNull @Size(max = LoadoutEquipmentRequest.MAX_ENTRIES)
-        List<@NotNull @Valid SlotEntryRequest> entries,
+    @NotNull @Size(max = LoadoutLimits.MAX_ENTRIES) List<@NotNull @Valid SlotEntryRequest> entries,
     @NotNull @Valid SlotEntryRequest swap) {}

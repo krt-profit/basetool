@@ -41,6 +41,11 @@ import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportService
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarLoanerVisibility;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCreateRequest;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import jakarta.persistence.EntityManager;

@@ -28,8 +28,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopyRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotAssignmentDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.WeaponAssignment;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import jakarta.persistence.EntityManager;
 import java.util.List;

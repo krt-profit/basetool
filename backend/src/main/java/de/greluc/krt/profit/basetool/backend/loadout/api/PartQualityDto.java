@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.loadout.internal;
+package de.greluc.krt.profit.basetool.backend.loadout.api;
 
 import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftingRecipe;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRecipePosition;
@@ -45,7 +45,7 @@ public record PartQualityDto(
    * @param qualities the qualities by recipe position
    * @return the DTOs in the same order
    */
-  static @org.jetbrains.annotations.NotNull List<PartQualityDto> listOf(
+  public static @org.jetbrains.annotations.NotNull List<PartQualityDto> listOf(
       @org.jetbrains.annotations.NotNull Map<BlueprintRecipePosition, Integer> qualities) {
     return qualities.entrySet().stream()
         .map(quality ->

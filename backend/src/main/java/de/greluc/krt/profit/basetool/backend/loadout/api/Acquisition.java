@@ -17,14 +17,23 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.loadout.internal;
+package de.greluc.krt.profit.basetool.backend.loadout.api;
 
-/** Who fires a top mount with everything below it (REQ-LOADOUT-010). */
-public enum WeaponAssignment {
+/** How a member got the part of a slot (REQ-LOADOUT-007). Only {@link #CRAFTED} changes a value. */
+public enum Acquisition {
 
-  /** The pilot. */
-  PILOT,
+  /** Bought in the game. */
+  PURCHASED,
 
-  /** Someone else; the mount is a weapon group of its own. */
-  OWN_GROUP
+  /** Made from a blueprint, by whomever. */
+  CRAFTED,
+
+  /** Bought with real money, or part of such a package. */
+  PLEDGE,
+
+  /** Found or taken. */
+  LOOTED,
+
+  /** Not stated. */
+  UNKNOWN
 }

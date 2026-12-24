@@ -23,6 +23,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 import com.tngtech.archunit.core.domain.JavaClasses;
 import de.greluc.krt.profit.basetool.backend.architecture.ModuleSubjects;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
 import java.net.HttpURLConnection;
 import java.net.Socket;
 import java.net.URL;

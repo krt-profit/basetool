@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRecipePosition;
+import de.greluc.krt.profit.basetool.backend.loadout.api.Acquisition;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;

@@ -19,9 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.web;
 
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutMoveDto;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutMoveRequest;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutMoveService;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMoveDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMoveRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutSwapDto;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutSwapRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutSwapService;
@@ -54,7 +54,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class LoadoutSlotController {
 
   private final LoadoutSwapService swaps;
-  private final LoadoutMoveService moves;
+  private final LoadoutCommands commands;
 
   /**
    * Works out what a new part takes over from the one it replaces. It writes nothing.
@@ -109,6 +109,6 @@ public class LoadoutSlotController {
       @PathVariable UUID loadoutId,
       @Valid @RequestBody LoadoutMoveRequest request,
       @CurrentUserId UUID userId) {
-    return moves.move(userId, loadoutId, request);
+    return commands.moveEntry(userId, loadoutId, request);
   }
 }

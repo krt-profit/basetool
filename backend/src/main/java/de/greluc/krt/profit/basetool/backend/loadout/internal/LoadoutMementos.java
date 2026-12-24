@@ -96,9 +96,9 @@ class LoadoutMementos {
         LoadoutEquipment.of(
             kept.entries().stream()
                 .filter(entry -> entry.itemId() == null || held.contains(entry.itemId()))
-                .map(SlotEntryRequest::entry)
+                .map(LoadoutRequests::entry)
                 .toList(),
-            kept.assignments().stream().map(SlotAssignmentDto::toAssignment).toList(),
+            kept.assignments().stream().map(LoadoutRequests::assignment).toList(),
             paint != null && held.contains(paint) ? paint : null);
     Loadout loadout = new Loadout();
     loadout.setShipId(ship.getId());
@@ -130,8 +130,8 @@ class LoadoutMementos {
         loadout.getPaintItemId(),
         loadout.getBuildVersion(),
         loadout.getId().equals(mark.getLoadoutId()) ? mark.getMarkedAt() : null,
-        sets.entries().values().stream().map(SlotEntryRequest::of).toList(),
-        sets.assignments().values().stream().map(SlotAssignmentDto::of).toList());
+        sets.entries().values().stream().map(LoadoutDtos::request).toList(),
+        sets.assignments().values().stream().map(LoadoutDtos::assignment).toList());
   }
 
   private static @NotNull Set<UUID> itemIds(@NotNull LoadoutMemento memento) {

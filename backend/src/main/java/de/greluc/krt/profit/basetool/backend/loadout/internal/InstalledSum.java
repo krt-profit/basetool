@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ValueAssumption;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotPartDto;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumSet;

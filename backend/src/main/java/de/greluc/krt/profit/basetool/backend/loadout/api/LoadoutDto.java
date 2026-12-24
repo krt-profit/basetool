@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.loadout.internal;
+package de.greluc.krt.profit.basetool.backend.loadout.api;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -38,20 +38,4 @@ public record LoadoutDto(
     @NotNull String name,
     @Nullable String erkulUrl,
     long labelVersion,
-    @NotNull Instant createdAt) {
-
-  /**
-   * Maps a stored loadout.
-   *
-   * @param loadout the stored, flushed loadout
-   * @return the DTO
-   */
-  static @NotNull LoadoutDto of(@NotNull Loadout loadout) {
-    return new LoadoutDto(
-        loadout.getId(),
-        loadout.getName(),
-        loadout.getErkulUrl(),
-        loadout.getLabelVersion(),
-        loadout.getCreatedAt());
-  }
-}
+    @NotNull Instant createdAt) {}

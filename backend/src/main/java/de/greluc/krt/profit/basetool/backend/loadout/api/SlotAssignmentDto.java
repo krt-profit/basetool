@@ -17,23 +17,18 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.loadout.internal;
+package de.greluc.krt.profit.basetool.backend.loadout.api;
 
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * Write DTO that moves an entry with everything below it to another slot (REQ-LOADOUT-018).
+ * Who fires the top mount on a slot, read and written alike (REQ-LOADOUT-010).
  *
- * @param equipmentVersion the counter of slots and paint the caller last saw; a stale one is a 409
- * @param from the slot of the entry, which the ship may no longer have
- * @param to the slot it moves to
- * @param replace whether the member confirmed that the entries at the target go
+ * @param slot the slot's path, compared ignoring case
+ * @param assignment who fires it
  */
-public record LoadoutMoveRequest(
-    @NotNull @Min(0) Long equipmentVersion,
-    @NotBlank @Size(max = SlotEntry.MAX_PATH) String from,
-    @NotBlank @Size(max = SlotEntry.MAX_PATH) String to,
-    boolean replace) {}
+public record SlotAssignmentDto(
+    @NotBlank @Size(max = LoadoutLimits.MAX_SLOT_PATH) String slot,
+    @NotNull WeaponAssignment assignment) {}

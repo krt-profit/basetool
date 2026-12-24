@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.loadout.internal;
+package de.greluc.krt.profit.basetool.backend.loadout.api;
 
 import java.util.List;
 import java.util.UUID;
@@ -52,23 +52,5 @@ public record SlotEntryDto(
    */
   public SlotEntryDto {
     qualities = List.copyOf(qualities);
-  }
-
-  /**
-   * Maps an entry.
-   *
-   * @param entry the entry
-   * @return the DTO
-   */
-  static @NotNull SlotEntryDto of(@NotNull SlotEntry entry) {
-    Provenance provenance = entry.provenance();
-    return provenance == null
-        ? new SlotEntryDto(entry.slot(), entry.itemId(), null, null, List.of())
-        : new SlotEntryDto(
-            entry.slot(),
-            entry.itemId(),
-            provenance.acquisition(),
-            provenance.blueprintGuid(),
-            PartQualityDto.listOf(provenance.qualities()));
   }
 }

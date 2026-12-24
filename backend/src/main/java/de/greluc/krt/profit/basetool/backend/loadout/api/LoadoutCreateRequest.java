@@ -17,34 +17,26 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.loadout.internal;
+package de.greluc.krt.profit.basetool.backend.loadout.api;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * Write DTO of a new private note (REQ-LOADOUT-009). The text is stripped.
+ * Write DTO of a new, empty loadout (REQ-LOADOUT-001, REQ-LOADOUT-012). Both texts are stripped; a
+ * blank link is none.
  *
- * @param slot the slot's path, compared ignoring case
- * @param text the note, 1 to 2000 characters
+ * @param name the name, 1 to 60 characters, unique per ship ignoring case
+ * @param erkulUrl the link to a build on erkul.games, or {@code null}
  */
-public record LoadoutNoteCreateRequest(
-    @NotBlank @Size(max = SlotEntry.MAX_PATH) String slot,
-    @NotBlank @Size(max = LoadoutText.MAX_NOTE) String text) {
+public record LoadoutCreateRequest(
+    @NotBlank @Size(max = LoadoutLimits.MAX_NAME) String name,
+    @Nullable @ErkulLink String erkulUrl) {
 
-  /** Strips the text. */
-  public LoadoutNoteCreateRequest {
-    text = LoadoutText.stripped(text);
-  }
-
-  /**
-   * Names the slot only, so no log or error message carries the text.
-   *
-   * @return the text form without the note
-   */
-  @Override
-  public @NotNull String toString() {
-    return "LoadoutNoteCreateRequest[slot=" + slot + "]";
+  /** Strips both texts. */
+  public LoadoutCreateRequest {
+    name = LoadoutText.stripped(name);
+    erkulUrl = LoadoutText.strippedOrNull(erkulUrl);
   }
 }

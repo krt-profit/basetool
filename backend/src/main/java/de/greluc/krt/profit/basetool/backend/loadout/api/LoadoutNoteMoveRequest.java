@@ -17,16 +17,19 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.loadout.internal;
+package de.greluc.krt.profit.basetool.backend.loadout.api;
 
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 /**
- * A part named with the slot it belongs to, for an entry a view lists apart or a swap or move left
- * behind.
+ * Write DTO that moves a private note whose slot is gone to a slot (REQ-LOADOUT-018).
  *
- * @param slot the slot's path
- * @param part the part, or {@code null} for a slot the member emptied
+ * @param slot the slot's path, compared ignoring case
+ * @param version the counter of the note the caller last saw; a stale one is a 409
  */
-public record SlotPartDto(@NotNull String slot, @Nullable LoadoutPartDto part) {}
+public record LoadoutNoteMoveRequest(
+    @NotBlank @Size(max = LoadoutLimits.MAX_SLOT_PATH) String slot,
+    @NotNull @Min(0) Long version) {}

@@ -26,6 +26,10 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopyRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLabelRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
 import java.time.Instant;
@@ -80,7 +84,9 @@ public class LoadoutService {
   public @NotNull ShipLoadoutsDto view(@NotNull UUID userId, @NotNull UUID shipId) {
     Ship ship = ships.held(userId, shipId);
     List<LoadoutDto> listed =
-        loadouts.findByShipIdOrderByCreatedAtAscIdAsc(shipId).stream().map(LoadoutDto::of).toList();
+        loadouts.findByShipIdOrderByCreatedAtAscIdAsc(shipId).stream()
+            .map(LoadoutDtos::loadout)
+            .toList();
     Set<UUID> flagged =
         conditions.ofShips(List.of(shipId)).stream()
             .filter(LoadoutCondition::needsAttention)
@@ -156,7 +162,7 @@ public class LoadoutService {
     boolean nameChanged = !loadout.getName().equals(request.name());
     boolean erkulUrlChanged = !Objects.equals(loadout.getErkulUrl(), request.erkulUrl());
     if (!nameChanged && !erkulUrlChanged) {
-      return LoadoutDto.of(loadout);
+      return LoadoutDtos.loadout(loadout);
     }
     requireFreeName(ship.getId(), request.name(), loadoutId);
     String shipTypeName = ship.getShipType().getName();
@@ -171,7 +177,7 @@ public class LoadoutService {
         shipTypeName,
         userId,
         AuditDetails.of("nameChanged", nameChanged).with("erkulLinkChanged", erkulUrlChanged));
-    return LoadoutDto.of(loadout(loadoutId));
+    return LoadoutDtos.loadout(loadout(loadoutId));
   }
 
   /**
@@ -235,7 +241,7 @@ public class LoadoutService {
         ship.getOwner().getId(),
         (source == null ? LoadoutOrigin.CREATED : LoadoutOrigin.COPIED)
             .details(sets.entries().size()));
-    return LoadoutDto.of(saved);
+    return LoadoutDtos.loadout(saved);
   }
 
   /**

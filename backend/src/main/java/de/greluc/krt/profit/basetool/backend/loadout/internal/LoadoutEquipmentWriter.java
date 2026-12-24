@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueFreshness;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueFreshnessReader;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -85,6 +86,6 @@ class LoadoutEquipmentWriter {
         shipTypeName,
         userId,
         change.auditDetails(saved.getEquipmentVersion()));
-    return LoadoutEquipmentDto.of(saved, store.of(saved));
+    return LoadoutDtos.equipment(saved, store.of(saved));
   }
 }

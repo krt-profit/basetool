@@ -17,18 +17,30 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.loadout.internal;
+package de.greluc.krt.profit.basetool.backend.loadout.api;
 
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * Write DTO that moves a private note whose slot is gone to a slot (REQ-LOADOUT-018).
+ * Write DTO that changes a loadout's name and Erkul link together (REQ-LOADOUT-012,
+ * REQ-LOADOUT-015). Both texts are stripped; a blank link removes the stored one.
  *
- * @param slot the slot's path, compared ignoring case
- * @param version the counter of the note the caller last saw; a stale one is a 409
+ * @param name the name, 1 to 60 characters, unique per ship ignoring case
+ * @param erkulUrl the link to a build on erkul.games, or {@code null} for none
+ * @param labelVersion the counter of name and link the caller last saw; a stale one is a 409
  */
-public record LoadoutNoteMoveRequest(
-    @NotBlank @Size(max = SlotEntry.MAX_PATH) String slot, @NotNull @Min(0) Long version) {}
+public record LoadoutLabelRequest(
+    @NotBlank @Size(max = LoadoutLimits.MAX_NAME) String name,
+    @Nullable @ErkulLink String erkulUrl,
+    @NotNull @Min(0) Long labelVersion) {
+
+  /** Strips both texts. */
+  public LoadoutLabelRequest {
+    name = LoadoutText.stripped(name);
+    erkulUrl = LoadoutText.strippedOrNull(erkulUrl);
+  }
+}

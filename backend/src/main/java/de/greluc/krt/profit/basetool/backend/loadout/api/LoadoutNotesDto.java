@@ -17,17 +17,29 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.loadout.internal;
+package de.greluc.krt.profit.basetool.backend.loadout.api;
 
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
+import java.util.List;
 import java.util.UUID;
-import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * Write DTO that marks a ship's active loadout or clears the mark (REQ-LOADOUT-002).
+ * The private notes of a loadout (REQ-LOADOUT-009).
  *
- * @param loadoutId the loadout to mark, one of the ship, or {@code null} to leave none active
- * @param activeVersion the ship's counter of the mark the caller last saw; a stale one is a 409
+ * @param loadoutId the loadout
+ * @param notes the notes by slot path, those whose slot is gone included
  */
-public record ActiveLoadoutRequest(@Nullable UUID loadoutId, @NotNull @Min(0) Long activeVersion) {}
+public record LoadoutNotesDto(
+    @NotNull UUID loadoutId, @NotNull @Unmodifiable List<LoadoutNoteDto> notes) {
+
+  /**
+   * Copies the notes.
+   *
+   * @param loadoutId the loadout
+   * @param notes the notes
+   */
+  public LoadoutNotesDto {
+    notes = List.copyOf(notes);
+  }
+}

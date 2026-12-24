@@ -17,30 +17,23 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.loadout.internal;
+package de.greluc.krt.profit.basetool.backend.loadout.api;
 
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import org.jetbrains.annotations.Nullable;
 
 /**
- * Write DTO that changes a loadout's name and Erkul link together (REQ-LOADOUT-012,
- * REQ-LOADOUT-015). Both texts are stripped; a blank link removes the stored one.
+ * Write DTO that moves an entry with everything below it to another slot (REQ-LOADOUT-018).
  *
- * @param name the name, 1 to 60 characters, unique per ship ignoring case
- * @param erkulUrl the link to a build on erkul.games, or {@code null} for none
- * @param labelVersion the counter of name and link the caller last saw; a stale one is a 409
+ * @param equipmentVersion the counter of slots and paint the caller last saw; a stale one is a 409
+ * @param from the slot of the entry, which the ship may no longer have
+ * @param to the slot it moves to
+ * @param replace whether the member confirmed that the entries at the target go
  */
-public record LoadoutLabelRequest(
-    @NotBlank @Size(max = LoadoutText.MAX_NAME) String name,
-    @Nullable @ErkulLink String erkulUrl,
-    @NotNull @Min(0) Long labelVersion) {
-
-  /** Strips both texts. */
-  public LoadoutLabelRequest {
-    name = LoadoutText.stripped(name);
-    erkulUrl = LoadoutText.strippedOrNull(erkulUrl);
-  }
-}
+public record LoadoutMoveRequest(
+    @NotNull @Min(0) Long equipmentVersion,
+    @NotBlank @Size(max = LoadoutLimits.MAX_SLOT_PATH) String from,
+    @NotBlank @Size(max = LoadoutLimits.MAX_SLOT_PATH) String to,
+    boolean replace) {}

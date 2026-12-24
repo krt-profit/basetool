@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.RetiredGameItemExcept
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotPartDto;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -65,8 +66,8 @@ public class LoadoutSwapService {
         Entities.require(loadouts.findHeldBy(loadoutId, userId), LoadoutService.LOADOUT_NOT_FOUND);
     UUID shipTypeId = ships.heldCarrying(userId, loadout.getShipId()).getShipType().getId();
     LoadoutEquipment current =
-        slots(request.entries().stream().map(SlotEntryRequest::entry).toList());
-    SlotEntry swap = request.swap().entry();
+        slots(request.entries().stream().map(LoadoutRequests::entry).toList());
+    SlotEntry swap = LoadoutRequests.entry(request.swap());
     ResolvedLoadout before =
         LoadoutResolver.resolve(shipTypeId, current, rules.catalogueOf(shipTypeId, current));
     List<SlotEntry> carried = partsBelow(swap.key(), before);
@@ -92,7 +93,7 @@ public class LoadoutSwapService {
       }
     }
     return new LoadoutSwapDto(
-        slots(wanted).entries().values().stream().map(SlotEntryDto::of).toList(), dropped);
+        slots(wanted).entries().values().stream().map(LoadoutDtos::entry).toList(), dropped);
   }
 
   /**

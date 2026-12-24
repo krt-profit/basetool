@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.loadout.api.Acquisition;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;

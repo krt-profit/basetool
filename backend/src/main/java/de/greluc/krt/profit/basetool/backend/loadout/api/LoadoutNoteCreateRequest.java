@@ -17,20 +17,34 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.loadout.internal;
+package de.greluc.krt.profit.basetool.backend.loadout.api;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.jetbrains.annotations.NotNull;
 
 /**
- * Write DTO that names the copy of a loadout; everything else comes from the copied one.
+ * Write DTO of a new private note (REQ-LOADOUT-009). The text is stripped.
  *
- * @param name the copy's name, 1 to 60 characters, unique per ship ignoring case; stripped
+ * @param slot the slot's path, compared ignoring case
+ * @param text the note, 1 to 2000 characters
  */
-public record LoadoutCopyRequest(@NotBlank @Size(max = LoadoutText.MAX_NAME) String name) {
+public record LoadoutNoteCreateRequest(
+    @NotBlank @Size(max = LoadoutLimits.MAX_SLOT_PATH) String slot,
+    @NotBlank @Size(max = LoadoutLimits.MAX_NOTE) String text) {
 
-  /** Strips the name. */
-  public LoadoutCopyRequest {
-    name = LoadoutText.stripped(name);
+  /** Strips the text. */
+  public LoadoutNoteCreateRequest {
+    text = LoadoutText.stripped(text);
+  }
+
+  /**
+   * Names the slot only, so no log or error message carries the text.
+   *
+   * @return the text form without the note
+   */
+  @Override
+  public @NotNull String toString() {
+    return "LoadoutNoteCreateRequest[slot=" + slot + "]";
   }
 }

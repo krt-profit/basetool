@@ -17,18 +17,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.loadout.internal;
+package de.greluc.krt.profit.basetool.backend.loadout.api;
 
 import org.jetbrains.annotations.Nullable;
 
 /** How the texts a member types for a loadout are normalized before they are checked and stored. */
 final class LoadoutText {
-
-  /** The longest name of a loadout, in characters (REQ-LOADOUT-001). */
-  static final int MAX_NAME = 60;
-
-  /** The longest private note, in characters (REQ-LOADOUT-009). */
-  static final int MAX_NOTE = 2000;
 
   private LoadoutText() {}
 

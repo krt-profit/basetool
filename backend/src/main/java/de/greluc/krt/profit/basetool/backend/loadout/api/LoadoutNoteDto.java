@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.loadout.internal;
+package de.greluc.krt.profit.basetool.backend.loadout.api;
 
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -37,18 +37,6 @@ public record LoadoutNoteDto(
     @NotNull String text,
     long version,
     boolean withoutSlot) {
-
-  /**
-   * Maps a note.
-   *
-   * @param note the note
-   * @param withoutSlot whether the ship has no such slot at present
-   * @return the DTO
-   */
-  static @NotNull LoadoutNoteDto of(@NotNull LoadoutNote note, boolean withoutSlot) {
-    return new LoadoutNoteDto(
-        note.getId(), note.getSlotPath(), note.getText(), note.getVersion(), withoutSlot);
-  }
 
   /**
    * Names the note without its text, so no log or error message carries it.

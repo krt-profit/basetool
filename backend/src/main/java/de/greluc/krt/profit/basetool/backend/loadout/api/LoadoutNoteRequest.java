@@ -17,39 +17,34 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.loadout.internal;
+package de.greluc.krt.profit.basetool.backend.loadout.api;
 
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * Who fires the top mount on a slot, read and written alike (REQ-LOADOUT-010).
+ * Write DTO that changes a private note (REQ-LOADOUT-009). The text is stripped.
  *
- * @param slot the slot's path, compared ignoring case
- * @param assignment who fires it
+ * @param text the note, 1 to 2000 characters
+ * @param version the counter of the note the caller last saw; a stale one is a 409
  */
-public record SlotAssignmentDto(
-    @NotBlank @Size(max = SlotEntry.MAX_PATH) String slot, @NotNull WeaponAssignment assignment) {
+public record LoadoutNoteRequest(
+    @NotBlank @Size(max = LoadoutLimits.MAX_NOTE) String text, @NotNull @Min(0) Long version) {
 
-  /**
-   * Maps a stored assignment.
-   *
-   * @param stored the assignment
-   * @return the DTO
-   */
-  static @org.jetbrains.annotations.NotNull SlotAssignmentDto of(
-      @org.jetbrains.annotations.NotNull SlotAssignment stored) {
-    return new SlotAssignmentDto(stored.slot(), stored.assignment());
+  /** Strips the text. */
+  public LoadoutNoteRequest {
+    text = LoadoutText.stripped(text);
   }
 
   /**
-   * Returns the assignment asked for.
+   * Names the counter only, so no log or error message carries the text.
    *
-   * @return the assignment
+   * @return the text form without the note
    */
-  @org.jetbrains.annotations.NotNull
-  SlotAssignment toAssignment() {
-    return new SlotAssignment(slot, assignment);
+  @Override
+  public String toString() {
+    return "LoadoutNoteRequest[version=" + version + "]";
   }
 }

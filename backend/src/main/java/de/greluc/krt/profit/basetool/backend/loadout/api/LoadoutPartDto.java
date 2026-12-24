@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.loadout.internal;
+package de.greluc.krt.profit.basetool.backend.loadout.api;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItem;
 import java.util.UUID;
@@ -48,7 +48,7 @@ public record LoadoutPartDto(
    * @param item the item's facts
    * @return the part
    */
-  static @NotNull LoadoutPartDto of(@NotNull LoadoutItem item) {
+  public static @NotNull LoadoutPartDto of(@NotNull LoadoutItem item) {
     return new LoadoutPartDto(
         item.id(), item.name(), item.nameDe(), item.type(), item.subType(), item.size());
   }
@@ -59,7 +59,7 @@ public record LoadoutPartDto(
    * @param item the item's facts, or {@code null}
    * @return the part, or {@code null} without an item
    */
-  static @Nullable LoadoutPartDto ofNullable(@Nullable LoadoutItem item) {
+  public static @Nullable LoadoutPartDto ofNullable(@Nullable LoadoutItem item) {
     return item == null ? null : of(item);
   }
 }

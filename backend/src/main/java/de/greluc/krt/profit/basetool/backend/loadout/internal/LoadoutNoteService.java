@@ -24,6 +24,12 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCommands;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteMoveRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNotesDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
 import java.util.List;
@@ -44,7 +50,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @RequiredArgsConstructor
-public class LoadoutNoteService {
+public class LoadoutNoteService implements LoadoutNoteCommands {
 
   private static final String NOTE_NOT_FOUND = "Loadout note not found";
 
@@ -63,6 +69,7 @@ public class LoadoutNoteService {
    * @return its notes; every note of a dormant loadout is without a slot
    * @throws NotFoundException when no ship of the member has such a loadout
    */
+  @Override
   @Transactional(readOnly = true)
   public @NotNull LoadoutNotesDto view(@NotNull UUID userId, @NotNull UUID loadoutId) {
     Loadout loadout =
@@ -87,6 +94,7 @@ public class LoadoutNoteService {
    *     set
    * @throws ObjectOptimisticLockingFailureException when the slot has a note the caller did not see
    */
+  @Override
   @Transactional
   public @NotNull LoadoutNoteDto create(
       @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutNoteCreateRequest request) {
@@ -96,7 +104,7 @@ public class LoadoutNoteService {
         .ifPresent(other -> {
           throw new ObjectOptimisticLockingFailureException(LoadoutNote.class, other.getId());
         });
-    return LoadoutNoteDto.of(store.add(loadoutId, slot.path(), request.text()), false);
+    return LoadoutDtos.note(store.add(loadoutId, slot.path(), request.text()), false);
   }
 
   /**
@@ -113,6 +121,7 @@ public class LoadoutNoteService {
    *     no slot a member can set, or that slot has a note
    * @throws ObjectOptimisticLockingFailureException when the counter is stale
    */
+  @Override
   @Transactional
   public @NotNull LoadoutNoteDto move(
       @NotNull UUID userId,
@@ -132,7 +141,7 @@ public class LoadoutNoteService {
           LoadoutProblemCode.LOADOUT_TARGET_OCCUPIED, List.of(target));
     }
     note.setSlotPath(target);
-    return LoadoutNoteDto.of(notes.saveAndFlush(note), false);
+    return LoadoutDtos.note(notes.saveAndFlush(note), false);
   }
 
   private static @NotNull ResolvedSlot settable(
@@ -165,6 +174,7 @@ public class LoadoutNoteService {
    * @throws LoadoutRefusedException when the loadout is dormant
    * @throws ObjectOptimisticLockingFailureException when the counter is stale
    */
+  @Override
   @Transactional
   public @NotNull LoadoutNoteDto change(
       @NotNull UUID userId,
@@ -189,6 +199,7 @@ public class LoadoutNoteService {
    * @throws LoadoutRefusedException when the loadout is dormant
    * @throws ObjectOptimisticLockingFailureException when the counter is stale
    */
+  @Override
   @Transactional
   public void delete(
       @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull UUID noteId, long version) {
@@ -241,6 +252,6 @@ public class LoadoutNoteService {
 
   private static @NotNull LoadoutNoteDto dto(
       @NotNull LoadoutNote note, @NotNull Map<String, ResolvedSlot> slots) {
-    return LoadoutNoteDto.of(note, !slots.containsKey(SlotEntry.key(note.getSlotPath())));
+    return LoadoutDtos.note(note, !slots.containsKey(SlotEntry.key(note.getSlotPath())));
   }
 }

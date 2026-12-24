@@ -25,7 +25,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutPartDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotPartDto;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -76,7 +78,7 @@ public class LoadoutCalculationService {
       }
       LoadoutEquipment equipment =
           LoadoutEquipment.of(
-              request.entries().stream().map(SlotEntryRequest::entry).toList(), List.of(), null);
+              request.entries().stream().map(LoadoutRequests::entry).toList(), List.of(), null);
       ResolvedLoadout resolved =
           LoadoutResolver.resolve(
               type.getId(), equipment, rules.catalogueOf(type.getId(), equipment));

@@ -17,23 +17,16 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.loadout.internal;
+package de.greluc.krt.profit.basetool.backend.loadout.api;
 
-/** How a member got the part of a slot (REQ-LOADOUT-007). Only {@link #CRAFTED} changes a value. */
-public enum Acquisition {
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
-  /** Bought in the game. */
-  PURCHASED,
-
-  /** Made from a blueprint, by whomever. */
-  CRAFTED,
-
-  /** Bought with real money, or part of such a package. */
-  PLEDGE,
-
-  /** Found or taken. */
-  LOOTED,
-
-  /** Not stated. */
-  UNKNOWN
-}
+/**
+ * A part named with the slot it belongs to, for an entry a view lists apart or a swap or move left
+ * behind.
+ *
+ * @param slot the slot's path
+ * @param part the part, or {@code null} for a slot the member emptied
+ */
+public record SlotPartDto(@NotNull String slot, @Nullable LoadoutPartDto part) {}

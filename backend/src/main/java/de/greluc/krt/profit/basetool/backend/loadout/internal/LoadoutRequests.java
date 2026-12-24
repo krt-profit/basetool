@@ -20,96 +20,88 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftingRecipe;
-import de.greluc.krt.profit.basetool.backend.blueprint.api.RecipeQualityRequest;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRecipePosition;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.Acquisition;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
+import de.greluc.krt.profit.basetool.backend.loadout.api.PartQualityDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotAssignmentDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
-/**
- * One slot a save sets (REQ-LOADOUT-003).
- *
- * @param slot the slot's path, the port names from the ship down joined with {@code /}, compared
- *     ignoring case
- * @param itemId the part, or {@code null} to leave the slot explicitly empty
- * @param acquisition how the member got the part, or {@code null} when not stated; an empty slot
- *     takes none
- * @param blueprintGuid the P4K GUID of the blueprint a crafted part was made from; {@code null}
- *     lets the server name it when the part has only one
- * @param qualities the qualities of a crafted part per recipe position, or {@code null} for none; a
- *     500 is not stored
- */
-public record SlotEntryRequest(
-    @NotBlank @Size(max = SlotEntry.MAX_PATH) String slot,
-    @Nullable UUID itemId,
-    @Nullable Acquisition acquisition,
-    @Nullable UUID blueprintGuid,
-    @Nullable @Size(max = SlotEntryRequest.MAX_QUALITIES)
-        List<@jakarta.validation.constraints.NotNull @Valid PartQualityDto> qualities) {
+/** Reads what a caller asks a loadout to set. */
+final class LoadoutRequests {
 
-  /** The most qualities one slot takes; no recipe has as many positions. */
-  static final int MAX_QUALITIES = RecipeQualityRequest.MAX_ENTRIES;
+  private LoadoutRequests() {}
 
   /**
-   * Returns the request that asks for an entry as it is.
+   * Reads the equipment of a save.
    *
-   * @param entry the entry
-   * @return the request whose {@link #entry()} equals it
+   * @param request the save
+   * @return the equipment asked for
+   * @throws BadRequestException when a slot, or a recipe position of one slot, is named twice
+   * @throws LoadoutRefusedException when a quality names no recipe position
    */
-  static @NotNull SlotEntryRequest of(@NotNull SlotEntry entry) {
-    SlotEntryDto stored = SlotEntryDto.of(entry);
-    return new SlotEntryRequest(
-        stored.slot(),
-        stored.itemId(),
-        stored.acquisition(),
-        stored.blueprintGuid(),
-        stored.qualities());
+  static @NotNull LoadoutEquipment equipment(@NotNull LoadoutEquipmentRequest request) {
+    return LoadoutEquipment.of(
+        request.entries().stream().map(LoadoutRequests::entry).toList(),
+        request.assignments().stream().map(LoadoutRequests::assignment).toList(),
+        request.paintItemId());
   }
 
   /**
-   * Returns the entry asked for.
+   * Reads one weapon assignment.
    *
+   * @param request the slot and who fires it
+   * @return the assignment
+   */
+  static @NotNull SlotAssignment assignment(@NotNull SlotAssignmentDto request) {
+    return new SlotAssignment(request.slot(), request.assignment());
+  }
+
+  /**
+   * Reads one slot.
+   *
+   * @param request the slot with its part
    * @return the entry
    * @throws BadRequestException when two qualities name the same position
    * @throws LoadoutRefusedException when a quality names no recipe position
    */
-  @NotNull
-  SlotEntry entry() {
+  static @NotNull SlotEntry entry(@NotNull SlotEntryRequest request) {
+    List<PartQualityDto> qualities = request.qualities();
     boolean stated =
-        acquisition != null || blueprintGuid != null || (qualities != null && !qualities.isEmpty());
-    if (itemId == null && !stated) {
-      return new SlotEntry(slot, null, null);
+        request.acquisition() != null
+            || request.blueprintGuid() != null
+            || (qualities != null && !qualities.isEmpty());
+    if (request.itemId() == null && !stated) {
+      return new SlotEntry(request.slot(), null, null);
     }
     return new SlotEntry(
-        slot,
-        itemId,
+        request.slot(),
+        request.itemId(),
         new Provenance(
-            acquisition == null ? Acquisition.UNKNOWN : acquisition,
-            blueprintGuid,
-            qualitiesByPosition()));
+            request.acquisition() == null ? Acquisition.UNKNOWN : request.acquisition(),
+            request.blueprintGuid(),
+            qualities == null ? Map.of() : byPosition(request.slot(), qualities)));
   }
 
   /**
    * Collects the qualities that differ from the default one.
    *
+   * @param slot the slot
+   * @param qualities its qualities
    * @return the qualities by recipe position
    * @throws BadRequestException when two name the same position
    * @throws LoadoutRefusedException when one names no recipe position
    */
-  private @NotNull Map<BlueprintRecipePosition, Integer> qualitiesByPosition() {
-    if (qualities == null) {
-      return Map.of();
-    }
+  private static @NotNull Map<BlueprintRecipePosition, Integer> byPosition(
+      @NotNull String slot, @NotNull List<PartQualityDto> qualities) {
     Map<BlueprintRecipePosition, Integer> byPosition = new LinkedHashMap<>();
     for (PartQualityDto quality : qualities) {
       BlueprintRecipePosition position = quality.position().toPosition();

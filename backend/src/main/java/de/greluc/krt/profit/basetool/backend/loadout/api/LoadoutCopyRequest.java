@@ -17,25 +17,20 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.loadout.internal;
+package de.greluc.krt.profit.basetool.backend.loadout.api;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-import org.jetbrains.annotations.Nullable;
 
 /**
- * Write DTO of a new, empty loadout (REQ-LOADOUT-001, REQ-LOADOUT-012). Both texts are stripped; a
- * blank link is none.
+ * Write DTO that names the copy of a loadout; everything else comes from the copied one.
  *
- * @param name the name, 1 to 60 characters, unique per ship ignoring case
- * @param erkulUrl the link to a build on erkul.games, or {@code null}
+ * @param name the copy's name, 1 to 60 characters, unique per ship ignoring case; stripped
  */
-public record LoadoutCreateRequest(
-    @NotBlank @Size(max = LoadoutText.MAX_NAME) String name, @Nullable @ErkulLink String erkulUrl) {
+public record LoadoutCopyRequest(@NotBlank @Size(max = LoadoutLimits.MAX_NAME) String name) {
 
-  /** Strips both texts. */
-  public LoadoutCreateRequest {
+  /** Strips the name. */
+  public LoadoutCopyRequest {
     name = LoadoutText.stripped(name);
-    erkulUrl = LoadoutText.strippedOrNull(erkulUrl);
   }
 }

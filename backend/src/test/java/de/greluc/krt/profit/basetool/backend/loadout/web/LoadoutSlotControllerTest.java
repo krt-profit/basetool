@@ -22,15 +22,15 @@ package de.greluc.krt.profit.basetool.backend.loadout.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutEquipmentDto;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutMoveDto;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutMoveRequest;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutMoveService;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutNotesDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMoveDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMoveRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNotesDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutSwapDto;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutSwapRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutSwapService;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.SlotEntryRequest;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -47,7 +47,7 @@ class LoadoutSlotControllerTest {
   private static final UUID LOADOUT = UUID.fromString("7e5b0000-0000-4000-8000-0000000000c3");
 
   @Mock private LoadoutSwapService swaps;
-  @Mock private LoadoutMoveService moves;
+  @Mock private LoadoutCommands commands;
   @InjectMocks private LoadoutSlotController controller;
 
   @Test
@@ -62,7 +62,7 @@ class LoadoutSlotControllerTest {
             List.of(),
             new LoadoutNotesDto(LOADOUT, List.of()));
     when(swaps.plan(CALLER, LOADOUT, swap)).thenReturn(plan);
-    when(moves.move(CALLER, LOADOUT, move)).thenReturn(moved);
+    when(commands.moveEntry(CALLER, LOADOUT, move)).thenReturn(moved);
 
     assertThat(controller.planLoadoutSwap(LOADOUT, swap, CALLER)).isSameAs(plan);
     assertThat(controller.moveLoadoutEntry(LOADOUT, move, CALLER)).isSameAs(moved);

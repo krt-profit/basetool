@@ -17,29 +17,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.loadout.internal;
+package de.greluc.krt.profit.basetool.backend.loadout.api;
 
-import java.util.List;
-import java.util.UUID;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Unmodifiable;
+/** Who fires a top mount with everything below it (REQ-LOADOUT-010). */
+public enum WeaponAssignment {
 
-/**
- * The private notes of a loadout (REQ-LOADOUT-009).
- *
- * @param loadoutId the loadout
- * @param notes the notes by slot path, those whose slot is gone included
- */
-public record LoadoutNotesDto(
-    @NotNull UUID loadoutId, @NotNull @Unmodifiable List<LoadoutNoteDto> notes) {
+  /** The pilot. */
+  PILOT,
 
-  /**
-   * Copies the notes.
-   *
-   * @param loadoutId the loadout
-   * @param notes the notes
-   */
-  public LoadoutNotesDto {
-    notes = List.copyOf(notes);
-  }
+  /** Someone else; the mount is a weapon group of its own. */
+  OWN_GROUP
 }
