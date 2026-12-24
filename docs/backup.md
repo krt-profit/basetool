@@ -279,7 +279,27 @@ flock /run/lock/basetool-deploy.lock true
 ```
 
 **A reboot before step 8 starts the containers by itself.** Stop the four services of step 5 again then,
-and repeat step 6 if the backend ran on a half-restored database.
+set the shell variables above, `R` (step 1) and `reg` (step 6) again, and repeat steps 6 and 7 if the
+backend ran on a half-restored database.
+
+**Repeating a step** puts the snapshot's state back over whatever came after it:
+
+- **Steps 1 and 5** can be repeated. For *another* snapshot empty `/var/lib/basetool/backup/restore` first,
+  or `R` may name the old one, and repeat every step from 2 on.
+- **Step 2** discards what was changed by hand in `basetool.env`, the secrets or the ACLs since. Repeat
+  step 5 after it, which renders the services' environment from the file and restarts what still runs.
+- **Step 3** puts older certificates and an older ACME state back. Once the edge has run on the restored
+  ones, repeat it only when they are damaged.
+- **Step 4** discards the silences and Grafana changes made since. A reboot has started both: stop
+  `alertmanager.service` and `grafana.service` before their files are replaced.
+- **Step 6** drops both databases with everything written since, the ids loaded in step 7 included, so
+  step 7 always follows it. It never overwrites the saved erasure register. Do not repeat it once
+  members have signed in after step 7 without taking a backup first.
+- **Step 7** can be repeated.
+- **Step 8** deletes the saved erasure register: only after step 7 is complete.
+
+**Giving the restore up** after step 5: [`deployment.md` → *Troubleshooting*](deployment.md#troubleshooting),
+the row of `--install-only has run on this host`.
 
 1. **Fetch the snapshot** (by id when restoring a specific night; `latest` otherwise) from the
    repository of its month. After a suspected compromise take a night from before it: whoever held the
@@ -420,7 +440,9 @@ and repeat step 6 if the backend ran on a half-restored database.
    release because of the host scripts (`HOST SCRIPTS: […]`) or of another Keycloak line or PostgreSQL
    image, repeat it with `--force`; another PostgreSQL **major** first needs
    [`postgres-major-upgrade.md`](postgres-major-upgrade.md). A run that fails is repeated with the command it
-   names. From here until step 7 only `deploy.sh --reapply` starts the release: the timer does nothing,
+   names. Do not run the Ansible role from an older tag before step 8, whatever a log line or an alert
+   about the host scripts advises: the scripts of an older release know no hold, and the role enables
+   the deploy timer again. From here until step 7 only `deploy.sh --reapply` starts the release: the timer does nothing,
    `deploy.sh` with `--force` or a `--tag` alone is refused, and the weekly container cleanup removes nothing.
 
    What still runs on this host (databases, Redis, edge, monitoring) holds the files and definitions from
@@ -442,13 +464,24 @@ and repeat step 6 if the backend ran on a half-restored database.
    ```bash
    ${SYSTEMCTL} start db-backend.service db-keycloak.service
    reg() { ${PODMAN} exec db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -X -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 -d "$POSTGRES_DB" -Atc "$1"' sh "$1"; }
-   reg 'SELECT id, erased_at FROM erased_account' > "${R}/erased-accounts.current.txt"
-   reg 'SELECT count(*) FROM erased_account'; wc -l < "${R}/erased-accounts.current.txt"
+   ERASED=/var/lib/basetool/backup/erased-accounts.current.txt
+   if [ -e "${ERASED}" ]; then
+     echo "KEPT: ${ERASED} is from the first run, go on"
+   elif (umask 077; reg 'SELECT id, erased_at FROM erased_account' > "${ERASED}.new") \
+     && [ "$(reg 'SELECT count(*) FROM erased_account')" = "$(wc -l < "${ERASED}.new")" ]; then
+     mv "${ERASED}.new" "${ERASED}" && echo "SAVED: $(wc -l < "${ERASED}") deletions, go on"
+   else
+     rm -f "${ERASED}.new"; echo "NOT SAVED: the register was not read, stop here"
+   fi
    ```
 
-   **Go on only when no error was printed and both numbers are the same.** Otherwise the register was
-   not read: delete the file and collect the deletions from the other sources of step 7 first. On a new
-   host the table does not exist, and those sources are all there is.
+   **Go on only after `SAVED`, or after `KEPT` when you repeat this step.** A repeat keeps the first file and
+   must not replace it: by then the database holds the snapshot's register, without the deletions made
+   after it. `KEPT` on the first run means that an earlier restore left its file behind (step 8 removes
+   it): move that file away and run the block again. After
+   `NOT SAVED`, as on a new host, where the table does not exist, collect the deletions from the other
+   sources of step 7 first and write them to `${ERASED}`, one `id|time` per line, or create it empty when
+   there are none. Then run the block again.
 
    ```bash
    # --force ends the sessions of the postgres exporters, which keep running
@@ -480,7 +513,7 @@ and repeat step 6 if the backend ran on a half-restored database.
 7. **Re-apply the deletions made since the snapshot** before any member can sign in. The privacy
    policy promises it (section 17), and both restored databases still hold every account deleted
    after the snapshot. Collect the ids of those deletions from the newest source you have:
-   - `${R}/erased-accounts.current.txt` from step 6;
+   - `/var/lib/basetool/backup/erased-accounts.current.txt` from step 6;
    - when you restored an older snapshot than the newest, the newest snapshot's register: set
      `RESTIC_REPOSITORY="${REPOSITORIES}-YYYY-MM"` to the newest month,
      `restic restore latest --target /var/lib/basetool/backup/newest`, then
@@ -522,8 +555,9 @@ and repeat step 6 if the backend ran on a half-restored database.
 
 8. **Verify and clean up.** Compare the Flyway row count and latest version, and the realm's
    users/clients, against what you expect; confirm the `redis-requires-auth` and blackbox probes
-   are green in Grafana. Then `rm -rf /var/lib/basetool/backup/restore` — it holds plaintext secrets and
-   PII. Only now enable the timers again: `systemctl enable --now basetool-deploy.timer basetool-backup.timer`.
+   are green in Grafana. Then
+   `rm -rf /var/lib/basetool/backup/{restore,newest,erased-accounts.current.txt}` — they hold plaintext
+   secrets and PII. Only now enable the timers again: `systemctl enable --now basetool-deploy.timer basetool-backup.timer`.
    The next tick deploys what `:stable` names. To stay on the restored release, promote it first.
 
 Sessions are not restored, so every member logs in again; that is expected.
