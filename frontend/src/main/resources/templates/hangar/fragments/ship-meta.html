@@ -22,6 +22,12 @@
               th:text="#{catalogue.ship.inventory(${facts.inventoryScu})}">Inventory</span>
         <span th:if="${facts.oreCapacityScu != null}" class="chip chip--data"
               th:text="#{catalogue.ship.ore(${facts.oreCapacityScu})}">Ore</span>
+        <span th:if="${facts.craftingScu != null and facts.craftingScu > 0}" class="chip chip--data"
+              data-testid="hangar-cargo-crafting"
+              th:text="#{catalogue.ship.crafting(${facts.craftingScu})}">Workbench</span>
+        <span th:if="${facts.miningScu != null and facts.miningScu > 0}" class="chip chip--data"
+              data-testid="hangar-cargo-mining"
+              th:text="#{catalogue.ship.mining(${facts.miningScu})}">Mining storage</span>
         <span th:if="${facts.medicalTier != null}" class="chip chip--data"
               th:text="#{catalogue.ship.medical(${facts.medicalTier})}">Medical tier</span>
         <span th:if="${facts.hullHealth != null}" class="chip chip--data"
