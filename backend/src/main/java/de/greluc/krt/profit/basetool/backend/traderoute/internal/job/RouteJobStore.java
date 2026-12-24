@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobStatus;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -48,13 +49,13 @@ class RouteJobStore {
   /** Longer than any computation waits, runs and is read; only a lost one lives so long. */
   private static final Duration UNFINISHED = Duration.ofHours(2);
 
-  private static final String ROOT = "traderoute:";
-  private static final String JOB = ROOT + "job:";
-  private static final String RUN = ROOT + "run:";
-  private static final String HOLDERS = ROOT + "holders:";
-  private static final String LEASED = ROOT + "lease:";
-  private static final String FINGERPRINT = ROOT + "fingerprint:";
-  private static final String SEARCH = ROOT + "search:";
+  private static final String JOB = "job:";
+  private static final String RUN = "run:";
+  private static final String HOLDERS = "holders:";
+  private static final String LEASED = "lease:";
+  private static final String FINGERPRINT = "fingerprint:";
+  private static final String SEARCH = "search:";
+  private static final String KEPT = "kept:";
 
   private final SharedStore store;
   private final JsonMapper json;
@@ -90,7 +91,7 @@ class RouteJobStore {
   Optional<JobTicket> find(@NotNull UUID jobId, @NotNull JobOwner owner) {
     return store
         .read(JOB + jobId)
-        .map(text -> CompactJson.read(json, text, JobTicket.class))
+        .flatMap(text -> CompactJson.read(json, text, JobTicket.class))
         .filter(ticket -> ticket.owner().equals(owner));
   }
 
@@ -120,7 +121,17 @@ class RouteJobStore {
 
   @NotNull
   private Optional<RouteRun> read(@NotNull UUID runId) {
-    return store.read(RUN + runId).map(text -> CompactJson.read(json, text, RouteRun.class));
+    return store.read(RUN + runId).flatMap(text -> CompactJson.read(json, text, RouteRun.class));
+  }
+
+  /**
+   * Lets a computation that ended be read for the readable time from now on.
+   *
+   * @param runId the computation
+   * @return whether it is still there
+   */
+  boolean keepReadable(@NotNull UUID runId) {
+    return store.prolong(RUN + runId, READABLE);
   }
 
   /**
@@ -167,25 +178,24 @@ class RouteJobStore {
   }
 
   /**
-   * Ends the bookkeeping of a computation that is over and lets its jobs live for the readable
-   * time.
+   * Lets the jobs of a computation that is over live for the readable time.
    *
    * @param runId the computation
    */
   void settle(@NotNull UUID runId) {
     holders(runId).forEach(holder -> store.prolong(JOB + holder.jobId(), READABLE));
-    store.remove(HOLDERS + runId);
+    store.prolong(HOLDERS + runId, READABLE);
     store.remove(LEASED + runId);
   }
 
   /**
-   * Lets a job wait for a computation.
+   * Lets a job hold a computation, to wait for it or to read what it found.
    *
-   * @param runId the computation
+   * @param run the computation
    * @param holder the job
    */
-  void hold(@NotNull UUID runId, @NotNull JobHolder holder) {
-    store.add(HOLDERS + runId, holder.text(), UNFINISHED);
+  void hold(@NotNull RouteRun run, @NotNull JobHolder holder) {
+    store.add(HOLDERS + run.id(), holder.text(), lifetimeOf(run));
   }
 
   /**
@@ -199,7 +209,7 @@ class RouteJobStore {
   }
 
   /**
-   * Lists the jobs that wait for a computation.
+   * Lists the jobs that hold a computation.
    *
    * @param runId the computation
    * @return the jobs
@@ -267,6 +277,31 @@ class RouteJobStore {
     return store
         .swap(SEARCH + owner.memberId() + ":" + channel, ticket.id().toString(), UNFINISHED)
         .map(UUID::fromString);
+  }
+
+  /**
+   * Counts a job among those its member keeps and forgets the oldest beyond the limit.
+   *
+   * @param ticket the new job
+   * @param most how many jobs a member keeps
+   * @return the forgotten jobs that were still there
+   */
+  @NotNull
+  List<JobTicket> keep(@NotNull JobTicket ticket, int most) {
+    UUID member = ticket.owner().memberId();
+    String key = KEPT + member;
+    store.add(key, KeptJob.of(ticket).text(), UNFINISHED);
+    List<KeptJob> kept = store.members(key).stream().map(KeptJob::parse).sorted().toList();
+    List<JobTicket> forgotten = new ArrayList<>();
+    for (KeptJob old : kept.subList(0, Math.max(0, kept.size() - most))) {
+      store.take(key, old.text());
+      store
+          .read(JOB + old.jobId())
+          .flatMap(text -> CompactJson.read(json, text, JobTicket.class))
+          .ifPresent(forgotten::add);
+      store.remove(JOB + old.jobId());
+    }
+    return forgotten;
   }
 
   @NotNull

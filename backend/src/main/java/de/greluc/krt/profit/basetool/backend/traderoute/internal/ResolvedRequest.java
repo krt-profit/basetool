@@ -23,7 +23,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
-import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
 import java.util.List;
 import java.util.Set;
@@ -41,7 +40,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param snapshot that data with its prices judged at the time of the request
  * @param travel under which conditions the legs between its stops are computed
  * @param ships what the route counts with for each ship
- * @param vanished what the request avoids and nobody knows any more, so that it has no effect
+ * @param vanished how many avoided connections and systems there are no more; the request leaves
+ *     them out
  */
 public record ResolvedRequest(
     @NotNull RouteRequest request,
@@ -51,7 +51,7 @@ public record ResolvedRequest(
     @NotNull RouteSnapshot snapshot,
     @NotNull TravelConditions travel,
     @NotNull @Unmodifiable List<RouteJobShip> ships,
-    @NotNull RouteAvoidances vanished) {
+    int vanished) {
 
   /** Copies the ships. */
   public ResolvedRequest {

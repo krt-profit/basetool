@@ -78,7 +78,7 @@ public record RouteRequest(
         Set<@NotNull UUID> excludedTerminalIds,
     @With @Valid RouteCommodityFilters commodities,
     @Valid RouteOfferFilters offers,
-    @Valid RouteAvoidances avoided,
+    @With @Valid RouteAvoidances avoided,
     @Min(1) @Max(RouteRequestLimits.MAX_RUNS) Integer plannedRuns) {
 
   /** Copies the lists and fills in what the request leaves out. */

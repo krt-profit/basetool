@@ -24,6 +24,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.jetbrains.annotations.NotNull;
@@ -63,8 +64,10 @@ final class JobLane {
    * @param webFirst whether a waiting job of the web runs before every waiting one of the exchange
    * @param oneEach whether an owner has one job at a time, so that a new one may take the older
    *     one's place before that one is gone
+   * @param ofMember how many jobs of a member it holds at once, on every channel together
    */
-  record Rules(int slots, int queue, int ofExchange, boolean webFirst, boolean oneEach) {}
+  record Rules(
+      int slots, int queue, int ofExchange, boolean webFirst, boolean oneEach, int ofMember) {}
 
   /**
    * Takes a job on.
@@ -86,6 +89,17 @@ final class JobLane {
     Place place = new Place(owner);
     present.add(place);
     return Optional.of(place);
+  }
+
+  /**
+   * Whether a member has as many jobs here as a member may have.
+   *
+   * @param memberId the member
+   * @return {@code true} when the lane takes no further one of the member
+   */
+  synchronized boolean isMemberAtLimit(@NotNull UUID memberId) {
+    return present.stream().filter(place -> place.owner.memberId().equals(memberId)).count()
+        >= rules.ofMember();
   }
 
   /** Interrupts what runs, drops what waits and takes nothing on any more. */

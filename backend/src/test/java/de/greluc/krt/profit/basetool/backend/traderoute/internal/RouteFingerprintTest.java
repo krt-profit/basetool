@@ -46,7 +46,6 @@ import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.Avoidances;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
 import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
-import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -252,7 +251,7 @@ class RouteFingerprintTest {
         mock(RouteSnapshot.class),
         travel,
         List.of(ship),
-        RouteAvoidances.DEFAULT);
+        0);
   }
 
   /** The query of these tests with some values changed. */

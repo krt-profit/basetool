@@ -20,9 +20,9 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import lombok.Getter;
@@ -32,12 +32,18 @@ import org.jetbrains.annotations.Nullable;
 /** A computation this replica runs or will run. Its published state is guarded by itself. */
 final class LocalRun {
 
+  private final UUID id;
   private final @Getter String fingerprint;
   private final @Getter RouteWork work;
   private final JobLane.Place place;
   private final AtomicReference<@Nullable Supplier<TradeRouteResult>> improvement =
       new AtomicReference<>();
   private volatile @Getter boolean cancelled;
+  private volatile @Getter boolean leaseLost;
+
+  /** Held while an improvement is described and stored, so that no older one follows it. */
+  private final Object publication = new Object();
+
   private RouteRun state;
   private boolean over;
 
@@ -54,6 +60,7 @@ final class LocalRun {
       @NotNull String fingerprint,
       @NotNull RouteWork work,
       @NotNull JobLane.Place place) {
+    this.id = state.id();
     this.state = state;
     this.fingerprint = fingerprint;
     this.work = work;
@@ -66,8 +73,8 @@ final class LocalRun {
    * @return the id
    */
   @NotNull
-  synchronized UUID id() {
-    return state.id();
+  UUID id() {
+    return id;
   }
 
   /**
@@ -80,14 +87,14 @@ final class LocalRun {
   }
 
   /**
-   * Changes what every replica sees, unless the computation is over.
+   * Changes what every replica sees, unless the computation is over or counts as aborted.
    *
    * @param change the change; it stores the new state
    * @param last whether no change follows
    * @return whether it was made
    */
   synchronized boolean change(@NotNull UnaryOperator<RouteRun> change, boolean last) {
-    if (over) {
+    if (over || leaseLost) {
       return false;
     }
     state = change.apply(state);
@@ -105,13 +112,32 @@ final class LocalRun {
   }
 
   /**
-   * Takes the best result not published yet.
+   * Describes and stores the best result not published yet.
    *
-   * @return the result, or nothing when the last publication is up to date
+   * @param store stores the new state
+   * @return whether there was one
    */
-  @NotNull
-  Optional<Supplier<TradeRouteResult>> takeImprovement() {
-    return Optional.ofNullable(improvement.getAndSet(null));
+  boolean publish(@NotNull Consumer<RouteRun> store) {
+    synchronized (publication) {
+      Supplier<TradeRouteResult> next = improvement.getAndSet(null);
+      if (next == null) {
+        return false;
+      }
+      TradeRouteResult found = next.get();
+      return change(
+          run -> {
+            RouteRun improved = run.withResult(found);
+            store.accept(improved);
+            return improved;
+          },
+          false);
+    }
+  }
+
+  /** Ends the computation because every replica counts it as aborted. */
+  void loseLease() {
+    leaseLost = true;
+    cancel();
   }
 
   /**

@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.clearInvocations;
@@ -39,9 +40,12 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.TestTasks.H
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** The life of a route job on two replicas that share a store (REQ-TRADE-039 to REQ-TRADE-042). */
@@ -99,7 +103,7 @@ class RouteJobsTest {
     RouteJob job = here.jobs.start(TestTasks.search("a", held), MEMBER);
     awaitBegin(held);
     clock.pass(Duration.ofSeconds(14));
-    here.runner.beat();
+    beat(here);
     clock.pass(Duration.ofSeconds(14));
     assertThat(there.jobs.read(job.id(), MEMBER).status()).isEqualTo(RouteJobStatus.RUNNING);
 
@@ -108,7 +112,7 @@ class RouteJobsTest {
     RouteJob aborted = there.jobs.read(job.id(), MEMBER);
     assertThat(aborted.status()).isEqualTo(RouteJobStatus.ABORTED);
     assertThat(aborted.result()).isNull();
-    here.runner.beat();
+    beat(here);
     await().untilTrue(held.stoppedEarly);
     assertThat(there.jobs.read(job.id(), MEMBER)).isEqualTo(aborted);
   }
@@ -256,8 +260,8 @@ class RouteJobsTest {
     improve(held, "two");
     assertThat(there.jobs.read(job.id(), MEMBER).result()).isNull();
 
-    here.runner.beat();
-    here.runner.beat();
+    beat(here);
+    beat(here);
 
     RouteJob running = there.jobs.read(job.id(), MEMBER);
     assertThat(running.status()).isEqualTo(RouteJobStatus.RUNNING);
@@ -288,7 +292,7 @@ class RouteJobsTest {
     awaitBegin(held);
 
     there.jobs.stop(job.id(), MEMBER);
-    here.runner.beat();
+    beat(here);
 
     await().untilTrue(held.stoppedEarly);
   }
@@ -301,7 +305,7 @@ class RouteJobsTest {
     RouteJob theirs = here.jobs.start(TestTasks.search("a", failOnRun()), OTHER);
 
     here.jobs.stop(mine.id(), MEMBER);
-    here.runner.beat();
+    beat(here);
     held.letGo.set(true);
 
     await().until(() -> here.jobs.read(theirs.id(), OTHER).status() == RouteJobStatus.COMPLETED);
@@ -322,7 +326,7 @@ class RouteJobsTest {
     assertThat(here.jobs.read(first.id(), MEMBER).status()).isEqualTo(RouteJobStatus.RUNNING);
 
     RouteJob second = there.jobs.start(TestTasks.search("d", new Held()), MEMBER);
-    here.runner.beat();
+    beat(here);
 
     assertThat(here.jobs.read(first.id(), MEMBER).status()).isEqualTo(RouteJobStatus.DISCARDED);
     await().untilTrue(older.stoppedEarly);
@@ -338,7 +342,7 @@ class RouteJobsTest {
     awaitBegin(held);
 
     RouteJob again = here.jobs.start(TestTasks.search("a", failOnRun()), MEMBER);
-    here.runner.beat();
+    beat(here);
     held.letGo.set(true);
 
     await().until(() -> here.jobs.read(again.id(), MEMBER).status() == RouteJobStatus.COMPLETED);
@@ -361,9 +365,172 @@ class RouteJobsTest {
 
     int fastRoom = 2 + here.properties.jobs().fastQueue();
     for (int job = 0; job < fastRoom; job++) {
-      here.jobs.start(TestTasks.edit("edit " + job, new Held()), MEMBER);
+      here.jobs.start(TestTasks.edit("edit " + job, new Held()), someone());
     }
-    refuses("TRADE_ROUTE_FAST_LANE_BUSY", TestTasks.edit("one more edit", failOnRun()), MEMBER);
+    refuses("TRADE_ROUTE_FAST_LANE_BUSY", TestTasks.edit("one more edit", failOnRun()), someone());
+  }
+
+  @Test
+  void aMemberHasTwoEditStepsAtATimeOnEveryChannelTogether() {
+    Held first = new Held();
+    here.jobs.start(TestTasks.edit("one", first), MEMBER);
+    here.jobs.start(TestTasks.edit("two", new Held()), CLIENT);
+
+    refuses("TRADE_ROUTE_EDIT_LIMIT_REACHED", TestTasks.edit("three", failOnRun()), MEMBER);
+    here.jobs.start(TestTasks.edit("another's", new Held()), OTHER);
+    here.jobs.start(TestTasks.search("a search", new Held()), MEMBER);
+
+    first.letGo.set(true);
+    await()
+        .untilAsserted(() ->
+            assertThatNoException()
+                .isThrownBy(() -> here.jobs.start(TestTasks.edit("three", new Held()), MEMBER)));
+  }
+
+  @Test
+  void aMemberKeepsTheNewestJobsAndWhatOnlyTheOthersHeldIsForgotten() {
+    int most = here.properties.jobs().kept();
+    RouteJob shared = answered("shared", MEMBER);
+    RouteJob theirs = answered("shared", OTHER);
+    RouteJob alone = answered("alone", MEMBER);
+    for (int job = 0; job < most - 2; job++) {
+      answered("edit " + job, MEMBER);
+    }
+    assertThat(here.jobs.read(shared.id(), MEMBER).status()).isEqualTo(RouteJobStatus.COMPLETED);
+
+    answered("one more", MEMBER);
+    answered("two more", MEMBER);
+
+    isExpired(() -> here.jobs.read(shared.id(), MEMBER));
+    isExpired(() -> here.jobs.read(alone.id(), MEMBER));
+    assertThat(here.jobs.read(theirs.id(), OTHER).result()).isNotNull();
+    Held anew = new Held();
+    here.jobs.start(TestTasks.edit("alone", anew), OTHER);
+    awaitBegin(anew);
+  }
+
+  /** Runs an edit step to its end and lets the clock go on. */
+  private RouteJob answered(String fingerprint, JobOwner owner) {
+    RouteJob job =
+        here.jobs.start(
+            TestTasks.edit(fingerprint, TestTasks.answers("v1", TestTasks.NEVER)), owner);
+    await().until(() -> here.jobs.read(job.id(), owner).status().isEnded());
+    clock.pass(Duration.ofMillis(1));
+    return job;
+  }
+
+  @Test
+  void aSharedResultCarriesNoMarkOfAnotherMembersLoadout() {
+    UUID mine = UUID.randomUUID();
+    UUID theirs = UUID.randomUUID();
+    RouteWork once = TestTasks.answers("v1", TestTasks.NEVER);
+    RouteJob first = here.jobs.start(TestTasks.editWith("a", mine, once), MEMBER);
+    await().until(() -> here.jobs.read(first.id(), MEMBER).status().isEnded());
+
+    RouteJob second = here.jobs.start(TestTasks.editWith("a", theirs, failOnRun()), OTHER);
+
+    assertThat(second.result()).isEqualTo(TestTasks.result("v1"));
+    assertThat(second.ships()).extracting(ship -> ship.loadout().loadoutId()).containsOnly(theirs);
+    assertThat(shared.read("run:" + runOf("a")))
+        .hasValueSatisfying(stored ->
+            assertThat(CompactJson.read(JsonMapper.builder().build(), stored, JsonNode.class))
+                .hasValueSatisfying(
+                    run -> assertThat(run.toString()).doesNotContain(mine.toString())));
+  }
+
+  @Test
+  void slowReportsDelayNoLease() {
+    CountDownLatch describing = new CountDownLatch(1);
+    CountDownLatch slow = new CountDownLatch(1);
+    AtomicBoolean finish = new AtomicBoolean();
+    RouteJob job =
+        here.jobs.start(
+            TestTasks.search(
+                "a",
+                (improved, stopped) -> {
+                  improved.accept(() -> {
+                    describing.countDown();
+                    awaitQuietly(slow);
+                    return TestTasks.result("late");
+                  });
+                  await().until(() -> finish.get() || stopped.getAsBoolean());
+                  return new RouteWork.Outcome(TestTasks.result("end"), true, TestTasks.NEVER);
+                }),
+            MEMBER);
+    Thread reporter =
+        Thread.ofPlatform()
+            .start(() -> {
+              while (describing.getCount() > 0) {
+                here.runner.report();
+              }
+            });
+    await().until(() -> describing.getCount() == 0);
+
+    clock.pass(Duration.ofSeconds(14));
+    here.runner.renewLeases();
+    clock.pass(Duration.ofSeconds(14));
+
+    assertThat(there.jobs.read(job.id(), MEMBER).status()).isEqualTo(RouteJobStatus.RUNNING);
+    slow.countDown();
+    await().until(() -> !reporter.isAlive());
+    assertThat(there.jobs.read(job.id(), MEMBER).result()).isEqualTo(TestTasks.result("late"));
+    finish.set(true);
+    await().until(() -> there.jobs.read(job.id(), MEMBER).status().isEnded());
+    assertThat(there.jobs.read(job.id(), MEMBER).result()).isEqualTo(TestTasks.result("end"));
+  }
+
+  @Test
+  void anUnreadableEntryCountsAsGoneAndIsReplaced() {
+    RouteJob job = answered("a", MEMBER);
+    shared.write("run:" + runOf("a"), "no compressed text", Duration.ofMinutes(5));
+
+    isExpired(() -> here.jobs.read(job.id(), MEMBER));
+    RouteJob again = answered("a", OTHER);
+
+    assertThat(here.jobs.read(again.id(), OTHER).result()).isEqualTo(TestTasks.result("v1"));
+    shared.write("job:" + again.id(), "AAAA", Duration.ofMinutes(5));
+    isExpired(() -> here.jobs.read(again.id(), OTHER));
+  }
+
+  @Test
+  void aJobThatJoinsRightAtTheEndIsShownAsEnded() {
+    Held held = new Held();
+    here.jobs.start(TestTasks.search("a", held), MEMBER);
+    awaitBegin(held);
+    AtomicBoolean ended = new AtomicBoolean();
+    SharedStore late =
+        mock(
+            SharedStore.class,
+            call -> {
+              boolean joins = call.getMethod().getName().equals("add");
+              if (joins && !ended.getAndSet(true)) {
+                held.letGo.set(true);
+                await().until(() -> !shared.read("lease:" + runOf("a")).isPresent());
+              }
+              return call.getMethod().invoke(shared, call.getArguments());
+            });
+    Replica joining = new Replica(Duration.ofMinutes(1), late);
+
+    RouteJob joined = joining.jobs.start(TestTasks.search("a", failOnRun()), OTHER);
+
+    assertThat(joined.status()).isEqualTo(RouteJobStatus.COMPLETED);
+    clock.pass(Duration.ofMinutes(29));
+    assertThat(shared.members("holders:" + runOf("a"))).hasSize(2);
+    clock.pass(Duration.ofMinutes(1));
+    assertThat(shared.members("holders:" + runOf("a"))).isEmpty();
+  }
+
+  private String runOf(String fingerprint) {
+    return shared.read("fingerprint:" + fingerprint).orElseThrow();
+  }
+
+  private static void awaitQuietly(CountDownLatch latch) {
+    await().until(() -> latch.getCount() == 0);
+  }
+
+  private static void beat(Replica replica) {
+    replica.runner.renewLeases();
+    replica.runner.report();
   }
 
   @Test
@@ -422,6 +589,10 @@ class RouteJobsTest {
     private final RouteJobs jobs;
 
     private Replica(Duration deadline) {
+      this(deadline, shared);
+    }
+
+    private Replica(Duration deadline, SharedStore shared) {
       properties = TradeRouteSettings.withDeadline(deadline);
       RouteJobStore store = new RouteJobStore(shared, JsonMapper.builder().build(), clock);
       JobLanes lanes = new JobLanes(properties);

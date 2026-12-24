@@ -19,8 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
+import java.time.Duration;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
@@ -35,6 +37,10 @@ class JobLanes {
   private static final int SHORT_SLOTS_OF_EXCHANGE = 1;
   private static final int LONG_SLOTS = 1;
   private static final int FAST_SLOTS = 2;
+  private static final int FAST_SLOTS_OF_MEMBER = 2;
+
+  /** An edit step takes a few seconds at most. */
+  private static final Duration EDIT_STEP = Duration.ofSeconds(2);
 
   private final TradeRouteProperties.Jobs jobs;
   private Map<LaneKind, JobLane> lanes;
@@ -58,17 +64,29 @@ class JobLanes {
         new JobLane(
             "route-search",
             new JobLane.Rules(
-                SHORT_SLOTS, jobs.shortQueue(), SHORT_SLOTS_OF_EXCHANGE, false, true)));
+                SHORT_SLOTS,
+                jobs.shortQueue(),
+                SHORT_SLOTS_OF_EXCHANGE,
+                false,
+                true,
+                Integer.MAX_VALUE)));
     lanes.put(
         LaneKind.LONG_SEARCH,
         new JobLane(
             "route-long-search",
-            new JobLane.Rules(LONG_SLOTS, jobs.longQueue(), Integer.MAX_VALUE, true, true)));
+            new JobLane.Rules(
+                LONG_SLOTS, jobs.longQueue(), Integer.MAX_VALUE, true, true, Integer.MAX_VALUE)));
     lanes.put(
         LaneKind.FAST,
         new JobLane(
             "route-edit",
-            new JobLane.Rules(FAST_SLOTS, jobs.fastQueue(), Integer.MAX_VALUE, false, false)));
+            new JobLane.Rules(
+                FAST_SLOTS,
+                jobs.fastQueue(),
+                Integer.MAX_VALUE,
+                false,
+                false,
+                FAST_SLOTS_OF_MEMBER)));
     return lanes;
   }
 
@@ -86,11 +104,19 @@ class JobLanes {
    * @param kind the lane
    * @param owner whose job it is
    * @return its place
-   * @throws TradeRouteProblemException when the lane has no room or is closed
+   * @throws TradeRouteProblemException when the lane has no room, for this member or at all, or is
+   *     closed
    */
   @NotNull
   synchronized JobLane.Place take(@NotNull LaneKind kind, @NotNull JobOwner owner) {
-    return Objects.requireNonNull(lanes.get(kind)).take(owner).orElseThrow(kind::refuse);
+    JobLane lane = Objects.requireNonNull(lanes.get(kind));
+    if (lane.isMemberAtLimit(owner.memberId())) {
+      throw TradeRouteProblemException.retryLater(
+          TradeRouteProblemCode.TRADE_ROUTE_EDIT_LIMIT_REACHED,
+          "error.traderoute.jobs.editLimit",
+          EDIT_STEP);
+    }
+    return lane.take(owner).orElseThrow(kind::refuse);
   }
 
   /** Interrupts every job and drops the waiting ones. */

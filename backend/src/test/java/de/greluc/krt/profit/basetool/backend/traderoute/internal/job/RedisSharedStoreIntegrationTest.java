@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import de.greluc.krt.profit.basetool.testsupport.containers.TestImages;
 import de.greluc.krt.profit.basetool.testsupport.redis.RedisAclTemplate;
 import java.time.Duration;
@@ -26,6 +28,7 @@ import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -50,6 +53,7 @@ class RedisSharedStoreIntegrationTest extends SharedStoreContract {
           .withCommand("redis-server", "--aclfile", "/etc/redis/users.acl");
 
   private static LettuceConnectionFactory connections;
+  private static StringRedisTemplate redis;
   private static SharedStore store;
 
   @BeforeAll
@@ -61,12 +65,21 @@ class RedisSharedStoreIntegrationTest extends SharedStoreContract {
     connections = new LettuceConnectionFactory(configuration);
     connections.afterPropertiesSet();
     connections.start();
-    store = new RedisSharedStore(new StringRedisTemplate(connections));
+    redis = new StringRedisTemplate(connections);
+    store = new RedisSharedStore(redis, "1.2.3");
   }
 
   @AfterAll
   static void disconnect() {
     connections.destroy();
+  }
+
+  @Test
+  void anotherVersionFindsNothing() {
+    store.write("shared", "old", Duration.ofMinutes(1));
+
+    assertThat(new RedisSharedStore(redis, "1.2.4").read("shared")).isEmpty();
+    assertThat(new RedisSharedStore(redis, "1.2.3").read("shared")).contains("old");
   }
 
   @Override

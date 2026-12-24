@@ -322,6 +322,7 @@ class RouteShipResolverTest {
         .singleElement()
         .satisfies(ship -> {
           assertThat(ship.shipTypeId()).isEqualTo(type.getId());
+          assertThat(ship.plannedScu()).isEqualTo(CAPACITY);
         });
   }
 

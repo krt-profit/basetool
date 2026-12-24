@@ -118,19 +118,19 @@ class RouteReachabilityTest {
   }
 
   @Test
-  @DisplayName("an avoided connection without a tunnel is named, a present one is not")
-  void aConnectionWithoutATunnelHasVanished() {
+  @DisplayName("an avoided connection without a tunnel is left out, a present one stays")
+  void aConnectionWithoutATunnelIsLeftOut() {
     AvoidedConnection present =
         new AvoidedConnection(id(gate("stanton", "nyx")), id(gate("nyx", "stanton")));
     AvoidedConnection gone =
         new AvoidedConnection(id(gate("stanton", "nyx")), id(gate("pyro", "stanton")));
 
     assertThat(
-            RouteReachability.vanished(
+            RouteReachability.existing(
                 new RouteAvoidances(Set.of(present, gone), Set.of(id("nyx"))),
                 geometry.systemGraph(),
                 Set.of()))
-        .isEqualTo(new RouteAvoidances(Set.of(gone), Set.of()));
+        .isEqualTo(new RouteAvoidances(Set.of(present), Set.of(id("nyx"))));
   }
 
   @Test

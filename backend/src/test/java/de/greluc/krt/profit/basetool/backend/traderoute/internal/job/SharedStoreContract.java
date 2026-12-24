@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Test;
 abstract class SharedStoreContract {
 
   private static final Duration LONG = Duration.ofMinutes(1);
-  private final String key = "traderoute:test:" + UUID.randomUUID();
+  private final String key = "test:" + UUID.randomUUID();
 
   abstract SharedStore store();
 

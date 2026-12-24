@@ -20,12 +20,14 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
-import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -50,17 +52,24 @@ final class TestTasks {
     return task(RouteJobKind.REPLAN, 2, fingerprint, NEVER, work);
   }
 
+  /** An edit step whose ship has a loadout only its member may see. */
+  static RouteTask editWith(String fingerprint, UUID loadoutId, RouteWork work) {
+    RouteJobShip ship =
+        new RouteJobShip(
+            new UUID(1, 1),
+            new UUID(1, 2),
+            96,
+            null,
+            null,
+            Set.of(),
+            new RouteJobLoadout(loadoutId, false, true, List.of()));
+    return new RouteTask(
+        RouteJobKind.REPLAN, 2, fingerprint, NEVER, request(), List.of(ship), 0, work);
+  }
+
   static RouteTask task(
       RouteJobKind kind, int stops, String fingerprint, Instant currentUntil, RouteWork work) {
-    return new RouteTask(
-        kind,
-        stops,
-        fingerprint,
-        currentUntil,
-        request(),
-        List.of(),
-        RouteAvoidances.DEFAULT,
-        work);
+    return new RouteTask(kind, stops, fingerprint, currentUntil, request(), List.of(), 0, work);
   }
 
   static RouteRequest request() {

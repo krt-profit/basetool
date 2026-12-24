@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemExc
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
+import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import java.time.Clock;
@@ -99,7 +100,10 @@ public class RouteRequestResolver {
     RouteData data = source.current();
     RouteSnapshot now = data.snapshotAt(clock.instant());
     TravelGeometry geometry = data.geometry();
-    RouteRequest known = references.resolve(request, now);
+    RouteRequest named = references.resolve(request, now);
+    RouteAvoidances existing =
+        RouteReachability.existing(named.avoided(), geometry.systemGraph(), now.starSystemIds());
+    RouteRequest known = named.withAvoided(existing);
     RouteScope scope = scoping.apply(known);
     references.requireStops(scope.standing(), now);
     RouteSnapshot snapshot = now.withOffers(MarkedOffers.of(now.offers(), scope.marks()));
@@ -140,8 +144,11 @@ public class RouteRequestResolver {
         snapshot,
         conditions,
         flying.stream().map(FlyingShip::described).toList(),
-        RouteReachability.vanished(
-            known.avoided(), geometry.systemGraph(), snapshot.starSystemIds()));
+        sizeOf(named.avoided()) - sizeOf(existing));
+  }
+
+  private static int sizeOf(@NotNull RouteAvoidances avoided) {
+    return avoided.connections().size() + avoided.starSystemIds().size();
   }
 
   @NotNull

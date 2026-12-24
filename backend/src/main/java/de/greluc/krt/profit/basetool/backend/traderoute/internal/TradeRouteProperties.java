@@ -61,6 +61,9 @@ public record TradeRouteProperties(
   /** The most alternatives a result can carry. */
   private static final int MOST_ALTERNATIVES = 9;
 
+  /** Room for a search and the edit steps a member may have at a time. */
+  private static final int FEWEST_KEPT = 5;
+
   /** The highest inventory grade UEX reports, a full terminal. */
   private static final int HIGHEST_GRADE = 7;
 
@@ -115,6 +118,7 @@ public record TradeRouteProperties(
    * @param shortQueue how many short searches may wait
    * @param longQueue how many long searches may wait
    * @param fastQueue how many edit steps may wait
+   * @param kept how many jobs of a member stay readable; a further one ends the oldest
    * @param redisEnabled whether the replicas share the jobs through Redis
    */
   public record Jobs(
@@ -124,6 +128,7 @@ public record TradeRouteProperties(
       @DefaultValue("4") @Min(0) int shortQueue,
       @DefaultValue("2") @Min(0) int longQueue,
       @DefaultValue("16") @Min(0) int fastQueue,
+      @DefaultValue("40") @Min(FEWEST_KEPT) int kept,
       @DefaultValue("false") boolean redisEnabled) {}
 
   /**

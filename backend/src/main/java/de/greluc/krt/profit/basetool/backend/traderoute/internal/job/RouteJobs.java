@@ -66,7 +66,26 @@ public class RouteJobs {
           .flatMap(older -> store.find(older, owner))
           .ifPresent(older -> leave(older, RouteJobStatus.DISCARDED));
     }
+    store.keep(started.ticket(), properties.jobs().kept()).forEach(this::drop);
     return shown(started);
+  }
+
+  /** Takes a forgotten job off its computation and forgets one nobody holds any more. */
+  private void drop(@NotNull JobTicket ticket) {
+    UUID runId = ticket.runId();
+    store.release(runId, JobHolder.of(ticket));
+    runner.review(runId);
+    if (isUnheldAndEnded(runId)) {
+      store.withdraw(ticket.fingerprint(), runId);
+      if (isUnheldAndEnded(runId)) {
+        store.forget(runId);
+      }
+    }
+  }
+
+  private boolean isUnheldAndEnded(@NotNull UUID runId) {
+    return store.holders(runId).isEmpty()
+        && store.find(runId).filter(run -> run.status().isEnded()).isPresent();
   }
 
   /**
@@ -127,29 +146,40 @@ public class RouteJobs {
   /** Lets a job take part in an equal computation, if there is one it can still rely on. */
   @NotNull
   private Optional<Started> join(@NotNull RouteTask task, @NotNull JobOwner owner) {
-    Optional<RouteRun> equal =
-        store
-            .runOf(task.fingerprint())
-            .flatMap(store::find)
-            .filter(run -> run.answersEqualRequests(clock.instant()));
+    Optional<RouteRun> equal = reusable(task);
     if (equal.isEmpty()) {
       return Optional.empty();
     }
-    RouteRun run = equal.get();
-    JobTicket ticket = ticket(task, owner, run);
-    store.save(ticket, run);
-    if (run.status().isEnded()) {
-      store.save(run);
-      return Optional.of(new Started(ticket, run));
-    }
+    UUID runId = equal.get().id();
+    JobTicket ticket = ticket(task, owner, equal.get());
     JobHolder holder = JobHolder.of(ticket);
-    store.hold(run.id(), holder);
-    if (store.runOf(task.fingerprint()).filter(run.id()::equals).isPresent()) {
-      return Optional.of(new Started(ticket, run));
+    store.save(ticket, equal.get());
+    store.hold(equal.get(), holder);
+    Optional<RouteRun> held = reusable(task).filter(run -> run.id().equals(runId));
+    if (held.isEmpty() || !settled(ticket, held.get())) {
+      store.release(runId, holder);
+      store.forget(ticket);
+      return Optional.empty();
     }
-    store.release(run.id(), holder);
-    store.forget(ticket);
-    return Optional.empty();
+    return Optional.of(new Started(ticket, held.get()));
+  }
+
+  @NotNull
+  private Optional<RouteRun> reusable(@NotNull RouteTask task) {
+    return store
+        .runOf(task.fingerprint())
+        .flatMap(store::find)
+        .filter(run -> run.answersEqualRequests(clock.instant()));
+  }
+
+  /** Gives a job of a computation that ended meanwhile the readable time. */
+  private boolean settled(@NotNull JobTicket ticket, @NotNull RouteRun run) {
+    if (!run.status().isEnded()) {
+      return true;
+    }
+    store.save(ticket, run);
+    store.hold(run, JobHolder.of(ticket));
+    return store.keepReadable(run.id());
   }
 
   @NotNull
@@ -161,7 +191,7 @@ public class RouteJobs {
       store.lease(run.id());
       store.save(run);
       store.save(ticket, run);
-      store.hold(run.id(), JobHolder.of(ticket));
+      store.hold(run, JobHolder.of(ticket));
       if (!store.claim(task.fingerprint(), run.id())) {
         Optional<Started> winner = join(task, owner);
         if (winner.isPresent()) {
@@ -202,6 +232,7 @@ public class RouteJobs {
     JobTicket left = ticket.withRunId(kept.id());
     store.save(kept);
     store.save(left, kept);
+    store.hold(kept, JobHolder.of(left));
     store.release(run.id(), JobHolder.of(ticket));
     runner.review(run.id());
     if (!ticket.owner().channel().isExchange()) {
@@ -219,6 +250,7 @@ public class RouteJobs {
         task.kind(),
         clock.instant(),
         run.id(),
+        task.fingerprint(),
         task.request(),
         task.ships(),
         task.vanished());
