@@ -132,7 +132,7 @@ export function pathsMarkup({ paths, points }) {
 }
 
 /**
- * Draws a mark where ways leave the level, as a button that leads on.
+ * Draws a mark where ways leave or enter the level, as a button that leads to the other level.
  *
  * @param {WayExit} exit the mark
  * @returns {KrtHtml} the drawing
@@ -141,7 +141,7 @@ function exitMarkup({ at, width, to, text }) {
     const left = decimal(-width / 2);
     const tall = (/** @type {number} */ height) =>
         krtHtml`x="${left}" y="${-height / 2}" width="${decimal(width)}" height="${height}"`;
-    return krtHtml`<g class="map-exit" role="button" tabindex="0" data-map-exit="${to}" aria-label="${text.replace(/ ›$/, '')}" transform="translate(${decimal(
+    return krtHtml`<g class="map-exit" role="button" tabindex="0" data-map-exit="${to}" aria-label="${text.replace(/^‹ | ›$/g, '')}" transform="translate(${decimal(
         at[0],
     )} ${decimal(at[1])})"><rect class="map-exit__hit" ${tall(EXIT_HEIGHT.hit)}></rect><rect class="map-exit__box" ${tall(
         EXIT_HEIGHT.box,

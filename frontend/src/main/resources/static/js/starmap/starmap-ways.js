@@ -19,8 +19,8 @@
 
 /**
  * Turns the ways of the layers into what a level draws of them (REQ-MAP-031): the lines between the
- * points it shows, dots at the waypoints, a text, and a mark where a way leaves the level. It knows
- * nothing of the page.
+ * points it shows, dots at the waypoints, a text, and a mark where a way leaves or enters the level.
+ * It knows nothing of the page.
  */
 
 import { lengthOf, movedRight, partedRuns, pointAlong } from '/js/starmap/starmap-courses.js';
@@ -60,12 +60,12 @@ import { mapText } from '/js/starmap/starmap-text.js';
  */
 
 /**
- * The mark where ways leave the level.
+ * The mark where ways leave or enter the level.
  *
  * @typedef {object} WayExit
  * @property {ScreenPoint} at its middle
  * @property {number} width its width in pixels
- * @property {string} to the level where they go on
+ * @property {string} to the level where they go on or come from
  * @property {string} text what it says
  */
 
@@ -75,7 +75,7 @@ import { mapText } from '/js/starmap/starmap-text.js';
  * @typedef {object} PlacedWays
  * @property {PlacedWay[]} paths the ways
  * @property {{ at: ScreenPoint, look: LayerPath['look'], through: boolean }[]} points the waypoints
- * @property {WayExit[]} exits where ways leave the level
+ * @property {WayExit[]} exits where ways leave or enter the level
  */
 
 /**
@@ -88,6 +88,16 @@ import { mapText } from '/js/starmap/starmap-text.js';
  * @property {string | null} focus the level, or null for the overview
  * @property {MapSize} size the map area
  * @property {LabelBox[]} taken what no text may cover; every placed text is added
+ */
+
+/**
+ * Where a way crosses the edge of the level.
+ *
+ * @typedef {object} WayCrossing
+ * @property {MapAnchor} at the last or first anchor on the level
+ * @property {string} to the level on the other side
+ * @property {boolean} entering whether the way comes from there
+ * @property {LayerPath} path the way
  */
 
 /** How far a way there and a way back lie from the middle between them, in pixels. */
@@ -128,11 +138,11 @@ function stepsOf({ points, ways = [] }, direct) {
 }
 
 /**
- * Finds the level where a way goes on that leaves the present one.
+ * Finds the level on the other side of the edge a way crosses.
  *
  * @param {StarmapModel} model the loaded objects
- * @param {string} focus the level it leaves
- * @param {string} to the object it goes to
+ * @param {string} focus the present level
+ * @param {string} to the object beyond the edge
  * @returns {string | null} the nearest level above that holds the object, else its star system; null
  *     when the object is not loaded or lies on the level
  */
@@ -237,25 +247,27 @@ function boxAround(x, y, width, height) {
 }
 
 /**
- * Places the marks where ways leave the level. Ways that leave one place for the same level share
- * one.
+ * Places the marks where ways leave or enter the level. Ways that cross at one place to the same
+ * level in the same direction share one.
  *
- * @param {{ start: MapAnchor, to: string, path: LayerPath }[]} leaving where ways leave
+ * @param {WayCrossing[]} crossings where ways cross the edge
  * @param {WayGround} ground the level
  * @returns {WayExit[]} the marks
  */
-function placeExits(leaving, { model, size, taken }) {
-    /** @type {Map<string, { start: MapAnchor, to: string, next: string[] }>} */
+function placeExits(crossings, { model, size, taken }) {
+    /** @type {Map<string, { at: MapAnchor, to: string, entering: boolean, next: string[] }>} */
     const marks = new Map();
-    for (const { start, to, path } of leaving) {
-        const key = `${start.id}|${to}`;
-        const mark = marks.get(key) ?? { start, to, next: [] };
-        if (path.next && !mark.next.includes(path.next)) mark.next.push(path.next);
+    for (const { at, to, entering, path } of crossings) {
+        const key = `${at.id}|${to}|${entering}`;
+        const mark = marks.get(key) ?? { at, to, entering, next: [] };
+        if (!entering && path.next && !mark.next.includes(path.next)) mark.next.push(path.next);
         marks.set(key, mark);
     }
-    return [...marks.values()].map(({ start, to, next }) => {
+    return [...marks.values()].map(({ at: start, to, entering, next }) => {
         const name = (model.objects.get(to) ?? model.systems.get(to))?.name ?? '';
-        const text = `${[mapText('exit', name), ...next].join(' · ')} ›`;
+        const text = entering
+            ? `‹ ${mapText('entry', name)}`
+            : `${[mapText('exit', name), ...next].join(' · ')} ›`;
         const width = text.length * EXIT.character + EXIT.padding;
         const [beside, below] = [start.r + EXIT.gap / 2 + width / 2, start.r + EXIT.gap];
         const spots = [
@@ -286,8 +298,8 @@ function placeExits(leaving, { model, size, taken }) {
  */
 export function placeWays(paths, ground) {
     const { anchor, frame, model, focus } = ground;
-    /** @type {{ start: MapAnchor, to: string, path: LayerPath }[]} */
-    const leaving = [];
+    /** @type {WayCrossing[]} */
+    const crossings = [];
     /** @type {Map<string, PlacedWays['points'][number]>} */
     const points = new Map();
     const led = paths.map((path) =>
@@ -298,9 +310,11 @@ export function placeWays(paths, ground) {
                 const { x, y, through } = stop;
                 points.set(`${path.look}|${stop.id}`, { at: [x, y], look: path.look, through });
             }
-            if (start && !end && focus !== null && start.seen) {
-                const to = nextLevel(model, focus, step.to);
-                if (to !== null) leaving.push({ start, to, path });
+            const entering = !start;
+            const at = entering ? end : start;
+            if (at?.seen && focus !== null && !(start && end)) {
+                const to = nextLevel(model, focus, entering ? step.from : step.to);
+                if (to !== null) crossings.push({ at, to, entering, path });
             }
             return start && end && start.id !== end.id ? [{ step, start, end }] : [];
         }),
@@ -315,7 +329,7 @@ export function placeWays(paths, ground) {
         );
         return runs.length > 0 ? [{ path, runs }] : [];
     });
-    const exits = placeExits(leaving, ground);
+    const exits = placeExits(crossings, ground);
     return {
         paths: drawn.map(({ path, runs }) => {
             const longest = runs

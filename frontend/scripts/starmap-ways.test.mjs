@@ -226,13 +226,17 @@ for (const [name, View] of Object.entries(VIEWS)) {
         assert.equal(overlay.exits.length, 1, `${name}: the way leaves the system at its gateway`);
         const [exit] = overlay.exits;
         assert.equal(exit.to, 'pyro');
+        const beyond = draw(twoSystems(), 'pyro', data, { view }).overlay;
+        assert.deepEqual(
+            beyond.exits.map(({ to, text }) => [to, text]),
+            [['stanton', '\u2039 entry stanton']],
+            `${name}: the way enters the other system at its gateway`,
+        );
         assert.match(markup, /class="map-exit" role="button" tabindex="0" data-map-exit="pyro"/);
         assert.match(markup, /exit pyro · B ›/);
         assert.equal(exitAt(overlay.exits, exit.at[0], exit.at[1] + 20), exit, 'within 44 pixels');
         assert.equal(exitAt(overlay.exits, exit.at[0], exit.at[1] + 23), null);
 
-        const beyond = draw(twoSystems(), 'pyro', data, { view }).overlay;
-        assert.equal(beyond.exits.length, 0, `${name}: it goes on at the other gateway`);
         assert.equal(beyond.paths[0].runs.length, 1);
         assert.deepEqual(
             beyond.badges.map(({ text }) => text),
