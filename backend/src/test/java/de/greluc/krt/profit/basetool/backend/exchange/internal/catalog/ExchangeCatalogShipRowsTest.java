@@ -112,6 +112,9 @@ class ExchangeCatalogShipRowsTest {
     assertThat(member.mass()).isEqualTo(45600.0);
     assertThat(member.hullHealth()).isEqualTo(3500.0);
     assertThat(member.cargoScu()).isEqualTo(new BigDecimal("8.000"));
+    assertThat(member.installedScu()).isEqualTo(new BigDecimal("10.000"));
+    assertThat(member.craftingScu()).isEqualTo(new BigDecimal("2.000"));
+    assertThat(member.miningScu()).isEqualTo(new BigDecimal("0.000"));
     assertThat(member.cargoContainerScu()).containsExactly(1.0, 2.0);
     assertThat(member.itemPortTags()).containsExactly("AEGS_Avenger");
     assertThat(member.requiredItemTags()).isEmpty();
@@ -151,6 +154,9 @@ class ExchangeCatalogShipRowsTest {
     assertThat(row.mass()).isEqualTo(45600.0);
     assertThat(row.hullHealth()).isEqualTo(3500.0);
     assertThat(row.cargoScu()).isEqualTo(new BigDecimal("8.000"));
+    assertThat(row.installedScu()).isEqualTo(new BigDecimal("10.000"));
+    assertThat(row.craftingScu()).isEqualTo(new BigDecimal("2.000"));
+    assertThat(row.miningScu()).isEqualTo(new BigDecimal("0.000"));
     assertThat(row.cargoContainerScu()).containsExactly(1.0, 2.0);
     assertThat(row.itemPortTags()).containsExactly("AEGS_Avenger");
     assertThat(row.paints()).containsExactly(new ExchangeCatalogShipPaintDto(PAINT, PAINT_GUID));
@@ -353,6 +359,9 @@ class ExchangeCatalogShipRowsTest {
         attested(45600.0, origin),
         attested(3500.0, origin),
         attested(new BigDecimal("8.000"), origin),
+        attested(new BigDecimal("10.000"), origin),
+        attested(new BigDecimal("2.000"), origin),
+        attested(new BigDecimal("0.000"), origin),
         attested(List.of(1.0, 2.0), origin),
         attested(List.of("AEGS_Avenger"), origin),
         attested(List.of(), origin),
@@ -383,6 +392,9 @@ class ExchangeCatalogShipRowsTest {
         ship.mass(),
         ship.hullHealth(),
         ship.cargoScu(),
+        ship.installedScu(),
+        ship.craftingScu(),
+        ship.miningScu(),
         ship.cargoContainerScu(),
         ship.itemPortTags(),
         ship.requiredItemTags(),
@@ -412,6 +424,9 @@ class ExchangeCatalogShipRowsTest {
         ship.mass(),
         ship.hullHealth(),
         ship.cargoScu(),
+        ship.installedScu(),
+        ship.craftingScu(),
+        ship.miningScu(),
         ship.cargoContainerScu(),
         ship.itemPortTags(),
         ship.requiredItemTags(),
@@ -440,6 +455,9 @@ class ExchangeCatalogShipRowsTest {
         ship.mass(),
         ship.hullHealth(),
         ship.cargoScu(),
+        ship.installedScu(),
+        ship.craftingScu(),
+        ship.miningScu(),
         ship.cargoContainerScu(),
         ship.itemPortTags(),
         ship.requiredItemTags(),
@@ -469,6 +487,9 @@ class ExchangeCatalogShipRowsTest {
         attested(null, none),
         attested(null, none),
         attested(new BigDecimal("2.000"), none),
+        attested(null, none),
+        attested(null, none),
+        attested(null, none),
         attested(null, none),
         attested(null, none),
         attested(null, none),

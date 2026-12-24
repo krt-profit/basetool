@@ -40,16 +40,24 @@ record ExchangeCatalogShipCorrectionPlacement(@NotNull CatalogueShipFacts ship, 
 
   /** The p4kx paths of the scalar columns, each with the row's pointer and the column it fills. */
   private static final Map<String, Column> COLUMNS =
-      Map.of(
-          "className", new Column("/className", CatalogueShipFacts::className),
-          "manufacturerGuid", new Column("/manufacturerGuid", CatalogueShipFacts::manufacturerId),
-          "vehicleKind", new Column("/vehicleKind", CatalogueShipFacts::vehicleKind),
-          "variantOf", new Column("/variantOfGuid", CatalogueShipFacts::variantOfP4kUuid),
-          "size", new Column("/size", CatalogueShipFacts::size),
-          "crewSize", new Column("/crewSize", CatalogueShipFacts::crewSize),
-          "mass", new Column("/mass", CatalogueShipFacts::mass),
-          "hullHealth", new Column("/hullHealth", CatalogueShipFacts::hullHealth),
-          "cargoScu", new Column("/cargoScu", CatalogueShipFacts::cargoScu));
+      Map.ofEntries(
+          Map.entry("className", new Column("/className", CatalogueShipFacts::className)),
+          Map.entry(
+              "manufacturerGuid",
+              new Column("/manufacturerGuid", CatalogueShipFacts::manufacturerId)),
+          Map.entry("vehicleKind", new Column("/vehicleKind", CatalogueShipFacts::vehicleKind)),
+          Map.entry(
+              "variantOf", new Column("/variantOfGuid", CatalogueShipFacts::variantOfP4kUuid)),
+          Map.entry("size", new Column("/size", CatalogueShipFacts::size)),
+          Map.entry("crewSize", new Column("/crewSize", CatalogueShipFacts::crewSize)),
+          Map.entry("mass", new Column("/mass", CatalogueShipFacts::mass)),
+          Map.entry("hullHealth", new Column("/hullHealth", CatalogueShipFacts::hullHealth)),
+          Map.entry("cargoScu", new Column("/cargoScu", CatalogueShipFacts::cargoScu)),
+          Map.entry(
+              "cargo.installedScu", new Column("/installedScu", CatalogueShipFacts::installedScu)),
+          Map.entry(
+              "cargo.craftingScu", new Column("/craftingScu", CatalogueShipFacts::craftingScu)),
+          Map.entry("cargo.miningScu", new Column("/miningScu", CatalogueShipFacts::miningScu)));
 
   /** The p4kx paths of the list columns, each corrected one entry at a time. */
   private static final Map<String, Column> LISTS =
