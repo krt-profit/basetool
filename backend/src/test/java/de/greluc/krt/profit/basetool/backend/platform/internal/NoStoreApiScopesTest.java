@@ -93,7 +93,8 @@ class NoStoreApiScopesTest {
         "/api/v1/supply/needs",
         "/api/v1/purchasing/deals",
         "/api/v1/navigation/preferences",
-        "/api/v1/starmap/measurements"
+        "/api/v1/starmap/measurements",
+        "/api/v1/starmap/measurements/ships"
       })
   @DisplayName("every sensitive family is recognised, container path included")
   void sensitiveFamiliesMatch(String uri) {

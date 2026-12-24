@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.travel.api;
 
 import java.util.List;
+import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -37,4 +38,13 @@ public interface ShipDrives {
   @NotNull
   @Unmodifiable
   List<ShipDrive> effectiveOf(@NotNull List<ShipDriveQuery> ships);
+
+  /**
+   * Lists the drives a member can choose for a ship type.
+   *
+   * @param shipTypeId the ship type
+   * @return the drives a choice of is not refused
+   */
+  @NotNull
+  DriveChoices choicesFor(@NotNull UUID shipTypeId);
 }

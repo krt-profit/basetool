@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.travel.internal.drive;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDrivePort;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveChoices;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveRefusal;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
@@ -74,6 +75,19 @@ class EffectiveShipDrives implements ShipDrives {
               : chosen(ship.chosenDriveId(), port, drives);
         })
         .toList();
+  }
+
+  @NotNull
+  @Override
+  public DriveChoices choicesFor(@NotNull UUID shipTypeId) {
+    QuantumDrivePort port = catalogue.portsOf(Set.of(shipTypeId)).get(shipTypeId);
+    List<UUID> offered =
+        catalogue.drives().stream()
+            .filter(QuantumDriveFacts::selectable)
+            .filter(drive -> port == null || DrivePortFit.fits(drive, port))
+            .map(QuantumDriveFacts::gameItemId)
+            .toList();
+    return new DriveChoices(port != null, port == null ? null : port.factoryDriveId(), offered);
   }
 
   @Nullable

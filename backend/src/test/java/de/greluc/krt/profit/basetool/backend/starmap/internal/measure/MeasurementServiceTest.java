@@ -79,7 +79,7 @@ class MeasurementServiceTest {
   /** The objects of the geometry the map does not show. */
   private final Set<UUID> hidden = new HashSet<>(Set.of(id("hidden station"), id("hidden sun")));
 
-  private static final MeasuringShip SHIP = new MeasuringShip(id("ship"), null);
+  private static final MeasuringShip SHIP = new MeasuringShip(null, id("ship"), null);
 
   /**
    * West and east lie 20 Mm apart with a planet of 1 Mm between them; north lies 5 Mm beside it.

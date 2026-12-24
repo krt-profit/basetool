@@ -20,9 +20,12 @@
 package de.greluc.krt.profit.basetool.backend.starmap.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -166,6 +169,36 @@ class MeasurementControllerTest {
     assertThat(answer.getHeader("X-Rate-Limit-Limit")).isEqualTo(String.valueOf(BUDGET));
     assertThat(answer.getHeader(HttpHeaders.RETRY_AFTER)).isNotNull();
     assertThat(send("other", twoUnknownPoints()).getStatus()).isEqualTo(400);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"{}", "{\"hangarShipId\":\"%1$s\",\"shipTypeId\":\"%1$s\"}"})
+  @DisplayName("a ship named by neither or both of its sources is refused")
+  void anAmbiguousShipIsRefused(String ship) throws Exception {
+    String points = twoUnknownPoints();
+    String body =
+        points.substring(0, points.length() - 1)
+            + ",\"ship\":"
+            + ship.formatted(UUID.randomUUID())
+            + "}";
+
+    MockHttpServletResponse answer = send("member", body);
+
+    assertThat(answer.getStatus()).isEqualTo(400);
+    assertThat(answer.getContentAsString()).contains("VALIDATION_FAILED");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"ships", "ship-types/00000000-0000-4000-8000-000000000000/drives"})
+  @DisplayName("a member reads what they can measure with, nobody else does")
+  void theChoicesNeedAMember(String path) throws Exception {
+    String url = "/api/v1/starmap/measurements/" + path;
+
+    mockMvc
+        .perform(get(url).with(jwt()))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")));
+    mockMvc.perform(get(url)).andExpect(status().isUnauthorized());
   }
 
   private MockHttpServletResponse send(String member, String body) throws Exception {

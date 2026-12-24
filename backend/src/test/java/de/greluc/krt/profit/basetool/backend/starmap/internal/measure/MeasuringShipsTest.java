@@ -30,10 +30,13 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveSupport;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.measure.MeasurementRequest.MeasuringShip;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveRefusal;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
+import de.greluc.krt.profit.basetool.backend.travel.api.MemberShip;
+import de.greluc.krt.profit.basetool.backend.travel.api.MemberShips;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDriveQuery;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrives;
@@ -53,12 +56,18 @@ class MeasuringShipsTest {
 
   private static final UUID TYPE = UUID.randomUUID();
   private static final UUID DRIVE = UUID.randomUUID();
-  private static final MeasuringShip ASKED = new MeasuringShip(TYPE, DRIVE);
+  private static final MeasuringShip ASKED = new MeasuringShip(null, TYPE, DRIVE);
+  private static final UUID MEMBER = UUID.randomUUID();
+  private static final UUID OWN = UUID.randomUUID();
+  private static final MeasuringShip OWN_SHIP = new MeasuringShip(OWN, null, null);
 
   private final ShipTypeRepository shipTypes = mock(ShipTypeRepository.class);
   private final QuantumDriveCatalogue quantumDrives = mock(QuantumDriveCatalogue.class);
   private final ShipDrives shipDrives = mock(ShipDrives.class);
-  private final MeasuringShips ships = new MeasuringShips(shipTypes, quantumDrives, shipDrives);
+  private final MemberShips memberShips = mock(MemberShips.class);
+  private final AuthHelperService authHelper = mock(AuthHelperService.class);
+  private final MeasuringShips ships =
+      new MeasuringShips(shipTypes, quantumDrives, shipDrives, memberShips, authHelper);
   private final ShipType type = new ShipType();
 
   @BeforeEach
@@ -68,6 +77,7 @@ class MeasuringShipsTest {
     type.setPadType("S");
     lenient().when(shipTypes.findById(TYPE)).thenReturn(Optional.of(type));
     supports(QuantumDriveSupport.KNOWN_PORT);
+    lenient().when(authHelper.currentUserId()).thenReturn(Optional.of(MEMBER));
   }
 
   @Test
@@ -95,7 +105,7 @@ class MeasuringShipsTest {
   @Test
   @DisplayName("a type nobody offers or that does not exist is refused")
   void aTypeNotOfferedIsRefused() {
-    assertRefused(new MeasuringShip(UUID.randomUUID(), null), "ship.notOffered");
+    assertRefused(new MeasuringShip(null, UUID.randomUUID(), null), "ship.notOffered");
     type.setHidden(true);
     assertRefused(ASKED, "ship.notOffered");
   }
@@ -115,6 +125,33 @@ class MeasuringShipsTest {
     hasDrive(new ShipDrive.Refused(refusal));
 
     assertRefused(ASKED, "drive." + reason);
+  }
+
+  @Test
+  @DisplayName("an own ship flies with its own drive, even when its type is offered no longer")
+  void anOwnShipFliesWithItsOwnDrive() {
+    type.setHidden(true);
+    ShipDrive.Known fitted =
+        new ShipDrive.Known(TestDrives.HURACAN, DRIVE, DriveSource.LOADOUT, false, Set.of());
+    lenient()
+        .when(memberShips.find(OWN, MEMBER))
+        .thenReturn(Optional.of(new MemberShip(OWN, TYPE, "Mine")));
+    lenient()
+        .when(shipDrives.effectiveOf(List.of(new ShipDriveQuery(TYPE, OWN, null))))
+        .thenReturn(List.of(fitted));
+
+    assertThat(ships.resolve(OWN_SHIP))
+        .isEqualTo(new MeasuringShips.Resolved(fitted, LandingPadSize.S));
+  }
+
+  @Test
+  @DisplayName("a ship the member does not own is refused, and so is one without a member")
+  void aForeignShipIsRefused() {
+    lenient().when(memberShips.find(OWN, MEMBER)).thenReturn(Optional.empty());
+    assertRefused(OWN_SHIP, "ship.unknown");
+
+    lenient().when(authHelper.currentUserId()).thenReturn(Optional.empty());
+    assertRefused(OWN_SHIP, "ship.unknown");
   }
 
   private void assertRefused(MeasuringShip ship, String reason) {

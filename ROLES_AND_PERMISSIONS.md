@@ -1296,9 +1296,9 @@ are documented exceptions (REQ-TRADE-170…175).
 > **In progress** ([`starmap.md`](docs/specs/starmap.md), REQ-MAP-007, REQ-MAP-020, REQ-MAP-035). Built so
 > far: opening `/starmap`, reading the map objects, details, trade, shops and stock
 > (`/starmap/overview`, `/starmap/systems/{id}`, `/starmap/places/{id}/**`, `GET /api/v1/starmap/**`,
-> `isAuthenticated()`, the stock scoped by each source's page), searching, measuring in the backend
-> (`POST /api/v1/starmap/measurements`, `isAuthenticated()`), and `/admin/starmap`. Measuring on the
-> page and the filters are the target.
+> `isAuthenticated()`, the stock scoped by each source's page), searching, measuring
+> (`/starmap/measurements/**`, `/api/v1/starmap/measurements/**`, `isAuthenticated()`, with the
+> caller's own ships and the offered ship types), and `/admin/starmap`. The filters are the target.
 
 | Action | Any signed-in member | Unit member | Admin |
 |:---|:---|:---|:---|
