@@ -47,6 +47,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
@@ -106,9 +107,25 @@ public class P4kImportService {
    * @param jobId the APPLY job
    * @param createdBy the administrator who uploaded the catalogue
    * @param choices the boxes the administrator ticked
+   * @param preview the result of the applied preview, which names what the mass-guard box releases;
+   *     {@code null} when none can be read, so the box releases nothing
    */
   public record P4kApplyRequest(
-      @NotNull UUID jobId, @NotNull UUID createdBy, @NotNull P4kApplyChoices choices) {}
+      @NotNull UUID jobId,
+      @NotNull UUID createdBy,
+      @NotNull P4kApplyChoices choices,
+      @Nullable P4kImportResultDto preview) {
+
+    /**
+     * Lists what the mass guard releases in this run (REQ-P4K-012).
+     *
+     * @return what the preview named, nothing without the box
+     */
+    @NotNull
+    private Set<P4kMassGuard.Guarded> released() {
+      return choices.overrideMassGuard() ? P4kMassGuard.namedBy(preview) : Set.of();
+    }
+  }
 
   /**
    * What a preview computed: its result and the change report an APPLY would write.
@@ -138,7 +155,7 @@ public class P4kImportService {
     P4kImportContext context =
         P4kImportContext.forPreview(
             catalogue, Instant.now(), reviewCaseRepository.findAdminClosedKeys());
-    context.setMassGuard(massGuardHistory.guard());
+    context.setMassGuard(massGuardHistory.guard(Set.of()));
     context.indexCorrections(corrections.applied());
     corrections.reportInto(context.getReport());
     P4kReconcilers.Outcome reconciled = reconcile(payload, catalogue, context);
@@ -179,7 +196,7 @@ public class P4kImportService {
         correctionOverlay.overlay(raw).withFindings(scmdbFindings);
     P4kCatalogue catalogue = corrections.catalogue();
     final P4kConceptMarks.MarkHolders guids = conceptMarks.holders();
-    final P4kMassGuard massGuard = massGuardHistory.guard();
+    final P4kMassGuard massGuard = massGuardHistory.guard(request.released());
     Instant now = Instant.now();
     P4kImportRun run =
         runRepository.save(
@@ -251,9 +268,7 @@ public class P4kImportService {
     reconcilers.reviewMaterials(reconciled, context);
     productKeyReview.follow(context, context.getNow());
     conceptOverrideCheck.report(context.getReport());
-    if (!context.isOverrideMassGuard()) {
-      context.getMassGuard().standing().forEach(context.getReport()::holdStands);
-    }
+    context.getMassGuard().standing().forEach(context.getReport()::holdStands);
     return overridden;
   }
 
@@ -520,9 +535,7 @@ public class P4kImportService {
             sweep.outcome() == P4kSweepOutcome.SWEPT
                 && P4kMassGuard.exceeds(sweep.known(), sweep.toStamp()))
         .forEach(sweep -> auditOverride(run, sweep));
-    if (context.isOverrideMassGuard()) {
-      context.getMassGuard().standing().forEach(hold -> auditEndedHold(run, hold));
-    }
+    context.getMassGuard().ended().forEach(hold -> auditEndedHold(run, hold));
   }
 
   /**

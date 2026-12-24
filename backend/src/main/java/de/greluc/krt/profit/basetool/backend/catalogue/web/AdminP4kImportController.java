@@ -161,9 +161,8 @@ public class AdminP4kImportController {
    * @param id the SUCCEEDED preview job to apply
    * @param createItemsAndShips {@code true} to create unmatched playable items and ships
    *     (REQ-P4K-009); {@code false} (default) creates nothing
-   * @param overrideMassGuard {@code true} to sweep a kind even when the sweep would stamp more of
-   *     it than the mass guard allows (REQ-P4K-012); {@code false} (default) skips that kind's
-   *     sweep
+   * @param overrideMassGuard {@code true} to release the kinds and tables the preview named as held
+   *     by the mass guard (REQ-P4K-012); {@code false} (default) keeps every hold
    * @param overrideAppliedBuild {@code true} to apply the newest applied run's Build again
    *     (REQ-P4K-107); {@code false} (default) lets the APPLY job fail on that Build
    * @param adminUserId the authenticated administrator (for the audit {@code created_by})

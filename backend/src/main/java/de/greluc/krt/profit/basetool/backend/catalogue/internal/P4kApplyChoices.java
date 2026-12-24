@@ -26,8 +26,8 @@ import org.jetbrains.annotations.NotNull;
  * The boxes an administrator ticks when applying a finished preview.
  *
  * @param createItemsAndShips whether unmatched playable items and ships are created (REQ-P4K-009)
- * @param overrideMassGuard whether a kind is swept even when the sweep would stamp more of it than
- *     the mass guard allows (REQ-P4K-012)
+ * @param overrideMassGuard whether the mass guard releases the kinds and tables the applied preview
+ *     named as held (REQ-P4K-012)
  * @param overrideAppliedBuild whether the Build of the newest applied run is applied again
  *     (REQ-P4K-107)
  */

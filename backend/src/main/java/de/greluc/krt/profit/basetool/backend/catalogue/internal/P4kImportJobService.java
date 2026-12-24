@@ -194,6 +194,18 @@ public class P4kImportJobService {
   }
 
   /**
+   * Looks up a job the pruning may have removed.
+   *
+   * @param jobId the job id
+   * @return the job, if it is still stored
+   */
+  @Transactional(readOnly = true)
+  @NotNull
+  public Optional<P4kImportJob> findJob(@NotNull UUID jobId) {
+    return jobRepository.findById(jobId);
+  }
+
+  /**
    * Loads the stored upload bytes for a job, for the worker to parse.
    *
    * @param jobId the job id
