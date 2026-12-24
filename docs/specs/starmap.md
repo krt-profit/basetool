@@ -427,7 +427,7 @@ accepted this.
 **Acceptance**
 
 - [x] A member selects a place, opens a tab, filters and measures without the drawing, by keyboard
-  alone.
+  alone (`StarmapMeasuringE2eTest`).
 
 ### Views and drawing
 
@@ -442,7 +442,8 @@ accepted this.
 
 **Acceptance**
 
-- [x] Each acceptance scenario of selection, filter, stock and measuring passes in all three views.
+- [x] Each acceptance scenario of selection, filter, stock and measuring passes in all three views
+  (`starmap-steps.test.mjs`, `starmap-measure.test.mjs`).
 
 #### REQ-MAP-027 — A member moves through the levels by tap, zoom, breadcrumb and keyboard
 
@@ -814,10 +815,11 @@ accepted this.
 **Acceptance**
 
 - [x] A chain of three points is built, shortened and ended by keyboard alone
-  (`starmap-measure.test.mjs`).
   (`StarmapMeasuringE2eTest`).
 - [x] Esc ends the measurement from its own fields, and from the search field once that is empty
-- [x] A measuring point stays drawn when a filter is set that does not match it.
+  (`starmap-measure.test.mjs`).
+- [x] A measuring point stays drawn when a filter is set that does not match it
+  (`starmap-steps.test.mjs`).
 
 ## Out of scope
 

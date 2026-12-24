@@ -124,8 +124,8 @@ class StarmapMeasuringE2eTest {
   }
 
   /**
-   * Selects a place, opens a tab, filters and measures with keys alone and without the drawing
-   * (REQ-MAP-025).
+   * Selects a place, opens a tab and filters, then builds a chain of three points, shortens it and
+   * ends it, with keys alone and without the drawing (REQ-MAP-008, REQ-MAP-025).
    */
   @Test
   void theKeyboardAndTheListAreEnough() {
@@ -146,12 +146,24 @@ class StarmapMeasuringE2eTest {
       press(outposts, "Escape");
       assertThat(outposts).isHidden();
 
-      press(page.locator("#starmap-measure-toggle"), "Enter");
+      Locator toggle = page.locator("#starmap-measure-toggle");
+      press(toggle, "Enter");
+      assertThat(toggle).hasAttribute("aria-pressed", "true");
+      Locator points = page.locator("#starmap-measure-body [data-measure-point]");
+      Locator total = page.locator("#starmap-measure-body .measure__total");
       press(row(page, WEST), "Enter");
       press(row(page, EAST), "Enter");
-      assertThat(page.locator("#starmap-measure-body .measure__total")).containsText("5 Gm");
+      assertThat(total).containsText("5 Gm");
+      press(row(page, NORTH), "Enter");
+      assertThat(points).hasCount(3);
+      assertThat(total).containsText("7 Gm");
       press(page.locator("[data-measure-do='back']"), "Enter");
-      assertThat(page.locator("#starmap-measure-body [data-measure-point]")).hasCount(1);
+      assertThat(points).hasCount(2);
+      assertThat(total).containsText("5 Gm");
+      press(page.locator("#starmap-measure-avoid"), "Escape");
+      assertThat(page.locator("#starmap-measure")).isHidden();
+      assertThat(toggle).hasAttribute("aria-pressed", "false");
+      assertThat(toggle).isFocused();
     });
   }
 
