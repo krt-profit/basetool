@@ -178,7 +178,12 @@ class P4kTableHoldImportTest {
 
     /** One loadout does not say whose it is. */
     NAMELESS_LOADOUT(
-        (root, owner) -> P4kReducedRecords.loadout(root, owner).put(ENTITY_GUID, "Aurora"));
+        (root, owner) -> P4kReducedRecords.loadout(root, owner).put(ENTITY_GUID, "Aurora")),
+
+    /** A port of one loadout names its item by a text that is no GUID. */
+    MALFORMED_LOADOUT_ITEM((root, owner) ->
+        P4kReducedRecords.addPort(P4kReducedRecords.loadout(root, owner), "krt")
+            .put(ITEM, "Aurora"));
 
     private final BiConsumer<ObjectNode, UUID> change;
 
@@ -199,9 +204,13 @@ class P4kTableHoldImportTest {
   /** The cell of a loadout's owner. */
   private static final String ENTITY_GUID = "entityGuid";
 
+  /** The cell of a port's item. */
+  private static final String ITEM = "itemGuid";
+
   /** The gaps of the loadouts, whoever owns them. */
   private static final List<Gap> LOADOUT_GAPS =
-      List.of(Gap.PARTIAL_LOADOUTS, Gap.NO_LOADOUTS, Gap.NAMELESS_LOADOUT);
+      List.of(
+          Gap.PARTIAL_LOADOUTS, Gap.NO_LOADOUTS, Gap.NAMELESS_LOADOUT, Gap.MALFORMED_LOADOUT_ITEM);
 
   /** The Avenger paint of the fixture. */
   private static final UUID PAINT = UUID.fromString("05694347-4761-446b-8305-78e8af4b911a");

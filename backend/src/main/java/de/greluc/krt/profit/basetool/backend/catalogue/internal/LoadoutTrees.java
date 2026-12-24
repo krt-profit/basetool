@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPortTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameTexts;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutDto;
@@ -75,6 +76,9 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
   /** The catalogue field reported for a port's unknown {@code visibility}. */
   private static final String VISIBILITY = "visibility";
 
+  /** The catalogue field reported for a port whose item cannot be read. */
+  private static final String ITEM_GUID = "ports.itemGuid";
+
   /** The separator between an item type and its subtype in {@code types}. */
   private static final String SUB_TYPE_SEPARATOR = ".";
 
@@ -113,6 +117,9 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
 
   /** The owners whose tree the run stores, whether it rewrote the tree or kept it. */
   private final Set<UUID> stored = new HashSet<>();
+
+  /** The owners among {@link #stored} whose tree stays because an item of it cannot be read. */
+  private final Set<UUID> unread = new HashSet<>();
 
   /** The ports of the trees to rewrite that are not written yet, in write order. */
   private final List<P> pendingPorts = new ArrayList<>();
@@ -240,7 +247,7 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
   /**
    * Reports what the import does not know about the ports of one loadout, whoever owns it, then
    * builds and, on an APPLY, queues its tree when it belongs to an owner the run knows; a repeated
-   * owner keeps its first tree.
+   * owner keeps its first tree, and one with a port whose item cannot be read keeps the stored one.
    *
    * @param loadout the loadout
    */
@@ -251,12 +258,25 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
     if (ownerId == null || !stored.add(ownerId)) {
       return;
     }
+    if (hasUnreadableItem(listOf(loadout.ports()))) {
+      context.getReport().unreadable(kind, record(loadout.entityGuid()), ITEM_GUID);
+      if (knownOwners.contains(ownerId)) {
+        unread.add(ownerId);
+      }
+      return;
+    }
     Tree tree = new Tree(ownerId);
     tree.add(listOf(loadout.ports()), null);
     counted(tree.ports.size());
     if (context.isApply()) {
       rewriteIfChanged(ownerId, tree.ports);
     }
+  }
+
+  private static boolean hasUnreadableItem(@NotNull List<P4kLoadoutPortDto> ports) {
+    return ports.stream()
+        .anyMatch(port ->
+            port.itemGuid().gap() == P4kGap.UNREADABLE || hasUnreadableItem(listOf(port.ports())));
   }
 
   /**
@@ -394,16 +414,21 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
     } else if (stored.isEmpty() && known > 0) {
       removes = sweep.keeps(dataset, P4kSweepOutcome.SKIPPED_EMPTY, known);
     } else {
-      removes = sweep.removes(dataset, dataset, new P4kTableSweep.Rows(known, outdated.size(), 0));
+      removes =
+          sweep.removes(
+              dataset, dataset, new P4kTableSweep.Rows(known, outdated.size(), unread.size()));
     }
     if (!context.isApply()) {
       return;
     }
     if (removes) {
       P4kLinkDiff.inChunks(List.copyOf(outdated), this::deleteTrees);
-    } else {
+    }
+    if (!removes || !unread.isEmpty()) {
+      Set<UUID> confirmed = new HashSet<>(stored);
+      confirmed.removeAll(unread);
       P4kLinkDiff.inChunks(
-          attestations(entityManager).withdrawUnlisted(stored()), this::deleteDigests);
+          attestations(entityManager).withdrawUnlisted(confirmed), this::deleteDigests);
     }
   }
 
@@ -632,9 +657,9 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
       port.setRequiredTags(List.copyOf(listOf(dto.requiredTags())));
       port.setDisplayNameKey(StringNormalization.blankToNull(dto.displayNameKey()));
       port.setSource(source(dto.source()));
-      UUID itemGuid = P4kGuids.parse(dto.itemGuid());
+      UUID itemGuid = P4kGuids.parse(dto.itemGuid().value());
       port.setItemGuid(itemGuid);
-      port.setGameItemId(itemGuid == null ? null : items.id(dto.itemGuid()));
+      port.setGameItemId(itemGuid == null ? null : items.id(dto.itemGuid().value()));
       port.setP4kValueOrigin(dto.origin());
       describe(port, dto);
       return port;

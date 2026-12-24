@@ -213,11 +213,18 @@ final class P4kReducedCells {
    *
    * @param node the node, or {@code null}
    * @return the GUIDs in stored order, a dangling link read as {@code null}, as {@link
-   *     #sourcedList} reads a list
+   *     #sourcedList} reads a list; a link whose text is no GUID makes the list unreadable
    */
   @NotNull
   static P4kSourced<List<String>> sourcedLinks(@Nullable JsonNode node) {
-    return sourcedList(node, P4kReducedCells::link);
+    P4kSourced<List<String>> links = sourcedList(node, P4kReducedCells::link);
+    return links.value() != null && elements(node).stream().anyMatch(P4kReducedCells::isBrokenLink)
+        ? P4kSourced.missing(P4kGap.UNREADABLE)
+        : links;
+  }
+
+  private static boolean isBrokenLink(@NotNull JsonNode node) {
+    return text(linkGuid(node)) != null && link(node) == null;
   }
 
   /**

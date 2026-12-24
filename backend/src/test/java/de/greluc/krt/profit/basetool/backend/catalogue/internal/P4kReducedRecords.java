@@ -858,6 +858,18 @@ final class P4kReducedRecords {
   }
 
   /**
+   * Adds a port with nothing but its name.
+   *
+   * @param holder a {@code loadouts} row or a port
+   * @param name the port's name
+   * @return the port
+   */
+  @NotNull
+  static ObjectNode addPort(@NotNull ObjectNode holder, @NotNull String name) {
+    return ports(holder).addObject().put("name", name);
+  }
+
+  /**
    * Finds the record of a manufacturer: its identity, {@code code} and {@code localization} with
    * the {@code name} and {@code description} text ids.
    *

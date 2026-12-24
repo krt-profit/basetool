@@ -273,6 +273,15 @@ class P4kReducedCellsTest {
   }
 
   @Test
+  void aListOfLinksHoldingATextThatIsNoGuid_isUnreadableAsAWhole() {
+    String guid = "'0f000000-0000-4000-8000-00000000b001'";
+
+    assertThat(P4kReducedCells.sourcedLinks(json("[" + guid + "]")).value()).hasSize(1);
+    assertThat(P4kReducedCells.sourcedLinks(json("[" + guid + ",'Aurora']")).gap())
+        .isEqualTo(P4kGap.UNREADABLE);
+  }
+
+  @Test
   void aSourcedListOfGuids_tellsPerEntryWhatCannotBeRead() {
     String unreadable = "{'state':'unreadable','value':null,'" + MARKER + "':false}";
     String first = "11111111-2222-4333-8444-555555555555";
