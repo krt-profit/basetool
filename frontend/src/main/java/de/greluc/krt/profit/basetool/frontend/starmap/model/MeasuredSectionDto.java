@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.frontend.starmap.model;
 
+import de.greluc.krt.profit.basetool.frontend.kernel.model.BackendEnumAsString;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import java.util.List;
 import java.util.Set;
@@ -40,7 +41,7 @@ import java.util.Set;
  */
 @DtoMirror
 public record MeasuredSectionDto(
-    String status,
+    @BackendEnumAsString String status,
     Double metres,
     Double straightMetres,
     Double seconds,
@@ -48,5 +49,5 @@ public record MeasuredSectionDto(
     List<MeasuredPathPointDto> path,
     List<MeasuredStepDto> steps,
     MeasuredDetourDto detour,
-    String gap,
+    @BackendEnumAsString String gap,
     Set<String> closures) {}

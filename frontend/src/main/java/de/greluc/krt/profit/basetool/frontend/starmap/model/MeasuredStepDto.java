@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.frontend.starmap.model;
 
+import de.greluc.krt.profit.basetool.frontend.kernel.model.BackendEnumAsString;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 
 /**
@@ -32,4 +33,4 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
  */
 @DtoMirror
 public record MeasuredStepDto(
-    String kind, double metres, String entryGateway, String exitGateway) {}
+    @BackendEnumAsString String kind, double metres, String entryGateway, String exitGateway) {}

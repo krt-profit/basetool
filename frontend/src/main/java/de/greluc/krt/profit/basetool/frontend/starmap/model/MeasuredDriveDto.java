@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.frontend.starmap.model;
 
+import de.greluc.krt.profit.basetool.frontend.kernel.model.BackendEnumAsString;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import java.util.Set;
 import java.util.UUID;
@@ -32,4 +33,5 @@ import java.util.UUID;
  * @param estimates why its values are an estimate
  */
 @DtoMirror
-public record MeasuredDriveDto(UUID gameItemId, String source, Set<String> estimates) {}
+public record MeasuredDriveDto(
+    UUID gameItemId, @BackendEnumAsString String source, Set<String> estimates) {}
