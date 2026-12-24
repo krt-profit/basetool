@@ -78,7 +78,7 @@ class LoadoutProvenanceRules {
       if (broken != null) {
         refusals.add(broken, entry.slot());
       } else if (entry.provenance() != null && entry.provenance().crafted()) {
-        entries.put(entry.key(), entry.with(completed(entry.provenance(), options)));
+        entries.put(entry.key(), entry.with(completedRecord(entry.provenance(), options)));
       }
     }
     refusals.throwIfAny();
@@ -143,7 +143,7 @@ class LoadoutProvenanceRules {
    * @param options the recipes that craft the part
    * @return the record to store
    */
-  private static @NotNull Provenance completed(
+  private static @NotNull Provenance completedRecord(
       @NotNull Provenance stated, @NotNull List<CraftingRecipe> options) {
     CraftingRecipe recipe = recipe(stated, options);
     return new Provenance(

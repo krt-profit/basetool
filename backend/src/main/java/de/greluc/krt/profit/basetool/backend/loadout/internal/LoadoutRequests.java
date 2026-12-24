@@ -52,7 +52,7 @@ final class LoadoutRequests {
    * @throws LoadoutRefusedException when a slot is named twice or a quality is not allowed
    */
   static @NotNull LoadoutEquipment equipment(@NotNull LoadoutEquipmentRequest request) {
-    return equipment(request.entries(), request.assignments(), request.paintItemId());
+    return assembled(request.entries(), request.assignments(), request.paintItemId());
   }
 
   /**
@@ -66,7 +66,7 @@ final class LoadoutRequests {
   static @NotNull LoadoutEquipment changed(
       @NotNull LoadoutEquipment stored, @NotNull LoadoutSlotsRequest request) {
     LoadoutEquipment set =
-        equipment(
+        assembled(
             request.entries(),
             request.assignments(),
             request.paint() == null ? stored.paintItemId() : request.paint().itemId());
@@ -80,7 +80,7 @@ final class LoadoutRequests {
     return changed;
   }
 
-  private static @NotNull LoadoutEquipment equipment(
+  private static @NotNull LoadoutEquipment assembled(
       @NotNull List<SlotEntryRequest> entries,
       @NotNull List<SlotAssignmentDto> assignments,
       @Nullable UUID paintItemId) {

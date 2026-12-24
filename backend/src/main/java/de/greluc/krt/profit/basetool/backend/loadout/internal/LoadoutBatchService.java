@@ -67,17 +67,17 @@ class LoadoutBatchService implements LoadoutBatch {
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public <T> @NotNull LoadoutAttempt<T> attempt(@NotNull Function<LoadoutCommands, T> write) {
-    return attempt(commands, write);
+    return outcomeOf(commands, write);
   }
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public <T> @NotNull LoadoutAttempt<T> attemptNote(
       @NotNull Function<LoadoutNoteCommands, T> write) {
-    return attempt(notes, write);
+    return outcomeOf(notes, write);
   }
 
-  private static <C, T> @NotNull LoadoutAttempt<T> attempt(
+  private static <C, T> @NotNull LoadoutAttempt<T> outcomeOf(
       @NotNull C commands, @NotNull Function<C, T> write) {
     try {
       return new LoadoutAttempt.Stored<>(write.apply(commands));
