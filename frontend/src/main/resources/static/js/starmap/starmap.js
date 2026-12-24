@@ -123,6 +123,7 @@ function initStarmap() {
         {
             onChange: () => {
                 map.stage.forget();
+                openArea();
                 render();
             },
             onChoice: () => {
@@ -130,15 +131,11 @@ function initStarmap() {
                 applyChoices();
             },
             onResult: () => {
-                openArea();
                 const state = listState();
                 const named = state.focus !== null || state.offers !== null;
                 map.say(named ? listHeading(state) : filtering.summary);
             },
-            onUnknown: () => {
-                openArea();
-                message.show(mapText('good.notFound'));
-            },
+            onUnknown: () => message.show(mapText('good.notFound')),
         },
     );
     const chosenRow = new ChosenRow(list, panel);

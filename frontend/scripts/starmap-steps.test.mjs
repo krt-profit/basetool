@@ -1705,6 +1705,15 @@ const loadGlobe = () =>
         'the best price of the area, not of all systems and never an expired one',
     );
     assert.doesNotMatch(body.markup, /area\.SELL/, 'an unknown price is no best price');
+    await page.price('');
+    assert.equal(page.priced.value, '', 'an emptied field stays empty');
+    assert.equal(chips.markup, '');
+    assert.doesNotMatch(body.markup, /area\.prices/, 'the prices go with the commodity');
+    await page.price('commodity:g1', 'Gold');
+    await page.pick('');
+    assert.equal(page.priced.value, '', 'the field follows the filter of the map');
+    assert.doesNotMatch(body.markup, /area\.prices/);
+    await page.price('commodity:g1', 'Gold');
     readOffers = () => Promise.reject(new Error('down'));
     readOwn = () => Promise.reject(new Error('down'));
     const prices = () => page.asked.filter((url) => url.includes('side=SELL')).length;
