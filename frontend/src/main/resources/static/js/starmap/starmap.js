@@ -196,6 +196,7 @@ function initStarmap() {
                 'starmap-menu',
                 'starmap-measure-toggle',
                 'starmap-filter',
+                'starmap-chips',
             ].map(pageElement),
             up: pageElement('starmap-up'),
             voice: pageElement('starmap-voice'),

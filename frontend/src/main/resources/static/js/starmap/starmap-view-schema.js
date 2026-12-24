@@ -41,8 +41,8 @@ const ROW_HEIGHT = { mouse: 26, touch: 32 };
 /** The least width of a column at zoom 1, in pixels. */
 const COLUMN_WIDTH = 226;
 
-/** Where the root stands and how the rows follow it, in pixels at zoom 1. */
-const TREE = { left: 28, top: 84, trunk: 18, firstRow: 36, branch: 26 };
+/** Where the root stands in the free part of the map area and how the rows follow it, in pixels at zoom 1. */
+const TREE = { left: 28, top: 28, trunk: 18, firstRow: 36, branch: 26 };
 
 /** The room left of a column for the ways and their texts, in pixels. */
 const WAY_ROOM = 120;
@@ -135,6 +135,11 @@ export class SchemaView {
         return true;
     }
 
+    /** @returns {boolean} true, because the tree is a list and its rows below the edge belong to it */
+    get whole() {
+        return true;
+    }
+
     /**
      * Tells where the view looks.
      *
@@ -185,8 +190,9 @@ export class SchemaView {
         }
         const { root, rows } = treeOf(model, focus);
         const rowHeight = size.touch ? ROW_HEIGHT.touch : ROW_HEIGHT.mouse;
-        const width = free.x + free.width / 2 - TREE.left;
-        const above = TREE.top + TREE.firstRow;
+        const width = free.width - TREE.left;
+        const top = free.y - free.height / 2 + TREE.top;
+        const above = top + TREE.firstRow;
         const fitting = Math.max(1, Math.floor((size.height - above - ROOM_BELOW) / rowHeight));
         const gutter = model.passed.size > 0 ? WAY_ROOM : 0;
         const room = Math.max(1, Math.floor(width / (COLUMN_WIDTH + gutter)));
@@ -198,10 +204,10 @@ export class SchemaView {
             height: Math.max(size.height, above + perColumn * rowHeight + ROOM_BELOW),
         };
 
-        const left = TREE.left + gutter;
+        const left = free.x - free.width / 2 + TREE.left + gutter;
         const trunkAt = (/** @type {number} */ column) => left + column * columnWidth;
         const rowAt = (/** @type {number} */ row) => above + row * rowHeight;
-        const bus = TREE.top + TREE.trunk;
+        const bus = top + TREE.trunk;
         /** @type {MapLine[]} */
         const lines = [];
         if (rows.length > 0) {
@@ -209,7 +215,7 @@ export class SchemaView {
             if (root) {
                 lines.push({
                     type: 'trunk',
-                    from: place(left, TREE.top),
+                    from: place(left, top),
                     to: place(left, bus),
                 });
             }
@@ -236,7 +242,7 @@ export class SchemaView {
         });
         if (root) {
             const look = { own: root.id === focus };
-            nodes.unshift(objectNode(model, root, place(left, TREE.top), look));
+            nodes.unshift(objectNode(model, root, place(left, top), look));
         }
         const columnOf = new Map(rows.map(({ id }, index) => [id, Math.floor(index / perColumn)]));
         const spotOf = new Map(

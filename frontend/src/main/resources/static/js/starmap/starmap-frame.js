@@ -113,6 +113,7 @@ import { freeRoom } from '/js/starmap/starmap-room.js';
  * @property {number} maxZoom the greatest zoom
  * @property {number} enterFrom the zoom from which zooming into a body or system enters it
  * @property {boolean} movable whether the level may be moved
+ * @property {boolean} whole whether the list names the whole level, whatever part of it is on screen
  * @property {() => ViewPoint} look tells where the view looks
  * @property {(point: ViewPoint) => void} lookAt looks somewhere
  * @property {() => void} reset shows the level as it opens

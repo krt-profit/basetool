@@ -48,7 +48,7 @@ import { exitAt } from '/js/starmap/starmap-ways.js';
  */
 
 /**
- * What of the level is on screen.
+ * What of the level is on screen, or all of it in a view whose list names the whole level.
  *
  * @typedef {object} ShownObjects
  * @property {Set<string>} seen the systems and objects on screen
@@ -220,17 +220,16 @@ export class MapStage {
         const size = this.size();
         if (!hasRoom(size)) return;
         const { model, focus, selected, cursor, layers } = this.read();
-        this.scene = composeScene(
-            this.view.frame(model, focus, size),
-            size,
-            { selected, cursor },
-            { layers, model },
-        );
+        const frame = this.view.frame(model, focus, size);
+        this.scene = composeScene(frame, size, { selected, cursor }, { layers, model });
         this.write(this.scene);
         applyTones(this.drawing);
         this.painter.provide(this.scene.nodes);
         this.drawBackdrop(size);
-        const shown = { seen: shownIn(this.scene), behind: this.scene.behind };
+        const seen = this.view.whole
+            ? new Set(frame.nodes.map(({ id }) => id))
+            : shownIn(this.scene);
+        const shown = { seen, behind: this.scene.behind };
         const before = this.shown;
         this.shown = shown;
         const same =

@@ -108,7 +108,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   that would overlap is pushed aside with a thin line to its true spot.
 - Celestial bodies, landing zones, stations and gateways always show their name, shortened or left out
   only where there is no room. Other places show it when chosen or touched, or when there is room.
-- The whole level and the names keep out from under the buttons on the map, on a phone too.
+- The whole level and the names keep out from under the buttons and the filter chips on the map, on a
+  phone too. The tree of the *Schema* begins below them.
 - A name beside a mark starts 5 px beyond its outermost ring, so nothing touches its first letter.
 - The badges and signs of a layer stand at a corner of their marker, the upper right one first, or
   beside it, where they cover no other marker, badge, sign or button. Badges take their spot first. A
@@ -124,6 +125,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   three views.
 - [x] In all three views, a badge beside signs, beside another badge or near a neighbour lies on no
   name, sign, badge or foreign marker (`starmap-ways.test.mjs`).
+- [x] No button and no filter chip lies on a marker or name of a level as it opens, in all three views
+  (`starmap-scene.test.mjs`, `starmap-steps.test.mjs`).
 - [x] In *Schema* a badge at the root lies whole on the map, also before a way exists
   (`starmap-ways.test.mjs`).
 
@@ -414,7 +417,8 @@ accepted this.
 
 #### REQ-MAP-025 — One place list is the result list and the text alternative
 
-- Without a search it lists the area on screen, grouped by celestial body; with a filter the matches;
+- Without a search it lists the area on screen, grouped by celestial body, in *Schema* the whole
+  level, whatever part of the tree is on screen; with a filter the matches;
   with a search the hits of all systems.
 - A body stands first in its own group, followed by its places, ordered by kind and then by name. A
   moon is a group of its own after its planet. The star and the places without a body stand first,
@@ -426,6 +430,8 @@ accepted this.
 
 **Acceptance**
 
+- [x] In *Schema* the list names every place of a level that is higher than the map
+  (`starmap-steps.test.mjs`).
 - [x] A member selects a place, opens a tab, filters and measures without the drawing, by keyboard
   alone (`StarmapMeasuringE2eTest`).
 

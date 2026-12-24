@@ -1655,6 +1655,30 @@ const loadGlobe = () =>
 }
 
 for (const view of ['top', 'schema', 'globe']) {
+    const crowd = Array.from({ length: 60 }, (_, index) =>
+        object(`camp-${index}`, 'OUTPOST', [10_000_000 + index, 0, 900], { bodyId: 'hurston' }),
+    );
+    const page = await openIn(view, {
+        readSystem: () => Promise.resolve({ ...SYSTEM, objects: [...SYSTEM.objects, ...crowd] }),
+    });
+    await page.resize(375, 300);
+    await page.click('starmap-list', { mapId: 'stanton' });
+    await page.click('starmap-list', { mapId: 'hurston' });
+    const listed = () => (page.list().match(/data-map-id="camp-/g) ?? []).length;
+    assert.equal(listed(), crowd.length, `${view} lists the whole level`);
+    await page.drag(0, -200);
+    if (view === 'schema') assert.equal(listed(), crowd.length, 'wherever the tree stands');
+
+    const chips = page.element('starmap-chips');
+    const lorville = () => page.markers('station')[0][1];
+    await page.click('starmap-controls', { mapControl: 'reset' });
+    const before = lorville();
+    chips.getBoundingClientRect = () => ({ left: 12, top: 12, right: 363, bottom: 110 });
+    await page.click('starmap-controls', { mapControl: 'reset' });
+    assert.ok(lorville() > before, `${view} keeps out from under the chips`);
+}
+
+for (const view of ['top', 'schema', 'globe']) {
     const equipment = { lorville: ['CLINIC', 'REFUEL'], 'twin-a': ['CLINIC'] };
     const own = [
         () => Promise.reject(new Error('down')),

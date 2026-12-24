@@ -60,6 +60,11 @@ export class GlobeView extends TopView {
         return true;
     }
 
+    /** @returns {boolean} false, because the member chooses the part on screen */
+    get whole() {
+        return false;
+    }
+
     /**
      * Tells where the view looks.
      *

@@ -51,7 +51,8 @@ import { describeNode } from '/js/starmap/starmap-voice.js';
  * @property {SVGSVGElement} canvas the drawing
  * @property {HTMLCanvasElement} backdrop the canvas of the 3D drawing behind it
  * @property {HTMLElement} controls the buttons on the map
- * @property {HTMLElement[]} buttons every element with buttons that lies over the map
+ * @property {HTMLElement[]} buttons every element with buttons that lies over the map; the view
+ *     fits its level beside them
  * @property {HTMLElement} up the button that goes one level up
  * @property {HTMLElement} voice the live region that says where the keyboard stands
  */

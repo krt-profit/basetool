@@ -443,6 +443,9 @@ const BUTTONS = [
     [12, 12, 153, 56],
     [319, 90, 363, 290],
 ];
+/** The button that wraps into a second row, and the chip of a filter below it. */
+const SECOND_ROW = [[12, 72, 119, 116]];
+const CHIP = [12, 128, 304, 172];
 const COVERED = { width: 375, height: 300, touch: true, covered: BUTTONS };
 
 /** The box a name takes on screen, as wide as the widest letters. */
@@ -474,10 +477,16 @@ function nameBox({ x, y, anchor, text, count }) {
         }),
     ]);
     for (const [name, View] of Object.entries({ TopView, GlobeView, SchemaView })) {
-        for (const focus of name === 'SchemaView' ? [null] : [null, 'stanton', 'hurston']) {
-            const scene = compose(new View().frame(under, focus, COVERED), COVERED, NOTHING);
+        for (const [focus, buttons] of [null, 'stanton', 'hurston'].flatMap((level) =>
+            [BUTTONS, [...BUTTONS, ...SECOND_ROW], [...BUTTONS, ...SECOND_ROW, CHIP]].map((all) => [
+                level,
+                all,
+            ]),
+        )) {
+            const size = { ...COVERED, covered: buttons };
+            const scene = compose(new View().frame(under, focus, size), size, NOTHING);
             assert.ok(scene.nodes.length > 1);
-            for (const button of BUTTONS) {
+            for (const button of buttons) {
                 for (const { id, x, y, r } of scene.nodes) {
                     const reach = r / Math.SQRT2;
                     const box = [x - reach, y - reach, x + reach, y + reach];
@@ -818,6 +827,7 @@ for (const size of [PHONE, MOUSE]) {
         view.pan(0, -size.height / 2, size);
     }
     assert.equal(seen.size, CROWDED.length, 'moving the tree reaches every row');
+    assert.equal(view.whole, true, 'and the list names all of them wherever it stands');
     const end = view.look().centre.y;
     view.pan(0, -1e6, size);
     assert.equal(view.look().centre.y, end, 'the tree cannot be lost');
