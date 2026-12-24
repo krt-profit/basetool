@@ -956,6 +956,25 @@ await test('a taken name is told in a toast once its dialog is closed', async ()
     assert.equal(error.textContent, '');
 });
 
+await test('a late answer leaves the dialog opened again on the same object alone', async () => {
+    const { page, name, error } = storageDialogPage();
+    const again = { id: 'o-same', guid: 'g-same', name: 'Same' };
+    page.fn('openStorageDialog')(again);
+    page.net.writeResult = { ok: true, body: { id: 'loc-1' } };
+    page.fn('onStorageSubmit')({ preventDefault() {} });
+    page.fn('krtModal').close('starmap-storage-modal');
+    page.fn('openStorageDialog')(again);
+    name.value = 'Krt Second Name';
+    page.net.writes[0].onConflict({ code: 'DUPLICATE_ENTITY' });
+    page.net.writes[0].onConflict({ code: 'BUSINESS_CONFLICT' });
+    await settled();
+
+    assert.deepEqual(page.ui.errors, ['nameTaken', 'conflict']);
+    assert.equal(error.textContent, '');
+    assert.equal(name.value, 'Krt Second Name');
+    assert.deepEqual(page.ui.closed, ['starmap-storage-modal'], 'only the admin closed it');
+});
+
 await test('an answer for one object leaves the dialog opened for another one alone', async () => {
     const { page, name, error } = storageDialogPage();
     page.net.writeResult = { ok: true, body: { id: 'loc-1' } };

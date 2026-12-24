@@ -85,11 +85,18 @@ let objectsPage = 0;
 let placesPage = 0;
 
 /**
- * The object the storage-place dialog creates a place on, or the proposal on it, as shown.
+ * One opening of the storage-place dialog, with the object it creates a place on, or the proposal on
+ * it, as shown. Its identity tells two openings on one object apart.
  *
- * @type {StarmapObject | ApiDto<'StarmapStorageProposalDto'> | null}
+ * @typedef {{ target: StarmapObject | ApiDto<'StarmapStorageProposalDto'> }} StorageOpening
  */
-let storageTarget = null;
+
+/**
+ * The latest opening of the storage-place dialog.
+ *
+ * @type {StorageOpening | null}
+ */
+let storageOpening = null;
 
 /**
  * The page's section seam: writes go through it, and a peer admin's change or an APPLY, announced in
@@ -308,7 +315,7 @@ function onOverrideChange(select) {
 function openStorageDialog(o) {
     const form = $('starmap-storage-form');
     if (form instanceof HTMLFormElement) form.reset();
-    storageTarget = o;
+    storageOpening = { target: o };
     clearNameError();
     const objectLabel = $('starmap-storage-object');
     if (objectLabel) objectLabel.textContent = objectName(o);
@@ -323,13 +330,13 @@ function openStorageDialog(o) {
 }
 
 /**
- * Whether the storage-place dialog still shows the object an answer belongs to.
+ * Whether the storage-place dialog is still open as it was when a write was sent from it.
  *
- * @param {StarmapObject | ApiDto<'StarmapStorageProposalDto'>} target the object sent
- * @returns {boolean} false once the dialog is closed or shows another object
+ * @param {StorageOpening} opening the opening that sent the write
+ * @returns {boolean} false once the dialog is closed or was opened again
  */
-function dialogShows(target) {
-    return storageTarget === target && krtModal.isOpen('starmap-storage-modal');
+function stillOpen(opening) {
+    return storageOpening === opening && krtModal.isOpen('starmap-storage-modal');
 }
 
 /** Removes the message at the storage-place dialog's name field. */
@@ -356,14 +363,15 @@ function showNameTaken() {
 /**
  * Creates the storage place the dialog describes and settles it in both lists. A name another
  * place has is told at its field and keeps the dialog; any other conflict closes it. An answer that
- * finds the dialog closed or on another object leaves it alone and is told in a toast.
+ * finds the dialog closed or opened again leaves it alone and is told in a toast.
  *
  * @param {SubmitEvent} e the submit
  */
 function onStorageSubmit(e) {
     e.preventDefault();
-    const target = storageTarget;
-    if (!target) return;
+    const opening = storageOpening;
+    if (!opening) return;
+    const { target } = opening;
     const objectId = idOf(target);
     const name = $('starmap-storage-name');
     const description = $('starmap-storage-description');
@@ -384,7 +392,7 @@ function onStorageSubmit(e) {
             toast: false,
             errorMessage: t('error'),
             onConflict(body) {
-                const shown = dialogShows(target);
+                const shown = stillOpen(opening);
                 if (body?.code === 'DUPLICATE_ENTITY') {
                     if (shown) showNameTaken();
                     else showFrontendErrorToast(t('nameTaken'));
@@ -405,9 +413,9 @@ function onStorageSubmit(e) {
         .then((result) => {
             if (!result.ok) return;
             const created = /** @type {ApiDto<'LocationDto'>} */ (result.body);
-            if (dialogShows(target)) {
+            if (stillOpen(opening)) {
                 krtModal.close('starmap-storage-modal');
-                storageTarget = null;
+                storageOpening = null;
             }
             showFrontendSuccessToast(t('toastStorage'));
             settleStoragePlace(objectId, created);
