@@ -718,7 +718,39 @@
         pointer-events: auto;
     }
     .map-top .filter-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        min-height: 28px;
+        padding: 0 0.3rem 0 0.6rem;
         background-color: color-mix(in srgb, var(--color-primary) 16%, var(--surface-panel));
+        border: 1px solid var(--color-primary);
+        color: var(--color-primary);
+        font-weight: var(--fw-bold);
+        font-size: var(--fs-2xs);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        cursor: default;
+    }
+    .filter-chip__remove {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        padding: 0;
+        background: none;
+        border: 0;
+        color: var(--color-gray-1);
+        cursor: pointer;
+    }
+    .filter-chip__remove:hover {
+        background-color: color-mix(in srgb, var(--color-primary) 25%, transparent);
+        color: var(--color-text-strong);
+    }
+    .filter-chip__remove:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 0;
     }
     .map-controls {
         position: absolute;

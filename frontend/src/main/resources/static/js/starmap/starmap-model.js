@@ -23,7 +23,8 @@
  * nothing of the page.
  */
 
-import { BODY_KIND } from '/js/starmap/starmap-kinds.js';
+import { MapFilter } from '/js/starmap/starmap-filter.js';
+import { BODY_KIND, GATEWAY_KIND } from '/js/starmap/starmap-kinds.js';
 
 /** @typedef {[number, number, number]} MapVector */
 
@@ -51,6 +52,7 @@ import { BODY_KIND } from '/js/starmap/starmap-kinds.js';
  * @property {string[]} aliases its German name, the name of its storage place, and how UEX names it
  * @property {NamedPart[]} terminals its terminals
  * @property {NamedPart[]} shops its shops
+ * @property {Set<string>} equipment its equipment
  * @property {number} tradeCount how many of its terminals trade commodities
  * @property {number} shopCount how many shops it has besides them
  */
@@ -155,6 +157,7 @@ function toMapObject(dto, answer) {
         aliases: aliasesOf(dto),
         terminals: namedParts(dto.terminals),
         shops: namedParts(dto.shops),
+        equipment: new Set(dto.equipment ?? []),
         tradeCount: dto.tradeCount ?? 0,
         shopCount: dto.shopCount ?? 0,
     };
@@ -197,6 +200,8 @@ export class StarmapModel {
          * @type {string | null}
          */
         this.chosen = null;
+        /** What the member filters by. */
+        this.filter = new MapFilter();
     }
 
     /**
@@ -320,13 +325,48 @@ export class StarmapModel {
     }
 
     /**
-     * Whether the map and the list show an object: its kind is on, or it is the chosen one.
+     * Whether the map shows an object: its kind is on and it matches the filters, or it is the chosen
+     * one. A gateway needs no match, and a planet or moon that holds something shown stays, because
+     * the way there leads through it.
      *
      * @param {MapObject} object the object
      * @returns {boolean} true for a shown one
      */
-    shows({ id, shownAtFirst }) {
-        return shownAtFirst || id === this.chosen;
+    shows(object) {
+        if (object.id === this.chosen) return true;
+        if (isPlace(object)) {
+            const stays = object.kind === GATEWAY_KIND || this.filter.matches(object);
+            return stays && this.filter.showsKind(object);
+        }
+        return (
+            this.filter.showsKind(object) ||
+            this.placesOn(object.id) > 0 ||
+            (this.chosen !== null && this.liesIn(this.chosen, object.id))
+        );
+    }
+
+    /**
+     * Whether the list names an object the map shows: a gateway that does not match stays on the map
+     * alone.
+     *
+     * @param {MapObject} object the object
+     * @returns {boolean} true for a listed one
+     */
+    lists(object) {
+        return !isPlace(object) || object.id === this.chosen || this.filter.matches(object);
+    }
+
+    /**
+     * Lists the places that match the filters and whose kind is off.
+     *
+     * @returns {MapObject[]} the places, none while only kinds are filtered
+     */
+    hiddenMatches() {
+        if (!this.filter.narrows) return [];
+        return [...this.objects.values()].filter(
+            (object) =>
+                isPlace(object) && this.filter.matches(object) && !this.filter.showsKind(object),
+        );
     }
 
     /**
@@ -340,14 +380,28 @@ export class StarmapModel {
     }
 
     /**
-     * Counts the places on a body, those of its moons included.
+     * Counts the places on a body or in a system, those of its moons and planets included.
      *
-     * @param {string} id the body
-     * @returns {number} how many places of a kind that is on lie there
+     * @param {string} id the body or system
+     * @returns {number} how many places lie there whose kind is on and that match the filters
      */
     placesOn(id) {
-        return this.childrenOf(id)
-            .filter((object) => object.shownAtFirst)
-            .reduce((sum, object) => sum + (isPlace(object) ? 1 : this.placesOn(object.id)), 0);
+        return this.childrenOf(id).reduce((sum, object) => {
+            if (!isPlace(object)) return sum + this.placesOn(object.id);
+            const counts = this.filter.showsKind(object) && this.filter.matches(object);
+            return sum + (counts ? 1 : 0);
+        }, 0);
+    }
+
+    /**
+     * Counts the places of a star system, which the overview knows for the starting state before the
+     * system is loaded.
+     *
+     * @param {string} id the star system
+     * @returns {number | null} the count, or null while a filter is set and the system is missing
+     */
+    placesIn(id) {
+        if (!this.filter.changed) return this.systems.get(id)?.places ?? 0;
+        return this.children.has(id) ? this.placesOn(id) : null;
     }
 }

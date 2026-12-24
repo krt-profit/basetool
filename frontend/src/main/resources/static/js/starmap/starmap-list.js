@@ -24,13 +24,15 @@
  */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { filterStep } from '/js/starmap/starmap-filter-actions.js';
+import { filterNote } from '/js/starmap/starmap-filter-note.js';
 import { symbolOf } from '/js/starmap/starmap-kinds.js';
 import { isPlace } from '/js/starmap/starmap-model.js';
 import { placeGroups } from '/js/starmap/starmap-place-groups.js';
 import { updateRegion } from '/js/starmap/starmap-region.js';
 import { objectRow, rowItem } from '/js/starmap/starmap-rows.js';
 import { hitsInWords, renderHits } from '/js/starmap/starmap-search-list.js';
-import { mapText } from '/js/starmap/starmap-text.js';
+import { countText, mapText } from '/js/starmap/starmap-text.js';
 import { applyTones } from '/js/starmap/starmap-tones.js';
 
 /** @import { SearchState } from '/js/starmap/starmap-search-list.js' */
@@ -90,7 +92,7 @@ function systemList({ model, signs }) {
                 symbol: 'system',
                 name: system.name,
                 sub: mapText('body.SYSTEM'),
-                count: system.places,
+                count: model.placesIn(system.id) ?? undefined,
                 signs: signs?.get(system.id),
             },
             null,
@@ -121,6 +123,29 @@ function placeLists(state, focus) {
 }
 
 /**
+ * Says what the filters leave out: that nothing on the level matches, and how many matches are of a
+ * kind that is off.
+ *
+ * @param {StarmapModel} model the loaded objects
+ * @param {string | null} focus the level on screen, or null for the overview
+ * @returns {KrtHtml} the notes
+ */
+function filterNotes(model, focus) {
+    const hidden = model.hiddenMatches();
+    const kinds = [...new Set(hidden.map(({ kind }) => kind))];
+    const nothing = model.filter.narrows && focus !== null && model.placesOn(focus) === 0;
+    return krtHtml`${nothing ? krtHtml`<p class="empty-state">${mapText('filter.none')}</p>` : ''}${
+        hidden.length === 0
+            ? ''
+            : filterNote(
+                  countText('filter.offKind', 'filter.offKinds', hidden.length),
+                  mapText('filter.showKinds'),
+                  filterStep('show', ...kinds),
+              )
+    }`;
+}
+
+/**
  * Describes what the list shows, for its heading and the grip of the sheet.
  *
  * @param {ListState} state what the list shows
@@ -140,8 +165,8 @@ export function levelHeading(state) {
     const level = state.model.pathTo(state.focus).at(-1);
     if (state.focus === null || !level) return mapText('overview');
     const object = state.model.objects.get(state.focus);
-    const system = state.model.systems.get(state.focus);
-    const places = object ? state.model.placesOn(object.id) : (system?.places ?? 0);
+    const places = object ? state.model.placesOn(object.id) : state.model.placesIn(state.focus);
+    if (places === null) return level.name;
     return `${level.name} · ${places === 1 ? mapText('place') : mapText('places', places)}`;
 }
 
@@ -165,7 +190,8 @@ export function renderPlaceList(target, state) {
         return;
     }
     const places = focus === null ? systemList(state) : placeLists(state, focus);
-    if (!updateRegion(target, krtHtml`${layerLists(state)}${places}`)) return;
+    const markup = krtHtml`${layerLists(state)}${filterNotes(model, focus)}${places}`;
+    if (!updateRegion(target, markup)) return;
     applyTones(target);
 }
 

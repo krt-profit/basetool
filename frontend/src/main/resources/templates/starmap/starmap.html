@@ -33,7 +33,22 @@
                                 <label class="krt-switch"><input type="checkbox" role="switch" checked data-map-stars><span th:text="#{starmap.page.stars}">Sternenfeld</span></label>
                             </div>
                         </div>
+                        <div class="map-menu map-filter" id="starmap-filter">
+                            <button type="button" class="btn btn-ghost" aria-expanded="false" aria-controls="starmap-filter-panel" th:aria-label="#{starmap.page.filter}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-filter"/></svg> <span th:text="#{starmap.page.filter}">Filter</span> <span class="filter-count" data-map-filter-count hidden></span></button>
+                            <div class="map-menu__panel" id="starmap-filter-panel" role="group" th:aria-label="#{starmap.page.filter}" hidden>
+                                <h3 class="map-menu__title" id="starmap-equipment-title" th:text="#{starmap.page.equipment}">Ausrüstung</h3>
+                                <p class="form-hint" th:text="#{starmap.page.filter.all}">Ein Ort muss alles Gewählte haben.</p>
+                                <ul class="count-tiles" aria-labelledby="starmap-equipment-title" data-map-equipment></ul>
+                                <h3 class="map-menu__title" id="starmap-kinds-title" th:text="#{starmap.page.filter.kindsTitle}">Arten</h3>
+                                <ul class="count-tiles" aria-labelledby="starmap-kinds-title" data-map-kinds></ul>
+                                <div class="map-filter__foot">
+                                    <button type="button" class="btn btn-ghost" data-map-filter="reset" th:text="#{starmap.page.filter.reset}">Zurücksetzen</button>
+                                    <button type="button" class="btn btn-ghost" data-map-filter-done th:text="#{starmap.page.filter.done}">Fertig</button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
+                    <div class="map-top__row" id="starmap-chips" role="group" th:aria-label="#{starmap.page.filter.chips}"></div>
                 </div>
                 <div class="map-bottom">
                     <div id="starmap-status" role="status"></div>
@@ -103,6 +118,28 @@
         'kind.ASTEROID_BASE': /*[[#{starmap.page.kind.ASTEROID_BASE}]]*/ 'Asteroidenbasis',
         'kind.INSTALLATION': /*[[#{starmap.page.kind.INSTALLATION}]]*/ 'Anlage',
         'kind.SPECIAL_SITE': /*[[#{starmap.page.kind.SPECIAL_SITE}]]*/ 'Besonderer Ort',
+        'filter': /*[[#{starmap.page.filter}]]*/ 'Filter',
+        'filter.active': /*[[#{starmap.page.filter.active}]]*/ 'Filter, {0} aktiv',
+        'filter.remove': /*[[#{starmap.page.filter.remove}]]*/ 'Filter {0} entfernen',
+        'filter.reset': /*[[#{starmap.page.filter.reset}]]*/ 'Zurücksetzen',
+        'filter.only': /*[[#{starmap.page.filter.only}]]*/ 'Nur {0}',
+        'filter.kinds': /*[[#{starmap.page.filter.kinds}]]*/ '{0} von 9 Arten',
+        'filter.none': /*[[#{starmap.page.filter.none}]]*/ 'Kein Signal: hier passt kein Ort zu allen Filtern.',
+        'filter.offKind': /*[[#{starmap.page.filter.offKind}]]*/ '1 weiterer Treffer in ausgeschalteten Arten:',
+        'filter.offKinds': /*[[#{starmap.page.filter.offKinds}]]*/ '{0} weitere Treffer in ausgeschalteten Arten:',
+        'filter.showKinds': /*[[#{starmap.page.filter.showKinds}]]*/ 'einblenden',
+        'filter.outsideOne': /*[[#{starmap.page.filter.outsideOne}]]*/ '1 weitere Fundstelle außerhalb des Filters:',
+        'filter.outside': /*[[#{starmap.page.filter.outside}]]*/ '{0} weitere Fundstellen außerhalb des Filters:',
+        'filter.clear': /*[[#{starmap.page.filter.clear}]]*/ 'Filter aufheben',
+        'kinds.CELESTIAL_BODY': /*[[#{starmap.page.kinds.CELESTIAL_BODY}]]*/ 'Himmelskörper',
+        'kinds.LANDING_ZONE': /*[[#{starmap.page.kinds.LANDING_ZONE}]]*/ 'Landezonen',
+        'kinds.GATEWAY': /*[[#{starmap.page.kinds.GATEWAY}]]*/ 'Gateways',
+        'kinds.STATION': /*[[#{starmap.page.kinds.STATION}]]*/ 'Stationen',
+        'kinds.OUTPOST': /*[[#{starmap.page.kinds.OUTPOST}]]*/ 'Außenposten',
+        'kinds.LAGRANGE_POINT': /*[[#{starmap.page.kinds.LAGRANGE_POINT}]]*/ 'Lagrange-Punkte',
+        'kinds.ASTEROID_BASE': /*[[#{starmap.page.kinds.ASTEROID_BASE}]]*/ 'Asteroidenbasen',
+        'kinds.INSTALLATION': /*[[#{starmap.page.kinds.INSTALLATION}]]*/ 'Anlagen',
+        'kinds.SPECIAL_SITE': /*[[#{starmap.page.kinds.SPECIAL_SITE}]]*/ 'Besondere Orte',
         'body.SYSTEM': /*[[#{starmap.page.body.SYSTEM}]]*/ 'Sternensystem',
         'body.STAR': /*[[#{starmap.page.body.STAR}]]*/ 'Stern',
         'body.PLANET': /*[[#{starmap.page.body.PLANET}]]*/ 'Planet',

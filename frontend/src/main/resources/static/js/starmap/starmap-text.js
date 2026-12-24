@@ -32,3 +32,15 @@ export function mapText(key, value) {
     const text = krtI18nText((window.krtMapI18n || {})[key], `krtMapI18n.${key}`);
     return value === undefined ? text : text.replace('{0}', () => String(value));
 }
+
+/**
+ * Reads the text for a number of things.
+ *
+ * @param {string} one the name of the text for a single one
+ * @param {string} many the name of the text for any other number
+ * @param {number} count how many
+ * @returns {string} the text
+ */
+export function countText(one, many, count) {
+    return count === 1 ? mapText(one) : mapText(many, count);
+}

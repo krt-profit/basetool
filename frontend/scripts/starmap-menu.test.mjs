@@ -168,9 +168,10 @@ function menu() {
     });
     const same = (actual, expected) =>
         assert.equal(JSON.stringify(actual), JSON.stringify(expected));
-    const first = { view: null, layers: {}, stars: true };
+    const noFilter = { kinds: {}, equipment: [] };
+    const first = { view: null, layers: {}, stars: true, filter: noFilter };
     same(readChoices(storage), first);
-    const chosen = { view: 'schema', layers: { own: false }, stars: false };
+    const chosen = { view: 'schema', layers: { own: false }, stars: false, filter: noFilter };
     storeChoices(storage, chosen);
     same(readChoices(storage), chosen);
     kept.starmap_choices = '{"view":7,"layers":{"own":"yes"},"stars":"no"}';

@@ -5,6 +5,23 @@
         max-width: none;
         padding: 0;
     }
+    .map-top__row:has(> .map-filter) {
+        position: relative;
+        align-self: stretch;
+    }
+    .map-filter {
+        position: static;
+    }
+    .map-filter > .map-menu__panel {
+        width: min(34rem, 100%);
+    }
+    .map-filter__foot {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: var(--space-2);
+        margin-top: var(--space-4);
+    }
     .map-page__panel > .tab-nav {
         padding-inline: var(--space-1);
     }

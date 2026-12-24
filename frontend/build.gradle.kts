@@ -1653,6 +1653,18 @@ val testStarmapSurfaceJs =
     inputs.file(layout.projectDirectory.file("src/main/resources/static/css/kernel/styles.css"))
   }
 
+val testStarmapFilterJs =
+  registerNodeScriptTest(
+    "testStarmapFilterJs",
+    "Tests of the starmap's filters: which places a kind or a piece of equipment leaves, and what stays.",
+    "scripts/starmap-filter.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testStarmapMenuJs =
   registerNodeScriptTest(
     "testStarmapMenuJs",
@@ -2037,6 +2049,7 @@ tasks.named("check").configure {
     testRefineryOrdersFilterJs,
     testReputationUnitJs,
     testStarmapDataJs,
+    testStarmapFilterJs,
     testStarmapGlobeJs,
     testStarmapMenuJs,
     testStarmapMovesJs,

@@ -13,6 +13,8 @@
   Namen, UEX-Name und -Code sowie nach ihren Terminals und Läden.
 - Ein Ort auf der Sternenkarte zeigt seine Details: Lage, Waffenruhe, Überwachung und Fraktion, seine
   Ausrüstung mit der Herkunft jeder Angabe, die Raffinerieausbeute und die Beschreibung des Spiels.
+- Die Orte der Sternenkarte lassen sich nach Art und Ausrüstung filtern. Die Filter gelten für alle
+  Systeme, stehen als Chips auf der Karte und werden je Browser gemerkt.
 - Der Reiter *Handel* eines Ortes nennt je Warenterminal Verladung, größte Kiste und die Preise mit
   Angebot, Nachfrage und Alter. Ein abgelaufener Preis bleibt gedämpft stehen.
 - Der Reiter *Läden* zeigt die Läden eines Ortes und ihre Artikel mit Preis und Alter, durchsuchbar und

@@ -20,8 +20,10 @@
 /** Renders the hits of the starmap's search in place of the place list (REQ-MAP-022). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { filterStep } from '/js/starmap/starmap-filter-actions.js';
+import { filterNote } from '/js/starmap/starmap-filter-note.js';
 import { objectRow, rowItem } from '/js/starmap/starmap-rows.js';
-import { mapText } from '/js/starmap/starmap-text.js';
+import { countText, mapText } from '/js/starmap/starmap-text.js';
 
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
 /** @import { SearchHit } from '/js/starmap/starmap-search.js' */
@@ -31,6 +33,7 @@ import { mapText } from '/js/starmap/starmap-text.js';
  *
  * @typedef {object} SearchState
  * @property {SearchHit[]} hits the hits, those in the area on screen first
+ * @property {number} [outside] how many hits the filters leave out
  * @property {string | null} area the name of the area that was on screen, or null for the overview
  * @property {string[]} loading the names of the systems that are still to come
  * @property {string[]} failed the names of the systems that failed to load
@@ -43,7 +46,7 @@ import { mapText } from '/js/starmap/starmap-text.js';
  * @returns {string} the text
  */
 export function hitsInWords(count) {
-    return count === 1 ? mapText('hit') : mapText('hits', count);
+    return countText('hit', 'hits', count);
 }
 
 /**
@@ -74,7 +77,7 @@ function hitRow({ object, by }, state) {
  *     objects and the chosen one
  * @returns {KrtHtml} the list
  */
-export function renderHits({ hits, area, loading, failed }, state) {
+export function renderHits({ hits, outside = 0, area, loading, failed }, state) {
     const groups = [
         { title: area ?? '', rows: hits.filter(({ here }) => here) },
         {
@@ -89,6 +92,14 @@ export function renderHits({ hits, area, loading, failed }, state) {
         hits.length === 0 && complete
             ? krtHtml`<p class="empty-state">${mapText('noHits')}</p>`
             : ''
+    }${
+        outside === 0
+            ? ''
+            : filterNote(
+                  countText('filter.outsideOne', 'filter.outside', outside),
+                  mapText('filter.clear'),
+                  filterStep('clear'),
+              )
     }${groups.map(
         ({ title, rows }) =>
             krtHtml`<h3 class="place-list__title">${title}</h3><ul class="place-list">${rows.map(

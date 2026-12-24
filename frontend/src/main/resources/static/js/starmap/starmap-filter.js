@@ -1,0 +1,126 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * What the member filters the map by (REQ-MAP-010, REQ-MAP-023): the kinds they switched and the
+ * equipment a place must have. It knows nothing of the page.
+ */
+
+import { startsOn } from '/js/starmap/starmap-kinds.js';
+
+/** @import { MapObject } from '/js/starmap/starmap-model.js' */
+
+/**
+ * The filters a browser remembers.
+ *
+ * @typedef {object} FilterChoices
+ * @property {Record<string, boolean>} kinds the switched kinds
+ * @property {string[]} equipment the equipment a place must have
+ */
+
+/** The filters of the map; every one that is set applies. */
+export class MapFilter {
+    /** @param {FilterChoices} [choices] what the member chose before */
+    constructor({ kinds, equipment } = { kinds: {}, equipment: [] }) {
+        this.kinds = new Map(Object.entries(kinds));
+        this.equipment = new Set(equipment);
+    }
+
+    /** @returns {FilterChoices} what the browser remembers */
+    get choices() {
+        return { kinds: Object.fromEntries(this.kinds), equipment: [...this.equipment] };
+    }
+
+    /** @returns {boolean} whether a filter besides the kinds is set */
+    get narrows() {
+        return this.equipment.size > 0;
+    }
+
+    /** @returns {boolean} whether anything differs from the starting state */
+    get changed() {
+        return this.narrows || this.kinds.size > 0;
+    }
+
+    /**
+     * Whether a kind is switched on.
+     *
+     * @param {string} kind the kind
+     * @returns {boolean} its switch, or its starting state while nobody switched it
+     */
+    isOn(kind) {
+        return this.kinds.get(kind) ?? startsOn(kind);
+    }
+
+    /**
+     * Whether the kinds let an object show. In the starting state a single object of a kind that is
+     * off can show; a kind that was switched holds for all its objects.
+     *
+     * @param {MapObject} object the object
+     * @returns {boolean} true for a shown one
+     */
+    showsKind({ kind, shownAtFirst }) {
+        return this.kinds.get(kind) ?? shownAtFirst;
+    }
+
+    /**
+     * Whether an object passes every filter besides the kinds.
+     *
+     * @param {MapObject} object the object
+     * @returns {boolean} true for a match, also while no such filter is set
+     */
+    matches({ equipment }) {
+        return [...this.equipment].every((part) => equipment.has(part));
+    }
+
+    /**
+     * Switches a kind. One that is on again as at first counts as not switched.
+     *
+     * @param {string} kind the kind
+     * @param {boolean} on whether its objects show
+     */
+    switchKind(kind, on) {
+        if (on && startsOn(kind)) this.kinds.delete(kind);
+        else this.kinds.set(kind, on);
+    }
+
+    /**
+     * Asks for a piece of equipment, or no longer.
+     *
+     * @param {string} part the equipment
+     */
+    toggleEquipment(part) {
+        if (!this.equipment.delete(part)) this.equipment.add(part);
+    }
+
+    /** Brings the kinds back to their starting state. */
+    resetKinds() {
+        this.kinds.clear();
+    }
+
+    /** Clears every filter besides the kinds. */
+    clearMatches() {
+        this.equipment.clear();
+    }
+
+    /** Brings everything back to the starting state. */
+    reset() {
+        this.resetKinds();
+        this.clearMatches();
+    }
+}

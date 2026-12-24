@@ -45,6 +45,11 @@ class PagePart extends FakeElement {
         this.scrollTop = 0;
         this.scrolled = [];
         this.style = { setProperty() {}, removeProperty() {} };
+        this.classes = new Set();
+        this.classList = {
+            toggle: (name, on) => (on ? this.classes.add(name) : this.classes.delete(name)),
+        };
+        this.focused = 0;
         this.clientWidth = AREA.width;
         this.clientHeight = AREA.height;
     }
@@ -66,6 +71,10 @@ class PagePart extends FakeElement {
             return { scrollIntoView: () => this.scrolled.push(this.scrollTop), focus() {} };
         }
         return this.parts[selector] ?? null;
+    }
+
+    focus() {
+        this.focused += 1;
     }
 
     append(child) {
@@ -139,6 +148,7 @@ async function open({
     readMatches = () => Promise.resolve({ sections: [] }),
     loadGlobe = null,
     stored = null,
+    onStore = () => {},
 } = {}) {
     const { document, globals } = fakePage({ path: '/starmap' });
     const returning = new Map();
@@ -156,10 +166,20 @@ async function open({
             '[data-map-stars]',
         ].map((selector) => [selector, new PagePart(selector)]),
     );
+    const filter = Object.fromEntries(
+        [
+            '[aria-controls]',
+            '.map-menu__panel',
+            '[data-map-filter-count]',
+            '[data-map-equipment]',
+            '[data-map-kinds]',
+        ].map((selector) => [selector, new PagePart(selector)]),
+    );
     const drawing = new PagePart('drawing');
     const observers = [];
     const elements = {
         'starmap-menu': new PagePart('starmap-menu', menu),
+        'starmap-filter': new PagePart('starmap-filter', filter),
         'starmap-canvas': new PagePart('starmap-canvas', {
             '.map-starfield': new PagePart('stars'),
             '[data-map-surfaces]': new PagePart('surfaces'),
@@ -213,7 +233,10 @@ async function open({
             return waiting.started;
         },
         clearTimeout: (id) => waiting.timers.delete(id),
-        localStorage: { getItem: () => JSON.stringify(stored), setItem: () => {} },
+        localStorage: {
+            getItem: () => JSON.stringify(stored),
+            setItem: (_key, value) => onStore(JSON.parse(value)),
+        },
         loadGlobe,
     });
     const clock = { now: 0 };
@@ -249,14 +272,19 @@ async function open({
     };
     await rest();
     const canvas = element('starmap-canvas');
-    /** Clicks an element that carries data attributes. */
-    const click = async (id, dataset) => {
+    /** Clicks within a region on an element that carries data attributes. */
+    const clickOn = async (region, dataset) => {
         const target = new PagePart();
         target.dataset = dataset;
-        target.closest = () => target;
-        element(id).fire('click', { target });
+        const names = Object.keys(dataset).map(
+            (key) => `[data-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}]`,
+        );
+        target.closest = (selector) =>
+            selector.split(',').some((one) => names.includes(one.trim())) ? target : null;
+        region.fire('click', { target });
         await rest();
     };
+    const click = (id, dataset) => clickOn(element(id), dataset);
     /** Gives the map area another size, as the browser does when a panel opens beside it. */
     const resize = async (width, height) => {
         [canvas.clientWidth, canvas.clientHeight] = [width, height];
@@ -336,6 +364,11 @@ async function open({
             new RegExp(`data-map-id="${id}"[^]*?</button>`).exec(
                 element('starmap-list').markup,
             )?.[0] ?? '',
+        /** The parts of the filter by selector. */
+        filter,
+        /** Presses a button of the filter panel. */
+        step: (mapFilter) => clickOn(filter['.map-menu__panel'], { mapFilter }),
+        done: () => clickOn(filter['.map-menu__panel'], { mapFilterDone: '' }),
         view: () => menu['[data-map-view-name]'].textContent,
         views: () => menu['[data-map-views]'].markup,
         voice: () => element('starmap-voice').textContent,
@@ -1033,4 +1066,107 @@ const loadGlobe = () =>
     reads.length = 0;
     await page.pass(600);
     assert.deepEqual(reads, [], 'a layer that was switched off asks no more');
+}
+
+{
+    const gear = {
+        lorville: ['CLINIC', 'REFUEL'],
+        derelict: ['CLINIC'],
+        'twin-a': ['REFUEL'],
+        'twin-b': ['REFUEL'],
+    };
+    const readSystem = () =>
+        Promise.resolve({
+            ...SYSTEM,
+            objects: SYSTEM.objects.map((entry) => ({
+                ...entry,
+                equipment: gear[entry.id] ?? [],
+            })),
+        });
+    const stores = [];
+    const page = await open({ readSystem, onStore: (choices) => stores.push(choices) });
+    const button = page.filter['[aria-controls]'];
+    const badge = page.filter['[data-map-filter-count]'];
+    const equipment = page.filter['[data-map-equipment]'];
+    const chips = page.element('starmap-chips');
+    const listed = () => [...page.list().matchAll(/data-map-id="([^"]+)"/g)].map(([, id]) => id);
+
+    await page.click('starmap-list', { mapId: 'stanton' });
+    const [everything, level] = [listed(), page.crumbs()];
+    assert.equal(button.getAttribute('aria-label'), 'filter{0}');
+    assert.equal(badge.hidden, true);
+    assert.equal(chips.markup, '');
+    assert.match(
+        equipment.markup,
+        /aria-pressed="false" data-map-filter="equipment:CLINIC"><span>equipment\.CLINIC\{0\}<\/span><span class="count-tile__count">2</,
+    );
+    assert.doesNotMatch(equipment.markup, /REFINERY/, 'what no place has is not offered');
+    assert.match(
+        page.filter['[data-map-kinds]'].markup,
+        /aria-pressed="false" data-map-filter="kind:INSTALLATION"><span>kinds\.INSTALLATION\{0\}<\/span><span class="count-tile__count">1</,
+    );
+
+    await page.step('equipment:CLINIC');
+    assert.deepEqual(listed(), ['sun', 'hurston', 'lorville']);
+    assert.equal(page.crumbs(), level, 'a filter changes no level');
+    assert.equal(page.voice(), 'Stanton · place{0}', 'and says what it leaves');
+    assert.doesNotMatch(page.drawing.markup, /krt-map-outpost/, 'the others leave the map');
+    assert.equal(button.getAttribute('aria-label'), 'filter.active1');
+    assert.ok(button.classes.has('is-filtered'));
+    assert.deepEqual([badge.hidden, badge.textContent], [false, '1']);
+    assert.match(
+        chips.markup,
+        /equipment\.CLINIC\{0\} <button[^>]*data-map-filter="equipment:CLINIC"/,
+    );
+    assert.doesNotMatch(chips.markup, /filter\.reset/, 'one chip needs no way to remove all');
+    assert.match(equipment.markup, /aria-pressed="true" data-map-filter="equipment:CLINIC"/);
+    assert.deepEqual(stores.at(-1).filter, { kinds: {}, equipment: ['CLINIC'] });
+
+    assert.match(
+        page.list(),
+        /filter\.offKind\{0\} <button[^>]*data-map-filter="show:INSTALLATION"/,
+    );
+    await page.click('starmap-list', { mapFilter: 'show:INSTALLATION' });
+    assert.ok(listed().includes('derelict'), 'the match of a kind that was off is shown');
+    assert.doesNotMatch(page.list(), /filter\.offKind/);
+    assert.match(chips.markup, /filter\.kinds7[^]*filter\.reset/);
+    await page.step('equipment:REFUEL');
+    assert.deepEqual(listed(), ['sun', 'hurston', 'lorville'], 'a place must have both');
+
+    await page.type('twin');
+    assert.match(page.list(), /filter\.outside3 <button[^>]*data-map-filter="clear"/);
+    assert.ok(!listed().includes('twin-a'), 'a hit outside the filter is counted, not listed');
+    await page.click('starmap-list', { mapFilter: 'clear' });
+    assert.deepEqual(listed().sort(), TWINS);
+    assert.doesNotMatch(page.list(), /filter\.outside/);
+    await page.type('');
+
+    await page.step('kind:INSTALLATION');
+    for (const kind of ['LANDING_ZONE', 'GATEWAY', 'STATION', 'LAGRANGE_POINT']) {
+        await page.step(`kind:${kind}`);
+    }
+    assert.match(chips.markup, /filter\.onlykinds\.OUTPOST/);
+    assert.ok(!listed().includes('lorville'));
+    const focused = button.focused;
+    await page.click('starmap-chips', { mapFilter: 'kinds' });
+    assert.deepEqual(listed(), everything);
+    assert.equal(chips.markup, '');
+    assert.equal(button.focused, focused + 1, 'the last chip hands its focus to the filter');
+
+    await page.step('equipment:REFINERY');
+    assert.match(page.list(), /filter\.none/, 'a filter nothing matches says so');
+    await page.step('reset');
+    assert.deepEqual(listed(), everything);
+    page.filter['.map-menu__panel'].hidden = true;
+    button.fire('click', {});
+    assert.equal(button.getAttribute('aria-expanded'), 'true');
+    await page.done();
+    assert.equal(button.getAttribute('aria-expanded'), 'false');
+
+    const later = await open({
+        readSystem,
+        stored: { filter: { kinds: {}, equipment: ['CLINIC'] } },
+    });
+    assert.match(later.element('starmap-chips').markup, /equipment\.CLINIC/, 'it is remembered');
+    assert.match(later.row('stanton'), />1</, 'the overview counts the matches');
 }

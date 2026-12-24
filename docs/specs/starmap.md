@@ -82,7 +82,7 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 **Acceptance**
 
 - [ ] Each rule gives its kind on a fixture object, and a gateway is never a station.
-- [ ] An asteroid base with a UEX link shows in the starting state and disappears when the member
+- [x] An asteroid base with a UEX link shows in the starting state and disappears when the member
   switches its kind off.
 
 #### REQ-MAP-011 — Places belong to the nearest body, and the map has four levels
@@ -334,6 +334,10 @@ accepted this.
 - Filters apply to all systems; the overview shows the matches per system. A place that does not match
   leaves the map. Celestial bodies and gateways stay, and their numbers count matches only. The chosen
   object stays whatever would hide it.
+- The list leaves out a gateway that does not match. With the celestial bodies switched off, a planet
+  or moon that still holds a shown place stays, because the way to that place leads through it.
+- The filter panel offers the equipment that at least one loaded place has. Its numbers are those of
+  the star system on screen, in the overview those of all systems, whatever the filters are.
 - A match whose kind is off stays off, and the list says „5 weitere Treffer in ausgeschalteten Arten:
   einblenden".
 - Active filters show as removable chips and are counted on the filter button. *Zurücksetzen* restores
@@ -343,7 +347,7 @@ accepted this.
 
 **Acceptance**
 
-- [ ] Two equipment values leave only places that have both; two kinds leave places of either.
+- [x] Two equipment values leave only places that have both; two kinds leave places of either.
 - [ ] A failed stock filter shows the failure and keeps the last state.
 
 #### REQ-MAP-024 — A commodity filter lists its places by price
