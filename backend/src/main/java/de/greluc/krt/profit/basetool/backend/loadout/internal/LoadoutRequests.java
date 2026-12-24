@@ -61,7 +61,8 @@ final class LoadoutRequests {
    * @param stored what the loadout sets
    * @param request the slots to set and to reset, and the paint
    * @return the equipment asked for
-   * @throws LoadoutRefusedException when a slot is named twice or a quality is not allowed
+   * @throws LoadoutRefusedException when a slot is named twice, a quality is not allowed, or the
+   *     loadout would set more slots than any ship has
    */
   static @NotNull LoadoutEquipment changed(
       @NotNull LoadoutEquipment stored, @NotNull LoadoutSlotsRequest request) {
@@ -77,6 +78,8 @@ final class LoadoutRequests {
             merged(stored.assignments(), set.assignments(), request.resetAssignments(), refusals),
             set.paintItemId());
     refusals.throwIfAny();
+    LoadoutLimitChecks.requireCount(changed.entries().size());
+    LoadoutLimitChecks.requireCount(changed.assignments().size());
     return changed;
   }
 

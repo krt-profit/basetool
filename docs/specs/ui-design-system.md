@@ -946,7 +946,8 @@ design-system walk of every page on all six device classes):
   `kernel/krt-tab-scroll-cue.js` sets `is-clipped-start` / `is-clipped-end` from the scroll position
   and a `ResizeObserver`; a scroll-driven animation would need no script but is not in Safari 18.4
   or Firefox, both inside the browser floor. The guard fails a strip whose classes or mask disagree
-  with its scroll position.
+  with its scroll position. A strip that a fragment swap brings in gets the same cues, and its current
+  tab is scrolled into view.
 
 **Acceptance**
 

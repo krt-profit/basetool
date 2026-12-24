@@ -177,8 +177,11 @@ function initCommonHandlers() {
         krtModal.close(id);
     });
 
-    revealActiveTabs();
-    initTabScrollCues();
+    showTabStrips(document);
+    document.addEventListener('krt:swapped', (event) => {
+        const container = event.detail.container;
+        if (container) showTabStrips(container);
+    });
     trackStackLineEnds();
 }
 
@@ -302,11 +305,23 @@ function trackStackLineEnds() {
 }
 
 /**
- * Scrolls every horizontally scrolling tab strip so its current tab is in view, without moving the
- * page itself.
+ * Brings the current tab of every tab strip below a root into view and starts its scroll cues.
+ *
+ * @param {ParentNode} root the document, or a container whose content was just swapped
  */
-function revealActiveTabs() {
-    const current = document.querySelectorAll(
+function showTabStrips(root) {
+    revealActiveTabs(root);
+    initTabScrollCues(root);
+}
+
+/**
+ * Scrolls every horizontally scrolling tab strip below a root so its current tab is in view,
+ * without moving the page itself.
+ *
+ * @param {ParentNode} root where the strips are
+ */
+function revealActiveTabs(root) {
+    const current = root.querySelectorAll(
         '.tab-nav > .active, .tab-nav > [aria-current="page"], .krt-segmented > [aria-current="page"]',
     );
     for (const tab of current) {

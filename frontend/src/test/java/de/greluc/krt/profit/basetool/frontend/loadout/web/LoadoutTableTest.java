@@ -74,6 +74,25 @@ class LoadoutTableTest {
   }
 
   @Test
+  void twoRunsOfOneKind_eachNameTheirFirstAndLastSlot() {
+    List<ResolvedSlotDto> slots = new ArrayList<>();
+    for (String port : List.of("left_1", "left_2", "right_1")) {
+      slots.add(slot("wing_" + port, null, LoadoutSlotKind.WEAPON_GUN, GUN));
+    }
+    slots.add(slot("nose", null, LoadoutSlotKind.WEAPON_GUN, null));
+    for (String port : List.of("top_1", "top_2", "bottom_1")) {
+      slots.add(slot("side_" + port, null, LoadoutSlotKind.WEAPON_GUN, GUN));
+    }
+
+    assertThat(table.bands(slots, Map.of(), Locale.GERMAN).getFirst().rows())
+        .extracting(LoadoutRow::name)
+        .containsExactly(
+            "Waffenplatz Flügel links 1 – Waffenplatz Flügel rechts",
+            "Waffenplatz Nase",
+            "Waffenplatz Seite oben 1 – Waffenplatz Seite unten");
+  }
+
+  @Test
   void twoEqualNeighbours_standAlone() {
     assertThat(missiles(2, -1)).allSatisfy(row -> assertThat(row.members()).isEmpty());
   }

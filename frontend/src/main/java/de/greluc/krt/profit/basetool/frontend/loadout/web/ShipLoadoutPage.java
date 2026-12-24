@@ -92,15 +92,16 @@ class ShipLoadoutPage {
     model.addAttribute("selectedActive", Objects.equals(selectedId, ship.active().loadoutId()));
     model.addAttribute("buildVersion", equipment == null ? null : equipment.buildVersion());
     if (selected == null || equipment != null) {
-      fillSlots(model, ship.shipId(), equipment, locale);
+      fillSlots(model, ship, equipment, locale);
     }
   }
 
   private void fillSlots(
       @NotNull Model model,
-      @NotNull UUID shipId,
+      @NotNull ShipLoadoutsDto ship,
       @Nullable LoadoutEquipmentDto equipment,
       @NotNull Locale locale) {
+    UUID shipId = ship.shipId();
     List<SlotEntryRequest> entries =
         equipment == null
             ? List.of()
@@ -114,12 +115,14 @@ class ShipLoadoutPage {
             SectionFallback.load(
                 log, "loadout-slots", () -> loadouts.preview(shipId, preview), null));
     CompletableFuture<LoadoutCalculationDto> calculation =
-        loader.loadAsync(() ->
-            SectionFallback.load(
-                log,
-                "loadout-values",
-                () -> loadouts.calculate(shipId, new LoadoutCalculationRequest(entries)),
-                null));
+        ship.carriesLoadouts()
+            ? loader.loadAsync(() ->
+                SectionFallback.load(
+                    log,
+                    "loadout-values",
+                    () -> loadouts.calculate(shipId, new LoadoutCalculationRequest(entries)),
+                    null))
+            : CompletableFuture.completedFuture(null);
     LoadoutPreviewDto resolved = slots.join();
     LoadoutCalculationDto calculated = calculation.join();
     LoadoutValuesDto values = calculated == null ? null : calculated.values();

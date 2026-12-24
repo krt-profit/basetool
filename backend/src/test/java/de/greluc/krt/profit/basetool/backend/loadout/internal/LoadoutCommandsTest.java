@@ -124,7 +124,19 @@ class LoadoutCommandsTest {
         "x".repeat(LoadoutLimits.MAX_NAME + 1),
         "Es\u0000cort",
         "Es\ncort",
-        "Es\u007fcort");
+        "Es\u007fcort",
+        "Es\u202ecort",
+        "Es\u2066cort\u2069",
+        "\u200b",
+        "\u2060\u200d\ufe0f",
+        "\u3164 \u2800");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"\ud83d\udc69\u200d\ud83d\ude80", "\u2764\ufe0f", "\u05d0\u200f1"})
+  void aNameWithAJoinerAVariationOrADirectionMark_isTaken(String name) {
+    assertThat(commands.create(member, ship, new LoadoutCreateRequest(name, null)).name())
+        .isEqualTo(name);
   }
 
   @ParameterizedTest
@@ -397,6 +409,35 @@ class LoadoutCommandsTest {
         code, () -> notes.change(member, loadout, note, new LoadoutNoteRequest("text", counter)));
     refused(
         code, () -> notes.move(member, loadout, note, new LoadoutNoteMoveRequest(SHIELD, counter)));
+  }
+
+  @Test
+  void aPathLongerThanAnySlotHas_isRefused() {
+    String path = "x".repeat(LoadoutLimits.MAX_SLOT_PATH + 1);
+    LoadoutProblemCode code = LoadoutProblemCode.LOADOUT_SLOT_NOT_SETTABLE;
+
+    refused(code, () -> save(0L, List.of(entry(path, null))));
+    refused(code, () -> move(NOSE, path));
+    refused(code, () -> commands.changeSlots(member, loadout, slots(0L, path)));
+    refused(
+        code, () -> notes.create(member, loadout, new LoadoutNoteCreateRequest(path, "only mine")));
+  }
+
+  @Test
+  void aChangeThatWouldLeaveMoreSlotsThanAnyShipHas_isRefused() {
+    LoadoutEquipment full =
+        LoadoutEquipment.of(
+            IntStream.range(0, LoadoutLimits.MAX_ENTRIES)
+                .mapToObj(slot -> new SlotEntry("slot" + slot, null, null))
+                .toList(),
+            List.of(),
+            null);
+
+    refused(
+        LoadoutProblemCode.LOADOUT_TOO_MANY_SLOTS,
+        () -> LoadoutRequests.changed(full, slots(0L, "other", entry("one more", null))));
+    assertThat(LoadoutRequests.changed(full, slots(0L, "slot0", entry("one more", null))).entries())
+        .hasSize(LoadoutLimits.MAX_ENTRIES);
   }
 
   @Test

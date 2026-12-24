@@ -76,7 +76,7 @@ class LoadoutTable {
       List<Placed> run = placed.subList(from, to);
       Placed first = run.getFirst();
       rows.computeIfAbsent(first.group(), _ -> new ArrayList<>())
-          .add(run.size() < MIN_RUN ? first.row() : asOneRow(run, locale));
+          .add(run.size() < MIN_RUN ? first.row() : asOneRow(run));
       from = run.size() < MIN_RUN ? from + 1 : to;
     }
     return rows.entrySet().stream()
@@ -123,14 +123,14 @@ class LoadoutTable {
     return to;
   }
 
-  private @NotNull LoadoutRow asOneRow(@NotNull List<Placed> run, @NotNull Locale locale) {
+  private static @NotNull LoadoutRow asOneRow(@NotNull List<Placed> run) {
     Placed first = run.getFirst();
     Placed last = run.getLast();
     boolean oneName = run.stream().allMatch(it -> it.name().words().equals(first.name().words()));
     String name =
         oneName
             ? first.name().text() + "–" + last.name().number()
-            : names.kind(first.row().slot().kind(), locale);
+            : first.name().text() + " – " + last.name().text();
     return new LoadoutRow(
         name,
         first.row().depth(),

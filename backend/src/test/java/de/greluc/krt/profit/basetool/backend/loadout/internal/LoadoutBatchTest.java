@@ -35,10 +35,15 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLabelRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMoveRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCommands;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutSeen;
+import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryDto;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import java.util.List;
@@ -58,6 +63,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -209,6 +215,52 @@ class LoadoutBatchTest {
   }
 
   @Test
+  void aMoveToASlotThatRefusesThePart_leavesTheEntry_andTheOthersOfTheTransaction() {
+    commands.saveEquipment(
+        member,
+        loadout,
+        new LoadoutEquipmentRequest(
+            0L, List.of(entry(SHIELD, parts.otherShield)), null, List.of()));
+
+    LoadoutAttempt<?> refused =
+        betweenTwoOthers(c ->
+            c.moveEntry(
+                member,
+                loadout,
+                new LoadoutMoveRequest(1L, SHIELD, NOSE, true),
+                NotesAccess.GRANTED));
+
+    assertThat(refused)
+        .isEqualTo(
+            new LoadoutAttempt.Refused<>(
+                LoadoutProblemCode.LOADOUT_PART_DOES_NOT_FIT, List.of(NOSE)));
+    assertThat(equipment.view(member, loadout).entries())
+        .extracting(SlotEntryDto::slot)
+        .containsExactly(SHIELD);
+    assertThat(names()).containsExactlyInAnyOrder("Escort", "First", "Last");
+  }
+
+  @Test
+  void aStaleDeletion_leavesEverything_andACurrentOneTakesOnlyItsLoadout() {
+    assertThat(betweenTwoOthers(c -> deleted(c, 7))).isEqualTo(new LoadoutAttempt.Stale<>());
+    assertThat(names()).containsExactlyInAnyOrder("Escort", "First", "Last");
+
+    assertThat(transactions.<LoadoutAttempt<?>>execute(_ -> batch.attempt(c -> deleted(c, 0))))
+        .isInstanceOf(LoadoutAttempt.Stored.class);
+    assertThat(names()).containsExactlyInAnyOrder("First", "Last");
+  }
+
+  @Test
+  void aRefusalInATransactionThatCannotCommit_isRaisedAgain() {
+    transactions.executeWithoutResult(status -> {
+      status.setRollbackOnly();
+      transactions.executeWithoutResult(TransactionStatus::setRollbackOnly);
+      assertThatThrownBy(() -> create("ESCORT")).isInstanceOf(LoadoutRefusedException.class);
+    });
+    assertThat(names()).containsExactly("Escort");
+  }
+
+  @Test
   void anAttempt_needsTheTransactionOfItsCaller() {
     assertThatThrownBy(() ->
             batch.attempt(c -> c.create(member, ship, new LoadoutCreateRequest("First", null))))
@@ -235,6 +287,11 @@ class LoadoutBatchTest {
 
   private @NotNull LoadoutAttempt<LoadoutDto> create(@NotNull String name) {
     return batch.attempt(c -> c.create(member, ship, new LoadoutCreateRequest(name, null)));
+  }
+
+  private boolean deleted(@NotNull LoadoutCommands write, long labelVersion) {
+    write.deleteUnchanged(member, loadout, new LoadoutSeen(labelVersion, 0L));
+    return true;
   }
 
   private static @NotNull LoadoutLabelRequest racing(long seen) {

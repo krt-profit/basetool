@@ -43,18 +43,34 @@ final class LoadoutLimitChecks {
   /** The control characters a note may hold. */
   private static final String LAYOUT = "\r\n\t";
 
+  /** The controls that reorder the text around them: U+202A to U+202E and U+2066 to U+2069. */
+  private static final Pattern REORDERING =
+      Pattern.compile("[\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}]");
+
+  /**
+   * Text without anything to see: white space, format characters such as the joiner of an emoji,
+   * variation selectors and the letters that are blank by design.
+   */
+  private static final Pattern INVISIBLE =
+      Pattern.compile(
+          "[\\s\\p{Z}\\p{Cf}\\x{34F}\\x{115F}\\x{1160}\\x{17B4}\\x{17B5}\\x{180B}-\\x{180F}"
+              + "\\x{2800}\\x{3164}\\x{FE00}-\\x{FE0F}\\x{FFA0}\\x{E0100}-\\x{E01EF}]*");
+
   private LoadoutLimitChecks() {}
 
   /**
    * Refuses a name no loadout can have.
    *
    * @param name the stripped name
-   * @throws LoadoutRefusedException when it is missing, blank, too long or holds a control
-   *     character
+   * @throws LoadoutRefusedException when it is missing, too long, shows nothing, or holds a control
+   *     character or one that reorders the text around it
    */
   static void requireName(@Nullable String name) {
     require(
-        isText(name, LoadoutLimits.MAX_NAME, _ -> false),
+        name != null
+            && isText(name, LoadoutLimits.MAX_NAME, _ -> false)
+            && !REORDERING.matcher(name).find()
+            && !INVISIBLE.matcher(name).matches(),
         LoadoutProblemCode.LOADOUT_NAME_NOT_ALLOWED);
   }
 
@@ -119,17 +135,31 @@ final class LoadoutLimitChecks {
    * Refuses paths that name no slot or more slots than any ship has.
    *
    * @param paths the paths
-   * @throws LoadoutRefusedException when the list or a path is missing or blank, or there are too
-   *     many
+   * @throws LoadoutRefusedException when the list or a path is missing or blank, there are too
+   *     many, or a path is longer than any slot has
    */
   static void requireSlots(@Nullable List<@Nullable String> paths) {
     if (paths == null) {
       throw new LoadoutRefusedException(LoadoutProblemCode.LOADOUT_REQUEST_INCOMPLETE);
     }
-    require(paths.size() <= LoadoutLimits.MAX_ENTRIES, LoadoutProblemCode.LOADOUT_TOO_MANY_SLOTS);
+    requireCount(paths.size());
     require(
         paths.stream().noneMatch(path -> path == null || path.isBlank()),
         LoadoutProblemCode.LOADOUT_REQUEST_INCOMPLETE);
+    require(
+        paths.stream()
+            .noneMatch(path -> path != null && path.length() > LoadoutLimits.MAX_SLOT_PATH),
+        LoadoutProblemCode.LOADOUT_SLOT_NOT_SETTABLE);
+  }
+
+  /**
+   * Refuses more slots than any ship has.
+   *
+   * @param slots the number of slots
+   * @throws LoadoutRefusedException when there are too many
+   */
+  static void requireCount(int slots) {
+    require(slots <= LoadoutLimits.MAX_ENTRIES, LoadoutProblemCode.LOADOUT_TOO_MANY_SLOTS);
   }
 
   private static <T> @Nullable List<@Nullable String> paths(

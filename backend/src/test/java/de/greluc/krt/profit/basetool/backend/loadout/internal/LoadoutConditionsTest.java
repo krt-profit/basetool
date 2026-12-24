@@ -23,10 +23,19 @@ import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFi
 import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFixtures.entry;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueApplied;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.backend.loadout.api.Acquisition;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
@@ -53,6 +62,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.transaction.annotation.Transactional;
@@ -79,6 +89,7 @@ class LoadoutConditionsTest {
   @Autowired private ApplicationEvents events;
   @Autowired private EntityManager entityManager;
   @Autowired private JdbcTemplate jdbc;
+  @MockitoSpyBean private LiveSyncPublisher publisher;
 
   private HangarFixtures hangar;
   private EquipmentFixtures parts;
@@ -191,6 +202,27 @@ class LoadoutConditionsTest {
         .containsExactlyInAnyOrder(
             tuple(ada.getId(), Map.of("ships", "2", "loadouts", "3")),
             tuple(bob.getId(), Map.of("ships", "1", "loadouts", "1")));
+  }
+
+  @Test
+  void anImportThatHealsALoadout_orPutsItToRest_tellsTheOwnersOpenPages_andSendsNoNotice() {
+    User bob = hangar.user("bob");
+    loadout(bob, hangar.ship(bob, parts.type).getId(), "Fine", null);
+    loadout(ada, ship, "One", null, entry(SHIELD, parts.otherShield));
+    parts.retire(parts.otherShield);
+    clearInvocations(publisher);
+
+    duringAnImport(() -> {});
+    assertRefreshed(ada, 0);
+
+    duringAnImport(() -> parts.offerAgain(parts.otherShield));
+    assertRefreshed(ada, 1);
+    assertRefreshed(bob, 0);
+
+    duringAnImport(() -> hangar.markConcept(parts.type));
+    assertRefreshed(ada, 2);
+    assertRefreshed(bob, 1);
+    assertThat(notices()).isEmpty();
   }
 
   @Test
@@ -347,6 +379,12 @@ class LoadoutConditionsTest {
     CatalogueApplied applied = importObserver.beforeApply();
     change.run();
     applied.applied();
+  }
+
+  private void assertRefreshed(@NotNull User owner, int frames) {
+    verify(publisher, frames == 0 ? never() : times(frames))
+        .publishAfterCommit(
+            eq(LiveSyncTopic.of(LiveSyncTopicClass.LOADOUTS_OWN, owner.getId())), any());
   }
 
   private @NotNull UUID loadout(

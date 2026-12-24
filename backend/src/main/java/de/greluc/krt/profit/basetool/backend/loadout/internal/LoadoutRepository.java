@@ -70,6 +70,15 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
   List<ShipLoadoutMark> findMarksHeldBy(
       @Param("ownerId") UUID ownerId, @Param("shipIds") Collection<UUID> shipIds);
 
+  /**
+   * Lists who holds some ships.
+   *
+   * @param shipIds the ships
+   * @return each owner once
+   */
+  @Query("SELECT DISTINCT s.owner.id FROM Ship s WHERE s.id IN :shipIds")
+  List<UUID> findOwnersOf(@Param("shipIds") Collection<UUID> shipIds);
+
   /** One header per loadout aliased {@code l} on a ship aliased {@code s}. */
   String HEADERS =
       """
