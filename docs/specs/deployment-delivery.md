@@ -2891,7 +2891,13 @@ that has no entry at all, before it is used.
   the wrapper JAR and launch scripts with the pinned release. A failed download is retried three
   times, 2, 4 and 8 seconds apart (`retries`, `retryBackOffMs`), so a single network timeout in an
   image build does not fail the release; `./gradlew wrapper` keeps both values.
-- **Checksums only.** PGP signatures are not verified (ADR-0208 says why and when to revisit).
+- **Checksums only.** Gradle does not verify PGP signatures (ADR-0208 says why and when to revisit).
+- **CI refuses a JDK whose signature is wrong.** Every use of `actions/setup-java` sets
+  `verify-signature: true`, so the downloaded archive must carry a signature of the Adoptium key
+  bundled with the pinned action; a wrong or missing one ends the job, where the action's default
+  only warns. The action checks what it downloads, not a JDK it finds in the runner's tool cache.
+  [`dependency-pins.md`](../dependency-pins.md#pins-outside-dependabot) says what to do when
+  Adoptium changes the key.
 - **The CI tools outside Gradle are pinned the same way** (CI-SEC-12): pip installs read
   `--require-hashes` requirement files under `.github/requirements/`, markdownlint-cli is installed
   with `npm ci` from `.github/tools/markdownlint/package-lock.json`, and the Ansible collections are
@@ -2922,9 +2928,13 @@ that has no entry at all, before it is used.
   workstation with the warm cache.
 - [x] An artifact whose checksum is edited in the file fails the build with
   "Dependency verification failed" (the negative case, run once at introduction).
+- [x] `check_setup_java_signature.py` fails on a use of `actions/setup-java` in a workflow or
+  composite action that leaves `verify-signature` out or sets anything but `true`.
 
 **Enforced by:** `gradle/verification-metadata.xml` (every Gradle invocation) · `ci.yml`,
 `e2e.yml`, `pitest.yml`, `release-images.yml`, `docker/app/Dockerfile` (strict by default) ·
+`.github/scripts/check_setup_java_signature.py` (`repo-lint.yml`, `Repository gates` →
+`jdk-signature / …`) ·
 **Decision:** [ADR-0208](../adr/0208-gradle-verifies-every-dependency-against-a-committed-sha-256.md)
 · **Related:** REQ-OPS-025 (the SBOMs describing what these artifacts become), REQ-OPS-021 (one
 image build per commit)
