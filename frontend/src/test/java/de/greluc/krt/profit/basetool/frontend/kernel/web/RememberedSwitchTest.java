@@ -34,8 +34,10 @@ class RememberedSwitchTest {
 
   private final Deque<Supplier<Boolean>> answers = new ArrayDeque<>();
 
+  private long now = Long.MAX_VALUE - 5;
+
   private final RememberedSwitch surface =
-      new RememberedSwitch("test", () -> answers.removeFirst().get());
+      new RememberedSwitch("test", () -> answers.removeFirst().get(), () -> now);
 
   @Test
   void aStoredAnswerIsReadOnce() {
@@ -100,7 +102,28 @@ class RememberedSwitchTest {
   }
 
   @Test
-  void anAnswerIsKeptForThirtySeconds() {
-    assertThat(RememberedSwitch.TTL).isEqualTo(Duration.ofSeconds(30));
+  void anAnswerIsKeptForThirtySecondsAndThenAskedAgain() {
+    answers.add(() -> true);
+    answers.add(() -> false);
+    assertThat(surface.isOn()).isTrue();
+
+    now += Duration.ofSeconds(30).toNanos() - 1;
+    assertThat(surface.isOn()).isTrue();
+
+    now += 1;
+    assertThat(surface.isOn()).isFalse();
+    assertThat(answers).isEmpty();
+  }
+
+  @Test
+  void anAnswerReadBeforeAnEvictionIsNotRememberedAfterIt() {
+    answers.add(() -> {
+      surface.evict();
+      return false;
+    });
+    answers.add(() -> true);
+
+    assertThat(surface.isOff()).isTrue();
+    assertThat(surface.isOn()).isTrue();
   }
 }

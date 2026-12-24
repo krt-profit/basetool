@@ -110,6 +110,7 @@ class TradeRouteAdminPageRenderTest {
 
     String page = page();
 
+    assertThat(page).containsOnlyOnce(" id=\"trade-route-jobs\"");
     assertThat(row(page, "uex_price_sync"))
         .contains("Rohstoffpreise")
         .contains("alle 60 Minuten")
@@ -134,7 +135,10 @@ class TradeRouteAdminPageRenderTest {
             .getResponse()
             .getContentAsString();
 
-    assertThat(fragment).doesNotContain("trade-route-settings-form").doesNotContain("<main");
+    assertThat(fragment)
+        .doesNotContain("trade-route-settings-form")
+        .doesNotContain("<main")
+        .doesNotContain(" id=\"trade-route-jobs\"");
     assertThat(row(fragment, "uex_price_sync")).contains("Rohstoffpreise");
     verify(backendApiClient, never()).get(eq(BACKEND_SETTINGS), anyClass());
   }

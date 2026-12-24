@@ -20,8 +20,10 @@
 package de.greluc.krt.profit.basetool.frontend.kernel.web;
 
 import java.time.Duration;
-import java.time.Instant;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
+import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
@@ -32,10 +34,10 @@ import org.jetbrains.annotations.Nullable;
  * every page. A failed or empty read leaves the switch unknown and is not remembered, so a member
  * the backend refuses never hides the surface from everyone else. A session gate's refusal is such
  * a failure, because the sidebar also renders on the pages a gate leaves open; only a lost session
- * propagates (ADR-0385).
+ * propagates (ADR-0385). An answer read before an eviction is not remembered after it.
  */
 @Slf4j
-@RequiredArgsConstructor
+@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public final class RememberedSwitch {
 
   /** How long a successful answer is kept. */
@@ -47,7 +49,22 @@ public final class RememberedSwitch {
   /** Reads the switch from the backend; {@code null} when the answer had no body. */
   private final Supplier<@Nullable Boolean> backend;
 
-  private volatile Remembered remembered;
+  /** Monotonic nanosecond clock the answer ages by. */
+  private final LongSupplier nanoClock;
+
+  /** The last answer, an instance of its own after every eviction. */
+  private final AtomicReference<Remembered> remembered =
+      new AtomicReference<>(Remembered.nothing());
+
+  /**
+   * Creates a switch nobody asked for yet.
+   *
+   * @param surface the surface's constant name for the log line
+   * @param backend reads the switch from the backend; {@code null} when the answer had no body
+   */
+  public RememberedSwitch(@NotNull String surface, @NotNull Supplier<@Nullable Boolean> backend) {
+    this(surface, backend, System::nanoTime);
+  }
 
   /**
    * Whether the backend says the surface is on.
@@ -69,12 +86,12 @@ public final class RememberedSwitch {
 
   /** Forgets the remembered answer, as an admin has just changed the switch. */
   public void evict() {
-    remembered = null;
+    remembered.set(Remembered.nothing());
   }
 
   private @Nullable Boolean state() {
-    Remembered current = remembered;
-    if (current != null && current.until().isAfter(Instant.now())) {
+    Remembered current = remembered.get();
+    if (current.on() != null && nanoClock.getAsLong() - current.readAt() < TTL.toNanos()) {
       return current.on();
     }
     Boolean on;
@@ -86,10 +103,22 @@ public final class RememberedSwitch {
       return null;
     }
     if (on != null) {
-      remembered = new Remembered(on, Instant.now().plus(TTL));
+      remembered.compareAndSet(current, new Remembered(on, nanoClock.getAsLong()));
     }
     return on;
   }
 
-  private record Remembered(@NotNull Boolean on, @NotNull Instant until) {}
+  /**
+   * An answer and when it came.
+   *
+   * @param on the answer, or {@code null} while none is remembered
+   * @param readAt the clock reading at the answer
+   */
+  private record Remembered(@Nullable Boolean on, long readAt) {
+
+    @NotNull
+    private static Remembered nothing() {
+      return new Remembered(null, 0);
+    }
+  }
 }

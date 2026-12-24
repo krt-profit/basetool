@@ -19,7 +19,8 @@
 
 /**
  * Tests for the admin page „Handelsrouten" (REQ-TRADE-167): switching off asks first, a cancelled
- * question writes nothing, a save moves the echoed version and a refused one keeps the input.
+ * question writes nothing, a save moves the echoed version and a refused one keeps the input; a
+ * finished sync run reloads the data jobs.
  */
 
 import assert from 'node:assert/strict';
@@ -94,10 +95,11 @@ async function save({ stored, chosen, confirms = true, answer }) {
 /**
  * Copies a payload out of the script's realm.
  *
- * @param {object[]} writes the payloads
- * @returns {object[]} the copies
+ * @template T
+ * @param {T} value the payload
+ * @returns {T} the copy
  */
-const plain = (writes) => JSON.parse(JSON.stringify(writes));
+const plain = (value) => JSON.parse(JSON.stringify(value));
 
 await test('switching on writes the seen version without a question', async () => {
     const { ui, form, page } = await save({
@@ -135,6 +137,17 @@ await test('a refused save keeps the choice and the seen version', async () => {
     assert.equal(checkbox.checked, true);
     assert.equal(form.getAttribute('data-version'), '4');
     assert.equal(form.getAttribute('data-enabled'), 'false');
+});
+
+await test('a finished sync run reloads the card of the data jobs from this page', async () => {
+    const { ui } = await save({ stored: false, chosen: false });
+    assert.equal(ui.sections.topicClass, 'ADMIN_DASHBOARD');
+    assert.equal(ui.sections.topic, 'admin-dashboard');
+    assert.deepEqual(plain(ui.sections.sections), {
+        'sync-status': { container: '#trade-route-jobs', fragmentValue: 'jobs' },
+    });
+    assert.deepEqual(plain(ui.sections.receiver), { coalesceMs: 1500 });
+    assert.equal(ui.sections.pageUrl(), '/admin/trade-routes');
 });
 
 if (failures > 0) {

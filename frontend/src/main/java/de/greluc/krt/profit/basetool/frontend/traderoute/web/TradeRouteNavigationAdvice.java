@@ -40,8 +40,8 @@ public class TradeRouteNavigationAdvice {
   private final FrontendAuthHelperService authHelper;
 
   /**
-   * Whether the navigation shows the pages of the route tool. Only a member's page asks for the
-   * switch, because the backend refuses its state read to everyone else.
+   * Whether the navigation shows the pages of the route tool. Only the roles the backend's state
+   * read admits ask for the switch.
    *
    * @param request the current request, whose handler decides whether a layout is rendered
    * @return {@code true} for a member on a rendered page while the route tool is on
@@ -49,7 +49,7 @@ public class TradeRouteNavigationAdvice {
   @ModelAttribute("tradeRoutesEnabled")
   public boolean tradeRoutesEnabled(@NotNull HttpServletRequest request) {
     return LayoutContextLoader.needsLayoutModel(request)
-        && authHelper.isMemberOrAbove()
+        && authHelper.isKrtMemberOrAdmin()
         && featureState.enabled();
   }
 }

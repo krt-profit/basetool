@@ -32,18 +32,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.GlobalExceptionHandler;
+import de.greluc.krt.profit.basetool.frontend.support.RouteToolAddresses;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeRouteSettingsResponse;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeRouteStateResponse;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
+import java.util.Objects;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.stereotype.Controller;
@@ -54,14 +55,15 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.servlet.HandlerExecutionChain;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+import org.springframework.web.util.ServletRequestPathUtils;
 
 /** What the pages of the route tool answer while it is switched off (REQ-TRADE-168). */
 @SpringBootTest
 class TradeRoutePageGateTest {
 
   private static final String STATE = "/api/v1/trade-routes/state";
-  private static final Set<String> ROUTE_TOOL_SEGMENTS = Set.of("trade-routes", "stop-ratings");
 
   /** Stands for a controller of another domain. */
   private static final Class<?> ANOTHER_DOMAIN = Object.class;
@@ -105,6 +107,17 @@ class TradeRoutePageGateTest {
         .thenThrow(new IllegalStateException("down"));
 
     laterPage().andExpect(status().isOk());
+  }
+
+  @Test
+  void theGateStandsBeforeTheHandlersOfTheRunningApplication() throws Exception {
+    MockHttpServletRequest request = new MockHttpServletRequest("GET", "/admin/trade-routes");
+    ServletRequestPathUtils.parseAndCache(request);
+
+    HandlerExecutionChain chain =
+        Objects.requireNonNull(requestMappingHandlerMapping.getHandler(request));
+
+    assertThat(chain.getInterceptorList()).contains(gate);
   }
 
   @Test
@@ -176,8 +189,7 @@ class TradeRoutePageGateTest {
 
   private static List<String> openRouteToolPaths(Stream<Mapping> mappings) {
     return mappings
-        .filter(mapping ->
-            Arrays.stream(mapping.path().split("/", -1)).anyMatch(ROUTE_TOOL_SEGMENTS::contains))
+        .filter(mapping -> RouteToolAddresses.contains(mapping.path()))
         .filter(mapping -> !TradeRoutePageGate.isGated(mapping.controller()))
         .filter(mapping -> !mapping.controller().isAnnotationPresent(AnswersWhileSwitchedOff.class))
         .map(Mapping::path)

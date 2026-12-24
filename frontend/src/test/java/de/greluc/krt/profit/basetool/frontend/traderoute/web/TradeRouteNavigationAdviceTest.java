@@ -24,42 +24,57 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.security.FrontendAuthHelperService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 /** Unit tests of {@link TradeRouteNavigationAdvice}: who asks for the switch and what it shows. */
 @ExtendWith(MockitoExtension.class)
 class TradeRouteNavigationAdviceTest {
 
   @Mock private TradeRouteFeatureState featureState;
-  @Mock private FrontendAuthHelperService authHelper;
 
   private TradeRouteNavigationAdvice advice;
 
   @BeforeEach
   void setUp() {
-    advice = new TradeRouteNavigationAdvice(featureState, authHelper);
+    advice = new TradeRouteNavigationAdvice(featureState, new FrontendAuthHelperService());
   }
 
-  @Test
-  void aMemberSeesThePagesWhileTheToolIsOn() {
-    when(authHelper.isMemberOrAbove()).thenReturn(true);
+  @AfterEach
+  void clearContext() {
+    SecurityContextHolder.clearContext();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"ROLE_KRT_MEMBER", "ROLE_ADMIN"})
+  void aMemberSeesThePagesWhileTheToolIsOn(String authority) {
+    signIn(authority);
     when(featureState.enabled()).thenReturn(true, false);
 
     assertThat(advice.tradeRoutesEnabled(new MockHttpServletRequest())).isTrue();
     assertThat(advice.tradeRoutesEnabled(new MockHttpServletRequest())).isFalse();
   }
 
-  @Test
-  void anAccountWithoutTheMemberRoleNeverAsksForTheSwitch() {
-    when(authHelper.isMemberOrAbove()).thenReturn(false);
+  @ParameterizedTest
+  @ValueSource(strings = {"ROLE_LOGISTICIAN", "ROLE_MISSION_MANAGER", "ROLE_BANK_EMPLOYEE"})
+  void anAccountTheBackendRefusesNeverAsksForTheSwitch(String authority) {
+    signIn(authority);
 
     assertThat(advice.tradeRoutesEnabled(new MockHttpServletRequest())).isFalse();
 
     verifyNoInteractions(featureState);
+  }
+
+  private static void signIn(String authority) {
+    SecurityContextHolder.getContext()
+        .setAuthentication(new TestingAuthenticationToken("user", "pw", authority));
   }
 }

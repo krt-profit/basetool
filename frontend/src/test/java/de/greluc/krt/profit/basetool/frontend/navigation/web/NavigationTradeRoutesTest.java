@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.frontend.navigation.model.NavigationAccess;
 import de.greluc.krt.profit.basetool.frontend.navigation.model.NavigationEntry;
 import de.greluc.krt.profit.basetool.frontend.navigation.model.NavigationFlag;
 import de.greluc.krt.profit.basetool.frontend.navigation.model.NavigationGate;
+import de.greluc.krt.profit.basetool.frontend.support.RouteToolAddresses;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -34,7 +35,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Every page of the route tool in the navigation, the quick access included, shows only to a member
- * and only while the tool is on (REQ-TRADE-165, REQ-TRADE-168).
+ * and only while the tool is on (REQ-TRADE-165, REQ-TRADE-168). The admin page of its switch is no
+ * page of the tool: it shows whatever the switch.
  */
 class NavigationTradeRoutesTest {
 
@@ -53,13 +55,18 @@ class NavigationTradeRoutesTest {
     assertThat(
             openPages(
                 Stream.of(
-                    page("traderoutes.closed", member.andRequires(NavigationFlag.TRADE_ROUTES)),
-                    page("traderoutes.always", NavigationGate.ALWAYS),
-                    page("traderoutes.noswitch", member),
                     page(
-                        "traderoutes.norole",
-                        NavigationGate.requires(NavigationFlag.TRADE_ROUTES)))))
-        .containsExactly("traderoutes.always", "traderoutes.noswitch", "traderoutes.norole");
+                        "planted.closed",
+                        "/trade-routes/saved",
+                        member.andRequires(NavigationFlag.TRADE_ROUTES)),
+                    page("planted.always", "/trade-routes?tab=planner", NavigationGate.ALWAYS),
+                    page("planted.noswitch", "/stop-ratings", member),
+                    page(
+                        "planted.norole",
+                        "/trade-routes/saved",
+                        NavigationGate.requires(NavigationFlag.TRADE_ROUTES)),
+                    page("planted.other", "/materials", NavigationGate.ALWAYS))))
+        .containsExactly("planted.always", "planted.noswitch", "planted.norole");
   }
 
   private static List<String> openPages(Stream<NavigationEntry> entries) {
@@ -69,23 +76,15 @@ class NavigationTradeRoutesTest {
         new NavigationAccess(
             Set.of(Roles.BANK_EMPLOYEE), EnumSet.allOf(NavigationFlag.class), true);
     return entries
-        .filter(entry -> entry.href().startsWith("/trade-routes"))
+        .filter(entry -> RouteToolAddresses.contains(entry.href()))
+        .filter(entry -> !entry.href().startsWith("/admin/"))
         .filter(entry -> entry.gate().permits(switchedOff) || entry.gate().permits(bankOnly))
         .map(NavigationEntry::key)
         .toList();
   }
 
-  private static NavigationEntry page(String key, NavigationGate gate) {
+  private static NavigationEntry page(String key, String href, NavigationGate gate) {
     return new NavigationEntry(
-        key,
-        "/trade-routes/saved",
-        "nav.materials",
-        null,
-        null,
-        null,
-        null,
-        gate,
-        Set.of(),
-        Set.of());
+        key, href, "nav.materials", null, null, null, null, gate, Set.of(), Set.of());
   }
 }

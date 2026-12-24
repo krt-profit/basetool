@@ -36,8 +36,10 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 /**
  * Closes every page and proxy of the route tool while its switch is off (REQ-TRADE-168). It knows
  * them by the domain package of their controller, so a new one is closed without naming it; only
- * {@link AnswersWhileSwitchedOff} opens one. While the switch is unknown a request passes, and the
- * backend's own gate decides.
+ * {@link AnswersWhileSwitchedOff} opens one.
+ *
+ * <p>While the switch is unknown a request passes and the backend's own gate decides. Every page of
+ * the tool must therefore take the route data it shows from a backend call of the same request.
  */
 @Component
 @RequiredArgsConstructor
