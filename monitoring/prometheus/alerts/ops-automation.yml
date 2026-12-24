@@ -90,7 +90,7 @@ groups:
           severity: warning
         annotations:
           summary: "Deploy heartbeat stale >1h (no tick has verified the stack)"
-          description: "No deploy tick has observed the stack at its target and healthy for over an hour, or the heartbeat metric is absent -- so the running stack is not being verified and no release can reach it. Check `systemctl list-timers basetool-deploy.timer` and `systemctl status basetool-deploy.service`, then `{app=\"ops-deploy\"}` in Grafana -> Explore -> Loki for the last tick's lines (a FATAL, a lock message, or nothing at all). A deliberate skip (a gated stateful-infra change, a backoff after a rollback) also stops the heartbeat; DeployConfigBlocked and DeployRolledBack name those."
+          description: "No deploy tick has observed the stack at its target and healthy for over an hour, or the heartbeat metric is absent -- so the running stack is not being verified and no release can reach it. Check `systemctl list-timers basetool-deploy.timer` and `systemctl status basetool-deploy.service`, then `{app=\"ops-deploy\"}` in Grafana -> Explore -> Loki for the last tick's lines (a FATAL, a lock message, or nothing at all). A deliberate skip (a gated stateful-infra change, a backoff after a rollback) also stops the heartbeat; DeployConfigBlocked and DeployRolledBack name those. So does a release installed with `deploy.sh --install-only` and not applied since: finish the restore, then run `deploy.sh --reapply`."
 
       - alert: GhcrPullTokenExpiring
         expr: (basetool_ghcr_token_expiry_timestamp - time()) < 14 * 24 * 3600
@@ -119,7 +119,7 @@ groups:
           severity: warning
         annotations:
           summary: "container-cleanup stale >8d or metric absent"
-          description: "The weekly container-cleanup last succeeded more than 8 days ago, or its metric is absent — an early disk-fill indicator. `{app=\"ops-cleanup\"}` in Grafana -> Explore -> Loki over the last 10d shows the last run and what it reclaimed; an empty stream means the timer never fired (`systemctl list-timers basetool-container-cleanup.timer`) or the optional job was never installed on this host. Not visible via `journalctl -u basetool-container-cleanup.service` (stdout/stderr are appended to /var/log/basetool/container-cleanup.log). The job never prunes volumes (ADR-0194), so it reclaims less than the retired Docker host's did — that is correct rather than a partial run."
+          description: "The weekly container-cleanup last succeeded more than 8 days ago, or its metric is absent — an early disk-fill indicator. `{app=\"ops-cleanup\"}` in Grafana -> Explore -> Loki over the last 10d shows the last run and what it reclaimed; an empty stream means the timer never fired (`systemctl list-timers basetool-container-cleanup.timer`) or the optional job was never installed on this host; a line about --install-only means it waits for a restore to end with `deploy.sh --reapply`. Not visible via `journalctl -u basetool-container-cleanup.service` (stdout/stderr are appended to /var/log/basetool/container-cleanup.log). The job never prunes volumes (ADR-0194), so it reclaims less than the retired Docker host's did — that is correct rather than a partial run."
 
       - alert: HostScriptDrift
         expr: basetool_host_scripts_drift > 0
