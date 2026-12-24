@@ -160,6 +160,17 @@ class RouteDeviationsTest {
   }
 
   @Test
+  void exactlyThePlannedAmountIsEnough() {
+    TradeRouteDeviations found =
+        found(
+            world()
+                .reports(purchase("100", (long) PLANNED, 4, 0))
+                .reports(sale("200", (long) PLANNED, 3, 0)));
+
+    assertThat(found.stops()).isEmpty();
+  }
+
+  @Test
   void aMissingPriceRowIsSoldOutAndWithoutDemand() {
     TradeRouteDeviations found = found(world());
 
