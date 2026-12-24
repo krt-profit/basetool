@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.api;
 
+import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -31,6 +32,6 @@ public record LoadoutCopyRequest(@NotBlank @Size(max = LoadoutLimits.MAX_NAME) S
 
   /** Strips the name. */
   public LoadoutCopyRequest {
-    name = LoadoutText.stripped(name);
+    name = StringNormalization.trimToNull(name);
   }
 }

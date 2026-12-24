@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.api;
 
+import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.jetbrains.annotations.NotNull;
@@ -35,7 +36,7 @@ public record LoadoutNoteCreateRequest(
 
   /** Strips the text. */
   public LoadoutNoteCreateRequest {
-    text = LoadoutText.stripped(text);
+    text = StringNormalization.trimToNull(text);
   }
 
   /**

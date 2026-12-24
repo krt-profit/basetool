@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.api;
 
+import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -40,7 +41,7 @@ public record LoadoutLabelRequest(
 
   /** Strips both texts. */
   public LoadoutLabelRequest {
-    name = LoadoutText.stripped(name);
-    erkulUrl = LoadoutText.strippedOrNull(erkulUrl);
+    name = StringNormalization.trimToNull(name);
+    erkulUrl = StringNormalization.trimToNull(erkulUrl);
   }
 }

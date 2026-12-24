@@ -581,7 +581,13 @@ class LoadoutCalculationServiceTest {
                 Map.of(ResourceFlowUnit.POWER_SEGMENT, 3.0),
                 List.of(ValueAssumption.UNDEFINED_PART_DRAWS_NOTHING),
                 List.of()));
-    assertThat(resources.cooling().drawn()).isNull();
+    assertThat(resources.cooling().drawn())
+        .isEqualTo(
+            new LoadoutSumDto<>(
+                SumState.COMPLETE,
+                null,
+                List.of(ValueAssumption.UNDEFINED_PART_DRAWS_NOTHING),
+                List.of()));
   }
 
   @Test
