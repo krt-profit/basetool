@@ -67,6 +67,7 @@ final class EditDesk {
   private final RouteEdits edits;
 
   EditDesk(RouteWorld world) {
+  private boolean stopping;
     this(world, BoundProperties.defaults(TradeRouteProperties.class));
   }
 
@@ -100,6 +101,7 @@ final class EditDesk {
     tasks.add(task);
     RouteJob job =
         new RouteJob(
+    RouteWork.Outcome outcome = task.work().run(_ -> {}, () -> stopping);
             UUID.randomUUID(),
             task.kind(),
             RouteJobStatus.COMPLETED,
@@ -117,6 +119,11 @@ final class EditDesk {
 
   /** Lets every job so far expire. */
   void expireAll() {
+  /** Lets every later job find itself stopped. */
+  void stopFromNowOn() {
+    stopping = true;
+  }
+
     readable.clear();
   }
 

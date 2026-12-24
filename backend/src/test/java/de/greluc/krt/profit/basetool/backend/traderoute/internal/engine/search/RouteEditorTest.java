@@ -221,6 +221,26 @@ class RouteEditorTest {
         () -> false);
   }
 
+  @Test
+  void aStoppedPlanKeepsCargoThatDoesNotPay() {
+    int longer = 0;
+    for (int seed = 0; seed < 40; seed++) {
+      RouteInstances.Market market = RouteInstances.market(seed, 12, 20);
+      List<UUID> stops = market.terminalIds().subList(0, 5);
+      RouteQuery query =
+          RouteInstances.query(fleet(seed, 1, false), 5, false, RouteObjective.PROFIT_PER_HOUR)
+              .withForcedTerminalIds(Set.copyOf(stops));
+
+      RoutePlan full =
+          new RouteEditor(query, market.snapshot(), market.legs(), stops, () -> false).replan();
+      RoutePlan stopped =
+          new RouteEditor(query, market.snapshot(), market.legs(), stops, () -> true).replan();
+
+      longer += stopped.lots().size() > full.lots().size() ? 1 : 0;
+    }
+    assertThat(longer).isPositive();
+  }
+
   private static RouteEditor editor(
       RouteInstances.Market market, RouteQuery query, List<UUID> stops) {
     return new RouteEditor(
