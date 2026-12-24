@@ -969,6 +969,9 @@ focus sits inside the target section's container, or that container holds a form
 dialog) that applies, on click, the held-back sections nothing holds any more. A click never discards
 an unsaved form; a section such a form holds back re-renders by itself once the form is saved or
 reset, and focus inside that form, such as on its save or discard button, no longer holds it back.
+A re-render the page starts by itself drops the changes of that section known when it started, so no
+pill offers what is already on screen; a change that arrives while it runs stays, and so does every
+change when it fails.
 The pill sits above a page's sticky form action bar (`.form-actions--sticky`), rising by its
 `--krt-form-actions-height` (REQ-UI-041), so it never covers a form's save button.
 On the starmap the same pill holds back changed map objects for reading, without an open form, so the
@@ -1008,6 +1011,8 @@ notification SSE registry carries the same two fixes (#1157 / #1156, see REQ-NOT
   PII-redacted fragment and the member-only finance section stays gated per viewer.
 - [ ] An incoming change while user B has a modal open (or is editing the affected section) does not
   destroy their in-progress edit; it is deferred behind the "updates available" pill.
+- [x] The page's own re-render of a section takes the held-back change and the pill away, and keeps a
+  change that arrived while it ran (`krt-live-sync.test.mjs`, `krt-page-sections.test.mjs`).
 - [ ] Applying a pushed change does not re-broadcast it (no echo loop), and the originating session
   does not refresh twice.
 - [ ] An authenticated user cannot open the presence socket for a mission the backend forbids
