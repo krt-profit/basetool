@@ -165,14 +165,13 @@ class P4kReducedRowKeysTest {
 
   @Test
   void aSubContractWithoutAReadableGuid_isNotTakenForItsContract() {
-    keys.accept(P4kReducedContracts.CONTRACTS, row().put("guid", GUID));
+    keys.accept(P4kReducedContracts.CONTRACTS, row().put("guid", GUID).put("debugName", "Haul"));
     assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys()).isEmpty();
-    ObjectNode sub = row().put("guid", GUID);
+    ObjectNode sub = row().put("guid", GUID).put("debugName", "Haul");
     sub.set("subContractGuid", P4kCells.withState("unreadable"));
 
     keys.accept(P4kReducedContracts.CONTRACTS, sub);
-    keys.accept(
-        P4kReducedContracts.CONTRACTS, row().put("guid", GUID).put("subContractGuid", "no-guid"));
+    keys.accept(P4kReducedContracts.CONTRACTS, sub.deepCopy().put("subContractGuid", "no-guid"));
 
     assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys())
         .containsExactly(
