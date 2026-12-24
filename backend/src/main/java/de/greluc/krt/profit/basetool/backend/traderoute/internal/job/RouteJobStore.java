@@ -81,6 +81,30 @@ class RouteJobStore {
   }
 
   /**
+   * Gives a computation's sign of life and stores it, unless the last sign is too old: then it
+   * counts as aborted, and its end may be stored already.
+   *
+   * @param run the computation
+   * @return whether it is stored
+   */
+  boolean saveAlive(@NotNull RouteRun run) {
+    boolean alive = renewLease(run.id());
+    if (alive) {
+      save(run);
+    }
+    return alive;
+  }
+
+  /**
+   * Lets a computation count as aborted unless it ended.
+   *
+   * @param runId the computation
+   */
+  void dropLease(@NotNull UUID runId) {
+    store.remove(LEASED + runId);
+  }
+
+  /**
    * Finds a job of a member and channel.
    *
    * @param jobId the job
@@ -185,7 +209,7 @@ class RouteJobStore {
   void settle(@NotNull UUID runId) {
     holders(runId).forEach(holder -> store.prolong(JOB + holder.jobId(), READABLE));
     store.prolong(HOLDERS + runId, READABLE);
-    store.remove(LEASED + runId);
+    dropLease(runId);
   }
 
   /**

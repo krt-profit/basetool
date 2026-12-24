@@ -877,7 +877,11 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   expires 30 minutes after it ends. The worker renews a lease of 15 seconds every second, on a
   thread that does nothing else, so a slow database or a large result ends no healthy job; when a
   backend dies, the lease expires and the job ends as "aborted, start again". A backend that shuts
-  down gives its leases back at once.
+  down stops every computation first and then stores their ends, up to the first one Redis does not
+  take; the leases of the others run out.
+- A pause of Redis costs no result: the worker repeats the storing of a start and of an end for as
+  long as a lease lives. Only a computation that fails itself ends as aborted at once. Every storing
+  renews the lease first and is left out once it has expired, so nothing follows a stored end.
 - **Every** computation is a job, a taken alternative included. Before a job starts, only checks
   without a computation refuse a request.
 - A member keeps the 40 newest jobs (`traderoute.jobs.kept`), web and exchange together; a further
@@ -897,9 +901,11 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 - [x] A Redis that accepts connections and never answers gives `503` within the limit.
 - [x] A job beyond the limit ends the member's oldest one and no other member's.
 - [x] An unreadable entry reads as an expired job, and the next equal request computes anew.
+- [x] A computation that ends while Redis pauses is stored once it answers again.
+- [x] A backend that shuts down without Redis asks it once, not once per job.
 
-**Enforced by:** `RouteJobsTest`, `RouteJobsControllerTest`, `RedisSharedStoreIntegrationTest`,
-`SilentRedisTest`, `StoredRouteTest`
+**Enforced by:** `RouteJobsTest`, `RouteJobsOutageTest`, `RouteJobsControllerTest`,
+`RedisSharedStoreIntegrationTest`, `SharedStoreConfigTest`, `SilentRedisTest`, `StoredRouteTest`
 
 #### REQ-TRADE-040 — Finished jobs are a result cache shared across members
 
@@ -927,9 +933,12 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 #### REQ-TRADE-041 — A job reports its progress and ends at completion, deadline or stop
 
 - A live-sync topic per member signals every status change; the page fetches the job state with
-  `krtFetch` and polls every 2 s while the socket is down.
+  `krtFetch` and polls every 2 s while the socket is down. The backend that gives a computation up,
+  because its lease expired, signals that as well. One that died signals nothing: the page asks by
+  itself once the deadline of a job it shows as running has passed, and shows it as aborted.
 - A search publishes **intermediate results**: the first after the exact 2-stop pass, then each
-  improvement, at most one per second; the page replaces the route in place.
+  improvement, at most one per second; the page replaces the route in place. One that could not be
+  stored is published with the next second unless a better one came.
 - A job ends at completion, at the **deadline** of 60 s (`traderoute.jobs.deadline`, web and
   exchange alike), or when the member stops it and keeps the best found so far. A route cut by the
   deadline carries a hint.
@@ -939,9 +948,11 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 - [ ] A search cut by the deadline returns its best route with the hint.
 - [x] A stopped search keeps the best route found so far.
 
-**Enforced by:** `RouteJobsTest`
+**Enforced by:** `RouteJobsTest`, `RouteJobsOutageTest`, `LocalRunTest`
 
 #### REQ-TRADE-042 — Jobs run in a search lane and a fast lane, with one search per member and channel
+- [x] A computation given up for its lease is signalled to the members who wait for it.
+- [ ] The page finds out by itself, after the deadline, that a job's backend died.
 
 - **Search lane:** full searches and "optimise with pinned stops"; two slots for short jobs and one
   slot for **long jobs** (a search over more than 5 stops; the boundary is one constant). In the long
