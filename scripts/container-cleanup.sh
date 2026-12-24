@@ -16,6 +16,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/container-runtime.sh
 # shellcheck disable=SC1091
 . "${SCRIPT_DIR}/lib/container-runtime.sh"
+# shellcheck source=lib/deploy-install-only.sh
+# shellcheck disable=SC1091
+. "${SCRIPT_DIR}/lib/deploy-install-only.sh"
 
 IMAGE_UNTIL="${BASETOOL_CLEANUP_IMAGE_UNTIL:-336h}"
 CONTAINER_UNTIL="${BASETOOL_CLEANUP_CONTAINER_UNTIL:-24h}"
@@ -40,7 +43,8 @@ Usage: container-cleanup.sh [--dry-run]
 Removes unused container resources: stopped containers, unused images and unused networks, and
 every digest name an image carries beyond one per repository (REQ-OPS-064). Volumes are never
 pruned (ADR-0194). Resources still in use, and anything inside its step's until= window, are left
-untouched.
+untouched. Removes nothing between deploy.sh --install-only and the --reapply that starts the release
+(REQ-OPS-075), whose images and networks no container uses yet.
 
 Options:
   --dry-run    Remove nothing; print the current disk usage and the steps that would run.
@@ -52,6 +56,7 @@ Environment (defaults in brackets):
   BASETOOL_CLEANUP_NETWORK_UNTIL=24h      minimum age of an unused network
   BASETOOL_CLEANUP_LOCKFILE=/run/lock/basetool-container-cleanup.lock
   BASETOOL_MONITORING_TEXTFILE_DIR=/var/lib/basetool/textfile
+  BASETOOL_STATE_DIR=/var/lib/basetool/deploy   holds deploy.sh's install-only.hold
 USAGE
       exit 0
       ;;
@@ -140,6 +145,11 @@ flock -n 200 || {
   log "[ERROR] a cleanup run is already in progress (lock: ${LOCKFILE}). Aborting."
   exit 1
 }
+
+if [[ "${DRY_RUN}" != "true" ]] && install_only_hold_active; then
+  log "${INSTALL_ONLY_PENDING} — nothing is removed, because no container uses the installed release's images and networks yet"
+  exit 0
+fi
 
 rt_detect
 rt_wait_for_startup
