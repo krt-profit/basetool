@@ -249,6 +249,15 @@ final class EquipmentFixtures {
   }
 
   /**
+   * Offers a retired item again.
+   *
+   * @param item the item
+   */
+  void offerAgain(@NotNull UUID item) {
+    jdbc.update("UPDATE game_item SET p4k_hidden_at = NULL WHERE id = ?", item);
+  }
+
+  /**
    * Adds a port to the ship type.
    *
    * @param parent the port above, or {@code null}

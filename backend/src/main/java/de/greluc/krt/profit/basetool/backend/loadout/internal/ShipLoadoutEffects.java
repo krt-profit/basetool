@@ -48,6 +48,7 @@ public class ShipLoadoutEffects implements ShipLoadoutObserver {
   private final LoadoutRepository loadouts;
   private final ActiveLoadoutRepository marks;
   private final LoadoutMementos mementos;
+  private final LoadoutLiveSync liveSync;
 
   @Override
   public @NotNull ShipLoadoutCount typeChanged(@NotNull UUID shipId) {
@@ -85,7 +86,7 @@ public class ShipLoadoutEffects implements ShipLoadoutObserver {
   }
 
   /**
-   * Leaves the ships without an active loadout.
+   * Leaves the ships without an active loadout and tells their owners' open pages.
    *
    * @param shipIds the ships, locked or just written by the caller
    * @return the loadouts and the cleared marks of every ship that has a loadout
@@ -103,6 +104,7 @@ public class ShipLoadoutEffects implements ShipLoadoutObserver {
           mark.getId(), (_, count) -> new ShipLoadoutCount(count.loadouts(), 1));
     }
     marks.saveAllAndFlush(cleared);
+    loadouts.findOwnersOf(shipIds).forEach(liveSync::loadoutsChanged);
     return Map.copyOf(counts);
   }
 }

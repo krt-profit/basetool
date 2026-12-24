@@ -34,7 +34,8 @@ source confirms it.
 #### REQ-LOADOUT-001 — A hangar ship holds up to ten named loadouts
 
 A loadout belongs to exactly one hangar ship and its owner. A ship holds at most 10. The name is
-required, has 1 to 60 characters and is unique per ship, ignoring case.
+required, has 1 to 60 characters and is unique per ship, ignoring case. A name that shows nothing, because
+it holds only blanks and invisible characters, counts as missing.
 
 **Acceptance**
 
@@ -562,8 +563,11 @@ caller's transaction and records its audit event. A broken rule or limit is one 
 and the slots concerned. The caller says whether it has the right to the notes.
 
 - **The limits are the same for every caller.** Names and notes are stripped and composed (Unicode NFC)
-  before they are checked and stored. A name holds no control character, a note none but line breaks and
-  tabs. A write that lacks its slots, a path or a weapon assignment is `LOADOUT_REQUEST_INCOMPLETE`.
+  before they are checked and stored. A name holds no control character and none of the bidirectional
+  controls U+202A to U+202E and U+2066 to U+2069, which reorder the text around it; the joiner of an emoji
+  is allowed. A note holds no control character but line breaks and tabs. A write that lacks its slots, a
+  path or a weapon assignment is `LOADOUT_REQUEST_INCOMPLETE`. A path over 1000 characters names no slot,
+  and a change of single slots leaves at most 500.
 - **Several writes in one transaction** go through `LoadoutBatch`. A write that is refused, stale or finds
   nothing answers with that outcome and leaves the others in place; each decides everything with the ship
   locked and before it writes. A caller that writes several ships takes them in ascending order of their
@@ -576,7 +580,8 @@ and the slots concerned. The caller says whether it has the right to the notes.
 **Acceptance**
 
 - [x] The domain map declares the module, and the module rules hold without a frozen violation.
-- [x] Each limit on names, links, notes, counters and the number of slots is refused without a web request.
+- [x] Each limit on names, links, notes, counters, paths and the number of slots is refused without a web
+  request.
 - [x] A write without its slots, a path, an assignment or a recipe position is refused with a code.
 - [x] Of three writes in one committed transaction, a refused, unknown or stale second one leaves the first
   and the third stored.
@@ -1084,7 +1089,9 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
   re-check of REQ-FE-015 repeats it at most every two minutes, so a participant who leaves the roster
   stops hearing the room. The read itself refuses at once.
 - The id in `loadout-share:{id}` is random and never the code.
-- A client's write, an import and a patch change announce like a web write.
+- A client's write, an import and a patch change announce like a web write. An import announces to every
+  member with a loadout that it made stale, healed, put to rest or woke up; a type change and a concept mark
+  announce to the ship's owner.
 
 **Acceptance**
 

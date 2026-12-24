@@ -20,6 +20,12 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.City;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
@@ -41,6 +47,9 @@ import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportService
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarLoanerVisibility;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
@@ -57,11 +66,13 @@ import java.util.Objects;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.verification.VerificationMode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Covers what each change of a hangar ship does to its loadouts (REQ-LOADOUT-019). */
@@ -88,6 +99,7 @@ class ShipLoadoutEffectsTest {
   @Autowired private ApplicationContext context;
   @Autowired private EntityManager entityManager;
   @Autowired private JdbcTemplate jdbc;
+  @MockitoSpyBean private LiveSyncPublisher publisher;
 
   private LoadoutFixtures fixtures;
   private HangarFixtures hangar;
@@ -122,6 +134,37 @@ class ShipLoadoutEffectsTest {
         .asString()
         .contains("shipType")
         .endsWith("loadouts=2 activeMarks=1");
+  }
+
+  @Test
+  void aTypeChange_tellsTheOwnersOpenPages() {
+    ShipType other = fixtures.withPorts(hangar.shipType("Arrow", true));
+    clearInvocations(publisher);
+
+    hangarService.updateShip(member.getId(), ship.getId(), request(ship, other, "Renamed"));
+
+    assertAnnounced(times(1));
+  }
+
+  @Test
+  void anEditThatKeepsTheType_announcesNoLoadoutChange() {
+    clearInvocations(publisher);
+
+    hangarService.updateShip(member.getId(), ship.getId(), request(ship, type, "Renamed"));
+
+    assertAnnounced(never());
+  }
+
+  @Test
+  void aConceptMark_tellsTheOwnersOpenPages() {
+    clearInvocations(publisher);
+
+    conceptMarks.typeStatusesChanged(
+        List.of(
+            new ShipTypeStatusChange(
+                type.getId(), ShipTypeStatus.FLIGHT_READY, ShipTypeStatus.CONCEPT_SHIP)));
+
+    assertAnnounced(times(1));
   }
 
   @Test
@@ -401,5 +444,11 @@ class ShipLoadoutEffectsTest {
         service.create(of.getOwner().getId(), of.getId(), new LoadoutCreateRequest(name, null));
     entityManager.flush();
     return created;
+  }
+
+  private void assertAnnounced(VerificationMode announcements) {
+    verify(publisher, announcements)
+        .publishAfterCommit(
+            eq(LiveSyncTopic.of(LiveSyncTopicClass.LOADOUTS_OWN, member.getId())), any());
   }
 }

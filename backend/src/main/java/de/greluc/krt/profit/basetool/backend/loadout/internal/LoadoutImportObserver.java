@@ -24,19 +24,20 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueApplyObserve
 import de.greluc.krt.profit.basetool.backend.loadout.api.events.LoadoutNotices;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Tells each member once how many of their loadouts a P4K import made stale (REQ-LOADOUT-022). It
- * writes no loadout.
+ * Tells each member once how many of their loadouts a P4K import made stale (REQ-LOADOUT-022), and
+ * their open pages about every loadout whose condition it changed. It writes no loadout.
  */
 @Component
 @RequiredArgsConstructor
@@ -49,34 +50,53 @@ public class LoadoutImportObserver implements CatalogueApplyObserver {
 
   @Override
   public @NotNull CatalogueApplied beforeApply() {
-    Set<UUID> settled =
-        conditions.all().stream()
-            .filter(loadout -> loadout.stale() || loadout.dormant())
-            .map(LoadoutCondition::loadoutId)
-            .collect(Collectors.toUnmodifiableSet());
-    return () -> announce(settled);
+    Map<UUID, LoadoutCondition> before = byLoadout(conditions.all());
+    return () -> {
+      List<LoadoutCondition> after = conditions.all();
+      notifyOwners(before, after);
+      refreshPages(before, after);
+    };
   }
 
   /**
    * Publishes one notice per member with a loadout that was fine before the import and is stale
    * now.
    *
-   * @param settled the loadouts that were stale or dormant before the import; a dormant one may
-   *     have been announced before it went dormant
+   * @param before the conditions before the import; a loadout that was dormant then may have been
+   *     announced before it went dormant
+   * @param after the conditions now
    */
-  private void announce(@NotNull Set<UUID> settled) {
+  private void notifyOwners(
+      @NotNull Map<UUID, LoadoutCondition> before, @NotNull List<LoadoutCondition> after) {
     Map<UUID, List<LoadoutCondition>> byMember =
-        conditions.all().stream()
+        after.stream()
             .filter(LoadoutCondition::stale)
-            .filter(loadout -> !settled.contains(loadout.loadoutId()))
+            .filter(loadout -> !settled(before.get(loadout.loadoutId())))
             .collect(Collectors.groupingBy(LoadoutCondition::ownerId));
-    byMember.forEach((memberId, loadouts) -> {
-      eventPublisher.publishEvent(
-          LoadoutNotices.staleAfterImport(
-              memberId,
-              loadouts.stream().map(LoadoutCondition::shipId).distinct().count(),
-              loadouts.size()));
-      liveSync.loadoutsChanged(memberId);
-    });
+    byMember.forEach((memberId, loadouts) ->
+        eventPublisher.publishEvent(
+            LoadoutNotices.staleAfterImport(
+                memberId,
+                loadouts.stream().map(LoadoutCondition::shipId).distinct().count(),
+                loadouts.size())));
+  }
+
+  private static boolean settled(@Nullable LoadoutCondition before) {
+    return before != null && (before.stale() || before.dormant());
+  }
+
+  private void refreshPages(
+      @NotNull Map<UUID, LoadoutCondition> before, @NotNull List<LoadoutCondition> after) {
+    after.stream()
+        .filter(loadout -> !loadout.equals(before.get(loadout.loadoutId())))
+        .map(LoadoutCondition::ownerId)
+        .distinct()
+        .forEach(liveSync::loadoutsChanged);
+  }
+
+  private static @NotNull @Unmodifiable Map<UUID, LoadoutCondition> byLoadout(
+      @NotNull List<LoadoutCondition> loadouts) {
+    return loadouts.stream()
+        .collect(Collectors.toUnmodifiableMap(LoadoutCondition::loadoutId, loadout -> loadout));
   }
 }
