@@ -63,7 +63,7 @@ class SilentRedisTest {
             SharedStore store =
                 new RedisSharedStore(context.getBean(StringRedisTemplate.class), "1.2.3");
             assertTimeoutPreemptively(
-                Duration.ofSeconds(10),
+                Duration.ofSeconds(6),
                 () ->
                     assertThatThrownBy(() -> store.read("any"))
                         .isInstanceOf(RouteJobsUnavailableException.class));

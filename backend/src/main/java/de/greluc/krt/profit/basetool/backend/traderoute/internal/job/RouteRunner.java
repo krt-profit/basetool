@@ -20,7 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobStatus;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobsUnavailableException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import java.time.Clock;
@@ -34,6 +34,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.UnaryOperator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
@@ -56,6 +58,9 @@ class RouteRunner implements SmartLifecycle {
   /** How often a lease is renewed, and how often the best result so far is published at most. */
   private static final Duration BEAT = Duration.ofSeconds(1);
 
+  /** How long an unreachable store is left alone before the next attempt. */
+  private static final Duration PAUSE = Duration.ofMillis(250);
+
   private final RouteJobStore store;
   private final JobLanes lanes;
   private final TradeRouteLiveSync liveSync;
@@ -73,10 +78,15 @@ class RouteRunner implements SmartLifecycle {
    *
    * @param place the place
    * @param run the stored computation
-   * @param task what it computes
+   * @param starter the job that starts it
+   * @param work what it computes
    */
-  void launch(@NotNull JobLane.Place place, @NotNull RouteRun run, @NotNull RouteTask task) {
-    LocalRun local = new LocalRun(run, task.fingerprint(), task.work(), place);
+  void launch(
+      @NotNull JobLane.Place place,
+      @NotNull RouteRun run,
+      @NotNull JobTicket starter,
+      @NotNull RouteWork work) {
+    LocalRun local = new LocalRun(run, starter, work, place);
     runs.put(run.id(), local);
     place.start(() -> execute(local));
   }
@@ -94,7 +104,7 @@ class RouteRunner implements SmartLifecycle {
   }
 
   private void publish(@NotNull LocalRun local) {
-    if (local.publish(store::save)) {
+    if (local.publish(store::saveAlive)) {
       announce(local);
     }
   }
@@ -114,9 +124,10 @@ class RouteRunner implements SmartLifecycle {
   /** A request that joins meanwhile sees the withdrawn fingerprint and computes on its own. */
   private void review(@NotNull LocalRun local) {
     if (store.holders(local.id()).isEmpty()) {
-      store.withdraw(local.getFingerprint(), local.id());
+      store.withdraw(local.getStarter().fingerprint(), local.id());
       if (store.holders(local.id()).isEmpty()) {
-        abandon(local);
+        local.abandon();
+        runs.remove(local.id());
         store.forget(local.id());
       }
     }
@@ -127,7 +138,7 @@ class RouteRunner implements SmartLifecycle {
     leases.round(
         runs.values(),
         local -> {
-          if (!store.renewLease(local.id())) {
+          if (!local.isLeaseLost() && !store.renewLease(local.id())) {
             local.loseLease();
           }
         });
@@ -147,88 +158,130 @@ class RouteRunner implements SmartLifecycle {
         });
   }
 
+  /** Lets the waiting members see that the computation counts as aborted. */
   private void giveUp(@NotNull LocalRun local) {
     if (!local.isOver()) {
+      store.dropLease(local.id());
+      announce(local);
       log.warn("Route computation {} lost its lease and ends.", local.id());
     }
     runs.remove(local.id());
   }
 
-  private void abandon(@NotNull LocalRun local) {
-    local.change(run -> run, true);
-    local.cancel();
-    runs.remove(local.id());
+  private void execute(@NotNull LocalRun local) {
+    try {
+      if (begin(local)) {
+        compute(local);
+      }
+    } catch (RuntimeException e) {
+      log.error("Route computation {} cannot be stored.", local.id(), e);
+      local.loseLease();
+    }
   }
 
-  private void execute(@NotNull LocalRun local) {
-    boolean done = false;
-    try {
-      compute(local);
-      done = true;
-    } catch (RuntimeException e) {
-      log.error("Route computation {} failed.", local.id(), e);
-    } finally {
-      if (!done) {
-        abort(local);
-      }
+  private boolean begin(@NotNull LocalRun local) {
+    AtomicBoolean begun = new AtomicBoolean();
+    persist(
+        local,
+        () -> begun.set(local.change(run -> run.started(clock.instant()), store::saveAlive)));
+    if (begun.get()) {
+      insist(local, () -> announce(local));
     }
+    return begun.get();
   }
 
   private void compute(@NotNull LocalRun local) {
-    boolean started =
-        local.change(
-            run -> {
-              RouteRun running = run.started(clock.instant());
-              store.save(running);
-              return running;
-            },
-            false);
-    if (!started) {
-      return;
-    }
-    announce(local);
     long start = System.nanoTime();
     long limit = properties.jobs().deadline().toNanos();
-    RouteWork.Outcome outcome =
-        local
-            .getWork()
-            .run(local::improve, () -> local.isCancelled() || System.nanoTime() - start >= limit);
-    end(
-        local,
+    RouteWork.Outcome outcome = null;
+    try {
+      outcome =
+          local
+              .getWork()
+              .run(local::improve, () -> local.isCancelled() || System.nanoTime() - start >= limit);
+    } catch (RuntimeException e) {
+      log.error("Route computation {} failed.", local.id(), e);
+    } finally {
+      finish(local, outcome);
+    }
+  }
+
+  /** Stores the end; what cut a cancelled computation short takes care of its end itself. */
+  private void finish(@NotNull LocalRun local, RouteWork.@Nullable Outcome outcome) {
+    if (outcome != null && !outcome.complete() && local.isCancelled()) {
+      return;
+    }
+    UnaryOperator<RouteRun> end = outcome == null ? this::aborted : run -> ended(run, outcome);
+    AtomicBoolean effective = new AtomicBoolean();
+    persist(local, () -> effective.set(end(local, end)));
+    if (effective.get()) {
+      insist(local, () -> tellEnd(local));
+      runs.remove(local.id());
+    }
+  }
+
+  /** Stores the end and tells whether this replica's end is the one that took effect. */
+  private boolean end(@NotNull LocalRun local, @NotNull UnaryOperator<RouteRun> end) {
+    return local.end(end, run -> store.saveEnd(run, local.getStarter().id()));
+  }
+
+  @NotNull
+  private RouteRun ended(@NotNull RouteRun run, RouteWork.@NotNull Outcome outcome) {
+    return run.ended(
         outcome.complete() ? RouteJobStatus.COMPLETED : RouteJobStatus.DEADLINE,
+        clock.instant(),
         outcome.result(),
         outcome.currentUntil());
   }
 
-  /** Ends a computation without a result; an unreachable store lets its lease run out instead. */
-  private void abort(@NotNull LocalRun local) {
-    try {
-      end(local, RouteJobStatus.ABORTED, null, Instant.MIN);
-    } catch (RuntimeException e) {
-      log.warn("Could not store the end of route computation {}.", local.id(), e);
+  @NotNull
+  private RouteRun aborted(@NotNull RouteRun run) {
+    return run.ended(RouteJobStatus.ABORTED, clock.instant(), null, Instant.MIN);
+  }
+
+  private void tellEnd(@NotNull LocalRun local) {
+    announce(local);
+    store.settle(local.id());
+  }
+
+  /** Stores a state; a computation whose state cannot be stored in time counts as aborted. */
+  private void persist(@NotNull LocalRun local, @NotNull Runnable step) {
+    if (!insist(local, step) && !local.isCancelled()) {
+      local.loseLease();
     }
   }
 
-  private void end(
-      @NotNull LocalRun local,
-      @NotNull RouteJobStatus how,
-      @Nullable TradeRouteResult result,
-      @NotNull Instant currentUntil) {
-    try {
-      boolean ended =
-          local.change(
-              run -> {
-                RouteRun last = run.ended(how, clock.instant(), result, currentUntil);
-                store.save(last);
-                return last;
-              },
-              true);
-      if (ended) {
-        announce(local);
-        store.settle(local.id());
+  /**
+   * Repeats a step while the store is unreachable, for as long as a lease lives and the computation
+   * is not cancelled.
+   *
+   * @param local the computation
+   * @param step what is done; repeating it does no harm
+   * @return whether it was done
+   */
+  private boolean insist(@NotNull LocalRun local, @NotNull Runnable step) {
+    Instant until = clock.instant().plus(RouteJobStore.LEASE);
+    while (true) {
+      try {
+        step.run();
+        return true;
+      } catch (RouteJobsUnavailableException e) {
+        if (local.isCancelled() || !clock.instant().isBefore(until) || !pause()) {
+          log.warn("Could not store the state of route computation {}.", local.id(), e);
+          return false;
+        }
       }
-    } finally {
-      runs.remove(local.id());
+    }
+  }
+
+  /** Waits before the next attempt; an interrupted thread waits no more. */
+  private static boolean pause() {
+    try {
+      Thread.sleep(PAUSE);
+      return true;
+    } catch (InterruptedException _) {
+      Thread.currentThread().interrupt();
+      return false;
     }
   }
 
@@ -252,11 +305,23 @@ class RouteRunner implements SmartLifecycle {
   public void stop() {
     beats.forEach(Beat::stop);
     beats = List.of();
-    for (LocalRun local : runs.values()) {
-      local.cancel();
-      abort(local);
-    }
+    runs.values().forEach(LocalRun::cancel);
+    abortAll();
     lanes.close();
+    runs.clear();
+  }
+
+  /** Stores the ends until the store is unreachable; the leases of the others run out. */
+  private void abortAll() {
+    try {
+      for (LocalRun local : runs.values()) {
+        if (end(local, this::aborted)) {
+          tellEnd(local);
+        }
+      }
+    } catch (RouteJobsUnavailableException e) {
+      log.warn("Could not store the end of every route computation.", e);
+    }
   }
 
   @Override

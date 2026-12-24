@@ -41,15 +41,16 @@ final class RunRounds {
   private boolean failing;
 
   /**
-   * Works on every computation; an unreachable store ends the round.
+   * Works on every computation; an unreachable store ends the round, and no failure of one
+   * computation reaches the caller.
    *
    * @param runs the computations
    * @param work what is done for each
    */
   void round(@NotNull Collection<LocalRun> runs, @NotNull Consumer<LocalRun> work) {
-    RuntimeException failure = null;
+    Throwable failure = null;
     for (LocalRun run : runs) {
-      RuntimeException next = attempt(run, work);
+      Throwable next = attempt(run, work);
       failure = failure == null ? next : failure;
       if (next instanceof RouteJobsUnavailableException) {
         break;
@@ -64,11 +65,11 @@ final class RunRounds {
   }
 
   @Nullable
-  private static RuntimeException attempt(@NotNull LocalRun run, @NotNull Consumer<LocalRun> work) {
+  private static Throwable attempt(@NotNull LocalRun run, @NotNull Consumer<LocalRun> work) {
     try {
       work.accept(run);
       return null;
-    } catch (RuntimeException e) {
+    } catch (RuntimeException | Error e) {
       return e;
     }
   }

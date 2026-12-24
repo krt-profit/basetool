@@ -52,13 +52,15 @@ class RouteShipOutfits {
    * the member's own.
    *
    * @param entries the entries of the request
-   * @return the outfit by hangar ship
-   * @throws TradeRouteProblemException when a chosen loadout belongs to another ship
+   * @param memberId the member who asks
+   * @return the outfit by hangar ship; another member's loadout counts as gone, like one that does
+   *     not exist
+   * @throws TradeRouteProblemException when a chosen loadout belongs to another ship of the member
    */
   @NotNull
   @Unmodifiable
-  Map<UUID, ShipOutfit> read(@NotNull List<RouteShipEntry> entries) {
-    requireOwnLoadouts(entries);
+  Map<UUID, ShipOutfit> read(@NotNull List<RouteShipEntry> entries, @NotNull UUID memberId) {
+    requireLoadoutsOfTheirShips(entries, memberId);
     Map<UUID, LoadoutChoice> choices = new HashMap<>();
     for (RouteShipEntry entry : entries) {
       if (entry.hangarShipId() != null) {
@@ -68,12 +70,14 @@ class RouteShipOutfits {
     return choices.isEmpty() ? Map.of() : outfits.read(choices);
   }
 
-  private void requireOwnLoadouts(@NotNull List<RouteShipEntry> entries) {
+  private void requireLoadoutsOfTheirShips(
+      @NotNull List<RouteShipEntry> entries, @NotNull UUID memberId) {
     Map<UUID, UUID> ships =
         storedLoadouts.shipsOf(
             entries.stream()
                 .flatMap(entry -> Stream.ofNullable(storedLoadoutOf(entry)))
-                .collect(Collectors.toSet()));
+                .collect(Collectors.toSet()),
+            memberId);
     for (int index = 0; index < entries.size(); index++) {
       UUID loadout = storedLoadoutOf(entries.get(index));
       if (loadout != null

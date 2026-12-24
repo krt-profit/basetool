@@ -53,6 +53,7 @@ class RouteJobStore {
   private static final String RUN = "run:";
   private static final String HOLDERS = "holders:";
   private static final String LEASED = "lease:";
+  private static final String ENDED_BY = "end:";
   private static final String FINGERPRINT = "fingerprint:";
   private static final String SEARCH = "search:";
   private static final String KEPT = "kept:";
@@ -78,6 +79,53 @@ class RouteJobStore {
    */
   void save(@NotNull RouteRun run) {
     store.write(RUN + run.id(), CompactJson.write(json, run), lifetimeOf(run));
+  }
+
+  /**
+   * Gives a computation's sign of life and stores it, unless the last sign is too old: then it
+   * counts as aborted, and its end may be stored already.
+   *
+   * @param run the computation
+   * @return whether it is stored
+   */
+  boolean saveAlive(@NotNull RouteRun run) {
+    boolean alive = renewLease(run.id());
+    if (alive) {
+      save(run);
+    }
+    return alive;
+  }
+
+  /**
+   * Gives a computation's sign of life and stores its end, unless it counts as aborted already.
+   * However many replicas end a computation, one end takes effect.
+   *
+   * @param run the ended computation
+   * @param writer who ends it; the same one may repeat the call
+   * @return whether this end took effect
+   */
+  boolean saveEnd(@NotNull RouteRun run, @NotNull UUID writer) {
+    if (!renewLease(run.id()) || !takesEffect(run.id(), writer)) {
+      return false;
+    }
+    save(run);
+    return true;
+  }
+
+  /** Decides between replicas that end a computation at the same time. */
+  private boolean takesEffect(@NotNull UUID runId, @NotNull UUID writer) {
+    String key = ENDED_BY + runId;
+    return store.claim(key, writer.toString(), LEASE)
+        || store.read(key).filter(writer.toString()::equals).isPresent();
+  }
+
+  /**
+   * Lets a computation count as aborted unless it ended.
+   *
+   * @param runId the computation
+   */
+  void dropLease(@NotNull UUID runId) {
+    store.remove(LEASED + runId);
   }
 
   /**
@@ -114,7 +162,9 @@ class RouteJobStore {
           }
           RouteRun aborted =
               run.ended(RouteJobStatus.ABORTED, clock.instant(), null, run.currentUntil());
-          save(aborted);
+          if (takesEffect(runId, UUID.randomUUID())) {
+            save(aborted);
+          }
           return aborted;
         });
   }
@@ -185,7 +235,7 @@ class RouteJobStore {
   void settle(@NotNull UUID runId) {
     holders(runId).forEach(holder -> store.prolong(JOB + holder.jobId(), READABLE));
     store.prolong(HOLDERS + runId, READABLE);
-    store.remove(LEASED + runId);
+    dropLease(runId);
   }
 
   /**

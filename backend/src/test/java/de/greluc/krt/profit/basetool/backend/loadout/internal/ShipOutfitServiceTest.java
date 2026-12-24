@@ -152,14 +152,29 @@ class ShipOutfitServiceTest {
   }
 
   @Test
-  void theShipOfALoadoutIsTold_andAMissingLoadoutIsAbsent() {
+  void theShipOfAMembersLoadoutIsTold_andAForeignOneIsAbsentLikeAMissingOne() {
     UUID mine = loadout(ship, "Mine");
     UUID second = hangar.ship(member, parts.type).getId();
     UUID elsewhere = loadout(second, "Elsewhere");
+    UUID foreign = foreignLoadout();
 
-    assertThat(stored.shipsOf(Set.of(mine, elsewhere, UUID.randomUUID())))
+    assertThat(stored.shipsOf(Set.of(mine, elsewhere, foreign, UUID.randomUUID()), member.getId()))
         .containsOnly(Map.entry(mine, ship), Map.entry(elsewhere, second));
-    assertThat(stored.shipsOf(Set.of())).isEmpty();
+    assertThat(stored.shipsOf(Set.of(), member.getId())).isEmpty();
+  }
+
+  @Test
+  void anotherMembersLoadoutAnswersLikeOneThatDoesNotExist() {
+    UUID marked = activated(loadout(ship, "Marked"));
+    UUID foreign = foreignLoadout();
+
+    ShipOutfit answer = outfits.read(Map.of(ship, new LoadoutChoice.Stored(foreign))).get(ship);
+
+    assertThat(answer)
+        .isEqualTo(
+            outfits.read(Map.of(ship, new LoadoutChoice.Stored(UUID.randomUUID()))).get(ship));
+    assertThat(answer.chosenGone()).isTrue();
+    assertThat(answer.loadoutId()).isEqualTo(marked);
   }
 
   @Test
@@ -355,6 +370,13 @@ class ShipOutfitServiceTest {
     equipment.save(
         member.getId(), id, new LoadoutEquipmentRequest(0L, List.of(entries), null, List.of()));
     return id;
+  }
+
+  private @NotNull UUID foreignLoadout() {
+    User other = hangar.member("other");
+    UUID onShip = hangar.ship(other, parts.type).getId();
+    entityManager.flush();
+    return loadouts.create(other.getId(), onShip, new LoadoutCreateRequest("Foreign", null)).id();
   }
 
   private @NotNull UUID activated(@NotNull UUID loadout) {

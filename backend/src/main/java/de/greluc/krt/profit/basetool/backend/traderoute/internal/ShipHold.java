@@ -25,7 +25,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
@@ -33,9 +32,19 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param scu its whole SCU
  * @param containerSizes the box sizes it takes, empty when nothing states them
- * @param estimated whether the type's hold stands in for a loadout's unknown one
+ * @param certainty how much is known of it
  */
-record ShipHold(int scu, @NotNull @Unmodifiable List<Integer> containerSizes, boolean estimated) {
+record ShipHold(int scu, @NotNull @Unmodifiable List<Integer> containerSizes, Certainty certainty) {
+
+  /** How much is known of a hold. */
+  enum Certainty {
+    /** Its size is stated. */
+    KNOWN,
+    /** The type's hold stands in for a loadout's unknown one. */
+    ESTIMATED,
+    /** Nothing states its size; it counts as 0 SCU. */
+    UNKNOWN
+  }
 
   /** Copies the sizes. */
   ShipHold {
@@ -43,7 +52,7 @@ record ShipHold(int scu, @NotNull @Unmodifiable List<Integer> containerSizes, bo
   }
 
   /**
-   * Reads the hold of a ship type as it comes from the factory.
+   * Reads the hold of a ship type as it comes from the factory. An ore hold is none.
    *
    * @param type the ship type
    * @return its hold
@@ -51,10 +60,11 @@ record ShipHold(int scu, @NotNull @Unmodifiable List<Integer> containerSizes, bo
   @NotNull
   static ShipHold ofType(@NotNull ShipType type) {
     BigDecimal scu = type.tradeCapacityScu();
+    boolean oreOnly = scu == null && type.getScu() != null;
     return new ShipHold(
         scu == null ? 0 : whole(scu),
         type.getContainerSizes() == null ? List.of() : type.getContainerSizes(),
-        false);
+        scu == null && !oreOnly ? Certainty.UNKNOWN : Certainty.KNOWN);
   }
 
   /**
@@ -69,23 +79,32 @@ record ShipHold(int scu, @NotNull @Unmodifiable List<Integer> containerSizes, bo
     return switch (cargo) {
       case OutfitCargo.AsType() -> ofType(type);
       case OutfitCargo.Amount(double scu, List<Double> sizes) ->
-          new ShipHold(whole(BigDecimal.valueOf(scu)), boxes(sizes), false);
+          sizes == null
+              ? new ShipHold(whole(BigDecimal.valueOf(scu)), List.of(), Certainty.KNOWN)
+              : taking(whole(BigDecimal.valueOf(scu)), boxes(sizes));
       case OutfitCargo.Unknown() -> {
         ShipHold factory = ofType(type);
-        yield new ShipHold(factory.scu(), factory.containerSizes(), true);
+        yield new ShipHold(
+            factory.scu(),
+            factory.containerSizes(),
+            factory.scu() == 0 ? Certainty.UNKNOWN : Certainty.ESTIMATED);
       }
     };
   }
 
+  /** A hold known to take no box a commodity is traded in is none. */
+  @NotNull
+  private static ShipHold taking(int scu, @NotNull List<Integer> boxes) {
+    return new ShipHold(boxes.isEmpty() ? 0 : scu, boxes, Certainty.KNOWN);
+  }
+
   /** Leaves out the sizes below one SCU, which no commodity is traded in. */
   @NotNull
-  private static List<Integer> boxes(@Nullable List<Double> sizes) {
-    return sizes == null
-        ? List.of()
-        : sizes.stream()
-            .map(size -> whole(BigDecimal.valueOf(size)))
-            .filter(size -> size > 0)
-            .toList();
+  private static List<Integer> boxes(@NotNull List<Double> sizes) {
+    return sizes.stream()
+        .map(size -> whole(BigDecimal.valueOf(size)))
+        .filter(size -> size > 0)
+        .toList();
   }
 
   private static int whole(@NotNull BigDecimal scu) {

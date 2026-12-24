@@ -45,8 +45,8 @@ enum LaneKind {
       "error.traderoute.jobs.fastLaneBusy",
       Duration.ofSeconds(2));
 
-  /** From more stops on a search is a long one. */
-  private static final int MOST_STOPS_OF_A_SHORT_SEARCH = 5;
+  /** From more stops on a job is a long one. */
+  private static final int MOST_STOPS_OF_A_SHORT_JOB = 5;
 
   private final TradeRouteProblemCode refusal;
   private final String messageKey;
@@ -64,7 +64,17 @@ enum LaneKind {
     if (!kind.isSearch()) {
       return FAST;
     }
-    return stops > MOST_STOPS_OF_A_SHORT_SEARCH ? LONG_SEARCH : SHORT_SEARCH;
+    return isLong(stops) ? LONG_SEARCH : SHORT_SEARCH;
+  }
+
+  /**
+   * Tells a long job from a short one.
+   *
+   * @param stops the most stops it plans
+   * @return whether it is a long one
+   */
+  static boolean isLong(int stops) {
+    return stops > MOST_STOPS_OF_A_SHORT_JOB;
   }
 
   /**

@@ -41,11 +41,11 @@ class StoredLoadoutService implements StoredLoadouts {
   @Override
   @Unmodifiable
   @Transactional(readOnly = true)
-  public Map<UUID, UUID> shipsOf(@NotNull Set<UUID> loadoutIds) {
+  public Map<UUID, UUID> shipsOf(@NotNull Set<UUID> loadoutIds, @NotNull UUID ownerId) {
     if (loadoutIds.isEmpty()) {
       return Map.of();
     }
-    return loadouts.findHeadersById(loadoutIds).stream()
+    return loadouts.findHeadersOfOwner(loadoutIds, ownerId).stream()
         .collect(Collectors.toUnmodifiableMap(LoadoutHeader::loadoutId, LoadoutHeader::shipId));
   }
 }

@@ -19,10 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobsUnavailableException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import lombok.Getter;
@@ -33,7 +34,7 @@ import org.jetbrains.annotations.Nullable;
 final class LocalRun {
 
   private final UUID id;
-  private final @Getter String fingerprint;
+  private final @Getter JobTicket starter;
   private final @Getter RouteWork work;
   private final JobLane.Place place;
   private final AtomicReference<@Nullable Supplier<TradeRouteResult>> improvement =
@@ -45,24 +46,25 @@ final class LocalRun {
   private final Object publication = new Object();
 
   private RouteRun state;
+  private @Nullable RouteRun last;
   private boolean over;
 
   /**
    * Creates a computation that waits.
    *
    * @param state what every replica sees of it
-   * @param fingerprint the fingerprint of its request
+   * @param starter the job that started it; others may have joined or replaced it since
    * @param work the computation
    * @param place its place in its lane
    */
   LocalRun(
       @NotNull RouteRun state,
-      @NotNull String fingerprint,
+      @NotNull JobTicket starter,
       @NotNull RouteWork work,
       @NotNull JobLane.Place place) {
     this.id = state.id();
     this.state = state;
-    this.fingerprint = fingerprint;
+    this.starter = starter;
     this.work = work;
     this.place = place;
   }
@@ -78,7 +80,7 @@ final class LocalRun {
   }
 
   /**
-   * Whether its last state is stored or it was given up.
+   * Whether its last state is stored or nobody waits for it any more.
    *
    * @return {@code true} when nothing changes it any more
    */
@@ -87,19 +89,60 @@ final class LocalRun {
   }
 
   /**
-   * Changes what every replica sees, unless the computation is over or counts as aborted.
+   * Changes what every replica sees, unless its end is settled or it counts as aborted.
    *
-   * @param change the change; it stores the new state
-   * @param last whether no change follows
-   * @return whether it was made
+   * @param change the change
+   * @param store stores the new state and tells whether the computation still counts as alive
+   * @return whether the new state is stored
    */
-  synchronized boolean change(@NotNull UnaryOperator<RouteRun> change, boolean last) {
+  synchronized boolean change(
+      @NotNull UnaryOperator<RouteRun> change, @NotNull Predicate<RouteRun> store) {
+    if (last != null || over || leaseLost) {
+      return false;
+    }
+    RouteRun next = change.apply(state);
+    if (!stored(next, store)) {
+      return false;
+    }
+    state = next;
+    return true;
+  }
+
+  /**
+   * Stores the last state. The first call settles it, so that a repeated one stores the same and
+   * nothing else follows.
+   *
+   * @param end makes the last state
+   * @param store stores it and tells whether it took effect; it does not once another replica
+   *     counted the computation as aborted
+   * @return whether this call's end took effect, which is told once at most
+   */
+  synchronized boolean end(
+      @NotNull UnaryOperator<RouteRun> end, @NotNull Predicate<RouteRun> store) {
     if (over || leaseLost) {
       return false;
     }
-    state = change.apply(state);
-    over = last;
-    return true;
+    if (last == null) {
+      last = end.apply(state);
+    }
+    over = stored(last, store);
+    return over;
+  }
+
+  private boolean stored(@NotNull RouteRun next, @NotNull Predicate<RouteRun> store) {
+    boolean alive = store.test(next);
+    if (!alive) {
+      loseLease();
+    }
+    return alive;
+  }
+
+  /** Ends the computation because nobody waits for it any more. */
+  void abandon() {
+    synchronized (this) {
+      over = true;
+    }
+    cancel();
   }
 
   /**
@@ -112,25 +155,25 @@ final class LocalRun {
   }
 
   /**
-   * Describes and stores the best result not published yet.
+   * Describes and stores the best result not published yet. One that could not be stored waits for
+   * the next call unless a better one came meanwhile.
    *
-   * @param store stores the new state
+   * @param store stores the new state and tells whether the computation still counts as alive
    * @return whether there was one
    */
-  boolean publish(@NotNull Consumer<RouteRun> store) {
+  boolean publish(@NotNull Predicate<RouteRun> store) {
     synchronized (publication) {
       Supplier<TradeRouteResult> next = improvement.getAndSet(null);
       if (next == null) {
         return false;
       }
       TradeRouteResult found = next.get();
-      return change(
-          run -> {
-            RouteRun improved = run.withResult(found);
-            store.accept(improved);
-            return improved;
-          },
-          false);
+      try {
+        return change(run -> run.withResult(found), store);
+      } catch (RouteJobsUnavailableException e) {
+        improvement.compareAndSet(null, () -> found);
+        throw e;
+      }
     }
   }
 

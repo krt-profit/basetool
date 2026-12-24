@@ -34,8 +34,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobStatus;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteSettings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.TestTasks.Held;
 import java.time.Duration;
 import java.time.Instant;
@@ -59,8 +57,8 @@ class RouteJobsTest {
   private final MovingClock clock = new MovingClock();
   private final SharedStore shared = new LocalSharedStore(clock);
   private final TradeRouteLiveSync liveSync = mock(TradeRouteLiveSync.class);
-  private final Replica here = new Replica(Duration.ofMinutes(1));
-  private final Replica there = new Replica(Duration.ofMinutes(1));
+  private final JobReplica here = new JobReplica(shared, clock, liveSync, Duration.ofMinutes(1));
+  private final JobReplica there = new JobReplica(shared, clock, liveSync, Duration.ofMinutes(1));
 
   @AfterEach
   void stopReplicas() {
@@ -237,7 +235,7 @@ class RouteJobsTest {
 
   @Test
   void theDeadlineEndsAComputationWithTheBestItHas() {
-    Replica hurried = new Replica(Duration.ofMillis(50));
+    JobReplica hurried = new JobReplica(shared, clock, liveSync, Duration.ofMillis(50));
     Held held = new Held();
     held.improvement.set("best so far");
     RouteJob job = hurried.jobs.start(TestTasks.search("a", held), MEMBER);
@@ -409,6 +407,24 @@ class RouteJobsTest {
     awaitBegin(anew);
   }
 
+  @Test
+  void theLimitOfKeptJobsAlsoEndsARunningOne() {
+    Held held = new Held();
+    RouteJob running = here.jobs.start(TestTasks.search("running", held), MEMBER);
+    awaitBegin(held);
+    clock.pass(Duration.ofMillis(1));
+    int most = here.properties.jobs().kept();
+    for (int job = 0; job < most - 1; job++) {
+      answered("edit " + job, MEMBER);
+    }
+    assertThat(here.jobs.read(running.id(), MEMBER).status()).isEqualTo(RouteJobStatus.RUNNING);
+
+    answered("one more", MEMBER);
+
+    isExpired(() -> here.jobs.read(running.id(), MEMBER));
+    await().untilTrue(held.stoppedEarly);
+  }
+
   /** Runs an edit step to its end and lets the clock go on. */
   private RouteJob answered(String fingerprint, JobOwner owner) {
     RouteJob job =
@@ -509,7 +525,7 @@ class RouteJobsTest {
               }
               return call.getMethod().invoke(shared, call.getArguments());
             });
-    Replica joining = new Replica(Duration.ofMinutes(1), late);
+    JobReplica joining = new JobReplica(late, clock, liveSync, Duration.ofMinutes(1));
 
     RouteJob joined = joining.jobs.start(TestTasks.search("a", failOnRun()), OTHER);
 
@@ -528,7 +544,7 @@ class RouteJobsTest {
     await().until(() -> latch.getCount() == 0);
   }
 
-  private static void beat(Replica replica) {
+  private static void beat(JobReplica replica) {
     replica.runner.renewLeases();
     replica.runner.report();
   }
@@ -579,25 +595,5 @@ class RouteJobsTest {
         .isInstanceOfSatisfying(
             TradeRouteProblemException.class,
             refusal -> assertThat(refusal.code()).isEqualTo("TRADE_ROUTE_JOB_EXPIRED"));
-  }
-
-  /** One backend with its own lanes. Its heart beats only when a test says so. */
-  private final class Replica {
-
-    private final TradeRouteProperties properties;
-    private final RouteRunner runner;
-    private final RouteJobs jobs;
-
-    private Replica(Duration deadline) {
-      this(deadline, shared);
-    }
-
-    private Replica(Duration deadline, SharedStore shared) {
-      properties = TradeRouteSettings.withDeadline(deadline);
-      RouteJobStore store = new RouteJobStore(shared, JsonMapper.builder().build(), clock);
-      JobLanes lanes = new JobLanes(properties);
-      runner = new RouteRunner(store, lanes, liveSync, properties, clock);
-      jobs = new RouteJobs(store, lanes, runner, liveSync, properties, clock);
-    }
   }
 }

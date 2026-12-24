@@ -6301,7 +6301,8 @@ the internet-facing ingest gateway above all — was a compromise of every membe
 | --- | --- | --- | --- | --- |
 | `redis-session` | `basetool-frontend` | `basetool:session:*` | `basetool:session:*`, the created-event pattern, `__keyevent@0__:del` / `:expired` | read, write, keyspace, hash, set, sorted set, string, pub/sub, transaction, `INFO`; no dangerous command, no `CONFIG` |
 | `redis-shared` | `basetool-frontend` | `ingest:handoff:*` | `basetool:livesync:changed` / `:presence` | `GETDEL`, `PUBLISH`, `SUBSCRIBE`, `UNSUBSCRIBE`, `INFO` |
-| `redis-shared` | `basetool-backend` | `exchange:*`, `traderoute:*` | `basetool:livesync:changed`, `basetool:notify:published` | `PUBLISH`, `SUBSCRIBE`, `UNSUBSCRIBE`, `GET`, `SET`, `DEL`, `INCR`, `EXPIRE`, `PEXPIRE`, `SADD`, `SREM`, `SMEMBERS`, `INFO` |
+| `redis-shared` | `basetool-backend` | `exchange:*` | `basetool:livesync:changed`, `basetool:notify:published` | `PUBLISH`, `SUBSCRIBE`, `UNSUBSCRIBE`, `GET`, `SET`, `INFO` |
+| | the same user, by an ACL selector | `traderoute:*` | none | `GET`, `SET`, `DEL`, `INCR`, `EXPIRE`, `PEXPIRE`, `SADD`, `SREM`, `SMEMBERS` |
 | `redis-shared` | `basetool-ingest` | `ingest:*`, read-only `exchange:*` | none | `GET`, `SET`/`SETEX`/`PSETEX`, `INCR`/`INCRBY`/`DECRBY`, `ZADD`, `ZRANGE`/`ZRANGEBYSCORE`, `ZREM`, `ZSCORE`, `ZCARD`, `RPUSH`, `LPOP`, `EXPIRE`/`PEXPIRE`, `DEL`, `WATCH`/`UNWATCH`/`MULTI`/`EXEC`/`DISCARD`, `INFO`; no script |
 | both | `monitoring` | none | none | only what `redis_exporter` sends: `PING`, `CLIENT SETNAME`/`SETINFO`, `COMMAND INFO`, `INFO`, `CONFIG GET`, `LATENCY LATEST`/`HISTOGRAM`; **not** `SCAN` or `RANDOMKEY`, which are not key-checked and would list every session id, nor `CLIENT TRACKING`/`LIST`/`KILL`/`PAUSE` or `SLOWLOG` |
 | both | `admin` | all | all | all — the operator's, never in an application's environment |
@@ -6319,6 +6320,8 @@ the internet-facing ingest gateway above all — was a compromise of every membe
   every other command.
 - **The route jobs' key family** (ADR-0473, REQ-TRADE-039…042). The backend's replicas share the route
   jobs, their results, leases and budgets under `traderoute:*`; no other application user reaches it.
+  The commands for it stand in a selector of the backend's user, so none of them that `exchange:*`
+  does not need works on the registry's keys.
 - **No user but `admin` may track keys.** `CLIENT TRACKING` in broadcast mode is not key-checked:
   a user holding it would be sent the name — for a session, the id — of every key written under a
   prefix. Every application user drops `client|tracking` and `client|caching` after its

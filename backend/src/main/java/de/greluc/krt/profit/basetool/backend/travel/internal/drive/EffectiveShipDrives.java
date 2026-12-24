@@ -57,6 +57,9 @@ class EffectiveShipDrives implements ShipDrives {
   @NotNull
   @Override
   public List<ShipDrive> effectiveOf(@NotNull List<ShipDriveQuery> ships) {
+    if (ships.isEmpty()) {
+      return List.of();
+    }
     DriveTable drives = new DriveTable(catalogue.drives());
     Map<UUID, QuantumDrivePort> ports =
         catalogue.portsOf(
@@ -80,6 +83,9 @@ class EffectiveShipDrives implements ShipDrives {
   @NotNull
   @Override
   public List<ShipDrive> flownWith(@NotNull List<EquippedShip> ships) {
+    if (ships.isEmpty()) {
+      return List.of();
+    }
     DriveTable drives = new DriveTable(catalogue.drives());
     Map<UUID, QuantumDrivePort> ports =
         catalogue.portsOf(ships.stream().map(EquippedShip::shipTypeId).collect(Collectors.toSet()));

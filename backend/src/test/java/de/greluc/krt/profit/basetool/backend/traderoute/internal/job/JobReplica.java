@@ -1,0 +1,49 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
+
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteSettings;
+import java.time.Clock;
+import java.time.Duration;
+import tools.jackson.databind.json.JsonMapper;
+
+/** One backend with its own lanes. Its heart beats only when a test says so. */
+final class JobReplica {
+
+  final TradeRouteProperties properties;
+  final RouteJobStore store;
+  final RouteRunner runner;
+  final RouteJobs jobs;
+
+  JobReplica(SharedStore shared, Clock clock, TradeRouteLiveSync liveSync, Duration deadline) {
+    properties = TradeRouteSettings.withDeadline(deadline);
+    store = new RouteJobStore(shared, JsonMapper.builder().build(), clock);
+    JobLanes lanes = new JobLanes(properties);
+    runner = new RouteRunner(store, lanes, liveSync, properties, clock);
+    jobs = new RouteJobs(store, lanes, runner, liveSync, properties, clock);
+  }
+
+  void beat() {
+    runner.renewLeases();
+    runner.report();
+  }
+}

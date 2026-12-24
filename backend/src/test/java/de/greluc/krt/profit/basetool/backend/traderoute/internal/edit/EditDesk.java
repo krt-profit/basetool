@@ -48,6 +48,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobBudget;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteTask;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteWork;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -65,6 +66,7 @@ final class EditDesk {
   private final Map<UUID, RouteJob> readable = new HashMap<>();
   private final List<RouteTask> tasks = new ArrayList<>();
   private final RouteEdits edits;
+  private boolean stopping;
 
   EditDesk(RouteWorld world) {
     this(world, BoundProperties.defaults(TradeRouteProperties.class));
@@ -98,11 +100,12 @@ final class EditDesk {
 
   private RouteJob run(RouteTask task) {
     tasks.add(task);
+    RouteWork.Outcome outcome = task.work().run(_ -> {}, () -> stopping);
     RouteJob job =
         new RouteJob(
             UUID.randomUUID(),
             task.kind(),
-            RouteJobStatus.COMPLETED,
+            outcome.complete() ? RouteJobStatus.COMPLETED : RouteJobStatus.DEADLINE,
             RouteWorld.NOW,
             RouteWorld.NOW,
             RouteWorld.NOW,
@@ -110,9 +113,14 @@ final class EditDesk {
             task.request(),
             task.ships(),
             task.vanished(),
-            task.work().run(_ -> {}, () -> false).result());
+            outcome.result());
     readable.put(job.id(), job);
     return job;
+  }
+
+  /** Lets every later job find itself stopped. */
+  void stopFromNowOn() {
+    stopping = true;
   }
 
   /** Lets every job so far expire. */

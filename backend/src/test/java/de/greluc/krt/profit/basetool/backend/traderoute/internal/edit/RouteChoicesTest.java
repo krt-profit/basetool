@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCargoMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteEdit;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteEditStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobStatus;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteTakenTrade;
@@ -331,6 +332,38 @@ class RouteChoicesTest {
 
     assertThat(routeOf(desk.replan(edit, RouteCargoMode.REPLAN)).removedTerminalIds())
         .containsExactly(id("C"));
+  }
+
+  @Test
+  void aStoppedEditStepAnswersWithWhatItHas() {
+    RouteWorld fuller =
+        new RouteWorld()
+            .terminals("A", "B")
+            .sells("A", "ore", 100)
+            .buys("B", "ore", 150)
+            .sells("A", "wax", 100)
+            .buys("B", "wax", 140)
+            .ship(10, null);
+    EditDesk stopped = new EditDesk(fuller);
+    RouteMark soldOut = new RouteMark(id("A"), id("ore"), TradeSide.PURCHASE, 0);
+    RouteEdit marked =
+        new RouteEdit(
+            new RouteBase(stopped.plan(three, "A", "B").id(), 0),
+            null,
+            null,
+            List.of(soldOut),
+            null);
+    assertThat(Objects.requireNonNull(stopped.alternatives(marked, 0).result()).alternatives())
+        .hasSize(1);
+
+    stopped.stopFromNowOn();
+    RouteJob none = stopped.alternatives(marked, 0);
+    RouteJob planned = stopped.replan(marked, RouteCargoMode.REPLAN);
+
+    assertThat(none.status()).isEqualTo(RouteJobStatus.DEADLINE);
+    assertThat(Objects.requireNonNull(none.result()).alternatives()).isEmpty();
+    assertThat(planned.status()).isEqualTo(RouteJobStatus.DEADLINE);
+    assertThat(routeOf(planned).lots()).hasSize(1);
   }
 
   @ParameterizedTest

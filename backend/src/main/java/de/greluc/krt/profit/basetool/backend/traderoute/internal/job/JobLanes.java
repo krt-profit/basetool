@@ -116,7 +116,10 @@ class JobLanes {
           "error.traderoute.jobs.editLimit",
           EDIT_STEP);
     }
-    return lane.take(owner).orElseThrow(kind::refuse);
+    return switch (lane.take(owner)) {
+      case JobLane.Place place -> place;
+      case JobLane.Refusal _ -> throw kind.refuse();
+    };
   }
 
   /** Interrupts every job and drops the waiting ones. */

@@ -360,8 +360,9 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
 - A hangar ship counts as its type with a **loadout** (REQ-LOADOUT-044). The active loadout is preset,
   the default loadout when none is active; per ship the member can pick another stored loadout or
   the default one. A chosen loadout that exists no more is replaced by the active one, and the answer
-  says so. A request names a hangar ship at most once. Its location neither sets nor presets the start. A catalogue ship type never has
-  a loadout.
+  says so; another member's loadout answers exactly the same. A loadout of another ship of the
+  member is refused. A request names a hangar ship at most once. Its location neither sets nor
+  presets the start. A catalogue ship type never has a loadout.
 - **A hangar ship is offered by its effective cargo capacity,** not by its type's: with cargo modules
   a ship is offered whose type has no cargo space, and one whose loadout leaves 0 SCU is greyed out
   with the reason.
@@ -375,7 +376,8 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
 
 - [x] A list of 11 ships, another member's hangar ship or a type without a quantum drive is refused.
 - [ ] A Retaliator with cargo modules is offered; a hangar ship with 0 SCU is refused with the reason.
-- [x] A loadout of another ship, or of another member, is refused.
+- [x] A loadout of another ship of the member is refused; another member's answers like one that does
+  not exist.
 
 **Enforced by (the ship list without loadouts):** `RouteRequestValidationTest`,
 `RouteShipResolverTest`, `StoredQuantumDriveCatalogueTest`
@@ -389,7 +391,10 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
   capacity).
 - For a hangar ship, a loadout that changes a part with a cargo grid replaces the type's value by the
   **effective cargo capacity** (REQ-LOADOUT-044); its container sizes replace the type's as well. When
-  a grid has no readable capacity, the type's value counts, marked estimated.
+  a grid has no readable capacity, the type's value counts, marked estimated. Grids known to take no
+  container of 1 SCU or more are no cargo space.
+- A hangar ship whose capacity nothing states, neither its type nor its loadout, is refused as
+  unknown, not as a ship without cargo space.
 - Box sizes exclude nothing; they only shape the loading time (REQ-TRADE-015). `ship_type.container_sizes`
   is parsed into a list like `material_price.container_sizes`.
 - Neither the loading dock nor the landing-pad size is derived from the ship.
@@ -400,6 +405,7 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
 - [x] The reserve lowers the planned capacity and cannot exceed it. A ship whose whole hold is
   reserved trades nothing.
 - [x] A loadout that changes no cargo grid leaves the type's value, its fallback included.
+- [x] An unknown capacity and a missing cargo space are refused with different reasons.
 
 #### REQ-TRADE-019 — The effective drive is the request's, else the loadout's, else the default
 
@@ -875,7 +881,13 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   expires 30 minutes after it ends. The worker renews a lease of 15 seconds every second, on a
   thread that does nothing else, so a slow database or a large result ends no healthy job; when a
   backend dies, the lease expires and the job ends as "aborted, start again". A backend that shuts
-  down gives its leases back at once.
+  down stops every computation first and then stores their ends, up to the first one Redis does not
+  take; the leases of the others run out.
+- A pause of Redis costs no result: the worker repeats the storing of a start and of an end for as
+  long as a lease lives. Only a computation that fails itself ends as aborted at once. Every storing
+  renews the lease first and is left out once it has expired, so nothing follows a stored end. When
+  several backends end one computation, one end takes effect, and each backend knows whether it was
+  its own.
 - **Every** computation is a job, a taken alternative included. Before a job starts, only checks
   without a computation refuse a request.
 - A member keeps the 40 newest jobs (`traderoute.jobs.kept`), web and exchange together; a further
@@ -891,13 +903,16 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 
 - [x] Another member, or the same member through another channel, gets `404` for the job.
 - [x] An expired lease ends the job as aborted.
+- [x] A computation that ends while Redis pauses is stored once it answers again.
+- [x] A backend that shuts down without Redis asks it once, not once per job.
+- [x] Of two ends of a computation the first takes effect, also when its backend repeats it.
 - [x] A result that takes longer than the lease to describe ends no job.
 - [x] A Redis that accepts connections and never answers gives `503` within the limit.
 - [x] A job beyond the limit ends the member's oldest one and no other member's.
 - [x] An unreadable entry reads as an expired job, and the next equal request computes anew.
 
-**Enforced by:** `RouteJobsTest`, `RouteJobsControllerTest`, `RedisSharedStoreIntegrationTest`,
-`SilentRedisTest`, `StoredRouteTest`
+**Enforced by:** `RouteJobsTest`, `RouteJobStoreTest`, `RouteJobsOutageTest`, `RouteJobsControllerTest`,
+`RedisSharedStoreIntegrationTest`, `SharedStoreConfigTest`, `SilentRedisTest`, `StoredRouteTest`
 
 #### REQ-TRADE-040 — Finished jobs are a result cache shared across members
 
@@ -925,9 +940,12 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 #### REQ-TRADE-041 — A job reports its progress and ends at completion, deadline or stop
 
 - A live-sync topic per member signals every status change; the page fetches the job state with
-  `krtFetch` and polls every 2 s while the socket is down.
+  `krtFetch` and polls every 2 s while the socket is down. The backend that gives a computation up,
+  because its lease expired, signals that as well. One that died signals nothing: the page asks by
+  itself once the deadline of a job it shows as running has passed, and shows it as aborted.
 - A search publishes **intermediate results**: the first after the exact 2-stop pass, then each
-  improvement, at most one per second; the page replaces the route in place.
+  improvement, at most one per second; the page replaces the route in place. One that could not be
+  stored is published with the next second unless a better one came.
 - A job ends at completion, at the **deadline** of 60 s (`traderoute.jobs.deadline`, web and
   exchange alike), or when the member stops it and keeps the best found so far. A route cut by the
   deadline carries a hint.
@@ -936,8 +954,10 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 
 - [ ] A search cut by the deadline returns its best route with the hint.
 - [x] A stopped search keeps the best route found so far.
+- [x] A computation given up for its lease is signalled to the members who wait for it.
+- [ ] The page finds out by itself, after the deadline, that a job's backend died.
 
-**Enforced by:** `RouteJobsTest`
+**Enforced by:** `RouteJobsTest`, `RouteJobsOutageTest`, `LocalRunTest`
 
 #### REQ-TRADE-042 — Jobs run in a search lane and a fast lane, with one search per member and channel
 
