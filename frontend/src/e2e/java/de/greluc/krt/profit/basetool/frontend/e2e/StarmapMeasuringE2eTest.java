@@ -26,7 +26,9 @@ import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.options.BoundingBox;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterAll;
@@ -56,6 +58,8 @@ class StarmapMeasuringE2eTest {
   private static final String EAST = "0e2e0000-0000-4000-8000-000000009102";
   private static final String NORTH = "0e2e0000-0000-4000-8000-000000009103";
   private static final String SHIP_TYPE = "0e2e0000-0000-4000-8000-000000009120";
+  private static final int PHONE_WIDTH = 375;
+  private static final int PHONE_HEIGHT = 812;
 
   private static Playwright playwright;
   private static Browser browser;
@@ -164,6 +168,39 @@ class StarmapMeasuringE2eTest {
       assertThat(page.locator("#starmap-measure")).isHidden();
       assertThat(toggle).hasAttribute("aria-pressed", "false");
       assertThat(toggle).isFocused();
+    });
+  }
+
+  /**
+   * On a phone the half-open sheet shows the first way and the end of the measurement
+   * (REQ-MAP-032).
+   */
+  @Test
+  void onAPhoneTheHalfOpenSheetShowsTheFirstWayAndItsEnd() {
+    onTheMap(page -> {
+      page.setViewportSize(PHONE_WIDTH, PHONE_HEIGHT);
+      row(page, SYSTEM).click();
+      page.locator("#starmap-measure-toggle").click();
+      for (String place : List.of(WEST, EAST, NORTH)) {
+        row(page, place).click();
+      }
+      Locator points = page.locator("#starmap-measure-body [data-measure-point]");
+      assertThat(points).hasCount(3);
+      assertThat(page.locator("#starmap-places")).hasAttribute("data-sheet", "half");
+      BoundingBox sheet = page.locator("#starmap-measure").boundingBox();
+      BoundingBox end = page.locator("[data-measure-do='end']").boundingBox();
+      BoundingBox second = points.nth(1).boundingBox();
+      Assertions.assertTrue(points.first().boundingBox().y >= sheet.y, "the first point");
+      Assertions.assertTrue(second.y + second.height <= end.y, "the second point");
+      Assertions.assertTrue(end.y + end.height <= sheet.y + sheet.height, "the end button");
+      Assertions.assertTrue(end.y + end.height <= PHONE_HEIGHT, "the end button on screen");
+
+      Locator field = page.locator(".krt-combobox:has(#starmap-measure-ship) .krt-combobox__input");
+      E2eSupport.selectComboboxByValue(field, "type:" + SHIP_TYPE);
+      assertThat(page.locator("#starmap-measure-drive")).isVisible();
+      BoundingBox ship = field.boundingBox();
+      BoundingBox drive = page.locator("#starmap-measure-drive").boundingBox();
+      Assertions.assertEquals(ship.width, drive.width, 1, "both fields are equally wide");
     });
   }
 

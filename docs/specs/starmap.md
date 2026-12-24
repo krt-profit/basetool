@@ -548,7 +548,8 @@ accepted this.
 - **768 to 1199 px:** one column on the right; the details replace the list, and closing brings it
   back.
 - **Below 768 px:** the details are a sheet from below with three heights (head only, half, 82 %). The
-  place list uses the same sheet.
+  place list uses the same sheet. While a measurement has points, the half-open sheet shows its first
+  way and *Beenden*; the search of the list waits for the higher sheet.
 - The head and the tabs stay in place while three rows of 44 px fit under them; on a lower page the
   whole panel scrolls. It starts at its top when another place opens and at the least height.
 - These widths are those of the page itself, not of the window, so a pinned navigation rail counts. The
@@ -557,6 +558,8 @@ accepted this.
 **Acceptance**
 
 - [x] The page works on the six device classes of REQ-UI-009 without sideways scrolling.
+- [x] On a phone the half-open sheet shows the first way and the end of a measurement
+  (`StarmapMeasuringE2eTest`).
 
 ### Address, jumps and access
 

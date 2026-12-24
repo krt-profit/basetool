@@ -52,6 +52,19 @@
     .measure__fields .form-group {
         margin: 0;
     }
+    .measure__fields .form-group > label {
+        display: block;
+    }
+    .measure__fields .form-group > select {
+        box-sizing: border-box;
+        width: 100%;
+    }
+    .measure .route-stop {
+        padding-inline: var(--space-3);
+    }
+    .measure .route-leg {
+        margin-left: calc(var(--space-3) + 12px);
+    }
     .measure__fields .measure__note {
         padding: 0;
     }
@@ -86,6 +99,20 @@
             display: inline-flex;
         }
         .place-head__actions {
+            display: none;
+        }
+        .map-page__panel[data-sheet='half'] > .measure:has(.route-list) {
+            max-height: max(60%, 100% - 2 * var(--touch-target));
+        }
+        .map-page__panel[data-sheet='half'] > .measure:has(.route-list) > .place-list__title {
+            display: none;
+        }
+        .map-page__panel[data-sheet='half'] .measure__actions {
+            position: sticky;
+            bottom: 0;
+            background-color: var(--surface-panel);
+        }
+        .map-page__panel[data-sheet='half'] > .measure:has(.route-list) ~ .map-page__head {
             display: none;
         }
     }

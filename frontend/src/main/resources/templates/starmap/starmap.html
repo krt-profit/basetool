@@ -86,6 +86,7 @@
                 <button type="button" class="map-page__grip"><span id="starmap-list-grip"></span><span class="visually-hidden" th:text="#{starmap.page.grip}">Höhe der Liste ändern</span></button>
                 <section class="measure" id="starmap-measure" aria-labelledby="starmap-measure-title" hidden>
                     <h3 class="place-list__title" id="starmap-measure-title" th:text="#{starmap.page.measure}">Messen</h3>
+                    <div id="starmap-measure-body"></div>
                     <div class="measure__fields">
                         <div class="form-group">
                             <label for="starmap-measure-ship" th:text="#{starmap.page.measure.ship}">Schiff</label>
@@ -103,7 +104,6 @@
                             <p class="route-avoid__hint" id="starmap-measure-avoid-hint"></p>
                         </div>
                     </div>
-                    <div id="starmap-measure-body"></div>
                 </section>
                 <div class="map-page__head"><div th:replace="~{kernel/fragments/components :: toolbarSearch('starmap-search', 'q', '', 'starmap.page.search')}"></div></div>
                 <div class="map-page__body map-page__body--flush" id="starmap-list" aria-busy="true"></div>
