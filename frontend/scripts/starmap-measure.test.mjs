@@ -26,7 +26,7 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { flattenModule } from './flatten-module.mjs';
-import { open, OVERVIEW, SYSTEM } from './starmap-page-harness.mjs';
+import { open, openIn, OVERVIEW, SYSTEM } from './starmap-page-harness.mjs';
 
 const source = flattenModule([
     'starmap/starmap-measurement.js',
@@ -365,19 +365,6 @@ const flown = ({ points }) =>
 
 const panelOf = (page) => page.element('starmap-measure-body').markup;
 
-/** Opens the page in a view; the drawing of *3D* does nothing here. */
-const openIn = (view, options) =>
-    open({
-        stored: { view },
-        loadGlobe: () =>
-            Promise.resolve({
-                GlobeDrawing: class {
-                    draw() {}
-                },
-            }),
-        ...options,
-    });
-
 for (const view of ['top', 'schema', 'globe']) {
     const tab = new Map();
     const page = await openIn(view, { measure: flown, tab });
@@ -515,9 +502,18 @@ for (const view of ['top', 'schema', 'globe']) {
     assert.equal(page.element('starmap-measure').hidden, false, 'Escape empties the search first');
 }
 
-{
+for (const id of ['starmap-measure-avoid', 'starmap-measure-ship']) {
+    const page = await open({ measure: flown });
+    page.element('starmap-measure-toggle').fire('click');
+    const field = page.element(id);
+    field.value = 'on';
+    page.element('starmap').fire('keydown', { key: 'Escape', target: field });
+    assert.equal(page.element('starmap-measure').hidden, true, `Escape in ${id} ends it`);
+}
+
+for (const view of ['top', 'schema', 'globe']) {
     let hidden = false;
-    const page = await open({
+    const page = await openIn(view, {
         measure: (payload) =>
             hidden && payload.points.includes('twin-b')
                 ? Promise.resolve({ ok: false, status: 400, body: { detail: 'unknown point' } })
@@ -539,6 +535,12 @@ for (const view of ['top', 'schema', 'globe']) {
     await page.click('starmap-list', { mapId: 'twin-c' });
     assert.match(panelOf(page), /measure\.missing.*data-measure-remove="2"/s);
     assert.doesNotMatch(panelOf(page), /unknown point/);
+    await page.click('starmap-controls', { mapControl: 'reset' });
+    const badges = () =>
+        [...page.drawing.markup.matchAll(/map-badge__text">([^<]+)</g)].flatMap(([, text]) =>
+            text.split(' · '),
+        );
+    assert.deepEqual(badges().sort(), ['A', 'B', 'D'], `${view} draws the points that are there`);
     assert.equal(page.measured.length, before + 1, 'only the refused request carries the point');
     await page.click('starmap-measure-body', { measureRemove: '2' });
     assert.deepEqual(page.measured.at(-1), ['lorville', 'twin-a', 'twin-c']);
@@ -610,6 +612,30 @@ const measuringTab = () =>
     await page.click('starmap-list', { mapId: 'hurston' });
     await page.back();
     assert.equal(points(), 2, 'neither does one the member goes back to');
+}
+
+{
+    const page = await open({ measure: flown, tab: measuringTab(), address: '?object=derelict' });
+    const points = () => (panelOf(page).match(/data-measure-point=/g) || []).length;
+    assert.match(page.row('derelict'), /derelict/, 'a linked place of a kind that is off shows');
+    assert.equal(page.markers('installation').length, 1, 'on the map as well');
+    assert.equal(points(), 2, 'and does not become a point');
+    await page.step('equipment:REFINERY');
+    assert.match(page.row('derelict'), /derelict/, 'no filter hides it');
+    await page.click('starmap-list', { mapId: 'derelict' });
+    assert.equal(points(), 3, 'the member can make it one');
+    await page.click('starmap-measure-body', { measureDo: 'back' });
+    assert.equal(page.row('derelict'), '', 'a choice of the member lets the linked place go');
+}
+
+{
+    const page = await open({ measure: flown, tab: measuringTab(), address: '?object=derelict' });
+    page.element('starmap-measure-toggle').fire('click');
+    await page.rest();
+    assert.match(page.row('derelict'), /derelict/, 'it outlasts the measurement');
+    await page.click('starmap-crumbs', { mapLevel: 'stanton' });
+    await page.click('starmap-list', { mapId: 'hurston' });
+    assert.equal(page.row('derelict'), '', 'but no other level');
 }
 
 {
@@ -746,11 +772,12 @@ const timed = ({ points, ship, avoided }) =>
     });
 
 /** Opens the page and measures between two places of the shown system. */
-async function measuring(options = {}) {
-    const page = await open({
+async function measuring({ view = 'top', stored = {}, ...options } = {}) {
+    const page = await openIn(view, {
         measure: timed,
         readShips: () => Promise.resolve(SHIPS),
         readDrives: () => Promise.resolve(DRIVES),
+        stored: { view, ...stored },
         ...options,
     });
     await page.click('starmap-list', { mapId: 'stanton' });
@@ -915,8 +942,12 @@ async function measuring(options = {}) {
     assert.deepEqual(misfit.conditions[0], { ship: { shipTypeId: 'pisces' } });
 }
 
-{
-    const page = await measuring({ avoided: AVOIDED });
+for (const view of ['top', 'schema', 'globe']) {
+    const page = await measuring({ avoided: AVOIDED, view });
+    await page.click('starmap-crumbs', { mapLevel: 'stanton' });
+    const warned = () => /map-warning"/.test(page.drawing.markup);
+    assert.equal(page.view(), `view.${view}{0}`);
+    assert.equal(warned(), false);
     assert.deepEqual(page.conditions.at(-1), {}, 'the switch starts off');
     assert.doesNotMatch(panelOf(page), /measure\.detour/);
     assert.match(page.element('starmap-measure-avoid-hint').markup, /measure\.avoid\.hint2/);
@@ -927,6 +958,7 @@ async function measuring(options = {}) {
     assert.match(panelOf(page), /route-warning.*measure\.detour.*measure\.detour\.longer/s);
     assert.match(panelOf(page), /measure\.closed\.AVOIDED_CONNECTION/);
     assert.equal(page.remembered().measure.avoid, true);
+    assert.equal(warned(), true, `${view} marks the detour on its way`);
     field.checked = false;
     await page.change('starmap-measure-avoid', {});
     assert.deepEqual(page.conditions.at(-1), {});

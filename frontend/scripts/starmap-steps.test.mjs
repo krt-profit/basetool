@@ -31,6 +31,7 @@ import {
     TWINS,
     object,
     open,
+    openIn,
 } from './starmap-page-harness.mjs';
 
 {
@@ -1654,6 +1655,50 @@ const loadGlobe = () =>
 }
 
 for (const view of ['top', 'schema', 'globe']) {
+    const equipment = { lorville: ['CLINIC', 'REFUEL'], 'twin-a': ['CLINIC'] };
+    const own = [
+        () => Promise.reject(new Error('down')),
+        () =>
+            Promise.resolve({
+                sections: [{ section: 'OWN_LAGER', places: [{ placeId: 'twin-a', entries: 1 }] }],
+            }),
+    ];
+    const page = await openIn(view, {
+        readSystem: () =>
+            Promise.resolve({
+                ...SYSTEM,
+                objects: SYSTEM.objects.map((entry) => ({
+                    ...entry,
+                    equipment: equipment[entry.id] ?? [],
+                })),
+            }),
+        readMatches: () => own.shift()(),
+    });
+    assert.equal(page.view(), `view.${view}{0}`);
+    await page.click('starmap-list', { mapId: 'stanton' });
+    const drawnPlaces = () =>
+        page.markers('outpost').length + (page.drawing.markup.match(/"map-group/g) ?? []).length;
+    const everything = drawnPlaces();
+    assert.ok(everything > 0, view);
+    await page.step('equipment:CLINIC');
+    await page.click('starmap-controls', { mapControl: 'reset' });
+    assert.equal(page.markers('outpost').length, 1, `${view} draws the place with the first value`);
+    await page.step('equipment:REFUEL');
+    assert.equal(drawnPlaces(), 0, `${view} leaves out a place with one of two values`);
+    assert.notEqual(page.row('hurston'), '', `${view} keeps the body of the one that has both`);
+    await page.step('reset');
+
+    await page.layer('stock-own', true);
+    await page.stock({}, true);
+    const alerts = page.element('starmap-alerts');
+    assert.match(alerts.markup, /data-map-retry="stock-own"/, `${view} tells the failure`);
+    assert.equal(drawnPlaces(), everything, `${view} stays as it was after a failed stock filter`);
+    await page.click('starmap-alerts', { mapRetry: 'stock-own' });
+    assert.equal(page.markers('outpost').length, 1, `${view} follows the answer`);
+    assert.equal(alerts.markup, '');
+}
+
+for (const view of ['top', 'schema', 'globe']) {
     const readSystem = () =>
         Promise.resolve({
             ...SYSTEM,
@@ -1666,12 +1711,6 @@ for (const view of ['top', 'schema', 'globe']) {
         Promise.resolve({
             sections: [{ section: 'OWN_LAGER', places: [{ placeId: 'lorville', entries: 2 }] }],
         });
-    const loadGlobe = () =>
-        Promise.resolve({
-            GlobeDrawing: class {
-                draw() {}
-            },
-        });
     const measure = ({ points }) =>
         Promise.resolve({
             ok: true,
@@ -1680,8 +1719,7 @@ for (const view of ['top', 'schema', 'globe']) {
                 sections: points.slice(1).map(() => ({ status: 'KNOWN', metres: 2_000_000 })),
             },
         });
-    const page = await open({ readSystem, readMatches, loadGlobe, measure });
-    await page.choose(view);
+    const page = await openIn(view, { readSystem, readMatches, measure });
     assert.equal(page.view(), `view.${view}{0}`);
     await page.click('starmap-list', { mapId: 'stanton' });
     const outposts = /map-group|krt-map-outpost/;

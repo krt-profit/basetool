@@ -259,6 +259,7 @@ function initStarmap() {
         {
             page: pageElement('starmap'),
             list: panel,
+            search: searchField,
             toggle: pageElement('starmap-measure-toggle'),
             section: pageElement('starmap-measure'),
             body: pageElement('starmap-measure-body'),

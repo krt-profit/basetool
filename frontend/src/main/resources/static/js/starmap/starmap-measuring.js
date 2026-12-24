@@ -47,6 +47,7 @@ import { mapText } from '/js/starmap/starmap-text.js';
  * @typedef {object} MeasuringParts
  * @property {HTMLElement} page the starmap page
  * @property {HTMLElement} list the panel of the place list
+ * @property {HTMLInputElement} search the search field of the list, which Escape empties first
  * @property {HTMLElement} toggle the button on the map that starts and ends a measurement
  * @property {HTMLElement} section the part of the panel that shows the measurement
  * @property {HTMLElement} body where the measurement is rendered
@@ -294,7 +295,7 @@ export class Measuring {
 
     /** Binds the buttons, Escape and the avoided places another tab changes. */
     bind() {
-        const { page, toggle, body } = this.parts;
+        const { page, search, toggle, body } = this.parts;
         toggle.addEventListener('click', () => (this.active ? this.end() : this.start()));
         body.addEventListener('click', (event) => {
             const button = /** @type {Element} */ (event.target).closest('button');
@@ -310,8 +311,7 @@ export class Measuring {
         });
         page.addEventListener('keydown', (event) => {
             if (event.key !== 'Escape' || event.defaultPrevented || !this.active) return;
-            const field = /** @type {Element} */ (event.target);
-            if (field instanceof HTMLInputElement && field.value !== '') return;
+            if (event.target === search && search.value !== '') return;
             event.preventDefault();
             this.end();
         });

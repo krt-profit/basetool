@@ -368,7 +368,8 @@ accepted this.
 
 - Filters apply to all systems; the overview shows the matches per system. A place that does not match
   leaves the map. Celestial bodies and gateways stay, and their numbers count matches only. The chosen
-  object stays whatever would hide it.
+  object stays whatever would hide it, and so does one a link names while measuring, until the member
+  chooses again or leaves the level.
 - The list leaves out a gateway that does not match, and with a filter besides the kinds a star, planet
   or moon that holds no match, unless the chosen object lies on it. With the celestial bodies switched off, a planet
   or moon that still holds a shown place stays, because the way to that place leads through it.
@@ -801,7 +802,9 @@ accepted this.
 - **Extend:** while measuring, choosing a marker, a row of the place list or a search hit appends it;
   the last point can be taken back. Tapping a celestial body enters it; "… selbst messen" appends the
   body itself.
-- **End:** *Beenden* or Esc.
+- **End:** *Beenden* or Esc. Esc closes an open list or menu and empties the search field first.
+- A link to a place brings it into view without making it a point; it stays as a chosen object does
+  (REQ-MAP-023).
 - All of it works from the place list by keyboard and screen reader.
 - The path is a white dashed line with lettered points, in all three views, its numbers real while
   the drawing is compressed. In the Schema a section is one line with its distance and time.
@@ -812,6 +815,8 @@ accepted this.
 
 - [x] A chain of three points is built, shortened and ended by keyboard alone
   (`starmap-measure.test.mjs`).
+  (`StarmapMeasuringE2eTest`).
+- [x] Esc ends the measurement from its own fields, and from the search field once that is empty
 - [x] A measuring point stays drawn when a filter is set that does not match it.
 
 ## Out of scope

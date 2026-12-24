@@ -624,3 +624,16 @@ export async function open({
         },
     };
 }
+
+/** Opens the page in a view; the drawing of *3D* does nothing here. */
+export const openIn = (view, options) =>
+    open({
+        stored: { view },
+        loadGlobe: () =>
+            Promise.resolve({
+                GlobeDrawing: class {
+                    draw() {}
+                },
+            }),
+        ...options,
+    });

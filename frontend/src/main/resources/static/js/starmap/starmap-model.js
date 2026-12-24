@@ -206,7 +206,8 @@ export class StarmapModel {
         /** @type {Map<string, MapObject[]>} */
         this.children = new Map();
         /**
-         * The chosen object, which stays whatever would hide it (REQ-MAP-023).
+         * The chosen object, or one an address names while nothing can be chosen. It stays whatever would
+         * hide it (REQ-MAP-023).
          *
          * @type {string | null}
          */
@@ -416,7 +417,7 @@ export class StarmapModel {
     }
 
     /**
-     * Lists the places that match the filters and whose kind is off.
+     * Lists the places that match the filters and are hidden because their kind is off.
      *
      * @returns {MapObject[]} the places, none while only kinds are filtered
      */
@@ -424,7 +425,10 @@ export class StarmapModel {
         if (!this.filter.narrows) return [];
         return [...this.objects.values()].filter(
             (object) =>
-                isPlace(object) && this.filter.matches(object) && !this.filter.showsKind(object),
+                isPlace(object) &&
+                this.filter.matches(object) &&
+                !this.filter.showsKind(object) &&
+                !this.stays(object.id),
         );
     }
 
