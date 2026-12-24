@@ -291,7 +291,7 @@ class BackgroundReadGateContractTest {
         .as("the !Array.isArray(jobs) branch not found in %s (anchor renamed?)", P4K_POLL_MODULE)
         .isTrue();
     assertThat(branch.group(1))
-        .as("an answer that is not job data must disarm the poll before bailing out")
+        .as("too many answers that are not job data must disarm the poll before bailing out")
         .contains("stopPolling()");
     assertThat(count(Pattern.compile("clearInterval\\("), module))
         .as("clearInterval must live in stopPolling alone, so every bail-out shares one disarm")

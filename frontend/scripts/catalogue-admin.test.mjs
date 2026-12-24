@@ -1415,6 +1415,17 @@ await test('the page says why it reads the list no more, until the next job', ()
     assert.equal(note.hidden, true);
 });
 
+await test('the note goes once the poll runs again, and stays beside a list without a job', async () => {
+    const note = new FakeElement('krt-p4k-poll-note');
+    const page = p4kImport(undefined, { [note.id]: note });
+    const job = { id: 'a-1', kind: 'APPLY', previewJobId: 'p-1' };
+    page.fn('showPollEnd')('UNREADABLE');
+    await readList(page, [{ ...job, status: 'SUCCEEDED' }]);
+    assert.equal(note.hidden, false);
+    await readList(page, [{ ...job, status: 'RUNNING' }]);
+    assert.equal(note.hidden, true);
+});
+
 await test('an APPLY refused beside a running one says so and reads the list; another error keeps the dialog', async () => {
     const refused = await applyPage();
     await fail(refused, 409);
