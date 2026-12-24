@@ -118,8 +118,14 @@ const EVERYTHING = ['aberdeen', 'base', 'camp', 'gate', 'hurston', 'lorville', '
     assert.equal(two.placesOn('aberdeen'), 0);
     assert.equal(two.placesIn('stanton'), 2, 'a gateway that does not match does not count');
     assert.equal(two.placesIn('pyro'), null, 'a missing system has no count');
+    const listed = (id) => two.lists(two.objects.get(id));
+    assert.equal(listed('hurston'), true, 'a planet with a match is listed');
+    assert.equal(listed('aberdeen'), false, 'a moon without one is on the map alone');
     two.chosen = 'camp';
     assert.ok(shown(two).includes('camp'), 'the chosen object stays');
+    assert.equal(listed('aberdeen'), true, 'the way to the chosen object stays listed');
+    two.chosen = 'aberdeen';
+    assert.equal(listed('aberdeen'), true, 'and so does a chosen moon');
 
     two.filter.toggleEquipment('REFUEL');
     assert.deepEqual(
@@ -145,6 +151,7 @@ const EVERYTHING = ['aberdeen', 'base', 'camp', 'gate', 'hurston', 'lorville', '
     );
     kinds.filter.switchKind('CELESTIAL_BODY', false);
     assert.ok(shown(kinds).includes('hurston'), 'a planet that holds a place is the way to it');
+    assert.equal(kinds.lists(kinds.objects.get('aberdeen')), true);
     kinds.filter.switchKind('OUTPOST', false);
     assert.deepEqual(shown(kinds), ['station'], 'one without a place leaves');
     kinds.chosen = 'lorville';

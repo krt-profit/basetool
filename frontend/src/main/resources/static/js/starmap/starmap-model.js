@@ -362,22 +362,30 @@ export class StarmapModel {
             const stays = object.kind === GATEWAY_KIND || this.filter.matches(object);
             return stays && this.filter.showsKind(object);
         }
-        return (
-            this.filter.showsKind(object) ||
-            this.placesOn(object.id) > 0 ||
-            (this.chosen !== null && this.liesIn(this.chosen, object.id))
-        );
+        return this.filter.showsKind(object) || this.holdsShown(object.id);
     }
 
     /**
-     * Whether the list names an object the map shows: a gateway that does not match stays on the map
-     * alone.
+     * Whether a place that shows, or the chosen object, lies on a body.
+     *
+     * @param {string} id the star, planet or moon
+     * @returns {boolean} true when the way to something shown leads through it
+     */
+    holdsShown(id) {
+        return this.placesOn(id) > 0 || (this.chosen !== null && this.liesIn(this.chosen, id));
+    }
+
+    /**
+     * Whether the list names an object the map shows: with a filter, a gateway that does not match and
+     * a celestial body without a match stay on the map alone.
      *
      * @param {MapObject} object the object
      * @returns {boolean} true for a listed one
      */
     lists(object) {
-        return !isPlace(object) || object.id === this.chosen || this.filter.matches(object);
+        if (object.id === this.chosen) return true;
+        if (isPlace(object)) return this.filter.matches(object);
+        return !this.filter.narrows || this.holdsShown(object.id);
     }
 
     /**

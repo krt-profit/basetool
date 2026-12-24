@@ -104,6 +104,7 @@ function systemList({ model, signs }) {
 function placeLists(state, focus) {
     const groups = placeGroups(state.model, focus, state.visible);
     if (groups.length === 0) {
+        if (nothingMatches(state.model, focus)) return krtHtml``;
         return krtHtml`<p class="empty-state">${mapText('empty')}</p>`;
     }
     return krtHtml`${groups.map((group) => {
@@ -139,6 +140,17 @@ function aboutSystem({ model, focus, selected, grouped }) {
 }
 
 /**
+ * Whether the filters leave nothing of a level.
+ *
+ * @param {StarmapModel} model the loaded objects
+ * @param {string | null} focus the level on screen, or null for the overview
+ * @returns {boolean} true when a filter is set and no place there matches
+ */
+function nothingMatches(model, focus) {
+    return model.filter.narrows && focus !== null && model.placesOn(focus) === 0;
+}
+
+/**
  * Says what the filters leave out: that nothing on the level matches, and how many matches are of a
  * kind that is off.
  *
@@ -149,8 +161,7 @@ function aboutSystem({ model, focus, selected, grouped }) {
 function filterNotes(model, focus) {
     const hidden = model.hiddenMatches();
     const kinds = [...new Set(hidden.map(({ kind }) => kind))];
-    const nothing = model.filter.narrows && focus !== null && model.placesOn(focus) === 0;
-    return krtHtml`${nothing ? krtHtml`<p class="empty-state">${mapText('filter.none')}</p>` : ''}${
+    return krtHtml`${nothingMatches(model, focus) ? krtHtml`<p class="empty-state">${mapText('filter.none')}</p>` : ''}${
         hidden.length === 0
             ? ''
             : filterNote(

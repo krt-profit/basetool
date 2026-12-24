@@ -1296,7 +1296,7 @@ const loadGlobe = () =>
     );
 
     await page.step('equipment:CLINIC');
-    assert.deepEqual(listed(), ['stanton', 'sun', 'hurston', 'lorville']);
+    assert.deepEqual(listed(), ['stanton', 'hurston', 'lorville'], 'what holds no match leaves');
     assert.equal(page.crumbs(), level, 'a filter changes no level');
     assert.equal(page.voice(), 'Stanton · place{0}', 'and says what it leaves');
     assert.doesNotMatch(page.drawing.markup, /krt-map-outpost/, 'the others leave the map');
@@ -1320,7 +1320,7 @@ const loadGlobe = () =>
     assert.doesNotMatch(page.list(), /filter\.offKind/);
     assert.match(chips.markup, /filter\.kinds7[^]*filter\.reset/);
     await page.step('equipment:REFUEL');
-    assert.deepEqual(listed(), ['stanton', 'sun', 'hurston', 'lorville'], 'a place must have both');
+    assert.deepEqual(listed(), ['stanton', 'hurston', 'lorville'], 'a place must have both');
 
     await page.type('twin');
     assert.match(page.list(), /filter\.outside3 <button[^>]*data-map-filter="clear"/);
@@ -1344,6 +1344,7 @@ const loadGlobe = () =>
 
     await page.step('equipment:REFINERY');
     assert.match(page.list(), /filter\.none/, 'a filter nothing matches says so');
+    assert.doesNotMatch(page.list(), />empty\{0\}</, 'and says it once');
     await page.step('reset');
     assert.deepEqual(listed(), everything);
     page.filter['.map-menu__panel'].hidden = true;
@@ -1506,11 +1507,11 @@ const loadGlobe = () =>
 
     own = () => Promise.resolve(at('OWN_LAGER', 'lorville'));
     await page.click('starmap-alerts', { mapRetry: 'stock-own' });
-    assert.deepEqual(listed(), ['stanton', 'sun', 'hurston', 'lorville']);
+    assert.deepEqual(listed(), ['stanton', 'hurston', 'lorville'], 'what holds no match leaves');
     await page.stock({ mapLayer: 'stock-unit' }, true);
     assert.deepEqual(
         listed(),
-        ['stanton', 'sun', 'hurston', 'lorville'],
+        ['stanton', 'hurston', 'lorville'],
         'a block that was never read leaves the filter as it was',
     );
     unit = () => Promise.resolve(at('UNIT_LAGER', 'twin-a'));

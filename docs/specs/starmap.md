@@ -363,7 +363,8 @@ accepted this.
 - Filters apply to all systems; the overview shows the matches per system. A place that does not match
   leaves the map. Celestial bodies and gateways stay, and their numbers count matches only. The chosen
   object stays whatever would hide it.
-- The list leaves out a gateway that does not match. With the celestial bodies switched off, a planet
+- The list leaves out a gateway that does not match, and with a filter besides the kinds a star, planet
+  or moon that holds no match, unless the chosen object lies on it. With the celestial bodies switched off, a planet
   or moon that still holds a shown place stays, because the way to that place leads through it.
 - *Nur Orte mit Bestand* is not remembered and switches off with the last stock layer. It reads the same
   places as the layers, so a place it leaves out lies outside the caller's stock or outside their
@@ -385,9 +386,9 @@ accepted this.
 **Acceptance**
 
 - [x] Two equipment values leave only places that have both; two kinds leave places of either.
-- [x] A failed stock filter shows the failure and keeps the last state.
 - [x] With a stock filter the list names no moon without a match.
 - [x] Every tile of the panel holds its name and a three-digit number, on a phone and a desktop.
+- [x] A failed stock filter shows the failure and keeps the last state.
 - [x] An emptied commodity field and „Keine Ware" after typing end the filter.
 
 #### REQ-MAP-024 — A commodity filter lists its places by price
