@@ -867,6 +867,7 @@ GET /api/v1/trade-routes/ratings | StopRatingsController#showStopRatings | pre=h
 POST /api/v1/trade-routes/ratings | StopRatingsController#reportStop | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/trade-routes/ratings/mine | StopRatingsController#listOwnStopRatings | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 DELETE /api/v1/trade-routes/ratings/mine/{reportId} | StopRatingsController#deleteOwnStopRating | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/ratings/reset | StopRatingsController#resetStopRatings | pre=hasRole('ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/trade-routes/saved | SavedRoutesController#listSavedRoutes | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 POST /api/v1/trade-routes/saved | SavedRoutesController#saveRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 DELETE /api/v1/trade-routes/saved/{routeId} | SavedRoutesController#deleteSavedRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated

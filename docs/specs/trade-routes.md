@@ -2573,11 +2573,14 @@ spec).
   reports removed and never who reported.
 - It sits on the place page (REQ-TRADE-129) behind the confirm dialog that names the consequence.
   The new aggregate follows with the next data version.
+- A reset also reaches an object that has left the catalogue; one that removes nothing is not audited.
 
 **Acceptance**
 
-- [ ] A reset removes exactly the reports of its object and scale.
+- [x] A reset removes exactly the reports of its object and scale.
 - [ ] A non-admin sees no reset and is refused by the backend.
+
+**Enforced by:** `StopRatingServiceTest`, `StopRatingsControllerTest`
 
 ### Rating aggregate
 
@@ -3257,7 +3260,7 @@ On top of REQ-TRADE-165:
 **Acceptance**
 
 - [ ] A unit member who did not contribute an entry is refused its update and its deletion.
-- [ ] A member without `ADMIN` is refused the rating reset by the backend.
+- [x] A member without `ADMIN` is refused the rating reset by the backend.
 
 #### REQ-TRADE-167 — The switch `traderoutes.enabled` is a system setting, off by default
 

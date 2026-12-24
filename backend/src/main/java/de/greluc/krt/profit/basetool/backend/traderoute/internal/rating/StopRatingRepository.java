@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.rating;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingScale;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
@@ -120,4 +121,31 @@ interface StopRatingRepository extends JpaRepository<StopRating, UUID> {
   @Query("DELETE FROM StopRating r WHERE r.scale IN :scales AND r.reportedAt < :before")
   int deleteReportedBefore(
       @Param("scales") Collection<RatingScale> scales, @Param("before") Instant before);
+
+  /**
+   * Deletes every report about one object.
+   *
+   * @param scale the scale
+   * @param placeId the place, or {@code null}
+   * @param terminalId the terminal, or {@code null}
+   * @param commodityId the commodity, or {@code null}
+   * @param side the side, or {@code null}
+   * @return how many were deleted
+   */
+  @Modifying
+  @Query(
+      """
+      DELETE FROM StopRating r
+      WHERE r.scale = :scale
+        AND r.placeId IS NOT DISTINCT FROM :placeId
+        AND r.terminalId IS NOT DISTINCT FROM :terminalId
+        AND r.commodityId IS NOT DISTINCT FROM :commodityId
+        AND r.side IS NOT DISTINCT FROM :side
+      """)
+  int deleteAbout(
+      @Param("scale") RatingScale scale,
+      @Param("placeId") @Nullable UUID placeId,
+      @Param("terminalId") @Nullable UUID terminalId,
+      @Param("commodityId") @Nullable UUID commodityId,
+      @Param("side") @Nullable TradeSide side);
 }

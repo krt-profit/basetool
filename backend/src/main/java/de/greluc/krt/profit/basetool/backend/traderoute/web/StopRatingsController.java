@@ -19,9 +19,13 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.web;
 
+import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.platform.api.CurrentUserId;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.OwnStopRating;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.StopRatingRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.StopRatingReset;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.StopRatingResetResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.StopRatingService;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.StopRatings;
 import io.swagger.v3.oas.annotations.Operation;
@@ -62,6 +66,7 @@ public class StopRatingsController {
   private static final int MAX_TERMINALS = 100;
 
   private final StopRatingService service;
+  private final StopRatingReset reset;
 
   /**
    * Shows the aggregates of the current data version.
@@ -152,5 +157,27 @@ public class StopRatingsController {
   })
   public void deleteOwnStopRating(@PathVariable UUID reportId, @CurrentUserId UUID memberId) {
     service.delete(memberId, reportId);
+  }
+
+  /**
+   * Removes every report about one object.
+   *
+   * @param object the object
+   * @return how many were removed
+   */
+  @PostMapping("/reset")
+  @PreAuthorize(Roles.HAS_ROLE_ADMIN)
+  @Operation(
+      summary = "Remove every report about one object.",
+      description = "Admins only. The aggregate follows with the next data version.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "How many reports were removed."),
+    @ApiResponse(responseCode = "400", description = "Validation failed."),
+    @ApiResponse(responseCode = "401", description = "Authentication required."),
+    @ApiResponse(responseCode = "403", description = "The caller is no admin."),
+    @ApiResponse(responseCode = "404", description = "The route tool is switched off.")
+  })
+  public StopRatingResetResult resetStopRatings(@Valid @RequestBody RatingObject object) {
+    return new StopRatingResetResult(reset.reset(object));
   }
 }

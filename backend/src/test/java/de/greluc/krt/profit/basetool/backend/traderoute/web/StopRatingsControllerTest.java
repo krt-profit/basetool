@@ -127,6 +127,19 @@ class StopRatingsControllerTest {
   }
 
   @Test
+  void onlyAnAdminResets() throws Exception {
+    reportOf(member);
+    String object = "{\"scale\":\"BUGS\",\"terminalId\":\"" + terminal + "\"}";
+
+    perform(post(PATH + "/reset"), object, other, "KRT_MEMBER").andExpect(status().isForbidden());
+    perform(post(PATH + "/reset"), "{\"scale\":\"BUGS\"}", other, "ADMIN")
+        .andExpect(status().isBadRequest());
+    perform(post(PATH + "/reset"), object, other, "ADMIN")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.removed").value(1));
+  }
+
+  @Test
   void nothingAnswersWhileTheToolIsOff() throws Exception {
     settings.putSettingValue("traderoutes.enabled", "false");
 

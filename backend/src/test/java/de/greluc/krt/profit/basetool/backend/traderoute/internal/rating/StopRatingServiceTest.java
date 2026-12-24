@@ -73,6 +73,7 @@ class StopRatingServiceTest {
 
   @Autowired private StopRatingRepository reports;
   @Autowired private StopRatingNames names;
+  @Autowired private StopRatingReset reset;
   @Autowired private LatestPatchChange patches;
   @Autowired private TradeRouteLiveSync liveSync;
   @Autowired private AuditEventRepository audits;
@@ -265,6 +266,28 @@ class StopRatingServiceTest {
         .extracting(rating -> rating.object().scale())
         .containsExactly(RatingScale.BUGS, RatingScale.AVAILABILITY);
     assertThat(service.show(member, Set.of()).dataVersion()).isEqualTo("rated");
+  }
+
+  @Test
+  void aResetRemovesTheReportsOfOneObjectAndIsAudited() {
+    RatingObject stock = RatingObject.availability(terminal, ore, TradeSide.PURCHASE);
+    at(NOW.toString()).report(member, new StopRatingRequest(bugs, 4));
+    at(NOW.toString()).report(other, new StopRatingRequest(bugs, 5));
+    at(NOW.toString()).report(member, new StopRatingRequest(stock, 0));
+
+    assertThat(reset.reset(RatingObject.availability(terminal, ore, TradeSide.SALE))).isZero();
+    assertThat(eventsOf(TradeRouteAuditEventType.STOP_RATINGS_RESET)).isEmpty();
+    assertThat(reset.reset(bugs)).isEqualTo(2);
+
+    assertThat(valuesOf(member)).containsExactly(0);
+    assertThat(eventsOf(TradeRouteAuditEventType.STOP_RATINGS_RESET))
+        .singleElement()
+        .satisfies(event -> {
+          assertThat(event.getSubjectLabel()).isEqualTo(DESK);
+          assertThat(event.getDetails())
+              .contains("scale=BUGS", "objectKind=TERMINAL", "removed=2", terminal.toString())
+              .doesNotContain(member.toString(), other.toString());
+        });
   }
 
   @Test
