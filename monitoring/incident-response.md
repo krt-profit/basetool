@@ -716,6 +716,10 @@ For more than seven days the scmdb list in force has not been the one for the im
 
 For more than seven days a live UEX city or space station has had no storage place (REQ-P4K-086), so members cannot store there. Open `/admin/starmap`. A place named by a proposal: create its storage place, or dismiss the proposal when it needs none. A place under *Wartet auf ein Kartenobjekt*: import the current P4K catalogue, or link it by hand under *UEX-Verknüpfungen* when the import does not match its name. The alert clears once every place has a storage place or a dismissed proposal.
 
+### StarmapObjectsMissing
+
+The starmap shows no map objects, or over 20 % fewer than the day before (REQ-MAP-036). The panel *Map objects by kind* of the dashboard „Starmap" names the kinds that fell. After a P4K import read its report on `/admin/p4k-import`: objects that left the game are right to go, and the alert clears once the day before is as small. A broken export: fix it in p4kx and import again. Without an import look on `/admin/starmap` for objects an admin hid and for a star system without its UEX link. No objects at all right after a first installation: import the P4K catalogue.
+
 ### JobOrderStale / RefineryOrderStale / OperationStale
 
 A work-queue item has been open past its baseline (job order > 180d, refinery order / operation > 90d). Close, reassign or cancel it.

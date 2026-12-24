@@ -68,13 +68,12 @@ export function toGameItemOption(row) {
  */
 
 /**
- * Fetches a catalogue search endpoint and maps every row to a combobox option; resolves an empty
- * list when the request fails.
+ * Fetches a catalogue search endpoint and maps every row to a combobox option.
  *
  * @param {string} path the search endpoint, with or without a query string
  * @param {string | null | undefined} query the typed search text
  * @param {(row: any) => CatalogOption} toOption maps one result row to an option
- * @returns {Promise<CatalogOption[]>} the options
+ * @returns {Promise<CatalogOption[]>} the options; rejects when the request fails
  */
 function fetchCatalog(path, query, toOption) {
     return krtFetch
@@ -83,9 +82,6 @@ function fetchCatalog(path, query, toOption) {
         )
         .then((list) => {
             return (list || []).map(toOption);
-        })
-        .catch(() => {
-            return [];
         });
 }
 

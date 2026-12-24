@@ -51,8 +51,11 @@ import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryOrderStatus;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryGood;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrder;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
+import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockBlock;
+import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockSection;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
+import de.greluc.krt.profit.basetool.backend.support.StatementCounter;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
@@ -65,6 +68,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
+import org.hibernate.engine.spi.SessionImplementor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -91,6 +95,7 @@ import tools.jackson.databind.json.JsonMapper;
 class StarmapStockIntegrationTest {
 
   private static final String STOCK = "/api/v1/starmap/places/{id}/stock";
+  private static final String PLACES = "/api/v1/starmap/matches/stock";
   private static final String SYSTEM = "Stocktest";
 
   @Autowired private WebApplicationContext context;
@@ -182,6 +187,132 @@ class StarmapStockIntegrationTest {
       assertThat(entries(stock, "UNIT_REFINERY_ORDERS"))
           .isEqualTo(pageTotal(caller, pin, "/api/v1/refinery-orders/all?status=OPEN,IN_PROGRESS"));
     }
+  }
+
+  @ParameterizedTest
+  @EnumSource(Caller.class)
+  @DisplayName("each source names exactly the places and entries its section shows the caller")
+  void thePlacesMatchTheSections(Caller caller) throws Exception {
+    final Location elsewhere = place("Stock Elsewhere");
+    final Location empty = place("Stock Empty");
+    stockEverything(place);
+    stockEverything(elsewhere);
+    stockEverything(elsewhere);
+    entities.flush();
+    entities.clear();
+
+    for (UUID pin : Arrays.asList(null, alpha.getId())) {
+      Map<String, Map<String, Long>> expected = new TreeMap<>();
+      for (Location at : List.of(place, elsewhere, empty)) {
+        stock(caller, pin, at)
+            .get("sections")
+            .valueStream()
+            .forEach(section ->
+                expected
+                    .computeIfAbsent(section.get("section").asString(), _ -> new TreeMap<>())
+                    .put(at.getId().toString(), section.get("entries").asLong()));
+      }
+
+      assertThat(places(caller, pin)).as("pin %s", pin).isEqualTo(expected);
+    }
+  }
+
+  @ParameterizedTest
+  @EnumSource(MapStockBlock.class)
+  @DisplayName("the places cost the same statements and load no entry, however much lies there")
+  void thePlacesAreCountedInTheDatabase(MapStockBlock block) throws Exception {
+    stockEverything(place);
+    final StatementCounter.Measured<Long> few = loadedByThePlaces(block);
+    stockEverything(place("Stock Elsewhere"));
+    stockEverything(place("Stock Yonder"));
+
+    StatementCounter.Measured<Long> many = loadedByThePlaces(block);
+
+    assertThat(many.statements()).isEqualTo(few.statements());
+    assertThat(many.result()).as("Lager entries loaded for an admin without a pin").isZero();
+  }
+
+  @ParameterizedTest
+  @EnumSource(Source.class)
+  @DisplayName("what a caller may not see marks no place, for an officer and an admin neither")
+  void nothingUnseenMarksAPlace(Source source) throws Exception {
+    source.store(this);
+
+    for (Caller caller : source.excluded) {
+      for (UUID pin : Arrays.asList(null, alpha.getId())) {
+        assertThat(places(caller, pin)).as("%s, pin %s", caller, pin).isEmpty();
+      }
+    }
+    assertThat(places(Caller.MEMBER, null)).containsKey(source.section);
+  }
+
+  /** One entry of the member per stock source, and who must learn nothing of it. */
+  private enum Source {
+    OWN_LAGER(
+        "OWN_LAGER",
+        test -> test.lager(Caller.MEMBER, test.gold, 5, null, true),
+        Caller.LOGISTICIAN,
+        Caller.OFFICER,
+        Caller.ADMIN,
+        Caller.STRANGER,
+        Caller.WITHOUT_UNIT,
+        Caller.WITHOUT_ROLE),
+    OWN_INVENTORY(
+        "OWN_INVENTORY",
+        test -> test.personal(Caller.MEMBER, "Medpen"),
+        Caller.LOGISTICIAN,
+        Caller.OFFICER,
+        Caller.ADMIN,
+        Caller.STRANGER,
+        Caller.WITHOUT_UNIT,
+        Caller.WITHOUT_ROLE),
+    OWN_SHIPS(
+        "OWN_SHIPS",
+        test -> test.ship(Caller.MEMBER, test.alpha),
+        Caller.LOGISTICIAN,
+        Caller.OFFICER,
+        Caller.ADMIN,
+        Caller.STRANGER,
+        Caller.WITHOUT_UNIT,
+        Caller.WITHOUT_ROLE),
+    REFINERY_ORDERS(
+        "OWN_REFINERY_ORDERS",
+        test ->
+            test.order(
+                Caller.MEMBER, test.alpha, RefineryOrderStatus.IN_PROGRESS, Duration.ofHours(2)),
+        Caller.STRANGER,
+        Caller.WITHOUT_UNIT,
+        Caller.WITHOUT_ROLE),
+    UNIT_LAGER(
+        "UNIT_LAGER",
+        test -> test.lager(Caller.MEMBER, test.gold, 5, test.alpha, false),
+        Caller.STRANGER,
+        Caller.WITHOUT_UNIT,
+        Caller.WITHOUT_ROLE);
+
+    private final String section;
+    private final Consumer<StarmapStockIntegrationTest> store;
+    private final List<Caller> excluded;
+
+    Source(String section, Consumer<StarmapStockIntegrationTest> store, Caller... excluded) {
+      this.section = section;
+      this.store = store;
+      this.excluded = List.of(excluded);
+    }
+
+    private void store(StarmapStockIntegrationTest test) {
+      store.accept(test);
+    }
+  }
+
+  @Test
+  @DisplayName("a hidden loaner and a finished refinery order mark no place")
+  void whatThePagesLeaveOutMarksNoPlace() throws Exception {
+    hiddenLoaner(Caller.MEMBER);
+    order(Caller.MEMBER, alpha, RefineryOrderStatus.COMPLETED, Duration.ofHours(-1));
+    hangar.ship(users.get(Caller.MEMBER), shipType, HangarFixtures.ownedBy(alpha));
+
+    assertThat(places(Caller.MEMBER, null)).isEmpty();
   }
 
   @Test
@@ -394,7 +525,7 @@ class StarmapStockIntegrationTest {
   /** Puts a loaner at the place that its holder hid. */
   private void hiddenLoaner(Caller owner) {
     User holder = users.get(owner);
-    ShipType loanerType = hangar.shipType("Loaner of " + owner + " at " + place.getId(), false);
+    ShipType loanerType = hangar.shipType("Loaner " + UUID.randomUUID(), false);
     hangar.ship(
         holder,
         loanerType,
@@ -450,6 +581,48 @@ class StarmapStockIntegrationTest {
     entities.flush();
     entities.clear();
     return read(as(caller, pin, get(STOCK, at.getId())));
+  }
+
+  /** Reads the places of a block as an admin and counts the Lager entries that loads. */
+  private StatementCounter.Measured<Long> loadedByThePlaces(MapStockBlock block) throws Exception {
+    entities.flush();
+    entities.clear();
+    return StatementCounter.measured(() -> {
+      read(as(Caller.ADMIN, null, get(PLACES).param("block", block.name())));
+      return entities
+          .unwrap(SessionImplementor.class)
+          .getPersistenceContext()
+          .getEntitiesByKey()
+          .values()
+          .stream()
+          .filter(InventoryItem.class::isInstance)
+          .count();
+    });
+  }
+
+  /** Reads the places of both blocks with their number of entries, by section. */
+  private Map<String, Map<String, Long>> places(Caller caller, @Nullable UUID pin)
+      throws Exception {
+    entities.flush();
+    entities.clear();
+    Map<String, Map<String, Long>> bySection = new TreeMap<>();
+    for (MapStockBlock block : MapStockBlock.values()) {
+      read(as(caller, pin, get(PLACES).param("block", block.name())))
+          .get("sections")
+          .valueStream()
+          .forEach(section -> {
+            String name = section.get("section").asString();
+            assertThat(MapStockSection.valueOf(name).getBlock()).isEqualTo(block);
+            Map<String, Long> entries = new TreeMap<>();
+            section
+                .get("places")
+                .valueStream()
+                .forEach(
+                    at -> entries.put(at.get("placeId").asString(), at.get("entries").asLong()));
+            bySection.put(name, entries);
+          });
+    }
+    return bySection;
   }
 
   /** Reads the amounts a Lager page shows at the place, by material and game item. */

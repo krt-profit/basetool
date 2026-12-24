@@ -24,6 +24,7 @@
  */
 
 import { isEnterable } from '/js/starmap/starmap-model.js';
+import { freeRoom } from '/js/starmap/starmap-room.js';
 
 /** @import { MapNode, MapSize, MapView, ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
@@ -33,7 +34,7 @@ import { isEnterable } from '/js/starmap/starmap-model.js';
  *
  * @typedef {object} MapPlace
  * @property {string | null} focus the star system, planet or moon on screen, or null for the overview
- * @property {string | null} selected the chosen object
+ * @property {string | null} selected the chosen object, or the level itself
  * @property {string | null} cursor the node the keyboard stands on
  * @property {string[] | null} listed the places of a group the list shows alone
  */
@@ -103,13 +104,17 @@ export class MapNavigator {
     }
 
     /**
-     * Opens a system or body, or chooses a star or place and brings it into view. While something else
-     * takes the choice, nothing is selected.
+     * Opens a system or body, or chooses a star or place and brings it into view. The level on screen is
+     * chosen itself. While something else takes the choice, nothing is selected.
      *
      * @param {string} id the system or object
      * @param {MapSize} size the map area
      */
     open(id, size) {
+        if (id === this.place.focus) {
+            this.place = { ...this.place, selected: this.pick ? null : id, listed: null };
+            return;
+        }
         const object = this.model.objects.get(id);
         if (!object || isEnterable(object)) {
             this.go(id);
@@ -208,8 +213,9 @@ export class MapNavigator {
     step(direction, { size, nodes, held = false }) {
         const { selected, cursor } = this.place;
         const node = nodes.find(({ id }) => id === (cursor ?? selected));
+        const { x, y } = node ?? freeRoom(size);
         /** @type {ScreenPoint} */
-        const about = node ? [node.x, node.y] : [size.width / 2, size.height / 2];
+        const about = [x, y];
         const factor = direction === 'in' ? STEP.button : 1 / STEP.button;
         if (!held && direction === 'in' && this.enterNear(nodes, about)) return;
         const zoomed = this.view.zoom(factor, about, size, this.place.focus);
@@ -261,7 +267,7 @@ export class MapNavigator {
     moveCursor([dx, dy], { size, nodes }) {
         const targets = nodes.filter(({ own }) => !own);
         const from = targets.find(({ id }) => id === this.place.cursor);
-        const start = from ?? { x: size.width / 2, y: size.height / 2 };
+        const start = from ?? freeRoom(size);
         const best = targets
             .filter((node) => node !== from)
             .map((node) => {

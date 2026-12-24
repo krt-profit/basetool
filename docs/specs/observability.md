@@ -1494,7 +1494,7 @@ tag values several modules share or the platform owns; every other name sits in 
 `<Module>MetricNames` in its `api` package (`BankMetricNames`, `ExchangeMetricNames`, …). A module
 with no published API keeps its holder in `internal` (`NavigationMetricNames`). The frontend (package `metrics`) and the ingest
 (`observability`) each have their own `MetricNames`. Scheduled-job health flows through the
-shared `platform.api.TaskMetrics` wrapper; queue depth is sampled by the `app.internal.BusinessMetricsCollector`, which runs the `platform.api.BusinessGaugeSource` each owning module publishes (`IdentityBusinessGauges`, `DeletionRequestBusinessGauges`, `BankBusinessGauges`, `JobOrderBusinessGauges`, `OperationBusinessGauges`, `RefineryBusinessGauges`, `P4kImportBusinessGauges`, `MaterialExchangeBusinessGauges`, `SupplyBusinessGauges`, `ExchangeJobOrderBusinessGauges`, `ReputationBusinessGauges`),
+shared `platform.api.TaskMetrics` wrapper; queue depth is sampled by the `app.internal.BusinessMetricsCollector`, which runs the `platform.api.BusinessGaugeSource` each owning module publishes (`IdentityBusinessGauges`, `DeletionRequestBusinessGauges`, `BankBusinessGauges`, `JobOrderBusinessGauges`, `OperationBusinessGauges`, `RefineryBusinessGauges`, `P4kImportBusinessGauges`, `MaterialExchangeBusinessGauges`, `SupplyBusinessGauges`, `ExchangeJobOrderBusinessGauges`, `ReputationBusinessGauges`, `StarmapBusinessGauges`),
 on a fixed timer (`app.monitoring.business-metrics.interval-ms`, default 60 s, one read-only
 transaction per pass) rather than per-scrape.
 
@@ -2575,9 +2575,11 @@ reports.
   and a sudden swing from `forwarded` to `peer` is the signature of an edge/proxy-trust
   misconfiguration that would silently collapse every caller onto one bucket. The address itself
   never becomes a label. The per-subject limiter (`SubjectRateLimitingFilter`, REQ-SEC-033) writes
-  the same two counters with the bounded values `bucket="subject"` (writes and stream connects), `bucket="subject_export"` (the
-  export carve-out, APPSEC-10) and one label per operation with a budget of its own, so far
-  `bucket="subject_measure"` (REQ-MAP-007); all are covered by the `by (application, bucket)` aggregation of `RateLimitRejectionRatioHigh` without a rule change.
+  the same two counters with the bounded values `bucket="subject"` (writes and stream connects),
+  `bucket="subject_export"` (the export carve-out, APPSEC-10) and one label per budget of single
+  operations, so far `bucket="subject_measure"` (REQ-MAP-007) and `bucket="subject_map_filter"`
+  (REQ-MAP-035); all are covered by the `by (application, bucket)` aggregation of
+  `RateLimitRejectionRatioHigh` without a rule change.
 
 - `basetool_api_client_requests_total{client_id}` counter (`ApiClientMetricsFilter`, A8) — one per
   authenticated `/api/**` request, keyed on the token's `azp` and bounded by
@@ -3312,7 +3314,7 @@ label**, a tag, an MDC field or a log line.
 - `basetool_quick_access_search_total{kind, outcome}` counter in the frontend's
   quick-access search (REQ-UI-033, `QuickAccessSearchMetrics`), one increment per entity type per
   search, every pair registered at zero. `kind` ∈ the `QuickAccessSearchKind` keys
-  (`mission`, `operation`, `material`, `blueprint`, `ship`, `job_order`);
+  (`mission`, `operation`, `material`, `blueprint`, `ship`, `job_order`, `place`);
   `outcome` ∈ `hits`, `empty`, `error` (a contributor that failed closed),
   `timeout` (a contributor that did not answer within 2 s).
 - `basetool_notification_created_total{notification_type}` and
@@ -5462,21 +5464,25 @@ split by length and channel, the refusals, the snapshot and price age, the switc
 
 ### REQ-OBS-029 — The starmap is measured and alerted
 
-> [!note] Partly implemented: the two measuring metrics and their panels. The object gauge, the
-> alerts and the other panels are specified. The rules are REQ-MAP-007 and REQ-MAP-036 of
-> [`starmap.md`](starmap.md); this entry is the map the monitoring plane reads them from.
+> [!note] The rules are REQ-MAP-007 and REQ-MAP-036 of [`starmap.md`](starmap.md); this entry is the
+> map the monitoring plane reads them from.
 
 - **Metrics.** `basetool_starmap_objects{kind}`, `basetool_starmap_measurements_total{outcome}` and
   `basetool_starmap_measurement_duration_seconds` on the backend job. Every label is a fixed
   enumeration; no member, place, commodity, ship or search text is a label (REQ-OBS-006).
-- **Alerts**, all `warning`: `StarmapObjectsMissing`, `StarmapErrors`, `StarmapSlow`.
-- **Dashboard** `monitoring/grafana/dashboards/17-starmap.json`. It also shows the measurements refused
-  over the budget, from the `bucket="subject_measure"` series of REQ-SEC-033.
+  The backend counts the map objects every 15 minutes (`StarmapBusinessGauges`).
+- **Alerts**, all `warning`: `StarmapObjectsMissing` (`business.yml`), `StarmapErrors` and
+  `StarmapSlow` (`apps.yml`), pinned by `starmap_objects_missing_test.yml`, `starmap_errors_test.yml`
+  and `starmap_slow_test.yml`. The map's addresses are `/starmap*` on the frontend and
+  `/api/v1/starmap*` on the backend, not the admin pages.
+- **Dashboard** `monitoring/grafana/dashboards/17-starmap.json`. It also shows the measurements and the
+  filter reads refused over their budgets, from the `bucket="subject_measure"` and
+  `bucket="subject_map_filter"` series of REQ-SEC-033.
 
 **Acceptance**
 
-- [ ] Every alert above has a promtool rule test that fires and stays silent.
-- [ ] The dashboard renders each panel from an existing metric.
+- [x] Every alert above has a promtool rule test that fires and stays silent.
+- [x] The dashboard renders each panel from an existing metric.
 
 **Related:** REQ-OBS-006, REQ-OBS-011, REQ-MAP-007, REQ-MAP-036 · **Issues:**
 [#4355](https://github.com/krt-profit/basetool/issues/4355)

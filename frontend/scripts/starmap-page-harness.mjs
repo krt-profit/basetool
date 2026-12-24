@@ -25,10 +25,14 @@
 import vm from 'node:vm';
 import { FakeElement, fakePage } from './fake-page.mjs';
 import { flattenModule } from './flatten-module.mjs';
+import { TEXTS } from './starmap-dictionary.mjs';
 
 const source = flattenModule('starmap/starmap.js', {
     '/js/kernel/krt-fetch.js': 'const krtFetch = window.krtFetch;',
-    '/js/kernel/krt-searchable-select.js': 'const krtSearchableSelect = () => {};',
+    '/js/kernel/krt-catalog-search.js': '',
+    '/js/kernel/krt-live-sync.js': 'const krtLiveSync = window.liveSync;',
+    '/js/kernel/krt-combobox-sources.js': 'const krtComboboxRemoteSources = window.goodSources;',
+    '/js/kernel/krt-searchable-select.js': 'const krtSearchableSelect = window.offerGoods;',
     '/js/starmap/starmap-globe-loader.js':
         'const offersGlobe = () => window.loadGlobe !== null; const loadGlobe = () => window.loadGlobe();',
 });
@@ -36,15 +40,22 @@ const source = flattenModule('starmap/starmap.js', {
 /** The map area of the page, in pixels. */
 export const AREA = { width: 1000, height: 800 };
 
-/** An element that finds the parts it is given and remembers what was scrolled into view. */
+/** The height of a row of the place list, in pixels. */
+export const ROW_HEIGHT = 48;
+
+/** An element that finds the parts it is given and stacks the rows of its markup. */
 class PagePart extends FakeElement {
     constructor(id = '', parts = {}) {
         super(id);
         this.parts = parts;
         this.markup = '';
         this.scrollTop = 0;
-        this.scrolled = [];
         this.style = { setProperty() {}, removeProperty() {} };
+        this.classes = new Set();
+        this.classList = {
+            toggle: (name, on) => (on ? this.classes.add(name) : this.classes.delete(name)),
+        };
+        this.focused = 0;
         this.clientWidth = AREA.width;
         this.clientHeight = AREA.height;
     }
@@ -63,9 +74,13 @@ class PagePart extends FakeElement {
 
     querySelector(selector) {
         if (selector === '[aria-current]' && /aria-current/.test(this.markup)) {
-            return { scrollIntoView: () => this.scrolled.push(this.scrollTop), focus() {} };
+            return { getBoundingClientRect: () => this.currentRow(), focus() {} };
         }
         return this.parts[selector] ?? null;
+    }
+
+    focus() {
+        this.focused += 1;
     }
 
     append(child) {
@@ -86,12 +101,18 @@ class PagePart extends FakeElement {
         return null;
     }
 
-    focus() {}
-
     setPointerCapture() {}
 
     getBoundingClientRect() {
-        return { left: 0, top: 0 };
+        return { left: 0, top: 0, right: 0, bottom: this.clientHeight };
+    }
+
+    /** Tells where the row of the chosen object stands on screen. */
+    currentRow() {
+        const [before] = this.markup.split('aria-current');
+        const index = before.match(/data-map-id/g).length - 1;
+        const top = index * ROW_HEIGHT - this.scrollTop;
+        return { top, bottom: top + ROW_HEIGHT };
     }
 }
 
@@ -149,7 +170,13 @@ export function object(id, kind, [x, y, z], extra = {}) {
     };
 }
 
-const TWINS = ['twin-a', 'twin-b', 'twin-c'];
+/** The key of the stored choices. */
+const CHOICES_KEY = 'starmap_choices';
+
+/** The longest a member waits without noticing, in milliseconds. */
+const MOMENT = 1000;
+
+export const TWINS = ['twin-a', 'twin-b', 'twin-c'];
 
 export const SYSTEM = {
     id: 'stanton',
@@ -172,6 +199,18 @@ export const SYSTEM = {
     ],
 };
 
+export const OVERVIEW = {
+    systems: [
+        {
+            id: 'stanton',
+            name: 'Stanton',
+            checksum: 'a',
+            counts: [{ kind: 'STATION', count: 4, shownAtFirst: 4 }],
+        },
+    ],
+    connections: [],
+};
+
 /** Waits until every promise that is due has run. */
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -183,13 +222,22 @@ export async function open({
     measure = () => Promise.resolve({ ok: false, status: 0, body: null }),
     readShips = () => Promise.resolve({ own: [], types: [] }),
     readDrives = () => Promise.resolve({ fitKnown: true, drives: [] }),
+    readMatches = () => Promise.resolve({ sections: [] }),
+    goodSources = {},
     tab = new Map(),
     pageWidth = AREA.width,
     loadGlobe = null,
     stored = null,
     avoided = null,
+    onStore = () => {},
+    address = '',
+    readObject = (id) =>
+        SYSTEM.objects.some((object) => object.id === id)
+            ? Promise.resolve({ id, systemId: 'stanton' })
+            : Promise.reject(Object.assign(new Error('missing'), { status: 404 })),
+    overview = () => OVERVIEW,
 } = {}) {
-    const { document, globals } = fakePage({ path: '/starmap' });
+    const { document, globals } = fakePage({ path: '/starmap', search: address });
     const returning = new Map();
     document.hidden = false;
     globals.window.addEventListener = (type, listen) => returning.set(type, listen);
@@ -205,6 +253,25 @@ export async function open({
             '[data-map-stars]',
         ].map((selector) => [selector, new PagePart(selector)]),
     );
+    const filter = Object.fromEntries(
+        [
+            '[aria-controls]',
+            '.map-menu__panel',
+            '[data-map-filter-count]',
+            '[data-map-equipment]',
+            '[data-map-kinds]',
+            '[data-map-with-stock]',
+            '[data-map-stock-hint]',
+        ].map((selector) => [selector, new PagePart(selector)]),
+    );
+    const stockSwitches = ['stock-own', 'stock-unit'].map((mapLayer) =>
+        Object.assign(new PagePart(mapLayer), { dataset: { mapLayer } }),
+    );
+    const sides = ['BUY', 'SELL'].map((value) =>
+        Object.assign(new PagePart(value), { value, checked: value === 'BUY', disabled: false }),
+    );
+    const picked = { value: '', label: '' };
+    const priced = { value: '', label: '' };
     const drawing = new PagePart('drawing');
     const observers = [];
     const elements = {
@@ -212,6 +279,12 @@ export async function open({
         'starmap-measure-ship': new SelectPart('starmap-measure-ship'),
         'starmap-measure-drive': new SelectPart('starmap-measure-drive'),
         'starmap-menu': new PagePart('starmap-menu', menu),
+        'starmap-filter': Object.assign(new PagePart('starmap-filter', filter), {
+            querySelectorAll: () => stockSwitches,
+        }),
+        'starmap-sides': Object.assign(new PagePart('starmap-sides'), {
+            querySelectorAll: () => sides,
+        }),
         'starmap-canvas': new PagePart('starmap-canvas', {
             '.map-starfield': new PagePart('stars'),
             '[data-map-surfaces]': new PagePart('surfaces'),
@@ -225,9 +298,19 @@ export async function open({
     document.createElementNS = () => new PagePart();
     element('starmap').clientWidth = pageWidth;
     element('starmap-details').hidden = true;
+    element('starmap-updates').hidden = true;
+    element('starmap').dataset.hangarTopic = 'hangar:me';
     element('starmap-places').dataset.sheet = 'half';
     element('starmap-details').dataset.sheet = 'half';
-    const waiting = { frames: [], timers: [] };
+    /** The history of the browser: the addresses, the last one on screen. */
+    const visited = [address];
+    const { location } = globals.window;
+    const goTo = (url) => {
+        location.search = url.slice(location.pathname.length);
+        visited[visited.length - 1] = location.search;
+    };
+    const rooms = new Map();
+    const waiting = { frames: [], timers: new Map(), started: 0 };
     /** @type {string[]} */
     const asked = [];
     /** @type {string[][]} */
@@ -235,11 +318,11 @@ export async function open({
     /** @type {object[]} */
     const conditions = [];
     const kept = new Map([
-        ['starmap_choices', JSON.stringify(stored)],
+        [CHOICES_KEY, JSON.stringify(stored)],
         ['trade_route_avoidances', JSON.stringify(avoided)],
     ]);
     Object.assign(globals.window, {
-        krtMapI18n: new Proxy({}, { get: (_target, key) => `${String(key)}{0}` }),
+        krtMapI18n: TEXTS,
         krtI18nText: (value) => value,
         krtFetch: {
             write: async ({ payload, onError }) => {
@@ -257,32 +340,42 @@ export async function open({
                 if (url.endsWith('/measurements/ships')) return readShips();
                 if (url.includes('/ship-types/')) return readDrives(url.split('/')[4]);
                 return url.endsWith('/overview')
-                    ? Promise.resolve({
-                          systems: [
-                              {
-                                  id: 'stanton',
-                                  name: 'Stanton',
-                                  counts: [{ kind: 'STATION', count: 4, shownAtFirst: 4 }],
-                              },
-                          ],
-                          connections: [],
-                      })
-                    : url.includes('/places/')
-                      ? (url.includes('/stock') ? readStock : readPlace)(
-                            url.split('/').slice(3).join('/'),
-                        )
-                      : readSystem(url);
+                    ? Promise.resolve(overview())
+                    : url.includes('/objects/')
+                      ? readObject(url.split('/objects/')[1])
+                      : url.includes('/matches/')
+                        ? readMatches(url.split('/matches/')[1])
+                        : url.includes('/places/')
+                          ? (url.includes('/stock') ? readStock : readPlace)(
+                                url.split('/').slice(3).join('/'),
+                            )
+                          : readSystem(url);
             },
         },
+        history: {
+            pushState: (_state, _title, url) => {
+                visited.push('');
+                goTo(url);
+            },
+            replaceState: (_state, _title, url) => goTo(url),
+        },
+        liveSync: { subscribe: (topic, handlers) => rooms.set(topic, handlers) },
         requestAnimationFrame: (step) => waiting.frames.push(step),
         cancelAnimationFrame: () => {},
         getComputedStyle: () => ({ getPropertyValue: () => '#808080' }),
         matchMedia: (query) => ({ matches: query.includes('reduced-motion') }),
-        setTimeout: (run) => waiting.timers.push(run),
-        clearTimeout: () => waiting.timers.splice(0),
+        setTimeout: (run, delay = 0) => {
+            waiting.started += 1;
+            waiting.timers.set(waiting.started, { run, delay });
+            return waiting.started;
+        },
+        clearTimeout: (id) => waiting.timers.delete(id),
         localStorage: {
             getItem: (key) => kept.get(key) ?? null,
-            setItem: (key, value) => kept.set(key, value),
+            setItem: (key, value) => {
+                kept.set(key, value);
+                if (key === CHOICES_KEY) onStore(JSON.parse(value));
+            },
         },
         sessionStorage: {
             getItem: (key) => tab.get(key) ?? null,
@@ -290,11 +383,25 @@ export async function open({
             removeItem: (key) => tab.delete(key),
         },
         loadGlobe,
+        goodSources,
+        offerGoods: (select, { remoteSource }) => {
+            const held = select.id === 'starmap-good' ? picked : priced;
+            select.searchGoods = remoteSource;
+            select.krtCombobox = {
+                setValue: (value, label = '') =>
+                    Object.assign(
+                        held,
+                        value && label ? { value, label } : { value: '', label: '' },
+                    ),
+                selection: () => ({ ...held }),
+            };
+        },
     });
     const clock = { now: 0 };
     const context = vm.createContext({
         ...globals,
         performance: { now: () => clock.now },
+        URLSearchParams,
         HTMLElement: FakeElement,
         HTMLInputElement: FakeElement,
         ResizeObserver: class {
@@ -309,24 +416,38 @@ export async function open({
         },
     });
     vm.runInContext(`(() => { ${source} })()`, context);
-    /** Lets loading, frames and timers finish. */
+    /** Runs the timers whose time comes within some milliseconds. */
+    const elapse = (within) => {
+        for (const [id, { run, delay }] of [...waiting.timers]) {
+            if (delay <= within && waiting.timers.delete(id)) run();
+        }
+    };
+    /** Lets loading, frames and short timers finish. */
     const rest = async () => {
         for (let round = 0; round < 6; round++) {
             await settle();
             for (const step of waiting.frames.splice(0)) step(clock.now);
-            for (const run of waiting.timers.splice(0)) run();
+            elapse(MOMENT);
         }
     };
     await rest();
     const canvas = element('starmap-canvas');
-    /** Clicks an element that carries data attributes. */
-    const click = async (id, dataset) => {
+    /** Clicks within a region on a button that carries data attributes. */
+    const clickOn = async (region, dataset) => {
         const target = new PagePart();
         target.dataset = dataset;
-        target.closest = () => target;
-        element(id).fire('click', { target });
+        const names = [
+            'button',
+            ...Object.keys(dataset).map(
+                (key) => `[data-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}]`,
+            ),
+        ];
+        target.closest = (selector) =>
+            selector.split(',').some((one) => names.includes(one.trim())) ? target : null;
+        region.fire('click', { target });
         await rest();
     };
+    const click = (id, dataset) => clickOn(element(id), dataset);
     /** Gives the map area another size, as the browser does when a panel opens beside it. */
     const resize = async (width, height) => {
         [canvas.clientWidth, canvas.clientHeight] = [width, height];
@@ -341,6 +462,27 @@ export async function open({
             returning.get('storage')({ key: 'trade_route_avoidances' });
             await rest();
         },
+        visited,
+        /** Goes one step back in the history of the browser. */
+        back: async () => {
+            visited.pop();
+            location.search = visited.at(-1);
+            returning.get('popstate')();
+            await rest();
+        },
+        /** Tells the page that others changed something, and waits until it has followed. */
+        changed: async (topic, sections) => {
+            rooms.get(topic).onChanged(sections);
+            elapse(3_000);
+            await rest();
+        },
+        /** Tells the page that a room is there again after a lost connection. */
+        reconnected: async (topic) => {
+            rooms.get(topic).onResync();
+            elapse(3_000);
+            await rest();
+        },
+        rooms,
         /** Tells the page that its window has the focus again. */
         windowFocused: () => returning.get('focus')(),
         /** Tells the page that its tab is in front again or no longer. */
@@ -384,7 +526,7 @@ export async function open({
         measured,
         conditions,
         /** Reads what the browser remembers of the page. */
-        remembered: () => JSON.parse(kept.get('starmap_choices')),
+        remembered: () => JSON.parse(kept.get(CHOICES_KEY)),
         /** Changes a field of the measurement. */
         change: async (id, change) => {
             const target = Object.assign(element(id), change);
@@ -392,6 +534,14 @@ export async function open({
             await rest();
         },
         rest,
+        /** Counts the timers that wait for some milliseconds. */
+        timersOf: (wanted) =>
+            [...waiting.timers.values()].filter(({ delay }) => delay === wanted).length,
+        /** Lets some seconds pass. */
+        pass: async (seconds) => {
+            elapse(seconds * 1000);
+            await rest();
+        },
         click,
         type: async (term) => {
             element('starmap-search').value = term;
@@ -403,6 +553,57 @@ export async function open({
             target.dataset = { mapView: view };
             target.closest = () => target;
             menu['.map-menu__panel'].fire('click', { target });
+            await rest();
+        },
+        /** What the field for a commodity or item shows, and its two directions. */
+        picked,
+        sides,
+        findGoods: (query) => element('starmap-good').searchGoods(query),
+        /** Chooses a commodity or item in the field, or none. */
+        pick: async (value, label = '') => {
+            Object.assign(picked, { value, label });
+            element('starmap-good').fire('change', {});
+            await rest();
+        },
+        /** Chooses a commodity in the details of an area, or none. */
+        price: async (value, label = '') => {
+            Object.assign(priced, { value, label });
+            element('starmap-area-good').fire('change', {});
+            await rest();
+        },
+        priced,
+        /** Presses a key in the filter panel, which another part may have taken before. */
+        key: (key, defaultPrevented) =>
+            element('starmap-filter').fire('keydown', { key, defaultPrevented }),
+        /** Chooses to buy or to sell. */
+        turn: async (side) => {
+            for (const radio of sides) radio.checked = radio.value === side;
+            element('starmap-sides').fire('change', {});
+            await rest();
+        },
+        /** Switches a layer in the menu. */
+        layer: async (mapLayer, checked) => {
+            const target = Object.assign(new PagePart(), { dataset: { mapLayer }, checked });
+            menu['.map-menu__panel'].fire('change', { target });
+            await rest();
+        },
+        layers: () => menu['[data-map-layers]'].markup,
+        /** The row of a system or object in the list. */
+        row: (id) =>
+            new RegExp(`data-map-id="${id}"[^]*?</button>`).exec(
+                element('starmap-list').markup,
+            )?.[0] ?? '',
+        /** The parts of the filter by selector. */
+        filter,
+        /** Presses a button of the filter panel. */
+        step: (mapFilter) => clickOn(filter['.map-menu__panel'], { mapFilter }),
+        done: () => clickOn(filter['.map-menu__panel'], { mapFilterDone: '' }),
+        stockSwitches,
+        /** Switches one of the switches for stock in the filter panel. */
+        stock: async (dataset, checked) => {
+            const target = Object.assign(new PagePart(), { dataset, checked });
+            target.hasAttribute = (name) => name === 'data-map-with-stock' && !dataset.mapLayer;
+            filter['.map-menu__panel'].fire('change', { target });
             await rest();
         },
         view: () => menu['[data-map-view-name]'].textContent,

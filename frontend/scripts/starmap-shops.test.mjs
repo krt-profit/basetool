@@ -22,6 +22,7 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { flattenModule } from './flatten-module.mjs';
+import { TEXTS } from './starmap-dictionary.mjs';
 
 /** The reads that wait for their answer. */
 const reads = [];
@@ -32,7 +33,7 @@ const context = vm.createContext({
     HTMLElement: class {},
     document: { activeElement: null, documentElement: { lang: 'de' } },
     window: {
-        krtMapI18n: new Proxy({}, { get: (_target, key) => `${String(key)}{0}` }),
+        krtMapI18n: TEXTS,
         krtI18nText: (value) => value,
         setTimeout: (run) => timers.push(run),
         clearTimeout: () => timers.splice(0),
@@ -106,6 +107,7 @@ const SHOPS = {
         },
         { id: 'bar', name: 'Bar', kind: 'BAR', terminalKind: null, itemCount: 0 },
         { id: 'pumps', name: 'Pumps', kind: null, terminalKind: 'FUEL', itemCount: null },
+        { id: 'service', name: 'Resupply', kind: null, itemCount: 0, shopCount: 7 },
     ],
 };
 
@@ -118,11 +120,13 @@ async function openTab() {
     const body = new FakeElement();
     const region = new FakeElement();
     let renders = 0;
-    body.querySelector = () => (tab.opened ? region : null);
+    const count = new FakeElement();
+    body.querySelector = (selector) =>
+        tab.opened ? (selector === '[data-shop-count]' ? count : region) : null;
     const again = () => {
         renders += 1;
         body.innerHTML = tab.render({}, SHOPS);
-        tab.fill(body);
+        tab.fill(body, SHOPS);
     };
     tab.bind(body, again);
     const read = tab.read('lorville');
@@ -133,7 +137,9 @@ async function openTab() {
         tab,
         body,
         region,
+        count,
         said,
+        render: again,
         renders: () => renders,
         /** Presses a key in the search field and tells whether the tab took it. */
         key: (key, value) => {
@@ -161,6 +167,7 @@ async function openTab() {
 
 const items = (count, from = 0) =>
     Array.from({ length: count }, (_none, i) => ({
+        itemId: `item-${from + i}`,
         name: `Item ${from + i}`,
         buyPrice: 10,
         reportedAt: new Date(Date.now() - 172_800_000).toISOString(),
@@ -176,7 +183,9 @@ const items = (count, from = 0) =>
     assert.match(rows[0], /1\.001/);
     assert.doesNotMatch(rows[1], /<button|place-list__value/, 'a shop without items is only named');
     assert.match(rows[1], /shopKind\.BAR/);
-    assert.match(rows[2], /shopKind\.FUEL/);
+    assert.match(rows[2], /shopKind\.FUEL\{0\}<\/span>/, 'a single shop has no number');
+    assert.match(rows[3], /shopKind\.ITEM\{0\} · shop\.times7/, 'folded shops say how many');
+    assert.doesNotMatch(rows[3], /<button/, 'and open nothing');
     assert.equal(page.tab.count({ shopCount: 3 }), 3);
 }
 
@@ -286,4 +295,57 @@ const items = (count, from = 0) =>
     await page.answer({ content: items(1), totalElements: 1 });
     assert.equal(page.renders(), seen, 'the items of a place that is left change nothing');
     assert.equal(page.tab.opened, null);
+}
+
+{
+    const page = await openTab();
+    page.click({ shopId: 'arms' });
+    await page.answer({ content: items(50), totalElements: 60 });
+    page.click({ more: 'items' });
+    await page.answer({ content: items(10, 50), totalElements: 60 });
+    assert.equal(page.count.textContent, 'shop.items1.001');
+    const said = page.said.length;
+
+    const again = page.tab.read('lorville', true);
+    const [cheap, ...others] = items(50).reverse();
+    assert.equal(await page.answer(SHOPS), '/starmap/places/lorville/shops');
+    assert.match(
+        await page.answer({ content: [{ ...cheap, buyPrice: 4 }, ...others], totalElements: 60 }),
+        /page=0$/,
+    );
+    assert.match(await page.answer({ content: items(10, 50), totalElements: 60 }), /page=1$/);
+    await again;
+    page.render();
+    const rows = page.region.markup.split('<li>').slice(1);
+    assert.equal(rows.length, 60, 'as many items as before');
+    assert.match(rows[0], /Item 0</);
+    assert.match(rows[49], /Item 49<[^]*place-list__price is-updated">[^<]*4</);
+    assert.equal(page.region.markup.match(/is-updated/g).length, 1);
+    assert.equal(page.tab.opened, 'arms', 'the shop stays open');
+    assert.equal(page.said.length, said);
+}
+
+{
+    const page = await openTab();
+    page.click({ shopId: 'arms' });
+    await page.answer({ content: items(50), totalElements: 160 });
+    const again = page.tab.read('lorville', true);
+    await page.answer(SHOPS);
+    page.click({ more: 'items' });
+    const pressed = page.answer({ content: items(50, 50), totalElements: 160 }, 1);
+    assert.match(await pressed, /page=1$/);
+    assert.match(await page.answer({ content: items(50), totalElements: 160 }), /page=0$/);
+    assert.match(await page.answer({ content: items(50, 50), totalElements: 160 }), /page=1$/);
+    await again;
+    page.render();
+    assert.match(page.region.markup, /Item 99</, 'a page asked for meanwhile stays');
+
+    const failing = page.tab.read('lorville', true);
+    await page.answer(SHOPS);
+    const failed = assert.rejects(failing, 'the tab hears that the items are the old ones');
+    await page.answer(null);
+    await failed;
+    page.render();
+    assert.equal(page.tab.opened, 'arms');
+    assert.match(page.region.markup, /Item 99</, 'and they stay');
 }

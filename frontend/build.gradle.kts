@@ -1273,6 +1273,17 @@ val testSearchJs =
     inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-frequent.js"))
   }
 
+val testPaletteEntitySearchJs =
+  registerNodeScriptTest(
+    "testPaletteEntitySearchJs",
+    "Tests of the quick access's entity search: the kinds it asks for and what a hit says.",
+    "scripts/krt-palette-entity-search.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testNumberFormatJs =
   registerNodeScriptTest(
     "testNumberFormatJs",
@@ -1557,6 +1568,10 @@ val testReputationUnitJs =
     )
   }
 
+/** The texts of the starmap page as its node tests read them. */
+val starmapTexts =
+  files("scripts/starmap-dictionary.mjs", "src/main/resources/templates/starmap/starmap.html")
+
 val testStarmapDataJs =
   registerNodeScriptTest(
     "testStarmapDataJs",
@@ -1634,6 +1649,7 @@ val testStarmapSearchJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(starmapTexts)
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
@@ -1646,6 +1662,7 @@ val testStarmapShopsJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(starmapTexts)
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
@@ -1658,6 +1675,7 @@ val testStarmapStockJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(starmapTexts)
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
@@ -1675,6 +1693,30 @@ val testStarmapSurfaceJs =
     inputs.file(layout.projectDirectory.file("src/main/resources/static/css/kernel/styles.css"))
   }
 
+val testStarmapFilterJs =
+  registerNodeScriptTest(
+    "testStarmapFilterJs",
+    "Tests of the starmap's filters: which places a kind or a piece of equipment leaves, and what stays.",
+    "scripts/starmap-filter.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testStarmapLiveJs =
+  registerNodeScriptTest(
+    "testStarmapLiveJs",
+    "Tests of what keeps an open starmap current: reads, rooms, changed systems and rows.",
+    "scripts/starmap-live.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testStarmapMenuJs =
   registerNodeScriptTest(
     "testStarmapMenuJs",
@@ -1683,6 +1725,7 @@ val testStarmapMenuJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(starmapTexts)
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
@@ -1695,6 +1738,7 @@ val testStarmapMovesJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(starmapTexts)
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
@@ -1723,8 +1767,55 @@ val testStarmapMeasureJs =
     inputs.file(layout.projectDirectory.file("scripts/fake-page.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/starmap-page-harness.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(starmapTexts)
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testStarmapTextsJs =
+  registerNodeScriptTest(
+    "testStarmapTextsJs",
+    "Tests that the starmap page hands its scripts every text they ask for.",
+    "scripts/starmap-texts.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.files(starmapTexts)
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+  }
+
+val testSearchableSelectJs =
+  registerNodeScriptTest(
+    "testSearchableSelectJs",
+    "Tests of the combobox: what a listener of its change event finds chosen, and a failed search.",
+    "scripts/krt-searchable-select.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.files("scripts/flatten-module.mjs", "scripts/fake-form.mjs")
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testStarmapGoodFieldJs =
+  registerNodeScriptTest(
+    "testStarmapGoodFieldJs",
+    "Tests of the starmap's field for a commodity or item with the shipped combobox and search.",
+    "scripts/starmap-good-field.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.files("scripts/flatten-module.mjs", "scripts/fake-form.mjs")
+    inputs.files(starmapTexts)
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testOrderCollectionLiveJs =
+  registerNodeScriptTest(
+    "testOrderCollectionLiveJs",
+    "Tests that a transfer on an order's collection pages tells the open Lager pages and maps.",
+    "scripts/order-collection-live.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.files("scripts/flatten-module.mjs", "scripts/fake-page.mjs")
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/joborder"))
   }
 
 val testStarmapPageJs =
@@ -2055,6 +2146,7 @@ tasks.named("check").configure {
     testOrdersMoneyShortfallJs,
     testOrderMoneyRecoveryJs,
     testSearchJs,
+    testPaletteEntitySearchJs,
     testNumberFormatJs,
     testNumberInputSwapJs,
     testLocalisedNameJs,
@@ -2074,7 +2166,9 @@ tasks.named("check").configure {
     testRefineryOrdersFilterJs,
     testReputationUnitJs,
     testStarmapDataJs,
+    testStarmapFilterJs,
     testStarmapGlobeJs,
+    testStarmapLiveJs,
     testStarmapMenuJs,
     testStarmapMovesJs,
     testStarmapPageJs,
@@ -2087,6 +2181,10 @@ tasks.named("check").configure {
     testStarmapMeasureJs,
     testStarmapRegionJs,
     testStarmapWaysJs,
+    testStarmapTextsJs,
+    testStarmapGoodFieldJs,
+    testSearchableSelectJs,
+    testOrderCollectionLiveJs,
     testLoanerMatrixJs,
     testLoanerPairsJs,
     testLoanerTextsJs,

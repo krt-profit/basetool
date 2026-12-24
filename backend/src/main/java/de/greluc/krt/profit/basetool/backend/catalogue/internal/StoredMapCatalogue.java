@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectPresence;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectVisibility;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapPresenceReader;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapRedirectReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapStationLink;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapSystemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapUexName;
@@ -50,7 +51,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-class StoredMapCatalogue implements MapCatalogueReader, MapPresenceReader {
+class StoredMapCatalogue implements MapCatalogueReader, MapPresenceReader, MapRedirectReader {
 
   private static final Sort BY_ID = Sort.by("id");
 
@@ -59,6 +60,7 @@ class StoredMapCatalogue implements MapCatalogueReader, MapPresenceReader {
   private final MapPlaceRepository places;
   private final MapPlaceContentsReader contents;
   private final StarmapVisibility visibility;
+  private final StarmapObjectRedirectRepository redirects;
 
   @NotNull
   @Override
@@ -118,6 +120,12 @@ class StoredMapCatalogue implements MapCatalogueReader, MapPresenceReader {
                 .flatMap(place -> Stream.ofNullable(place.getStarSystemName()))
                 .toList()));
     return new MapObjectSystems(StarSystemNames.of(systems), known, names);
+  }
+
+  @NotNull
+  @Override
+  public Optional<UUID> redirectOf(@NotNull UUID formerId) {
+    return redirects.findTarget(formerId);
   }
 
   /**

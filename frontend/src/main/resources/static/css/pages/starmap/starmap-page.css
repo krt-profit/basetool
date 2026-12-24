@@ -5,6 +5,33 @@
         max-width: none;
         padding: 0;
     }
+    .map-top__row:has(> .map-filter) {
+        position: relative;
+        align-self: stretch;
+    }
+    .map-filter {
+        position: static;
+    }
+    .map-filter > .map-menu__panel {
+        width: min(34rem, 100%);
+    }
+    .map-filter__good {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-3);
+    }
+    .map-filter__good > .form-group {
+        flex: 1 1 14rem;
+        margin: 0;
+    }
+    .map-filter__foot {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: var(--space-2);
+        margin-top: var(--space-4);
+    }
     .map-page__panel > .tab-nav {
         padding-inline: var(--space-1);
     }
@@ -61,6 +88,9 @@
         .place-head__actions {
             display: none;
         }
+    }
+    .place-note:not(:empty) {
+        padding: var(--space-2) var(--space-3);
     }
     .place-facts {
         margin: 0;

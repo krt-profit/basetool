@@ -264,6 +264,8 @@ interface KrtReadError extends Error {
     reason: 'refused' | 'status' | 'not-json';
     /** The parsed `problem+json` / JSON body of a non-2xx answer, else null. */
     problem: any;
+    /** The seconds of the answer's `Retry-After`, else null. */
+    retryAfter: number | null;
 }
 
 /** Options for the fragment-swap helpers. */
@@ -835,6 +837,8 @@ interface KrtComboboxI18n extends Partial<Record<string, unknown>> {
     invalid?: string;
     /** Shown while a remote query is in flight. */
     loading?: string;
+    /** Shown when a remote query failed. */
+    failed?: string;
     /** Per-remote-source label overrides, keyed by combobox kind. */
     kinds?: Record<string, Partial<Omit<KrtComboboxI18n, 'kinds'>>>;
 }
@@ -874,6 +878,8 @@ interface KrtComboboxConfig {
     invalidText?: string;
     /** The text shown while loading. */
     loadingText?: string;
+    /** The text shown when loading failed. */
+    failedText?: string;
     /** The result cap, 50 when absent. */
     maxResults?: string | number;
     /** The on-demand option source, used instead of filtering the static list. */

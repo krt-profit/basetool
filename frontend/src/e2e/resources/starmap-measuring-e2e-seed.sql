@@ -53,3 +53,9 @@ VALUES ('0e2e0000-0000-4000-8000-000000009121', '0e2e0000-0000-4000-8000-0000000
         'hardpoint_quantum_drive', 1, 1, '{QuantumDrive}', '{}', '{}', '{}', 'LOADOUT',
         '0e2e0000-0000-4000-8000-000000009110')
 ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO shop (id, shop_key, p4k_uuid, registry_name, starmap_object_id)
+VALUES ('0e2e0000-0000-4000-8000-000000009130', 'e2emeasuring,outfitter,1',
+        '0e2e0000-0000-4000-8000-0000000091d0', 'SCShop_E2E_Outfitter',
+        '0e2e0000-0000-4000-8000-000000009101')
+ON CONFLICT (id) DO NOTHING;

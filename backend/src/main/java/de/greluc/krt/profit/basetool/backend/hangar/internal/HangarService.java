@@ -48,6 +48,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import de.greluc.krt.profit.basetool.backend.scope.api.OrgUnitStampingService;
+import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockCount;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -283,6 +284,16 @@ public class HangarService {
   public @NotNull List<LocationReferenceDto> getMyShipLocations(
       @NotNull UUID userId, @Nullable LoanerVisibility visibility) {
     return shipRepository.findLocationsByOwnerId(userId, hiddenFlag(visibility));
+  }
+
+  /**
+   * Counts the user's ships and shown loaners by the storage place they lie at (REQ-MAP-021).
+   *
+   * @param userId owner id
+   * @return each place with a ship once
+   */
+  public @NotNull List<MapStockCount> countMyShipsByLocation(@NotNull UUID userId) {
+    return shipRepository.countByLocation(userId, hiddenFlag(null));
   }
 
   /**

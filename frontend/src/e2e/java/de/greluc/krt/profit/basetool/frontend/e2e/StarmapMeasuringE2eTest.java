@@ -27,6 +27,7 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import java.nio.file.Path;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
@@ -38,7 +39,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
  * Measures over three seeded outposts on the starmap page {@code /starmap}: the distance, the
- * flight time of a chosen ship and taking a point back (REQ-MAP-001, REQ-MAP-004).
+ * flight time of a chosen ship, taking a point back, and the same with keys alone (REQ-MAP-001,
+ * REQ-MAP-004, REQ-MAP-025).
  */
 @Tag("e2e")
 class StarmapMeasuringE2eTest {
@@ -93,6 +95,72 @@ class StarmapMeasuringE2eTest {
   /** Chooses three points, the last by keyboard, then a ship, and takes the last point back. */
   @Test
   void aMemberMeasuresAndTakesAPointBack() {
+    onTheMap(page -> {
+      row(page, SYSTEM).click();
+      page.locator("#starmap-measure-toggle").click();
+      Locator points = page.locator("#starmap-measure-body [data-measure-point]");
+      Locator legs = page.locator("#starmap-measure-body .route-leg");
+      Locator total = page.locator("#starmap-measure-body .measure__total");
+
+      row(page, WEST).click();
+      assertThat(points).hasCount(1);
+      row(page, EAST).click();
+      assertThat(total).containsText("5 Gm");
+      press(row(page, NORTH), "Enter");
+      assertThat(points).hasCount(3);
+      assertThat(legs.last()).containsText("2 Gm");
+      assertThat(total).containsText("7 Gm");
+
+      E2eSupport.selectComboboxByValue(
+          page.locator(".krt-combobox:has(#starmap-measure-ship) .krt-combobox__input"),
+          "type:" + SHIP_TYPE);
+      assertThat(total).containsText(Pattern.compile("7 Gm · \\d+(:\\d\\d min| s)"));
+      assertThat(page.locator("#starmap-measure-body")).containsText("E2E Measuring Drive");
+
+      page.locator("[data-measure-do='back']").click();
+      assertThat(points).hasCount(2);
+      assertThat(total).containsText(Pattern.compile("5 Gm · \\d+(:\\d\\d min| s)"));
+    });
+  }
+
+  /**
+   * Selects a place, opens a tab, filters and measures with keys alone and without the drawing
+   * (REQ-MAP-025).
+   */
+  @Test
+  void theKeyboardAndTheListAreEnough() {
+    onTheMap(page -> {
+      press(row(page, SYSTEM), "Enter");
+      press(row(page, WEST), "Enter");
+      assertThat(row(page, WEST)).hasAttribute("aria-current", "true");
+      Locator shops = page.locator("#starmap-details-tabs [data-details-tab='shops']");
+      press(shops, "Enter");
+      assertThat(shops).hasAttribute("aria-current", "page");
+
+      press(page.locator("#starmap-filter [aria-controls]"), "Enter");
+      Locator outposts = page.locator("#starmap-filter [data-map-filter='kind:OUTPOST']");
+      press(outposts, "Enter");
+      assertThat(row(page, EAST)).hasCount(0);
+      press(outposts, "Enter");
+      assertThat(row(page, EAST)).isVisible();
+      press(outposts, "Escape");
+      assertThat(outposts).isHidden();
+
+      press(page.locator("#starmap-measure-toggle"), "Enter");
+      press(row(page, WEST), "Enter");
+      press(row(page, EAST), "Enter");
+      assertThat(page.locator("#starmap-measure-body .measure__total")).containsText("5 Gm");
+      press(page.locator("[data-measure-do='back']"), "Enter");
+      assertThat(page.locator("#starmap-measure-body [data-measure-point]")).hasCount(1);
+    });
+  }
+
+  /**
+   * Runs a journey on the signed-in member's map and keeps a picture of a failure.
+   *
+   * @param journey what the member does
+   */
+  private static void onTheMap(Consumer<Page> journey) {
     String baseUrl = STACK.baseUrl();
     Path storageState = E2eSupport.authenticatedStorageState(browser, baseUrl, USERNAME, PASSWORD);
     try (BrowserContext context =
@@ -103,36 +171,24 @@ class StarmapMeasuringE2eTest {
       Page page = context.newPage();
       try {
         E2eSupport.navigate(page, baseUrl + "/starmap");
-        row(page, SYSTEM).click();
-        page.locator("#starmap-measure-toggle").click();
-        Locator points = page.locator("#starmap-measure-body [data-measure-point]");
-        Locator legs = page.locator("#starmap-measure-body .route-leg");
-        Locator total = page.locator("#starmap-measure-body .measure__total");
-
-        row(page, WEST).click();
-        assertThat(points).hasCount(1);
-        row(page, EAST).click();
-        assertThat(total).containsText("5 Gm");
-        row(page, NORTH).focus();
-        page.keyboard().press("Enter");
-        assertThat(points).hasCount(3);
-        assertThat(legs.last()).containsText("2 Gm");
-        assertThat(total).containsText("7 Gm");
-
-        E2eSupport.selectComboboxByValue(
-            page.locator(".krt-combobox:has(#starmap-measure-ship) .krt-combobox__input"),
-            "type:" + SHIP_TYPE);
-        assertThat(total).containsText(Pattern.compile("7 Gm · \\d+(:\\d\\d min| s)"));
-        assertThat(page.locator("#starmap-measure-body")).containsText("E2E Measuring Drive");
-
-        page.locator("[data-measure-do='back']").click();
-        assertThat(points).hasCount(2);
-        assertThat(total).containsText(Pattern.compile("5 Gm · \\d+(:\\d\\d min| s)"));
+        journey.accept(page);
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "starmap-measuring");
         throw failure;
       }
     }
+  }
+
+  /**
+   * Presses a key on an element that takes the focus.
+   *
+   * @param part the element
+   * @param key the key
+   */
+  private static void press(Locator part, String key) {
+    part.focus();
+    assertThat(part).isFocused();
+    part.page().keyboard().press(key);
   }
 
   /**

@@ -3262,7 +3262,7 @@ or its last storage place was deleted (`storage_place_missing_since`, V561).
 A proposal creates nothing. An admin confirms it through the storage-place dialog of REQ-P4K-036,
 typing the curated name, which for a city or space station opens with the UEX name; the created
 place settles the proposal. An admin dismisses a proposal for
-good, after a confirmation that says so: the dismissal is a row of
+good, after a confirmation that says so and names the object with its class name: the dismissal is a row of
 `starmap_storage_proposal_dismissal` (V491), deleted only with its object, audited
 `CATALOGUE_STORAGE_PLACE_PROPOSAL_DISMISSED` with the object's GUID, and there is no restore. The
 list is computed from the stored registrations, so a later APPLY that drops or changes a
@@ -3493,6 +3493,7 @@ or stays (REQ-P4K-117). A `SET` names the object by id and P4K GUID (REQ-P4K-117
   `Deakins Research Outpost`; `Delamar`, a UEX planet, links to the game's only `Delamar`, a moon.
 - [x] Of a placed and an unplaced record of one name, the placed one links.
 - [x] An orbit takes the link of the planet with its UEX id; a terminal is never name-matched.
+- [x] A search for `Area 18` finds the object `Area18`, and the other way round.
 
 The tables are linked parents first: `star_system`, `planet`, `orbit`, `moon`, `city`,
 `space_station`, `outpost`, `poi`, `terminal`. A name is normalised to lower case without
@@ -3546,8 +3547,9 @@ The link columns are not mapped on the UEX entities, so a UEX sync never writes 
 `PUT /api/v1/catalog/admin/starmap/places/{kind}/{id}/link`; the request echoes the link and the
 manual flag the admin saw and is a `409` when either changed meanwhile, so it never collides with an
 edit of the row's UEX data. The row names its storage place, and the page offers no `CLEAR` for
-such a row. `SET` and `CLEAR` mark the link manual (`starmap_link_manual`), which
-every APPLY leaves alone.
+such a row. The search for the object to link compares class names and names without case and blanks,
+so `Area 18` finds `Area18`; the search of the UEX rows compares their names the same way. `SET` and
+`CLEAR` mark the link manual (`starmap_link_manual`), which every APPLY leaves alone.
 
 **Enforced by:** `P4kStarmapLinkTest`, `StarmapCandidatesTest`, `StarmapNameKeysTest`,
 `StarmapLinkRunTest`, `StarmapPlaceKindTest`, `StarmapParentLinksTest`,
@@ -3599,6 +3601,8 @@ confirmation.
 - [x] An admin creates a storage place on a hidden object with an open proposal; the object stays
   hidden, and a second place on it is refused.
 - [x] An APPLY creates no `location` row.
+- [x] A taken name is refused as such at the name field, and the dialog stays open with the input; a
+  second place on one object is another conflict and closes it.
 
 `city.uex_reported` and `space_station.uex_reported` note whether the last complete feed contained the
 row; the UEX sync alone writes them, and only this rule reads them. `is_available_live` stays as UEX
@@ -3608,8 +3612,16 @@ last stated it.
 without one or on an object that is neither visible nor carries an open proposal) that carries none
 yet (`409`), audited `CATALOGUE_STORAGE_PLACE_CREATED`. The request names the object by id and P4K
 GUID (REQ-P4K-117). The object is set on create only; the shared
-id lets one object carry at most one place. A fresh installation has no storage places before its
-first P4K import; demo and E2E data create their own starmap objects.
+id lets one object carry at most one place. A new name that another place has, ignoring case, is refused;
+a taken name is the only `409` with the code `DUPLICATE_ENTITY`, for a new place and for a renamed one.
+
+Many objects share a name, so the dialog that creates a place shows the object's class name and star
+system beside its name. A taken name is told at the name field, where a screen reader announces it, and the
+dialog keeps the input; when the dialog was closed meanwhile, a toast tells it. The check before the
+write ignores case; the unique constraint of the database does not. Of two admins who save the same
+spelling at the same moment, the second gets the same answer, because the constraint is mapped to that
+code; two spellings that differ in case can both be saved then. A fresh installation has no storage
+places before its first P4K import; demo and E2E data create their own starmap objects.
 
 **Enforced by:** `LocationStarmapNodeTest`, `LocationServiceTest`, `P4kStarmapImportTest`,
 `UexSyncStoragePlacesTest`, `StoragePlaceRelinkTest`, `P4kStoragePlaceFollowTest`,
@@ -3736,11 +3748,13 @@ for another object by now is `409` and changes nothing. The page then says so an
 A page that sends no GUID, or no body at all, was loaded from an older version of the app; the
 frontend answers `422` with the message to reload the page, which the scripts of that version show.
 
-**A link change locks before it reads.** Like a move it runs under the `SyncCoordinator` lock without
-waiting and is refused with `409` while an import or a source sync runs, so the two never wait for
-each other's objects. It locks the picked object, the one the row links to so far and the one of the
-place left behind, in the order of their ids, and only then reads the row and its storage place. A
-place created meanwhile is therefore seen, and its link stays protected.
+**A link change locks before it reads.** Like a move it runs under the `SyncCoordinator` lock. It waits
+at most 1.5 s for it, half the frontend's shortest limit on a backend call, so the answer arrives before
+the page gives up. That lets another admin's change end first; while an import or a source sync runs on,
+the change is refused with `409`, so the two never wait for each other's objects. It locks the picked
+object, the one the row links to so far and the one of the place left behind, in the order of their
+ids, and only then reads the row and its storage place. A place created meanwhile is therefore seen, and
+its link stays protected.
 
 What an admin set on an object, its visibility override and its hiding (REQ-P4K-038), follows the
 GUID too. The station's link counts as set by hand afterwards. The place then references the city and
@@ -3756,10 +3770,13 @@ the space station that link to B; one that stays with A is without a storage pla
   its link can be cleared.
 - [x] A `CLEAR` or a `SET` that meets a storage place created at the same moment waits and is refused.
 - [x] A link change while an import runs is refused with `409` and changes nothing.
+- [x] A link change or a move waits for another admin's change that ends within 1.5 s, and its wait
+  stays at or below half of the frontend's shortest limit.
 - [x] A creation, a dismissal, a link and a move with a GUID the object no longer has are refused with
   `409`, also when the move that changed it is still running; without the GUID they are `400`.
 
-**Enforced by:** `StoragePlaceRelinkTest`, `StarmapObjectLocksTest`, `StarmapObjectWriteContractTest`,
+**Enforced by:** `StoragePlaceRelinkTest`, `StarmapLinkWaitBoundTest`, `StarmapObjectLocksTest`,
+`StarmapObjectWriteContractTest`,
 `StarmapStorageProposalDismissalTest`, `LocationStarmapNodeTest`, `P4kLocationReviewActionsTest`,
 `StarmapObjectMoverColumnsTest`, `AdminStarmapControllerTest`, `AdminStarmapControllerMvcTest`,
 `frontend/scripts/catalogue-admin.test.mjs` · **Code:** `StoragePlaceRelinker`,
@@ -3846,7 +3863,9 @@ case is never visible. The override is `starmap_object.visibility_override` (`VI
 `null` for the rule), set at `PUT /api/v1/catalog/admin/starmap/objects/{id}/visibility` with the
 object's version and audited `CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN` (`visibility=VISIBLE|HIDDEN|RULE`).
 The admin page `/admin/starmap` lists the objects with their visibility and the UEX rows with their
-links; a peer admin's link, visibility or storage-place change and an APPLY reload both lists in
+links. It names each P4K fact of an object, on a phone also the visibility, the setting, the system and the
+linked object, which carry their column's label there, and every action and setting of a row is reachable on
+every device class without scrolling the list sideways. A peer admin's link, visibility or storage-place change and an APPLY reload both lists in
 place through the `catalogue-admin` room's `starmap` section (REQ-FE-010), and each announces the
 `catalogue` room's `starmap` section for the open starmaps, as a UEX sync does. A dismissed
 storage-place proposal stays with the admins. Every list read of the admin
@@ -4154,10 +4173,10 @@ list means the file lists no item.
 The rows are `shop_item` (V354); `shop.inventory` is `null` exactly while the list is unknown. APPLY
 replaces the rows of every listed shop with the GUIDs that resolve to a `game_item`; an unknown list
 leaves none. `GET /api/v1/game-items/{id}/catalogue` carries `availableAt`: the shops that are
-neither stamped nor hidden and whose list names the item, each with its linked terminal's name,
-its registry and entity name, its star system and its place's names, one per name and place. The
-item page names a shop by its terminal, else its registry name, and shows an empty list as
-unknown, never as "not available". An item merge moves the rows onto the survivor.
+neither stamped nor hidden and whose list names the item, each with the name members read
+(REQ-MAP-018), its star system and its place's names, one per name and place, by star system and then
+by that name. The item page shows an
+empty list as unknown, never as "not available". An item merge moves the rows onto the survivor.
 
 **Enforced by:** `P4kShopImportTest`, `InventoryPageControllerMvcTest` · **Code:**
 `ItemCatalogueDetailsService`, `catalogue/fragments/item-catalogue.html` · **ADR:**

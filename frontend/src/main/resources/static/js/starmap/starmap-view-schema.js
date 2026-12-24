@@ -26,6 +26,7 @@ import { WAY_PIECES } from '/js/starmap/starmap-courses.js';
 import { MARKER_RADIUS, objectNode, overviewFrame } from '/js/starmap/starmap-frame.js';
 import { isPlace } from '/js/starmap/starmap-model.js';
 import { comparePlaces, fromCentreOutwards } from '/js/starmap/starmap-place-groups.js';
+import { freeRoom } from '/js/starmap/starmap-room.js';
 
 /** @import { MapFrame, MapLine, MapSize, ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { ViewPoint } from '/js/starmap/starmap-glide.js' */
@@ -172,25 +173,26 @@ export class SchemaView {
                 (x - this.centre.x) * this.scale,
                 (y - this.centre.y) * this.scale,
             ]);
+        const free = freeRoom(size);
         if (focus === null) {
-            const middle = { x: size.width / 2, y: size.height / 2 };
             this.extent = { width: size.width, height: size.height };
             return overviewFrame(
                 model,
-                ([x, y]) => place(middle.x + x * middle.x, middle.y + y * middle.y),
+                ([x, y]) => place(free.x + (x * free.width) / 2, free.y + (y * free.height) / 2),
                 size,
                 this.scale,
             );
         }
         const { root, rows } = treeOf(model, focus);
         const rowHeight = size.touch ? ROW_HEIGHT.touch : ROW_HEIGHT.mouse;
+        const width = free.x + free.width / 2 - TREE.left;
         const above = TREE.top + TREE.firstRow;
         const fitting = Math.max(1, Math.floor((size.height - above - ROOM_BELOW) / rowHeight));
         const gutter = model.passed.size > 0 ? WAY_ROOM : 0;
-        const room = Math.max(1, Math.floor((size.width - TREE.left) / (COLUMN_WIDTH + gutter)));
+        const room = Math.max(1, Math.floor(width / (COLUMN_WIDTH + gutter)));
         const columns = Math.max(1, Math.min(room, Math.ceil(rows.length / fitting)));
         const perColumn = Math.ceil(rows.length / columns);
-        const columnWidth = (size.width - TREE.left) / columns;
+        const columnWidth = width / columns;
         this.extent = {
             width: size.width,
             height: Math.max(size.height, above + perColumn * rowHeight + ROOM_BELOW),
@@ -305,6 +307,7 @@ export class SchemaView {
      */
     bringIntoView(id, model, focus, size) {
         const node = this.frame(model, focus, size).nodes.find((one) => one.id === id);
-        if (node) this.pan(size.width / 2 - node.x, size.height / 2 - node.y, size);
+        const { x, y } = freeRoom(size);
+        if (node) this.pan(x - node.x, y - node.y, size);
     }
 }

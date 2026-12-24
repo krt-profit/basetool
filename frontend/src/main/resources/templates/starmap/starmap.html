@@ -9,7 +9,7 @@
 <body>
 <th:block th:fragment="pageContent">
 <main class="starmap-main" data-testid="starmap-page">
-    <div class="map-page" id="starmap">
+    <div class="map-page" id="starmap" th:data-hangar-topic="${hangarLiveSyncTopic}">
         <div class="map-page__bar">
             <h1 class="map-page__title" th:text="#{starmap.page.title}">Sternenkarte</h1>
             <nav class="map-crumbs" th:aria-label="#{starmap.page.crumbs}">
@@ -33,12 +33,45 @@
                                 <label class="krt-switch"><input type="checkbox" role="switch" checked data-map-stars><span th:text="#{starmap.page.stars}">Sternenfeld</span></label>
                             </div>
                         </div>
+                        <div class="map-menu map-filter" id="starmap-filter">
+                            <button type="button" class="btn btn-ghost" aria-expanded="false" aria-controls="starmap-filter-panel" th:aria-label="#{starmap.page.filter}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-filter"/></svg> <span th:text="#{starmap.page.filter}">Filter</span> <span class="filter-count" data-map-filter-count hidden></span></button>
+                            <div class="map-menu__panel" id="starmap-filter-panel" role="group" th:aria-label="#{starmap.page.filter}" hidden>
+                                <h3 class="map-menu__title" th:text="#{starmap.page.good.title}">Ware</h3>
+                                <div class="map-filter__good">
+                                    <div class="form-group">
+                                        <label class="visually-hidden" for="starmap-good" th:text="#{starmap.page.good.label}">Ware oder Gegenstand</label>
+                                        <select id="starmap-good" th:data-combobox-placeholder="#{starmap.page.good.placeholder}"><option value="" th:text="#{starmap.page.good.any}">Keine Ware</option></select>
+                                    </div>
+                                    <div class="krt-segmented krt-segmented--sm" id="starmap-sides" role="radiogroup" th:aria-label="#{starmap.page.good.sides}">
+                                        <label class="krt-segmented__item"><input type="radio" name="starmap-side" value="BUY" checked><span th:text="#{starmap.page.good.buy}">Kaufen</span></label>
+                                        <label class="krt-segmented__item"><input type="radio" name="starmap-side" value="SELL"><span th:text="#{starmap.page.good.sell}">Verkaufen</span></label>
+                                    </div>
+                                </div>
+                                <h3 class="map-menu__title" id="starmap-equipment-title" th:text="#{starmap.page.equipment}">Ausrüstung</h3>
+                                <p class="form-hint" th:text="#{starmap.page.filter.all}">Ein Ort muss alles Gewählte haben.</p>
+                                <ul class="count-tiles" aria-labelledby="starmap-equipment-title" data-map-equipment></ul>
+                                <h3 class="map-menu__title" th:text="#{starmap.page.tab.stock}">Bestand</h3>
+                                <label class="krt-switch"><input type="checkbox" role="switch" data-map-layer="stock-own"><span th:text="#{starmap.page.layer.stock-own}">Mein Bestand</span></label>
+                                <label class="krt-switch"><input type="checkbox" role="switch" data-map-layer="stock-unit"><span th:text="#{starmap.page.layer.stock-unit}">Bestand der Einheit</span></label>
+                                <label class="krt-switch"><input type="checkbox" role="switch" data-map-with-stock aria-describedby="starmap-stock-hint"><span th:text="#{starmap.page.filter.withStock.switch}">Nur Orte mit Bestand</span></label>
+                                <p class="form-hint" id="starmap-stock-hint" data-map-stock-hint th:text="#{starmap.page.filter.withStock.hint}">Schalte zuerst einen Bestand ein.</p>
+                                <h3 class="map-menu__title" id="starmap-kinds-title" th:text="#{starmap.page.filter.kindsTitle}">Arten</h3>
+                                <ul class="count-tiles" aria-labelledby="starmap-kinds-title" data-map-kinds></ul>
+                                <div class="map-filter__foot">
+                                    <button type="button" class="btn btn-ghost" data-map-filter="reset" th:text="#{starmap.page.filter.reset}">Zurücksetzen</button>
+                                    <button type="button" class="btn btn-ghost" data-map-filter-done th:text="#{starmap.page.filter.done}">Fertig</button>
+                                </div>
+                            </div>
+                        </div>
                         <button type="button" class="btn btn-ghost" id="starmap-measure-toggle" aria-pressed="false"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-ruler"/></svg> <span th:text="#{starmap.page.measure}">Messen</span></button>
                     </div>
+                    <div class="map-top__row" id="starmap-chips" role="group" th:aria-label="#{starmap.page.filter.chips}"></div>
                 </div>
                 <div class="map-bottom">
                     <div id="starmap-status" role="status"></div>
                     <div id="starmap-alerts" role="alert"></div>
+                    <div id="starmap-message" role="status"></div>
+                    <button type="button" class="krt-livesync-pill" id="starmap-updates" hidden th:text="#{starmap.page.updates}">Neue Kartendaten zeigen</button>
                 </div>
                 <div class="map-controls" id="starmap-controls">
                     <button type="button" class="btn btn-ghost btn-icon" id="starmap-up" data-map-control="up" th:aria-label="#{starmap.page.up}" th:title="#{starmap.page.up}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-up"/></svg></button>
@@ -79,6 +112,13 @@
                 <button type="button" class="map-page__grip"><span class="visually-hidden" th:text="#{starmap.page.details.grip}">Höhe der Details ändern</span></button>
                 <header class="map-page__head place-head" id="starmap-details-head"></header>
                 <nav class="tab-nav" id="starmap-details-tabs" th:aria-label="#{starmap.page.details.tabs}"></nav>
+                <div class="place-facts" id="starmap-area-goods" hidden>
+                    <div class="form-group">
+                        <label for="starmap-area-good" th:text="#{starmap.page.area.good}">Beste Preise einer Ware</label>
+                        <select id="starmap-area-good" th:data-combobox-placeholder="#{starmap.page.area.placeholder}"><option value="" th:text="#{starmap.page.good.any}">Keine Ware</option></select>
+                    </div>
+                </div>
+                <div class="place-note" id="starmap-details-note" role="alert"></div>
                 <div class="map-page__body map-page__body--flush" id="starmap-details-body" tabindex="-1"></div>
             </aside>
         </div>
@@ -127,6 +167,61 @@
         'kind.ASTEROID_BASE': /*[[#{starmap.page.kind.ASTEROID_BASE}]]*/ 'Asteroidenbasis',
         'kind.INSTALLATION': /*[[#{starmap.page.kind.INSTALLATION}]]*/ 'Anlage',
         'kind.SPECIAL_SITE': /*[[#{starmap.page.kind.SPECIAL_SITE}]]*/ 'Besonderer Ort',
+        'filter': /*[[#{starmap.page.filter}]]*/ 'Filter',
+        'filter.active': /*[[#{starmap.page.filter.active}]]*/ 'Filter, {0} aktiv',
+        'filter.remove': /*[[#{starmap.page.filter.remove}]]*/ 'Filter {0} entfernen',
+        'filter.reset': /*[[#{starmap.page.filter.reset}]]*/ 'Zurücksetzen',
+        'filter.only': /*[[#{starmap.page.filter.only}]]*/ 'Nur {0}',
+        'filter.kinds': /*[[#{starmap.page.filter.kinds}]]*/ '{0} von 9 Arten',
+        'filter.withStock': /*[[#{starmap.page.filter.withStock}]]*/ 'Nur mit Bestand',
+        'filter.source': /*[[#{starmap.page.filter.source}]]*/ 'Quelle: {0}',
+        'filter.none': /*[[#{starmap.page.filter.none}]]*/ 'Kein Signal: hier passt kein Ort zu allen Filtern.',
+        'filter.offKind': /*[[#{starmap.page.filter.offKind}]]*/ '1 weiterer Treffer in ausgeschalteten Arten:',
+        'filter.offKinds': /*[[#{starmap.page.filter.offKinds}]]*/ '{0} weitere Treffer in ausgeschalteten Arten:',
+        'filter.showKinds': /*[[#{starmap.page.filter.showKinds}]]*/ 'einblenden',
+        'filter.outsideOne': /*[[#{starmap.page.filter.outsideOne}]]*/ '1 weitere Fundstelle außerhalb des Filters:',
+        'filter.outside': /*[[#{starmap.page.filter.outside}]]*/ '{0} weitere Fundstellen außerhalb des Filters:',
+        'filter.clear': /*[[#{starmap.page.filter.clear}]]*/ 'Filter aufheben',
+        'kinds.CELESTIAL_BODY': /*[[#{starmap.page.kinds.CELESTIAL_BODY}]]*/ 'Himmelskörper',
+        'kinds.LANDING_ZONE': /*[[#{starmap.page.kinds.LANDING_ZONE}]]*/ 'Landezonen',
+        'kinds.GATEWAY': /*[[#{starmap.page.kinds.GATEWAY}]]*/ 'Gateways',
+        'kinds.STATION': /*[[#{starmap.page.kinds.STATION}]]*/ 'Stationen',
+        'kinds.OUTPOST': /*[[#{starmap.page.kinds.OUTPOST}]]*/ 'Außenposten',
+        'kinds.LAGRANGE_POINT': /*[[#{starmap.page.kinds.LAGRANGE_POINT}]]*/ 'Lagrange-Punkte',
+        'kinds.ASTEROID_BASE': /*[[#{starmap.page.kinds.ASTEROID_BASE}]]*/ 'Asteroidenbasen',
+        'kinds.INSTALLATION': /*[[#{starmap.page.kinds.INSTALLATION}]]*/ 'Anlagen',
+        'kinds.SPECIAL_SITE': /*[[#{starmap.page.kinds.SPECIAL_SITE}]]*/ 'Besondere Orte',
+        'good.unnamed': /*[[#{starmap.page.good.unnamed}]]*/ 'Ware',
+        'good.search': /*[[#{starmap.page.good.search}]]*/ 'Die Suche nach {0}',
+        'good.notFound': /*[[#{starmap.page.good.notFound}]]*/ 'Ware oder Gegenstand nicht gefunden.',
+        'good.BUY': /*[[#{starmap.page.good.BUY}]]*/ '{0} kaufen',
+        'good.SELL': /*[[#{starmap.page.good.SELL}]]*/ '{0} verkaufen',
+        'good.place.BUY': /*[[#{starmap.page.good.place.BUY}]]*/ '1 Ort verkauft {0}',
+        'good.places.BUY': /*[[#{starmap.page.good.places.BUY}]]*/ '{0} Orte verkaufen {1}',
+        'good.place.SELL': /*[[#{starmap.page.good.place.SELL}]]*/ '1 Ort kauft {0}',
+        'good.places.SELL': /*[[#{starmap.page.good.places.SELL}]]*/ '{0} Orte kaufen {1}',
+        'good.hint.BUY': /*[[#{starmap.page.good.hint.BUY}]]*/ 'Niedrigster Preis zuerst, aUEC je SCU, alle Systeme.',
+        'good.hint.SELL': /*[[#{starmap.page.good.hint.SELL}]]*/ 'Höchster Preis zuerst, aUEC je SCU, alle Systeme.',
+        'good.hint.item': /*[[#{starmap.page.good.hint.item}]]*/ 'Niedrigster Preis zuerst, alle Systeme.',
+        'filter.kindsTitle': /*[[#{starmap.page.filter.kindsTitle}]]*/ 'Arten',
+        'area.about': /*[[#{starmap.page.area.about}]]*/ 'Über {0}',
+        'area.hint': /*[[#{starmap.page.area.hint}]]*/ 'Eine Zahl antippen filtert die Karte.',
+        'area.entry': /*[[#{starmap.page.area.entry}]]*/ '1 Eintrag',
+        'area.entries': /*[[#{starmap.page.area.entries}]]*/ '{0} Einträge',
+        'area.at': /*[[#{starmap.page.area.at}]]*/ '{0} an {1}',
+        'area.atPlace': /*[[#{starmap.page.area.atPlace}]]*/ '1 Ort',
+        'area.atPlaces': /*[[#{starmap.page.area.atPlaces}]]*/ '{0} Orten',
+        'area.prices': /*[[#{starmap.page.area.prices}]]*/ 'Beste Preise für {0}',
+        'area.BUY': /*[[#{starmap.page.area.BUY}]]*/ 'Kaufen',
+        'area.SELL': /*[[#{starmap.page.area.SELL}]]*/ 'Verkaufen',
+        'area.noPrice': /*[[#{starmap.page.area.noPrice}]]*/ 'Für {0} ist hier kein aktueller Preis bekannt.',
+        'filter.set': /*[[#{starmap.page.filter.set}]]*/ 'Filter gesetzt: {0}',
+        'undo': /*[[#{starmap.page.undo}]]*/ 'Rückgängig',
+        'notFound': /*[[#{starmap.page.notFound}]]*/ 'Ort nicht gefunden.',
+        'target': /*[[#{starmap.page.target}]]*/ 'Der gesuchte Ort',
+        'updates': /*[[#{starmap.page.updates}]]*/ 'Neue Kartendaten zeigen',
+        'updates.name': /*[[#{starmap.page.updates.name}]]*/ 'Der neue Kartenstand',
+        'updates.shown': /*[[#{starmap.page.updates.shown}]]*/ 'Die Karte zeigt jetzt die neuen Daten.',
         'body.SYSTEM': /*[[#{starmap.page.body.SYSTEM}]]*/ 'Sternensystem',
         'body.STAR': /*[[#{starmap.page.body.STAR}]]*/ 'Stern',
         'body.PLANET': /*[[#{starmap.page.body.PLANET}]]*/ 'Planet',
@@ -137,6 +232,7 @@
         'mark.NOT_IN_GAME': /*[[#{starmap.page.mark.NOT_IN_GAME}]]*/ 'Nicht mehr im Spiel',
         'details.close': /*[[#{starmap.page.details.close}]]*/ 'Details schließen',
         'details.loading': /*[[#{starmap.page.details.loading}]]*/ 'Die Details werden geladen',
+        'details.stale': /*[[#{starmap.page.details.stale}]]*/ 'Nicht aktualisiert. Du siehst den letzten Stand.',
         'details.failed': /*[[#{starmap.page.details.failed}]]*/ 'Die Details konnten nicht geladen werden.',
         'tab.overview': /*[[#{starmap.page.tab.overview}]]*/ 'Überblick',
         'about': /*[[#{starmap.page.about}]]*/ '≈ {0}',
@@ -217,9 +313,15 @@
         'more': /*[[#{starmap.page.more}]]*/ 'Weitere anzeigen ({0})',
         'shop.noHits': /*[[#{starmap.page.shop.noHits}]]*/ 'Kein Artikel passt zu „{0}“.',
         'shop.search': /*[[#{starmap.page.shop.search}]]*/ 'Artikel suchen',
+        'shop.times': /*[[#{starmap.page.shop.times}]]*/ '{0}×',
         'shop.back': /*[[#{starmap.page.shop.back}]]*/ 'Alle Läden',
         'shop.item': /*[[#{starmap.page.shop.item}]]*/ '1 Artikel',
         'shop.items': /*[[#{starmap.page.shop.items}]]*/ '{0} Artikel',
+        'limited': /*[[#{starmap.page.limited}]]*/ 'Zu viele Anfragen. Du siehst den letzten Stand, die Karte fragt gleich noch einmal.',
+        'layer.stock-own': /*[[#{starmap.page.layer.stock-own}]]*/ 'Mein Bestand',
+        'layer.stock-unit': /*[[#{starmap.page.layer.stock-unit}]]*/ 'Bestand der Einheit',
+        'sign.stock-own': /*[[#{starmap.page.sign.stock-own}]]*/ 'Eigener Bestand',
+        'sign.stock-unit': /*[[#{starmap.page.sign.stock-unit}]]*/ 'Bestand der Einheit',
         'tab.stock': /*[[#{starmap.page.tab.stock}]]*/ 'Bestand',
         'stock.mine': /*[[#{starmap.page.stock.mine}]]*/ 'Meins',
         'stock.allUnits': /*[[#{starmap.page.stock.allUnits}]]*/ 'Alle meine Org-Einheiten',

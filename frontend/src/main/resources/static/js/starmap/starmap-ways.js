@@ -24,14 +24,14 @@
  */
 
 import { lengthOf, movedRight, partedRuns, pointAlong } from '/js/starmap/starmap-courses.js';
-import { leastCovered } from '/js/starmap/starmap-labels.js';
+import { leastCovered, roomCost } from '/js/starmap/starmap-room.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 
 /** @import { WayRun } from '/js/starmap/starmap-courses.js' */
-/** @import { MapFrame, MapSize, ScreenPoint } from '/js/starmap/starmap-frame.js' */
-/** @import { LabelBox } from '/js/starmap/starmap-labels.js' */
+/** @import { MapFrame, MapNode, MapSize, ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { LayerPath, LayerState, WayKind } from '/js/starmap/starmap-layers.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
+/** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
 
 /**
  * What stands for an object on a level.
@@ -44,6 +44,7 @@ import { mapText } from '/js/starmap/starmap-text.js';
  * @property {boolean} through whether it shines through the globe
  * @property {boolean} dot whether it is a waypoint without a marker of its own
  * @property {boolean} seen whether it lies on screen
+ * @property {MapNode | null} node its node, or null for an object without one
  */
 
 /**
@@ -53,7 +54,7 @@ import { mapText } from '/js/starmap/starmap-text.js';
  * @property {WayRun[]} runs its lines
  * @property {LayerState} state how it is drawn
  * @property {LayerPath['look']} look the colour and stroke
- * @property {{ at: ScreenPoint, text: string, box: LabelBox } | null} label its text, `at` the middle
+ * @property {{ at: ScreenPoint, text: string, box: ScreenBox } | null} label its text, `at` the middle
  * @property {{ at: ScreenPoint, angle: number }} middle the middle of its longest line, and the
  *     direction there in degrees
  * @property {LayerPath} path the way of the layer
@@ -87,7 +88,7 @@ import { mapText } from '/js/starmap/starmap-text.js';
  * @property {StarmapModel} model the loaded objects
  * @property {string | null} focus the level, or null for the overview
  * @property {MapSize} size the map area
- * @property {LabelBox[]} taken what no text may cover; every placed text is added
+ * @property {ScreenBox[]} taken what no text may cover; every placed text is added
  */
 
 /**
@@ -211,7 +212,7 @@ function joinedRuns(runs) {
  * @param {ScreenPoint[]} line the line
  * @param {string} text the text
  * @param {WayGround} ground the level
- * @returns {{ at: ScreenPoint, text: string, box: LabelBox }} the placed text
+ * @returns {{ at: ScreenPoint, text: string, box: ScreenBox }} the placed text
  */
 function placeText(line, text, { size, taken }) {
     const width = text.length * WAY_TEXT.character;
@@ -228,7 +229,7 @@ function placeText(line, text, { size, taken }) {
             box: boxAround(cx, cy, width, WAY_TEXT.height),
         })),
     );
-    const spot = leastCovered(spots, taken, size);
+    const spot = leastCovered(spots, roomCost(size, taken));
     taken.push(spot.box);
     return spot;
 }
@@ -240,7 +241,7 @@ function placeText(line, text, { size, taken }) {
  * @param {number} y its middle from the top
  * @param {number} width its width
  * @param {number} height its height
- * @returns {LabelBox} the box
+ * @returns {ScreenBox} the box
  */
 function boxAround(x, y, width, height) {
     return [x - width / 2, y - height / 2, x + width / 2, y + height / 2];
@@ -283,7 +284,7 @@ function placeExits(crossings, { model, size, taken }) {
                 box: boxAround(cx, y, width, EXIT.height),
             };
         });
-        const { at, box } = leastCovered(spots, taken, size);
+        const { at, box } = leastCovered(spots, roomCost(size, taken));
         taken.push(box);
         return { at, width, to, text };
     });

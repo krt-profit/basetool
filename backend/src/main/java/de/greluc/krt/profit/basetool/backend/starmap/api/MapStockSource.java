@@ -19,8 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.starmap.api;
 
+import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.data.domain.Pageable;
 
 /**
@@ -46,4 +48,14 @@ public interface MapStockSource {
    */
   @NotNull
   MapStockPage read(@NotNull UUID placeId, @NotNull Pageable page);
+
+  /**
+   * Counts what the caller finds on the source's page at every place, the same entries {@link
+   * #read} pages through.
+   *
+   * @return the places with at least one entry, each once, in no order
+   */
+  @NotNull
+  @Unmodifiable
+  List<MapStockCount> places();
 }

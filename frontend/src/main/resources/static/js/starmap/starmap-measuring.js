@@ -142,6 +142,13 @@ export class Measuring {
         this.measurement.start(points);
     }
 
+    /** Follows star systems that were replaced by newer ones: the old values no longer count. */
+    follows() {
+        if (!this.active) return;
+        this.measurement.compare();
+        this.measurement.renew();
+    }
+
     /**
      * Starts a measurement. A place that was chosen is the first point.
      *

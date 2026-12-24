@@ -29,6 +29,7 @@ import com.microsoft.playwright.Playwright;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
@@ -36,10 +37,13 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * The starmap page {@code /starmap} draws the seeded star system, goes into it and into its planet,
- * selects a place and comes back out by keyboard (REQ-MAP-013, REQ-MAP-025).
+ * selects a place and comes back out by keyboard (REQ-MAP-013, REQ-MAP-025). Its filter takes a
+ * commodity and lets it go again, and hands it on in the address (REQ-MAP-023, REQ-MAP-033).
  */
 @Tag("e2e")
 @Tag("browser-sensitive")
@@ -55,9 +59,30 @@ class StarmapE2eTest {
   private static final String PLANET = "0e2e0000-0000-4000-8000-000000009002";
   private static final String OUTPOST = "0e2e0000-0000-4000-8000-000000009003";
 
+  /** The seeded commodity, which only the outpost trades. */
+  private static final String WARE = "E2E Starmap Ware";
+
   /** Asks the browser what the page asks before it offers the view 3D. */
   private static final String HAS_WEBGL2 =
       "() => document.createElement('canvas').getContext('webgl2') !== null";
+
+  /** Keeps what the enforced Content-Security-Policy refuses, Trusted Types included. */
+  private static final String RECORD_VIOLATIONS =
+      "window.refusedByPolicy = [];"
+          + "document.addEventListener('securitypolicyviolation', event =>"
+          + " window.refusedByPolicy.push(event.effectiveDirective + ' ' + event.blockedURI));";
+
+  /** Fills the tiles of the filter with their widest state and names those that do not hold it. */
+  private static final String OVERFULL_TILES =
+      "() => [...document.querySelectorAll('#starmap-filter-panel .count-tile')].filter(tile => {"
+          + " tile.setAttribute('aria-pressed', 'true');"
+          + " const count = tile.querySelector('.count-tile__count');"
+          + " count.textContent = '888';"
+          + " const inner = tile.getBoundingClientRect().right"
+          + " - parseFloat(getComputedStyle(tile).paddingRight);"
+          + " return tile.scrollWidth > tile.clientWidth"
+          + " || count.getBoundingClientRect().right > inner + 0.5;"
+          + "}).map(tile => tile.textContent)";
 
   private static Playwright playwright;
   private static Browser browser;
@@ -128,7 +153,7 @@ class StarmapE2eTest {
 
   /**
    * Requests three.js only once the member chooses 3D, and keeps the level in the new view. A
-   * browser without WebGL 2 is not offered the view.
+   * browser without WebGL 2 is not offered the view. The page's policy refuses nothing on the way.
    */
   @Test
   void theGlobeIsLoadedOnDemandAndKeepsTheLevel() {
@@ -140,6 +165,7 @@ class StarmapE2eTest {
                 .setIgnoreHTTPSErrors(true)
                 .setStorageStatePath(storageState))) {
       Page page = context.newPage();
+      page.addInitScript(RECORD_VIOLATIONS);
       List<String> library = new CopyOnWriteArrayList<>();
       page.onRequest(request -> {
         if (request.url().contains("/js/vendor/")) {
@@ -170,11 +196,146 @@ class StarmapE2eTest {
             library.stream().allMatch(url -> url.matches(".*/three(-core)?-[0-9a-f]{32}\\.js")),
             () -> "unhashed: " + library);
         Assertions.assertEquals(2, library.size());
+        Assertions.assertEquals(List.of(), page.evaluate("() => window.refusedByPolicy"));
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "starmap-globe");
         throw failure;
       }
     }
+  }
+
+  /**
+   * Filters by a commodity in the panel and lets it go again by emptying the field and by its row
+   * for none, passes the filter on in a link, and reads the best price and the folded shops in the
+   * details.
+   */
+  @Test
+  void aCommodityFiltersTheMapUntilItsFieldIsEmpty() {
+    String baseUrl = STACK.baseUrl();
+    Path storageState = E2eSupport.authenticatedStorageState(browser, baseUrl, USERNAME, PASSWORD);
+    try (BrowserContext context =
+        browser.newContext(
+            new Browser.NewContextOptions()
+                .setIgnoreHTTPSErrors(true)
+                .setStorageStatePath(storageState))) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, baseUrl + "/starmap");
+        assertThat(row(page, SYSTEM)).isVisible();
+        page.locator("#starmap-filter > [aria-controls]").click();
+        Locator panel = page.locator("#starmap-filter-panel");
+        Locator field = panel.locator(".krt-combobox__input");
+        Locator chip = chip(page);
+
+        field.fill(WARE);
+        assertThat(option(panel)).isVisible();
+        page.keyboard().press("Escape");
+        assertThat(option(panel)).isHidden();
+        assertThat(panel).isVisible();
+
+        choose(panel);
+        assertThat(chip).isVisible();
+        assertThat(row(page, OUTPOST)).isVisible();
+        String link = page.url();
+        field.fill("");
+        assertThat(chip).hasCount(0);
+
+        choose(panel);
+        assertThat(chip).isVisible();
+        field.fill("nothing");
+        assertThat(option(panel)).hasCount(0);
+        field.click();
+        field.click();
+        panel.locator(".krt-combobox__option--clear").click();
+        assertThat(chip).hasCount(0);
+        assertThat(field).hasValue("");
+        panel.locator("[data-map-filter-done]").click();
+        assertThat(panel).isHidden();
+
+        row(page, SYSTEM).click();
+        row(page, SYSTEM).click();
+        Locator goods = page.locator("#starmap-area-goods");
+        Locator details = page.locator("#starmap-details-body");
+        choose(goods);
+        assertThat(details.locator("[data-map-id='" + OUTPOST + "']").first())
+            .containsText(Pattern.compile("4[.,]321"));
+        goods.locator(".krt-combobox__input").fill("");
+        assertThat(details.locator("[data-map-id]")).hasCount(0);
+        assertThat(chip).hasCount(0);
+
+        row(page, PLANET).click();
+        row(page, OUTPOST).click();
+        page.locator("[data-details-tab='shops']").click();
+        assertThat(details.locator(".place-list > li")).hasCount(1);
+        assertThat(details).containsText("2\u00d7");
+
+        E2eSupport.navigate(page, link);
+        assertThat(chip).containsText(WARE);
+        assertThat(row(page, OUTPOST)).isVisible();
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "starmap-filter");
+        throw failure;
+      }
+    }
+  }
+
+  /** Every tile of the filter holds its name beside a number of three digits in both languages. */
+  @ParameterizedTest
+  @CsvSource({"de, 1280, 800", "de, 375, 812", "en, 1280, 800", "en, 375, 812"})
+  void theTilesOfTheFilterHoldTheirNames(String language, int width, int height) {
+    String baseUrl = STACK.baseUrl();
+    Path storageState = E2eSupport.authenticatedStorageState(browser, baseUrl, USERNAME, PASSWORD);
+    try (BrowserContext context =
+        browser.newContext(
+            new Browser.NewContextOptions()
+                .setIgnoreHTTPSErrors(true)
+                .setViewportSize(width, height)
+                .setStorageStatePath(storageState))) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, baseUrl + "/starmap?lang=" + language);
+        assertThat(page.locator("html")).hasAttribute("lang", language);
+        assertThat(row(page, SYSTEM)).isAttached();
+        page.locator("#starmap-filter > [aria-controls]").click();
+        assertThat(page.locator("[data-map-kinds] .count-tile")).hasCount(9);
+        Assertions.assertEquals(List.of(), page.evaluate(OVERFULL_TILES));
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "starmap-tiles");
+        throw failure;
+      }
+    }
+  }
+
+  /**
+   * Searches the seeded commodity in a field and chooses it.
+   *
+   * @param part the part of the page with the field
+   */
+  private static void choose(Locator part) {
+    part.locator(".krt-combobox__input").fill(WARE);
+    option(part).click();
+  }
+
+  /**
+   * Finds the option of the seeded commodity in the open list of a field.
+   *
+   * @param part the part of the page with the field
+   * @return the option
+   */
+  private static Locator option(Locator part) {
+    return part.locator(".krt-combobox__option", new Locator.LocatorOptions().setHasText(WARE));
+  }
+
+  /**
+   * Finds the chip of the filter by a commodity.
+   *
+   * @param page the page
+   * @return the chip
+   */
+  private static Locator chip(Page page) {
+    return page.locator(
+        "#starmap-chips .filter-chip",
+        new Page.LocatorOptions().setHas(page.locator("[data-map-filter='good']")));
   }
 
   /**

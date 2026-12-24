@@ -26,7 +26,7 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { flattenModule } from './flatten-module.mjs';
-import { SYSTEM, open } from './starmap-page-harness.mjs';
+import { open, OVERVIEW, SYSTEM } from './starmap-page-harness.mjs';
 
 const source = flattenModule([
     'starmap/starmap-measurement.js',
@@ -365,9 +365,23 @@ const flown = ({ points }) =>
 
 const panelOf = (page) => page.element('starmap-measure-body').markup;
 
-{
+/** Opens the page in a view; the drawing of *3D* does nothing here. */
+const openIn = (view, options) =>
+    open({
+        stored: { view },
+        loadGlobe: () =>
+            Promise.resolve({
+                GlobeDrawing: class {
+                    draw() {}
+                },
+            }),
+        ...options,
+    });
+
+for (const view of ['top', 'schema', 'globe']) {
     const tab = new Map();
-    const page = await open({ measure: flown, tab });
+    const page = await openIn(view, { measure: flown, tab });
+    assert.equal(page.view(), `view.${view}{0}`);
     const toggle = page.element('starmap-measure-toggle');
     assert.equal(page.element('starmap-measure').hidden, true);
     await page.click('starmap-list', { mapId: 'stanton' });
@@ -395,7 +409,7 @@ const panelOf = (page) => page.element('starmap-measure-body').markup;
         assert.match(page.drawing.markup, new RegExp(`>${letter}<`), 'the map carries the letters');
     }
 
-    const again = await open({ measure: flown, tab });
+    const again = await openIn(view, { measure: flown, tab });
     assert.equal(again.element('starmap-measure').hidden, false, 'a reload keeps the chain');
     assert.deepEqual(again.measured.at(-1), ['twin-a', 'lorville', 'twin-b']);
     const other = await open({ measure: flown });
@@ -418,7 +432,7 @@ const panelOf = (page) => page.element('starmap-measure-body').markup;
     await page.click('starmap-list', { mapId: 'twin-a' });
     assert.equal(page.element('starmap-details').hidden, false, 'a choice selects again');
 
-    await page.click('starmap-details-head', { detailsMeasure: '' });
+    await page.click('starmap-details-head', { detailsMeasure: 'twin-a' });
     assert.match(panelOf(page), /twin-a/, 'Von hier messen begins at the place');
     assert.equal(page.element('starmap-details').hidden, true);
 }
@@ -575,6 +589,104 @@ const panelOf = (page) => page.element('starmap-measure-body').markup;
     ]);
 }
 
+/** A tab that already measures from two places. */
+const measuringTab = () =>
+    new Map([
+        [
+            'starmap_measurement',
+            JSON.stringify(
+                ['twin-a', 'twin-b'].map((id) => ({ id, name: id, systemId: 'stanton' })),
+            ),
+        ],
+    ]);
+
+{
+    const page = await open({ measure: flown, tab: measuringTab(), address: '?object=lorville' });
+    const points = () => (panelOf(page).match(/data-measure-point=/g) || []).length;
+    assert.match(page.crumbs(), /stanton/, 'a linked place is brought into view');
+    assert.equal(points(), 2, 'and does not become a point');
+    assert.equal(page.element('starmap-details').hidden, true);
+
+    await page.click('starmap-list', { mapId: 'hurston' });
+    await page.back();
+    assert.equal(points(), 2, 'neither does one the member goes back to');
+}
+
+{
+    const tab = measuringTab();
+    const page = await open({ measure: flown, tab, address: '?object=hurston&tab=overview' });
+    assert.match(page.crumbs(), /aria-current="true">hurston/);
+    assert.equal(page.element('starmap-details').hidden, true, 'measuring opens no details');
+}
+
+{
+    const page = await open({ measure: flown });
+    await page.click('starmap-list', { mapId: 'stanton' });
+    const head = () => page.element('starmap-details-head').markup;
+    await page.click('starmap-list', { mapId: 'stanton' });
+    assert.doesNotMatch(head(), /data-details-measure/, 'nobody measures from a star system');
+    await page.click('starmap-list', { mapId: 'hurston' });
+    await page.click('starmap-list', { mapId: 'hurston' });
+    assert.match(head(), /data-details-measure="hurston"/);
+    await page.click('starmap-details-head', { detailsMeasure: 'hurston' });
+    assert.match(panelOf(page), /hurston/, 'measuring begins at the planet');
+    assert.equal(page.element('starmap-details').hidden, true);
+}
+
+{
+    const page = await open({ measure: flown });
+    page.element('starmap-measure-toggle').fire('click');
+    const { '.map-menu__panel': panel } = page.filter;
+    panel.hidden = false;
+    let taken = false;
+    page.element('starmap-filter').fire('keydown', {
+        key: 'Escape',
+        preventDefault: () => (taken = true),
+    });
+    assert.equal(panel.hidden, true);
+    page.element('starmap').fire('keydown', { key: 'Escape', defaultPrevented: taken });
+    assert.equal(page.element('starmap-measure').hidden, false, 'Escape closes the menu alone');
+}
+{
+    let checksum = 'a';
+    const page = await open({
+        measure: flown,
+        tab: measuringTab(),
+        overview: () => ({ ...OVERVIEW, systems: [{ ...OVERVIEW.systems[0], checksum }] }),
+        readSystem: () =>
+            Promise.resolve({
+                ...SYSTEM,
+                checksum,
+                objects:
+                    checksum === 'a'
+                        ? SYSTEM.objects
+                        : SYSTEM.objects.filter(({ id }) => id !== 'twin-b'),
+            }),
+    });
+    await page.click('starmap-list', { mapId: 'stanton' });
+    const before = page.measured.length;
+    checksum = 'b';
+    await page.changed('catalogue', ['starmap']);
+    page.element('starmap-updates').fire('click', {});
+    await page.rest();
+    assert.match(panelOf(page), /measure\.missing/, 'a point that is gone from the map says so');
+    await page.click('starmap-measure-body', { measureRemove: '1' });
+    await page.click('starmap-list', { mapId: 'lorville' });
+    assert.ok(page.measured.length > before, 'the way is measured on the new map');
+    assert.deepEqual(page.measured.at(-1), ['twin-a', 'lorville']);
+}
+{
+    const page = await open({ measure: flown });
+    await page.click('starmap-list', { mapId: 'stanton' });
+    page.element('starmap-measure-toggle').fire('click');
+    await page.click('starmap-list', { mapId: 'stanton' });
+    assert.equal(page.element('starmap-details').hidden, true, 'no area opens while measuring');
+    await page.click('starmap-list', { mapId: 'lorville' });
+    await page.click('starmap-crumbs', { mapLevel: 'stanton' });
+    await page.step('equipment:REFINERY');
+    assert.match(page.row('hurston'), /hurston/, 'the body of a measuring point stays listed');
+    assert.equal(page.row('twin-a'), '');
+}
 const SHIPS = {
     own: [{ id: 'mine', shipTypeId: 'gladius', name: 'Alpha', typeName: 'Gladius' }],
     types: [

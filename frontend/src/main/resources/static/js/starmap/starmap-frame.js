@@ -25,11 +25,13 @@
 import { layOutOverview } from '/js/starmap/starmap-layout.js';
 import { symbolOf } from '/js/starmap/starmap-kinds.js';
 import { isEnterable, isPlace } from '/js/starmap/starmap-model.js';
+import { freeRoom } from '/js/starmap/starmap-room.js';
 
 /** @import { WayRun } from '/js/starmap/starmap-courses.js' */
 /** @import { GlobeScene } from '/js/starmap/starmap-globe-space.js' */
 /** @import { ViewPoint } from '/js/starmap/starmap-glide.js' */
 /** @import { MapObject, StarmapModel } from '/js/starmap/starmap-model.js' */
+/** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
 
 /**
  * The map area.
@@ -38,6 +40,7 @@ import { isEnterable, isPlace } from '/js/starmap/starmap-model.js';
  * @property {number} width its width in pixels
  * @property {number} height its height in pixels
  * @property {boolean} touch whether it is used by finger
+ * @property {ScreenBox[]} [covered] the boxes its buttons cover, none by default
  */
 
 /** @typedef {[number, number]} ScreenPoint */
@@ -264,7 +267,8 @@ function smallPlanets(model, id, radius) {
  */
 export function overviewFrame(model, place, size, zoom = 1) {
     const systems = [...model.systems.values()];
-    const r = Math.min(size.width, size.height) * SYSTEM_SHARE * zoom;
+    const { width, height } = freeRoom(size);
+    const r = Math.min(width, height) * SYSTEM_SHARE * zoom;
     const spots = new Map(
         [...layOutOverview(systems.map(({ id }) => id))].map(([id, at]) => [id, place(at)]),
     );

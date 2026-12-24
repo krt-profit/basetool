@@ -25,7 +25,8 @@
 import { groupPlaces, pushApart } from '/js/starmap/starmap-crowding.js';
 import { liesOnScreen } from '/js/starmap/starmap-frame.js';
 import { placeLabels, placeRowLabels } from '/js/starmap/starmap-labels.js';
-import { placeOverlay } from '/js/starmap/starmap-overlay.js';
+import { placeNodeSigns } from '/js/starmap/starmap-node-signs.js';
+import { placeMarks, placeOverlay } from '/js/starmap/starmap-overlay.js';
 
 /** @import { MapFrame, MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
 /** @import { MapLabel } from '/js/starmap/starmap-labels.js' */
@@ -86,10 +87,15 @@ export function composeScene(frame, size, { selected, cursor }, { layers, model 
     const nodes =
         frame.nameWidth !== null ? seen : pushApart(groupPlaces(seen, size, single), size);
     const state = { selected, cursor, front, named };
+    const arranged = frame.nameWidth !== null;
+    const level = { frame, nodes, model, size };
+    const { marks, signBoxes } = placeMarks(layers, level, (rows) =>
+        placeNodeSigns(rows, nodes, size, { selected, cursor }, arranged),
+    );
     const labels =
         frame.nameWidth === null
-            ? placeLabels(nodes, size, { ...state, single })
-            : placeRowLabels(nodes, frame.nameWidth, state);
+            ? placeLabels(nodes, size, { ...state, single }, signBoxes)
+            : placeRowLabels(nodes, frame.nameWidth, state, signBoxes);
     return {
         nodes,
         labels,
@@ -98,7 +104,7 @@ export function composeScene(frame, size, { selected, cursor }, { layers, model 
         equator: frame.equator,
         behind: frame.behind ?? new Set(),
         globe: frame.globe,
-        overlay: placeOverlay(layers, { frame, nodes, labels, model, size }),
+        overlay: placeOverlay(layers, level, { labels, marks, signBoxes }),
         state,
     };
 }

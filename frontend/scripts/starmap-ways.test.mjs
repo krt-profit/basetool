@@ -199,6 +199,13 @@ for (const [name, View] of Object.entries(VIEWS)) {
 }
 
 {
+    const low = { width: 800, height: 260, touch: false };
+    const model = twoSystems();
+    model.bringForward({ single: new Set(), paths: [way(['west', 'to-pyro'])] });
+    const { nameWidth } = new SchemaView().frame(model, 'stanton', low);
+    assert.ok(nameWidth > 150, `the room for the ways takes none from the names: ${nameWidth}`);
+}
+{
     const data = { paths: [way(['west', 'to-pyro']), way(['to-pyro', 'west'])] };
     for (const View of Object.values(VIEWS)) {
         const { overlay } = draw(twoSystems(), 'stanton', data, { view: new View() });

@@ -74,6 +74,32 @@ export function objectName(o) {
 }
 
 /**
+ * Names an object for a question: its name and, where it differs, its class name, which tells two
+ * objects of one name apart.
+ *
+ * @param {StarmapObject | StarmapObjectRef | StarmapProposal} o the object
+ * @returns {string} the label
+ */
+export function questionLabel(o) {
+    const name = objectName(o);
+    return o.className && o.className !== name ? `${name} (${o.className})` : name;
+}
+
+/**
+ * Renders an object's type and, when it has one, its star system, each with its label.
+ *
+ * @param {StarmapObject | StarmapProposal} o the object
+ * @returns {KrtHtml} the first line of the object's P4K data
+ */
+export function typeAndSystem(o) {
+    const facts = [
+        o.type ? `${t('type')}: ${o.type}` : '',
+        o.starSystem ? `${t('system')}: ${o.starSystem}` : '',
+    ];
+    return krtHtml`<span>${facts.filter(Boolean).join(' · ')}</span>`;
+}
+
+/**
  * Renders the player storage the game registers for an object (REQ-P4K-083): a chip for the
  * registration and each noteworthy flag.
  *

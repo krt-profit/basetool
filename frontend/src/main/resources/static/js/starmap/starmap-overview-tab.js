@@ -24,7 +24,7 @@
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { localisedName } from '/js/kernel/krt-localised-name.js';
+import { localisedLang, localisedName } from '/js/kernel/krt-localised-name.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 
 /** @import { DetailsTab } from '/js/starmap/starmap-details.js' */
@@ -120,7 +120,9 @@ export const overviewTab = {
             yields.length > 0 ? yieldSection(yields) : ''
         }${object.linked ? '' : krtHtml`<p class="empty-state">${mapText('unlinked')}</p>`}${
             description
-                ? krtHtml`<h3 class="place-list__title">${mapText('description')}</h3><p class="place-facts place-facts__text">${description}</p>`
+                ? krtHtml`<h3 class="place-list__title">${mapText('description')}</h3><p class="place-facts place-facts__text" lang="${localisedLang(
+                      place.descriptionDe,
+                  )}">${description}</p>`
                 : ''
         }`;
     },

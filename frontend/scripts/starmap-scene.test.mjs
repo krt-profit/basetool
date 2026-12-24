@@ -33,16 +33,19 @@ const TEXTS = new Proxy({}, { get: (_target, key) => `${String(key)}{0}` });
 const source = flattenModule([
     'starmap/starmap-view-top.js',
     'starmap/starmap-view-schema.js',
+    'starmap/starmap-view-globe.js',
     'starmap/starmap-scene.js',
     'starmap/starmap-svg.js',
     'starmap/starmap-layers.js',
     'starmap/starmap-starfield.js',
+    'starmap/starmap-rows.js',
 ]);
 globalThis.window = { krtMapI18n: TEXTS, krtI18nText: (value) => value };
 const {
     StarmapModel,
     TopView,
     SchemaView,
+    GlobeView,
     layOutLevel,
     composeScene,
     shownIn,
@@ -55,9 +58,12 @@ const {
     scatterStars,
     starfieldMarkup,
     placeLabels,
+    freeRoom,
+    overlap,
+    rowSymbol,
 } = vm.runInThisContext(`(() => { ${source}
-return { StarmapModel, TopView, SchemaView, layOutLevel, composeScene, shownIn, nodeAt, pushApart, sceneMarkup,
-    symbolOf, LayerRegistry, joinBadges, scatterStars, starfieldMarkup, placeLabels }; })()`);
+return { StarmapModel, TopView, SchemaView, GlobeView, layOutLevel, composeScene, shownIn, nodeAt, pushApart, sceneMarkup,
+    symbolOf, LayerRegistry, joinBadges, scatterStars, starfieldMarkup, placeLabels, freeRoom, overlap, rowSymbol }; })()`);
 
 /** Composes a scene, without layers unless some are given. */
 function compose(frame, size, chosen, model = new StarmapModel(), layers = undefined) {
@@ -320,6 +326,191 @@ for (const size of [PHONE, MOUSE]) {
     assert.deepEqual(view.look(), whole, 'an object that is not on the level moves nothing');
 }
 
+/** A layer that marks places with stock. */
+const stockLayer = (sign, places) => ({
+    id: sign,
+    name: sign,
+    order: 1,
+    on: true,
+    supply: () => ({ signs: places.map((on) => ({ on, sign })) }),
+});
+
+/** The boxes of the drawn stock marks. */
+function markBoxes(scene) {
+    const drawn = String(sceneMarkup(scene)).matchAll(
+        /<use class="map-stock"[^>]*translate\((\S+) (\S+)\)" x="(\S+)" y="(\S+)" width="(\d+)" height="(\d+)"/g,
+    );
+    return [...drawn].map((found) => {
+        const [x, y, left, top, width, height] = found.slice(1).map(Number);
+        return [x + left, y + top, x + left + width, y + top + height];
+    });
+}
+
+/** The box of a name as its placement counts it. */
+function countedBox({ x, y, anchor, text, count, body }) {
+    const size = body ? 12.8 : 11.2;
+    const width = text.length * size * 0.56 + (count === null ? 0 : 24);
+    const left = x - { start: 0, middle: width / 2, end: width }[anchor];
+    return [left, y - size * 0.62, left + width, y + size * 0.62];
+}
+
+/** Checks that no stock mark lies on a name, on a marker it does not belong to or on another mark. */
+function assertMarksStandFree(scene, message) {
+    const marks = markBoxes(scene);
+    marks.forEach((mark, index) => {
+        for (const label of scene.labels) {
+            assert.ok(overlap(mark, countedBox(label)) < 1, `${message}: ${label.text}`);
+        }
+        const touched = scene.nodes.filter(
+            ({ own, x, y, r }) => !own && overlap(mark, [x - r, y - r, x + r, y + r]) > 1,
+        );
+        assert.ok(touched.length <= 1, `${message}: ${touched.map(({ id }) => id)}`);
+        for (const other of marks.slice(index + 1)) {
+            assert.ok(overlap(mark, other) < 32, `${message}: two marks lie on one spot`);
+        }
+    });
+    return marks;
+}
+
+/** Hurston between two Lagrange points and a star, as the system view has them. */
+const NEIGHBOURS = [
+    object('Stanton', 'CELESTIAL_BODY', [0, 0, 0], { body: 'STAR' }),
+    HURSTON,
+    onHurston('lorville', 'OUTPOST', [0, 0, 1000]),
+    object('Crusader', 'CELESTIAL_BODY', [-19_148_528, -2_600_000, 0], { body: 'PLANET' }),
+    object('orison', 'LANDING_ZONE', [-19_148_528, -2_600_000, 1], { bodyId: 'Crusader' }),
+    object('ArcCorp', 'CELESTIAL_BODY', [18_587_664, -22_151_916, 0], { body: 'PLANET' }),
+    object('area18', 'LANDING_ZONE', [18_587_664, -22_151_916, 1], { bodyId: 'ArcCorp' }),
+    object('CRU L3', 'STATION', [16_000_000, 2_600_000, 0]),
+    object('CRU L2', 'STATION', [-23_000_000, -3_000_000, 0]),
+];
+
+for (const [name, View] of Object.entries({ TopView, GlobeView, SchemaView })) {
+    for (const size of [PHONE, { width: 600, height: 614, touch: false }, MOUSE]) {
+        for (const [own, unit] of [
+            [
+                ['lorville', 'orison', 'CRU L3'],
+                ['lorville', 'orison', 'area18'],
+            ],
+            [['area18'], []],
+            [['hurston', 'orison'], []],
+        ]) {
+            const under = model(NEIGHBOURS);
+            const layers = new LayerRegistry();
+            layers.register(stockLayer('stock-own', own));
+            layers.register(stockLayer('stock-unit', unit));
+            for (const [focus, chosen] of [
+                [null, NOTHING],
+                ['stanton', NOTHING],
+                ['stanton', { selected: 'CRU L3', cursor: null }],
+                ['stanton', { selected: 'hurston', cursor: 'CRU L3' }],
+                ['hurston', { selected: 'lorville', cursor: null }],
+            ]) {
+                const frame = new View().frame(under, focus, size);
+                const scene = compose(frame, size, chosen, under, layers.collect(under));
+                const at = `${name} ${size.width} ${focus} ${chosen.selected}`;
+                assert.ok(assertMarksStandFree(scene, at).length > 0 || focus === 'hurston', at);
+            }
+        }
+    }
+}
+
+{
+    const layers = new LayerRegistry();
+    layers.register(stockLayer('stock-own', ['lorville']));
+    layers.register(stockLayer('stock-unit', ['lorville']));
+    const under = model([
+        HURSTON,
+        onHurston('lorville', 'LANDING_ZONE', [0, 0, 1000]),
+        ...['a', 'b'].map((id) => onHurston(id, 'OUTPOST', [65, 25, 990])),
+    ]);
+    const scene = compose(
+        new TopView().frame(under, 'hurston', MOUSE),
+        MOUSE,
+        { selected: 'lorville', cursor: null },
+        under,
+        layers.collect(under),
+    );
+    assert.ok(
+        scene.nodes.some(({ type }) => type === 'group'),
+        'a group stands beside the chosen place',
+    );
+    assert.equal(assertMarksStandFree(scene, 'beside a group').length, 2);
+}
+
+/** The map area of a phone with its menus in one corner and its buttons in another. */
+const BUTTONS = [
+    [12, 12, 153, 56],
+    [319, 90, 363, 290],
+];
+const COVERED = { width: 375, height: 300, touch: true, covered: BUTTONS };
+
+/** The box a name takes on screen, as wide as the widest letters. */
+function nameBox({ x, y, anchor, text, count }) {
+    const width = text.length * 7.2 + (count === null ? 0 : 24);
+    const left = x - { start: 0, middle: width / 2, end: width }[anchor];
+    return [left, y - 8, left + width, y + 8];
+}
+
+{
+    assert.deepEqual(freeRoom(MOUSE), { x: 500, y: 400, width: 1000, height: 800 });
+    assert.deepEqual(freeRoom(COVERED), { x: 159.5, y: 178, width: 319, height: 244 });
+    assert.deepEqual(
+        freeRoom({ ...COVERED, covered: [[0, 0, 0, 0]] }),
+        freeRoom({ ...COVERED, covered: [] }),
+        'hidden buttons cover nothing',
+    );
+    const under = model([
+        object('sun', 'CELESTIAL_BODY', [0, 0, 0], { body: 'STAR' }),
+        HURSTON,
+        ...['Aberdeen', 'Arial', 'Ita', 'Magda'].map((id, index) => {
+            const angle = (index + 0.5) * (Math.PI / 2);
+            return onHurston(
+                id,
+                'CELESTIAL_BODY',
+                [90_000 * Math.cos(angle), 90_000 * Math.sin(angle), 0],
+                { body: 'MOON', radius: 300 * KM },
+            );
+        }),
+    ]);
+    for (const [name, View] of Object.entries({ TopView, GlobeView, SchemaView })) {
+        for (const focus of name === 'SchemaView' ? [null] : [null, 'stanton', 'hurston']) {
+            const scene = compose(new View().frame(under, focus, COVERED), COVERED, NOTHING);
+            assert.ok(scene.nodes.length > 1);
+            for (const button of BUTTONS) {
+                for (const { id, x, y, r } of scene.nodes) {
+                    const reach = r / Math.SQRT2;
+                    const box = [x - reach, y - reach, x + reach, y + reach];
+                    assert.equal(overlap(box, button), 0, `${name}: a button covers ${id}`);
+                }
+                for (const label of scene.labels) {
+                    assert.equal(overlap(nameBox(label), button), 0, `${name}: ${label.text}`);
+                }
+            }
+        }
+    }
+    const tree = new SchemaView().frame(under, 'hurston', COVERED);
+    const names = tree.nodes.map(({ x }) => x + tree.nameWidth);
+    assert.ok(Math.max(...names) < 319, 'the rows end before the buttons');
+
+    const view = new TopView();
+    view.bringIntoView('Arial', under, 'hurston', COVERED);
+    const chosen = view.frame(under, 'hurston', COVERED).nodes.find(({ id }) => id === 'Arial');
+    near(chosen.x, 159.5, 'a chosen object comes to the middle of the free part');
+    near(chosen.y, 178);
+}
+
+{
+    const symbolOfBody = (body) => String(rowSymbol({ id: 'a', symbol: 'body', body }));
+    assert.match(
+        symbolOfBody('STAR'),
+        /map-body map-body--star/,
+        'a star has its colour in a list',
+    );
+    assert.match(symbolOfBody('MOON'), /map-body--moon/);
+    assert.doesNotMatch(symbolOfBody(null), /map-body--/);
+}
+
 /** A wide and a tall map area, where the overview scales both axes apart. */
 const STRETCHED = [
     { width: 1600, height: 500, touch: false },
@@ -539,6 +730,21 @@ const LAYERED = [
     assert.equal(draw(null).overlay.signs[0].sign, 'stock-own', 'the system carries it too');
     assert.equal(draw('pyro').overlay.badges.length, 0, 'another system shows nothing');
 
+    for (const other of [new SchemaView(), new GlobeView()]) {
+        const drawn = compose(
+            other.frame(under, 'hurston', MOUSE),
+            MOUSE,
+            NOTHING,
+            under,
+            layers.collect(under),
+        );
+        const shown = String(sceneMarkup(drawn));
+        assert.match(shown, /map-path__line is-current/, other.constructor.name);
+        assert.match(shown, /map-badge is-done/, other.constructor.name);
+        assert.match(shown, /class="map-stock"/, other.constructor.name);
+        assert.match(shown, /class="map-ship"/, other.constructor.name);
+    }
+
     layers.switchTo('test', false);
     const off = draw('hurston');
     assert.equal(off.overlay.badges.length, 0);
@@ -713,11 +919,12 @@ for (const size of [PHONE, MOUSE]) {
 
     const planet = { id: 'hurston', type: 'planet', name: 'Hurston', x: 500, y: 400, count: null };
     const nameOf = (r) =>
-        placeLabels([{ ...planet, r, surface: 'DESERT' }], MOUSE, {
-            ...NOTHING,
-            single: new Set(),
-            front: null,
-        })[0].x - planet.x;
+        placeLabels(
+            [{ ...planet, r, surface: 'DESERT' }],
+            MOUSE,
+            { ...NOTHING, single: new Set(), front: null },
+            new Map(),
+        )[0].x - planet.x;
     near(nameOf(20), 25, 'a small body is its disc');
     near(nameOf(26), 35, 'a painted body has a light edge');
 }

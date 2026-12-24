@@ -257,7 +257,8 @@ class BackendFallbackReauthenticationTest {
               new InventoryWriteController(
                       rejecting(InventoryBackendClient.class, failure),
                       mock(InventoryInputPageController.class),
-                      mock(InventoryListPageController.class))
+                      mock(InventoryListPageController.class),
+                      mock(LiveSyncLocalBus.class))
                   .addInventoryItem(
                       form,
                       new BeanPropertyBindingResult(form, "inventoryForm"),

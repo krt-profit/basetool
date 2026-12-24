@@ -21,6 +21,7 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { lengthOf } from '/js/starmap/starmap-courses.js';
+import { SIGN_SIZE } from '/js/starmap/starmap-node-signs.js';
 
 /** @import { ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { LayerPath, LayerState } from '/js/starmap/starmap-layers.js' */
@@ -35,9 +36,6 @@ const STATE_CLASS = {
     unknown: ' is-unknown',
     through: ' is-through',
 };
-
-/** The size of each sign in pixels. */
-const SIGN_SIZE = { ship: [26, 20], warning: [20, 20], stock: [15, 15] };
 
 /** The height of a badge, and the room beside its text, in pixels. */
 const BADGE = { height: 17, character: 6.6, padding: 12 };
@@ -155,15 +153,12 @@ function exitMarkup({ at, width, to, text }) {
  */
 export function marksMarkup({ badges, signs, exits }) {
     return krtHtml`${signs.map(({ at, sign, angle }) => {
-        const stock = sign.startsWith('stock-');
-        const [width, height] =
-            SIGN_SIZE[/** @type {keyof typeof SIGN_SIZE} */ (stock ? 'stock' : sign)];
+        const [width, height] = SIGN_SIZE[sign];
         const turned = sign === 'ship' ? krtHtml` rotate(${decimal(angle)})` : '';
-        const [left, top] = stock ? [0, -height + 4] : [-width / 2, -height / 2];
-        return krtHtml`<use class="map-${stock ? 'stock' : sign}" href="#krt-map-${sign}" transform="translate(${decimal(
+        return krtHtml`<use class="map-${sign.startsWith('stock-') ? 'stock' : sign}" href="#krt-map-${sign}" transform="translate(${decimal(
             at[0],
-        )} ${decimal(at[1])})${turned}" x="${decimal(left)}" y="${decimal(
-            top,
+        )} ${decimal(at[1])})${turned}" x="${decimal(-width / 2)}" y="${decimal(
+            -height / 2,
         )}" width="${width}" height="${height}"></use>`;
     })}${badges.map(({ at, text, state, look }) => {
         const width = Math.max(20, text.length * BADGE.character + BADGE.padding);

@@ -972,7 +972,7 @@ reset, and focus inside that form, such as on its save or discard button, no lon
 The pill sits above a page's sticky form action bar (`.form-actions--sticky`), rising by its
 `--krt-form-actions-height` (REQ-UI-041), so it never covers a form's save button.
 On the starmap the same pill holds back changed map objects for reading, without an open form, so the
-map never moves under the reader (REQ-MAP-014; specified, not built).
+map never moves under the reader (REQ-MAP-014).
 Bursts are coalesced (a debounce window jittered like the reconnect backoff — `COALESCE_MS +
 random()*COALESCE_MS` — so peers that all received the same `changed` frame within microseconds do
 not fire their fragment refetches in one synchronized spike, #1125), and a dropped-then-reconnected
@@ -1492,6 +1492,12 @@ seam-map change — and refreshes + broadcasts the order room's own `item-stock`
 book-in auto-earmark changes the Item-Bestand panel (REQ-ORDERS-028); the panel's delivered toggle
 likewise broadcasts `item-stock` on success.
 
+Writes a page does not broadcast itself publish from the frontend's server after they succeeded
+(`LiveSyncLocalBus.publishStockChanged`): book-in, the handovers of a job order, a purchase delivery,
+a recorded or received donation, and storing a refinery order. A write without a page, such as the
+erasure or merge of an account, publishes from the backend after its commit (`LagerLiveSync`,
+`RefineryQueueLiveSync`).
+
 The four **Phase-3 rooms** (#1235) close ADR-0094's tracked coverage gap; all four are global rooms
 whose receivers re-fetch the viewer's *own* filter and page:
 
@@ -1920,6 +1926,15 @@ arrives. Rendering such a late answer showed the unfiltered list under a typed t
 the rows again when the typed term's answer followed, so a press that began on the first rows
 ended on new ones and the pick was lost. `SupplyItemPickerE2eTest` holds both answers and checks
 the order.
+
+**The selection is settled before `change` fires (binding).** A listener that asks
+`krtCombobox.selection()` inside `change` finds the new choice. Emptying an optional field clears the
+selection, and its row for none is heard after typing as well. Any other typed text empties the hidden
+value and keeps the selection, which leaving the field or Escape brings back.
+`krt-searchable-select.test.mjs` runs the shipped component.
+
+**A search that failed says so (binding).** The remote sources reject, and the listbox
+shows `krtComboboxI18n.failed` instead of the text for no matches.
 
 **Free-text terms cross the frontend→backend hop as URI-template variables, encoded exactly once
 (binding).** A page-controller relay that forwards a free-text search term (`q` / `query` /

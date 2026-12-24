@@ -25,6 +25,7 @@
 import { partedRuns, pointsOver } from '/js/starmap/starmap-courses.js';
 import { objectNode, overviewFrame } from '/js/starmap/starmap-frame.js';
 import { layOutLevel } from '/js/starmap/starmap-layout.js';
+import { freeRoom } from '/js/starmap/starmap-room.js';
 
 /** @import { MapFrame, MapSize, ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { ViewPoint } from '/js/starmap/starmap-glide.js' */
@@ -129,13 +130,14 @@ export class TopView {
      * @param {MapSize} size the map area
      * @returns {number} how many pixels 1 has at zoom 1
      */
-    unit({ width, height, touch }) {
-        const margin = touch ? FRAME_MARGIN.touch : FRAME_MARGIN.mouse;
+    unit(size) {
+        const { width, height } = freeRoom(size);
+        const margin = size.touch ? FRAME_MARGIN.touch : FRAME_MARGIN.mouse;
         return Math.max(LEAST_FIT, Math.min(width, height) / 2 - margin);
     }
 
     /**
-     * Measures the unit of what is on screen. The overview fills the map area, so its axes have a unit
+     * Measures the unit of what is on screen. The overview fills the free room, so its axes have a unit
      * each; a level keeps its proportions.
      *
      * @param {string | null} focus the level, or null for the overview
@@ -144,7 +146,8 @@ export class TopView {
      */
     units(focus, size) {
         if (focus === null) {
-            return { x: (size.width / 2) * this.scale, y: (size.height / 2) * this.scale };
+            const { width, height } = freeRoom(size);
+            return { x: (width / 2) * this.scale, y: (height / 2) * this.scale };
         }
         const unit = this.unit(size) * this.scale;
         return { x: unit, y: unit };
@@ -169,10 +172,8 @@ export class TopView {
     placer(focus, size) {
         const { x: cx, y: cy } = this.centre;
         const units = this.units(focus, size);
-        return ([x, y]) => [
-            size.width / 2 + (x - cx) * units.x,
-            size.height / 2 + (y - cy) * units.y,
-        ];
+        const middle = freeRoom(size);
+        return ([x, y]) => [middle.x + (x - cx) * units.x, middle.y + (y - cy) * units.y];
     }
 
     /**
@@ -278,7 +279,8 @@ export class TopView {
             this.scale = 1;
             return true;
         }
-        const offset = [x - size.width / 2, y - size.height / 2];
+        const middle = freeRoom(size);
+        const offset = [x - middle.x, y - middle.y];
         const before = this.units(focus, size);
         this.scale = scale;
         const after = this.units(focus, size);
@@ -304,7 +306,7 @@ export class TopView {
         if (!node) return;
         const growth = Math.max(1, CENTRED_ZOOM / this.scale);
         this.scale *= growth;
-        const [dx, dy] = [size.width / 2 - node.x, size.height / 2 - node.y];
-        this.shift(dx * growth, dy * growth, size, focus);
+        const { x, y } = freeRoom(size);
+        this.shift((x - node.x) * growth, (y - node.y) * growth, size, focus);
     }
 }

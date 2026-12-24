@@ -25,17 +25,33 @@
 /** The kind of the stars, planets and moons. */
 export const BODY_KIND = 'CELESTIAL_BODY';
 
-/** @type {Record<string, { rank: number, symbol: string }>} */
+/** The kind of the jump gates. */
+export const GATEWAY_KIND = 'GATEWAY';
+
+/** @type {Record<string, { rank: number, symbol: string, startsOn: boolean }>} */
 const PLACE_KINDS = {
-    LANDING_ZONE: { rank: 0, symbol: 'landing' },
-    GATEWAY: { rank: 1, symbol: 'gateway' },
-    STATION: { rank: 2, symbol: 'station' },
-    OUTPOST: { rank: 3, symbol: 'outpost' },
-    LAGRANGE_POINT: { rank: 4, symbol: 'lagrange' },
-    ASTEROID_BASE: { rank: 5, symbol: 'asteroid' },
-    INSTALLATION: { rank: 6, symbol: 'installation' },
-    SPECIAL_SITE: { rank: 7, symbol: 'special' },
+    LANDING_ZONE: { rank: 0, symbol: 'landing', startsOn: true },
+    [GATEWAY_KIND]: { rank: 1, symbol: 'gateway', startsOn: true },
+    STATION: { rank: 2, symbol: 'station', startsOn: true },
+    OUTPOST: { rank: 3, symbol: 'outpost', startsOn: true },
+    LAGRANGE_POINT: { rank: 4, symbol: 'lagrange', startsOn: true },
+    ASTEROID_BASE: { rank: 5, symbol: 'asteroid', startsOn: false },
+    INSTALLATION: { rank: 6, symbol: 'installation', startsOn: false },
+    SPECIAL_SITE: { rank: 7, symbol: 'special', startsOn: false },
 };
+
+/** Every kind, in the order of the filter. */
+export const ALL_KINDS = [BODY_KIND, ...Object.keys(PLACE_KINDS)];
+
+/**
+ * Whether a kind shows before the member switches it.
+ *
+ * @param {string} kind the kind
+ * @returns {boolean} true for a kind that starts switched on
+ */
+export function startsOn(kind) {
+    return kind === BODY_KIND || PLACE_KINDS[kind]?.startsOn === true;
+}
 
 /**
  * Names the sprite symbol of a kind of place.

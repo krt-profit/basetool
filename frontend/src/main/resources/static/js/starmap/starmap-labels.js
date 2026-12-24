@@ -23,9 +23,11 @@
 
 import { isMarker, staysSingle, stepsBack } from '/js/starmap/starmap-crowding.js';
 import { MARKER_RADIUS } from '/js/starmap/starmap-frame.js';
-import { outerRadius } from '/js/starmap/starmap-rings.js';
+import { nodeBox, outerRadius } from '/js/starmap/starmap-rings.js';
+import { leastCovered, roomCost } from '/js/starmap/starmap-room.js';
 
 /** @import { MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
+/** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
 /** @import { SceneState } from '/js/starmap/starmap-scene.js' */
 
 /**
@@ -40,10 +42,8 @@ import { outerRadius } from '/js/starmap/starmap-rings.js';
  * @property {number | null} count how many places the body holds, shown after the name
  * @property {boolean} body whether it names a star, planet or moon
  * @property {boolean} selected whether it names the chosen object
- * @property {LabelBox} box the room it takes
+ * @property {ScreenBox} box the room it takes
  */
-
-/** @typedef {[number, number, number, number]} LabelBox left, top, right and bottom in pixels */
 
 /** The font sizes of the names in pixels. */
 const FONT_SIZE = { body: 12.8, place: 11.2 };
@@ -54,14 +54,8 @@ const CHARACTER = 0.56;
 /** The room for the number of places after a name, in pixels. */
 const COUNT_WIDTH = 24;
 
-/** The gap between the outermost ring of a node and its name, in pixels. */
+/** The gap between the outermost ring or the signs of a node and its name, in pixels. */
 const LABEL_GAP = 5;
-
-/** The gap between a name and the edge of the map area, in pixels. */
-const EDGE = 2;
-
-/** What a name outside the map area costs; more than any overlap. */
-const OUTSIDE = 5000;
 
 /** Names of this order or below always show; the chosen object comes first. */
 const ORDER = { selected: 0, body: 1, single: 2, other: 3 };
@@ -79,51 +73,7 @@ export function shortName(name) {
     return LAGRANGE_CODE.exec(name)?.[1] ?? name;
 }
 
-/**
- * Measures how much two boxes overlap.
- *
- * @param {LabelBox} a a box
- * @param {LabelBox} b another one
- * @returns {number} the shared area in square pixels
- */
-function overlap(a, b) {
-    return (
-        Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) *
-        Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]))
-    );
-}
-
-/**
- * Measures what a text costs at a spot.
- *
- * @param {LabelBox} box the spot
- * @param {LabelBox[]} taken what it should not cover
- * @param {MapSize} size the map area
- * @returns {number} the covered area in square pixels, and far more outside the map area
- */
-function costOf(box, taken, { width, height }) {
-    return (
-        taken.reduce((sum, other) => sum + overlap(box, other), 0) +
-        (box[0] < EDGE || box[1] < EDGE || box[2] > width - EDGE || box[3] > height - EDGE
-            ? OUTSIDE
-            : 0)
-    );
-}
-
-/**
- * Finds the spot that covers the least.
- *
- * @template {{ box: LabelBox }} T
- * @param {T[]} spots the spots, the best place first
- * @param {LabelBox[]} taken what should not be covered
- * @param {MapSize} size the map area
- * @returns {T} the first of the cheapest spots
- */
-export function leastCovered(spots, taken, size) {
-    return spots
-        .map((spot) => ({ spot, cost: costOf(spot.box, taken, size) }))
-        .reduce((a, b) => (b.cost < a.cost ? b : a)).spot;
-}
+/** @typedef {Map<MapNode, ScreenBox>} SignBoxes the boxes of the signs beside their nodes */
 
 /**
  * Whether a layer takes the name of a place away.
@@ -138,45 +88,55 @@ function isUnnamed(node, { named, selected }) {
 }
 
 /**
- * Lists the four spots of a name around its node.
+ * Lists the four spots of a name around its node. One that the signs of the node are in the way of
+ * lies beyond them.
  *
  * @param {MapNode} node the node
  * @param {string} text the name
  * @param {number} fontSize its font size
  * @param {number} outer the radius of the node with its rings
- * @returns {{ x: number, y: number, anchor: MapLabel['anchor'], text: string, box: LabelBox }[]} right,
+ * @param {ScreenBox} [signs] the box of its signs
+ * @returns {{ x: number, y: number, anchor: MapLabel['anchor'], text: string, box: ScreenBox }[]} right,
  *     left, below and above
  */
-function spotsAround(node, text, fontSize, outer) {
+function spotsAround(node, text, fontSize, outer, signs) {
     const width = text.length * fontSize * CHARACTER + (node.count === null ? 0 : COUNT_WIDTH);
-    const reach = outer + LABEL_GAP;
     const half = fontSize * 0.62;
+    const { x: middle, y: line } = node;
+    const inLine = signs && signs[1] < line + half && signs[3] > line - half;
+    const inColumn = signs && signs[0] < middle + width / 2 && signs[2] > middle - width / 2;
+    const reach = (/** @type {number} */ past) => Math.max(outer, past) + LABEL_GAP;
+    const right = middle + reach(inLine ? signs[2] - middle : 0);
+    const left = middle - reach(inLine ? middle - signs[0] : 0);
+    const below = line + reach(inColumn ? signs[3] - line : 0) + half;
+    const above = line - reach(inColumn ? line - signs[1] : 0) - half;
     /** @type {[number, number, MapLabel['anchor'], number][]} */
     const spots = [
-        [node.x + reach, node.y, 'start', node.x + reach],
-        [node.x - reach, node.y, 'end', node.x - reach - width],
-        [node.x, node.y + reach + half, 'middle', node.x - width / 2],
-        [node.x, node.y - reach - half, 'middle', node.x - width / 2],
+        [right, line, 'start', right],
+        [left, line, 'end', left - width],
+        [middle, below, 'middle', middle - width / 2],
+        [middle, above, 'middle', middle - width / 2],
     ];
-    return spots.map(([x, y, anchor, left]) => ({
+    return spots.map(([x, y, anchor, from]) => ({
         x,
         y,
         anchor,
         text,
-        box: [left, y - half, left + width, y + half],
+        box: [from, y - half, from + width, y + half],
     }));
 }
 
 /**
- * Places the names of an arranged view right of their nodes and cuts what does not fit.
+ * Places the names of an arranged view right of their nodes and signs and cuts what does not fit.
  *
  * @param {MapNode[]} nodes the nodes on screen
  * @param {number} width the room of a name in pixels
  * @param {SceneState} state the chosen object, the node the keyboard stands on and the only places
  *     that show a name
+ * @param {SignBoxes} signs the boxes of the signs
  * @returns {MapLabel[]} the names
  */
-export function placeRowLabels(nodes, width, { selected, cursor, front, named }) {
+export function placeRowLabels(nodes, width, { selected, cursor, front, named }, signs) {
     return nodes
         .filter(
             (node) => !stepsBack(node, front, selected) && !isUnnamed(node, { named, selected }),
@@ -184,7 +144,10 @@ export function placeRowLabels(nodes, width, { selected, cursor, front, named })
         .map((node) => {
             const body = !isMarker(node);
             const fontSize = body ? FONT_SIZE.body : FONT_SIZE.place;
-            const outer = outerRadius(node, { selected, cursor });
+            const outer = Math.max(
+                outerRadius(node, { selected, cursor }),
+                (signs.get(node)?.[2] ?? node.x) - node.x,
+            );
             const room = width - (outer - MARKER_RADIUS) - (node.count === null ? 0 : COUNT_WIDTH);
             const most = Math.max(1, Math.floor(room / (fontSize * CHARACTER)));
             const text =
@@ -213,21 +176,20 @@ export function placeRowLabels(nodes, width, { selected, cursor, front, named })
  * @param {MapSize} size the map area
  * @param {SceneState & { single: Set<string> }} state the chosen object, the node the keyboard stands
  *     on, the only places that show a name, and the objects that must stay single
+ * @param {SignBoxes} signs the boxes of the signs
  * @returns {MapLabel[]} the names
  */
-export function placeLabels(nodes, size, { selected, cursor, single, front, named = null }) {
-    /** @type {LabelBox[]} */
-    const taken = nodes
-        .filter((node) => !node.own)
-        .map((node) => {
-            const r = outerRadius(node, { selected, cursor });
-            return [node.x - r, node.y - r, node.x + r, node.y + r];
-        });
+export function placeLabels(nodes, size, { selected, cursor, single, front, named }, signs) {
+    const taken = [
+        ...nodes.filter(({ own }) => !own).map((node) => nodeBox(node, { selected, cursor })),
+        ...signs.values(),
+    ];
     const orderOf = (/** @type {MapNode} */ node) => {
         if (node.id === selected) return ORDER.selected;
         if (!isMarker(node)) return ORDER.body;
         return staysSingle(node, single) ? ORDER.single : ORDER.other;
     };
+    const fit = roomCost(size, taken);
     /** @type {MapLabel[]} */
     const labels = [];
     const shown = nodes.filter(
@@ -243,15 +205,14 @@ export function placeLabels(nodes, size, { selected, cursor, single, front, name
         const fontSize = body ? FONT_SIZE.body : FONT_SIZE.place;
         const outer = outerRadius(node, { selected, cursor });
         const free = [node.name, shortName(node.name)]
-            .flatMap((text) => spotsAround(node, text, fontSize, outer))
-            .find((spot) => costOf(spot.box, taken, size) < 1);
+            .flatMap((text) => spotsAround(node, text, fontSize, outer, signs.get(node)))
+            .find((spot) => fit(spot.box) < 1);
         const spot =
             free ||
             (orderOf(node) < ORDER.other
                 ? leastCovered(
-                      spotsAround(node, shortName(node.name), fontSize, outer),
-                      taken,
-                      size,
+                      spotsAround(node, shortName(node.name), fontSize, outer, signs.get(node)),
+                      fit,
                   )
                 : null);
         if (!spot) continue;

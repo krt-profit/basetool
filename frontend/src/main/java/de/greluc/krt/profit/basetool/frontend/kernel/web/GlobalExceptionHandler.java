@@ -521,7 +521,10 @@ public class GlobalExceptionHandler {
       if (correlationId != null && !correlationId.isBlank()) {
         body.put("correlationId", correlationId);
       }
-      return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON).body(body);
+      return ResponseEntity.status(status)
+          .headers(ex.getHeaders())
+          .contentType(MediaType.APPLICATION_JSON)
+          .body(body);
     }
     ModelAndView page = new ModelAndView("error/error", status);
     page.addObject("error", title);
