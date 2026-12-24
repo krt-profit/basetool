@@ -70,7 +70,7 @@ final class JobLane {
    * Takes a job on.
    *
    * @param owner whose job it is
-   * @return the job's place, or nothing when the lane is full for this owner
+   * @return the job's place, or nothing when the lane is closed or full for this owner
    */
   @NotNull
   synchronized Optional<Place> take(@NotNull JobOwner owner) {
@@ -80,7 +80,7 @@ final class JobLane {
     boolean shareUsed =
         owner.channel().isExchange()
             && present.stream().filter(Place::isOfExchange).count() >= rules.ofExchange();
-    if (!replaces && (full || shareUsed)) {
+    if (threads.isShutdown() || (!replaces && (full || shareUsed))) {
       return Optional.empty();
     }
     Place place = new Place(owner);
@@ -88,7 +88,7 @@ final class JobLane {
     return Optional.of(place);
   }
 
-  /** Interrupts what runs and drops what waits. */
+  /** Interrupts what runs, drops what waits and takes nothing on any more. */
   synchronized void close() {
     waiting.clear();
     present.clear();
@@ -115,7 +115,7 @@ final class JobLane {
   }
 
   private void dispatch() {
-    while (running < rules.slots()) {
+    while (!threads.isShutdown() && running < rules.slots()) {
       Optional<Place> next = waiting.stream().filter(this::hasSlotFor).findFirst();
       if (next.isEmpty()) {
         return;
@@ -145,9 +145,7 @@ final class JobLane {
     present.remove(place);
     running--;
     runningOfExchange -= place.isOfExchange() ? 1 : 0;
-    if (!threads.isShutdown()) {
-      dispatch();
-    }
+    dispatch();
   }
 
   /** A job's place in the lane. Its state is guarded by the lane. */

@@ -126,6 +126,24 @@ class RouteJobsTest {
   }
 
   @Test
+  void aReplicaTakesJobsOnAgainOnceItIsStartedAgain() {
+    here.runner.stop();
+    refuses(
+        "TRADE_ROUTE_SEARCH_BUSY",
+        TestTasks.search("a", TestTasks.answers("v1", TestTasks.NEVER)),
+        MEMBER);
+
+    here.runner.start();
+
+    RouteJob job =
+        here.jobs.start(TestTasks.search("a", TestTasks.answers("v1", TestTasks.NEVER)), MEMBER);
+    await()
+        .untilAsserted(() ->
+            assertThat(here.jobs.read(job.id(), MEMBER).status())
+                .isEqualTo(RouteJobStatus.COMPLETED));
+  }
+
+  @Test
   void aComputationThatFailsEndsAsAbortedAndServesNobodyElse() {
     RouteTask failing =
         TestTasks.search(

@@ -36,15 +36,23 @@ class JobLanes {
   private static final int LONG_SLOTS = 1;
   private static final int FAST_SLOTS = 2;
 
-  private final Map<LaneKind, JobLane> lanes = new EnumMap<>(LaneKind.class);
+  private final TradeRouteProperties.Jobs jobs;
+  private Map<LaneKind, JobLane> lanes;
+  private boolean closed;
 
   /**
-   * Creates the lanes.
+   * Opens the lanes.
    *
    * @param properties how many jobs may wait in each
    */
   JobLanes(@NotNull TradeRouteProperties properties) {
-    TradeRouteProperties.Jobs jobs = properties.jobs();
+    jobs = properties.jobs();
+    lanes = open(jobs);
+  }
+
+  @NotNull
+  private static Map<LaneKind, JobLane> open(@NotNull TradeRouteProperties.Jobs jobs) {
+    Map<LaneKind, JobLane> lanes = new EnumMap<>(LaneKind.class);
     lanes.put(
         LaneKind.SHORT_SEARCH,
         new JobLane(
@@ -61,6 +69,15 @@ class JobLanes {
         new JobLane(
             "route-edit",
             new JobLane.Rules(FAST_SLOTS, jobs.fastQueue(), Integer.MAX_VALUE, false, false)));
+    return lanes;
+  }
+
+  /** Opens new lanes when they were closed, for a context that starts again. */
+  synchronized void reopen() {
+    if (closed) {
+      lanes = open(jobs);
+      closed = false;
+    }
   }
 
   /**
@@ -69,15 +86,16 @@ class JobLanes {
    * @param kind the lane
    * @param owner whose job it is
    * @return its place
-   * @throws TradeRouteProblemException when the lane has no room
+   * @throws TradeRouteProblemException when the lane has no room or is closed
    */
   @NotNull
-  JobLane.Place take(@NotNull LaneKind kind, @NotNull JobOwner owner) {
+  synchronized JobLane.Place take(@NotNull LaneKind kind, @NotNull JobOwner owner) {
     return Objects.requireNonNull(lanes.get(kind)).take(owner).orElseThrow(kind::refuse);
   }
 
   /** Interrupts every job and drops the waiting ones. */
-  void close() {
+  synchronized void close() {
+    closed = true;
     lanes.values().forEach(JobLane::close);
   }
 }

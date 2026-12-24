@@ -234,6 +234,7 @@ class RouteRunner implements SmartLifecycle {
 
   @Override
   public void start() {
+    lanes.reopen();
     ScheduledExecutorService thread =
         Executors.newSingleThreadScheduledExecutor(
             Thread.ofPlatform().daemon().name("route-heartbeat").factory());
