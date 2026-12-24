@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftedItemValues;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftedPartQualities;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.QualityEffect;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFactoryPart;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItemValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItemValuesReader;
@@ -81,6 +82,13 @@ class CountedParts {
                 .filter(Objects::nonNull)
                 .map(LoadoutItem::id)
                 .collect(Collectors.toSet()));
+    Map<UUID, LoadoutItemValues> factoryValues =
+        valuesReader.readFactoryParts(
+            mounted.stream()
+                .map(ResolvedSlot::factoryPart)
+                .filter(Objects::nonNull)
+                .map(LoadoutFactoryPart::guid)
+                .collect(Collectors.toSet()));
     Map<CraftedPartQualities, QualityEffect> effects =
         craftedValues.effectsOf(
             mounted.stream()
@@ -88,7 +96,10 @@ class CountedParts {
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet()));
     return slots.stream()
-        .map(loadout -> loadout.stream().map(slot -> counted(slot, values, effects)).toList())
+        .map(loadout ->
+            loadout.stream()
+                .map(slot -> counted(slot, stored(slot, values, factoryValues), effects))
+                .toList())
         .toList();
   }
 
@@ -103,18 +114,35 @@ class CountedParts {
     return mounted;
   }
 
+  /**
+   * Returns the stored values of a part.
+   *
+   * @param slot the slot with the part
+   * @param items the values of the parts that are items, by item
+   * @param factoryParts the values of the factory parts that are none, by GUID
+   * @return the values, {@link LoadoutItemValues#NONE} when nothing is stored
+   */
+  private static @NotNull LoadoutItemValues stored(
+      @NotNull ResolvedSlot slot,
+      @NotNull Map<UUID, LoadoutItemValues> items,
+      @NotNull Map<UUID, LoadoutItemValues> factoryParts) {
+    if (slot.item() != null) {
+      return items.getOrDefault(slot.item().id(), LoadoutItemValues.NONE);
+    }
+    return slot.factoryPart() == null
+        ? LoadoutItemValues.NONE
+        : factoryParts.getOrDefault(slot.factoryPart().guid(), LoadoutItemValues.NONE);
+  }
+
   private static @NotNull CountedPart counted(
       @NotNull ResolvedSlot slot,
-      @NotNull Map<UUID, LoadoutItemValues> values,
+      @NotNull LoadoutItemValues values,
       @NotNull Map<CraftedPartQualities, QualityEffect> effects) {
-    LoadoutItem item = slot.item();
     CraftedPartQualities crafted = crafted(slot);
     QualityEffect effect = crafted == null ? null : effects.get(crafted);
     return new CountedPart(
         slot,
-        item == null
-            ? LoadoutItemValues.NONE
-            : values.getOrDefault(item.id(), LoadoutItemValues.NONE),
+        values,
         effect == null ? QualityEffect.NONE : effect,
         crafted != null && effect == null);
   }

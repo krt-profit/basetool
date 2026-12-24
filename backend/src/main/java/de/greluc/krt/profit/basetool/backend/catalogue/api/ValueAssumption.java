@@ -34,6 +34,12 @@ public enum ValueAssumption {
    */
   SEQUENCE_STEP_RATE,
 
+  /**
+   * A part the export mounts without defining it, such as a display or a window, draws neither
+   * power nor coolant.
+   */
+  UNDEFINED_PART_DRAWS_NOTHING,
+
   /** A shield's six ranges follow the order of the damage types of {@link GameItemFact}. */
   SHIELD_DAMAGE_TYPES
 }

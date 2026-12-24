@@ -75,6 +75,9 @@ class LoadoutCalculationServiceTest {
   private static final String WING = "Wing";
   private static final int FULL_QUALITY = 1000;
 
+  /** The stored values of a factory part that states none. */
+  private static final String NO_VALUES = "{\"stats\": {}, \"facts\": {}, \"fireModes\": []}";
+
   @Autowired private LoadoutCalculationService service;
   @Autowired private LoadoutService loadouts;
   @Autowired private LoadoutEquipmentService equipment;
@@ -514,6 +517,108 @@ class LoadoutCalculationServiceTest {
         .containsExactly(new SlotPartDto("aux_shield", null));
     assertThat(answer.resources().power().drawn().missing())
         .containsExactly(new SlotPartDto("aux_shield", null));
+  }
+
+  @Test
+  void aFactoryPartThatIsNoItem_countsWithWhatTheCatalogueStates() {
+    parts.factoryPart(
+        "aux_shield",
+        List.of("Shield"),
+        "Shield",
+        """
+        {"stats": {"SHIELD_MAX_HEALTH": 500.0},
+         "facts": {"POWER_CONSUMPTION_SEGMENTS": 2.0}, "fireModes": []}
+        """);
+    parts.factoryPart(
+        "controller",
+        List.of("FlightController"),
+        "FlightController",
+        "{\"stats\": {}, \"facts\": {}, \"fireModes\": [], \"flight\": {\"scmSpeed\": 212.0}}");
+    parts.factoryPart(
+        "hold",
+        List.of("Cargo"),
+        "CargoGrid",
+        """
+        {"stats": {}, "facts": {}, "fireModes": [],
+         "cargoGrid": {"capacityScu": 24.0, "miningOnly": false}}
+        """);
+    parts.factoryPart("door", List.of("Door"), "Door", NO_VALUES);
+    parts.factoryPart("crate", List.of("Cargo"), "Cargo", NO_VALUES);
+
+    LoadoutValuesDto answer = calculate().values();
+
+    assertThat(answer.defence().shieldCapacity())
+        .isEqualTo(new LoadoutSumDto<>(SumState.COMPLETE, 1500.0, List.of(), List.of()));
+    assertThat(answer.resources().power().drawn())
+        .isEqualTo(
+            new LoadoutSumDto<>(
+                SumState.COMPLETE,
+                Map.of(ResourceFlowUnit.POWER_SEGMENT, 2.0),
+                List.of(),
+                List.of()));
+    assertThat(answer.resources().cargo())
+        .isEqualTo(new LoadoutSumDto<>(SumState.COMPLETE, 24.0, List.of(), List.of()));
+    assertThat(answer.toString()).contains("212.0");
+  }
+
+  @Test
+  void aPartTheExportMountsWithoutDefiningIt_drawsNothing_whichIsAnAssumption() {
+    values.fact(parts.shield, GameItemFact.POWER_CONSUMPTION_SEGMENTS, 3.0);
+    parts.factoryPart("screen", List.of("Display"), null, NO_VALUES);
+
+    LoadoutResourcesDto resources = calculate().values().resources();
+
+    assertThat(resources.power().drawn())
+        .isEqualTo(
+            new LoadoutSumDto<>(
+                SumState.COMPLETE,
+                Map.of(ResourceFlowUnit.POWER_SEGMENT, 3.0),
+                List.of(ValueAssumption.UNDEFINED_PART_DRAWS_NOTHING),
+                List.of()));
+    assertThat(resources.cooling().drawn()).isNull();
+  }
+
+  @Test
+  void aPartKnownToDrawAnUnstatedAmount_andOneTheExportCouldNotResolve_leaveTheSumOpen() {
+    values.fact(parts.shield, GameItemFact.POWER_CONSUMPTION_SEGMENTS, 3.0);
+    values.unstatedDraw(parts.cooler, true, false);
+    parts.factoryPart(
+        "emp",
+        List.of("EMP"),
+        "EMP",
+        """
+        {"stats": {}, "facts": {}, "fireModes": [],
+         "unstatedDraw": {"power": false, "coolant": true}}
+        """);
+
+    LoadoutResourcesDto resources = calculate().values().resources();
+
+    assertThat(resources.power().drawn().state()).isEqualTo(SumState.PARTIAL);
+    assertThat(resources.power().drawn().missing())
+        .extracting(SlotPartDto::part)
+        .extracting(LoadoutPartDto::itemId)
+        .containsExactly(parts.cooler);
+    assertThat(resources.cooling().drawn().state()).isEqualTo(SumState.UNAVAILABLE);
+    assertThat(resources.cooling().drawn().missing()).containsExactly(new SlotPartDto("emp", null));
+
+    parts.unresolvedPart(parts.shipPort(null, "ghost", "Misc", 1, null));
+
+    assertThat(calculate().values().resources().power().drawn().missing())
+        .extracting(SlotPartDto::slot)
+        .contains("ghost")
+        .doesNotHaveDuplicates();
+  }
+
+  @Test
+  void aGridTheExportDoesNotDefine_isNamed_andAPartThatIsNoGridIsNot() {
+    grid("bay", 24.0, false);
+    parts.factoryPart("crate", List.of("Cargo"), "Cargo", NO_VALUES);
+    parts.factoryPart("hold", List.of("Cargo"), null, NO_VALUES);
+
+    assertThat(calculate().values().resources().cargo())
+        .isEqualTo(
+            new LoadoutSumDto<>(
+                SumState.PARTIAL, 24.0, List.of(), List.of(new SlotPartDto("hold", null))));
   }
 
   @Test

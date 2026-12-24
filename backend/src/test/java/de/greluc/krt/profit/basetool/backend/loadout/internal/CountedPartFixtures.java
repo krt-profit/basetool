@@ -223,6 +223,7 @@ final class CountedPartFixtures {
             itemId,
             item,
             null,
+            null,
             List.of(),
             true),
         values,

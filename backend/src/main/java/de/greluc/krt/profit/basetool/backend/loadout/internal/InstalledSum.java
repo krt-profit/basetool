@@ -65,6 +65,15 @@ final class InstalledSum<V> {
   }
 
   /**
+   * Notes an assumption behind a part that adds nothing to the sum.
+   *
+   * @param assumption the assumption
+   */
+  void assume(@NotNull ValueAssumption assumption) {
+    assumptions.add(assumption);
+  }
+
+  /**
    * Returns the sum.
    *
    * @return the sum with what it lacks, or {@code null} when nothing contributes

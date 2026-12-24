@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFactoryPart;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFitReason;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItem;
@@ -135,6 +136,7 @@ final class LoadoutResolver {
     PartOrigin origin = origin(entry);
     UUID itemId =
         entry == null || origin == PartOrigin.STAND_IN ? port.itemId() : entry.entry().itemId();
+    LoadoutItem item = itemId == null ? null : catalogue.item(itemId);
     return new ResolvedSlot(
         path,
         port,
@@ -142,10 +144,21 @@ final class LoadoutResolver {
         listed,
         origin,
         itemId,
-        itemId == null ? null : catalogue.item(itemId),
+        item,
+        item == null && origin != PartOrigin.ENTRY ? factoryPart(port) : null,
         entry,
         level(portsBelow(port, origin, itemId), path, shown),
         !bringsOwnPorts(port, origin, itemId) || catalogue.statesItemPorts(itemId));
+  }
+
+  /**
+   * Returns what the catalogue states about a port's factory part that is no item.
+   *
+   * @param port the port
+   * @return the part, or {@code null} when the port holds none or nothing is stored about it
+   */
+  private @Nullable LoadoutFactoryPart factoryPart(@NotNull LoadoutPort port) {
+    return port.itemGuid() == null ? null : catalogue.factoryPart(port.itemGuid());
   }
 
   /**

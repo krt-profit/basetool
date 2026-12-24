@@ -31,8 +31,8 @@ import org.jetbrains.annotations.Nullable;
  * A mounted part the calculator counts, a fixed or hidden one included.
  *
  * @param slot the port with the part that counts
- * @param values the part's stored values, {@link LoadoutItemValues#NONE} for a factory part the
- *     catalogue does not know
+ * @param values the part's stored values, {@link LoadoutItemValues#NONE} for a factory part nothing
+ *     is stored about
  * @param quality what the qualities of the entry make of them
  * @param blueprintUnknown whether it is a crafted part whose qualities do not count, since the
  *     blueprint that made it is not known
@@ -61,7 +61,7 @@ record CountedPart(
    */
   @Nullable
   LoadoutSlotKind kind() {
-    String type = slot.item() == null ? null : slot.item().type();
+    String type = slot.partType();
     return type == null ? slot.kind() : LoadoutSlotKind.ofType(type);
   }
 

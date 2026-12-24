@@ -1,7 +1,8 @@
 > **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-22.
 > **Owner area:** LCALC · **Related ADRs:** [ADR-0493](../adr/0493-the-calculator-shows-evidenced-values-and-p4kx-owns-every-formula.md),
 > [ADR-0464](../adr/0464-values-by-crafting-quality-follow-the-p4kx-formula-contract.md),
-> [ADR-0491](../adr/0491-a-loadout-stores-only-what-the-member-set.md)
+> [ADR-0491](../adr/0491-a-loadout-stores-only-what-the-member-set.md),
+> [ADR-0501](../adr/0501-a-factory-part-without-an-item-keeps-its-values-by-game-guid.md)
 > **Status:** In progress: the backend computes the values of a ship's slots on request
 > (REQ-LCALC-001, REQ-LCALC-003 to REQ-LCALC-005, REQ-LCALC-007). The weapon groups, the comparison,
 > the reports and every surface are specified and not implemented. The decisions come from the
@@ -38,14 +39,17 @@ the page is in REQ-LOADOUT-028 and REQ-LOADOUT-035.
 | no rule | nothing is written down | not at all |
 
 - A sum with an estimated contribution is estimated.
-- Three assumptions make a value estimated until p4kx confirms them or a measurement stands beside the
+- Four assumptions make a value estimated until p4kx confirms them or a measurement stands beside the
   contract: the effect of crafting quality on the **fire rate of ship weapons**, the **damage-type
-  names of the six shield ranges** (REQ-P4K-111), and that a gun whose fire mode is a **sequence**
-  fires at the rate of its step. The catalogue does not state the delay between the steps, so the
-  assumption holds for a sequence of a single step as well.
+  names of the six shield ranges** (REQ-P4K-111), that a gun whose fire mode is a **sequence**
+  fires at the rate of its step, and that a **part the export mounts without defining it**, such as a
+  display or a window, draws neither power nor coolant. The catalogue does not state the delay between
+  the steps, so the assumption holds for a sequence of a single step as well.
+- **The assumption on undefined parts** is shown beside the sum, in German and in English. Decided by the
+  owner on 2026-12-24.
 - Any other estimate appears only once measurements on at least three ships stand in p4kx's contract
   as cases with their Build.
-- `ValueAssumption` (`catalogue.api`) names the three assumptions. A value that rests on none is
+- `ValueAssumption` (`catalogue.api`) names the four assumptions. A value that rests on none is
   evidenced; a sum rests on the assumptions of everything it adds. A crafted part's values bring
   theirs from `blueprint.api.CraftedItemValues`, a shield range from `GameItemFact`.
 
@@ -55,6 +59,8 @@ the page is in REQ-LOADOUT-028 and REQ-LOADOUT-035.
   assumption, and so does each sum that holds it; its alpha stays evidenced.
 - [x] A gun that fires a sequence shows its DPS as estimated, with the assumption, and so does each
   sum that holds it; its alpha stays evidenced.
+- [x] A drawn sum of a ship with a part the export does not define carries that assumption.
+- [ ] The page shows the assumption beside the sum, in German and in English.
 - [x] A value without a rule is absent from the answer, not empty or zero.
 
 The answer carries the assumptions of a value; an empty list means evidenced. The recipe view shows the
@@ -141,9 +147,18 @@ The sums per weapon group come with REQ-LCALC-006.
   no DPS.
 - **A damage type that is not stated** leaves the damage unknown; the types that are stated are not
   shown as if they were all.
-- A factory part the catalogue does not know is named with its slot alone. Whether it draws power or
-  coolant is unknown, so the drawn sums name it too.
-- A cargo grid whose restriction is not stated has no value.
+- **A factory part that is no item** counts with what the catalogue states about it (REQ-P4K-123) and is
+  named with its slot alone.
+- **What a part draws** of power and of coolant, each on its own:
+  - it states an amount: the amount counts;
+  - it draws nothing by the catalogue: it is not named;
+  - it is known to draw the resource without a stated amount, as an EMP device is: it is missing;
+  - the export mounts it without defining it, and it is no vehicle: it counts as drawing nothing, by
+    the assumption of REQ-LCALC-001;
+  - it is a docked vehicle, or the export names it without a GUID: it is missing.
+- Each sum names a missing part once.
+- A cargo grid whose restriction is not stated has no value. A part of unknown type on a port that
+  takes a grid may be one and is named; a part known to be none is not.
 
 **Acceptance**
 
@@ -153,6 +168,12 @@ The sums per weapon group come with REQ-LCALC-006.
 - [x] A ship with a mining-only grid does not count it.
 - [x] A weapon and a missile with a damage type that is not stated have no value and are named.
 - [x] A gun whose steps differ only in their rate keeps its alpha and is named in the DPS sum.
+- [x] A shield, a cargo grid, a flight controller and a consumer that are no items count with their
+  stored values; a door and a crate are not named.
+- [x] A part the export does not define leaves the drawn sums complete, with the assumption.
+- [x] A part that draws an unstated amount and one the export names without a GUID leave the drawn sum
+  incomplete, and each is named once.
+- [x] An undefined part on a port that takes a grid is named in the cargo sum.
 
 **Tests:** `LoadoutCalculationServiceTest`, `LoadoutFormulaParityTest`
 

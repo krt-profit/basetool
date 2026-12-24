@@ -130,12 +130,12 @@ final class CargoGrids {
    * Tells whether a port holds a cargo grid or may hold one the catalogue does not state.
    *
    * @param slot the port with its part
-   * @return whether its part is a grid or a module whose ports are not stated; for a part the
-   *     catalogue does not know, whether the port takes a grid
+   * @return whether its part is a grid or a module whose ports are not stated; for a part of
+   *     unknown type, whether the port takes a grid
    */
   static boolean mayHoldGrid(@NotNull ResolvedSlot slot) {
     return slot.holds(CARGO_GRID)
-        || (slot.unknownPart() && slot.takes(CARGO))
+        || (slot.unknownPart() && slot.partType() == null && slot.takes(CARGO))
         || (!slot.slotsStated() && slot.holds(MODULE));
   }
 

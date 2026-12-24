@@ -384,6 +384,52 @@ final class EquipmentFixtures {
   }
 
   /**
+   * Adds a port to the ship type whose factory part is no item, as the import stores it.
+   *
+   * @param name the port's name
+   * @param types the item types it takes
+   * @param partType the type and the subtype of the part, or {@code null} for a part the export
+   *     mounts without defining it
+   * @param values the part's values as JSON
+   */
+  void factoryPart(
+      @NotNull String name,
+      @NotNull List<String> types,
+      @Nullable String partType,
+      @NotNull String values) {
+    UUID part = UUID.randomUUID();
+    String[] type = partType == null ? new String[2] : partType.split("\\.", 2);
+    jdbc.update(
+        """
+        INSERT INTO loadout_factory_part (item_guid, defined, p4k_type, p4k_sub_type, p4k_size,
+          part_values, p4k_value_origin)
+        VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), 'UNENCRYPTED')
+        """,
+        part,
+        partType != null,
+        type[0],
+        type.length > 1 ? type[1] : null,
+        partType == null ? null : 1,
+        values);
+    UUID port = shipPort(null, name, types.getFirst(), 1, null);
+    jdbc.update(
+        "UPDATE ship_type_loadout_port SET item_guid = ?, types = string_to_array(?, ',')"
+            + " WHERE id = ?",
+        part,
+        String.join(",", types),
+        port);
+  }
+
+  /**
+   * Marks a port whose factory part the export names without a GUID.
+   *
+   * @param port the port of the ship type
+   */
+  void unresolvedPart(@NotNull UUID port) {
+    jdbc.update("UPDATE ship_type_loadout_port SET item_unresolved = TRUE WHERE id = ?", port);
+  }
+
+  /**
    * Puts a factory part on a port that the catalogue does not hold as an item.
    *
    * @param port the port of the ship type

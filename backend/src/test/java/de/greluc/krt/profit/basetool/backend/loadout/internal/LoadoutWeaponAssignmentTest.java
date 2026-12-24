@@ -48,6 +48,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class LoadoutWeaponAssignmentTest {
 
+  /** The stored values of a factory part that states none. */
+  private static final String NO_VALUES = "{\"stats\": {}, \"facts\": {}, \"fireModes\": []}";
+
   private static final SlotAssignmentDto NOSE_ALONE =
       new SlotAssignmentDto(NOSE, WeaponAssignment.OWN_GROUP);
 
@@ -109,6 +112,21 @@ class LoadoutWeaponAssignmentTest {
   void pointDefence_takesNoAssignment_andAnEmptiedMountNeither() {
     assertNotAssignable(List.of(entry(NOSE, parts.pointDefence("PDC", 3))), NOSE);
     assertNotAssignable(List.of(entry(NOSE, null)), NOSE);
+  }
+
+  @Test
+  void aFactoryTurretThatIsNoItem_isJudgedByItsOwnType() {
+    parts.factoryPart("pdc", List.of("Turret"), "Turret.PDCTurret", NO_VALUES);
+    parts.factoryPart("bay", List.of("Turret", "Module"), "Module", NO_VALUES);
+    parts.factoryPart("either", List.of("Turret", "Module"), null, NO_VALUES);
+    parts.factoryPart("remote", List.of("Turret"), "Turret.GunTurret", NO_VALUES);
+
+    assertNotAssignable(List.of(), "pdc");
+    assertNotAssignable(List.of(), "bay");
+    assertNotAssignable(List.of(), "either");
+    save(0, List.of(), new SlotAssignmentDto("remote", WeaponAssignment.PILOT));
+    assertThat(slot("remote").weaponAssignment()).isEqualTo(WeaponAssignment.PILOT);
+    assertThat(slot("pdc").weaponAssignable()).isFalse();
   }
 
   @Test
