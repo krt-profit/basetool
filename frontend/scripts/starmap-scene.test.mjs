@@ -909,6 +909,7 @@ for (const size of [PHONE, MOUSE]) {
     const layers = new LayerRegistry();
     layers.register(TEST_LAYER);
     const under = model(LAYERED);
+    under.bringForward(layers.collect(under));
     const drawn = [new TopView(), new SchemaView()].map((view) => {
         const chosen = { selected: 'everus', cursor: 'lorville' };
         const frame = view.frame(under, 'hurston', MOUSE);
