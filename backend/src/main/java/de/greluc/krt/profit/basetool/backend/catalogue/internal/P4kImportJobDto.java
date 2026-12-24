@@ -44,6 +44,8 @@ import org.jetbrains.annotations.Nullable;
  * @param result the per-type result once {@code SUCCEEDED}, else {@code null}
  * @param buildCheck for a {@code SUCCEEDED} preview whose result names its Build, where that Build
  *     stands against the newest applied run (REQ-P4K-107); else {@code null}
+ * @param outdated for a {@code SUCCEEDED} preview, whether a run was applied since it was computed,
+ *     so that the mass-guard box would release nothing (REQ-P4K-012)
  * @param failureReason the known reason of a {@code FAILED} run, else {@code null}
  * @param errorMessage the message of a {@code FAILED} run without a known reason, else {@code null}
  * @param applied for a {@code FAILED} APPLY run, whether its data were committed, so that only the
@@ -64,6 +66,7 @@ public record P4kImportJobDto(
     UUID previewJobId,
     @Nullable P4kImportResultDto result,
     @Nullable BuildCheck buildCheck,
+    boolean outdated,
     @Nullable P4kImportFailure failureReason,
     @Nullable String errorMessage,
     boolean applied,

@@ -154,7 +154,8 @@ public class P4kImportJobRunner {
   }
 
   /**
-   * Reads the result of the preview an APPLY job applies.
+   * Reads the result of the preview an APPLY job applies, and logs when the job's mass-guard box
+   * has no effect without it.
    *
    * @param job the APPLY job
    * @return the result, or {@code null} when the preview is gone or its result cannot be read
@@ -162,12 +163,21 @@ public class P4kImportJobRunner {
   @Nullable
   private P4kImportResultDto previewOf(@NotNull P4kImportJob job) {
     UUID previewJobId = job.getPreviewJobId();
-    return previewJobId == null
-        ? null
-        : jobService
-            .findJob(previewJobId)
-            .map(preview -> resultCodec.decode(preview.getResultJson()))
-            .orElse(null);
+    P4kImportResultDto preview =
+        previewJobId == null
+            ? null
+            : jobService
+                .findJob(previewJobId)
+                .map(found -> resultCodec.decode(found.getResultJson()))
+                .orElse(null);
+    if (preview == null && job.isOverrideMassGuard()) {
+      log.warn(
+          "P4K import job {}: the result of preview {} cannot be read, so the mass-guard box"
+              + " releases nothing.",
+          job.getId(),
+          previewJobId);
+    }
+    return preview;
   }
 
   /**

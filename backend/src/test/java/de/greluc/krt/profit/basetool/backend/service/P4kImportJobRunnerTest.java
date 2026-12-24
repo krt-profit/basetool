@@ -33,6 +33,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportFailure;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJob;
@@ -84,6 +88,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.authentication.TestingAuthenticationToken;
@@ -390,7 +395,9 @@ class P4kImportJobRunnerTest {
         UUID.randomUUID(),
         List.of(),
         5,
-        List.of());
+        List.of(),
+        null,
+        null);
   }
 
   private static P4kImportService.P4kPreview somePreview() {
@@ -473,6 +480,35 @@ class P4kImportJobRunnerTest {
 
     verify(importService).applyImport(bytes, request);
     verify(jobService).markSucceeded(eq(id), anyString());
+  }
+
+  @Test
+  void run_apply_warnsWhenTheMassGuardBoxHasNoReadablePreview() {
+    P4kImportJob job = new P4kImportJob();
+    job.setCreatedBy(UUID.randomUUID());
+    job.setPreviewJobId(UUID.randomUUID());
+    when(jobService.loadPayload(any())).thenReturn("{}".getBytes(StandardCharsets.UTF_8));
+    when(jobService.getJob(any())).thenReturn(job);
+    when(importService.applyImport(any(), any())).thenReturn(someResult());
+    Logger logger = (Logger) LoggerFactory.getLogger(P4kImportJobRunner.class);
+    ListAppender<ILoggingEvent> lines = new ListAppender<>();
+    lines.start();
+    logger.addAppender(lines);
+    try {
+      runner.run(UUID.randomUUID(), P4kImportJobKind.APPLY, ADMIN);
+      assertThat(lines.list).noneMatch(line -> line.getLevel() == Level.WARN);
+      job.setOverrideMassGuard(true);
+      runner.run(UUID.randomUUID(), P4kImportJobKind.APPLY, ADMIN);
+    } finally {
+      logger.detachAppender(lines);
+    }
+
+    assertThat(lines.list)
+        .filteredOn(line -> line.getLevel() == Level.WARN)
+        .singleElement()
+        .satisfies(line ->
+            assertThat(line.getFormattedMessage())
+                .contains("mass-guard box releases nothing", job.getPreviewJobId().toString()));
   }
 
   @Test
@@ -587,7 +623,7 @@ class P4kImportJobRunnerTest {
         new P4kImportResultDto(
             false, false, null, zero, enriched, zero, zero, zero, zero, zero, zero, zero, zero,
             zero, zero, zero, zero, zero, zero, zero, zero, zero, zero, zero, 0, job, List.of(), 5,
-            List.of());
+            List.of(), null, null);
     when(jobService.loadPayload(job)).thenReturn(bytes);
     stubAdmin(job, false);
     when(importService.applyImport(eq(bytes), any(P4kImportService.P4kApplyRequest.class)))

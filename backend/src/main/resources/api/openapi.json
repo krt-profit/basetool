@@ -110887,6 +110887,9 @@
             "type" : "string",
             "enum" : [ "PREVIEW", "APPLY" ]
           },
+          "outdated" : {
+            "type" : "boolean"
+          },
           "overrideAppliedBuild" : {
             "type" : "boolean"
           },
@@ -110916,6 +110919,10 @@
       "P4kImportResultDto" : {
         "type" : "object",
         "properties" : {
+          "basedOnRunId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "blueprintCategories" : {
             "$ref" : "#/components/schemas/Counts"
           },
@@ -110961,6 +110968,10 @@
           },
           "manufacturers" : {
             "$ref" : "#/components/schemas/Counts"
+          },
+          "massGuardIgnored" : {
+            "type" : "string",
+            "enum" : [ "PREVIEW_OUTDATED", "PREVIEW_UNREADABLE" ]
           },
           "massGuardPercent" : {
             "type" : "integer",
