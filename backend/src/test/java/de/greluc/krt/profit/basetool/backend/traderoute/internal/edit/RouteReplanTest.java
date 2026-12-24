@@ -174,7 +174,7 @@ class RouteReplanTest {
     TradeRoute route =
         routeOf(
             desk.replan(
-                new RouteEdit(new RouteBase(base.id(), 0), changed, null, null),
+                new RouteEdit(new RouteBase(base.id(), 0), changed, null, null, null),
                 RouteCargoMode.REPLAN));
 
     assertThat(route.stops())
@@ -323,7 +323,7 @@ class RouteReplanTest {
 
   @Test
   void keptCargoNeedsABaseWithTheSameShips() {
-    RouteEdit fresh = new RouteEdit(null, three, EditDesk.stops("A", "B"), null);
+    RouteEdit fresh = new RouteEdit(null, three, EditDesk.stops("A", "B"), null, null);
     RouteJob base = desk.plan(three, "A", "B", "C");
     world.ship(50, null);
 
@@ -343,7 +343,7 @@ class RouteReplanTest {
     refuses(
         () ->
             desk.replan(
-                new RouteEdit(new RouteBase(base.id(), 1), null, null, null),
+                new RouteEdit(new RouteBase(base.id(), 1), null, null, null, null),
                 RouteCargoMode.REPLAN),
         TradeRouteProblemCode.TRADE_ROUTE_BASE_NOT_USABLE);
   }
@@ -384,7 +384,7 @@ class RouteReplanTest {
 
   private RouteJob marked(RouteJob base, RouteMark mark) {
     return desk.replan(
-        new RouteEdit(new RouteBase(base.id(), 0), null, null, List.of(mark)),
+        new RouteEdit(new RouteBase(base.id(), 0), null, null, List.of(mark), null),
         RouteCargoMode.REPLAN);
   }
 

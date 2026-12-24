@@ -198,7 +198,11 @@ class EditPreparation {
           "error.traderoute.edit.buildStart");
     }
     return new EditDraft(
-        draft.request(), List.of(new EditedStop(start, false, false)), draft.marks(), draft.base());
+        draft.request(),
+        List.of(new EditedStop(start, false, false)),
+        draft.marks(),
+        draft.removed(),
+        draft.base());
   }
 
   @NotNull
@@ -237,6 +241,7 @@ class EditPreparation {
         new EditInputs(
             draft.stops(),
             draft.marks(),
+            draft.removed(),
             mode,
             plannedBefore(base, kept),
             figuresBefore(base, kept),

@@ -147,8 +147,9 @@ class RouteChoicesTest {
 
   @Test
   void aRouteIsBuiltFromItsStartTerminal() {
-    RouteEdit nothing = new RouteEdit(null, three.withStartTerminalId(id("A")), List.of(), null);
-    RouteEdit nowhere = new RouteEdit(null, three, List.of(), null);
+    RouteEdit nothing =
+        new RouteEdit(null, three.withStartTerminalId(id("A")), List.of(), null, null);
+    RouteEdit nowhere = new RouteEdit(null, three, List.of(), null, null);
 
     TradeRouteCandidates found = choices(nothing, 1, false, null);
 
@@ -232,6 +233,7 @@ class RouteChoicesTest {
                 new RouteEditStop(id("A"), null),
                 new RouteEditStop(id("B"), true),
                 new RouteEditStop(id("C"), null)),
+            null,
             null);
 
     TradeRoute free = routeOf(desk.optimise(EditDesk.onto(base)));
@@ -257,12 +259,42 @@ class RouteChoicesTest {
   }
 
   @Test
+  void aRemovedStopStaysOffTheSearchForBetterStopsUntilItIsWantedAgain() {
+    RouteJob base = desk.plan(three, "A", "B", "D");
+    RouteJob without = desk.replan(base, "A", "B");
+
+    TradeRoute better = routeOf(desk.optimise(EditDesk.onto(without)));
+
+    assertThat(terminals(routeOf(desk.optimise(EditDesk.onto(base))))).contains("D");
+    assertThat(terminals(better)).doesNotContain("D");
+    assertThat(better.removedTerminalIds()).containsExactly(id("D"));
+    assertThat(terminals(routeOf(desk.optimise(allowing(without))))).contains("D");
+    RouteJob again = desk.replan(without, "A", "B", "D");
+    assertThat(routeOf(again).removedTerminalIds()).isEmpty();
+  }
+
+  @Test
+  void whatWasRemovedStaysOffWithoutABaseAndAsLongAsTheRequestDoesNotNameIt() {
+    RouteEdit expired = new RouteEdit(null, three, EditDesk.stops("A", "B"), null, Set.of(id("D")));
+    RouteJob without = desk.replan(expired, RouteCargoMode.REPLAN);
+    RouteRequest naming = three.withForcedTerminalIds(Set.of(id("D")));
+    RouteEdit named = new RouteEdit(new RouteBase(without.id(), 0), naming, null, null, null);
+
+    assertThat(terminals(routeOf(desk.optimise(EditDesk.onto(without))))).doesNotContain("D");
+    assertThat(terminals(routeOf(desk.optimise(named)))).contains("D");
+  }
+
+  private static RouteEdit allowing(RouteJob base) {
+    return new RouteEdit(new RouteBase(base.id(), 0), null, null, null, Set.of());
+  }
+
+  @Test
   void freedRoomTakesWhatElseSells() {
     world.sells("A", "wax", 10).buys("B", "wax", 40).sells("A", "salt", 10).buys("B", "salt", 30);
     EditDesk full = new EditDesk(world);
     RouteJob base = full.plan(three, "A", "B");
     RouteMark mark = new RouteMark(id("A"), id("ore"), TradeSide.PURCHASE, 60);
-    RouteEdit marked = new RouteEdit(new RouteBase(base.id(), 0), null, null, List.of(mark));
+    RouteEdit marked = new RouteEdit(new RouteBase(base.id(), 0), null, null, List.of(mark), null);
 
     List<TradeRouteAlternative> found =
         Objects.requireNonNull(full.alternatives(marked, 0).result()).alternatives();

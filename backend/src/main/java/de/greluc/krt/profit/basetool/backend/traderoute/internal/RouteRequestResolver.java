@@ -121,7 +121,7 @@ public class RouteRequestResolver {
             known.minimumProfit(),
             known.places(),
             counting.apply(scope.required()),
-            known.excludedTerminalIds(),
+            union(known.excludedTerminalIds(), scope.removed()),
             scope.pinnedPositions(),
             known.commodities(),
             known.offers(),
@@ -142,6 +142,13 @@ public class RouteRequestResolver {
         flying.stream().map(FlyingShip::described).toList(),
         RouteReachability.vanished(
             known.avoided(), geometry.systemGraph(), snapshot.starSystemIds()));
+  }
+
+  @NotNull
+  private static Set<UUID> union(@NotNull Set<UUID> some, @NotNull Set<UUID> others) {
+    Set<UUID> all = new HashSet<>(some);
+    all.addAll(others);
+    return all;
   }
 
   /** Lets some terminals be stops whatever the place filters, unless they are excluded. */

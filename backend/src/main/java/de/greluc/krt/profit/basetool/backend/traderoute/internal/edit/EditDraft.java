@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -45,18 +46,21 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param request the working request, with what the edit changes in it (REQ-TRADE-063)
  * @param stops the stops
  * @param marks what the member found sold out or unwanted on them
+ * @param removed the terminals the member took off the route and did not ask for again
  * @param base the route the edit starts from, or {@code null} without one
  */
 record EditDraft(
     @NotNull RouteRequest request,
     @NotNull @Unmodifiable List<EditedStop> stops,
     @NotNull @Unmodifiable List<RouteMark> marks,
+    @NotNull @Unmodifiable Set<UUID> removed,
     @Nullable TradeRoute base) {
 
   /** Copies the lists. */
   EditDraft {
     stops = List.copyOf(stops);
     marks = List.copyOf(marks);
+    removed = Set.copyOf(removed);
   }
 
   /**
@@ -72,8 +76,13 @@ record EditDraft(
             .map(stop ->
                 new EditedStop(stop.terminalId(), Boolean.TRUE.equals(stop.pinned()), false))
             .toList();
+    RouteRequest request = Objects.requireNonNull(edit.request());
     return new EditDraft(
-        Objects.requireNonNull(edit.request()), stops, givenMarks(edit, stops), null);
+        request,
+        stops,
+        givenMarks(edit, stops),
+        staysOff(Objects.requireNonNullElse(edit.removedTerminalIds(), Set.of()), request, stops),
+        null);
   }
 
   /**
@@ -102,11 +111,25 @@ record EditDraft(
         edit.marks() == null
             ? base.marks().stream().filter(mark -> isOn(stops, mark)).toList()
             : givenMarks(edit, stops);
-    return new EditDraft(
-        afterEdit(edit.request() == null ? request : edit.request(), before.keySet(), stops),
-        stops,
-        marks,
-        base);
+    RouteRequest changed =
+        afterEdit(edit.request() == null ? request : edit.request(), before.keySet(), stops);
+    Set<UUID> removed =
+        new HashSet<>(
+            Objects.requireNonNullElse(edit.removedTerminalIds(), base.removedTerminalIds()));
+    removed.addAll(before.keySet());
+    return new EditDraft(changed, stops, marks, staysOff(removed, changed, stops), base);
+  }
+
+  /** Leaves out what is a stop again or what the request names. */
+  @NotNull
+  private static Set<UUID> staysOff(
+      @NotNull Set<UUID> removed, @NotNull RouteRequest request, @NotNull List<EditedStop> stops) {
+    Set<UUID> off = new HashSet<>(removed);
+    stops.stream().map(EditedStop::terminalId).forEach(off::remove);
+    off.removeAll(request.forcedTerminalIds());
+    off.remove(request.startTerminalId());
+    off.remove(request.endTerminalId());
+    return off;
   }
 
   @NotNull

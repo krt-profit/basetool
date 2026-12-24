@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import de.greluc.krt.profit.basetool.backend.kernel.DtoConstraints;
+import de.greluc.krt.profit.basetool.backend.kernel.RequestSets;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
@@ -29,6 +30,8 @@ import jakarta.validation.constraints.Size;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -42,6 +45,9 @@ import org.jetbrains.annotations.Unmodifiable;
  *     base's
  * @param marks everything the member found sold out or unwanted on the route, or {@code null} for
  *     what the base has at the stops that stay
+ * @param removedTerminalIds every terminal that stays off the route when better stops are searched,
+ *     or {@code null} for the base's; what this edit takes off joins them, and a stop or a terminal
+ *     the request names leaves them (REQ-TRADE-063)
  */
 public record RouteEdit(
     @Nullable @Valid RouteBase base,
@@ -49,12 +55,16 @@ public record RouteEdit(
     @Nullable @Unmodifiable @Size(max = DtoConstraints.MAX_LISTED)
         List<@NotNull @Valid RouteEditStop> stops,
     @Nullable @Unmodifiable @Size(max = DtoConstraints.MAX_LISTED)
-        List<@NotNull @Valid RouteMark> marks) {
+        List<@NotNull @Valid RouteMark> marks,
+    @Nullable @Unmodifiable @Size(max = DtoConstraints.MAX_LISTED)
+        Set<@NotNull UUID> removedTerminalIds) {
 
   /** Copies the lists; a {@code null} element survives, so the validation can refuse it. */
   public RouteEdit {
     stops = stops == null ? null : Collections.unmodifiableList(new ArrayList<>(stops));
     marks = marks == null ? null : Collections.unmodifiableList(new ArrayList<>(marks));
+    removedTerminalIds =
+        removedTerminalIds == null ? null : RequestSets.copyOr(removedTerminalIds, Set.of());
   }
 
   /**

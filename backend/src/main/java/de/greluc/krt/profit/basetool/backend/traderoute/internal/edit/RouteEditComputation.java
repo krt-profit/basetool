@@ -241,6 +241,7 @@ class RouteEditComputation {
         .withStops(stops)
         .withMarks(
             inputs.marks().stream().filter(mark -> present.contains(mark.terminalId())).toList())
+        .withRemovedTerminalIds(inputs.removed())
         .withChange(changeOf(route, edit));
   }
 
