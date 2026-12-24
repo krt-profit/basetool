@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GatewayFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpTunnelSize;
@@ -29,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelCatalogueFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectKind;
@@ -128,6 +130,7 @@ class StoredTravelCatalogueIntegrationTest {
                 system.getId(),
                 null,
                 List.of(),
+                List.of(),
                 new StarmapPosition(1, 2, 3),
                 275_000.0,
                 330_000.0,
@@ -152,6 +155,17 @@ class StoredTravelCatalogueIntegrationTest {
     link("orbit", gate.getId(), linked);
 
     assertThat(gateway()).isEqualTo(new GatewayFacts(gate.getId(), linked.getId(), List.of()));
+  }
+
+  @Test
+  @DisplayName("a linked jump point of another star system does not count")
+  void aLinkedJumpPointOfAnotherSystemDoesNotCount() {
+    StarmapObject foreign = jumpPoint("Traveltest-Beyond - Traveltest Jump Point", 0);
+    foreign.setStarSystem("traveltest beyond");
+    StarmapObject named = jumpPoint("Traveltest - Traveltest-Beyond Jump Point", 0);
+    link("orbit", gate.getId(), foreign);
+
+    assertThat(gateway()).isEqualTo(new GatewayFacts(gate.getId(), named.getId(), List.of()));
   }
 
   @Test
@@ -241,6 +255,28 @@ class StoredTravelCatalogueIntegrationTest {
         .isInstanceOfSatisfying(
             TravelLeg.Unreachable.class,
             leg -> assertThat(leg.reasons()).containsExactly(ClosureReason.SHIP_SIZE));
+  }
+
+  @Test
+  @DisplayName("a stored tunnel that puts a gateway into another system stops no measurement")
+  void aWrongStoredSystemStopsNoMeasurement() {
+    StarSystem elsewhere = new StarSystem();
+    elsewhere.setName("Traveltest Elsewhere");
+    starSystems.save(elsewhere);
+    JumpPointEdge back = new JumpPointEdge();
+    back.setOriginStarSystem(elsewhere);
+    back.setOriginOrbit(beyondGate);
+    back.setDestinationStarSystem(system);
+    back.setDestinationOrbit(gate);
+    edges.saveAndFlush(back);
+
+    TravelCatalogueFacts facts = catalogue.read();
+
+    assertThat(facts.gateways())
+        .extracting(GatewayFacts::orbitId)
+        .containsExactlyInAnyOrder(gate.getId(), beyondGate.getId());
+    assertThatCode(() -> StarmapGeometry.of(facts, new TravelTimes(10, 300)))
+        .doesNotThrowAnyException();
   }
 
   @ParameterizedTest
@@ -351,6 +387,8 @@ class StoredTravelCatalogueIntegrationTest {
                 orbit.getId()));
     assertThat(read(station).surroundingObjectIds()).containsExactly(planet.getId());
     assertThat(read(desk).surroundingObjectIds()).containsExactly(planet.getId());
+    assertThat(read(desk).enclosingObjectIds()).containsExactly(station.getId());
+    assertThat(read(station).enclosingObjectIds()).isEmpty();
     assertThat(read(desk).orbitId()).isEqualTo(orbit.getId());
     assertThat(read(station).orbitId()).isEqualTo(orbit.getId());
     assertThat(read(planet).orbitId()).isEqualTo(orbit.getId());

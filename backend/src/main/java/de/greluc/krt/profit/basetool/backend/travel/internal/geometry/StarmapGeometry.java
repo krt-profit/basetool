@@ -30,7 +30,6 @@ import de.greluc.krt.profit.basetool.backend.travel.api.Avoidances;
 import de.greluc.krt.profit.basetool.backend.travel.api.ClosedTunnel;
 import de.greluc.krt.profit.basetool.backend.travel.api.ClosureReason;
 import de.greluc.krt.profit.basetool.backend.travel.api.Detour;
-import de.greluc.krt.profit.basetool.backend.travel.api.PathPoint;
 import de.greluc.krt.profit.basetool.backend.travel.api.PathSection;
 import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
@@ -271,10 +270,7 @@ public final class StarmapGeometry implements TravelGeometry {
 
   @Nullable
   private static ClosureReason closureOf(@NotNull LegEnd end, @NotNull Closures closures) {
-    return closures.ofPlace(
-        end.starSystemId(),
-        end.orbitId(),
-        end.point() instanceof PathPoint.MapObject(UUID objectId) ? objectId : null);
+    return closures.ofPlace(end.starSystemId(), end.orbitId(), end.placeId());
   }
 
   @Nullable

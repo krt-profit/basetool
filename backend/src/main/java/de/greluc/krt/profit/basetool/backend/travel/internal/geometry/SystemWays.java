@@ -53,7 +53,7 @@ final class SystemWays {
       @NotNull LegEnd to,
       @NotNull List<JumpPace> paces,
       @NotNull Predicate<UUID> isOpenWaypoint) {
-    if (from.point().equals(to.point())) {
+    if (from.isSamePlaceAs(to)) {
       return WaySearch.Found.of(LegPath.at(from.point()));
     }
     if (from.position() == null

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -29,6 +30,19 @@ import org.jetbrains.annotations.Nullable;
 final class StarSystemNames {
 
   private final Map<String, UUID> ids = new HashMap<>();
+
+  /**
+   * Names star systems.
+   *
+   * @param systems the star systems; the first one of a name keeps it
+   * @return their names
+   */
+  @NotNull
+  static StarSystemNames of(@NotNull Collection<StarSystem> systems) {
+    StarSystemNames names = new StarSystemNames();
+    systems.forEach(system -> names.add(system.getName(), system.getId()));
+    return names;
+  }
 
   /**
    * Adds a star system. The first one of a name keeps it.

@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.travel.api.TravelGap;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelLeg;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -69,10 +70,11 @@ public record MeasuredSectionDto(
    * Takes a leg of the travel model.
    *
    * @param leg the leg
+   * @param shown the objects the map shows, the only ones a path may name
    * @return the section
    */
   @NotNull
-  static MeasuredSectionDto of(@NotNull TravelLeg leg) {
+  static MeasuredSectionDto of(@NotNull TravelLeg leg, @NotNull Set<UUID> shown) {
     return switch (leg) {
       case TravelLeg.Known known ->
           new MeasuredSectionDto(
@@ -81,7 +83,7 @@ public record MeasuredSectionDto(
               isStraight(known.sections()) ? null : known.straightMetres(),
               known.seconds(),
               known.estimates(),
-              known.path().stream().map(MeasuredPathPointDto::of).toList(),
+              known.path().stream().map(point -> MeasuredPathPointDto.of(point, shown)).toList(),
               known.sections().stream().map(MeasuredStepDto::of).toList(),
               MeasuredDetourDto.of(known.detour()),
               null,

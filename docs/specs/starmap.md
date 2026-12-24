@@ -612,8 +612,9 @@ accepted this.
 
 #### REQ-MAP-006 — A gap reads "unbekannt", a failure reads as a failure
 
-- The rule of REQ-TRADE-010 holds for a measuring point as for a stop: without a position the moon,
-  planet or orbit around it stands in, else the UEX orbit distance, both marked estimated. Without
+- The rule of REQ-TRADE-010 holds for a measuring point as for a stop: without a position the
+  station, city or outpost it lies in gives it, and the path ends there; else the moon, planet or orbit
+  around it stands in, else the UEX orbit distance, both marked estimated. Without
   either the section is "unbekannt" with its reason, and so is the total; the known sections keep their
   values. Distance and time are judged separately.
 - A failed calculation is shown as a failure with a retry, never as "unbekannt".
@@ -630,7 +631,9 @@ accepted this.
 
 - The backend computes a measurement in the request, without a route job, on the geometry `travel`
   keeps ready (REQ-TRADE-043), also while `traderoutes.enabled` is off. Only whether the map shows the
-  points is read from the database each time, so an admin's change counts at once on every replica.
+  points and the objects on the path is read from the database each time, so an admin's change counts
+  at once on every replica: a point the map no longer shows is refused, an object on the path is no
+  longer named.
 - Every signed-in member may measure. A member has a budget of 60 measurements per minute
   (`starmap.measure.budget`, REQ-SEC-033), beyond it `429` with `Retry-After`; the last result stays
   visible with a note, and the page tries again after that time.

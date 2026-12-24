@@ -161,8 +161,9 @@ shown as an estimate ("≈") with its breakdown.
 - **A position taken from the moon, planet or orbit around a place** is not the place's own: the leg
   is marked estimated with a reason of its own. Two ends are the same place only when they share
   the same real place; two places known only by the same body take the fallback below.
-- **A terminal and a starmap object of the same place have one position.** For an object the moon,
-  planet and orbit are those UEX names for the places linked to it, as far as they agree; the terminals
+- **A terminal and a starmap object of the same place have one position.** An object
+  without a position takes that of the placed station, city or outpost around it, then that of the moon,
+  planet or orbit: those UEX names for the places linked to it, as far as they agree. The terminals
   linked to it count only where no place says anything. Its orbit is found the same way.
 - **Two places on the surface of the same body** are joined by the **arc over its surface**; that arc
   is the leg's distance, for its length and its time. The time is marked estimated, since jumps
@@ -544,14 +545,17 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 
 - The graph is read from UEX `/jump_points` by a daily job of its own (REQ-TRADE-169). Each directed edge is bound to
   the synced orbits by its two gateway orbit ids; an edge with an unknown orbit is skipped and
-  counted, one with an unknown star system or from an orbit to itself likewise. The graph holds one
-  edge per ordered pair of orbits: the first listed one stays, a later one that states other systems
-  is skipped and counted. A failed, incomplete or empty answer and one without a single usable edge
-  keep the last graph and fail the run; a change is a new data version (REQ-TRADE-043).
+  counted, one with an unknown star system, with a system its orbit does not lie in or from an orbit to
+  itself likewise. The graph holds one edge per ordered pair of orbits. A failed, incomplete or empty
+  answer and one without a single usable edge keep the last graph and fail the run; a change is a
+  new data version (REQ-TRADE-043).
 - The graph is stored in `jump_point_edge` and read through `catalogue.api.SystemGraphSource`. The
   job is `UexTravelDataScheduler.syncJumpPoints`; its first run starts
   `krt.uex.travel-data-initial-delay` (default 10 minutes) after the boot, because it needs the
   orbits of the daily UEX sweep.
+- **A gateway lies in the star system of its orbit.** The graph takes the system from there, whatever a
+  stored edge says, so one wrong edge never stops the geometry; an edge at an orbit in no known system
+  is left out and logged.
 - A **jump connection** is the pair of edges between the same two gateways, named by its systems.
 - When the P4K catalogue projects jump connections, they lead and UEX fills only the connections
   they lack; a disagreement is logged and counted. Under p4kx format version 1 the projection is
@@ -560,6 +564,8 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 **Acceptance**
 
 - [x] The graph is replaced only by a successful sync; an edge with an unknown orbit is skipped.
+- [x] An edge that puts a gateway into another system than its orbit is refused by the job; one stored
+  already gives the gateway of the orbit's system.
 
 **Enforced by:** `UexJumpPointSyncServiceTest`, `StoredSystemGraphIntegrationTest`,
 `SystemGraphTest`, `UexTravelDataSchedulerTest`
@@ -619,7 +625,8 @@ far. One ship's money never funds another ship's purchase. No member balance pre
   object hidden on the starmap (REQ-TRADE-189). Without any position UEX `/orbits_distances` steps in
   with the gateway orbit as an end, marked estimated; else the leg is unknown.
 - **The jump point of a gateway** is, in order:
-  1. the jump point the gateway orbit is linked to (REQ-P4K-035);
+  1. the jump point the gateway orbit is linked to (REQ-P4K-035), if it lies in the
+     gateway's star system;
   2. the placed `JumpPoint` object of the star system whose English game name reads
      *system – destination Jump Point*. The class name does not count: `JumpPoint_Nyx_Castra` leads to
      Stanton;
@@ -3319,6 +3326,9 @@ backend's registry where the backend publishes, under the section-map parity of 
   **arc** (REQ-TRADE-010), and a map draws it as one.
 - An end or gateway without a linked starmap object stands in the path as a gap that names its
   terminal or jump connection. The map draws it as REQ-TRADE-190 says.
+- **A path never names a hidden object for a terminal or a gateway.** A terminal whose place players
+  do not see on the starmap stands in the path as such a gap too. Distance and time keep the position
+  of the hidden place, and two terminals at it are still one place.
 - The route snapshot keeps the leg paths (REQ-TRADE-080), so stored routes and flights carry them.
 - The exchange result does not carry them (REQ-TXCH-013).
 - The starmap (`starmap.md`) draws it as the route view (REQ-TRADE-188 to 194) and the small map
@@ -3330,6 +3340,8 @@ backend's registry where the backend publishes, under the section-map parity of 
 - [ ] Within one system, the distances between the objects of a leg path add up to the distance the
   leg's duration was computed on; for an arc the leg carries the arc's length instead.
 - [ ] A stop without a linked starmap object leaves a gap that names its terminal, not a missing leg.
+- [x] A leg to a terminal at a hidden place keeps its distance and leaves such a gap
+  (`LegWithinSystemTest`, `CrossSystemLegTest`).
 
 #### REQ-TRADE-188 — A route opens on the starmap from every place that shows one
 

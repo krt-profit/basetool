@@ -33,6 +33,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param kind what the object is
  * @param starSystemId the UEX star system whose frame holds the position, or {@code null}
  * @param orbitId the UEX orbit the object lies in, or {@code null} when no UEX place tells it
+ * @param enclosingObjectIds the city, space station and outpost UEX names around the places the
+ *     object stands for, nearest first and without the object itself
  * @param surroundingObjectIds the moon, planet and orbit UEX names around the places the object
  *     stands for, nearest first
  * @param position the position, or {@code null} when the game data places the object nowhere
@@ -51,6 +53,7 @@ public record TravelObjectFacts(
     @NotNull TravelObjectKind kind,
     @Nullable UUID starSystemId,
     @Nullable UUID orbitId,
+    @NotNull @Unmodifiable List<UUID> enclosingObjectIds,
     @NotNull @Unmodifiable List<UUID> surroundingObjectIds,
     @Nullable StarmapPosition position,
     @Nullable Double obstructionRadius,
@@ -59,8 +62,9 @@ public record TravelObjectFacts(
     boolean waypoint,
     @Nullable JumpTunnelSize largestShipSize) {
 
-  /** Copies the list. */
+  /** Copies the lists. */
   public TravelObjectFacts {
+    enclosingObjectIds = List.copyOf(enclosingObjectIds);
     surroundingObjectIds = List.copyOf(surroundingObjectIds);
   }
 }
