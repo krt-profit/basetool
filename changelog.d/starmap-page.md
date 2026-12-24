@@ -19,6 +19,8 @@
   den besten Preis zuerst und mit dem Alter des Preises.
 - *Nur Orte mit Bestand* zeigt auf der Sternenkarte allein die Orte, an denen eigener Bestand oder
   Bestand der Einheit liegt.
+- *Über Hurston* in der Ortsliste zählt, was auf einem Himmelskörper oder in einem System liegt, und
+  nennt dort die besten Preise einer Ware. Ein Tipp auf eine Zahl filtert die Karte.
 - Der Reiter *Handel* eines Ortes nennt je Warenterminal Verladung, größte Kiste und die Preise mit
   Angebot, Nachfrage und Alter. Ein abgelaufener Preis bleibt gedämpft stehen.
 - Der Reiter *Läden* zeigt die Läden eines Ortes und ihre Artikel mit Preis und Alter, durchsuchbar und

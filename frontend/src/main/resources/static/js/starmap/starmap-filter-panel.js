@@ -20,6 +20,7 @@
 /** The filter panel of the map with its button and the chips beside it (REQ-MAP-023). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { countTile } from '/js/starmap/starmap-count-tile.js';
 import { ALL_EQUIPMENT } from '/js/starmap/starmap-equipment.js';
 import { filterStep } from '/js/starmap/starmap-filter-actions.js';
 import { goodText } from '/js/starmap/starmap-good.js';
@@ -59,7 +60,7 @@ function kindsInWords(filter) {
  * @param {MapFilter} filter the filters
  * @returns {FilterChip[]} the chips in the order of the panel
  */
-function chipsOf(filter) {
+export function chipsOf(filter) {
     return [
         ...(filter.good ? [{ text: goodText(filter.good), step: filterStep('good') }] : []),
         ...ALL_EQUIPMENT.filter((part) => filter.equipment.has(part)).map((part) => ({
@@ -87,28 +88,18 @@ function chipsOf(filter) {
  * Renders the chips. From two on, one button takes them all away.
  *
  * @param {FilterChip[]} chips the filters that are set
+ * @param {Set<string>} added the names of those that were just set
  * @returns {KrtHtml} the chips
  */
-function chipRow(chips) {
+function chipRow(chips, added) {
     return krtHtml`${chips.map(({ text, step }) => {
         const remove = mapText('filter.remove', text);
-        return krtHtml`<span class="filter-chip">${text} <button type="button" class="filter-chip__remove" data-map-filter="${step}" aria-label="${remove}" title="${remove}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-close"></use></svg></button></span>`;
+        return krtHtml`<span class="filter-chip${added.has(text) ? ' is-added' : ''}">${text} <button type="button" class="filter-chip__remove" data-map-filter="${step}" aria-label="${remove}" title="${remove}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-close"></use></svg></button></span>`;
     })}${
         chips.length > 1
             ? krtHtml`<button type="button" class="filter-chips__reset" data-map-filter="${filterStep('reset')}">${mapText('filter.reset')}</button>`
             : ''
     }`;
-}
-
-/**
- * Renders a tile that switches one value of a filter.
- *
- * @param {{ name: string, step: string, on: boolean, count: number }} tile the value; `count` is how
- *     many objects have it
- * @returns {KrtHtml} the tile
- */
-function filterTile({ name, step, on, count }) {
-    return krtHtml`<li><button type="button" class="count-tile" aria-pressed="${String(on)}" data-map-filter="${step}"><span>${name}</span><span class="count-tile__count">${count}</span></button></li>`;
 }
 
 /**
@@ -129,8 +120,9 @@ const countOf = (objects, accept) => objects.filter(accept).length;
  * @param {StarmapModel} model the loaded objects
  * @param {string | null} system the star system on screen, or null for the overview
  * @param {string[]} stockLayers the layers with stock that are on
+ * @param {Set<string>} added the names of the filters that were just set
  */
-export function renderFilter({ menu, chips: row }, filter, model, system, stockLayers) {
+export function renderFilter({ menu, chips: row }, filter, model, system, stockLayers, added) {
     const find = (/** @type {string} */ selector) =>
         /** @type {HTMLElement} */ (menu.querySelector(selector));
     const chips = chipsOf(filter);
@@ -143,7 +135,7 @@ export function renderFilter({ menu, chips: row }, filter, model, system, stockL
     const badge = find('[data-map-filter-count]');
     badge.hidden = chips.length === 0;
     badge.textContent = String(chips.length);
-    updateRegion(row, chipRow(chips));
+    updateRegion(row, chipRow(chips, added));
     for (const input of /** @type {NodeListOf<HTMLInputElement>} */ (
         menu.querySelectorAll('[data-map-layer]')
     )) {
@@ -162,7 +154,7 @@ export function renderFilter({ menu, chips: row }, filter, model, system, stockL
     updateRegion(
         find('[data-map-equipment]'),
         krtHtml`${offered.map((part) =>
-            filterTile({
+            countTile({
                 name: mapText(`equipment.${part}`),
                 step: filterStep('equipment', part),
                 on: filter.equipment.has(part),
@@ -173,7 +165,7 @@ export function renderFilter({ menu, chips: row }, filter, model, system, stockL
     updateRegion(
         find('[data-map-kinds]'),
         krtHtml`${ALL_KINDS.map((kind) =>
-            filterTile({
+            countTile({
                 name: mapText(`kinds.${kind}`),
                 step: filterStep('kind', kind),
                 on: filter.isOn(kind),

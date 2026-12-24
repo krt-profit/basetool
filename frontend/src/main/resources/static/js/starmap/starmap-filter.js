@@ -23,7 +23,7 @@
  * It knows nothing of the page.
  */
 
-import { startsOn } from '/js/starmap/starmap-kinds.js';
+import { ALL_KINDS, BODY_KIND, startsOn } from '/js/starmap/starmap-kinds.js';
 
 /** @import { Good } from '/js/starmap/starmap-good.js' */
 /** @import { MapObject } from '/js/starmap/starmap-model.js' */
@@ -37,12 +37,25 @@ import { startsOn } from '/js/starmap/starmap-kinds.js';
  * @property {string[]} equipment the equipment a place must have
  */
 
+/**
+ * Everything a member set.
+ *
+ * @typedef {object} FilterState
+ * @property {FilterChoices} choices the switched kinds and the wanted equipment
+ * @property {Good | null} good the commodity or item
+ * @property {boolean} withStock whether stock must lie at a place
+ * @property {StockSource | null} source the only source of stock that counts
+ */
+
 /** The filters of the map; every one that is set applies. */
 export class MapFilter {
     /** @param {FilterChoices} [choices] what the member chose before */
-    constructor({ kinds, equipment } = { kinds: {}, equipment: [] }) {
-        this.kinds = new Map(Object.entries(kinds));
-        this.equipment = new Set(equipment);
+    constructor(choices = { kinds: {}, equipment: [] }) {
+        /** @type {Map<string, boolean>} */
+        this.kinds = new Map();
+        /** @type {Set<string>} */
+        this.equipment = new Set();
+        this.choose(choices);
         /** @type {Good | null} */
         this.good = null;
         /**
@@ -61,6 +74,33 @@ export class MapFilter {
          * @type {ReadonlySet<string> | null}
          */
         this.stockPlaces = null;
+    }
+
+    /**
+     * Takes kinds and equipment over.
+     *
+     * @param {FilterChoices} choices the choices
+     */
+    choose({ kinds, equipment }) {
+        this.kinds = new Map(Object.entries(kinds));
+        this.equipment = new Set(equipment);
+    }
+
+    /** @returns {FilterState} what is set, for `restore` */
+    get state() {
+        const { choices, good, withStock, source } = this;
+        return { choices, good, withStock, source };
+    }
+
+    /**
+     * Sets everything as it was.
+     *
+     * @param {FilterState} state what was set
+     */
+    restore({ choices, good, withStock, source }) {
+        this.choose(choices);
+        this.setGood(good);
+        this.setWithStock(withStock, source);
     }
 
     /** @returns {FilterChoices} what the browser remembers */
@@ -122,6 +162,17 @@ export class MapFilter {
     switchKind(kind, on) {
         if (on && startsOn(kind)) this.kinds.delete(kind);
         else this.kinds.set(kind, on);
+    }
+
+    /**
+     * Leaves one kind of place. The celestial bodies stay as they are.
+     *
+     * @param {string} only the kind
+     */
+    onlyKind(only) {
+        ALL_KINDS.filter((kind) => kind !== BODY_KIND).forEach((kind) =>
+            this.switchKind(kind, kind === only),
+        );
     }
 
     /**

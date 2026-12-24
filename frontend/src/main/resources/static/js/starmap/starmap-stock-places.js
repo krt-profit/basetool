@@ -34,6 +34,13 @@ import { MapRead } from '/js/starmap/starmap-read.js';
  * @property {string} section the backend's name of the source, such as `OWN_LAGER`
  */
 
+/**
+ * The blocks, the member's own first.
+ *
+ * @type {StockBlock[]}
+ */
+export const STOCK_BLOCKS = ['OWN', 'UNIT'];
+
 /** Holds the places with stock by block. */
 export class StockPlaces {
     /**

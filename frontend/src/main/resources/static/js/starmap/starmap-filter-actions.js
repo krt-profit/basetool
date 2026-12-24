@@ -18,11 +18,12 @@
  */
 
 /**
- * The steps a button of the filter panel, of the chips or of the place list can take. A button names
- * its step in `data-map-filter`.
+ * The steps a button of the filter panel, of the chips, of the place list or of a count can take. A
+ * button names its step in `data-map-filter`.
  */
 
 /** @import { MapFilter } from '/js/starmap/starmap-filter.js' */
+/** @import { StockBlock } from '/js/starmap/starmap-stock-places.js' */
 
 /** Separates a step from what it is about. */
 const ABOUT = ':';
@@ -43,6 +44,17 @@ const FILTER_STEPS = {
         filter.toggleEquipment(part),
     /** Filters by no commodity or item any more. */
     good: (/** @type {MapFilter} */ filter) => filter.setGood(null),
+    /** Leaves one kind of place. */
+    only: (/** @type {MapFilter} */ filter, /** @type {string} */ kind) => filter.onlyKind(kind),
+    /** Asks for a piece of equipment. */
+    want: (/** @type {MapFilter} */ filter, /** @type {string} */ part) => {
+        filter.equipment.add(part);
+    },
+    /** Leaves the places with stock of one source, named by its block and section. */
+    from: (/** @type {MapFilter} */ filter, /** @type {string} */ source) => {
+        const [block, section] = source.split(LIST);
+        filter.setWithStock(true, { block: /** @type {StockBlock} */ (block), section });
+    },
     /** Shows places without stock again. */
     stock: (/** @type {MapFilter} */ filter) => filter.setWithStock(false),
     /** Counts the stock of every source again. */

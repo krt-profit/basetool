@@ -235,17 +235,19 @@ accepted this.
 
 #### REQ-MAP-019 — A celestial body and a system count what lies on them
 
+- The first row of a level („Über Hurston") opens them, and so does choosing the level on screen again.
 - Counts per kind and per equipment („Raffinerie 3"), and per stock source the entries and places
   („Mein Lager: 14 Einträge an 3 Orten"). The counts ignore the filters. Amounts are never summed.
 - Choosing a count sets the map's filter (REQ-MAP-022); the filter's chip flashes, and a message
   offers *Rückgängig*. Choosing a stock source switches on its block and *Nur Orte mit Bestand* and
   narrows both to that source.
 - A search for one commodity sets the commodity filter and names the area's best buy and sell price
-  with place and age.
+  with place and age. An expired or unknown price is never the best.
+- The details read both stock blocks while they are open, whatever stock layers are on.
 
 **Acceptance**
 
-- [ ] Choosing „Raffinerie 3" on a planet filters the map, and *Rückgängig* restores the filters.
+- [x] Choosing „Raffinerie 3" on a planet filters the map, and *Rückgängig* restores the filters.
 
 ### Stock
 

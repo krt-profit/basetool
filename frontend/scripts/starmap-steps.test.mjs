@@ -188,6 +188,7 @@ async function open({
         Object.assign(new PagePart(value), { value, checked: value === 'BUY', disabled: false }),
     );
     const picked = { value: '', label: '' };
+    const priced = { value: '', label: '' };
     const drawing = new PagePart('drawing');
     const observers = [];
     const elements = {
@@ -258,14 +259,15 @@ async function open({
         loadGlobe,
         goodSources,
         offerGoods: (select, { remoteSource }) => {
+            const held = select.id === 'starmap-good' ? picked : priced;
             select.searchGoods = remoteSource;
             select.krtCombobox = {
                 setValue: (value, label = '') =>
                     Object.assign(
-                        picked,
+                        held,
                         value && label ? { value, label } : { value: '', label: '' },
                     ),
-                selection: () => ({ ...picked }),
+                selection: () => ({ ...held }),
             };
         },
     });
@@ -393,6 +395,13 @@ async function open({
             element('starmap-good').fire('change', {});
             await rest();
         },
+        /** Chooses a commodity in the details of an area, or none. */
+        price: async (value, label = '') => {
+            Object.assign(priced, { value, label });
+            element('starmap-area-good').fire('change', {});
+            await rest();
+        },
+        priced,
         /** Chooses to buy or to sell. */
         turn: async (side) => {
             for (const radio of sides) radio.checked = radio.value === side;
@@ -1162,7 +1171,7 @@ const loadGlobe = () =>
     );
 
     await page.step('equipment:CLINIC');
-    assert.deepEqual(listed(), ['sun', 'hurston', 'lorville']);
+    assert.deepEqual(listed(), ['stanton', 'sun', 'hurston', 'lorville']);
     assert.equal(page.crumbs(), level, 'a filter changes no level');
     assert.equal(page.voice(), 'Stanton · place{0}', 'and says what it leaves');
     assert.doesNotMatch(page.drawing.markup, /krt-map-outpost/, 'the others leave the map');
@@ -1186,7 +1195,7 @@ const loadGlobe = () =>
     assert.doesNotMatch(page.list(), /filter\.offKind/);
     assert.match(chips.markup, /filter\.kinds7[^]*filter\.reset/);
     await page.step('equipment:REFUEL');
-    assert.deepEqual(listed(), ['sun', 'hurston', 'lorville'], 'a place must have both');
+    assert.deepEqual(listed(), ['stanton', 'sun', 'hurston', 'lorville'], 'a place must have both');
 
     await page.type('twin');
     assert.match(page.list(), /filter\.outside3 <button[^>]*data-map-filter="clear"/);
@@ -1360,18 +1369,18 @@ const loadGlobe = () =>
 
     own = () => Promise.resolve(at('OWN_LAGER', 'lorville'));
     await page.click('starmap-alerts', { mapRetry: 'stock-own' });
-    assert.deepEqual(listed(), ['sun', 'hurston', 'lorville']);
+    assert.deepEqual(listed(), ['stanton', 'sun', 'hurston', 'lorville']);
     await page.stock({ mapLayer: 'stock-unit' }, true);
     assert.deepEqual(
         listed(),
-        ['sun', 'hurston', 'lorville'],
+        ['stanton', 'sun', 'hurston', 'lorville'],
         'a block that was never read leaves the filter as it was',
     );
     unit = () => Promise.resolve(at('UNIT_LAGER', 'twin-a'));
     await page.click('starmap-alerts', { mapRetry: 'stock-unit' });
     assert.deepEqual(
         listed()
-            .filter((id) => id !== 'sun' && id !== 'hurston')
+            .filter((id) => !['stanton', 'sun', 'hurston'].includes(id))
             .sort(),
         ['lorville', 'twin-a'],
         'either of the blocks that are on',
@@ -1393,4 +1402,164 @@ const loadGlobe = () =>
     await page.step('reset');
     assert.deepEqual(listed(), everything);
     assert.equal(page.stockSwitches[1].checked, true, 'a reset leaves the layers');
+}
+
+{
+    const at = (section, places) => ({
+        section,
+        places: Object.entries(places).map(([placeId, entries]) => ({ placeId, entries })),
+    });
+    const offers = {
+        BUY: [
+            ['twin-a', 1, 'FRESH'],
+            ['lorville', 3, 'EXPIRED'],
+            ['derelict', 4, 'STALE'],
+        ],
+        SELL: [['lorville', null, 'FRESH']],
+    };
+    let readOffers = (side) =>
+        Promise.resolve({
+            name: 'Gold',
+            offers: offers[side].map(([placeId, price, age]) => ({ placeId, price, age })),
+        });
+    let readOwn = () =>
+        Promise.resolve({
+            sections: [
+                at('OWN_LAGER', { lorville: 13, derelict: 1, 'twin-a': 5 }),
+                at('OWN_SHIPS', { 'twin-a': 2 }),
+            ],
+        });
+    const remembered = [];
+    const page = await open({
+        readSystem: () =>
+            Promise.resolve({
+                ...SYSTEM,
+                objects: SYSTEM.objects.map((one) =>
+                    ['derelict', 'twin-a'].includes(one.id)
+                        ? { ...one, equipment: ['REFINERY'] }
+                        : one,
+                ),
+            }),
+        readMatches: (what) =>
+            what.startsWith('stock')
+                ? what.endsWith('OWN')
+                    ? readOwn()
+                    : Promise.resolve({ sections: [at('UNIT_LAGER', { lorville: 1 })] })
+                : readOffers(what.split('side=')[1]),
+        onStore: (choices) => remembered.push(choices),
+    });
+    const body = page.element('starmap-details-body');
+    const head = page.element('starmap-details-head');
+    const note = page.element('starmap-message');
+    const chips = page.element('starmap-chips');
+    const goods = page.element('starmap-area-goods');
+    const listed = () => [...page.list().matchAll(/data-map-id="([^"]+)"/g)].map(([, id]) => id);
+    const tile = (step) =>
+        new RegExp(`data-map-filter="${step}">.*?count-tile__count">(\\d+)<`).exec(
+            body.markup,
+        )?.[1];
+    const line = (section) =>
+        new RegExp(`data-map-filter="from:${section}"[^]*?</button>`).exec(body.markup)?.[0];
+    const reads = () => page.asked.filter((url) => url.includes('/matches/')).length;
+
+    await page.click('starmap-list', { mapId: 'stanton' });
+    assert.match(page.row('stanton'), /area\.aboutStanton/);
+    assert.equal(reads(), 0, 'nothing is read before somebody looks');
+    await page.click('starmap-list', { mapId: 'stanton' });
+    assert.match(head.markup, /Stanton.*body\.SYSTEM\{0\} · places5/s);
+    assert.equal(page.element('starmap-details').hidden, false);
+    assert.equal(page.element('starmap-details-tabs').hidden, true);
+    assert.equal(goods.hidden, false);
+    assert.deepEqual(
+        [tile('only:STATION'), tile('only:OUTPOST'), tile('only:INSTALLATION')],
+        ['1', '3', '1'],
+        'a kind that is off counts as well',
+    );
+    assert.equal(tile('only:GATEWAY'), undefined, 'what does not occur is left out');
+    assert.equal(tile('want:REFINERY'), '2');
+    assert.match(line('OWN,OWN_LAGER'), /area\.atarea\.entries19|area\.at/);
+    assert.match(line('OWN,OWN_SHIPS'), /area\.entries2/);
+
+    await page.click('starmap-list', { mapId: 'hurston' });
+    assert.equal(page.element('starmap-details').hidden, true, 'another level closes them');
+    assert.equal(goods.hidden, true);
+    await page.click('starmap-list', { mapId: 'hurston' });
+    assert.match(head.markup, /hurston.*body\.PLANET\{0\} · Stanton · places2/s);
+    assert.equal(tile('want:REFINERY'), '1');
+    assert.match(line('OWN,OWN_LAGER'), /area\.entries14/);
+    assert.equal(line('OWN,OWN_SHIPS'), undefined, 'a source without stock here is not named');
+    assert.match(line('UNIT,UNIT_LAGER'), /area\.entry/);
+
+    const before = listed();
+    await page.click('starmap-details-body', { mapFilter: 'want:REFINERY' });
+    assert.equal(page.element('starmap-details').hidden, true, 'a count leads back to the map');
+    assert.match(chips.markup, /filter-chip is-added">equipment\.REFINERY/);
+    assert.match(note.markup, /filter\.setequipment\.REFINERY.*data-map-undo/s);
+    assert.ok(!listed().includes('lorville'));
+    await page.pass(3);
+    assert.match(chips.markup, /filter-chip">equipment\.REFINERY/, 'the chip calms down');
+    assert.notEqual(note.markup, '', 'the note stays');
+    await page.click('starmap-message', { mapUndo: '' });
+    assert.deepEqual([listed(), chips.markup, note.markup], [before, '', '']);
+
+    await page.click('starmap-list', { mapId: 'hurston' });
+    await page.click('starmap-details-body', { mapFilter: 'only:INSTALLATION' });
+    assert.deepEqual(listed(), ['hurston', 'derelict']);
+    await page.step('reset');
+    assert.equal(note.markup, '', 'the next step takes the note away');
+
+    await page.click('starmap-list', { mapId: 'hurston' });
+    await page.click('starmap-details-body', { mapFilter: 'from:UNIT,UNIT_LAGER' });
+    assert.deepEqual(remembered.at(-1).layers, { 'stock-unit': true });
+    assert.match(chips.markup, /filter\.sourcestock\.UNIT_LAGER.*filter\.withStock/s);
+    assert.deepEqual(listed(), ['hurston', 'lorville']);
+    await page.click('starmap-message', { mapUndo: '' });
+    assert.deepEqual(remembered.at(-1).layers, { 'stock-unit': false }, 'its layer goes again');
+    await page.click('starmap-list', { mapId: 'hurston' });
+    await page.click('starmap-details-body', { mapFilter: 'from:UNIT,UNIT_LAGER' });
+    await page.click('starmap-chips', { mapFilter: 'source' });
+    assert.doesNotMatch(chips.markup, /filter\.source/);
+    await page.step('reset');
+    await page.layer('stock-unit', false);
+
+    await page.layer('stock-own', true);
+    await page.click('starmap-list', { mapId: 'stanton' });
+    await page.click('starmap-list', { mapId: 'stanton' });
+    await page.click('starmap-details-body', { mapFilter: 'from:OWN,OWN_SHIPS' });
+    assert.deepEqual(
+        listed().filter((id) => !['stanton', 'sun', 'hurston'].includes(id)),
+        ['twin-a'],
+        'only the places of the source match',
+    );
+    await page.click('starmap-message', { mapUndo: '' });
+    assert.deepEqual(remembered.at(-1).layers['stock-own'], true, 'a layer that was on stays on');
+    assert.ok(listed().includes('lorville'));
+
+    await page.click('starmap-list', { mapId: 'hurston' });
+    await page.click('starmap-list', { mapId: 'hurston' });
+    await page.price('commodity:g1', 'Gold');
+    assert.equal(page.picked.value, 'commodity:g1', 'the commodity filters the map');
+    assert.match(body.markup, /area\.pricesGold/);
+    assert.match(
+        body.markup,
+        /data-map-id="derelict"[^]*area\.BUY[^]*auec4[^]*age\.STALE/,
+        'the best price of the area, not of all systems and never an expired one',
+    );
+    assert.doesNotMatch(body.markup, /area\.SELL/, 'an unknown price is no best price');
+    readOffers = () => Promise.reject(new Error('down'));
+    readOwn = () => Promise.reject(new Error('down'));
+    const prices = () => page.asked.filter((url) => url.includes('side=SELL')).length;
+    const askedPrices = prices();
+    page.windowFocused();
+    await page.rest();
+    assert.equal(prices(), askedPrices + 1, 'a return reads the prices again');
+    assert.match(body.markup, /data-map-id="derelict"/, 'a failed read keeps the last prices');
+    assert.match(body.markup, /details\.failed[^]*data-area-retry/);
+    const asked = reads();
+    await page.click('starmap-details-body', { areaRetry: '' });
+    assert.ok(reads() > asked);
+    await page.click('starmap-details-body', { mapId: 'derelict' });
+    assert.match(head.markup, /derelict/);
+    assert.equal(goods.hidden, true);
+    assert.match(page.element('starmap-details-body').markup, /unlinked/);
 }

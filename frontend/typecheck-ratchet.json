@@ -363,8 +363,10 @@
       "shell/sc-links.js"
     ],
     "starmap": [
+      "starmap/starmap-area-details.js",
       "starmap/starmap-area.js",
       "starmap/starmap-choices.js",
+      "starmap/starmap-count-tile.js",
       "starmap/starmap-crowding.js",
       "starmap/starmap-crumbs.js",
       "starmap/starmap-details.js",
@@ -382,6 +384,7 @@
       "starmap/starmap-globe-space.js",
       "starmap/starmap-globe.js",
       "starmap/starmap-keys.js",
+      "starmap/starmap-good-field.js",
       "starmap/starmap-good-list.js",
       "starmap/starmap-good-picker.js",
       "starmap/starmap-good.js",
@@ -424,6 +427,7 @@
       "starmap/starmap-text.js",
       "starmap/starmap-tones.js",
       "starmap/starmap-trade-tab.js",
+      "starmap/starmap-undo-note.js",
       "starmap/starmap-values.js",
       "starmap/starmap-view-globe.js",
       "starmap/starmap-view-schema.js",

@@ -24,6 +24,7 @@
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { GLOBE_VIEW, MapArea } from '/js/starmap/starmap-area.js';
+import { AreaDetails } from '/js/starmap/starmap-area-details.js';
 import { readChoices, storeChoices } from '/js/starmap/starmap-choices.js';
 import { renderCrumbs } from '/js/starmap/starmap-crumbs.js';
 import { PlaceDetails } from '/js/starmap/starmap-details.js';
@@ -43,8 +44,10 @@ import { stockSigns } from '/js/starmap/starmap-signs.js';
 import { StockTab } from '/js/starmap/starmap-stock-tab.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 import { tradeTab } from '/js/starmap/starmap-trade-tab.js';
+import { UndoNote } from '/js/starmap/starmap-undo-note.js';
 import { describeStep } from '/js/starmap/starmap-voice.js';
 
+/** @import { Good, GoodAnswer } from '/js/starmap/starmap-good.js' */
 /** @import { ListState } from '/js/starmap/starmap-list.js' */
 /** @import { Pending, SearchState } from '/js/starmap/starmap-search-list.js' */
 /** @import { MapPlace } from '/js/starmap/starmap-navigator.js' */
@@ -70,6 +73,17 @@ function pageElement(id) {
     return el;
 }
 
+/**
+ * Reads the places of a commodity or item.
+ *
+ * @param {Good} good the good
+ * @returns {Promise<GoodAnswer>} its places
+ */
+function readOffers({ type, id, side }) {
+    const query = type === 'commodity' ? { id, side } : { id };
+    return krtFetch.getJson(`${PAGE_URL}/matches/${type}?${new URLSearchParams(query)}`);
+}
+
 /** Runs the page. */
 function initStarmap() {
     const crumbs = pageElement('starmap-crumbs');
@@ -91,6 +105,7 @@ function initStarmap() {
     Object.entries(choices.layers).forEach(([id, on]) => layers.switchTo(id, on));
 
     const model = new StarmapModel();
+    const undoNote = new UndoNote(pageElement('starmap-message'));
     const filtering = new MapFiltering(
         {
             menu: pageElement('starmap-filter'),
@@ -100,12 +115,7 @@ function initStarmap() {
         },
         { model, layers, choices },
         {
-            offers: ({ type, id, side }) => {
-                const query = type === 'commodity' ? { id, side } : { id };
-                return krtFetch.getJson(
-                    `${PAGE_URL}/matches/${type}?${new URLSearchParams(query)}`,
-                );
-            },
+            offers: readOffers,
             stock: (block) => krtFetch.getJson(`${PAGE_URL}/matches/stock?block=${block}`),
         },
         {
@@ -113,8 +123,12 @@ function initStarmap() {
                 map.stage.forget();
                 render();
             },
-            onChoice: applyChoices,
+            onChoice: () => {
+                undoNote.clear();
+                applyChoices();
+            },
             onResult: () => {
+                openArea();
                 const state = listState();
                 const named = state.focus !== null || state.offers !== null;
                 map.say(named ? listHeading(state) : filtering.summary);
@@ -158,13 +172,37 @@ function initStarmap() {
         },
     );
 
-    const details = new PlaceDetails(
+    const detailsParts = {
+        panel: detailsPanel,
+        head: pageElement('starmap-details-head'),
+        tabs: pageElement('starmap-details-tabs'),
+        body: pageElement('starmap-details-body'),
+    };
+    const area = new AreaDetails(
         {
-            panel: detailsPanel,
-            head: pageElement('starmap-details-head'),
-            tabs: pageElement('starmap-details-tabs'),
-            body: pageElement('starmap-details-body'),
+            ...detailsParts,
+            goods: pageElement('starmap-area-goods'),
+            good: /** @type {HTMLSelectElement} */ (pageElement('starmap-area-good')),
         },
+        model,
+        filtering.stock,
+        readOffers,
+        {
+            onChange: render,
+            onCount: (event) => {
+                const picked = filtering.pick(event);
+                if (picked === null) return;
+                map.deselect();
+                undoNote.show(mapText('filter.set', picked.names.join(', ')), picked.undo);
+            },
+            onGood: (good) =>
+                filtering.setGood(good && { ...good, side: model.filter.good?.side ?? 'BUY' }),
+            onPlace: (id) => map.open(id),
+            onRetry: () => filtering.readStock(),
+        },
+    );
+    const details = new PlaceDetails(
+        detailsParts,
         model,
         [overviewTab, tradeTab, new ShopsTab((text) => map.say(text)), new StockTab()],
         () => map.deselect(),
@@ -185,6 +223,15 @@ function initStarmap() {
     function refresh() {
         details.refresh();
         filtering.refresh();
+        area.refresh();
+    }
+
+    /** Opens the details of the level on screen when it is the chosen one, else closes them. */
+    function openArea() {
+        const { focus, selected } = map.place;
+        const chosen = selected === focus ? focus : null;
+        area.open(chosen, model.filter.good);
+        filtering.watchStock(chosen !== null);
     }
     /**
      * Finds the star system of a level.
@@ -252,6 +299,7 @@ function initStarmap() {
                       onScreen === null ||
                       onScreen.seen.has(id) ||
                       onScreen.behind.has(id),
+            grouped: listed !== null,
             behind: onScreen?.behind,
             search: searchState(),
             offers: filtering.offers && { ...filtering.offers, ...pending() },
@@ -267,7 +315,8 @@ function initStarmap() {
         heading.textContent = listHeading(state);
         grip.textContent = heading.textContent;
         renderPlaceList(list, state);
-        details.show(state.selected);
+        details.show(state.selected === state.focus ? null : state.selected);
+        area.render();
         panels.follow(state.selected);
         renderNotes(regions, loader, model, [
             { name: mapText('globe'), retry: RETRY_GLOBE, state: map.globe },
@@ -282,6 +331,8 @@ function initStarmap() {
      */
     function follow(before) {
         const { focus, listed } = map.place;
+        undoNote.clear();
+        openArea();
         const entered = focus !== before.focus;
         if (entered) {
             map.stage.forget();
@@ -298,7 +349,7 @@ function initStarmap() {
             list.scrollTop = 0;
             list.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
         }
-        const step = describeStep(before, map.place, (id) => model.objects.get(id)?.name ?? '');
+        const step = describeStep(before, map.place, (id) => model.pathTo(id).at(-1)?.name ?? '');
         const said = [entered ? levelHeading(listState()) : '', step].filter(Boolean).join('. ');
         if (said) map.say(said);
     }

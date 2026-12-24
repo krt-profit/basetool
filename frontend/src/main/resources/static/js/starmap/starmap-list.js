@@ -31,7 +31,7 @@ import { symbolOf } from '/js/starmap/starmap-kinds.js';
 import { isPlace } from '/js/starmap/starmap-model.js';
 import { placeGroups } from '/js/starmap/starmap-place-groups.js';
 import { updateRegion } from '/js/starmap/starmap-region.js';
-import { objectRow, rowItem } from '/js/starmap/starmap-rows.js';
+import { objectRow, rowItem, systemRow } from '/js/starmap/starmap-rows.js';
 import { hitsInWords, renderHits } from '/js/starmap/starmap-search-list.js';
 import { countText, mapText } from '/js/starmap/starmap-text.js';
 import { applyTones } from '/js/starmap/starmap-tones.js';
@@ -42,6 +42,7 @@ import { applyTones } from '/js/starmap/starmap-tones.js';
 /** @import { LayerView } from '/js/starmap/starmap-layers.js' */
 /** @import { RowSigns } from '/js/starmap/starmap-signs.js' */
 /** @import { LoadState } from '/js/starmap/starmap-loader.js' */
+/** @import { ListRow } from '/js/starmap/starmap-rows.js' */
 
 /**
  * What the list shows.
@@ -52,6 +53,7 @@ import { applyTones } from '/js/starmap/starmap-tones.js';
  * @property {string | null} selected the chosen object
  * @property {LoadState} loading the loading state of the focused system, or of the overview
  * @property {(object: MapObject) => boolean} [visible] whether a member of the level is on screen
+ * @property {boolean} [grouped] whether it shows the places of an opened group alone
  * @property {Set<string>} [behind] the objects on the far side of the globe
  * @property {SearchState | null} [search] the search, whose hits replace the places
  * @property {OffersState | null} [offers] the good of the filter, whose places replace the level
@@ -89,17 +91,7 @@ function systemList({ model, signs }) {
     return krtHtml`<h3 class="place-list__title">${mapText('systems')}</h3><ul class="place-list">${[
         ...model.systems.values(),
     ].map((system) =>
-        rowItem(
-            {
-                id: system.id,
-                symbol: 'system',
-                name: system.name,
-                sub: mapText('body.SYSTEM'),
-                count: model.placesIn(system.id) ?? undefined,
-                signs: signs?.get(system.id),
-            },
-            null,
-        ),
+        rowItem({ ...systemRow(model, system.id), signs: signs?.get(system.id) }, null),
     )}</ul>`;
 }
 
@@ -119,10 +111,32 @@ function placeLists(state, focus) {
         const rows = group.body ? [group.body, ...group.rows] : group.rows;
         return krtHtml`<h3 class="place-list__title">${
             group.body ? group.body.name : mapText('free')
-        }</h3><ul class="place-list">${rows.map((object) =>
-            rowItem(objectRow(state, object), state.selected),
-        )}</ul>`;
+        }</h3><ul class="place-list">${rows.map((object) => {
+            const row = objectRow(state, object);
+            return rowItem(object.id === focus ? aboutRow(row) : row, state.selected);
+        })}</ul>`;
     })}`;
+}
+
+/**
+ * Turns the row of the level on screen into the one that opens its details.
+ *
+ * @param {ListRow} row the row of the level
+ * @returns {ListRow} the row „Über …"
+ */
+function aboutRow(row) {
+    return { ...row, name: mapText('area.about', row.name) };
+}
+
+/**
+ * Renders the row that opens the details of the star system on screen.
+ *
+ * @param {ListState} state what the list shows
+ * @returns {KrtHtml} the list, empty for another level and for a group
+ */
+function aboutSystem({ model, focus, selected, grouped }) {
+    if (focus === null || grouped || !model.systems.has(focus)) return krtHtml``;
+    return krtHtml`<ul class="place-list">${rowItem(aboutRow(systemRow(model, focus)), selected)}</ul>`;
 }
 
 /**
@@ -201,7 +215,7 @@ export function renderPlaceList(target, state) {
         return;
     }
     const places = focus === null ? systemList(state) : placeLists(state, focus);
-    const markup = krtHtml`${layerLists(state)}${filterNotes(model, focus)}${places}`;
+    const markup = krtHtml`${layerLists(state)}${aboutSystem(state)}${filterNotes(model, focus)}${places}`;
     if (!updateRegion(target, markup)) return;
     applyTones(target);
 }

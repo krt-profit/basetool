@@ -114,6 +114,23 @@ export function pathOf(model, object) {
 }
 
 /**
+ * Describes a star system as a row.
+ *
+ * @param {StarmapModel} model the loaded objects
+ * @param {string} id the star system
+ * @returns {ListRow} the row
+ */
+export function systemRow(model, id) {
+    return {
+        id,
+        symbol: 'system',
+        name: model.systems.get(id)?.name ?? '',
+        sub: mapText('body.SYSTEM'),
+        count: model.placesIn(id) ?? undefined,
+    };
+}
+
+/**
  * Describes a map object as a row.
  *
  * @param {RowState} state what the rows are rendered with

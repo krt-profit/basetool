@@ -19,38 +19,9 @@
 
 /** Lets the member choose the commodity or item of the filter and what to do with it (REQ-MAP-023). */
 
-import '/js/kernel/krt-catalog-search.js';
-import { krtComboboxRemoteSources } from '/js/kernel/krt-combobox-sources.js';
-import { krtSearchableSelect } from '/js/kernel/krt-searchable-select.js';
+import { GoodField } from '/js/starmap/starmap-good-field.js';
 
 /** @import { Good } from '/js/starmap/starmap-good.js' */
-
-/** The searches that find goods, by what they find. */
-const SOURCES = /** @type {const} */ ({
-    commodity: 'remote-materials',
-    item: 'remote-game-items',
-});
-
-/** Separates the type of a good from its id in the value of an option. */
-const TYPE_END = ':';
-
-/**
- * Searches commodities and items at once.
- *
- * @param {string} query what the member typed
- * @returns {Promise<{ value: string, label: string }[]>} the options, commodities first
- */
-async function searchGoods(query) {
-    const found = await Promise.all(
-        Object.entries(SOURCES).map(async ([type, source]) =>
-            (await krtComboboxRemoteSources[source](query)).map(({ value, label }) => ({
-                value: `${type}${TYPE_END}${value}`,
-                label,
-            })),
-        ),
-    );
-    return found.flat();
-}
 
 /** The field for the good and the switch between buying and selling. */
 export class GoodPicker {
@@ -60,13 +31,10 @@ export class GoodPicker {
      * @param {(good: Good | null) => void} onChoice takes what the member chose
      */
     constructor(select, sides, onChoice) {
-        const { id } = select;
-        krtSearchableSelect(select, { remoteSource: searchGoods });
-        this.field = /** @type {HTMLInputElement} */ (document.getElementById(id));
+        this.field = new GoodField(select, ['commodity', 'item'], () => onChoice(this.choice()));
         this.sides = /** @type {HTMLInputElement[]} */ ([
             ...sides.querySelectorAll('input[type="radio"]'),
         ]);
-        this.field.addEventListener('change', () => onChoice(this.choice()));
         sides.addEventListener('change', () => {
             const good = this.choice();
             if (good !== null) onChoice(good);
@@ -75,13 +43,10 @@ export class GoodPicker {
 
     /** @returns {Good | null} what the fields say, or null without a good */
     choice() {
-        const { value, label } = this.selection();
-        if (value === '') return null;
-        const [type, id] = value.split(TYPE_END);
+        const { good } = this.field;
+        if (good === null) return null;
         const sells = this.sides.some((side) => side.checked && side.value === 'SELL');
-        return type === 'commodity'
-            ? { type, id, side: sells ? 'SELL' : 'BUY', name: label }
-            : { type: 'item', id, side: 'BUY', name: label };
+        return { ...good, side: sells && good.type === 'commodity' ? 'SELL' : 'BUY' };
     }
 
     /**
@@ -90,20 +55,10 @@ export class GoodPicker {
      * @param {Good | null} good the good, or null for none
      */
     show(good) {
-        const value = good === null ? '' : `${good.type}${TYPE_END}${good.id}`;
-        const label = good?.name ?? '';
-        const shown = this.selection();
-        if (shown.value !== value || shown.label !== label) {
-            this.field.krtCombobox?.setValue(value, label);
-        }
+        this.field.show(good);
         for (const side of this.sides) {
             if (good !== null) side.checked = side.value === good.side;
             side.disabled = good?.type === 'item' && side.value === 'SELL';
         }
-    }
-
-    /** @returns {{ value: string, label: string }} what the field holds */
-    selection() {
-        return this.field.krtCombobox?.selection() ?? { value: '', label: '' };
     }
 }

@@ -33,7 +33,7 @@ import { isEnterable } from '/js/starmap/starmap-model.js';
  *
  * @typedef {object} MapPlace
  * @property {string | null} focus the star system, planet or moon on screen, or null for the overview
- * @property {string | null} selected the chosen object
+ * @property {string | null} selected the chosen object, or the level itself
  * @property {string | null} cursor the node the keyboard stands on
  * @property {string[] | null} listed the places of a group the list shows alone
  */
@@ -97,12 +97,17 @@ export class MapNavigator {
     }
 
     /**
-     * Opens a system or body, or chooses a star or place and brings it into view.
+     * Opens a system or body, or chooses a star or place and brings it into view. The level on screen is
+     * chosen itself.
      *
      * @param {string} id the system or object
      * @param {MapSize} size the map area
      */
     open(id, size) {
+        if (id === this.place.focus) {
+            this.place = { ...this.place, selected: id, listed: null };
+            return;
+        }
         const object = this.model.objects.get(id);
         if (!object || isEnterable(object)) {
             this.go(id);

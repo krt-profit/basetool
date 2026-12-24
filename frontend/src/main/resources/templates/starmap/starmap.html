@@ -69,6 +69,7 @@
                 <div class="map-bottom">
                     <div id="starmap-status" role="status"></div>
                     <div id="starmap-alerts" role="alert"></div>
+                    <div id="starmap-message" role="status"></div>
                 </div>
                 <div class="map-controls" id="starmap-controls">
                     <button type="button" class="btn btn-ghost btn-icon" id="starmap-up" data-map-control="up" th:aria-label="#{starmap.page.up}" th:title="#{starmap.page.up}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-up"/></svg></button>
@@ -88,6 +89,12 @@
                 <button type="button" class="map-page__grip"><span class="visually-hidden" th:text="#{starmap.page.details.grip}">Höhe der Details ändern</span></button>
                 <header class="map-page__head place-head" id="starmap-details-head"></header>
                 <nav class="tab-nav" id="starmap-details-tabs" th:aria-label="#{starmap.page.details.tabs}"></nav>
+                <div class="place-facts" id="starmap-area-goods" hidden>
+                    <div class="form-group">
+                        <label for="starmap-area-good" th:text="#{starmap.page.area.good}">Beste Preise einer Ware</label>
+                        <select id="starmap-area-good" th:data-combobox-placeholder="#{starmap.page.area.placeholder}"><option value="" th:text="#{starmap.page.good.any}">Keine Ware</option></select>
+                    </div>
+                </div>
                 <div class="map-page__body map-page__body--flush" id="starmap-details-body" tabindex="-1"></div>
             </aside>
         </div>
@@ -169,6 +176,20 @@
         'good.hint.BUY': /*[[#{starmap.page.good.hint.BUY}]]*/ 'Niedrigster Preis zuerst, aUEC je SCU, alle Systeme.',
         'good.hint.SELL': /*[[#{starmap.page.good.hint.SELL}]]*/ 'Höchster Preis zuerst, aUEC je SCU, alle Systeme.',
         'good.hint.item': /*[[#{starmap.page.good.hint.item}]]*/ 'Niedrigster Preis zuerst, alle Systeme.',
+        'filter.kindsTitle': /*[[#{starmap.page.filter.kindsTitle}]]*/ 'Arten',
+        'area.about': /*[[#{starmap.page.area.about}]]*/ 'Über {0}',
+        'area.hint': /*[[#{starmap.page.area.hint}]]*/ 'Eine Zahl antippen filtert die Karte.',
+        'area.entry': /*[[#{starmap.page.area.entry}]]*/ '1 Eintrag',
+        'area.entries': /*[[#{starmap.page.area.entries}]]*/ '{0} Einträge',
+        'area.at': /*[[#{starmap.page.area.at}]]*/ '{0} an {1}',
+        'area.atPlace': /*[[#{starmap.page.area.atPlace}]]*/ '1 Ort',
+        'area.atPlaces': /*[[#{starmap.page.area.atPlaces}]]*/ '{0} Orten',
+        'area.prices': /*[[#{starmap.page.area.prices}]]*/ 'Beste Preise für {0}',
+        'area.BUY': /*[[#{starmap.page.area.BUY}]]*/ 'Kaufen',
+        'area.SELL': /*[[#{starmap.page.area.SELL}]]*/ 'Verkaufen',
+        'area.noPrice': /*[[#{starmap.page.area.noPrice}]]*/ 'Für {0} ist hier kein aktueller Preis bekannt.',
+        'filter.set': /*[[#{starmap.page.filter.set}]]*/ 'Filter gesetzt: {0}',
+        'undo': /*[[#{starmap.page.undo}]]*/ 'Rückgängig',
         'body.SYSTEM': /*[[#{starmap.page.body.SYSTEM}]]*/ 'Sternensystem',
         'body.STAR': /*[[#{starmap.page.body.STAR}]]*/ 'Stern',
         'body.PLANET': /*[[#{starmap.page.body.PLANET}]]*/ 'Planet',

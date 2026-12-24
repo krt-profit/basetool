@@ -24,7 +24,7 @@
 
 import { MapFilter } from '/js/starmap/starmap-filter.js';
 import { takeFilterStep } from '/js/starmap/starmap-filter-actions.js';
-import { renderFilter } from '/js/starmap/starmap-filter-panel.js';
+import { chipsOf, renderFilter } from '/js/starmap/starmap-filter-panel.js';
 import { GoodPicker } from '/js/starmap/starmap-good-picker.js';
 import { GoodOffers, RETRY_GOOD } from '/js/starmap/starmap-good.js';
 import { bindPopover } from '/js/starmap/starmap-popover.js';
@@ -35,7 +35,7 @@ import {
     registerStockLayers,
     stockNotes,
 } from '/js/starmap/starmap-stock-layers.js';
-import { StockPlaces } from '/js/starmap/starmap-stock-places.js';
+import { STOCK_BLOCKS, StockPlaces } from '/js/starmap/starmap-stock-places.js';
 
 /** @import { MapChoices } from '/js/starmap/starmap-choices.js' */
 /** @import { Good, GoodAnswer } from '/js/starmap/starmap-good.js' */
@@ -81,6 +81,17 @@ import { StockPlaces } from '/js/starmap/starmap-stock-places.js';
  * @property {() => void} onResult hears that a member has to be told what the filters leave
  */
 
+/**
+ * What a count set.
+ *
+ * @typedef {object} PickedFilter
+ * @property {string[]} names the filters that were set
+ * @property {() => void} undo sets everything as it was before
+ */
+
+/** How long a chip stands out that a count set, in milliseconds. */
+const ADDED_FOR = 3_000;
+
 /** Holds the filters with everything they read. */
 export class MapFiltering {
     /**
@@ -104,10 +115,11 @@ export class MapFiltering {
          * @type {Good | null}
          */
         this.told = null;
-        this.picker = new GoodPicker(parts.good, parts.sides, (good) => {
-            this.filter.setGood(good);
-            this.apply();
-        });
+        /** Whether both stock blocks are needed, whatever layers are on. */
+        this.watched = false;
+        /** The names of the filters a count just set. */
+        this.added = new Set();
+        this.picker = new GoodPicker(parts.good, parts.sides, (good) => this.setGood(good));
         this.button = /** @type {HTMLElement} */ (parts.menu.querySelector('[aria-controls]'));
         this.bind();
     }
@@ -134,7 +146,8 @@ export class MapFiltering {
      */
     render(system) {
         const { model, layers } = this.subject;
-        renderFilter(this.parts, this.filter, model, system, blocksOn(layers).map(layerOf));
+        const on = blocksOn(layers).map(layerOf);
+        renderFilter(this.parts, this.filter, model, system, on, this.added);
     }
 
     /** Reads again what has no other way to stay current: the shown stock and the prices. */
@@ -143,9 +156,27 @@ export class MapFiltering {
         this.goods.again();
     }
 
-    /** Reads where the stock of the layers that are on lies. */
+    /** Reads where the stock lies that is needed. */
     readStock() {
-        blocksOn(this.subject.layers).forEach((block) => this.stock.of(block).load());
+        const needed = this.watched ? STOCK_BLOCKS : blocksOn(this.subject.layers);
+        needed.forEach((block) => this.stock.of(block).load());
+    }
+
+    /**
+     * Reads both stock blocks while something counts them.
+     *
+     * @param {boolean} on whether they are counted
+     */
+    watchStock(on) {
+        if (on === this.watched) return;
+        this.watched = on;
+        const shown = blocksOn(this.subject.layers);
+        if (on) this.readStock();
+        else {
+            STOCK_BLOCKS.filter((block) => !shown.includes(block)).forEach((block) =>
+                this.stock.of(block).rest(),
+            );
+        }
     }
 
     /**
@@ -171,6 +202,49 @@ export class MapFiltering {
         if (!takeFilterStep(this.filter, event)) return false;
         this.apply();
         return true;
+    }
+
+    /**
+     * Filters by a good, or no longer.
+     *
+     * @param {Good | null} good the good
+     */
+    setGood(good) {
+        this.filter.setGood(good);
+        this.apply();
+    }
+
+    /**
+     * Takes the step of a clicked count. A source of stock switches its layer on.
+     *
+     * @param {Event} event the click
+     * @returns {PickedFilter | null} what it set, or null when nothing changed
+     */
+    pick(event) {
+        const { filter } = this;
+        const { state } = filter;
+        const shown = blocksOn(this.subject.layers);
+        const before = new Set(chipsOf(filter).map(({ text }) => text));
+        if (!takeFilterStep(filter, event)) return null;
+        const names = chipsOf(filter)
+            .map(({ text }) => text)
+            .filter((text) => !before.has(text));
+        if (names.length === 0) return null;
+        if (filter.source) this.showBlocks([...shown, filter.source.block]);
+        this.added = new Set(names);
+        this.apply();
+        window.setTimeout(() => {
+            this.added = new Set();
+            this.handlers.onChange();
+        }, ADDED_FOR);
+        return {
+            names,
+            undo: () => {
+                this.showBlocks(shown);
+                filter.restore(state);
+                this.apply();
+            },
+        };
     }
 
     /** Remembers the filters, asks for the good they name, and shows and tells what they leave. */
@@ -201,6 +275,18 @@ export class MapFiltering {
             this.followStock();
         }
         this.handlers.onChoice();
+    }
+
+    /**
+     * Switches the stock layers so that exactly some blocks show.
+     *
+     * @param {StockBlock[]} wanted the blocks
+     */
+    showBlocks(wanted) {
+        const shown = blocksOn(this.subject.layers);
+        STOCK_BLOCKS.filter((block) => shown.includes(block) !== wanted.includes(block)).forEach(
+            (block) => this.switchLayer(layerOf(block), wanted.includes(block)),
+        );
     }
 
     /**
