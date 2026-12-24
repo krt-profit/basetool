@@ -116,7 +116,8 @@ class P4kLinkHoldImportTest {
     ObjectNode partial = variants(guids);
     P4kReducedRecords.partial(partial, P4kReducedRecords.SHIPS);
     ObjectNode without = P4kTestCatalogues.tree();
-    P4kReducedRecords.ship(without, P4kTestCatalogues.AI_SHIP).putNull("variantOf");
+    P4kReducedRecords.keys(without, P4kReducedRecords.SHIPS, "guid")
+        .forEach(guid -> P4kReducedRecords.ship(without, guid).putNull("variantOf"));
 
     runs.apply(P4kTestCatalogues.bytes(variants(guids.subList(0, KNOWN))), false);
     ObjectNode file = variants(guids.subList(GONE, ALL));

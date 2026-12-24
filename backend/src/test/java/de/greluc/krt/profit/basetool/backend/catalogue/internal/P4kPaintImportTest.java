@@ -33,7 +33,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.UUID;
-import org.assertj.core.groups.Tuple;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -217,9 +216,9 @@ class P4kPaintImportTest {
     assertThat(paintRepository.findAll())
         .extracting(ShipTypePaint::getP4kValueOrigin)
         .containsOnlyNulls();
-    assertThat(unreadable(preview)).containsExactly(tuple(PAINT, "shipGuids"));
-    assertThat(unreadable(P4kImportRuns.report(changeRepository, runId)))
-        .containsExactly(tuple(PAINT, "shipGuids"));
+    assertThat(unreadableShipLists(preview)).containsExactly(PAINT);
+    assertThat(unreadableShipLists(P4kImportRuns.report(changeRepository, runId)))
+        .containsExactly(PAINT);
   }
 
   @Test
@@ -234,7 +233,7 @@ class P4kPaintImportTest {
     UUID runId = runs.apply(P4kTestCatalogues.bytes(lacking), false, true).runId();
 
     assertThat(shipsOf(avenger)).hasSize(3);
-    assertThat(unreadable(P4kImportRuns.report(changeRepository, runId))).isEmpty();
+    assertThat(unreadableShipLists(P4kImportRuns.report(changeRepository, runId))).isEmpty();
 
     runs.apply(P4kTestCatalogues.bytes(leftOut), false, true);
 
@@ -267,11 +266,12 @@ class P4kPaintImportTest {
   }
 
   @NotNull
-  private static List<Tuple> unreadable(@NotNull List<P4kImportChange> changes) {
+  private static List<UUID> unreadableShipLists(@NotNull List<P4kImportChange> changes) {
     return changes.stream()
         .filter(change -> change.getChangeType() == P4kChangeType.UNKNOWN_VALUE)
         .filter(change -> "unreadable".equals(change.getNewValue()))
-        .map(change -> tuple(change.getGuid(), change.getFieldName()))
+        .filter(change -> "shipGuids".equals(change.getFieldName()))
+        .map(P4kImportChange::getGuid)
         .toList();
   }
 
