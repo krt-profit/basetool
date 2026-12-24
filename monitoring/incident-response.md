@@ -254,11 +254,11 @@ The hourly UEX commodity price job (`uex_price_sync`, REQ-TRADE-002) has had no 
 
 ### TradeRouteSnapshotStale
 
-A backend replica has not been able to read the route data for more than 2 hours, or never was, while the route tool is on (REQ-TRADE-043, REQ-TRADE-179). It checks every minute and reads again after a sync and after 15 minutes at the latest, so every read since then failed. The backend log says why at `Could not build the route data`: the catalogue read (correlate with the PostgreSQL alerts) or the travel geometry. The tool never computes on outdated data: once the data is older than 15 minutes or a sync changed it, every new search and edit step on this replica fails until a read succeeds. No job starts then, so `TradeRouteJobFailures` stays silent. Finished jobs stay readable. A backend restart does not help while the cause stands. If the cause takes longer to fix, switch the tool off on `/admin/trade-routes`: the members then see that it is off instead of errors, and the engine alerts fall silent.
+A backend replica has not been able to read the route data for more than 2 hours, or never was, while the route tool is on (REQ-TRADE-043, REQ-TRADE-179). It checks every minute and reads again after a sync and after 15 minutes at the latest, so every read since then failed. **When this alert fires, new searches and edit steps on this replica have already been failing for up to about 2 hours:** the tool never computes on outdated data, so they fail once the data is older than 15 minutes or a sync changed it, until a read succeeds. Two places show it earlier: the panel „Snapshot age per replica“ of the dashboard „Trade routes“, which stays below about 16 minutes while the reads succeed, and the backend log, which repeats `Could not build the route data` every minute and says why: the catalogue read (correlate with the PostgreSQL alerts) or the travel geometry. No job starts then, so `TradeRouteJobFailures` stays silent. Finished jobs stay readable. A backend restart does not help while the cause stands. If the cause takes longer to fix, switch the tool off on `/admin/trade-routes`: the members then see that it is off instead of errors, and the engine alerts fall silent.
 
 ### TradeRouteJobFailures
 
-More than 5 % of the route jobs of the last 30 minutes ended as `failed` or `lease_expired` (REQ-TRADE-178). With few jobs a single failure is enough, so read the number of jobs on the dashboard „Trade routes" first. `failed`: the backend log has the exception at `Route computation … failed`. `lease_expired`: the replica that computed gave no sign of life for 15 seconds; correlate with a restart, with `RedisDown` and with a starved CPU. Members start such a job again by hand.
+More than 5 % of the route jobs of the last 30 minutes ended as `failed` or `lease_expired` (REQ-TRADE-178). With few jobs a single failure is enough, so read the number of jobs on the dashboard „Trade routes" first. `failed`: the backend log has the exception at `Route computation … failed`. `lease_expired`: the replica that computed gave no sign of life for 15 seconds or shut down; correlate with a restart, with `RedisDown` and with a starved CPU. Members start such a job again by hand.
 
 ### TradeRouteSearchLaneSaturated
 
@@ -266,7 +266,7 @@ More than 20 searches over up to 5 stops were refused with `search_lane_full` in
 
 ### TradeRouteDeadlineHits
 
-More than 25 % of the searches over up to 5 stops of the last hour were cut by the 60-second deadline (REQ-TRADE-041); the members get the best route found by then with a hint. Look at the p95 duration by type and at the CPU of the backend. If only the durations rose, compare with the last catalogue change: more terminals or commodities make every search larger.
+More than 25 % of the searches over up to 5 stops of the last hour were cut by the 60-second deadline (REQ-TRADE-041), out of at least 10; an hour with fewer raises no alert. The members get the best route found by then with a hint. Look at the p95 duration by type and at the CPU of the backend. If only the durations rose, compare with the last catalogue change: more terminals or commodities make every search larger.
 
 ### LoanerMatrixReadStale
 

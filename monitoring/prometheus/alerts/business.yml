@@ -100,7 +100,7 @@ groups:
           severity: warning
         annotations:
           summary: "Route data stale >2h ({{ $labels.instance }})"
-          description: "The backend replica {{ $labels.instance }} has not been able to read the route data for more than 2 hours, or never was, although the route tool is on. Every new search and edit step on it fails, and TradeRouteJobFailures does not see that, because no job starts. Look for 'Could not build the route data' in the backend log."
+          description: "The backend replica {{ $labels.instance }} has not been able to read the route data for more than 2 hours, or never was, although the route tool is on. New searches and edit steps on it have already been failing for up to about 2 hours, since 15 minutes after the last good read at the latest; TradeRouteJobFailures does not see that, because no job starts. The panel 'Snapshot age per replica' of the dashboard Trade routes shows it earlier, above 15 minutes, and so does the backend log, every minute: 'Could not build the route data'."
 
       - alert: TradeRouteJobFailures
         expr: sum(increase(basetool_traderoute_jobs_total{outcome=~"failed|lease_expired"}[30m])) / sum(increase(basetool_traderoute_jobs_total[30m])) > 0.05 and on() max(basetool_traderoute_enabled) == 1
@@ -121,13 +121,13 @@ groups:
           description: "More than 20 trade route searches over up to 5 stops were refused per 15 minutes, for 15 minutes, because both slots and the queue were full. Compare the refusals and the durations on the dashboard Trade routes; traderoute.jobs.short-queue sets how many searches may wait."
 
       - alert: TradeRouteDeadlineHits
-        expr: sum(increase(basetool_traderoute_jobs_total{lane="search",length="short",outcome="deadline"}[1h])) / sum(increase(basetool_traderoute_jobs_total{lane="search",length="short"}[1h])) > 0.25 and on() max(basetool_traderoute_enabled) == 1
+        expr: sum(increase(basetool_traderoute_jobs_total{lane="search",length="short",outcome="deadline"}[1h])) / sum(increase(basetool_traderoute_jobs_total{lane="search",length="short"}[1h])) > 0.25 and on() sum(increase(basetool_traderoute_jobs_total{lane="search",length="short"}[1h])) >= 10 and on() max(basetool_traderoute_enabled) == 1
         for: 5m
         labels:
           severity: warning
         annotations:
           summary: "Short trade route searches hit the deadline (>25%)"
-          description: "More than 25 % of the trade route searches over up to 5 stops within the last hour were cut by the deadline. The members get the best route found by then, not the best one. Compare the p95 duration on the dashboard Trade routes with the CPU of the backend."
+          description: "More than 25 % of the trade route searches over up to 5 stops within the last hour, at least 10 of them, were cut by the deadline. The members get the best route found by then, not the best one. Compare the p95 duration on the dashboard Trade routes with the CPU of the backend."
 
       - alert: LoanerMatrixReadStale
         expr: ((time() - (basetool_catalogue_attempt_last_complete_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"} > 0)) > 691200 and on() (basetool_scheduled_job_enabled{task="loaner_matrix_sync"} == 1)) or (absent(basetool_catalogue_attempt_last_complete_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 691200 and on() (basetool_scheduled_job_enabled{task="loaner_matrix_sync"} == 1))

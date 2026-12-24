@@ -345,7 +345,7 @@
       },
       "type": "timeseries",
       "title": "Searches ending at the deadline",
-      "description": "Share of the search lane's jobs the deadline cut within the last hour. TradeRouteDeadlineHits watches the short ones past 25 %; long ones raise no alert. REQ-TRADE-181.",
+      "description": "Share of the search lane's jobs the deadline cut within the last hour. TradeRouteDeadlineHits watches the short ones past 25 % from 10 searches an hour on; long ones raise no alert. REQ-TRADE-181.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -567,7 +567,7 @@
       },
       "type": "timeseries",
       "title": "Snapshot age per replica",
-      "description": "How long ago each replica read the route data it computes on, only while the tool is on. A replica reads it again after a sync and after 15 minutes at the latest; TradeRouteSnapshotStale fires past 2 hours. REQ-TRADE-179.",
+      "description": "How long ago each replica read the route data it computes on, only while the tool is on. A replica reads it again after a sync and after 15 minutes at the latest; above that, new searches on the replica fail, while TradeRouteSnapshotStale fires only past 2 hours. REQ-TRADE-179.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

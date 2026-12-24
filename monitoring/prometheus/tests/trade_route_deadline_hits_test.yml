@@ -21,7 +21,7 @@ tests:
               severity: "warning"
             exp_annotations:
               summary: "Short trade route searches hit the deadline (>25%)"
-              description: "More than 25 % of the trade route searches over up to 5 stops within the last hour were cut by the deadline. The members get the best route found by then, not the best one. Compare the p95 duration on the dashboard Trade routes with the CPU of the backend."
+              description: "More than 25 % of the trade route searches over up to 5 stops within the last hour, at least 10 of them, were cut by the deadline. The members get the best route found by then, not the best one. Compare the p95 duration on the dashboard Trade routes with the CPU of the backend."
 
   - name: silent - every fifth short search ends at the deadline
     interval: 1m
@@ -64,6 +64,39 @@ tests:
         values: "0+1x90"
       - series: 'basetool_traderoute_jobs_total{job="basetool-backend",instance="backend:11271",lane="search",type="search",length="short",channel="web",outcome="deadline"}'
         values: "0+9x90"
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: TradeRouteDeadlineHits
+        exp_alerts: []
+
+  - name: fires - three of ten short searches in the hour end at the deadline
+    interval: 1m
+    input_series:
+      - series: 'basetool_traderoute_enabled{job="basetool-backend",instance="backend:11271"}'
+        values: "1x90"
+      - series: 'basetool_traderoute_jobs_total{job="basetool-backend",instance="backend:11271",lane="search",type="search",length="short",channel="web",outcome="completed"}'
+        values: "0x40 1+1x6 7x43"
+      - series: 'basetool_traderoute_jobs_total{job="basetool-backend",instance="backend:11271",lane="search",type="search",length="short",channel="web",outcome="deadline"}'
+        values: "0x40 1+1x2 3x47"
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: TradeRouteDeadlineHits
+        exp_alerts:
+          - exp_labels:
+              severity: "warning"
+            exp_annotations:
+              summary: "Short trade route searches hit the deadline (>25%)"
+              description: "More than 25 % of the trade route searches over up to 5 stops within the last hour, at least 10 of them, were cut by the deadline. The members get the best route found by then, not the best one. Compare the p95 duration on the dashboard Trade routes with the CPU of the backend."
+
+  - name: silent - three of nine short searches in the hour end at the deadline
+    interval: 1m
+    input_series:
+      - series: 'basetool_traderoute_enabled{job="basetool-backend",instance="backend:11271"}'
+        values: "1x90"
+      - series: 'basetool_traderoute_jobs_total{job="basetool-backend",instance="backend:11271",lane="search",type="search",length="short",channel="web",outcome="completed"}'
+        values: "0x40 1+1x5 6x44"
+      - series: 'basetool_traderoute_jobs_total{job="basetool-backend",instance="backend:11271",lane="search",type="search",length="short",channel="web",outcome="deadline"}'
+        values: "0x40 1+1x2 3x47"
     alert_rule_test:
       - eval_time: 80m
         alertname: TradeRouteDeadlineHits

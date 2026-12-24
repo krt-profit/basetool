@@ -1,7 +1,7 @@
 rule_files:
   - ../alerts/business.yml
 
-evaluation_interval: 1m
+evaluation_interval: 30m
 
 tests:
   - name: silent - a CSP burst from extension or translation code

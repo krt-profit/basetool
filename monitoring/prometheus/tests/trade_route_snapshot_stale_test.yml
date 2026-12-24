@@ -28,7 +28,7 @@ tests:
               instance: "backend:11271"
             exp_annotations:
               summary: "Route data stale >2h (backend:11271)"
-              description: "The backend replica backend:11271 has not been able to read the route data for more than 2 hours, or never was, although the route tool is on. Every new search and edit step on it fails, and TradeRouteJobFailures does not see that, because no job starts. Look for 'Could not build the route data' in the backend log."
+              description: "The backend replica backend:11271 has not been able to read the route data for more than 2 hours, or never was, although the route tool is on. New searches and edit steps on it have already been failing for up to about 2 hours, since 15 minutes after the last good read at the latest; TradeRouteJobFailures does not see that, because no job starts. The panel 'Snapshot age per replica' of the dashboard Trade routes shows it earlier, above 15 minutes, and so does the backend log, every minute: 'Could not build the route data'."
 
   - name: fires - the tool is on and the replica has no data
     interval: 1m
@@ -45,7 +45,7 @@ tests:
               instance: "backend:11271"
             exp_annotations:
               summary: "Route data stale >2h (backend:11271)"
-              description: "The backend replica backend:11271 has not been able to read the route data for more than 2 hours, or never was, although the route tool is on. Every new search and edit step on it fails, and TradeRouteJobFailures does not see that, because no job starts. Look for 'Could not build the route data' in the backend log."
+              description: "The backend replica backend:11271 has not been able to read the route data for more than 2 hours, or never was, although the route tool is on. New searches and edit steps on it have already been failing for up to about 2 hours, since 15 minutes after the last good read at the latest; TradeRouteJobFailures does not see that, because no job starts. The panel 'Snapshot age per replica' of the dashboard Trade routes shows it earlier, above 15 minutes, and so does the backend log, every minute: 'Could not build the route data'."
 
   - name: silent - the data is exactly two hours old
     interval: 1m

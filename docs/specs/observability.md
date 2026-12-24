@@ -5419,8 +5419,8 @@ REQ-OBS-011, REQ-OBS-012 · **Issues:** #3109
 > [!note] Built so far: the jobs `uex_price_sync` with `TradeRoutePriceSyncStale`,
 > `uex_jump_point_sync` and `uex_distance_sync` with their legs in `ScheduledJobStale`, the entries
 > and alert legs of the two cleanup jobs, the `TRADE_ROUTE` exclusion of the audit silence alert,
-> the gauges, the engine alerts and the dashboard. The route-job series exist at zero, but no
-> job reports to them yet; the flight metrics are specified only. The route tool's own spec holds
+> the gauges, the route-job metrics, the engine alerts and the dashboard. The refusal `daily_cap`
+> stays at zero and the flight metrics are specified only. The route tool's own spec holds
 > the rules ([`trade-routes.md`](trade-routes.md), REQ-TRADE-177…182); this entry is the map the
 > monitoring plane reads them from.
 
@@ -5453,11 +5453,12 @@ Alerts, all `warning`, each with a promtool rule test that fires and stays silen
 - `ScheduledJobStale` gains `uex_distance_sync`, `uex_jump_point_sync`, `stop_rating_cleanup` and
   `traderoute_flight_cleanup`.
 - Only while `basetool_traderoute_enabled == 1`: **`TradeRouteSnapshotStale`** (a replica's snapshot
-  older than 2 hours or missing, for 10 minutes), **`TradeRouteJobFailures`** (`failed` plus
+  older than 2 hours or missing, for 10 minutes; new searches fail up to about 2 hours before it, and
+  the snapshot-age panel and the backend log show that earlier), **`TradeRouteJobFailures`** (`failed` plus
   `lease_expired` above 5 % of the route jobs over 30 minutes),
   **`TradeRouteSearchLaneSaturated`** (more than 20 `search_lane_full` refusals in 15 minutes, for
   15 minutes) and **`TradeRouteDeadlineHits`** (more than 25 % of the `length="short"` searches
-  ending at the deadline over 1 hour).
+  ending at the deadline over 1 hour, with at least 10 of them in that hour).
 
 The dashboard `monitoring/grafana/dashboards/16-trade-routes.json` shows the data jobs, the route jobs
 split by length and channel, the refusals, the snapshot and price age, the switch and the flights
