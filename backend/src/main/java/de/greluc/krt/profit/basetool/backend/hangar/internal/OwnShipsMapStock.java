@@ -42,7 +42,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Component
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 class OwnShipsMapStock implements MapStockSource {
 
   private final HangarService hangarService;
@@ -56,6 +55,7 @@ class OwnShipsMapStock implements MapStockSource {
 
   @Override
   @NotNull
+  @Transactional(readOnly = true)
   public MapStockPage read(@NotNull UUID placeId, @NotNull Pageable page) {
     OwnShipFilter there = new OwnShipFilter(null, null, null, null, null, placeId);
     return authHelperService

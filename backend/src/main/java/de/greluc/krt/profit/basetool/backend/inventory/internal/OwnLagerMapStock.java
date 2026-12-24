@@ -34,7 +34,6 @@ import org.springframework.transaction.annotation.Transactional;
 /** Shows the caller's own Lager at a place of the starmap (REQ-MAP-020). */
 @Component
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 class OwnLagerMapStock implements MapStockSource {
 
   private final InventoryAggregationService lager;
@@ -48,6 +47,7 @@ class OwnLagerMapStock implements MapStockSource {
 
   @Override
   @NotNull
+  @Transactional(readOnly = true)
   public MapStockPage read(@NotNull UUID placeId, @NotNull Pageable page) {
     LagerFilter there = LagerFilter.builder().locationIds(List.of(placeId)).build();
     return authHelperService

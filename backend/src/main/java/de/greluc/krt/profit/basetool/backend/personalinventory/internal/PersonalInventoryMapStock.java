@@ -38,7 +38,6 @@ import org.springframework.transaction.annotation.Transactional;
 /** Shows the caller's personal inventory at a place of the starmap (REQ-MAP-020). */
 @Component
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 class PersonalInventoryMapStock implements MapStockSource {
 
   private static final Sort BY_NAME =
@@ -55,6 +54,7 @@ class PersonalInventoryMapStock implements MapStockSource {
 
   @Override
   @NotNull
+  @Transactional(readOnly = true)
   public MapStockPage read(@NotNull UUID placeId, @NotNull Pageable page) {
     Pageable byName = PageRequest.of(page.getPageNumber(), page.getPageSize(), BY_NAME);
     return authHelperService
