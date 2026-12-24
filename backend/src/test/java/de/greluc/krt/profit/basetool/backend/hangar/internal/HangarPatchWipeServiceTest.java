@@ -115,7 +115,7 @@ class HangarPatchWipeServiceTest {
     List<Ship> ships = List.of(ship(owner), ship(owner));
     when(shipRepository.findPatchWipeableOwnerIds(LIVE_AT)).thenReturn(List.of(owner.getId()));
     when(shipRepository.lockPatchWipeable(LIVE_AT)).thenReturn(ships);
-    when(shipRemoval.remove(ships, ShipLeaveCause.DELETED))
+    when(shipRemoval.remove(ships, ShipLeaveCause.DELETED, LoadoutLossNotice.ALWAYS))
         .thenReturn(new RemovedShips(1, new ShipLoadoutCount(3, 2)));
 
     ShipWipeCount wiped = service.wipe(LIVE_AT, PATCH_CHANGE, "4.4");
@@ -124,7 +124,7 @@ class HangarPatchWipeServiceTest {
     InOrder order = inOrder(loanerLocks, shipRepository, shipRemoval, loanerHoldings);
     order.verify(loanerLocks).forMembers(Set.of(owner.getId()));
     order.verify(shipRepository).lockPatchWipeable(LIVE_AT);
-    order.verify(shipRemoval).remove(ships, ShipLeaveCause.DELETED);
+    order.verify(shipRemoval).remove(ships, ShipLeaveCause.DELETED, LoadoutLossNotice.ALWAYS);
     order.verify(loanerHoldings).reconcile(Set.of(owner.getId()), LoanerTrigger.PATCH_CHANGE);
     verify(auditRecorder)
         .record(
@@ -146,7 +146,8 @@ class HangarPatchWipeServiceTest {
   void withoutShipsOnlyTheSummaryIsRecorded() {
     when(shipRepository.findPatchWipeableOwnerIds(LIVE_AT)).thenReturn(List.of());
     when(shipRepository.lockPatchWipeable(LIVE_AT)).thenReturn(List.of());
-    when(shipRemoval.remove(List.of(), ShipLeaveCause.DELETED)).thenReturn(RemovedShips.NONE);
+    when(shipRemoval.remove(List.of(), ShipLeaveCause.DELETED, LoadoutLossNotice.ALWAYS))
+        .thenReturn(RemovedShips.NONE);
 
     assertThat(service.wipe(LIVE_AT, PATCH_CHANGE, "4.4")).isEqualTo(new ShipWipeCount(0, 0));
 

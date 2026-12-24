@@ -114,7 +114,7 @@ that published the event (REQ-AUDIT-007). Sixteen modules publish today:
 | `operation.api.events` | `OperationNotices`, the factory of the payout paid out / unmarked and operation completed notices (REQ-MISSION-028, -029) |
 | `inventory.api.events` | `InventoryTransferredToUserEvent`, `InventoryTransferredFromUserEvent` and the `TransferredLot` they list (REQ-INV-055), and `InventoryNotices`, the factory of the booked-out-by-somebody-else notice (REQ-INV-056) and of the low-stock notice a timed producer raises (REQ-NOTIF-030) |
 | `orgunit.api.events` | `OrgNotices`, the factory of the seat-holder-without-KRT-Member and member-departed notices (REQ-ORG-029, -030) |
-| `admin.api.events` | `HangarNotices`, the factory of the hangar and blueprint notices: fitted marks reset, hangar or blueprints changed by an admin (REQ-HANGAR-007, -008) |
+| `admin.api.events` | `HangarNotices`, the factory of the hangar and blueprint notices: fitted marks reset, hangar or blueprints changed by an admin (REQ-HANGAR-007, -008), loadouts lost with a ship (REQ-LOADOUT-055) |
 | `loadout.api.events` | `LoadoutNotices`, the factory of the notice that a patch change cleared active loadouts (REQ-LOADOUT-047) |
 | `refinery.api.events` | `RefineryNotices`, the factory of the order-ready, order-ready-cleared and changed-by-somebody-else notices (REQ-REFINERY-023, -024) |
 

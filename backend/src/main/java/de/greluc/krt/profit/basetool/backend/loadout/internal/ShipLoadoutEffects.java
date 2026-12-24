@@ -26,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -60,12 +61,17 @@ public class ShipLoadoutEffects implements ShipLoadoutObserver {
   }
 
   @Override
-  public @NotNull ShipLoadoutCount shipsLeave(@NotNull Collection<UUID> shipIds) {
+  public @NotNull @Unmodifiable Map<UUID, ShipLoadoutCount> shipsLeave(
+      @NotNull Collection<UUID> shipIds) {
     if (shipIds.isEmpty()) {
-      return ShipLoadoutCount.NONE;
+      return Map.of();
     }
-    return new ShipLoadoutCount(
-        loadouts.countByShipIdIn(shipIds), marks.countByIdInAndLoadoutIdNotNull(shipIds));
+    return loadouts.findMarksOf(shipIds).stream()
+        .collect(
+            Collectors.toUnmodifiableMap(
+                ShipLoadoutMark::shipId,
+                ship ->
+                    new ShipLoadoutCount(ship.loadouts(), ship.activeLoadoutId() == null ? 0 : 1)));
   }
 
   @Override

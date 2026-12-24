@@ -59,6 +59,7 @@ import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent
 import de.greluc.krt.profit.basetool.backend.scope.api.OrgUnitStampingService;
 import jakarta.persistence.EntityManager;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -97,7 +98,7 @@ class HangarServiceTest {
 
   @BeforeEach
   void setUp() {
-    lenient().when(shipLoadoutObserver.shipsLeave(any())).thenReturn(ShipLoadoutCount.NONE);
+    lenient().when(shipLoadoutObserver.shipsLeave(any())).thenReturn(Map.of());
     lenient().when(shipLoadoutObserver.typeChanged(any())).thenReturn(ShipLoadoutCount.NONE);
     hangarService =
         new HangarService(
@@ -110,7 +111,8 @@ class HangarServiceTest {
                 shipLoadoutObserver,
                 entityManager,
                 shipRepository,
-                unitLiveSync),
+                unitLiveSync,
+                new LostLoadoutNotices(userService, eventPublisher)),
             shipLeavesMissionsObserver,
             shipLoadoutObserver,
             orgUnitStampingService,

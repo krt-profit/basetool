@@ -59,10 +59,11 @@ public interface ShipLoadoutObserver {
    * The given ships are about to be deleted, and their loadouts with them.
    *
    * @param shipIds the ships
-   * @return the loadouts and the active marks that go
+   * @return the loadouts and the active mark that go, of every ship that has a loadout
    */
   @NotNull
-  ShipLoadoutCount shipsLeave(@NotNull Collection<UUID> shipIds);
+  @Unmodifiable
+  Map<UUID, ShipLoadoutCount> shipsLeave(@NotNull Collection<UUID> shipIds);
 
   /**
    * Captures the loadouts of a ship a connected application deletes, for the undo of that deletion.

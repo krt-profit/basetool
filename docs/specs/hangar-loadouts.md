@@ -411,6 +411,42 @@ REQ-LOADOUT-026; the second box closes with the confirmation that shows them.
 **Tests:** `ShipLoadoutEffectsTest`, `ShipTypeMergeLoanersIntegrationTest`, `ExchangeUndoControllerTest`,
 `HangarServiceTest`
 
+#### REQ-LOADOUT-055 — A member hears when a ship they did not remove took loadouts along
+
+Loadouts go with their ship (REQ-LOADOUT-019). When the member did not remove the ship themself, one
+notice names the types of the ships, each once, and the number of loadouts that went. Decided by the
+owner on 2026-12-24.
+
+| The ship goes by | Notice |
+| --- | --- |
+| a patch change that wipes in-game ships, the loaners it ends included | yes |
+| an administrator's write in another member's hangar, the loaners it ends included | yes |
+| a catalogue import, an override or a loaner matrix that ends a loaner | yes |
+| the daily repair run of the loaners | yes |
+| a merge of ship types that drops a duplicate loaner | yes |
+| a merge of two accounts that drops a duplicate loaner | yes, to the account that stays |
+| the member's own delete, „Hangar leeren" or change of a ship, the loaners it ends included | no |
+| the member's hangar import | no |
+| a connected application, its undo included | no |
+| the erasure of the account | no |
+
+- The import and a connected application act for the member, so their writes count as the member's own.
+- An administrator who works in their own hangar is the member.
+- One change sends a member one notice, however many ships go and in however many steps. None is sent
+  when no loadout went.
+- The notice carries no name of a loadout or of a ship.
+
+**Acceptance**
+
+- [x] A wipe that takes several ships of a member sends one notice with their types and the sum of the
+  loadouts; a member whose ships had none hears nothing.
+- [x] Each row of the table holds.
+- [x] The text reads in the singular for one loadout, in German and in English.
+- [x] A change that rolls back sends nothing.
+
+**Tests:** `LostLoadoutNoticesTest`, `LoanerTriggerTest`, `ShipTypeMergeLoanersIntegrationTest`,
+`LoanerAccountMergeIntegrationTest`, `LoadoutsLostNoticeWordingTest`
+
 #### REQ-LOADOUT-020 — Catalogue merges move entries
 
 An item merge moves slot entries and paints onto the surviving item and raises the equipment counter of
@@ -965,7 +1001,7 @@ Loadouts that an import makes stale are measured (REQ-LOADOUT-053), not audited.
 
 - [ ] Writing and deleting a note and making a report record no row.
 
-#### REQ-LOADOUT-047 — Six events tell someone, and an admin's acts cannot be muted
+#### REQ-LOADOUT-047 — Seven events tell someone, and an admin's acts cannot be muted
 
 | Notice | To | Can be muted |
 | --- | --- | --- |
@@ -973,6 +1009,7 @@ Loadouts that an import makes stale are measured (REQ-LOADOUT-053), not audited.
 | an admin set or lifted a sharing ban | the member | no |
 | an import made loadouts stale, at most one per import | the member | yes |
 | a patch change cleared active marks, one per change | the member | yes |
+| ships the member did not remove took loadouts along, one per change (REQ-LOADOUT-055) | the member | yes |
 | the first report on a share | the admins | yes |
 | a value became disputed (REQ-LCALC-011) | the admins | yes |
 
@@ -981,7 +1018,8 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
 > Built: the notice of a patch change, `LOADOUT_ACTIVE_CLEARED_BY_PATCH`, with the patch label and the
 > number of ships, and the notice of an import, `LOADOUT_STALE_AFTER_IMPORT`, with the numbers of ships
 > and loadouts (`LoadoutPatchResetServiceTest`, `LoadoutConditionsTest`,
-> `SeededNotificationRulesIntegrationTest`). The other four come with what they report.
+> `SeededNotificationRulesIntegrationTest`), and `HANGAR_LOADOUTS_LOST` of REQ-LOADOUT-055, which the
+> hangar sends. The other four come with what they report.
 
 **Acceptance**
 

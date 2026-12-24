@@ -422,6 +422,13 @@ public enum NotificationType {
   HANGAR_POSSIBLE_FORMER_LOANERS,
 
   /**
+   * Ships left the recipient's hangar and took loadouts along (REQ-LOADOUT-055), rendered with the
+   * ship type names {@code ships} and the number of {@code loadouts}; its {@code markCode} picks
+   * the singular.
+   */
+  HANGAR_LOADOUTS_LOST,
+
+  /**
    * A patch change cleared the active loadout of the recipient's ships (REQ-LOADOUT-047), rendered
    * with the patch label {@code patch} and the number of ships {@code count}.
    */
@@ -664,6 +671,7 @@ public enum NotificationType {
           HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN,
           HANGAR_CHANGED_BY_CATALOGUE,
           HANGAR_POSSIBLE_FORMER_LOANERS,
+          HANGAR_LOADOUTS_LOST,
           LOADOUT_ACTIVE_CLEARED_BY_PATCH,
           LOADOUT_STALE_AFTER_IMPORT,
           LOANER_MATRIX_REVISION_WAITING,
