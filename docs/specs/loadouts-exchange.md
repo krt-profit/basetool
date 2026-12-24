@@ -244,9 +244,11 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 | `VERSION_CONFLICT` | a stale counter or note version |
 | `REMOVED_ELSEWHERE` | creating a loadout again that was deleted elsewhere, without `override` |
 | `NAME_TAKEN` | the ship has a loadout of that name; names its id |
+| `NAME_NOT_ALLOWED` | a name that is missing, over 60 characters, shows nothing, or holds a control character or one of U+202A to U+202E and U+2066 to U+2069 (REQ-LOADOUT-001) |
 | `LOADOUT_LIMIT` | the ship holds ten loadouts |
 | `LOADOUT_DORMANT` | any write but `delete` on a dormant loadout, or a ship that carries none |
-| `SLOT_NOT_OFFERED` | a slot that takes no entry, the paint port and an ambiguous path included |
+| `SLOT_NOT_OFFERED` | a slot that takes no entry, the paint port, an ambiguous path and a path over 1000 characters included |
+| `TOO_MANY_SLOTS` | the op would leave the loadout with more than 500 entries or more than 500 weapon assignments |
 | `ITEM_DOES_NOT_FIT` | the fit rule refuses the item, or the paint is not one of the ship type |
 | `ACQUISITION_INVALID` | an acquisition on an empty entry, a quality without `crafted`, out of range, or on an unknown or repeated position |
 | `BLUEPRINT_MISMATCH` | the blueprint does not produce the item, or one of several must be named |
@@ -258,9 +260,13 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 | `SHIP_TYPE_MISMATCH` | taking over onto a ship of another type |
 | `SHARE_NOT_COPYABLE` | the shared loadout has a stale entry or paint |
 
+The loadout module checks these limits (REQ-LOADOUT-025); the exchange only translates its refusals and
+answers none of them with a `500`. The published documents state every limit.
+
 **Acceptance**
 
 - [ ] Each code is registered in `docs/exchange/errors.md` and raised by its case.
+- [ ] Every refusal the loadout module can raise has its code here; a new one fails a test.
 
 #### REQ-LXCH-012 — The contract grows additively, and a client is approved first
 
