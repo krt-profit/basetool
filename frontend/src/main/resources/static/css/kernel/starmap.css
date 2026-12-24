@@ -517,7 +517,7 @@
     }
     .map-page__panel {
         display: flex;
-        flex-direction: column;
+        flex-flow: column nowrap;
         grid-area: 1 / 2;
         min-width: 0;
         min-height: 0;

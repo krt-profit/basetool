@@ -105,7 +105,12 @@
             display: none;
         }
         .map-page__panel[data-sheet='half'] > .measure:has(.route-list) {
-            max-height: max(60%, 100% - 2 * var(--touch-target));
+            --first-way-height: 13rem;
+
+            max-height: max(
+                100% - 2 * var(--touch-target),
+                min(100% - var(--touch-target), var(--first-way-height))
+            );
             scroll-padding-bottom: calc(
                 2 * var(--touch-target) + 2 * var(--space-2) + var(--space-3)
             );

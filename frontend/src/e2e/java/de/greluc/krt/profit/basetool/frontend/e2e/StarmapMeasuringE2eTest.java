@@ -287,6 +287,8 @@ class StarmapMeasuringE2eTest {
     Assertions.assertTrue(second.y + second.height <= buttons.y, "the second point");
     Assertions.assertTrue(end.y + end.height <= section.y + section.height, "the end button");
     Assertions.assertTrue(end.y + end.height <= height, "the end button on screen");
+    BoundingBox list = page.locator("#starmap-list").boundingBox();
+    Assertions.assertEquals(section.x, list.x, 1, "the list stands under the points");
   }
 
   /**
