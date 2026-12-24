@@ -4441,9 +4441,11 @@ never the reasons or the link.
 An APPLY opens a review case (REQ-P4K-016) about a correction, of the corrected record's kind and
 naming the correction, when the export carries the corrected value (`CORRECTION_SOURCE_FIXED`; the
 correction changes nothing), when the raw value differs from the one the correction stands against
-(`CORRECTION_RAW_CHANGED`; the correction still applies) or when the path reaches nothing in the
-record or no value the run can store for sure (`CORRECTION_TARGET_MISSING`, REQ-P4K-092). One case stands per correction, reason and raw value, so a raw
-value that moves again opens a case anew. A correction whose record the export does not list
+(`CORRECTION_RAW_CHANGED`; the correction still applies) or when the run did not apply it: the path
+reaches nothing in the record, or no value the run can store for sure (`CORRECTION_TARGET_MISSING`,
+REQ-P4K-092). The page says that the correction was not applied in this import and not that it is
+wrong, because it may apply again with the next catalogue. One case stands per correction, reason and
+raw value, so a raw value that moves again opens a case anew. A correction whose record the export does not list
 rests: it opens no case and its cases stay as they are. The run records the raw value it saw on
 every correction it reaches and itself on every correction it applied.
 
