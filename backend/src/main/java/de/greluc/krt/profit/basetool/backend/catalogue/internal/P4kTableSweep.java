@@ -109,7 +109,7 @@ final class P4kTableSweep {
       @NotNull String table, @Nullable P4kSweepOutcome unlistedKept, @NotNull Rows rows) {
     P4kMassGuard guard = context.getMassGuard();
     P4kMassGuard.Base base = guard.base(kind, table, rows.known());
-    if (base.isExceededBy(rows.gone()) && !guard.isReleased(kind, table)) {
+    if (base.isExceededBy(rows.gone()) && !guard.releases(kind, table, rows.gone())) {
       guard.settle(kind, table);
       context
           .getReport()

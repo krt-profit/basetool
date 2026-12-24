@@ -84,8 +84,8 @@ import org.jetbrains.annotations.Nullable;
  * @param basedOnRunId the newest applied run when this one was computed, {@code null} before the
  *     first run and in a result stored without it; a preview whose run is no longer the newest is
  *     outdated (REQ-P4K-012)
- * @param massGuardIgnored why the ticked mass-guard box released nothing, {@code null} when it
- *     counted or was not ticked
+ * @param massGuardIgnored why the ticked mass-guard box did not count, or not everywhere, {@code
+ *     null} when it counted or was not ticked
  */
 public record P4kImportResultDto(
     boolean dryRun,

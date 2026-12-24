@@ -477,7 +477,8 @@ function readError(url, status, reason, problem) {
  * Reads JSON through {@link get}.
  *
  * @param {string} url the same-origin URL to read
- * @param {KrtReadOpts} [opts] extra headers, signal and supersede key; Accept is always JSON
+ * @param {KrtReadOpts} [opts] extra headers, signal, supersede key and onGate; Accept is
+ *     always JSON
  * @returns {Promise<any>} the parsed body of a 2xx JSON answer, or null for a 204; rejects with
  *     a KrtReadError for a gated, redirected, non-2xx or non-JSON answer, and with the browser's
  *     own error on a transport failure or an abort

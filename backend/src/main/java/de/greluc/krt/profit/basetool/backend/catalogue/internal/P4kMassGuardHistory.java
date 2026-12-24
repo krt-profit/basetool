@@ -26,7 +26,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
@@ -56,7 +55,7 @@ class P4kMassGuardHistory {
    * @return the guard with the holds that stand
    */
   @NotNull
-  P4kMassGuard guard(@NotNull Set<P4kMassGuard.Guarded> released) {
+  P4kMassGuard guard(@NotNull Map<P4kMassGuard.Guarded, Integer> released) {
     Map<P4kMassGuard.Guarded, Integer> bases = new HashMap<>();
     for (P4kImportChange hold :
         changeRepository.findNewestRunsChanges(P4kChangeType.SWEEP_SKIPPED, HELD)) {

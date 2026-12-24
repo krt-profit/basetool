@@ -514,7 +514,7 @@ public class P4kImportService {
         P4kMassGuard.PERCENT,
         report.standingHolds(),
         release.basedOnRunId(),
-        release.ignored());
+        release.ignoredAfter(context.getMassGuard()));
   }
 
   /**

@@ -19,8 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -29,12 +29,13 @@ import org.jetbrains.annotations.Nullable;
  * What the mass guard releases in one run (REQ-P4K-012).
  *
  * @param basedOnRunId the newest applied run when the run starts, {@code null} before the first
- * @param released the kinds and tables the admin's box releases
+ * @param released the kinds and tables the admin's box releases, each with the rows the preview
+ *     showed
  * @param ignored why the ticked box releases nothing, {@code null} when it counts or is not ticked
  */
 record P4kMassGuardRelease(
     @Nullable UUID basedOnRunId,
-    @NotNull Set<P4kMassGuard.Guarded> released,
+    @NotNull Map<P4kMassGuard.Guarded, Integer> released,
     @Nullable P4kMassGuardIgnored ignored) {
 
   /**
@@ -45,7 +46,7 @@ record P4kMassGuardRelease(
    */
   @NotNull
   static P4kMassGuardRelease none(@Nullable UUID newestRunId) {
-    return new P4kMassGuardRelease(newestRunId, Set.of(), null);
+    return new P4kMassGuardRelease(newestRunId, Map.of(), null);
   }
 
   /**
@@ -67,9 +68,20 @@ record P4kMassGuardRelease(
     return new P4kMassGuardRelease(newestRunId, P4kMassGuard.namedBy(preview), null);
   }
 
+  /**
+   * Tells why the ticked box did not count, or not everywhere.
+   *
+   * @param guard the run's guard, once every kind and table is decided
+   * @return the reason, {@code null} when the box counts as ticked or is not ticked
+   */
+  @Nullable
+  P4kMassGuardIgnored ignoredAfter(@NotNull P4kMassGuard guard) {
+    return guard.isOutgrown() ? P4kMassGuardIgnored.REMOVAL_GREW : ignored;
+  }
+
   @NotNull
   private static P4kMassGuardRelease ignored(
       @Nullable UUID newestRunId, @NotNull P4kMassGuardIgnored reason) {
-    return new P4kMassGuardRelease(newestRunId, Set.of(), reason);
+    return new P4kMassGuardRelease(newestRunId, Map.of(), reason);
   }
 }

@@ -858,8 +858,8 @@ function renderSweeps(sweeps) {
 }
 
 /**
- * Says in the result panel why the ticked mass-guard box released nothing, and lists the holds of
- * earlier imports that still stand (REQ-P4K-012).
+ * Says in the result panel why the ticked mass-guard box did not count, or not everywhere, and
+ * lists the holds of earlier imports that still stand (REQ-P4K-012).
  *
  * @param {P4kResult} result the import result
  */

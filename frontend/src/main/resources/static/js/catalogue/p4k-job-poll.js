@@ -168,17 +168,26 @@ export function createJobPoll(config) {
         const applies = jobs.filter((job) => job.kind === 'APPLY');
         listedApplies = new Set(applies.map((job) => job.id || ''));
         active = jobs.some(isActiveJob);
-        awaited = awaited.filter(
-            (attempt) =>
-                !applies.some(
-                    (job) =>
-                        job.previewJobId === attempt.previewId && !attempt.listed.has(job.id || ''),
-                ),
-        );
+        applies.forEach(settleOldest);
         const finished = applies.filter((job) => !isActiveJob(job)).map((job) => job.id || '');
         const known = finishedApplies || new Set(finished);
         finishedApplies = new Set([...known, ...finished]);
         return finished.some((id) => !known.has(id));
+    }
+
+    /**
+     * Ends the wait of the oldest attempt a job answers; the job answers no other one.
+     *
+     * @param {PolledJob} job a listed APPLY
+     */
+    function settleOldest(job) {
+        const id = job.id || '';
+        const oldest = awaited.findIndex(
+            (attempt) => job.previewJobId === attempt.previewId && !attempt.listed.has(id),
+        );
+        if (oldest < 0) return;
+        awaited.splice(oldest, 1);
+        awaited.forEach((attempt) => attempt.listed.add(id));
     }
 
     /** Arms the timer and reads the list anew; an answer still under way predates the news. */
@@ -212,7 +221,7 @@ export function createJobPoll(config) {
 
         /**
          * Waits for an APPLY nobody confirmed, beside those already awaited; a job of its preview
-         * the list did not hold when it was sent ends its wait.
+         * the list did not hold when it was sent ends the wait of the oldest such attempt.
          *
          * @param {ApplyAttempt} attempt the attempt
          */
