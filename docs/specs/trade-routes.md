@@ -374,6 +374,11 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
   `QuantumDrive` port; a type without a port tree falls back to UEX `is_quantum_capable`.
 - A catalogue type must also be one the pickers offer (REQ-P4K-080); a hangar ship stays usable
   after its type left them. Another member's hangar ship answers like an unknown one.
+- An entry with a type may carry **explicit values**: the whole hold, the box sizes and the drive.
+  They count instead of the catalogue's, also after the type left the pickers; a drive the member
+  chooses wins over theirs. A copy of a route holds its ships this way (REQ-TRADE-087). Values from a
+  request are only bounded (hold at most 200,000 SCU, finite flight times), since they change nothing
+  but the caller's own computation.
 
 **Acceptance**
 
@@ -381,6 +386,8 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
 - [ ] A Retaliator with cargo modules is offered; a hangar ship with 0 SCU is refused with the reason.
 - [x] A loadout of another ship of the member is refused; another member's answers like one that does
   not exist.
+- [x] A type with explicit values counts with them; values outside the bounds, or on a hangar ship,
+  are refused.
 
 **Enforced by (the ship list without loadouts):** `RouteRequestValidationTest`,
 `RouteShipResolverTest`, `StoredQuantumDriveCatalogueTest`

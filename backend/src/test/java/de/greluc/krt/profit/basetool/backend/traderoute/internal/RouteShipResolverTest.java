@@ -49,13 +49,16 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadouts;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteLoadoutKind;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipLoadout;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.UnknownRouteReference;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveRefusal;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrive;
@@ -141,7 +144,7 @@ class RouteShipResolverTest {
     assertThat(ship.ship()).isEqualTo(new RouteShip(type.getId(), 240, null, true, List.of(1, 32)));
     assertThat(ship.drive()).isEqualTo(TestDrives.BEACON);
     assertThat(ship.described().loadout())
-        .isEqualTo(new RouteJobLoadout(loadout, false, false, List.of()));
+        .isEqualTo(new RouteJobLoadout(loadout, false, List.of()));
     verify(outfits).read(Map.of(shipId, new LoadoutChoice.Stored(loadout)));
   }
 
@@ -153,7 +156,8 @@ class RouteShipResolverTest {
     RouteShipLoadout none = new RouteShipLoadout(RouteLoadoutKind.DEFAULT, null);
 
     resolver.resolve(
-        List.of(fromHangar(preset), new RouteShipEntry(null, null, factory, null, 0, null, none)),
+        List.of(
+            fromHangar(preset), new RouteShipEntry(null, null, factory, null, 0, null, none, null)),
         MEMBER);
 
     verify(outfits)
@@ -194,7 +198,7 @@ class RouteShipResolverTest {
     outfit(shipId, new ShipOutfit(active, true, KNOWN, new OutfitCargo.AsType(), List.of()));
 
     assertThat(loadoutOf(stored(shipId, UUID.randomUUID())))
-        .isEqualTo(new RouteJobLoadout(active, true, false, List.of()));
+        .isEqualTo(new RouteJobLoadout(active, true, List.of()));
   }
 
   @Test
@@ -217,6 +221,41 @@ class RouteShipResolverTest {
     assertThatThrownBy(() -> resolver.resolve(List.of(fromHangar(shipId)), MEMBER))
         .isInstanceOf(BadRequestException.class)
         .hasMessage("error.traderoute.ship.noCargoInLoadout");
+  }
+
+  @Test
+  @DisplayName("explicit values count instead of what the catalogue says about the type")
+  void explicitValuesReplaceTheTypes() {
+    type.setScu(null);
+    type.setHidden(true);
+    ShipDrive.Known crafted =
+        new ShipDrive.Known(
+            TestDrives.BEACON,
+            UUID.randomUUID(),
+            DriveSource.LOADOUT,
+            true,
+            Set.of(DriveEstimate.EMPTY_LOADOUT_SLOT));
+    RouteShipValues values =
+        new RouteShipValues(72, List.of(1, 8), true, RouteShipDrive.of(crafted));
+
+    FlyingShip ship = resolver.resolve(List.of(copied(values, null)), MEMBER).getFirst();
+
+    assertThat(ship.ship()).isEqualTo(new RouteShip(type.getId(), 62, null, true, List.of(1, 8)));
+    assertThat(ship.known()).isEqualTo(crafted);
+    assertThat(ship.described()).isEqualTo(new RouteJobShip(type.getId(), null, 62, values, null));
+    verifyNoInteractions(quantumDrives, outfits);
+  }
+
+  @Test
+  @DisplayName(
+      "a drive chosen for a copied ship wins over its own, and an unknown one stays unknown")
+  void theDriveOfACopiedShip() {
+    RouteShipValues values = new RouteShipValues(72, List.of(), false, null);
+
+    assertThat(resolver.resolve(List.of(copied(values, null)), MEMBER).getFirst().known()).isNull();
+    assertThat(
+            resolver.resolve(List.of(copied(values, UUID.randomUUID())), MEMBER).getFirst().known())
+        .isEqualTo(KNOWN);
   }
 
   @Test
@@ -269,7 +308,14 @@ class RouteShipResolverTest {
 
     assertThat(ships(fromHangar(shipId)).getFirst())
         .isEqualTo(new RouteShip(type.getId(), CAPACITY, null, true, List.of(1, 8)));
-    assertThat(loadoutOf(fromHangar(shipId)).capacityEstimated()).isTrue();
+    assertThat(
+            resolver
+                .resolve(List.of(fromHangar(shipId)), MEMBER)
+                .getFirst()
+                .described()
+                .values()
+                .scuEstimated())
+        .isTrue();
   }
 
   @Test
@@ -325,7 +371,7 @@ class RouteShipResolverTest {
             new OutfitCargo.AsType(),
             List.of(drive, module, shield, former)));
     RouteShipEntry choosing =
-        new RouteShipEntry(null, null, shipId, UUID.randomUUID(), 0, null, null);
+        new RouteShipEntry(null, null, shipId, UUID.randomUUID(), 0, null, null, null);
 
     assertThat(loadoutOf(fromHangar(shipId)).standIns()).containsExactly(drive, module, former);
     assertThat(loadoutOf(choosing).standIns()).containsExactly(module, former);
@@ -348,17 +394,24 @@ class RouteShipResolverTest {
 
   private static RouteShipEntry stored(UUID shipId, UUID loadout) {
     return new RouteShipEntry(
-        null, null, shipId, null, 0, null, new RouteShipLoadout(RouteLoadoutKind.STORED, loadout));
+        null,
+        null,
+        shipId,
+        null,
+        0,
+        null,
+        new RouteShipLoadout(RouteLoadoutKind.STORED, loadout),
+        null);
   }
 
   private static RouteShipEntry reserving(UUID shipId, int scu) {
-    return new RouteShipEntry(null, null, shipId, null, scu, null, null);
+    return new RouteShipEntry(null, null, shipId, null, scu, null, null, null);
   }
 
   @Test
   @DisplayName("a count stands for that many identical ships, each with the entry's values")
   void aCountStandsForIdenticalShips() {
-    RouteShipEntry entry = new RouteShipEntry(type.getId(), 3, null, null, 10, 5_000L, null);
+    RouteShipEntry entry = new RouteShipEntry(type.getId(), 3, null, null, 10, 5_000L, null, null);
 
     List<RouteShip> ships = ships(entry);
 
@@ -492,9 +545,10 @@ class RouteShipResolverTest {
   @Test
   @DisplayName("the reserve may take the whole hold but no more")
   void theReserveCannotExceedTheCapacity() {
-    RouteShipEntry all = new RouteShipEntry(type.getId(), null, null, null, CAPACITY, null, null);
+    RouteShipEntry all =
+        new RouteShipEntry(type.getId(), null, null, null, CAPACITY, null, null, null);
     RouteShipEntry more =
-        new RouteShipEntry(type.getId(), null, null, null, CAPACITY + 1, null, null);
+        new RouteShipEntry(type.getId(), null, null, null, CAPACITY + 1, null, null, null);
 
     assertThat(ships(all).getFirst().plannedScu()).isZero();
     assertThatThrownBy(() -> resolver.resolve(List.of(more), MEMBER))
@@ -524,17 +578,14 @@ class RouteShipResolverTest {
     assertThat(ships)
         .extracting(FlyingShip::described)
         .containsExactly(
-            new RouteJobShip(type.getId(), null, CAPACITY, null, null, Set.of(), null),
-            new RouteJobShip(
-                type.getId(), null, CAPACITY, null, DriveSource.FACTORY, Set.of(), null),
+            new RouteJobShip(type.getId(), null, CAPACITY, factory(null), null),
+            new RouteJobShip(type.getId(), null, CAPACITY, factory(KNOWN), null),
             new RouteJobShip(
                 type.getId(),
                 shipId,
                 CAPACITY,
-                null,
-                DriveSource.FACTORY,
-                Set.of(),
-                new RouteJobLoadout(null, false, false, List.of())));
+                factory(KNOWN),
+                new RouteJobLoadout(null, false, List.of())));
     verify(shipDrives)
         .effectiveOf(
             List.of(
@@ -619,11 +670,23 @@ class RouteShipResolverTest {
   }
 
   private static RouteShipEntry ofType(UUID typeId, @Nullable UUID driveId) {
-    return new RouteShipEntry(typeId, null, null, driveId, 0, null, null);
+    return new RouteShipEntry(typeId, null, null, driveId, 0, null, null, null);
+  }
+
+  private static RouteShipValues factory(@Nullable ShipDrive drive) {
+    return new RouteShipValues(
+        CAPACITY,
+        List.of(),
+        false,
+        drive instanceof ShipDrive.Known known ? RouteShipDrive.of(known) : null);
+  }
+
+  private RouteShipEntry copied(RouteShipValues values, @Nullable UUID driveId) {
+    return new RouteShipEntry(type.getId(), null, null, driveId, 10, null, null, values);
   }
 
   private static RouteShipEntry fromHangar(UUID shipId) {
-    return new RouteShipEntry(null, null, shipId, null, 0, null, null);
+    return new RouteShipEntry(null, null, shipId, null, 0, null, null, null);
   }
 
   private static void isUnknownReference(Throwable thrown, String pointer, UUID id) {

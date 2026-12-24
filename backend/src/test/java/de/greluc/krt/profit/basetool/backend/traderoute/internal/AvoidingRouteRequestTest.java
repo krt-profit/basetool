@@ -117,7 +117,14 @@ class AvoidingRouteRequestTest {
     when(overheads.effective(MEMBER)).thenReturn(NO_MINUTES);
     when(ships.resolve(any(), any()))
         .thenReturn(
-            List.of(new FlyingShip(ship, null, TestDrives.known(TestDrives.TS_2), null, null)));
+            List.of(
+                new FlyingShip(
+                    ship,
+                    null,
+                    RouteWorld.hold(100),
+                    TestDrives.known(TestDrives.TS_2),
+                    null,
+                    null)));
   }
 
   @Test

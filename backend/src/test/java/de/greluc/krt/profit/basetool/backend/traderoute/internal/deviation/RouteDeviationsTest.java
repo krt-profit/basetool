@@ -29,6 +29,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteDetour;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteDeviations;
@@ -44,7 +46,9 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteTunnel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
+import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.ClosureReason;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -292,7 +296,7 @@ class RouteDeviationsTest {
 
   @Test
   void aHangarShipThatIsGoneCountsAsItsType() {
-    RouteJobShip asType = new RouteJobShip(new UUID(1, 1), null, 120, DRIVE, null, Set.of(), null);
+    RouteJobShip asType = new RouteJobShip(new UUID(1, 1), null, 120, values(120, DRIVE), null);
 
     assertThat(ofShips(new ShipsToday(List.of(asType), Set.of(0), Set.of())))
         .containsExactly(
@@ -425,10 +429,16 @@ class RouteDeviationsTest {
         new UUID(1, 1),
         HANGAR_SHIP,
         scu,
-        drive,
-        null,
-        Set.of(),
-        new RouteJobLoadout(null, chosenGone, false, List.of()));
+        values(scu, drive),
+        new RouteJobLoadout(null, chosenGone, List.of()));
+  }
+
+  private static RouteShipValues values(int scu, UUID drive) {
+    return new RouteShipValues(
+        scu,
+        List.of(),
+        false,
+        new RouteShipDrive(drive, DriveSource.LOADOUT, false, Set.of(), TestDrives.TS_2));
   }
 
   private static TradeRoute route(

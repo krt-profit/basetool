@@ -25,6 +25,15 @@ public final class RouteRequestLimits {
   /** The most ships of a request, counts included (REQ-TRADE-017). */
   public static final int MAX_SHIPS = 10;
 
+  /** The largest hold an entry can state, beyond every ship of the game. */
+  public static final int MAX_HOLD_SCU = 200_000;
+
+  /** The largest box a commodity is traded in. */
+  public static final int LARGEST_CONTAINER_SCU = 32;
+
+  /** How many box sizes there are. */
+  public static final int MAX_CONTAINER_SIZES = 7;
+
   /** The fewest stops a request may ask for (REQ-TRADE-020). */
   public static final int MIN_STOPS = 2;
 

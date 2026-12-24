@@ -22,6 +22,8 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.travel.api.Avoidances;
 import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
@@ -29,7 +31,6 @@ import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
@@ -40,6 +41,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param ship the ship as the engine takes it
  * @param hangarShipId the member's hangar ship, or {@code null} for a catalogue type
+ * @param hold its whole hold
  * @param known the drive it flies with, or {@code null} when it is unknown
  * @param size its landing pad size, or {@code null} when unknown
  * @param loadout what its loadout means, or {@code null} for a catalogue type
@@ -47,6 +49,7 @@ import org.jetbrains.annotations.Nullable;
 record FlyingShip(
     @NotNull RouteShip ship,
     @Nullable UUID hangarShipId,
+    @NotNull ShipHold hold,
     ShipDrive.@Nullable Known known,
     @Nullable LandingPadSize size,
     @Nullable RouteJobLoadout loadout) {
@@ -64,7 +67,7 @@ record FlyingShip(
   /**
    * Tells the member what the route counts with for this ship.
    *
-   * @return the hold and where the drive comes from
+   * @return its values and what its loadout means
    */
   @NotNull
   RouteJobShip described() {
@@ -72,9 +75,11 @@ record FlyingShip(
         ship.shipTypeId(),
         hangarShipId,
         ship.plannedScu(),
-        known == null ? null : known.gameItemId(),
-        known == null ? null : known.source(),
-        known == null ? Set.of() : known.estimates(),
+        new RouteShipValues(
+            hold.scu(),
+            hold.containerSizes(),
+            hold.certainty() == ShipHold.Certainty.ESTIMATED,
+            known == null ? null : RouteShipDrive.of(known)),
         loadout);
   }
 

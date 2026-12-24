@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
@@ -34,21 +35,32 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteTask;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteWork;
 import java.time.Instant;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 /** Lets the running application's jobs find a given route. */
 public final class JobsForSaving {
 
-  static final String DATA_VERSION = "2954-06-15T12:00:00Z/4711";
-  static final RouteRequest REQUEST = RouteWorld.request(3, true);
+  public static final String DATA_VERSION = "2954-06-15T12:00:00Z/4711";
+  public static final RouteRequest REQUEST = RouteWorld.request(3, true);
   static final List<RouteJobShip> SHIPS =
-      List.of(new RouteJobShip(new UUID(1, 1), null, 96, null, null, Set.of(), null));
+      List.of(
+          new RouteJobShip(
+              new UUID(1, 1), null, 96, new RouteShipValues(96, List.of(), false, null), null));
 
   private JobsForSaving() {}
 
   /** Starts a job that finds a route and waits for its end. */
   public static RouteBase ended(RouteJobs jobs, JobOwner owner, TradeRoute route) {
+    return ended(jobs, owner, route, REQUEST, SHIPS);
+  }
+
+  /** Starts a job of some ships that finds a route and waits for its end. */
+  public static RouteBase ended(
+      RouteJobs jobs,
+      JobOwner owner,
+      TradeRoute route,
+      RouteRequest request,
+      List<RouteJobShip> ships) {
     RouteWork work =
         (_, _) ->
             new RouteWork.Outcome(
@@ -60,8 +72,8 @@ public final class JobsForSaving {
                     2,
                     UUID.randomUUID().toString(),
                     Instant.MAX,
-                    REQUEST,
-                    SHIPS,
+                    request,
+                    ships,
                     0,
                     work),
                 owner)

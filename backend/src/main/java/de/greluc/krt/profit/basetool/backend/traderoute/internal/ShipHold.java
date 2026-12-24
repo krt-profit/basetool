@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.loadout.api.OutfitCargo;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
@@ -65,6 +66,20 @@ record ShipHold(int scu, @NotNull @Unmodifiable List<Integer> containerSizes, Ce
         scu == null ? 0 : whole(scu),
         type.getContainerSizes() == null ? List.of() : type.getContainerSizes(),
         scu == null && !oreOnly ? Certainty.UNKNOWN : Certainty.KNOWN);
+  }
+
+  /**
+   * Takes a hold stated by explicit values.
+   *
+   * @param values the values
+   * @return the hold
+   */
+  @NotNull
+  static ShipHold of(@NotNull RouteShipValues values) {
+    return new ShipHold(
+        values.scu(),
+        values.containerSizes(),
+        values.scuEstimated() ? Certainty.ESTIMATED : Certainty.KNOWN);
   }
 
   /**

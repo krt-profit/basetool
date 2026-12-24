@@ -440,6 +440,7 @@ class RouteRequestResolverTest {
     return new FlyingShip(
         new RouteShip(CATEGORY, 100, null, driveKnown, List.of()),
         null,
+        RouteWorld.hold(100),
         driveKnown ? TestDrives.known(TestDrives.TS_2) : null,
         null,
         null);
@@ -519,7 +520,7 @@ class RouteRequestResolverTest {
 
     RouteRequest build() {
       return new RouteRequest(
-          List.of(new RouteShipEntry(UUID.randomUUID(), null, null, null, 0, null, null)),
+          List.of(new RouteShipEntry(UUID.randomUUID(), null, null, null, 0, null, null, null)),
           maxStops,
           false,
           start,

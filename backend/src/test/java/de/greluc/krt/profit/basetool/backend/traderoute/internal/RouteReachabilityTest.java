@@ -254,6 +254,7 @@ class RouteReachabilityTest {
     return new FlyingShip(
         new RouteShip(id("type"), 100, null, drive != null, List.of()),
         null,
+        RouteWorld.hold(100),
         drive == null ? null : TestDrives.known(drive),
         size,
         null);

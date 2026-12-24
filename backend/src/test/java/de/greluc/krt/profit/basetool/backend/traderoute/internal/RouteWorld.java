@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlaceFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
@@ -189,10 +190,16 @@ public final class RouteWorld implements TradeCatalogueLabels {
         new FlyingShip(
             new RouteShip(type, scu, capital, true, List.of()),
             null,
+            hold(scu),
             TestDrives.known(TestDrives.TS_2),
             null,
             null));
     return this;
+  }
+
+  /** Makes a hold of a known size whose box sizes nothing states. */
+  static ShipHold hold(int scu) {
+    return ShipHold.of(new RouteShipValues(scu, List.of(), false, null));
   }
 
   /**
@@ -204,7 +211,7 @@ public final class RouteWorld implements TradeCatalogueLabels {
    */
   public static RouteRequest request(int maxStops, boolean roundTrip) {
     return new RouteRequest(
-        List.of(new RouteShipEntry(UUID.randomUUID(), null, null, null, 0, null, null)),
+        List.of(new RouteShipEntry(UUID.randomUUID(), null, null, null, 0, null, null, null)),
         maxStops,
         roundTrip,
         null,

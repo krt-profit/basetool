@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.OutfitCargo;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfit;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
@@ -95,8 +96,10 @@ public class RouteShipResolver {
     List<ShipType> types = new ArrayList<>();
     for (int index = 0; index < entries.size(); index++) {
       ShipType type = typeOf(entries.get(index), pointerTo(index), memberId);
-      requireQuantumDrive(
-          supportByType.computeIfAbsent(type.getId(), _ -> quantumDrives.supportOf(type)));
+      if (entries.get(index).values() == null) {
+        requireQuantumDrive(
+            supportByType.computeIfAbsent(type.getId(), _ -> quantumDrives.supportOf(type)));
+      }
       types.add(type);
     }
     Map<UUID, ShipOutfit> outfits = shipOutfits.read(entries, memberId);
@@ -158,32 +161,40 @@ public class RouteShipResolver {
     return Set.copyOf(ships);
   }
 
-  /** Finds the drives; a hangar ship without a chosen one flies with its loadout's. */
+  /** Finds the drives; without a chosen one a ship flies with its values' or its loadout's. */
   @NotNull
   private List<ShipDrive> effectiveDrives(
       @NotNull List<RouteShipEntry> entries,
       @NotNull List<ShipType> types,
       @NotNull Map<UUID, ShipOutfit> outfits) {
+    List<ShipDrive> own = entries.stream().map(entry -> ownDrive(entry, outfits)).toList();
     List<ShipDriveQuery> queries = new ArrayList<>();
     for (int index = 0; index < entries.size(); index++) {
-      RouteShipEntry entry = entries.get(index);
-      if (!fliesWithLoadoutDrive(entry)) {
+      if (own.get(index) == null) {
+        RouteShipEntry entry = entries.get(index);
         queries.add(
             new ShipDriveQuery(
                 types.get(index).getId(), entry.hangarShipId(), entry.quantumDriveId()));
       }
     }
     Iterator<ShipDrive> answers = shipDrives.effectiveOf(queries).iterator();
-    return entries.stream()
-        .map(entry ->
-            fliesWithLoadoutDrive(entry)
-                ? Objects.requireNonNull(outfits.get(entry.hangarShipId())).drive()
-                : answers.next())
-        .toList();
+    return own.stream().map(drive -> drive == null ? answers.next() : drive).toList();
   }
 
-  private static boolean fliesWithLoadoutDrive(@NotNull RouteShipEntry entry) {
-    return entry.hangarShipId() != null && entry.quantumDriveId() == null;
+  /** Reads the drive a ship brings itself, or none when one is chosen or its type decides. */
+  @Nullable
+  private static ShipDrive ownDrive(
+      @NotNull RouteShipEntry entry, @NotNull Map<UUID, ShipOutfit> outfits) {
+    if (entry.quantumDriveId() != null) {
+      return null;
+    }
+    if (entry.values() != null) {
+      RouteShipDrive drive = entry.values().drive();
+      return drive == null ? new ShipDrive.Unknown() : drive.known();
+    }
+    return entry.hangarShipId() == null
+        ? null
+        : Objects.requireNonNull(outfits.get(entry.hangarShipId())).drive();
   }
 
   @Nullable
@@ -221,7 +232,7 @@ public class RouteShipResolver {
       @NotNull RouteShipEntry entry, @NotNull String pointer, @NotNull UUID memberId) {
     ShipType type =
         entry.hangarShipId() == null
-            ? offeredType(Objects.requireNonNull(entry.shipTypeId()), pointer + "/shipTypeId")
+            ? catalogueType(entry, pointer + "/shipTypeId")
             : typeOfOwnShip(entry.hangarShipId(), pointer + "/hangarShipId", memberId);
     requireSpaceship(type);
     return type;
@@ -233,7 +244,7 @@ public class RouteShipResolver {
       @NotNull ShipType type,
       ShipDrive.@Nullable Known drive,
       @Nullable ShipOutfit outfit) {
-    ShipHold hold = outfit == null ? ShipHold.ofType(type) : ShipHold.of(type, outfit.cargo());
+    ShipHold hold = holdOf(entry, type, outfit);
     if (hold.scu() == 0) {
       throw new BadRequestException(reasonOfNoHold(hold, outfit));
     }
@@ -250,9 +261,19 @@ public class RouteShipResolver {
     return new FlyingShip(
         ship,
         entry.hangarShipId(),
+        hold,
         drive,
         LandingPadSize.parse(type.getPadType()),
-        outfit == null ? null : described(outfit, hold, entry.quantumDriveId() != null));
+        outfit == null ? null : described(outfit, entry.quantumDriveId() != null));
+  }
+
+  @NotNull
+  private static ShipHold holdOf(
+      @NotNull RouteShipEntry entry, @NotNull ShipType type, @Nullable ShipOutfit outfit) {
+    if (entry.values() != null) {
+      return ShipHold.of(entry.values());
+    }
+    return outfit == null ? ShipHold.ofType(type) : ShipHold.of(type, outfit.cargo());
   }
 
   @NotNull
@@ -266,12 +287,10 @@ public class RouteShipResolver {
   }
 
   @NotNull
-  private static RouteJobLoadout described(
-      @NotNull ShipOutfit outfit, @NotNull ShipHold hold, boolean driveChosen) {
+  private static RouteJobLoadout described(@NotNull ShipOutfit outfit, boolean driveChosen) {
     return new RouteJobLoadout(
         outfit.loadoutId(),
         outfit.chosenGone(),
-        hold.certainty() == ShipHold.Certainty.ESTIMATED,
         outfit.standIns().stream().filter(part -> matters(part.kind(), driveChosen)).toList());
   }
 
@@ -281,15 +300,17 @@ public class RouteShipResolver {
         || (ROUTE_SLOTS.contains(kind) && !(driveChosen && kind == LoadoutSlotKind.QUANTUM_DRIVE));
   }
 
+  /** Finds the type; one with explicit values may have left the pickers since it was copied. */
   @NotNull
-  private ShipType offeredType(@NotNull UUID shipTypeId, @NotNull String pointer) {
+  private ShipType catalogueType(@NotNull RouteShipEntry entry, @NotNull String pointer) {
+    UUID shipTypeId = Objects.requireNonNull(entry.shipTypeId());
     ShipType type =
         shipTypes
             .findById(shipTypeId)
             .orElseThrow(() ->
                 TradeRouteProblemException.unknownReference(
                     "error.traderoute.unknown.shipType", pointer, shipTypeId));
-    if (!OfferedShipTypes.isOffered(type)) {
+    if (entry.values() == null && !OfferedShipTypes.isOffered(type)) {
       throw new BadRequestException("error.traderoute.ship.notOffered");
     }
     return type;

@@ -41,6 +41,8 @@ import org.jetbrains.annotations.Nullable;
  * @param startingCapital the aUEC each ship starts with, or {@code null} for unlimited
  *     (REQ-TRADE-022)
  * @param loadout the loadout a hangar ship flies with, or {@code null} for the active one
+ * @param values what the ship can do, for a type copied from another member's route; {@code null}
+ *     for the values the catalogue or the hangar ship has (REQ-TRADE-087)
  */
 public record RouteShipEntry(
     @Nullable UUID shipTypeId,
@@ -49,7 +51,8 @@ public record RouteShipEntry(
     @Nullable UUID quantumDriveId,
     @Min(0) int reservedScu,
     @Nullable @Min(0) @Max(RouteRequestLimits.MAX_AUEC) Long startingCapital,
-    @Nullable @Valid RouteShipLoadout loadout) {
+    @Nullable @Valid RouteShipLoadout loadout,
+    @Nullable @Valid RouteShipValues values) {
 
   /**
    * Returns how many ships the entry stands for.
@@ -69,7 +72,22 @@ public record RouteShipEntry(
    */
   @NotNull
   public RouteShipEntry asType(@NotNull UUID type) {
-    return new RouteShipEntry(type, null, null, quantumDriveId, reservedScu, startingCapital, null);
+    return new RouteShipEntry(
+        type, null, null, quantumDriveId, reservedScu, startingCapital, null, null);
+  }
+
+  /**
+   * Replaces the ships by their type with explicit values, so that nothing leads to a member's
+   * ship.
+   *
+   * @param type the ships' type
+   * @param effective what each of them can do
+   * @return the entry of as many ships of the type
+   */
+  @NotNull
+  public RouteShipEntry frozen(@NotNull UUID type, @NotNull RouteShipValues effective) {
+    return new RouteShipEntry(
+        type, count, null, null, reservedScu, startingCapital, null, effective);
   }
 
   /**
@@ -94,5 +112,17 @@ public record RouteShipEntry(
   @AssertTrue(message = "Only a hangar ship has a loadout")
   public boolean isLoadoutOfHangarShip() {
     return loadout == null || hangarShipId != null;
+  }
+
+  /**
+   * Whether only a ship type has explicit values.
+   *
+   * @return {@code true} when a hangar ship brings none
+   */
+  @JsonIgnore
+  @Schema(hidden = true)
+  @AssertTrue(message = "Only a ship type has explicit values")
+  public boolean isValuesOfType() {
+    return values == null || hangarShipId == null;
   }
 }

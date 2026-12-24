@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobStatus;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteDeviations;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
@@ -86,7 +87,9 @@ class RouteReopeningTest {
   void setUp() {
     RouteWorld before = market(150);
     RouteJob job = new EditDesk(before).plan(RouteWorld.request(3, false), "A", "B", "C");
-    RouteJobShip ship = new RouteJobShip(SHIP_TYPE, HANGAR_SHIP, 100, DRIVE, null, Set.of(), null);
+    RouteJobShip ship =
+        new RouteJobShip(
+            SHIP_TYPE, HANGAR_SHIP, 100, new RouteShipValues(104, List.of(), false, null), null);
     stored =
         new StoredRoute(
             UUID.randomUUID(),
@@ -138,7 +141,7 @@ class RouteReopeningTest {
 
     assertThat(opened.state()).isEqualTo(ReopenedRoute.State.SHIP_AS_TYPE);
     assertThat(opened.job().request().ships())
-        .containsExactly(new RouteShipEntry(SHIP_TYPE, null, null, DRIVE, 4, 90_000L, null));
+        .containsExactly(new RouteShipEntry(SHIP_TYPE, null, null, DRIVE, 4, 90_000L, null, null));
     assertThat(deviationsOf(opened).ships())
         .singleElement()
         .satisfies(ship ->
@@ -303,7 +306,7 @@ class RouteReopeningTest {
   }
 
   private static RouteShipEntry flying(UUID hangarShip) {
-    return new RouteShipEntry(null, null, hangarShip, DRIVE, 4, 90_000L, null);
+    return new RouteShipEntry(null, null, hangarShip, DRIVE, 4, 90_000L, null, null);
   }
 
   private static TradeRouteDeviations deviationsOf(ReopenedRoute opened) {
