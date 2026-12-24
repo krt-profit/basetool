@@ -39,6 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 class OwnLagerMapStock implements MapStockSource {
 
   private final InventoryAggregationService lager;
+  private final LagerPlaceRepository lagerPlaces;
   private final AuthHelperService authHelperService;
 
   @Override
@@ -68,12 +69,6 @@ class OwnLagerMapStock implements MapStockSource {
   @Unmodifiable
   @Transactional(readOnly = true)
   public List<MapStockCount> places() {
-    return authHelperService
-        .currentUserId()
-        .map(caller ->
-            LagerMapStack.places(
-                lager.userStacks(caller, LagerFilter.NONE),
-                lager.userItemStacks(caller, LagerFilter.NONE)))
-        .orElse(List.of());
+    return authHelperService.currentUserId().map(lagerPlaces::countOwn).orElse(List.of());
   }
 }

@@ -55,6 +55,7 @@ import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockBlock;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockSection;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
+import de.greluc.krt.profit.basetool.backend.support.StatementCounter;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
@@ -67,6 +68,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
+import org.hibernate.engine.spi.SessionImplementor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -213,6 +215,21 @@ class StarmapStockIntegrationTest {
 
       assertThat(places(caller, pin)).as("pin %s", pin).isEqualTo(expected);
     }
+  }
+
+  @ParameterizedTest
+  @EnumSource(MapStockBlock.class)
+  @DisplayName("the places cost the same statements and load no entry, however much lies there")
+  void thePlacesAreCountedInTheDatabase(MapStockBlock block) throws Exception {
+    stockEverything(place);
+    final StatementCounter.Measured<Long> few = loadedByThePlaces(block);
+    stockEverything(place("Stock Elsewhere"));
+    stockEverything(place("Stock Yonder"));
+
+    StatementCounter.Measured<Long> many = loadedByThePlaces(block);
+
+    assertThat(many.statements()).isEqualTo(few.statements());
+    assertThat(many.result()).as("Lager entries loaded for an admin without a pin").isZero();
   }
 
   @ParameterizedTest
@@ -564,6 +581,23 @@ class StarmapStockIntegrationTest {
     entities.flush();
     entities.clear();
     return read(as(caller, pin, get(STOCK, at.getId())));
+  }
+
+  /** Reads the places of a block as an admin and counts the Lager entries that loads. */
+  private StatementCounter.Measured<Long> loadedByThePlaces(MapStockBlock block) throws Exception {
+    entities.flush();
+    entities.clear();
+    return StatementCounter.measured(() -> {
+      read(as(Caller.ADMIN, null, get(PLACES).param("block", block.name())));
+      return entities
+          .unwrap(SessionImplementor.class)
+          .getPersistenceContext()
+          .getEntitiesByKey()
+          .values()
+          .stream()
+          .filter(InventoryItem.class::isInstance)
+          .count();
+    });
   }
 
   /** Reads the places of both blocks with their number of entries, by section. */

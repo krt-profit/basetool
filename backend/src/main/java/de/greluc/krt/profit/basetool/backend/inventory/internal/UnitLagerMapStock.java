@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.inventory.internal;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
+import de.greluc.krt.profit.basetool.backend.scope.api.ScopePredicate;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockCount;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockPage;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockSection;
@@ -48,6 +49,7 @@ class UnitLagerMapStock implements MapStockSource {
       List.of(Roles.ADMIN, Roles.LOGISTICIAN, Roles.KRT_MEMBER);
 
   private final InventoryAggregationService lager;
+  private final LagerPlaceRepository lagerPlaces;
   private final RequestScopeResolver requestScopeResolver;
   private final AuthHelperService authHelperService;
 
@@ -80,10 +82,12 @@ class UnitLagerMapStock implements MapStockSource {
   @Unmodifiable
   @Transactional(readOnly = true)
   public List<MapStockCount> places() {
-    return mayOpenPage()
-        ? LagerMapStack.places(
-            lager.unitStacks(LagerFilter.NONE), lager.unitItemStacks(LagerFilter.NONE))
-        : List.of();
+    if (!mayOpenPage()) {
+      return List.of();
+    }
+    ScopePredicate scope = requestScopeResolver.currentScopePredicateGranting(Roles.LOGISTICIAN);
+    return lagerPlaces.countShared(
+        scope.adminAllScope(), scope.activeOrgUnitId(), scope.memberOrgUnitIds());
   }
 
   private boolean mayOpenPage() {
