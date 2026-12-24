@@ -199,9 +199,9 @@ class AdminAuditLogPageControllerTest {
         "Missing i18n label admin.audit.event.MEMBER_RANK_CHANGED");
   }
 
-  /** The loadout area is its own tab right after the reputation (REQ-LOADOUT-045). */
+  /** The loadout area is its own tab right after the trade routes (REQ-LOADOUT-045). */
   @Test
-  void loadoutTab_followsTheReputationAndOffersItsEventTypes() throws Exception {
+  void loadoutTab_followsTheTradeRoutesAndOffersItsEventTypes() throws Exception {
     stubEveryTrailRead(new PageResponse<>(List.of(), 0, 50, 0, 0, List.of()));
     Model model = new ConcurrentModel();
 
@@ -211,7 +211,7 @@ class AdminAuditLogPageControllerTest {
     assertEquals("/api/proxy/audit/LOADOUT/export", model.getAttribute("exportEndpoint"));
     List<String> domains = (List<String>) model.getAttribute("domains");
     assertNotNull(domains);
-    assertEquals(domains.indexOf("REPUTATION") + 1, domains.indexOf("LOADOUT"));
+    assertEquals(domains.indexOf("TRADE_ROUTE") + 1, domains.indexOf("LOADOUT"));
     assertEquals(
         List.of(
             "LOADOUT_CREATED",
