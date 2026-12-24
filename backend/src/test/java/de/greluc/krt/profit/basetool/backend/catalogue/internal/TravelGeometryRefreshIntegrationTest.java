@@ -50,7 +50,7 @@ class TravelGeometryRefreshIntegrationTest {
 
     transactions.executeWithoutResult(_ -> {
       admin.overrideVisibility(
-          object.getId(), StarmapVisibilityOverride.HIDDEN, object.getVersion());
+          object.getId(), StarmapVisibilityOverride.VISIBLE, object.getVersion());
       assertThat(geometry.current().version()).as("before the commit").isEqualTo(before);
     });
 
