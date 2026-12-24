@@ -217,9 +217,18 @@ accepted this.
 
 #### REQ-MAP-018 — *Läden* lists the shops and searches their items
 
-- One row per shop with name, kind and number of items. A shop opens its item list with price and age,
-  loaded page by page and searchable. A price older than 30 days (`starmap.shops.old-after-days`) is
-  marked „alt" and stays.
+- One row per shop with name, kind and number of items, by name. Shops with the same name keep a
+  fixed order.
+- A shop linked to a UEX terminal has the terminal's name. Any other shows its registry name, or that
+  of its entity, tidied: a technical prefix (`SCShop_`, `RS_`, `XS_`, `S_`, `M_`, `L_`, `XL_`, `XT_`)
+  and the name of its place go, underscores become spaces, and words written together stay
+  („TammanyAndSons_Lorville" → „TammanyAndSons"). Where nothing would be left, the name stays as it
+  is. Every page names a shop this way (REQ-P4K-044).
+- Shops without items to open that share name and kind fold into one row with their number
+  („CryAstro Resupply All · Laden · 7×"), which opens nothing. A shop with items always has its own
+  row. The tab counts shops, not rows.
+- A shop opens its item list with price and age, loaded page by page and searchable. A price older
+  than 30 days (`starmap.shops.old-after-days`) is marked „alt" and stays.
 - Items only the linked P4K shop's list names stand below as „Preis unbekannt". A P4K shop without a
   UEX terminal appears without prices.
 - Vehicle dealers, rentals and fuel stations show by name only, since their prices are not synced.
@@ -232,6 +241,10 @@ accepted this.
 **Acceptance**
 
 - [x] A shop with about 1,000 items opens page by page, and its search reaches all of them.
+- [x] An unlinked shop shows its tidied name, on the map and on an item's page.
+- [x] Shops of one name and kind without items are one row with their number; one with items or of
+  another kind has its own row, and the tab still counts every shop.
+- [x] A shop is found by its shown name and by its name in the game.
 
 #### REQ-MAP-019 — A celestial body and a system count what lies on them
 

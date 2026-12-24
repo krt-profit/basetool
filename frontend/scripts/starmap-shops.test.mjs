@@ -102,6 +102,7 @@ const SHOPS = {
         },
         { id: 'bar', name: 'Bar', kind: 'BAR', terminalKind: null, itemCount: 0 },
         { id: 'pumps', name: 'Pumps', kind: null, terminalKind: 'FUEL', itemCount: null },
+        { id: 'service', name: 'Resupply', kind: null, itemCount: 0, shopCount: 7 },
     ],
 };
 
@@ -177,7 +178,9 @@ const items = (count, from = 0) =>
     assert.match(rows[0], /1\.001/);
     assert.doesNotMatch(rows[1], /<button|place-list__value/, 'a shop without items is only named');
     assert.match(rows[1], /shopKind\.BAR/);
-    assert.match(rows[2], /shopKind\.FUEL/);
+    assert.match(rows[2], /shopKind\.FUEL\{0\}<\/span>/, 'a single shop has no number');
+    assert.match(rows[3], /shopKind\.ITEM\{0\} · shop\.times7/, 'folded shops say how many');
+    assert.doesNotMatch(rows[3], /<button/, 'and open nothing');
     assert.equal(page.tab.count({ shopCount: 3 }), 3);
 }
 

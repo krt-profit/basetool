@@ -86,13 +86,13 @@ class P4kShopImportTest {
    * Reads the shops an item is available at, as a member sees them.
    *
    * @param item the item
-   * @return the shops' registry names
+   * @return the shops' names
    */
   private @NotNull List<String> availableAt(@NotNull GameItem item) {
     entityManager.flush();
     entityManager.clear();
     return detailsService.get(item.getId()).availableAt().stream()
-        .map(ItemShopAvailabilityDto::registryName)
+        .map(ItemShopAvailabilityDto::name)
         .toList();
   }
 
@@ -157,8 +157,8 @@ class P4kShopImportTest {
     runs.apply(P4kTestCatalogues.bytes(root), false);
 
     assertThat(availableAt(shield))
-        .containsExactlyInAnyOrder(P4kShopFixtures.CUBBY_BLAST, P4kShopFixtures.DUMPERS_DEPOT);
-    assertThat(availableAt(armour)).containsExactly(P4kShopFixtures.CUBBY_BLAST);
+        .containsExactlyInAnyOrder("CubbyBlast Area18", "DumpersDepot Area18");
+    assertThat(availableAt(armour)).containsExactly("CubbyBlast Area18");
     UUID tdd = shop(P4kShopFixtures.guid(root, P4kShopFixtures.TDD)).getId();
     assertThat(shopItemRepository.findAll()).noneMatch(link -> tdd.equals(link.getShopId()));
   }
@@ -210,6 +210,6 @@ class P4kShopImportTest {
     int moved = reassignments.shopItems(shield.getId(), survivor.getId());
 
     assertThat(moved).isEqualTo(1);
-    assertThat(availableAt(survivor)).containsExactly(P4kShopFixtures.DUMPERS_DEPOT);
+    assertThat(availableAt(survivor)).containsExactly("DumpersDepot Area18");
   }
 }

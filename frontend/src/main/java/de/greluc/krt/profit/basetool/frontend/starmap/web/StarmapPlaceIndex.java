@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.layout.QuickAccessFold;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.QuickAccessHit.FoundBy;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapObjectDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapResponse;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -106,10 +107,19 @@ final class StarmapPlaceIndex {
 
   private record Match(@NotNull Entry entry, @NotNull Rank rank, @Nullable FoundBy foundBy) {}
 
-  private record Part(@NotNull String folded, @NotNull FoundBy foundBy) {
+  private record Part(@NotNull List<String> folded, @NotNull FoundBy foundBy) {
 
-    static @NotNull Part of(@NotNull String labelKey, @NotNull String name) {
-      return new Part(QuickAccessFold.fold(name), new FoundBy(labelKey, name));
+    static @NotNull Part of(
+        @NotNull String labelKey, @NotNull String name, @NotNull String... otherNames) {
+      return new Part(
+          Stream.concat(Stream.of(name), Arrays.stream(otherNames))
+              .map(QuickAccessFold::fold)
+              .toList(),
+          new FoundBy(labelKey, name));
+    }
+
+    boolean contains(@NotNull String term) {
+      return folded.stream().anyMatch(name -> name.contains(term));
     }
   }
 
@@ -135,7 +145,8 @@ final class StarmapPlaceIndex {
           Stream.concat(
                   object.terminals().stream()
                       .map(terminal -> Part.of(BY_TERMINAL, terminal.name())),
-                  object.shops().stream().map(shop -> Part.of(BY_SHOP, shop.name())))
+                  object.shops().stream()
+                      .map(shop -> Part.of(BY_SHOP, shop.name(), shop.gameName())))
               .toList());
     }
 
@@ -151,7 +162,7 @@ final class StarmapPlaceIndex {
         return new Match(this, Rank.OTHER_NAME, null);
       }
       return parts.stream()
-          .filter(part -> part.folded().contains(term))
+          .filter(part -> part.contains(term))
           .findFirst()
           .map(part -> new Match(this, Rank.PART, part.foundBy()))
           .orElse(null);

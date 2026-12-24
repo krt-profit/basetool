@@ -53,15 +53,17 @@ function kindText({ kind, terminalKind }) {
 }
 
 /**
- * Renders a shop in the list; one without items is only named.
+ * Renders a shop in the list; one without items is only named, with how many of them there are.
  *
  * @param {Shop} shop the shop
  * @returns {KrtHtml} the row
  */
 function shopRow(shop) {
-    const main = krtHtml`<span class="place-list__main">${shop.name}<span class="place-list__sub">${kindText(
-        shop,
-    )}</span></span>`;
+    const { shopCount = 1 } = shop;
+    const about = [kindText(shop), shopCount > 1 && mapText('shop.times', amountText(shopCount))];
+    const main = krtHtml`<span class="place-list__main">${shop.name}<span class="place-list__sub">${about
+        .filter(Boolean)
+        .join(' · ')}</span></span>`;
     return shop.itemCount
         ? krtHtml`<li><button type="button" class="master-row" data-shop-id="${shop.id}">${main}<span class="place-list__value">${amountText(
               shop.itemCount,

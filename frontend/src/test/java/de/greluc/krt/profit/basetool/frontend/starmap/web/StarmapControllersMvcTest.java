@@ -332,7 +332,7 @@ class StarmapControllersMvcTest {
     when(backendApiClient.get(BACKEND_PLACE + "/shops", StarmapShopsDto.class, LORVILLE))
         .thenReturn(
             new StarmapShopsDto(
-                List.of(new StarmapShopDto(HURSTON, "Arms desk", "ARMOR", "ITEM", 1_000))));
+                List.of(new StarmapShopDto(HURSTON, "Arms desk", "ARMOR", "ITEM", 1_000, 1))));
 
     mockMvc
         .perform(get(PLACE + "/shops", LORVILLE).with(oidcLogin()))

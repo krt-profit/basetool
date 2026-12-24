@@ -27,9 +27,14 @@ import org.jetbrains.annotations.Nullable;
  * A shop of the game at a place of the starmap.
  *
  * @param id the shop
- * @param name the name of its entity or registry entry, no game text
+ * @param name the name members read (REQ-MAP-018)
+ * @param gameName the name of its registry entry or entity, no game text
  * @param kind its kind, e.g. {@code WEAPON}, or {@code null}
  * @param terminalId the UEX terminal it is linked to, or {@code null}
  */
 public record MapShopFacts(
-    @NotNull UUID id, @NotNull String name, @Nullable String kind, @Nullable UUID terminalId) {}
+    @NotNull UUID id,
+    @NotNull String name,
+    @NotNull String gameName,
+    @Nullable String kind,
+    @Nullable UUID terminalId) {}

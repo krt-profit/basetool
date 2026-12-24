@@ -61,7 +61,7 @@ class StarmapServiceTest {
     MapTerminalFacts terminal =
         new MapTerminalFacts(OTHER, "Admin", "ADM", MapTerminalKind.COMMODITY);
     MapTerminalFacts fuel = new MapTerminalFacts(SYSTEM, "Pumps", null, MapTerminalKind.FUEL);
-    MapShopFacts shop = new MapShopFacts(OTHER, "Platinum Bay", "SERVICE", null);
+    MapShopFacts shop = new MapShopFacts(OTHER, "Platinum Bay", "PlatinumBay", "SERVICE", null);
     MapObjectFacts planet = object("Planet", "Hurston").at(1_000).facts();
     MapObjectFacts zone =
         object("LandingZone", "Lorville")

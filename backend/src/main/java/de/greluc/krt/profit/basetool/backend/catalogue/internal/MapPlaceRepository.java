@@ -210,8 +210,11 @@ interface MapPlaceRepository extends Repository<StarmapObject, UUID> {
   /** Selects the shops the last import has. */
   String SHOWN_SHOPS =
       """
-      SELECT s.id AS id, COALESCE(s.registryName, s.entityName, s.shopKey) AS name,
+      SELECT s.id AS id, COALESCE(s.registryName, s.entityName, s.shopKey) AS gameName,
+      t.name AS terminalName, o.name AS placeName,
       s.kind AS kind, s.starmapObjectId AS objectId, s.terminalId AS terminalId FROM Shop s
+      LEFT JOIN Terminal t ON t.id = s.terminalId
+      LEFT JOIN StarmapObject o ON o.id = s.starmapObjectId
       WHERE s.p4kDeletedAt IS NULL AND s.p4kHiddenAt IS NULL
       """;
 
@@ -459,11 +462,27 @@ interface MapPlaceRepository extends Repository<StarmapObject, UUID> {
     UUID getId();
 
     /**
-     * Returns the shop's name.
+     * Returns the shop's name in the game.
      *
      * @return the registry's name, else that of its entity, else its key
      */
-    String getName();
+    String getGameName();
+
+    /**
+     * Returns the name of the UEX terminal the shop is linked to.
+     *
+     * @return the name, or {@code null} while unlinked
+     */
+    @Nullable
+    String getTerminalName();
+
+    /**
+     * Returns the English name of the object the import puts the shop at.
+     *
+     * @return the name, or {@code null}
+     */
+    @Nullable
+    String getPlaceName();
 
     /**
      * Returns the shop's kind.

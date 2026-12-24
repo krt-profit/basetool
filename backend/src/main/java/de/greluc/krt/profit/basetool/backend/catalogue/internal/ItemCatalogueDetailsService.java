@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ItemCatalogueDetailsDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ItemLoadoutPortDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ItemShopAvailabilityDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShopRepository.AvailabilityRow;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -87,19 +88,22 @@ public class ItemCatalogueDetailsService {
    * read the same to a member, so each is listed once (REQ-P4K-044).
    *
    * @param itemId the item
-   * @return the shops in star system and name order
+   * @return the shops in star system order and by their name in the game
    */
   @NotNull
   private List<ItemShopAvailabilityDto> availableAt(@NotNull UUID itemId) {
     Map<List<String>, ItemShopAvailabilityDto> distinct = new LinkedHashMap<>();
-    for (ItemShopAvailabilityDto shop : shopRepository.findAvailability(itemId)) {
+    for (AvailabilityRow shop : shopRepository.findAvailability(itemId)) {
+      String name =
+          ShopNames.shown(shop.getTerminalName(), shop.getGameName(), shop.getPlaceName());
       distinct.putIfAbsent(
-          Arrays.asList(
-              shop.terminalName(),
-              shop.registryName() == null ? shop.entityName() : shop.registryName(),
-              shop.starSystem(),
-              shop.placeName()),
-          shop);
+          Arrays.asList(name, shop.getStarSystem(), shop.getPlaceName()),
+          new ItemShopAvailabilityDto(
+              shop.getId(),
+              name,
+              shop.getStarSystem(),
+              shop.getPlaceName(),
+              shop.getPlaceNameDe()));
     }
     return List.copyOf(distinct.values());
   }

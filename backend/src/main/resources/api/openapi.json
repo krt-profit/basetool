@@ -105617,7 +105617,7 @@
       "ItemShopAvailabilityDto" : {
         "type" : "object",
         "properties" : {
-          "entityName" : {
+          "name" : {
             "type" : "string"
           },
           "placeName" : {
@@ -105626,17 +105626,11 @@
           "placeNameDe" : {
             "type" : "string"
           },
-          "registryName" : {
-            "type" : "string"
-          },
           "shopId" : {
             "type" : "string",
             "format" : "uuid"
           },
           "starSystem" : {
-            "type" : "string"
-          },
-          "terminalName" : {
             "type" : "string"
           }
         }
@@ -108865,6 +108859,9 @@
       "MapShopFacts" : {
         "type" : "object",
         "properties" : {
+          "gameName" : {
+            "type" : "string"
+          },
           "id" : {
             "type" : "string",
             "format" : "uuid"
@@ -120483,6 +120480,10 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "shopCount" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "terminalKind" : {
             "type" : "string",

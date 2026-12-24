@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.frontend.starmap.model;
 
+import de.greluc.krt.profit.basetool.frontend.kernel.model.BackendEnumAsString;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import java.util.List;
 
@@ -30,4 +31,5 @@ import java.util.List;
  * @param places the places with their number of entries
  */
 @DtoMirror
-public record StarmapStockPlacesSectionDto(String section, List<MapStockCount> places) {}
+public record StarmapStockPlacesSectionDto(
+    @BackendEnumAsString String section, List<MapStockCount> places) {}

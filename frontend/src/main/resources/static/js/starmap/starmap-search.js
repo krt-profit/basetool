@@ -19,12 +19,12 @@
 
 /**
  * Finds places by name among the loaded map objects (REQ-MAP-022): by every name of the object itself
- * and by the names of its terminals and shops. It knows nothing of the page.
+ * and by the names of its terminals and shops, a shop's name in the game included. It knows nothing of the page.
  */
 
 import { krtSearchFold, krtSearchScore } from '/js/kernel/krt-search.js';
 
-/** @import { MapObject, StarmapModel } from '/js/starmap/starmap-model.js' */
+/** @import { MapObject, NamedPart, StarmapModel } from '/js/starmap/starmap-model.js' */
 
 /**
  * A found object.
@@ -64,10 +64,12 @@ const foldedNames = new WeakMap();
 function namesOf(object) {
     const known = foldedNames.get(object);
     if (known) return known;
-    const parts = (
-        /** @type {'terminal' | 'shop'} */ part,
-        /** @type {{ name: string }[]} */ all,
-    ) => all.map(({ name }) => ({ part, name, folded: krtSearchFold(name) }));
+    const parts = (/** @type {'terminal' | 'shop'} */ part, /** @type {NamedPart[]} */ all) =>
+        all.map(({ name, gameName }) => ({
+            part,
+            name,
+            folded: [name, gameName].map(krtSearchFold).join(BETWEEN),
+        }));
     const names = {
         name: krtSearchFold(object.name),
         aliases: object.aliases.map(krtSearchFold).join(BETWEEN),

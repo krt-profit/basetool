@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.frontend.starmap.model;
 
+import de.greluc.krt.profit.basetool.frontend.kernel.model.BackendEnumAsString;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -34,4 +35,5 @@ import java.util.UUID;
  * @param age how old the report is
  */
 @DtoMirror
-public record StarmapOfferDto(UUID placeId, BigDecimal price, Instant reportedAt, String age) {}
+public record StarmapOfferDto(
+    UUID placeId, BigDecimal price, Instant reportedAt, @BackendEnumAsString String age) {}

@@ -168,7 +168,11 @@ class MapPlaceContentsReader {
   @NotNull
   private static MapShopFacts shopOf(@NotNull ShopRow shop) {
     return new MapShopFacts(
-        shop.getId(), shop.getName(), nameOf(shop.getKind()), shop.getTerminalId());
+        shop.getId(),
+        ShopNames.shown(shop.getTerminalName(), shop.getGameName(), shop.getPlaceName()),
+        shop.getGameName(),
+        nameOf(shop.getKind()),
+        shop.getTerminalId());
   }
 
   @Nullable

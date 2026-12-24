@@ -63,6 +63,7 @@ import { BODY_KIND, GATEWAY_KIND } from '/js/starmap/starmap-kinds.js';
  * @typedef {object} NamedPart
  * @property {string} id the terminal or shop
  * @property {string} name its name
+ * @property {string} gameName a shop's name in the game, empty for a terminal
  */
 
 /**
@@ -111,11 +112,13 @@ function surfaceOf({ body, surfaceType }) {
 /**
  * Names the terminals or shops of a place.
  *
- * @param {{ id?: string, name?: string | null }[]} [parts] the terminals or shops
+ * @param {{ id?: string, name?: string | null, gameName?: string | null }[]} [parts] the terminals or shops
  * @returns {NamedPart[]} those with a name
  */
 function namedParts(parts = []) {
-    return parts.flatMap(({ id, name }) => (id && name ? [{ id, name }] : []));
+    return parts.flatMap(({ id, name, gameName }) =>
+        id && name ? [{ id, name, gameName: gameName ?? '' }] : [],
+    );
 }
 
 /**

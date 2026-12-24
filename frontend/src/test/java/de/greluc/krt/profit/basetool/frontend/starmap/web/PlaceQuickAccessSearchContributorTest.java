@@ -54,7 +54,9 @@ class PlaceQuickAccessSearchContributorTest {
           List.of(new MapUexName("Lorville City", "LORV", "L-Town")),
           List.of(
               new MapTerminalFacts(UUID.randomUUID(), "TDD Workers District", null, "COMMODITY")),
-          List.of(new MapShopFacts(UUID.randomUUID(), "Tammany and Sons", null, null)));
+          List.of(
+              new MapShopFacts(
+                  UUID.randomUUID(), "Tammany and Sons", "SCShop_Tammany", null, null)));
 
   @Mock private StarmapPageBackendClient starmapClient;
 
@@ -89,9 +91,12 @@ class PlaceQuickAccessSearchContributorTest {
         .extracting(QuickAccessHit::name, QuickAccessHit::foundBy)
         .containsExactly(
             tuple("Lorville", new FoundBy("starmap.page.by.terminal", "TDD Workers District")));
-    assertThat(contributor.results("tammany", 5))
-        .extracting(QuickAccessHit::foundBy)
-        .containsExactly(new FoundBy("starmap.page.by.shop", "Tammany and Sons"));
+    for (String term : List.of("tammany and", "scshop_tam")) {
+      assertThat(contributor.results(term, 5))
+          .as(term)
+          .extracting(QuickAccessHit::foundBy)
+          .containsExactly(new FoundBy("starmap.page.by.shop", "Tammany and Sons"));
+    }
   }
 
   /** The start of a name comes before its middle, another name and a part, whatever the order. */
@@ -148,6 +153,6 @@ class PlaceQuickAccessSearchContributorTest {
         null,
         uexNames,
         List.of(),
-        List.of(new MapShopFacts(UUID.randomUUID(), shop, null, null)));
+        List.of(new MapShopFacts(UUID.randomUUID(), shop, shop, null, null)));
   }
 }

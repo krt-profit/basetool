@@ -64,7 +64,14 @@ model.setSystem({
             storagePlace: 'Lorville Lager',
             uexNames: [{ name: 'Lorville City', code: 'LRV-7', nickname: 'Teasa' }],
             terminals: [{ id: 't', name: 'CBD Lorville', code: 'CBD' }],
-            shops: [{ id: 's', name: "Tammany's <General>", kind: null }],
+            shops: [
+                {
+                    id: 's',
+                    name: "Tammany's <General>",
+                    gameName: 'SCShop_Tammany_LRV',
+                    kind: null,
+                },
+            ],
         }),
         place('hill', 'Old Lorville Hill', { bodyId: 'hurston' }),
         place('lost', 'Lost', { drawn: false, mark: 'POSITION_UNKNOWN' }),
@@ -108,6 +115,12 @@ const [byTerminal] = findPlaces(model, 'cbd', null);
 assert.equal(byTerminal.object.id, 'lorville');
 assert.equal(byTerminal.by.name, 'CBD Lorville');
 assert.equal(findPlaces(model, 'tammany', null)[0].by.part, 'shop');
+assert.equal(
+    findPlaces(model, 'scshop_tammany', null)[0].by.name,
+    "Tammany's <General>",
+    'the name of the game finds a shop, which keeps its shown name',
+);
+assert.deepEqual(ids('general scshop'), [], 'no hit spans the two names of a shop');
 assert.equal(findPlaces(model, 'lorville', null)[0].by, null, 'the own name comes first');
 
 /** The markup of a search from an area. */
