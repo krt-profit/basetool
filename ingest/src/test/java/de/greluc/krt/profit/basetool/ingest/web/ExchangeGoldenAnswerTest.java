@@ -694,6 +694,16 @@ class ExchangeGoldenAnswerTest {
         post(
             "/trade-routes/saved-routes/7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/delete",
             fixture("saved-trade-route-write--delete/valid/delete.json")));
+    routes.put(
+        "route-post-trade-route-open-saved",
+        post(
+            "/trade-routes/jobs/open-saved",
+            fixture("trade-route-open--saved/valid/own-ships.json")));
+    routes.put(
+        "route-post-trade-route-open-shared",
+        post(
+            "/trade-routes/jobs/open-shared",
+            fixture("trade-route-open--shared/valid/typed-code.json")));
     routes.put("route-get-openapi", get("/openapi.json"));
     routes.put("route-get-schema", get("/schemas/page.schema.json"));
     return routes;
@@ -841,6 +851,10 @@ class ExchangeGoldenAnswerTest {
             fixture("saved-trade-route-write--written/valid/saved.json");
         case "POST /api/v1/exchange/trade-routes/saved-routes/{id}/delete" ->
             fixture("saved-trade-route-write--deleted/valid/deleted.json");
+        case "POST /api/v1/exchange/trade-routes/jobs/open-saved" ->
+            fixture("trade-route-job/valid/opened.json");
+        case "POST /api/v1/exchange/trade-routes/jobs/open-shared" ->
+            fixture("trade-route-job/valid/opened.json");
         case "GET /api/v1/exchange/job-orders/create-options" ->
             fixture("job-order-create-options/valid/logistician.json");
         case "POST /api/v1/exchange/job-orders" ->

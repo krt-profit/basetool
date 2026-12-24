@@ -6466,6 +6466,130 @@
         }
       }
     },
+    "/exchange/v1/trade-routes/jobs/open-saved": {
+      "post": {
+        "operationId": "trade_route_job_open_saved",
+        "summary": "Open one of the member's saved trade routes.",
+        "description": "Starts a job that plans the cargo of the stored stops anew and names the deviations from the snapshot. Also needs exchange.traderoutes.read (403 SCOPE_MISSING). Without other ships the snapshot is refreshed once the job completes. Counts against the daily job cap.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.plan"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-open.schema.json#/$defs/saved"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "description": "The job's path.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-job.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/jobs/open-shared": {
+      "post": {
+        "operationId": "trade_route_job_open_shared",
+        "summary": "Open a shared trade route by its code.",
+        "description": "Starts a job as open-saved does and stores nothing. A code that opens no route is 404 TRADE_ROUTE_SHARE_NOT_FOUND. Every call costs one of the member's code lookups, shared with the web; 429 RATE_LIMITED with Retry-After once they are used up. Counts against the daily job cap.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.plan"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-open.schema.json#/$defs/shared"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "description": "The job's path.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-job.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/catalog/v1/public/manufacturers": {
       "get": {
         "operationId": "public_catalog_manufacturers_entry",

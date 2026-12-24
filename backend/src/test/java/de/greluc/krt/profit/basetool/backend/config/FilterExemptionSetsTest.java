@@ -139,7 +139,9 @@ class FilterExemptionSetsTest {
           "/api/v1/exchange/trade-routes/saved-routes/{id}",
           "/api/v1/exchange/trade-routes/saved-routes/{id}/label",
           "/api/v1/exchange/trade-routes/saved-routes/{id}/content",
-          "/api/v1/exchange/trade-routes/saved-routes/{id}/delete");
+          "/api/v1/exchange/trade-routes/saved-routes/{id}/delete",
+          "/api/v1/exchange/trade-routes/jobs/open-saved",
+          "/api/v1/exchange/trade-routes/jobs/open-shared");
 
   @Autowired private WebApplicationContext context;
 

@@ -164,7 +164,9 @@ public class ExchangeRelay {
               CATALOG_VERSION_EXPIRED,
               HttpStatus.GONE.value(),
               CATALOG_NOT_READY,
-              HttpStatus.SERVICE_UNAVAILABLE.value()),
+              HttpStatus.SERVICE_UNAVAILABLE.value(),
+              ExchangeRefusals.RATE_LIMITED,
+              HttpStatus.TOO_MANY_REQUESTS.value()),
           refusal -> refusal.getStatus().value());
 
   /**
@@ -186,7 +188,9 @@ public class ExchangeRelay {
           "OPTIMISTIC_LOCK",
           "VERSION_CONFLICT",
           "CONSTRAINT_VIOLATION",
-          "SCHEMA_INVALID");
+          "SCHEMA_INVALID",
+          "RATE_LIMIT_EXCEEDED",
+          ExchangeRefusals.RATE_LIMITED);
 
   /**
    * The codes of the gateway's registry gate, each with the only status it may arrive with: the
@@ -221,6 +225,9 @@ public class ExchangeRelay {
               Map.entry(
                   "PENDING_APPROVAL", "The member's registration is still awaiting approval."),
               Map.entry("NO_ROLE", "The member holds no role in the Basetool."),
+              Map.entry(
+                  ExchangeRefusals.RATE_LIMITED,
+                  "The member used up a budget of the Basetool; retry after Retry-After."),
               Map.entry(
                   "ACTING_MEMBER_REFUSED",
                   "The Basetool refused the member this request acts for."),
@@ -677,7 +684,7 @@ public class ExchangeRelay {
             null,
             exchangeCode,
             detail,
-            fromTradeRoutes(exchangeCode)
+            fromTradeRoutes(exchangeCode) || ExchangeRefusals.RATE_LIMITED.equals(exchangeCode)
                 ? RefusalHints.of(node, raw.retryAfter())
                 : RefusalHints.NONE);
       }

@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
-import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteListDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteListDto.ExchangeSavedTradeRouteItemDto;
@@ -30,7 +29,6 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSaved
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteDeletedDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteLabelDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteWrittenDto;
-import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberSavedRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
@@ -41,7 +39,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -87,7 +84,8 @@ public class ExchangeSavedTradeRouteService {
   @Transactional(readOnly = true)
   public ExchangeSavedTradeRouteDto read(@NotNull ExchangeCaller caller, @NotNull UUID routeId) {
     SavedRouteView route =
-        loadouts.requireShowable(found(() -> routes.read(caller.member(), routeId)));
+        loadouts.requireShowable(
+            TradeRouteLookups.saved(() -> routes.read(caller.member(), routeId)));
     return names.named(known ->
         new ExchangeSavedTradeRouteDto(
             route.id(),
@@ -185,22 +183,9 @@ public class ExchangeSavedTradeRouteService {
 
   /** Locks the route first, so the loadout check holds until the write is committed. */
   private void requireWritable(@NotNull ExchangeCaller caller, @NotNull UUID routeId) {
-    SavedRouteView _ = loadouts.requireShowable(found(() -> routes.lock(caller.member(), routeId)));
-  }
-
-  /**
-   * Reads a saved route and names a missing one by the family's code.
-   *
-   * @param read the read
-   * @return the route
-   */
-  @NotNull
-  static SavedRouteView found(@NotNull Supplier<SavedRouteView> read) {
-    try {
-      return read.get();
-    } catch (NotFoundException _) {
-      throw ExchangeProblemException.tradeRouteNotFound();
-    }
+    SavedRouteView _ =
+        loadouts.requireShowable(
+            TradeRouteLookups.saved(() -> routes.lock(caller.member(), routeId)));
   }
 
   @NotNull

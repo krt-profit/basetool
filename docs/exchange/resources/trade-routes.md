@@ -116,6 +116,30 @@ the value of a fresh form in the Basetool, never of the member's last one.
 - Start, end and forced terminals that cannot all reach each other are
   `400 TRADE_ROUTE_SYSTEM_UNREACHABLE`; `starSystems` names the systems out of reach.
 
+### Opening a saved or a shared route
+
+`POST /exchange/v1/trade-routes/jobs/open-saved` with `savedRouteId` opens one of the member's
+[saved routes](saved-trade-routes.md); it also needs scope `exchange.traderoutes.read`.
+`POST /exchange/v1/trade-routes/jobs/open-shared` with `code` opens a route another member shared by
+its code, typed as the member has it: case, hyphens and spaces do not count.
+
+Both start a job of kind `REPLAN`: the stops stay, the cargo is planned on today's data.
+`result.deviations` compares the stored route with it: the figures before and now, and every stop,
+trade and ship that is no longer as planned. With `computable: false` the stops make no route any
+more; the route in the result is then the stored one with its old figures.
+
+- `ships`, in the form of a search, computes the route with other ships. It changes no stop.
+- Opening a saved route moves its `lastOpenedAt` and, once the job completes, replaces its
+  snapshot by today's. With `ships` the snapshot stays. Opening a shared route stores nothing: to
+  keep it, [save](saved-trade-routes.md#writing) the job's route.
+- An unknown or foreign saved route is `404 TRADE_ROUTE_NOT_FOUND`, a code that is unknown, revoked
+  or no trade route's `404 TRADE_ROUTE_SHARE_NOT_FOUND`.
+- A saved route in which one of the member's stored loadouts counts is `403 SCOPE_MISSING`, with
+  other ships as well.
+- Every use of a code costs one of the member's code lookups, which the web shares. Once they are
+  used up: `429 RATE_LIMITED` with `Retry-After`. A share code opens the route for anyone who has it:
+  never log it and never put it into a URL.
+
 ### Polling and stopping
 
 `GET /exchange/v1/trade-routes/jobs/{id}` — while `status` is `QUEUED` or `RUNNING` the answer

@@ -42,7 +42,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
-/** Relays the start, the poll and the stop of a trade-route job (REQ-TXCH-009, REQ-TXCH-011). */
+/** Relays the start, the poll and the stop of a trade-route job (REQ-TXCH-009 to REQ-TXCH-016). */
 @RestController
 @RequestMapping(TRADE_ROUTES_PATH + ExchangeTradeRouteJobController.JOBS)
 @RequiredArgsConstructor
@@ -52,6 +52,7 @@ public class ExchangeTradeRouteJobController {
   static final String JOBS = "/jobs";
   static final String JOB_SCHEMA = "trade-route-job.schema.json";
   static final String REQUEST_SCHEMA = "trade-route-request.schema.json";
+  static final String OPEN_SCHEMA = "trade-route-open.schema.json#/$defs/";
 
   /** The seconds between two polls of a running job. */
   static final String POLL_SECONDS = "2";
@@ -78,6 +79,42 @@ public class ExchangeTradeRouteJobController {
       @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
           String acceptLanguage) {
     return start("/search", REQUEST_SCHEMA, body, request, acceptLanguage);
+  }
+
+  /**
+   * Relays the opening of a saved route.
+   *
+   * @param body the client's request
+   * @param request the admitted request
+   * @param acceptLanguage the caller's language
+   * @return {@code 202} with the job and its {@code Location}, or a problem
+   */
+  @PostMapping("/open-saved")
+  @PreAuthorize("isAuthenticated()")
+  public @NotNull ResponseEntity<?> openSaved(
+      @NotNull @RequestBody JsonNode body,
+      @NotNull HttpServletRequest request,
+      @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
+          String acceptLanguage) {
+    return start("/open-saved", OPEN_SCHEMA + "saved", body, request, acceptLanguage);
+  }
+
+  /**
+   * Relays the opening of a shared route.
+   *
+   * @param body the client's request
+   * @param request the admitted request
+   * @param acceptLanguage the caller's language
+   * @return {@code 202} with the job and its {@code Location}, or a problem
+   */
+  @PostMapping("/open-shared")
+  @PreAuthorize("isAuthenticated()")
+  public @NotNull ResponseEntity<?> openShared(
+      @NotNull @RequestBody JsonNode body,
+      @NotNull HttpServletRequest request,
+      @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
+          String acceptLanguage) {
+    return start("/open-shared", OPEN_SCHEMA + "shared", body, request, acceptLanguage);
   }
 
   /**

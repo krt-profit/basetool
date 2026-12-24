@@ -79,9 +79,11 @@ public record ExchangeTradeRouteJobDto(
    * @param dataVersion the data version it was computed with
    * @param routes the routes, the best first
    * @param refusal why there is no route, or {@code null}
+   * @param deviations what became of an opened route since its snapshot, else {@code null}
    */
   public record ExchangeTradeRouteResultDto(
       @NotNull String dataVersion,
       @NotNull List<ExchangeTradeRouteDto> routes,
-      @Nullable TradeRouteProblemCode refusal) {}
+      @Nullable TradeRouteProblemCode refusal,
+      @Nullable ExchangeTradeDeviationsDto deviations) {}
 }

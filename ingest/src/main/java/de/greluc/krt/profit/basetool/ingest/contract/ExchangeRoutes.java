@@ -418,7 +418,13 @@ public final class ExchangeRoutes {
           write(
               HttpMethod.POST,
               TRADE_ROUTES_PATH + "/saved-routes/{id}/delete",
-              "exchange.traderoutes.write"));
+              "exchange.traderoutes.write"),
+          route(
+              HttpMethod.POST, TRADE_ROUTES_PATH + "/jobs/open-saved", "exchange.traderoutes.plan"),
+          route(
+              HttpMethod.POST,
+              TRADE_ROUTES_PATH + "/jobs/open-shared",
+              "exchange.traderoutes.plan"));
 
   /** The bank route family as a pattern, matched against the decoded path segments. */
   private static final PathPattern BANK_FAMILY =

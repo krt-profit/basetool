@@ -19,12 +19,15 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.saved;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.OtherShips;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.ReopenedRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteReopening;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -41,6 +44,7 @@ public class SavedRouteOpening {
 
   private final SavedRouteService routes;
   private final RouteReopening reopening;
+  private final OtherShips otherShips;
 
   /**
    * Computes a saved route anew on its stops; the result shows what became of it. The snapshot is
@@ -60,6 +64,29 @@ public class SavedRouteOpening {
         reopening.reopen(stored, owner, today -> refresh(memberId, stored, today));
     return new SavedRouteOpened(
         routes.markOpened(memberId, stored, reopened.state()), reopened.job());
+  }
+
+  /**
+   * Computes a saved route on its stops with other ships. The route keeps its request and its
+   * snapshot and only counts as opened.
+   *
+   * @param owner the member and the channel the job is started through
+   * @param routeId the saved route
+   * @param ships the ships to count with
+   * @return the saved route and the job
+   * @throws TradeRouteProblemException when a ship names nothing the member may use, the member's
+   *     budget is used up or the fast lane has no room
+   */
+  @NotNull
+  public SavedRouteOpened openWith(
+      @NotNull JobOwner owner, @NotNull UUID routeId, @NotNull List<RouteShipEntry> ships) {
+    UUID memberId = owner.memberId();
+    StoredRoute stored = routes.read(memberId, routeId);
+    StoredRoute flown =
+        new StoredRoute(
+            stored.id(), stored.contentVersion(), otherShips.on(stored.content(), ships, memberId));
+    ReopenedRoute reopened = reopening.reopen(flown, owner, _ -> {});
+    return new SavedRouteOpened(routes.markOpened(memberId, stored, null), reopened.job());
   }
 
   /** Keeps the computed route readable when only its snapshot could not be stored. */

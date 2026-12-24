@@ -154,12 +154,24 @@
           "minLength": 1,
           "maxLength": 60,
           "description": "The error code that says why there is no route; null otherwise."
+        },
+        "deviations": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/deviations"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What became of an opened route since its snapshot; null for every other job."
         }
       },
       "required": [
         "dataVersion",
         "routes",
-        "refusal"
+        "refusal",
+        "deviations"
       ]
     },
     "route": {
@@ -992,6 +1004,227 @@
         "scuAfter",
         "scuPerShipBefore",
         "scuPerShipAfter"
+      ]
+    },
+    "difference": {
+      "type": "object",
+      "properties": {
+        "before": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "The snapshot's figure; null when unknown."
+        },
+        "now": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Today's figure; null when there is none."
+        },
+        "percent": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "The change in percent with one decimal; null without two figures."
+        }
+      },
+      "required": [
+        "before",
+        "now",
+        "percent"
+      ]
+    },
+    "deviations": {
+      "type": "object",
+      "properties": {
+        "computable": {
+          "type": "boolean",
+          "description": "Whether the stops still make a route. If not, the shown route is the snapshot and its figures are the old ones."
+        },
+        "profit": {
+          "$ref": "#/$defs/difference",
+          "description": "The profit in aUEC."
+        },
+        "seconds": {
+          "$ref": "#/$defs/difference",
+          "description": "The duration in seconds."
+        },
+        "profitPerHour": {
+          "$ref": "#/$defs/difference",
+          "description": "The profit per hour in aUEC."
+        },
+        "stops": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "properties": {
+              "stop": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Its index."
+              },
+              "obstacle": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 60,
+                "description": "Why it cannot be flown: TERMINAL_GONE or UNREACHABLE; null when it can."
+              },
+              "trades": {
+                "type": "array",
+                "maxItems": 1000,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "commodity": {
+                      "$ref": "#/$defs/named",
+                      "description": "The commodity."
+                    },
+                    "side": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60,
+                      "description": "PURCHASE or SALE. Read a value you do not know as UNKNOWN."
+                    },
+                    "kinds": {
+                      "type": "array",
+                      "maxItems": 20,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      "description": "What is wrong: SOLD_OUT, NO_DEMAND, NOT_SELLABLE, AMOUNT_SHORT, PRICE_STALE, PRICE_EXPIRED."
+                    },
+                    "plannedScu": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "The planned amount."
+                    },
+                    "offeredScu": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "description": "What the terminal has or takes now; null when unknown."
+                    },
+                    "price": {
+                      "$ref": "#/$defs/difference",
+                      "description": "The price of one SCU."
+                    },
+                    "priceHighlighted": {
+                      "type": "boolean",
+                      "description": "Whether the price moved so far that the web highlights it."
+                    }
+                  },
+                  "required": [
+                    "commodity",
+                    "side",
+                    "kinds",
+                    "plannedScu",
+                    "offeredScu",
+                    "price",
+                    "priceHighlighted"
+                  ]
+                },
+                "description": "Its trades with a deviation."
+              }
+            },
+            "required": [
+              "stop",
+              "obstacle",
+              "trades"
+            ]
+          },
+          "description": "The stops with a deviation."
+        },
+        "ships": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "properties": {
+              "ship": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Its index in the job's ships."
+              },
+              "kinds": {
+                "type": "array",
+                "maxItems": 20,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "description": "What is wrong: HANGAR_SHIP_GONE, NO_CARGO_SPACE, LOADOUT_CHANGED, CHOSEN_LOADOUT_GONE."
+              },
+              "plannedScuBefore": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "The hold it was planned with."
+              },
+              "plannedScuNow": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "The hold it plans with now; null when it cannot fly."
+              },
+              "quantumDriveBtBefore": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid",
+                "description": "Its quantum drive then; null when unknown."
+              },
+              "quantumDriveBtNow": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid",
+                "description": "Its quantum drive now; null when unknown."
+              }
+            },
+            "required": [
+              "ship",
+              "kinds",
+              "plannedScuBefore",
+              "plannedScuNow",
+              "quantumDriveBtBefore",
+              "quantumDriveBtNow"
+            ]
+          },
+          "description": "The ships with a deviation."
+        },
+        "changedLegs": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "description": "The indexes of the legs whose way around closed connections changed."
+        }
+      },
+      "required": [
+        "computable",
+        "profit",
+        "seconds",
+        "profitPerHour",
+        "stops",
+        "ships",
+        "changedLegs"
       ]
     }
   }

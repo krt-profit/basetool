@@ -102,6 +102,9 @@ public final class ExchangeProblemException extends DomainProblem {
   /** The route tool is switched off (REQ-TXCH-001). */
   public static final String TRADE_ROUTES_DISABLED = "TRADE_ROUTES_DISABLED";
 
+  /** A share code opens no trade route. */
+  public static final String TRADE_ROUTE_SHARE_NOT_FOUND = "TRADE_ROUTE_SHARE_NOT_FOUND";
+
   /** The member has no saved trade route with the id. */
   public static final String TRADE_ROUTE_NOT_FOUND = "TRADE_ROUTE_NOT_FOUND";
 
@@ -490,6 +493,16 @@ public final class ExchangeProblemException extends DomainProblem {
   public static @NotNull ExchangeProblemException tradeRouteNotFound() {
     return new ExchangeProblemException(
         HttpStatus.NOT_FOUND, TRADE_ROUTE_NOT_FOUND, "No such saved trade route.");
+  }
+
+  /**
+   * Builds the refusal of a share code that opens no trade route (REQ-TXCH-021).
+   *
+   * @return the refusal, the same for an unknown and a revoked code
+   */
+  public static @NotNull ExchangeProblemException tradeRouteShareNotFound() {
+    return new ExchangeProblemException(
+        HttpStatus.NOT_FOUND, TRADE_ROUTE_SHARE_NOT_FOUND, "The share code opens no trade route.");
   }
 
   /**

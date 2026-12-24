@@ -93,7 +93,7 @@ public final class ExchangeSeam {
   public static final String CONNECT = "exchange.connect";
 
   /**
-   * The 77 relay operations on 73 backend paths, each with the gateway route that relays it, the
+   * The 79 relay operations on 75 backend paths, each with the gateway route that relays it, the
    * capability both sides demand and the published schemas of its body and answer.
    */
   public static final @Unmodifiable List<RelayOperation> OPERATIONS =
@@ -714,7 +714,23 @@ public final class ExchangeSeam {
               "exchange.traderoutes.write",
               false,
               "saved-trade-route-write.schema.json#/$defs/delete",
-              "saved-trade-route-write.schema.json#/$defs/deleted"));
+              "saved-trade-route-write.schema.json#/$defs/deleted"),
+          new RelayOperation(
+              "POST",
+              "/trade-routes/jobs/open-saved",
+              "/trade-routes/jobs/open-saved",
+              "exchange.traderoutes.plan",
+              false,
+              "trade-route-open.schema.json#/$defs/saved",
+              "trade-route-job.schema.json"),
+          new RelayOperation(
+              "POST",
+              "/trade-routes/jobs/open-shared",
+              "/trade-routes/jobs/open-shared",
+              "exchange.traderoutes.plan",
+              false,
+              "trade-route-open.schema.json#/$defs/shared",
+              "trade-route-job.schema.json"));
 
   /** The query parameters a paged relay operation passes on. */
   public static final @Unmodifiable List<String> PAGE_PARAMETERS = List.of("cursor", "limit");
@@ -828,6 +844,7 @@ public final class ExchangeSeam {
           "TERMS_NOT_ACCEPTED",
           "PENDING_APPROVAL",
           "NO_ROLE",
+          "RATE_LIMITED",
           "ACTING_MEMBER_REFUSED",
           "NOT_PERMITTED",
           "NOT_FOUND",
@@ -885,7 +902,8 @@ public final class ExchangeSeam {
           "VALIDATION_FAILED", "SCHEMA_INVALID",
           "BAD_REQUEST", "SCHEMA_INVALID",
           "OPTIMISTIC_LOCK", "VERSION_CONFLICT",
-          "CONSTRAINT_VIOLATION", "SCHEMA_INVALID");
+          "CONSTRAINT_VIOLATION", "SCHEMA_INVALID",
+          "RATE_LIMIT_EXCEEDED", "RATE_LIMITED");
 
   /** The Redis key the backend writes the registry mirror under by default. */
   public static final String REGISTRY_KEY = "exchange:registry";

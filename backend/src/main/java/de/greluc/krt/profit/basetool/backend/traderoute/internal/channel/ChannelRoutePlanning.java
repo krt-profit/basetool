@@ -23,9 +23,13 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlanning;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteSearches;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteOpening;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.shared.SharedRouteOpening;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -40,12 +44,38 @@ class ChannelRoutePlanning implements RoutePlanning {
 
   private final RouteSearches searches;
   private final RouteJobs jobs;
+  private final SavedRouteOpening savedRoutes;
+  private final SharedRouteOpening sharedRoutes;
 
   @NotNull
   @Override
   public RouteJob search(
       @NotNull UUID memberId, @NotNull RouteJobChannel channel, @NotNull RouteRequest request) {
     return searches.search(request, new JobOwner(memberId, channel));
+  }
+
+  @NotNull
+  @Override
+  public RouteJob openSaved(
+      @NotNull UUID memberId,
+      @NotNull RouteJobChannel channel,
+      @NotNull UUID routeId,
+      @NotNull List<RouteShipEntry> ships) {
+    JobOwner owner = new JobOwner(memberId, channel);
+    return (ships.isEmpty()
+            ? savedRoutes.open(owner, routeId)
+            : savedRoutes.openWith(owner, routeId, ships))
+        .job();
+  }
+
+  @NotNull
+  @Override
+  public RouteJob openShared(
+      @NotNull UUID memberId,
+      @NotNull RouteJobChannel channel,
+      @NotNull String code,
+      @NotNull List<RouteShipEntry> ships) {
+    return sharedRoutes.open(new JobOwner(memberId, channel), code, ships).job();
   }
 
   @NotNull

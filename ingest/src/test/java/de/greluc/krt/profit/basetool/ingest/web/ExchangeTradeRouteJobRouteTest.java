@@ -52,6 +52,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
@@ -126,6 +128,37 @@ class ExchangeTradeRouteJobRouteTest {
     verify(quotas).countTradeRouteJob(anyString(), anyString());
     verify(quotas, never()).countWrite(anyString(), anyString());
     verify(idempotency, never()).claim(anyString());
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "/open-saved, trade-route-open--saved/valid/other-ships.json",
+    "/open-shared, trade-route-open--shared/valid/typed-code.json"
+  })
+  void everyStartIsAcceptedAndCounted(String start, String body) throws Exception {
+    relayed(HttpMethod.POST, start, ok(example("trade-route-job/valid/opened.json")));
+
+    call(HttpMethod.POST, start, example(body))
+        .andExpect(status().isAccepted())
+        .andExpect(header().string(HttpHeaders.LOCATION, ROUTE + "/" + JOB))
+        .andExpect(jsonPath("$.kind").value("REPLAN"));
+
+    verify(quotas).countTradeRouteJob(anyString(), anyString());
+    verify(quotas, never()).countWrite(anyString(), anyString());
+  }
+
+  @Test
+  void aSpentBudgetOfTheBasetoolKeepsItsWait() throws Exception {
+    relayed(
+        HttpMethod.POST,
+        "/open-shared",
+        new ExchangeRelay.Result(
+            429, null, "RATE_LIMITED", "Fixed.", new RefusalHints("41", null, List.of())));
+
+    call(HttpMethod.POST, "/open-shared", example("trade-route-open--shared/valid/typed-code.json"))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().string(HttpHeaders.RETRY_AFTER, "41"))
+        .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
   }
 
   @Test

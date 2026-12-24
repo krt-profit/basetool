@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
@@ -44,6 +45,50 @@ public interface RoutePlanning {
       @NotNull UUID memberId,
       @NotNull RouteJobChannel channel,
       @NotNull @Valid RouteRequest request);
+
+  /**
+   * Computes a saved route of the member anew on its stops (REQ-TRADE-084). With its own ships its
+   * snapshot is replaced once the computation ran to its end; with others nothing of it changes but
+   * the time it was opened last.
+   *
+   * @param memberId the member the route and the job belong to
+   * @param channel the channel the job belongs to
+   * @param routeId the saved route
+   * @param ships the ships to count with, empty for the route's own
+   * @return the job, whose result names the deviations from the snapshot
+   * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the member has no
+   *     such route
+   * @throws jakarta.validation.ConstraintViolationException when the ships are malformed
+   * @throws TradeRouteProblemException when a ship is unknown or no job is taken on
+   */
+  @NotNull
+  RouteJob openSaved(
+      @NotNull UUID memberId,
+      @NotNull RouteJobChannel channel,
+      @NotNull UUID routeId,
+      @NotNull List<RouteShipEntry> ships);
+
+  /**
+   * Computes a shared route anew on its stops and stores nothing (REQ-TRADE-091).
+   *
+   * @param memberId the member the job belongs to
+   * @param channel the channel the job belongs to
+   * @param code the share code as typed; every call costs one lookup of the member's budget
+   * @param ships the ships to count with, empty for the shared ones
+   * @return the job, whose result names the deviations from the shared snapshot
+   * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the code opens no
+   *     route
+   * @throws de.greluc.krt.profit.basetool.backend.kernel.RateLimitExceededException when the
+   *     member's lookups are used up
+   * @throws jakarta.validation.ConstraintViolationException when the ships are malformed
+   * @throws TradeRouteProblemException when a ship is unknown or no job is taken on
+   */
+  @NotNull
+  RouteJob openShared(
+      @NotNull UUID memberId,
+      @NotNull RouteJobChannel channel,
+      @NotNull String code,
+      @NotNull List<RouteShipEntry> ships);
 
   /**
    * Reads a job.

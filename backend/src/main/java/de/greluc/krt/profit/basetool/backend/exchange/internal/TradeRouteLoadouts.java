@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteRequestDto.ExchangeTradeShipLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteLoadoutKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.SavedRouteView;
@@ -92,6 +93,24 @@ class TradeRouteLoadouts {
       throw gate.furtherScopeMissing();
     }
     return route;
+  }
+
+  /**
+   * Refuses a job in which a stored loadout counts, such as one activated while a saved route was
+   * opened.
+   *
+   * @param job the started job
+   * @return the same job
+   * @throws de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException when the
+   *     client may not read the loadout
+   */
+  @NotNull
+  RouteJob requireShowable(@NotNull RouteJob job) {
+    if (job.ships().stream()
+        .anyMatch(ship -> ship.loadout() != null && ship.loadout().loadoutId() != null)) {
+      throw gate.furtherScopeMissing();
+    }
+    return job;
   }
 
   /**

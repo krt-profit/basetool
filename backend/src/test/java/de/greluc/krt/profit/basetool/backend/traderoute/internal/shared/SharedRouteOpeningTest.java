@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.sharing.api.ShareKind;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareLookup;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareTarget;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.OtherShips;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteReopening;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import java.util.UUID;
@@ -45,16 +46,18 @@ class SharedRouteOpeningTest {
     ShareLookup lookup = mock(ShareLookup.class);
     SharedRouteService routes = mock(SharedRouteService.class);
     RouteReopening reopening = mock(RouteReopening.class);
+    OtherShips otherShips = mock(OtherShips.class);
     when(lookup.open("R7KQ2M9XPD", recipient.memberId()))
         .thenReturn(
             new OpenedShare(
                 new ShareCode("R7KQ2M9XPD"),
                 new ShareTarget(ShareKind.LOADOUT, UUID.randomUUID())));
 
-    assertThatThrownBy(
-            () -> new SharedRouteOpening(lookup, routes, reopening).open(recipient, "R7KQ2M9XPD"))
+    assertThatThrownBy(() ->
+            new SharedRouteOpening(lookup, routes, reopening, otherShips)
+                .open(recipient, "R7KQ2M9XPD"))
         .isInstanceOf(NotFoundException.class)
         .hasMessage("Share not found");
-    verifyNoInteractions(routes, reopening);
+    verifyNoInteractions(routes, reopening, otherShips);
   }
 }

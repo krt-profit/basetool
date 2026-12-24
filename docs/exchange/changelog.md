@@ -13,6 +13,8 @@ the one narrowing on a transition named in [versioning](versioning.md).
     and the member's stop times.
   - `POST …/jobs/search`, `GET …/jobs/{id}` and `POST …/jobs/{id}/stop`: a search as a job to poll.
     A start takes no `Idempotency-Key`; a client starts at most 300 jobs per member and UTC day.
+  - `POST …/jobs/open-saved` and `…/jobs/open-shared`: a saved route, or a shared one by its code,
+    planned anew on today's data, with its deviations.
   - `GET …/saved-routes`, `GET …/{id}`, `POST …/saved-routes` and `POST …/{id}/label`,
     `…/content` and `…/delete`: the member's saved routes
     ([saved trade routes](resources/saved-trade-routes.md)).

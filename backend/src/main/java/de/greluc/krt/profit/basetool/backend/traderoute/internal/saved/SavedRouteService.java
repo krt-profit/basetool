@@ -43,6 +43,7 @@ import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -235,16 +236,16 @@ public class SavedRouteService implements MemberRoutes {
    *
    * @param memberId the member
    * @param opened the route as it was read
-   * @param state how much of it still stands
+   * @param state how much of it still stands, or {@code null} when it was opened with other ships
    * @return the saved route
    */
   @NotNull
   @Transactional
   SavedRouteSummary markOpened(
-      @NotNull UUID memberId, @NotNull StoredRoute opened, @NotNull ReopenedRoute.State state) {
+      @NotNull UUID memberId, @NotNull StoredRoute opened, @Nullable ReopenedRoute.State state) {
     SavedRoute route = lockOwn(memberId, opened.id());
     route.setLastOpenedAt(now());
-    if (route.getContentVersion() == opened.contentVersion()) {
+    if (state != null && route.getContentVersion() == opened.contentVersion()) {
       route.setLastOpen(state);
     }
     liveSync.savedChanged(memberId);
