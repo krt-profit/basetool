@@ -84,6 +84,19 @@ class StarmapE2eTest {
           + " || count.getBoundingClientRect().right > inner + 0.5;"
           + "}).map(tile => tile.textContent)";
 
+  /** Waits until the page knows the heights of its header and its footer. */
+  private static final String CHROME_IS_MEASURED =
+      "() => ['--krt-header-height', '--krt-footer-height'].every(name =>"
+          + " parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) > 0)";
+
+  /** Scrolls to the end of the page and measures how much of the map lies under the footer. */
+  private static final String COVERED_BY_FOOTER =
+      "() => {"
+          + " window.scrollTo(0, document.documentElement.scrollHeight);"
+          + " return document.querySelector('.map-page').getBoundingClientRect().bottom"
+          + " - document.querySelector('.krt-footer').getBoundingClientRect().top;"
+          + "}";
+
   private static Playwright playwright;
   private static Browser browser;
 
@@ -301,6 +314,32 @@ class StarmapE2eTest {
         Assertions.assertEquals(List.of(), page.evaluate(OVERFULL_TILES));
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "starmap-tiles");
+        throw failure;
+      }
+    }
+  }
+
+  /** The footer covers no part of the map at its end, however low the window is. */
+  @ParameterizedTest
+  @CsvSource({"844, 390", "1280, 420", "1280, 800"})
+  void theFooterCoversNoPartOfTheMap(int width, int height) {
+    String baseUrl = STACK.baseUrl();
+    Path storageState = E2eSupport.authenticatedStorageState(browser, baseUrl, USERNAME, PASSWORD);
+    try (BrowserContext context =
+        browser.newContext(
+            new Browser.NewContextOptions()
+                .setIgnoreHTTPSErrors(true)
+                .setViewportSize(width, height)
+                .setStorageStatePath(storageState))) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, baseUrl + "/starmap");
+        assertThat(row(page, SYSTEM)).isAttached();
+        page.waitForFunction(CHROME_IS_MEASURED);
+        double covered = ((Number) page.evaluate(COVERED_BY_FOOTER)).doubleValue();
+        Assertions.assertTrue(covered <= 1, () -> "the footer covers " + covered + "px of the map");
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "starmap-footer");
         throw failure;
       }
     }

@@ -526,10 +526,13 @@ accepted this.
   whole panel scrolls. It starts at its top when another place opens and at the least height.
 - These widths are those of the page itself, not of the window, so a pinned navigation rail counts. The
   page is a size container and arranges itself by container queries (REQ-UI-009).
+- The page fills the window between header and footer. In a window too low for its least height it
+  scrolls, and its end comes to lie above the footer.
 
 **Acceptance**
 
 - [x] The page works on the six device classes of REQ-UI-009 without sideways scrolling.
+- [x] In a low window the map can be scrolled out from under the footer, its buttons included.
 
 ### Address, jumps and access
 
