@@ -1,14 +1,17 @@
 INSERT INTO starmap_object (id, p4k_uuid, class_name, type, name, star_system, hide_in_starmap,
-                            position_x, position_y, position_z, version)
-VALUES ('0e2e0000-0000-4000-8000-000000009101', '0e2e0000-0000-4000-8000-0000000091a1',
-        'E2E_Measuring_West', 'Manmade', 'E2E Measuring West', 'E2E Measuring System', false,
-        0, 0, 0, 0),
+                            position_x, position_y, position_z, body_radius, version)
+VALUES ('0e2e0000-0000-4000-8000-000000009104', '0e2e0000-0000-4000-8000-0000000091a4',
+        'E2E_Measuring_Star', 'Star', 'E2E Measuring Star', 'E2E Measuring System', false,
+        0, 0, 0, 696000000, 0),
+       ('0e2e0000-0000-4000-8000-000000009101', '0e2e0000-0000-4000-8000-0000000091a1',
+        'E2E_Measuring_West', 'Outpost', 'E2E Measuring West', 'E2E Measuring System', false,
+        10000000000, 0, 0, NULL, 0),
        ('0e2e0000-0000-4000-8000-000000009102', '0e2e0000-0000-4000-8000-0000000091a2',
-        'E2E_Measuring_East', 'Manmade', 'E2E Measuring East', 'E2E Measuring System', false,
-        5000000000, 0, 0, 0),
+        'E2E_Measuring_East', 'Outpost', 'E2E Measuring East', 'E2E Measuring System', false,
+        15000000000, 0, 0, NULL, 0),
        ('0e2e0000-0000-4000-8000-000000009103', '0e2e0000-0000-4000-8000-0000000091a3',
-        'E2E_Measuring_North', 'Manmade', 'E2E Measuring North', 'E2E Measuring System', false,
-        5000000000, 2000000000, 0, 0)
+        'E2E_Measuring_North', 'Outpost', 'E2E Measuring North', 'E2E Measuring System', false,
+        15000000000, 2000000000, 0, NULL, 0)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO star_system (id, version, created_at, updated_at, name, is_available_live,

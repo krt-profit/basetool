@@ -37,7 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
- * Measures over three seeded stations on the starmap page {@code /starmap}: the distance, the
+ * Measures over three seeded outposts on the starmap page {@code /starmap}: the distance, the
  * flight time of a chosen ship and taking a point back (REQ-MAP-001, REQ-MAP-004).
  */
 @Tag("e2e")
@@ -59,12 +59,12 @@ class StarmapMeasuringE2eTest {
   private static Browser browser;
 
   /**
-   * Launches the browser and seeds the stations and a ship. An admin's visibility change makes the
-   * backend build its geometry with the stations.
+   * Launches the browser and seeds the outposts and a ship. An admin's visibility change makes the
+   * backend build its geometry with the outposts.
    */
   @BeforeAll
   static void setUp() {
-    Assumptions.assumeTrue(STACK.managesStack(), "the stations are seeded over JDBC");
+    Assumptions.assumeTrue(STACK.managesStack(), "the outposts are seeded over JDBC");
     playwright = Playwright.create();
     browser = E2eSupport.launchBrowser(playwright, true);
     BackendSeeder seeder = new BackendSeeder();

@@ -8,11 +8,11 @@
 
 ## Actor and preconditions
 
-Use the isolated E2E stack and a seeded member of an org unit. The class seeds one star system with a planet and an outpost over JDBC, so it runs only on a stack it manages. `StarmapMeasuringE2eTest` seeds a second system with three stations, a ship type and its quantum drive.
+Use the isolated E2E stack and a seeded member of an org unit. The class seeds one star system with a planet and an outpost over JDBC, so it runs only on a stack it manages. `StarmapMeasuringE2eTest` seeds a second system with three outposts, a ship type and its quantum drive.
 
 ## Flow and expected result
 
 1. Open `/starmap`, go into the system and its planet with the list and choose the outpost. The breadcrumb names the level, the list marks the chosen place, and the live region names it.
 2. Press `Escape` on the map three times. The choice, the planet and the system are left one after the other.
 3. Open the page again, go to the planet and choose *3D* in the map menu. No file of three.js is requested before; then exactly its two files are, under their content-hashed addresses, and the level stays. A browser without WebGL 2 is not offered *3D*.
-4. In the system with the three stations choose *Messen*, then two stations in the list and the third with `Enter`. Each section and the total show the distance (REQ-MAP-001). Choose the ship type: the total shows the flight time and the panel names the drive (REQ-MAP-004). *Letzten Punkt entfernen* leaves two points with their total.
+4. In the system with the three outposts choose *Messen*, then two of them in the list and the third with `Enter`. Each section and the total show the distance (REQ-MAP-001). Choose the ship type: the total shows the flight time and the panel names the drive (REQ-MAP-004). *Letzten Punkt entfernen* leaves two points with their total.
