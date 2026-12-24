@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -548,7 +549,7 @@ final class P4kReducedWeaponActions {
    * Returns the kind of the node at an index.
    *
    * @param index the index, or {@code null}
-   * @return the kind, or {@code null} for no index or one out of range
+   * @return the kind, or {@code null} for no index, one out of range and a kind without a type
    */
   @Nullable
   private JsonNode kind(@Nullable Integer index) {
@@ -556,17 +557,17 @@ final class P4kReducedWeaponActions {
       return null;
     }
     JsonNode kind = P4kReducedCells.value(nodes.get(index).get("kind"));
-    return kind.isObject() ? kind : null;
+    return kind.isObject() && P4kReducedCells.text(kind.get(TYPE)) != null ? kind : null;
   }
 
   /**
    * Returns the type of a node's kind.
    *
    * @param kind the kind
-   * @return the type, or {@code null}
+   * @return the type
    */
-  @Nullable
+  @NotNull
   private static String type(@NotNull JsonNode kind) {
-    return P4kReducedCells.text(kind.get(TYPE));
+    return Objects.requireNonNull(P4kReducedCells.text(kind.get(TYPE)));
   }
 }

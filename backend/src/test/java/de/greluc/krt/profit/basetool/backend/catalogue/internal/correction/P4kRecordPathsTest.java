@@ -31,6 +31,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.List;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -214,21 +216,27 @@ class P4kRecordPathsTest {
   }
 
   @Test
-  void theTarget_namesTheTypeAndWhetherItIsAGameText() {
-    assertThat(
-            P4kRecordPaths.target(P4kManufacturerDto.class, P4kCorrectionPath.parse("code"), null))
-        .isEqualTo(new P4kRecordPaths.Target(String.class, false));
-    assertThat(
-            P4kRecordPaths.target(
-                P4kManufacturerDto.class, P4kCorrectionPath.parse("description.en"), null))
-        .isEqualTo(new P4kRecordPaths.Target(String.class, true));
-    assertThat(
-            P4kRecordPaths.target(
-                P4kManufacturerDto.class, P4kCorrectionPath.parse("name.en"), null))
-        .isEqualTo(new P4kRecordPaths.Target(String.class, false));
-    assertThat(
-            P4kRecordPaths.target(P4kBlueprintDto.class, P4kCorrectionPath.parse("ingredients"), 0))
-        .isEqualTo(new P4kRecordPaths.Target(P4kBlueprintDto.Ingredient.class, false));
+  void theTarget_namesTheTypeTheHoldingFieldAndWhetherItIsAGameText() {
+    assertThat(target(P4kManufacturerDto.class, "code", null))
+        .isEqualTo(
+            new P4kRecordPaths.Target(
+                String.class, false, P4kManufacturerDto.class, "code", false));
+    assertThat(target(P4kManufacturerDto.class, "description.en", null))
+        .isEqualTo(
+            new P4kRecordPaths.Target(String.class, true, P4kLocalisedText.class, "en", false));
+    assertThat(target(P4kManufacturerDto.class, "name.en", null))
+        .isEqualTo(
+            new P4kRecordPaths.Target(String.class, false, P4kLocalisedText.class, "en", false));
+    P4kRecordPaths.Target entry =
+        new P4kRecordPaths.Target(
+            P4kBlueprintDto.Ingredient.class, false, P4kBlueprintDto.class, "ingredients", true);
+    assertThat(target(P4kBlueprintDto.class, "ingredients", 0)).isEqualTo(entry);
+    assertThat(target(P4kBlueprintDto.class, "ingredients[0]", null)).isEqualTo(entry);
+  }
+
+  private static P4kRecordPaths.@NotNull Target target(
+      @NotNull Class<? extends Record> root, @NotNull String path, @Nullable Integer index) {
+    return P4kRecordPaths.target(root, P4kCorrectionPath.parse(path), index);
   }
 
   @Test

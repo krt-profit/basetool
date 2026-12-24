@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportFailure;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJob;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.scmdb.ScmdbProperties;
@@ -106,6 +107,9 @@ public class P4kImportJobRunner {
           kind,
           () -> jobService.markSucceeded(jobId, objectMapper.writeValueAsString(result)),
           "succeeded");
+    } catch (P4kImportRefusedException e) {
+      log.warn("P4K import job {} ({}) refused: {}", jobId, kind, e.getMessage());
+      settle(jobId, kind, () -> jobService.markFailed(jobId, e.getReason()), "failed");
     } catch (BadRequestException e) {
       log.warn("P4K import job {} ({}) failed: {}", jobId, kind, e.getMessage());
       settle(jobId, kind, () -> jobService.markFailed(jobId, describe(e)), "failed");
@@ -186,7 +190,7 @@ public class P4kImportJobRunner {
    * @param bytes the payload
    * @param request the APPLY parameters
    * @return the result of the APPLY
-   * @throws SyncLockUnavailableException if a sync held the lock past the coordinator's wait cap
+   * @throws P4kImportRefusedException if a sync held the lock past the coordinator's wait cap
    */
   @NotNull
   private P4kImportResultDto applyExclusively(
@@ -208,7 +212,9 @@ public class P4kImportJobRunner {
             });
     P4kImportResultDto result = applied.get();
     if (!ran || result == null) {
-      throw new SyncLockUnavailableException();
+      throw new P4kImportRefusedException(
+          P4kImportFailure.CATALOGUE_LOCKED,
+          "a Wiki or UEX sync held the catalogue lock past the wait limit");
     }
     return result;
   }
@@ -250,18 +256,6 @@ public class P4kImportJobRunner {
     }
   }
 
-  /** The APPLY could not take the catalogue sync lock within the coordinator's wait cap. */
-  static final class SyncLockUnavailableException extends RuntimeException {
-    private static final long serialVersionUID = 1L;
-
-    /** Creates the exception with the message stored on the failed job. */
-    SyncLockUnavailableException() {
-      super(
-          "A Wiki or UEX sync held the catalogue lock past the wait limit; the APPLY did not run."
-              + " Start it again later.");
-    }
-  }
-
   /**
    * Renders a concise failure reason for the job row: a {@link BadRequestException} carries a
    * user-meaningful message (empty / invalid catalog), anything else is summarized by its type so
@@ -273,8 +267,7 @@ public class P4kImportJobRunner {
   @NotNull
   private String describe(@NotNull Exception e) {
     String message = e.getMessage();
-    if ((e instanceof BadRequestException || e instanceof SyncLockUnavailableException)
-        && message != null) {
+    if (e instanceof BadRequestException && message != null) {
       return message;
     }
     String simple = e.getClass().getSimpleName();

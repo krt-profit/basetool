@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
@@ -61,6 +62,8 @@ import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -376,6 +379,37 @@ class AdminP4kCorrectionControllerMvcTest {
                       .content(body)))
           .andExpect(status().isBadRequest());
     }
+    assertThat(correctionRepository.count()).isZero();
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      quoteCharacter = '~',
+      value = {
+        "stats.weapon.fireModes[0].pellets | 0 | pellets",
+        "stats.weapon.fireModes[0].fireRate | -1 | fireRate",
+        "stats.weapon.fireModes[0].damagePerPellet | 0 | damagePerPellet",
+        "stats.weapon.fireModes[0].beam | {'damagePerSecond':0} | damagePerSecond",
+        "stats.weapon.fireModes[0].beam.zeroDamageRange | 0 | zeroDamageRange",
+        "stats.weapon.fireModes[0].tool.collectionRate | 0 | collectionRate",
+        "stats.weapon | {'fireModes':[{'modeIndex':0,'kind':'RAPID','pellets':0}]} | pellets",
+        "ports.ports[0].name | null | name",
+        "ports.ports[0].minSize | -1 | minSize",
+        "ports.ports[0].maxSize | -1 | maxSize",
+        "defaultMounts.vehicles[0].editable | -1 | editable",
+        "defaultMounts.vehicles[0].fixed | null | fixed"
+      })
+  void aListValueTheTableRefuses_isRefused_andTheFieldIsNamed(
+      String path, String value, String field) throws Exception {
+    mockMvc
+        .perform(
+            asCurator(
+                post(BASE + "/corrections")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(createBody("ITEM", path, value.replace('\'', '"'), REASON_DE, null))))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.detail").value(containsString(field)));
     assertThat(correctionRepository.count()).isZero();
   }
 

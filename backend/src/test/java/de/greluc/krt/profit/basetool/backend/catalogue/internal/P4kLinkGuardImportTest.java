@@ -176,6 +176,17 @@ class P4kLinkGuardImportTest {
   }
 
   @Test
+  void aTreeTheRunAddsItself_isNotCountedByTheMassGuard() {
+    item(P4kTestCatalogues.SHIELD, "AllStop");
+    item(P4kTestCatalogues.COOLER, "Cooler");
+    runs.apply(P4kTestCatalogues.bytes(withItemLoadouts(P4kTestCatalogues.SHIELD)), false);
+    byte[] other = P4kTestCatalogues.bytes(withItemLoadouts(P4kTestCatalogues.COOLER));
+
+    assertThat(itemTrees(runs.preview(other)).known()).isOne();
+    assertThat(itemTrees(runs.apply(other, false)).known()).isOne();
+  }
+
+  @Test
   void paintLinksPastTheMassGuard_stay_areReported_andLoseTheirAttestation() {
     ShipType titan = ship("Avenger Titan", "AEGS_Avenger_Titan");
     ShipType hornet = ship("Hornet AI", P4kTestCatalogues.AI_SHIP_CLASS);
@@ -301,6 +312,14 @@ class P4kLinkGuardImportTest {
     assertThat(
             P4kImportRuns.skippedSweeps(P4kImportRuns.report(changeRepository, runId), kind, table))
         .isEqualTo(P4kImportRuns.skippedSweeps(preview, kind, table));
+  }
+
+  @NotNull
+  private static P4kImportResultDto.Sweep itemTrees(@NotNull P4kImportResultDto result) {
+    return result.sweeps().stream()
+        .filter(sweep -> sweep.kind() == P4kKind.ITEM && "itemLoadouts".equals(sweep.dataset()))
+        .findFirst()
+        .orElseThrow();
   }
 
   @NotNull

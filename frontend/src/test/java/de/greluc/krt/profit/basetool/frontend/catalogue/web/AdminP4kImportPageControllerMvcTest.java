@@ -210,8 +210,8 @@ class AdminP4kImportPageControllerMvcTest {
             "'reason.CORRECTION_SOURCE_FIXED': \"Korrektur: Spieldaten tragen jetzt den"
                 + " korrigierten Wert\"",
             "'reason.CORRECTION_RAW_CHANGED': \"Korrektur: Rohwert hat sich ge",
-            "'reason.CORRECTION_TARGET_MISSING': \"Korrektur: Feld im Datensatz nicht mehr"
-                + " vorhanden\"",
+            "'reason.CORRECTION_TARGET_MISSING': \"Korrektur in diesem Import nicht angewandt: Feld"
+                + " nicht sicher gefunden oder Wert nicht speicherbar\"",
             "'actionLift': \"Korrektur aufheben\"",
             "'toastLifted': \"Fall erledigt: Korrektur aufgehoben.\"");
   }

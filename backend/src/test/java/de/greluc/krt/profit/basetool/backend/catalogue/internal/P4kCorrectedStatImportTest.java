@@ -44,6 +44,9 @@ import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
@@ -160,7 +163,7 @@ class P4kCorrectedStatImportTest {
     final double before = stats(smg).get(BlueprintStatProperty.WEAPON_DAMAGE);
     P4kCorrection correction = correct(SMG, "stats.weapon.ammo.damage.energy", "20");
 
-    runs.apply(P4kTestCatalogues.bytes(withUnreadablePhysicalDamage()), false);
+    runs.apply(P4kTestCatalogues.bytes(withUnreadableDamage("physical")), false);
 
     assertThat(stats(smg)).contains(entry(BlueprintStatProperty.WEAPON_DAMAGE, before));
     assertThat(caseRepository.findByReasonIn(P4kReviewReason.CORRECTION_REASONS))
@@ -175,9 +178,109 @@ class P4kCorrectedStatImportTest {
     runs.apply(P4kTestCatalogues.fixtureBytes(), false);
     correct(SMG, "stats.weapon.ammo.damage", "{\"physical\":2.0,\"energy\":20.0}");
 
-    runs.apply(P4kTestCatalogues.bytes(withUnreadablePhysicalDamage()), false);
+    runs.apply(P4kTestCatalogues.bytes(withUnreadableDamage("physical")), false);
 
     assertThat(stats(smg)).contains(entry(BlueprintStatProperty.WEAPON_DAMAGE, 22.0));
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void correctionsOfBothInputsOfADamage_areStoredTogether_inEitherOrder(boolean physicalFirst) {
+    GameItem smg = item(SMG, "Karna SMG");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    List<P4kCorrection> corrections = correctBothInputs(physicalFirst);
+
+    runs.apply(P4kTestCatalogues.bytes(withUnreadableDamage("physical")), false);
+
+    assertThat(stats(smg)).contains(entry(BlueprintStatProperty.WEAPON_DAMAGE, 22.0));
+    assertThat(corrections).allSatisfy(correction -> assertThat(reasons(correction)).isEmpty());
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void correctionsOfTwoUnreadableInputsOfADamage_areStoredTogether(boolean physicalFirst) {
+    GameItem smg = item(SMG, "Karna SMG");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    List<P4kCorrection> corrections = correctBothInputs(physicalFirst);
+
+    runs.apply(P4kTestCatalogues.bytes(withUnreadableDamage("physical", "energy")), false);
+
+    assertThat(stats(smg)).contains(entry(BlueprintStatProperty.WEAPON_DAMAGE, 22.0));
+    assertThat(corrections).allSatisfy(correction -> assertThat(reasons(correction)).isEmpty());
+  }
+
+  @Test
+  void correctionsThatLeaveAnInputOfADamageUnread_storeNothing_andAnotherStatTakesItsOwn() {
+    GameItem smg = item(SMG, "Karna SMG");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    final double before = stats(smg).get(BlueprintStatProperty.WEAPON_DAMAGE);
+    List<P4kCorrection> corrections = correctBothInputs(true);
+    P4kCorrection health = correct(SMG, "stats.health", "777");
+
+    runs.apply(P4kTestCatalogues.bytes(withUnreadableDamage("physical", "energy", "stun")), false);
+
+    assertThat(stats(smg))
+        .contains(
+            entry(BlueprintStatProperty.WEAPON_DAMAGE, before),
+            entry(BlueprintStatProperty.HEALTH_MAX_HEALTH, 777.0));
+    assertThat(corrections)
+        .allSatisfy(correction ->
+            assertThat(reasons(correction))
+                .containsExactly(P4kReviewReason.CORRECTION_TARGET_MISSING));
+    assertThat(reasons(health)).isEmpty();
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      quoteCharacter = '~',
+      value = {
+        "stats.weapon.fireModes[0].pellets | 0",
+        "stats.weapon.fireModes[0].damagePerPellet | 0",
+        "stats.weapon.fireModes[0].fireRate | -1",
+        "stats.weapon.fireModes[0].flightDistance | 0",
+        "stats.weapon.fireModes[0].beam | {'damagePerSecond':0}",
+        "stats.weapon.fireModes[0].beam | {'fullDamageRange':180,'zeroDamageRange':60}",
+        "stats.weapon.fireModes[0].tool | {'collectionRate':-2}"
+      })
+  void aModeValueTheTableRefuses_changesNothing_andOpensTargetMissing(String path, String value) {
+    GameItem smg = item(SMG, "Karna SMG");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    List<GameItemWeaponMode> before = modes(smg);
+    P4kCorrection correction = correct(SMG, path, value.replace('\'', '"'));
+
+    for (ObjectNode root : List.of(P4kTestCatalogues.tree(), withUnreadableChargeTime())) {
+      runs.apply(P4kTestCatalogues.bytes(root), false);
+
+      assertThat(modes(smg))
+          .usingRecursiveFieldByFieldElementComparatorIgnoringFields(
+              "id", "gameItem", "p4kValueOrigin", "createdAt", "updatedAt", "version")
+          .containsExactlyElementsOf(before);
+      assertThat(reasons(correction)).containsExactly(P4kReviewReason.CORRECTION_TARGET_MISSING);
+    }
+  }
+
+  @NotNull
+  private List<P4kCorrection> correctBothInputs(boolean physicalFirst) {
+    P4kCorrection first =
+        correct(
+            SMG,
+            "stats.weapon.ammo.damage." + (physicalFirst ? "physical" : "energy"),
+            physicalFirst ? "2" : "20");
+    return List.of(
+        first,
+        correct(
+            SMG,
+            "stats.weapon.ammo.damage." + (physicalFirst ? "energy" : "physical"),
+            physicalFirst ? "20" : "2"));
+  }
+
+  @NotNull
+  private List<P4kReviewReason> reasons(@NotNull P4kCorrection correction) {
+    return caseRepository.findByReasonIn(P4kReviewReason.CORRECTION_REASONS).stream()
+        .filter(reviewCase -> correction.getId().equals(reviewCase.getCorrectionId()))
+        .map(P4kReviewCase::getReason)
+        .toList();
   }
 
   @Test
@@ -225,16 +328,20 @@ class P4kCorrectedStatImportTest {
   }
 
   /**
-   * Returns the fixture without a readable physical damage of the SMG's bullet.
+   * Returns the fixture without some readable damage types of the SMG's bullet.
    *
+   * @param types the damage types
    * @return the tree
    */
   @NotNull
-  private static ObjectNode withUnreadablePhysicalDamage() {
+  private static ObjectNode withUnreadableDamage(@NotNull String... types) {
     ObjectNode root = P4kTestCatalogues.tree();
     JsonNode bullet = P4kReducedRecords.row(root, AMMUNITION, "className", SMG_BULLET);
-    ((ObjectNode) bullet.at("/projectileParams/value/kind/value/damage/value/value"))
-        .set("physical", P4kCells.withState(UNREADABLE));
+    ObjectNode damage =
+        (ObjectNode) bullet.at("/projectileParams/value/kind/value/damage/value/value");
+    for (String type : types) {
+      damage.set(type, P4kCells.withState(UNREADABLE));
+    }
     return root;
   }
 

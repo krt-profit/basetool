@@ -43,7 +43,8 @@ import org.jetbrains.annotations.Nullable;
  * <p>An {@code @Async} worker moves it from {@link P4kImportJobStatus#PENDING PENDING} through
  * {@link P4kImportJobStatus#RUNNING RUNNING} to {@link P4kImportJobStatus#SUCCEEDED SUCCEEDED}
  * (with {@link #resultJson}) or {@link P4kImportJobStatus#FAILED FAILED} (with {@link
- * #errorMessage}). The upload itself lives in the 1:1 {@link P4kImportJobPayload} side table.
+ * #failureReason} or {@link #errorMessage}). The upload itself lives in the 1:1 {@link
+ * P4kImportJobPayload} side table.
  */
 @Entity
 @Table(name = "p4k_import_job")
@@ -101,8 +102,15 @@ public class P4kImportJob extends AbstractEntity<UUID> {
   @Column(name = "result_json", columnDefinition = "TEXT")
   private String resultJson;
 
-  /** Human-readable failure reason when {@link #status} is {@code FAILED}, else {@code null}. */
+  /** The known reason of a {@code FAILED} job, {@code null} for any other failure. */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "failure_reason", length = 32)
+  @Nullable
+  private P4kImportFailure failureReason;
+
+  /** The message of a {@code FAILED} job without a {@link #failureReason}, else {@code null}. */
   @Column(name = "error_message", columnDefinition = "TEXT")
+  @Nullable
   private String errorMessage;
 
   /**

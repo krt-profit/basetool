@@ -130,8 +130,8 @@ class P4kFireModeReconciler
 
   @Override
   @NotNull
-  Mode unattestedRow(@NotNull P4kItemStats.FireMode entry) {
-    return new Mode(entry, null);
+  List<Mode> unattestedRows(@NotNull List<P4kItemStats.FireMode> entries) {
+    return entries.stream().map(entry -> new Mode(entry, null)).toList();
   }
 
   @Override

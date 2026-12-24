@@ -19,9 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.correction;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kRecordLists.StoredEntries;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -43,7 +45,7 @@ public final class P4kRecordCorrections {
   private final List<Step> steps;
 
   /** The corrected entries of the lists the run keeps as stored, by place. */
-  private final Map<String, List<Record>> kept;
+  private final Map<String, StoredEntries> kept;
 
   /**
    * Collects the corrections of a record.
@@ -53,7 +55,9 @@ public final class P4kRecordCorrections {
    * @param kept the stored entries of each list the run keeps and a correction changed, by place
    */
   P4kRecordCorrections(
-      @Nullable P4kRecord raw, @NotNull List<Step> steps, @NotNull Map<String, List<Record>> kept) {
+      @Nullable P4kRecord raw,
+      @NotNull List<Step> steps,
+      @NotNull Map<String, StoredEntries> kept) {
     this.raw = raw;
     this.steps = List.copyOf(steps);
     this.kept = Map.copyOf(kept);
@@ -97,13 +101,17 @@ public final class P4kRecordCorrections {
    *
    * @param place the list's place
    * @param type the entries' class
+   * @param rowId the row the caller writes the list of
    * @param <E> the entry type
-   * @return the entries in stored order, or {@code null} when no correction changed one
+   * @return the entries in stored order, or {@code null} when no correction changed one of this row
    */
   @Nullable
-  public <E extends Record> List<E> kept(@NotNull String place, @NotNull Class<E> type) {
-    List<Record> entries = kept.get(place);
-    return entries == null ? null : entries.stream().map(type::cast).toList();
+  public <E extends Record> List<E> kept(
+      @NotNull String place, @NotNull Class<E> type, @NotNull UUID rowId) {
+    StoredEntries stored = kept.get(place);
+    return stored == null || !stored.rowId().equals(rowId)
+        ? null
+        : stored.entries().stream().map(type::cast).toList();
   }
 
   /**

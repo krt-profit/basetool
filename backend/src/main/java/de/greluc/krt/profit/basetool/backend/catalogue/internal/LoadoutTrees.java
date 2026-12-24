@@ -102,6 +102,9 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
   /** The stored digests by owner. */
   private final Map<UUID, byte[]> storedDigests;
 
+  /** The owners with a stored port or digest when the pass started. */
+  private final Set<UUID> knownOwners;
+
   /** The persistence context the trees are written through. */
   private final EntityManager entityManager;
 
@@ -141,6 +144,7 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
    * @param records the catalogue's owners, for the report rows
    * @param context the run
    * @param storedDigests the stored digests by owner
+   * @param portOwners the owners with a stored port
    * @param entityManager the persistence context the trees are written through
    * @param texts the catalogue's texts by key, for the ports' display names
    */
@@ -151,6 +155,7 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
       @NotNull List<? extends P4kRecord> records,
       @NotNull P4kImportContext context,
       @NotNull Map<UUID, byte[]> storedDigests,
+      @NotNull List<UUID> portOwners,
       @NotNull EntityManager entityManager,
       @NotNull P4kGameTexts texts) {
     this.kind = kind;
@@ -159,6 +164,8 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
     this.records = byGuid(records);
     this.context = context;
     this.storedDigests = storedDigests;
+    this.knownOwners = new HashSet<>(portOwners);
+    this.knownOwners.addAll(storedDigests.keySet());
     this.entityManager = entityManager;
     this.texts = texts;
   }
@@ -196,14 +203,6 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
    * @param ownerIds the owners; never empty
    */
   abstract void deleteDigests(@NotNull List<UUID> ownerIds);
-
-  /**
-   * Reads the owners with a stored port.
-   *
-   * @return each owner once
-   */
-  @NotNull
-  abstract List<UUID> portOwners();
 
   /**
    * Binds the origins of the stored ports.
@@ -385,8 +384,7 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
    * @param ownersRead whether every loadout says whose it is
    */
   final void sweep(@NotNull P4kCatalogueHead head, @NotNull String dataset, boolean ownersRead) {
-    Set<UUID> outdated = new HashSet<>(portOwners());
-    outdated.addAll(storedDigests.keySet());
+    Set<UUID> outdated = new HashSet<>(knownOwners);
     int known = outdated.size();
     outdated.removeAll(stored);
     P4kTableSweep sweep = new P4kTableSweep(kind, head, context);

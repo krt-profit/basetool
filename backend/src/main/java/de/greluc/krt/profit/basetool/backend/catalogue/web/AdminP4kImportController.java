@@ -178,7 +178,10 @@ public class AdminP4kImportController {
         responseCode = "400",
         description = "Referenced job is not a finished preview, or its upload is gone."),
     @ApiResponse(responseCode = "403", description = "Caller is not an administrator."),
-    @ApiResponse(responseCode = "404", description = "No job with the given id.")
+    @ApiResponse(responseCode = "404", description = "No job with the given id."),
+    @ApiResponse(
+        responseCode = "409",
+        description = "An APPLY of this preview already waits or runs.")
   })
   @NotNull
   public ResponseEntity<P4kImportJobDto> enqueueApply(

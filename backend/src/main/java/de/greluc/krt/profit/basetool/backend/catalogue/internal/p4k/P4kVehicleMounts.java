@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import jakarta.validation.constraints.PositiveOrZero;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -31,7 +32,9 @@ import org.jetbrains.annotations.Nullable;
  * @param fixed the mounts on a port flagged uneditable; never negative
  */
 public record P4kVehicleMounts(
-    @Nullable String vehicleGuid, @NotNull Integer editable, @NotNull Integer fixed) {
+    @Nullable String vehicleGuid,
+    @jakarta.validation.constraints.NotNull @PositiveOrZero @NotNull Integer editable,
+    @jakarta.validation.constraints.NotNull @PositiveOrZero @NotNull Integer fixed) {
 
   /**
    * Refuses a row without its counts.

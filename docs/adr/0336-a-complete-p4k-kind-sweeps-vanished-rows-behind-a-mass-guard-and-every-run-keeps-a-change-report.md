@@ -3,7 +3,8 @@
 - **Status:** Accepted (implemented for the five base kinds; the category, starmap and shop tables
   join the sweep with their areas). Amendment 1 (2026-12-18): a later complete run replaces a
   kind's `UNMATCHED` report rows. Amendment 2 (2026-12-23): the mass guard covers the tables of item
-  values. Amendment 3 (2026-12-23): it covers the loadout trees and link rows too.
+  values. Amendment 3 (2026-12-23): a held run does not raise the number the guard measures against.
+  Amendment 4 (2026-12-23): the guard covers the loadout trees and link rows too.
 - **Date:** 2026-11-05
 - **Deciders:** @greluc
 - **Related:** the P4K catalogue spec (REQ-P4K-011…016), [`docs/specs/p4k-catalogue.md`](../specs/p4k-catalogue.md) ·
@@ -116,7 +117,26 @@ repeat one. What a correction removes is an admin's decision already: it is neit
 **Consequences.** A change in the game that removes many values at once needs the box once. The rows
 a guard keeps lose their attestation (ADR-0448 Amendment 7).
 
-## Amendment 3 (2026-12-23) — the mass guard covers the loadout trees and the link rows
+## Amendment 3 (2026-12-23) — a held run does not raise the number the guard measures against
+
+**Context.** The share was taken of the rows stored after the reconcilers. Of 100 rows a catalogue drops
+6 and adds 30: the preview, which adds nothing, counted 6 of 100 and showed the kind as held, while the
+APPLY counted 6 of 130, less than 5 %, and swept it. Counting before the run writes is not enough: a
+held run still adds its rows, so the second APPLY of the same catalogue would pass the guard.
+
+**Decision.** A kind's live rows are counted before the run writes. While a hold stands, the guard
+measures against the smaller of the stored rows and the number the last held APPLY measured against,
+per kind and per table (REQ-P4K-012). A hold ends with the next APPLY that sweeps the kind or table.
+The number is read from the `SWEEP_SKIPPED` rows of the applied runs, which are kept; it needs no
+column of its own. The page names the number and why it is smaller than the stored rows.
+
+**Rejected.** Counting the rows a held run added and subtracting them: the rows carry no run, and the
+result would differ from the number the admin saw. A column on the run: the report already holds it.
+
+**Consequences.** The guard gets stricter only while a hold stands. An admin who neither ticks the box
+nor uploads a catalogue that removes less keeps being asked.
+
+## Amendment 4 (2026-12-23) — the mass guard covers the loadout trees and the link rows
 
 **Context.** The loadout trees of ships and items, the ships of a paint, the items of a shop and the
 ship variants are written by the import alone, like the tables of Amendment 2, and a run removed any

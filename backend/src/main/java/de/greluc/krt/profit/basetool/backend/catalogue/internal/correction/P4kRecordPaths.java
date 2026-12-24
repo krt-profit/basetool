@@ -37,6 +37,7 @@ import java.util.Set;
 import java.util.function.UnaryOperator;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 import org.jetbrains.annotations.UnmodifiableView;
 
 /**
@@ -77,8 +78,16 @@ final class P4kRecordPaths {
    *
    * @param type the generic Java type of the value
    * @param gameText whether the value is or lies in a game text other than a display name
+   * @param holder the record class whose component holds the value, or the list with it
+   * @param component the component's name
+   * @param entry whether the value is an entry of the component's list
    */
-  record Target(@NotNull Type type, boolean gameText) {}
+  record Target(
+      @NotNull Type type,
+      boolean gameText,
+      @NotNull Class<?> holder,
+      @NotNull String component,
+      boolean entry) {}
 
   /**
    * Resolves what a path reaches in a record class, without a record.
@@ -101,9 +110,11 @@ final class P4kRecordPaths {
           "The record's GUID is its address, not a corrected value.");
     }
     Type type = root;
+    Class<?> holder = root;
     boolean gameText = false;
     for (P4kCorrectionPath.Segment segment : path.segments()) {
-      RecordComponent component = component(recordClass(type, segment), segment.component());
+      holder = recordClass(type, segment);
+      RecordComponent component = component(holder, segment.component());
       if (component.getType() == P4kValueOrigin.class) {
         throw new IllegalArgumentException("An origin is no corrected value: " + path.text());
       }
@@ -133,7 +144,12 @@ final class P4kRecordPaths {
     if (!SCALARS.contains(leaf) && !leaf.isRecord()) {
       throw new IllegalArgumentException("No correction holds a " + leaf.getSimpleName() + ".");
     }
-    return new Target(type, gameText);
+    return new Target(
+        type,
+        gameText,
+        holder,
+        path.segments().getLast().component(),
+        index != null || path.endsAtEntry());
   }
 
   /**
@@ -241,14 +257,25 @@ final class P4kRecordPaths {
     if (selector == null || rest.segments().stream().anyMatch(below -> below.selector() != null)) {
       return null;
     }
-    Located located = read(root, P4kCorrectionPath.parse(place), null);
-    if (located == null || !(located.value() instanceof List<?> list)) {
-      return null;
-    }
-    int position = position(list, selector);
-    List<Record> entries =
-        list.stream().map(P4kRecordPaths::unwrapValue).map(Record.class::cast).toList();
+    List<Record> entries = entries(root, place);
+    int position = position(entries, selector);
     return position < 0 ? null : new InEntry(entries, entries.get(position), rest);
+  }
+
+  /**
+   * Reads the entries of a list of records.
+   *
+   * @param root the record
+   * @param place the list's place, its components joined by {@code .}
+   * @return the entries, empty when the record holds no such list
+   */
+  @NotNull
+  @Unmodifiable
+  static List<Record> entries(@NotNull Record root, @NotNull String place) {
+    Located located = read(root, P4kCorrectionPath.parse(place), null);
+    return located != null && located.value() instanceof List<?> list
+        ? list.stream().map(P4kRecordPaths::unwrapValue).map(Record.class::cast).toList()
+        : List.of();
   }
 
   /**

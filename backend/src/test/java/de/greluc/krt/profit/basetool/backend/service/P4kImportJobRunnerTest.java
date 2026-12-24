@@ -34,6 +34,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportFailure;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJob;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueAdminLiveSync;
@@ -292,7 +293,7 @@ class P4kImportJobRunnerTest {
     whileASyncHoldsTheLock(() -> runner.run(id, P4kImportJobKind.APPLY, ADMIN));
 
     verify(importService, never()).applyImport(any(), any());
-    verify(jobService).markFailed(eq(id), contains("catalogue lock"));
+    verify(jobService).markFailed(id, P4kImportFailure.CATALOGUE_LOCKED);
     verify(cacheEvictionService, never()).evictP4kSyncedMasterData();
   }
 

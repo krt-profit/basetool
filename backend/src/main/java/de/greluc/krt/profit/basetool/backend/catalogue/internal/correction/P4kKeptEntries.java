@@ -19,7 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.correction;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kKeptLists.KeptList;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kRecordLists.RecordList;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kRecordLists.StoredEntries;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -42,10 +43,10 @@ final class P4kKeptEntries {
   private final Record raw;
 
   /** The record's kept lists. */
-  private final List<KeptList> lists;
+  private final List<RecordList> lists;
 
   /** The corrected entries of the lists a correction changed, by place. */
-  private final Map<String, List<Record>> corrected = new HashMap<>();
+  private final Map<String, StoredEntries> corrected = new HashMap<>();
 
   /**
    * Tells whether a correction touches a kept list.
@@ -63,42 +64,63 @@ final class P4kKeptEntries {
    * @param path the correction's path
    * @param index its list index, or {@code null}
    * @param value the corrected value, of the path's type
-   * @return {@code true} when it changed a stored entry or touches no kept list; {@code false} when
-   *     it does not reach a value of one entry, or the entry's key is not in the catalogue's and in
-   *     the stored list exactly once
-   * @throws IllegalArgumentException when the entry cannot hold the value
+   * @return {@code true} when it touches no kept list, changed a stored entry, or no stored entry
+   *     has the key, which {@link #holds} judges; {@code false} when it does not reach a value of
+   *     one entry, the key is not unique in the catalogue's or the stored list, or the entry cannot
+   *     hold the value or would change its key
    */
   boolean correct(
       @NotNull P4kCorrectionPath path, @Nullable Integer index, @Nullable Object value) {
-    KeptList list = listOn(path);
+    RecordList list = listOn(path);
     if (list == null) {
       return true;
     }
     P4kRecordPaths.InEntry reached = P4kRecordPaths.inEntry(raw, path, list.place());
-    if (reached == null || index != null) {
+    StoredEntries stored = entries(list);
+    if (reached == null || index != null || stored == null) {
       return false;
     }
     Object key = list.key(reached.entry());
-    List<Record> stored = corrected.getOrDefault(list.place(), list.entries());
     if (positions(list, reached.list(), key).size() != 1) {
       return false;
     }
-    List<Integer> found = positions(list, stored, key);
-    if (found.size() != 1) {
+    List<Integer> found = positions(list, stored.entries(), key);
+    if (found.isEmpty()) {
+      return true;
+    }
+    if (found.size() > 1) {
       return false;
     }
-    Record entry = stored.get(found.getFirst());
-    if (P4kRecordPaths.read(entry, reached.rest(), null) == null) {
+    Record changed = changed(stored.entries().get(found.getFirst()), reached.rest(), value);
+    if (changed == null || !key.equals(list.key(changed))) {
       return false;
     }
-    Record changed = P4kRecordPaths.replace(entry, reached.rest(), null, value);
-    if (!key.equals(list.key(changed))) {
-      return false;
-    }
-    List<Record> entries = new ArrayList<>(stored);
+    List<Record> entries = new ArrayList<>(stored.entries());
     entries.set(found.getFirst(), changed);
-    corrected.put(list.place(), entries);
+    corrected.put(list.place(), new StoredEntries(stored.rowId(), entries));
     return true;
+  }
+
+  /**
+   * Tells whether the stored list agrees with an applied correction: it holds the entry the
+   * correction changed, or holds none because the corrected entry stores no row.
+   *
+   * @param path the correction's path
+   * @param record the record with every correction
+   * @return {@code false} when a stored entry is missing; {@code true} for a path that touches no
+   *     kept list
+   */
+  boolean holds(@NotNull P4kCorrectionPath path, @NotNull Record record) {
+    RecordList list = listOn(path);
+    if (list == null) {
+      return true;
+    }
+    P4kRecordPaths.InEntry reached = P4kRecordPaths.inEntry(record, path, list.place());
+    StoredEntries stored = entries(list);
+    return reached != null
+        && stored != null
+        && (!list.stores(reached.entry())
+            || positions(list, stored.entries(), list.key(reached.entry())).size() == 1);
   }
 
   /**
@@ -108,12 +130,40 @@ final class P4kKeptEntries {
    */
   @NotNull
   @Unmodifiable
-  Map<String, List<Record>> corrected() {
+  Map<String, StoredEntries> corrected() {
     return Map.copyOf(corrected);
   }
 
   @Nullable
-  private KeptList listOn(@NotNull P4kCorrectionPath path) {
+  private StoredEntries entries(@NotNull RecordList list) {
+    StoredEntries changed = corrected.get(list.place());
+    return changed == null ? list.stored() : changed;
+  }
+
+  /**
+   * Replaces a value of an entry.
+   *
+   * @param entry the entry
+   * @param path the value's path in the entry
+   * @param value the value
+   * @return the entry with the value, or {@code null} when the path reaches nothing in it or it
+   *     cannot hold the value
+   */
+  @Nullable
+  private static Record changed(
+      @NotNull Record entry, @NotNull P4kCorrectionPath path, @Nullable Object value) {
+    if (P4kRecordPaths.read(entry, path, null) == null) {
+      return null;
+    }
+    try {
+      return P4kRecordPaths.replace(entry, path, null, value);
+    } catch (IllegalArgumentException _) {
+      return null;
+    }
+  }
+
+  @Nullable
+  private RecordList listOn(@NotNull P4kCorrectionPath path) {
     return lists.stream()
         .filter(list -> P4kRecordCorrections.overlap(list.place(), path.place()))
         .findFirst()
@@ -122,7 +172,7 @@ final class P4kKeptEntries {
 
   @NotNull
   private static List<Integer> positions(
-      @NotNull KeptList list, @NotNull List<Record> entries, @NotNull Object key) {
+      @NotNull RecordList list, @NotNull List<Record> entries, @NotNull Object key) {
     return IntStream.range(0, entries.size())
         .filter(position -> key.equals(list.key(entries.get(position))))
         .boxed()

@@ -66,6 +66,7 @@ final class ShipLoadoutTrees extends LoadoutTrees<ShipTypeLoadoutPort> {
         records,
         context,
         storedDigests(digestRepository),
+        portRepository.findShipTypeIds(),
         entityManager,
         texts);
     this.portRepository = portRepository;
@@ -111,12 +112,6 @@ final class ShipLoadoutTrees extends LoadoutTrees<ShipTypeLoadoutPort> {
   @Override
   void deleteDigests(@NotNull List<UUID> ownerIds) {
     digestRepository.deleteDigests(ownerIds);
-  }
-
-  @NotNull
-  @Override
-  List<UUID> portOwners() {
-    return portRepository.findShipTypeIds();
   }
 
   @NotNull

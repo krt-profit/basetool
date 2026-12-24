@@ -83,14 +83,15 @@ final class P4kTableSweep {
    * @return {@code true} when the run removes them
    */
   boolean removes(@NotNull String table, int known, int toRemove) {
-    boolean held = P4kSweeper.exceedsMassGuard(known, toRemove) && !context.isOverrideMassGuard();
+    P4kMassGuard.Base base = context.getMassGuard().base(kind, table, known);
+    boolean held = base.isExceededBy(toRemove) && !context.isOverrideMassGuard();
     context
         .getReport()
         .sweepTable(
             kind,
             table,
             held ? P4kSweepOutcome.SKIPPED_MASS_GUARD : P4kSweepOutcome.SWEPT,
-            known,
+            base,
             toRemove);
     return !held;
   }
@@ -104,7 +105,7 @@ final class P4kTableSweep {
    * @return {@code false}, as the run removes nothing
    */
   boolean keeps(@NotNull String table, @NotNull P4kSweepOutcome reason, int known) {
-    context.getReport().sweepTable(kind, table, reason, known, 0);
+    context.getReport().sweepTable(kind, table, reason, P4kMassGuard.Base.of(known), 0);
     return false;
   }
 }

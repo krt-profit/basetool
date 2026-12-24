@@ -14,6 +14,12 @@ import { formatTimestamp } from '/js/catalogue/catalogue-time.js';
 
 const APPLY_MODAL = 'krt-p4k-apply-modal';
 
+/** The statuses that leave open whether the APPLY job was created: the answer came too late. */
+const UNCONFIRMED_STATUSES = [502, 504];
+
+/** How long the page keeps reading the job list for an APPLY whose answer it did not get, in ms. */
+const UNCONFIRMED_WATCH_MS = 120_000;
+
 /** @type {HTMLInputElement | null} */
 let fileInput = null;
 /** @type {HTMLElement | null} */
@@ -49,6 +55,9 @@ let applyTargetId = null;
 let pollTimer = null;
 
 let gated = false;
+
+/** Until when, in epoch ms, the poll waits for an APPLY whose creation nobody confirmed. */
+let watchApplyUntil = 0;
 
 /**
  * The ids of the APPLY jobs the last poll saw queued or running; one that leaves the set finished.
@@ -284,9 +293,9 @@ function isActive(job) {
 }
 
 /**
- * Arms the poll while any job is active and disarms it otherwise, and refreshes the run list, the
- * review list and the due banner once an APPLY the poll saw active has finished; a finished PREVIEW
- * changes none of them.
+ * Arms the poll while any job is active or an unconfirmed APPLY may still appear and disarms it
+ * otherwise, and refreshes the run list, the review list and the due banner once an APPLY the poll saw
+ * active has finished; a finished PREVIEW changes none of them.
  *
  * @param {P4kJob[]} jobs the current jobs
  */
@@ -297,9 +306,11 @@ function pollControl(jobs) {
     );
     if ([...activeApplyIds].some((id) => !applying.has(id))) refreshAfterApply();
     activeApplyIds = applying;
-    if (anyActive && !pollTimer) {
+    if (applying.size > 0) watchApplyUntil = 0;
+    const polling = anyActive || Date.now() < watchApplyUntil;
+    if (polling && !pollTimer) {
         pollTimer = window.setInterval(loadJobs, 3000);
-    } else if (!anyActive) {
+    } else if (!polling) {
         stopPolling();
     }
 }
@@ -327,7 +338,7 @@ function statusChip(job) {
         case 'SUCCEEDED':
             return 'chip--success';
         case 'FAILED':
-            return 'chip--danger';
+            return job.applied ? 'chip--warning' : 'chip--danger';
         default:
             return 'chip--muted';
     }
@@ -349,12 +360,13 @@ function renderJobs(jobs) {
     /** @type {KrtHtml[]} */
     const html = [];
     jobs.forEach((job) => {
+        const build = buildCell(job);
         html.push(
             krtHtml`<tr data-testid="p4k-job-row"><td><span class="cell-title">${
                 job.sourceFilename || ''
-            }</span><span class="cell-sub">${formatTimestamp(job.createdAt)}</span></td><td data-label="${
-                buildHeader
-            }">${buildCell(job)}</td><td data-label="${
+            }</span><span class="cell-sub">${formatTimestamp(job.createdAt)}</span></td>${
+                build ? krtHtml`<td data-label="${buildHeader}">${build}</td>` : krtHtml`<td></td>`
+            }<td data-label="${
                 kindHeader
             }">${kindLabel(job)}</td><td class="cell-status"><span class="chip ${statusChip(
                 job,
@@ -472,7 +484,9 @@ function statusLabel(job) {
         case 'SUCCEEDED':
             return krtI18nText(i18n().statusSucceeded, 'krtP4kImportI18n.statusSucceeded');
         case 'FAILED':
-            return krtI18nText(i18n().statusFailed, 'krtP4kImportI18n.statusFailed');
+            return job.applied
+                ? krtI18nText(i18n().statusApplied, 'krtP4kImportI18n.statusApplied')
+                : krtI18nText(i18n().statusFailed, 'krtP4kImportI18n.statusFailed');
         default:
             return job.status || '';
     }
@@ -594,16 +608,31 @@ function renderBuild(build) {
 }
 
 /**
+ * Why a job failed: that its data are applied when only the work after the commit is missing, the
+ * text of a known reason, else the stored message (REQ-P4K-122).
+ *
+ * @param {P4kJob} job the failed job
+ * @returns {string} the text
+ */
+function failureText(job) {
+    if (job.applied) {
+        return krtI18nText(i18n()['failure.applied'], 'krtP4kImportI18n[failure.applied]');
+    }
+    if (job.failureReason) {
+        const key = `failure.${job.failureReason}`;
+        return krtI18nText(i18n()[key], `krtP4kImportI18n.${key}`);
+    }
+    return job.errorMessage || krtI18nText(i18n().statusFailed, 'krtP4kImportI18n.statusFailed');
+}
+
+/**
  * Summary column text of a job.
  *
  * @param {P4kJob} job the job
  * @returns {string} the summary
  */
 function summaryText(job) {
-    if (job.status === 'FAILED')
-        return (
-            job.errorMessage || krtI18nText(i18n().statusFailed, 'krtP4kImportI18n.statusFailed')
-        );
+    if (job.status === 'FAILED') return failureText(job);
     if (job.status === 'SUCCEEDED')
         return `${String(createdTotal(job.result))} ${krtI18nText(
             i18n().colCreated,
@@ -830,6 +859,22 @@ function sweepText(outcome) {
 }
 
 /**
+ * Says that a sweep was measured against the rows before an import the mass guard held back, and
+ * how many are stored (REQ-P4K-012).
+ *
+ * @param {P4kSweep} sweep the sweep result
+ * @returns {string} the note, empty for a sweep measured against the stored rows
+ */
+function heldBaseText(sweep) {
+    return sweep.stored == null
+        ? ''
+        : krtI18nText(i18n()['sweep.heldBase'], 'krtP4kImportI18n[sweep.heldBase]').replace(
+              '{0}',
+              String(sweep.stored),
+          );
+}
+
+/**
  * Renders what the sweep did, or would do, per kind and per table of item values (REQ-P4K-011,
  * REQ-P4K-012, REQ-P4K-119).
  *
@@ -844,7 +889,9 @@ function renderSweeps(sweeps) {
             (s) =>
                 krtHtml`<tr><th scope="row">${sweepName(s)}</th><td>${sweepText(
                     s.outcome,
-                )}</td><td>${s.known}</td><td>${s.toStamp}</td><td>${s.vanished}</td><td>${
+                )}</td><td>${s.known}<span class="cell-sub">${heldBaseText(
+                    s,
+                )}</span></td><td>${s.toStamp}</td><td>${s.vanished}</td><td>${
                     s.reappeared
                 }</td></tr>`,
         ),
@@ -874,7 +921,7 @@ function renderMassGuard(result) {
         list,
         held.map(
             (s) =>
-                krtHtml`<li>${sweepName(s)}: <span class="data-value">${s.toStamp}</span> / ${s.known}</li>`,
+                krtHtml`<li>${sweepName(s)}: <span class="data-value">${s.toStamp}</span> / ${s.known} <span class="cell-sub">${heldBaseText(s)}</span></li>`,
         ),
     );
 }
@@ -983,6 +1030,30 @@ function cancelApply() {
     krtModal.close(APPLY_MODAL);
 }
 
+/**
+ * Reports an APPLY request that brought no job, and reads the job list again. An APPLY of the
+ * preview that already waits or runs, or an answer that did not arrive, closes the dialog; for the
+ * latter the page watches the list for the job that may still appear.
+ *
+ * @param {number | null} status the HTTP status, null without an answer
+ */
+function applyRefused(status) {
+    const running = status === 409;
+    const unconfirmed = status === null || UNCONFIRMED_STATUSES.includes(status);
+    if (running) {
+        showFrontendErrorToast(krtI18nText(i18n().applyActive, 'krtP4kImportI18n.applyActive'));
+    } else if (unconfirmed) {
+        watchApplyUntil = Date.now() + UNCONFIRMED_WATCH_MS;
+        showFrontendErrorToast(
+            krtI18nText(i18n().applyUnconfirmed, 'krtP4kImportI18n.applyUnconfirmed'),
+        );
+    } else {
+        toastError();
+    }
+    if (running || unconfirmed) cancelApply();
+    loadJobs();
+}
+
 function confirmApply() {
     if (!applyTargetId) return;
     const createNew = !!(createNewEl && createNewEl.checked);
@@ -1002,14 +1073,14 @@ function confirmApply() {
             url,
             submitter: applyConfirmBtn,
             toast: false,
-            onError() {
+            onError(status) {
                 reported = true;
-                toastError();
+                applyRefused(status);
                 return true;
             },
             onNetworkError() {
                 reported = true;
-                toastError();
+                applyRefused(null);
                 return true;
             },
         })

@@ -76,8 +76,8 @@ import org.jetbrains.annotations.Nullable;
  *     then the one per table of item values (REQ-P4K-119); {@code null} in a result stored before
  *     the sweep existed
  * @param massGuardPercent the share of a kind's live P4K-known rows above which the sweep holds the
- *     kind back unless the admin overrides it ({@link P4kSweeper#MASS_GUARD_PERCENT}, REQ-P4K-012);
- *     {@code null} in a result that names none
+ *     kind back unless the admin overrides it ({@link P4kMassGuard#PERCENT}, REQ-P4K-012); {@code
+ *     null} in a result that names none
  */
 public record P4kImportResultDto(
     boolean dryRun,
@@ -121,6 +121,8 @@ public record P4kImportResultDto(
    * @param toStamp the rows the sweep stamps, or would have stamped
    * @param vanished the rows the sweep stamped; in a preview the rows it would stamp
    * @param reappeared stamped rows the run matched again
+   * @param stored the rows stored when the run started, while {@code known} counts only those there
+   *     were before a run whose removal the mass guard still held back; else {@code null}
    */
   public record Sweep(
       P4kKind kind,
@@ -129,7 +131,8 @@ public record P4kImportResultDto(
       int known,
       int toStamp,
       int vanished,
-      int reappeared) {}
+      int reappeared,
+      @Nullable Integer stored) {}
 
   /**
    * The Build of the catalogue and the patch version derived from it (REQ-P4K-005).

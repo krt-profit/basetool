@@ -150,8 +150,10 @@ public enum P4kReviewReason {
   CORRECTION_RAW_CHANGED,
 
   /**
-   * A correction whose path or list index reaches nothing in its record (REQ-P4K-094); the case's
-   * GUID derives from the correction.
+   * A correction the run did not apply (REQ-P4K-092): its path or list index reaches nothing in the
+   * record or no single stored entry, a value it feeds needs another one the catalogue cannot give,
+   * or its list could not be stored with it. The correction may still be right; the case's GUID
+   * derives from it.
    */
   CORRECTION_TARGET_MISSING,
 

@@ -64,6 +64,7 @@ final class ItemLoadoutTrees extends LoadoutTrees<GameItemLoadoutPort> {
         records,
         context,
         storedDigests(digestRepository),
+        portRepository.findOwnerItemIds(),
         entityManager,
         texts);
     this.portRepository = portRepository;
@@ -114,12 +115,6 @@ final class ItemLoadoutTrees extends LoadoutTrees<GameItemLoadoutPort> {
   @Override
   void deleteDigests(@NotNull List<UUID> ownerIds) {
     digestRepository.deleteDigests(ownerIds);
-  }
-
-  @NotNull
-  @Override
-  List<UUID> portOwners() {
-    return portRepository.findOwnerItemIds();
   }
 
   @NotNull

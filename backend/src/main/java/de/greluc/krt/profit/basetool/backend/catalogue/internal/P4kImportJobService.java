@@ -23,12 +23,14 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportFailure;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJob;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobStatus;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBuild;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.livesync.api.AdminDashboardLiveSync;
@@ -67,6 +69,10 @@ public class P4kImportJobService {
 
   /** Maximum stored length of the display filename (matches the {@code source_filename} column). */
   private static final int MAX_FILENAME_LENGTH = 255;
+
+  /** The statuses of a job that has not ended. */
+  private static final List<P4kImportJobStatus> ACTIVE =
+      List.of(P4kImportJobStatus.PENDING, P4kImportJobStatus.RUNNING);
 
   private final P4kImportJobRepository jobRepository;
   private final P4kImportJobPayloadRepository payloadRepository;
@@ -124,6 +130,7 @@ public class P4kImportJobService {
    * @throws NotFoundException if no job has the given id
    * @throws BadRequestException if the referenced job is not a finished preview, or its uploaded
    *     catalog is no longer available
+   * @throws BusinessConflictException if an APPLY of this preview is being created, waits or runs
    */
   @Transactional
   @NotNull
@@ -138,6 +145,10 @@ public class P4kImportJobService {
     }
     if (preview.getStatus() != P4kImportJobStatus.SUCCEEDED) {
       throw new BadRequestException("The preview has not finished successfully yet.");
+    }
+    if (jobRepository.claim(previewJobId).isEmpty()
+        || jobRepository.existsByPreviewJobIdAndStatusIn(previewJobId, ACTIVE)) {
+      throw new BusinessConflictException("An APPLY of this preview already waits or runs.");
     }
 
     P4kImportJob job = new P4kImportJob();
@@ -255,16 +266,40 @@ public class P4kImportJobService {
   }
 
   /**
-   * Advances a job to {@link P4kImportJobStatus#FAILED FAILED}, storing the reason and stamping
+   * Advances a job to {@link P4kImportJobStatus#FAILED FAILED} for a known reason and stamps {@code
+   * finished_at}.
+   *
+   * @param jobId the job id
+   * @param reason the reason
+   */
+  @Transactional
+  public void markFailed(@NotNull UUID jobId, @NotNull P4kImportFailure reason) {
+    fail(requireJob(jobId), reason, null);
+  }
+
+  /**
+   * Advances a job to {@link P4kImportJobStatus#FAILED FAILED} for any other reason and stamps
    * {@code finished_at}.
    *
    * @param jobId the job id
-   * @param message the human-readable failure reason
+   * @param message the message of the failure
    */
   @Transactional
   public void markFailed(@NotNull UUID jobId, @NotNull String message) {
-    P4kImportJob job = requireJob(jobId);
+    fail(requireJob(jobId), null, message);
+  }
+
+  /**
+   * Ends a job as failed.
+   *
+   * @param job the managed job
+   * @param reason the known reason, or {@code null}
+   * @param message the message of a failure without a known reason, or {@code null}
+   */
+  private void fail(
+      @NotNull P4kImportJob job, @Nullable P4kImportFailure reason, @Nullable String message) {
     job.setStatus(P4kImportJobStatus.FAILED);
+    job.setFailureReason(reason);
     job.setErrorMessage(message);
     job.setFinishedAt(Instant.now());
     recordTerminalOutcome(job, MetricNames.OUTCOME_FAILED);
@@ -296,25 +331,18 @@ public class P4kImportJobService {
    * Reconciles jobs left {@link P4kImportJobStatus#PENDING PENDING} / {@link
    * P4kImportJobStatus#RUNNING RUNNING} by a backend restart to {@link P4kImportJobStatus#FAILED
    * FAILED}. The single-thread import executor does not survive a restart, so such a job can never
-   * make progress; flipping it lets the admin see it failed (and re-run) instead of a spinner that
-   * never resolves. Runs once on {@link ApplicationReadyEvent}.
+   * make progress; flipping it lets the admin see it failed instead of a spinner that never
+   * resolves. An interrupted APPLY may have committed already ({@link P4kImportJobDto#applied()}).
+   * Runs once on {@link ApplicationReadyEvent}.
    */
   @Transactional
   @EventListener(ApplicationReadyEvent.class)
   public void failOrphanedJobs() {
-    List<P4kImportJob> orphans =
-        jobRepository.findByStatusIn(
-            List.of(P4kImportJobStatus.PENDING, P4kImportJobStatus.RUNNING));
+    List<P4kImportJob> orphans = jobRepository.findByStatusIn(ACTIVE);
     if (orphans.isEmpty()) {
       return;
     }
-    Instant now = Instant.now();
-    for (P4kImportJob job : orphans) {
-      job.setStatus(P4kImportJobStatus.FAILED);
-      job.setErrorMessage("Interrupted by a backend restart; re-run the import.");
-      job.setFinishedAt(now);
-      recordTerminalOutcome(job, MetricNames.OUTCOME_FAILED);
-    }
+    orphans.forEach(job -> fail(job, P4kImportFailure.INTERRUPTED, null));
     log.warn("Reconciled {} orphaned P4K import job(s) to FAILED on startup.", orphans.size());
   }
 

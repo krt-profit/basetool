@@ -110835,6 +110835,9 @@
       "P4kImportJobDto" : {
         "type" : "object",
         "properties" : {
+          "applied" : {
+            "type" : "boolean"
+          },
           "buildCheck" : {
             "$ref" : "#/components/schemas/BuildCheck"
           },
@@ -110847,6 +110850,10 @@
           },
           "errorMessage" : {
             "type" : "string"
+          },
+          "failureReason" : {
+            "type" : "string",
+            "enum" : [ "INTERRUPTED", "CATALOGUE_LOCKED", "OLDER_BUILD", "SAME_BUILD", "UNREADABLE", "TOO_LARGE", "UNSUPPORTED" ]
           },
           "fileSizeBytes" : {
             "type" : "integer",
@@ -118143,6 +118150,10 @@
             "enum" : [ "SWEPT", "SKIPPED_PARTIAL", "SKIPPED_EMPTY", "SKIPPED_DUPLICATE_GUID", "SKIPPED_MASS_GUARD" ]
           },
           "reappeared" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stored" : {
             "type" : "integer",
             "format" : "int32"
           },

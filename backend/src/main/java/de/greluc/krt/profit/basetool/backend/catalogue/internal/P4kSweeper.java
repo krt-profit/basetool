@@ -43,20 +43,14 @@ import org.springframework.stereotype.Component;
 /**
  * The orphan sweep of a P4K run (REQ-P4K-011, REQ-P4K-012, ADR-0336): per kind, on a valid census
  * only, it stamps {@code p4k_deleted_at} on every P4K-known row whose GUID the catalogue no longer
- * lists, unless that would stamp more than {@value #MASS_GUARD_PERCENT} % of the kind's live
- * P4K-known rows and the admin did not override the guard. Runs after the reconcilers, inside the
- * run's transaction; a preview computes the same report and writes nothing.
+ * lists, unless the mass guard ({@link P4kMassGuard}) holds that back and the admin did not
+ * override it. Runs after the reconcilers, inside the run's transaction; a preview computes the
+ * same report and writes nothing.
  */
 @Component
 @RequiredArgsConstructor
 @Slf4j
 public class P4kSweeper {
-
-  /**
-   * The share of a kind's live P4K-known rows, those no sweep stamped yet, above which the sweep
-   * needs the admin's override.
-   */
-  static final int MASS_GUARD_PERCENT = 5;
 
   private final EntityManager entityManager;
 
@@ -80,18 +74,6 @@ public class P4kSweeper {
   }
 
   /**
-   * Whether stamping or removing a number of rows passes the mass guard.
-   *
-   * @param live the live P4K-known rows of a kind, those no sweep stamped yet, or the rows of a
-   *     table
-   * @param toStamp the rows the run would stamp or remove
-   * @return {@code true} when that is more than {@value #MASS_GUARD_PERCENT} % of the live rows
-   */
-  static boolean exceedsMassGuard(int live, int toStamp) {
-    return (long) toStamp * 100 > (long) live * MASS_GUARD_PERCENT;
-  }
-
-  /**
    * Sweeps one kind and records the outcome in the report. An APPLY that keeps rows the catalogue
    * does not list withdraws their origins (REQ-P4K-085).
    *
@@ -110,21 +92,23 @@ public class P4kSweeper {
             .map(P4kRecord::parsedGuid)
             .filter(Objects::nonNull)
             .collect(Collectors.toSet());
-    List<P4kKnownRow> live = liveRows(target);
-    List<P4kKnownRow> unlisted = live.stream().filter(row -> !listed.contains(row.guid())).toList();
+    List<P4kKnownRow> unlisted =
+        liveRows(target).stream().filter(row -> !listed.contains(row.guid())).toList();
+    P4kMassGuard guard = context.getMassGuard();
     P4kImportReport report = context.getReport();
     if (obstacle != null) {
-      report.sweep(kind, obstacle, live.size(), 0);
+      report.sweep(kind, obstacle, P4kMassGuard.Base.of(guard.live(kind)), 0);
       keep(target, unlisted, context);
       return false;
     }
-    boolean guarded = exceedsMassGuard(live.size(), unlisted.size());
+    P4kMassGuard.Base base = guard.base(kind);
+    boolean guarded = base.isExceededBy(unlisted.size());
     if (guarded && !context.isOverrideMassGuard()) {
-      report.sweep(kind, P4kSweepOutcome.SKIPPED_MASS_GUARD, live.size(), unlisted.size());
+      report.sweep(kind, P4kSweepOutcome.SKIPPED_MASS_GUARD, base, unlisted.size());
       keep(target, unlisted, context);
       return false;
     }
-    report.sweep(kind, P4kSweepOutcome.SWEPT, live.size(), unlisted.size());
+    report.sweep(kind, P4kSweepOutcome.SWEPT, base, unlisted.size());
     unlisted.forEach(row -> report.vanished(kind, row));
     if (context.isApply()) {
       change(target, unlisted, row -> row.setP4kDeletedAt(context.getNow()));
@@ -166,7 +150,7 @@ public class P4kSweeper {
   }
 
   /**
-   * Reads the live P4K-known rows of a kind, the base of the sweep and of its mass guard.
+   * Reads the live P4K-known rows of a kind, those the sweep checks.
    *
    * @param target the kind's table
    * @return every row with a P4K GUID that no sweep stamped yet

@@ -32,8 +32,9 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
+import java.util.function.ToLongFunction;
+import java.util.stream.Collectors;
 import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -106,9 +107,42 @@ class P4kDefaultMountReconciler
 
   @Override
   @NotNull
-  Mounts unattestedRow(@NotNull P4kVehicleMounts entry) {
-    UUID vehicle = Objects.requireNonNull(P4kGuids.parse(entry.vehicleGuid()));
-    return new Mounts(vehicle, entry.editable(), entry.fixed(), null);
+  List<Mounts> unattestedRows(@NotNull List<P4kVehicleMounts> entries) {
+    return byVehicle(entries, null);
+  }
+
+  /**
+   * Whether a vehicle has a row: it needs an editable or a fixed mount.
+   *
+   * @param entry the mounts of a vehicle
+   * @return {@code false} for a vehicle with neither
+   */
+  @Override
+  boolean isStored(@NotNull P4kVehicleMounts entry) {
+    return entry.editable() > 0 || entry.fixed() > 0;
+  }
+
+  /**
+   * Counts the vehicles whose summed mounts exceed what a row holds.
+   *
+   * @param entries the mounts per breakdown row
+   * @return the vehicles
+   */
+  @Override
+  int conflicts(@NotNull List<P4kVehicleMounts> entries) {
+    return exceeding(entries, P4kVehicleMounts::editable)
+        + exceeding(entries, P4kVehicleMounts::fixed);
+  }
+
+  private int exceeding(
+      @NotNull List<P4kVehicleMounts> entries, @NotNull ToLongFunction<P4kVehicleMounts> count) {
+    return (int)
+        entries.stream()
+            .collect(Collectors.groupingBy(this::key, Collectors.summingLong(count)))
+            .values()
+            .stream()
+            .filter(sum -> sum > Integer.MAX_VALUE)
+            .count();
   }
 
   @Override
@@ -122,16 +156,16 @@ class P4kDefaultMountReconciler
    * mount.
    *
    * @param vehicles the mounts per breakdown row
-   * @param origin the origin of the item's mounts value
+   * @param origin the origin of the item's mounts value, {@code null} for unattested rows
    * @return the mounts per vehicle, ordered
    */
   @NotNull
   private List<Mounts> byVehicle(
-      @NotNull List<P4kVehicleMounts> vehicles, @NotNull P4kValueOrigin origin) {
+      @NotNull List<P4kVehicleMounts> vehicles, @Nullable P4kValueOrigin origin) {
     Map<UUID, Mounts> byVehicle = new HashMap<>();
     for (P4kVehicleMounts vehicle : vehicles) {
       UUID guid = P4kGuids.parse(vehicle.vehicleGuid());
-      if (guid != null && (vehicle.editable() > 0 || vehicle.fixed() > 0)) {
+      if (guid != null && isStored(vehicle)) {
         byVehicle.merge(
             guid, new Mounts(guid, vehicle.editable(), vehicle.fixed(), origin), Mounts::plus);
       }

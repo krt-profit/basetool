@@ -52,10 +52,10 @@ public final class P4kUnreadStats {
 
   /**
    * Whether every base value a corrected place feeds can be computed: each further source of it is
-   * readable or corrected as well.
+   * readable or one of the record's corrections gives it, whichever was made first.
    *
-   * @param corrected the record with its corrections
-   * @param corrections the corrections
+   * @param corrected the record with all its corrections
+   * @param corrections all corrections of the record
    * @param place the corrected place
    * @return {@code false} when a source of such a value stays unknown
    */

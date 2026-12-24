@@ -78,6 +78,30 @@ public interface P4kImportChangeRepository extends JpaRepository<P4kImportChange
       P4kChangeType changeType, Collection<UUID> runIds, Collection<UUID> guids);
 
   /**
+   * Lists the skipped sweeps for one of some reasons after which no run swept the same kind or
+   * table: every later run either skipped it for another reason or is an earlier hold of the row
+   * listed.
+   *
+   * @param skipped the change type of a skipped sweep
+   * @param reasons the {@code field_name}s that count
+   * @return at most one row per kind and table, the newest
+   */
+  @Query(
+      """
+      SELECT c FROM P4kImportChange c JOIN P4kImportRun r ON r.id = c.runId
+      WHERE c.changeType = :skipped AND c.fieldName IN :reasons
+      AND NOT EXISTS (
+        SELECT l.id FROM P4kImportRun l
+        WHERE l.appliedAt > r.appliedAt
+        AND NOT EXISTS (
+          SELECT s.id FROM P4kImportChange s
+          WHERE s.runId = l.id AND s.kind = c.kind AND s.changeType = :skipped
+          AND s.className IS NOT DISTINCT FROM c.className AND s.fieldName NOT IN :reasons))
+      """)
+  List<P4kImportChange> findStandingHolds(
+      @Param("skipped") P4kChangeType skipped, @Param("reasons") Collection<String> reasons);
+
+  /**
    * Deletes the rows of one change type and some kinds that every run but one wrote (REQ-P4K-014);
    * flushes the persistence context first, so the kept run's pending rows are written before.
    *

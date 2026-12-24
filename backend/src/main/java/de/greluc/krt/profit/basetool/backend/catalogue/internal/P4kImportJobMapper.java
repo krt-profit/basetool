@@ -25,6 +25,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobStatus;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kChangeNumber;
 import de.greluc.krt.profit.basetool.logging.ParseFailures;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
@@ -38,8 +40,8 @@ import tools.jackson.databind.ObjectMapper;
  * MapStruct mapper on purpose: the job's {@code result_json} column is stored as plain JSON text
  * and must be <em>deserialized</em> back into a {@link P4kImportResultDto}, which MapStruct cannot
  * do, so the {@link ObjectMapper} is wired in by constructor and used in {@link #parseResult}. A
- * finished preview also gets its Build compared with the newest applied run (REQ-P4K-107), read
- * once per mapping call.
+ * finished preview also gets its Build compared with the newest applied run (REQ-P4K-107), and a
+ * failed APPLY whether its run was committed (REQ-P4K-122); each is read once per mapping call.
  */
 @Component
 @RequiredArgsConstructor
@@ -48,6 +50,7 @@ public class P4kImportJobMapper {
 
   private final ObjectMapper objectMapper;
   private final P4kBuildOrder buildOrder;
+  private final P4kImportRunRepository runRepository;
 
   /**
    * Maps one job entity to its boundary DTO, deserializing the stored result when the run has
@@ -63,7 +66,7 @@ public class P4kImportJobMapper {
 
   /**
    * Maps a list of job entities to DTOs, preserving order. The newest applied run is read once, and
-   * only when a finished preview is among the jobs.
+   * only when a finished preview is among the jobs; the runs of the failed APPLYs likewise.
    *
    * @param jobs the job entities
    * @return the DTO views
@@ -74,18 +77,36 @@ public class P4kImportJobMapper {
         jobs.stream().anyMatch(P4kImportJobMapper::isFinishedPreview)
             ? buildOrder.newestAppliedRun().orElse(null)
             : null;
-    return jobs.stream().map(job -> mapAgainst(job, newest)).toList();
+    Set<UUID> applied = appliedAmong(jobs);
+    return jobs.stream()
+        .map(job -> mapAgainst(job, newest, isFailedApply(job) && applied.contains(job.getId())))
+        .toList();
   }
 
   /**
-   * Maps one job entity against an already read newest applied run.
+   * Finds the failed APPLYs whose run was committed.
+   *
+   * @param jobs the job entities
+   * @return the ids of those jobs
+   */
+  @NotNull
+  private Set<UUID> appliedAmong(@NotNull List<P4kImportJob> jobs) {
+    List<UUID> failed =
+        jobs.stream().filter(P4kImportJobMapper::isFailedApply).map(P4kImportJob::getId).toList();
+    return failed.isEmpty() ? Set.of() : runRepository.findJobIdsAmong(failed);
+  }
+
+  /**
+   * Maps one job entity against the runs already read.
    *
    * @param job the job entity
    * @param newest the newest applied run, or {@code null} when none exists or the job needs none
+   * @param applied whether the job is a failed APPLY whose run was committed
    * @return the DTO view
    */
   @NotNull
-  private P4kImportJobDto mapAgainst(@NotNull P4kImportJob job, @Nullable P4kImportRun newest) {
+  private P4kImportJobDto mapAgainst(
+      @NotNull P4kImportJob job, @Nullable P4kImportRun newest, boolean applied) {
     P4kImportResultDto result = parseResult(job.getResultJson());
     return new P4kImportJobDto(
         job.getId(),
@@ -99,7 +120,9 @@ public class P4kImportJobMapper {
         job.getPreviewJobId(),
         result,
         isFinishedPreview(job) ? buildCheck(result, newest) : null,
+        job.getFailureReason(),
         job.getErrorMessage(),
+        applied,
         job.getCreatedAt(),
         job.getStartedAt(),
         job.getFinishedAt());
@@ -114,6 +137,16 @@ public class P4kImportJobMapper {
   private static boolean isFinishedPreview(@NotNull P4kImportJob job) {
     return job.getKind() == P4kImportJobKind.PREVIEW
         && job.getStatus() == P4kImportJobStatus.SUCCEEDED;
+  }
+
+  /**
+   * Tells whether a job is an APPLY that failed, the only job whose run is looked up.
+   *
+   * @param job the job entity
+   * @return {@code true} for a {@code FAILED} APPLY
+   */
+  private static boolean isFailedApply(@NotNull P4kImportJob job) {
+    return job.getKind() == P4kImportJobKind.APPLY && job.getStatus() == P4kImportJobStatus.FAILED;
   }
 
   /**

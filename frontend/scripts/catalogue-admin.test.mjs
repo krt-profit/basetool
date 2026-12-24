@@ -819,6 +819,24 @@ await test('refreshing a review queue that shrank reloads its last page', async 
     assert.equal(pager.hidden, true);
 });
 
+await test('the reason of a case is an element beside its readiness, so the stacked list separates them', async () => {
+    const rows = new FakeElement('krt-p4k-cases');
+    const report = p4kReport({ [rows.id]: rows });
+    const cell = /\["<span>","<\/span>"\],"values":\["reason\.NAME_TAKEN"\]/;
+    const one = { id: 'c-1', version: 0, kind: 'ITEM', reason: 'NAME_TAKEN', guid: 'g' };
+    report.fn('refreshAfterApply')();
+    await report.answer('/resource-groups', []);
+    await report.answer('/materials', []);
+    await report.answer('/review-workspace?', {
+        content: [
+            { id: 'g-1', count: 1, readiness: 'NEEDS_MAPPING', representative: one },
+            { id: 'g-2', count: 2, readiness: 'NEEDS_MAPPING', kind: 'ITEM', reason: 'NAME_TAKEN' },
+        ],
+    });
+    assert.equal(rows.markup.length, 2);
+    rows.markup.forEach((row) => assert.match(JSON.stringify(row), cell));
+});
+
 await test('a pledge-dataset case offers KEEP but never HIDE', async () => {
     const cases = new FakeElement('krt-p4k-cases');
     const report = p4kReport({ [cases.id]: cases });
@@ -1134,8 +1152,9 @@ await test('a slower earlier read of the due signal never overwrites the newer b
  * Loads the P4K import module with the report module replaced by a recorder.
  *
  * @param {string} [fetchStub] the transport stand-in
+ * @param {Record<string, FakeElement>} [elements] the elements by id
  */
-function p4kImport(fetchStub) {
+function p4kImport(fetchStub, elements = {}) {
     const extra = {
         '/js/catalogue/p4k-report.js': [
             'function openReport() {}',
@@ -1143,7 +1162,7 @@ function p4kImport(fetchStub) {
         ].join('\n'),
     };
     if (fetchStub) extra['/js/kernel/krt-fetch.js'] = fetchStub;
-    return load('catalogue/p4k-import.js', {}, undefined, extra);
+    return load('catalogue/p4k-import.js', elements, undefined, extra);
 }
 
 await test('a finished PREVIEW leaves the runs and cases alone; a finished APPLY refreshes them', () => {
@@ -1177,6 +1196,107 @@ await test('the pledge dataset counts towards the created rows and the would-be 
     assert.equal(page.fn('createdTotal')(result), 11);
     assert.equal(page.fn('wouldCreate')(result), 6, 'the box also creates the concept ships');
     assert.equal(page.fn('wouldCreate')({ ...result, shipPledges: null }), 3);
+});
+
+await test('a sweep measured against the rows before a held import says so beside the number', () => {
+    const rows = new FakeElement('krt-p4k-sweeps');
+    const list = new FakeElement('krt-p4k-mass-guard');
+    const page = p4kImport(undefined, { [rows.id]: rows, [list.id]: list });
+    page.fn('window.krtP4kImportI18n')['sweep.heldBase'] = 'before the held import; {0} stored';
+    const held = { kind: 'ITEM', outcome: 'SKIPPED_MASS_GUARD', known: 50, toStamp: 3 };
+    const sweeps = [held, { ...held, stored: 80 }];
+
+    page.fn('renderSweeps')(sweeps);
+    page.fn('renderMassGuard')({ sweeps });
+
+    [rows, list].forEach(({ markup }) => {
+        assert.doesNotMatch(JSON.stringify(markup[0]), /before the held import/);
+        assert.match(JSON.stringify(markup[1]), /before the held import; 80 stored/);
+    });
+});
+
+await test('a failed job shows the text of its reason, and one that committed says the data are applied', () => {
+    const page = p4kImport();
+    const i18n = page.fn('window.krtP4kImportI18n');
+    i18n['failure.INTERRUPTED'] = 'nothing written';
+    i18n['failure.applied'] = 'data applied';
+    const failed = { kind: 'APPLY', status: 'FAILED', failureReason: 'INTERRUPTED' };
+    const committed = { ...failed, applied: true };
+
+    assert.equal(page.fn('summaryText')(failed), 'nothing written');
+    assert.equal(page.fn('statusChip')(failed), 'chip--danger');
+    assert.equal(page.fn('summaryText')(committed), 'data applied');
+    assert.equal(page.fn('statusChip')(committed), 'chip--warning');
+    assert.equal(page.fn('statusLabel')(committed), 'krtP4kImportI18n.statusApplied');
+    assert.equal(
+        page.fn('summaryText')({ status: 'FAILED', errorMessage: 'stored text' }),
+        'stored text',
+        'a job without a reason shows its message',
+    );
+});
+
+await test('a job without a Build has no Build label in the stacked list', () => {
+    const rows = new FakeElement('krt-p4k-jobs');
+    rows.closest = () => null;
+    const page = p4kImport(undefined, { [rows.id]: rows });
+    page.fn('jobsBody = document.getElementById("krt-p4k-jobs")');
+    page.fn('window.krtP4kImportI18n').colBuild = 'Build';
+    page.fn('renderJobs')([{ id: 'j-1', kind: 'APPLY', status: 'RUNNING' }]);
+    assert.doesNotMatch(JSON.stringify(rows.markup), /Build/);
+    page.fn('renderJobs')([
+        { id: 'j-2', kind: 'APPLY', status: 'SUCCEEDED', result: { build: { version: '4.10' } } },
+    ]);
+    assert.match(JSON.stringify(rows.markup), /"values":\["Build",/);
+});
+
+/**
+ * Confirms the APPLY dialog against a transport that fails, and returns the page afterwards.
+ *
+ * @param {number | null} status the HTTP status, null for no answer at all
+ */
+async function applyAnswered(status) {
+    const page = p4kImport(
+        [
+            'const krtFetch = {',
+            `  write(opts) { const s = ${status};`,
+            '    if (s === null) opts.onNetworkError(new Error("gone")); else opts.onError(s, null);',
+            '    return Promise.resolve({ ok: false }); },',
+            '  get(url) { __ui.reads = (__ui.reads || 0) + 1;',
+            '    return Promise.resolve({ ok: true, json: () => Promise.resolve([]) }); },',
+            '};',
+        ].join('\n'),
+    );
+    page.fn('applyTargetId = "p-1"');
+    page.fn('confirmApply')();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return page;
+}
+
+await test('an APPLY without an answer closes the dialog, says so and keeps reading the list', async () => {
+    for (const status of [504, null]) {
+        const page = await applyAnswered(status);
+        assert.deepEqual(page.ui.errors, ['krtP4kImportI18n.applyUnconfirmed']);
+        assert.equal(page.ui.closed.length, 1);
+        assert.equal(page.ui.reads, 1, 'the list is read at once');
+        assert.ok(page.fn('pollTimer'), 'the poll waits for the job that may still appear');
+
+        page.fn('pollControl')([{ id: 'a-1', kind: 'APPLY', status: 'RUNNING' }]);
+        page.fn('pollControl')([{ id: 'a-1', kind: 'APPLY', status: 'SUCCEEDED' }]);
+        assert.equal(page.fn('pollTimer'), null, 'the poll ends with the job it waited for');
+    }
+});
+
+await test('an APPLY refused beside a running one says so and reads the list; another error keeps the dialog', async () => {
+    const refused = await applyAnswered(409);
+    assert.deepEqual(refused.ui.errors, ['krtP4kImportI18n.applyActive']);
+    assert.equal(refused.ui.closed.length, 1);
+    assert.equal(refused.ui.reads, 1);
+
+    const failed = await applyAnswered(400);
+    assert.deepEqual(failed.ui.errors, ['krtP4kImportI18n.error']);
+    assert.equal(failed.ui.closed.length, 0);
+    assert.equal(failed.ui.reads, 1);
+    assert.equal(failed.fn('pollTimer'), null);
 });
 
 await test('an upload above the multipart limit names the size limit', async () => {
