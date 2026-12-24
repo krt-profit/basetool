@@ -117,20 +117,15 @@ public final class CandidateSearch {
   /** Plans the best terminals of both rankings and those always shown for every ship. */
   @NotNull
   private List<Candidate> plannedShipByShip(@NotNull List<Candidate> candidates) {
-    Set<Candidate> finalists = new LinkedHashSet<>(bestHere(candidates, PLANNED_AFTER_STOP));
-    finalists.addAll(bestWithOnward(candidates, PLANNED_AFTER_STOP));
-    int planned = finalists.size();
-    finalists.addAll(bestHere(candidates, FINALISTS));
-    finalists.addAll(bestWithOnward(candidates, FINALISTS));
-    candidates.stream().filter(this::isAlwaysShown).forEach(finalists::add);
-    List<Candidate> exact = new ArrayList<>();
-    for (Candidate finalist : finalists) {
-      if (planned-- <= 0 && stopped.getAsBoolean()) {
-        break;
-      }
-      rate(finalist.stop(), true).ifPresent(exact::add);
-    }
-    return exact;
+    Set<Candidate> best = new LinkedHashSet<>(bestHere(candidates, PLANNED_AFTER_STOP));
+    best.addAll(bestWithOnward(candidates, PLANNED_AFTER_STOP));
+    Set<Candidate> others = new LinkedHashSet<>(bestHere(candidates, FINALISTS));
+    others.addAll(bestWithOnward(candidates, FINALISTS));
+    candidates.stream().filter(this::isAlwaysShown).forEach(others::add);
+    others.removeAll(best);
+    return Stream.concat(best.stream(), others.stream().takeWhile(_ -> !stopped.getAsBoolean()))
+        .flatMap(finalist -> rate(finalist.stop(), true).stream())
+        .toList();
   }
 
   /** Lists the terminals that are not on the route yet and trade what is asked for. */
