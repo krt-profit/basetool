@@ -40,7 +40,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Component
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 class UnitLagerMapStock implements MapStockSource {
 
   /** Who may open the page of the unit's Lager. */
@@ -59,6 +58,7 @@ class UnitLagerMapStock implements MapStockSource {
 
   @Override
   @NotNull
+  @Transactional(readOnly = true)
   public MapStockPage read(@NotNull UUID placeId, @NotNull Pageable page) {
     if (PAGE_ROLES.stream().map(Roles::authority).noneMatch(authHelperService::hasReachableRole)) {
       return MapStockPage.EMPTY;

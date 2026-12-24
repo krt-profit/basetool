@@ -38,7 +38,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Component
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 class UnitRefineryMapStock implements MapStockSource {
 
   private final RefineryOrderQueryService orders;
@@ -54,6 +53,7 @@ class UnitRefineryMapStock implements MapStockSource {
 
   @Override
   @NotNull
+  @Transactional(readOnly = true)
   public MapStockPage read(@NotNull UUID placeId, @NotNull Pageable page) {
     return authHelperService
         .currentUserId()

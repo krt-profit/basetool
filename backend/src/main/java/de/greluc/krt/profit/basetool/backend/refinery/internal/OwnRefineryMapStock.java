@@ -33,7 +33,6 @@ import org.springframework.transaction.annotation.Transactional;
 /** Shows the caller's own refinery orders at a place of the starmap (REQ-MAP-020). */
 @Component
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 class OwnRefineryMapStock implements MapStockSource {
 
   private final RefineryOrderQueryService orders;
@@ -48,6 +47,7 @@ class OwnRefineryMapStock implements MapStockSource {
 
   @Override
   @NotNull
+  @Transactional(readOnly = true)
   public MapStockPage read(@NotNull UUID placeId, @NotNull Pageable page) {
     return authHelperService
         .currentUserId()
