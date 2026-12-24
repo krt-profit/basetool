@@ -127,12 +127,21 @@ class LoadoutConditions {
       @NotNull Map<UUID, List<CraftingRecipe>> recipes) {
     boolean stale = false;
     boolean flagged = false;
+    LoadoutStatuses statuses = LoadoutStatuses.NONE;
     if (equipment != null) {
-      stale = LoadoutResolver.resolve(header.shipTypeId(), equipment, catalogue).stale();
+      ResolvedLoadout resolved = LoadoutResolver.resolve(header.shipTypeId(), equipment, catalogue);
+      stale = resolved.stale();
+      statuses = LoadoutStatuses.of(resolved);
       flagged = equipment.entries().values().stream().anyMatch(entry -> flagged(entry, recipes));
     }
     return new LoadoutCondition(
-        header.loadoutId(), header.shipId(), header.ownerId(), equipment == null, stale, flagged);
+        header.loadoutId(),
+        header.shipId(),
+        header.ownerId(),
+        equipment == null,
+        stale,
+        flagged,
+        statuses.digest());
   }
 
   private static boolean flagged(

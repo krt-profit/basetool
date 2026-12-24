@@ -31,6 +31,7 @@ import org.jetbrains.annotations.NotNull;
  * @param dormant whether the ship's type carries no loadouts at present; then nothing else holds
  * @param stale whether an entry or the paint no longer holds (REQ-LOADOUT-016)
  * @param qualityFlagged whether a quality is stored for a position the recipe no longer has
+ * @param statusDigest the digest of the status of every entry and of the paint (REQ-LXCH-003)
  */
 record LoadoutCondition(
     @NotNull UUID loadoutId,
@@ -38,7 +39,8 @@ record LoadoutCondition(
     @NotNull UUID ownerId,
     boolean dormant,
     boolean stale,
-    boolean qualityFlagged) {
+    boolean qualityFlagged,
+    @NotNull String statusDigest) {
 
   /**
    * Tells whether the loadout carries the flag its owner sees.
@@ -47,5 +49,15 @@ record LoadoutCondition(
    */
   boolean needsAttention() {
     return stale || qualityFlagged;
+  }
+
+  /**
+   * Tells whether an entry, the paint or the whole loadout stands differently.
+   *
+   * @param before the condition of the same loadout at another time
+   * @return {@code true} when a status or being dormant differs
+   */
+  boolean statusesDiffer(@NotNull LoadoutCondition before) {
+    return dormant != before.dormant || !statusDigest.equals(before.statusDigest);
   }
 }
