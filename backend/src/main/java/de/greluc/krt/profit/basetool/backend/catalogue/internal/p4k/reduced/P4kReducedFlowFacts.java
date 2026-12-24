@@ -139,19 +139,33 @@ final class P4kReducedFlowFacts {
   @NotNull
   static Map<GameItemFact, Double> read(@NotNull JsonNode row) {
     Map<GameItemFact, Double> values = new EnumMap<>(GameItemFact.class);
-    Set<GameItemFact> taken = EnumSet.noneOf(GameItemFact.class);
     Set<String> seen = new HashSet<>();
     for (JsonNode state : P4kReducedCells.list(row.get("states"))) {
       String name = P4kReducedCells.text(state.get("name"));
       if (name == null || !(ONLINE.equals(name) || TRAVELLING.equals(name)) || !seen.add(name)) {
         continue;
       }
-      for (JsonNode delta : P4kReducedCells.list(state.get("deltas"))) {
-        readConsumption(name, delta, values, taken);
-      }
+      values.putAll(consumptions(name, state));
       if (ONLINE.equals(name)) {
         readRanges(P4kReducedCells.field(state, "powerRanges"), values);
       }
+    }
+    return values;
+  }
+
+  /**
+   * Reads what a component consumes in one state.
+   *
+   * @param name the state's name
+   * @param state the state
+   * @return the finite amounts by fact; two deltas of one fact count by the first alone
+   */
+  private static @NotNull Map<GameItemFact, Double> consumptions(
+      @NotNull String name, @NotNull JsonNode state) {
+    Map<GameItemFact, Double> values = new EnumMap<>(GameItemFact.class);
+    Set<GameItemFact> taken = EnumSet.noneOf(GameItemFact.class);
+    for (JsonNode delta : P4kReducedCells.list(state.get("deltas"))) {
+      readConsumption(name, delta, values, taken);
     }
     return values;
   }
@@ -169,18 +183,11 @@ final class P4kReducedFlowFacts {
     boolean online = false;
     boolean drawnElsewhere = false;
     for (JsonNode state : P4kReducedCells.list(row.get("states"))) {
-      boolean consumed = false;
-      Set<GameItemFact> read = EnumSet.noneOf(GameItemFact.class);
-      for (JsonNode delta : P4kReducedCells.list(state.get("deltas"))) {
-        if (consumes(delta, resource)) {
-          consumed = true;
-          Map<GameItemFact, Double> values = new EnumMap<>(GameItemFact.class);
-          readConsumption(ONLINE, delta, values, EnumSet.noneOf(GameItemFact.class));
-          read.addAll(values.keySet());
-        }
-      }
+      boolean consumed =
+          P4kReducedCells.list(state.get("deltas")).stream()
+              .anyMatch(delta -> consumes(delta, resource));
       if (ONLINE.equals(P4kReducedCells.text(state.get("name")))) {
-        if (!online && consumed && !statesDraw(read, resource)) {
+        if (!online && consumed && !statesDraw(consumptions(ONLINE, state).keySet(), resource)) {
           return true;
         }
         online = true;

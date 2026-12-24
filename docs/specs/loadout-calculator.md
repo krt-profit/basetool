@@ -156,6 +156,8 @@ The sums per weapon group come with REQ-LCALC-006.
   - the export mounts it without defining it, and it is no vehicle: it counts as drawing nothing, by
     the assumption of REQ-LCALC-001;
   - it is a docked vehicle, or the export names it without a GUID: it is missing.
+- **A sum to which nothing contributes** is absent, unless an assumption says so: then it has no value and
+  carries the assumption. A sum without any known value keeps its assumptions as well.
 - Each sum names a missing part once.
 - A cargo grid whose restriction is not stated has no value. A part of unknown type on a port that
   takes a grid may be one and is named; a part known to be none is not.
@@ -174,8 +176,9 @@ The sums per weapon group come with REQ-LCALC-006.
 - [x] A part that draws an unstated amount and one the export names without a GUID leave the drawn sum
   incomplete, and each is named once.
 - [x] An undefined part on a port that takes a grid is named in the cargo sum.
+- [x] An assumption stays with a sum that has no known value.
 
-**Tests:** `LoadoutCalculationServiceTest`, `LoadoutFormulaParityTest`
+**Tests:** `InstalledSumTest`, `LoadoutCalculationServiceTest`, `LoadoutFormulaParityTest`
 
 #### REQ-LCALC-005 — The calculator works on the resolved loadout
 

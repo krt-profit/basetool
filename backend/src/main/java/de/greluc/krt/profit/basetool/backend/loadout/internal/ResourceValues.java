@@ -115,7 +115,8 @@ final class ResourceValues {
    *
    * @param parts the mounted parts
    * @param resource the resource
-   * @return the amounts by unit, or {@code null} when nothing draws the resource
+   * @return the amounts by unit, or {@code null} when nothing draws the resource and nothing is
+   *     assumed about that
    */
   private static @Nullable LoadoutSumDto<Map<ResourceFlowUnit, Double>> drawn(
       @NotNull List<CountedPart> parts, @NotNull Drawn resource) {

@@ -253,6 +253,16 @@ class P4kReducedLoadoutValuesTest {
   }
 
   @Test
+  void aSecondReadableDraw_doesNotStandInForAnUnreadableFirst() {
+    values.accept(
+        RESOURCES,
+        states(
+            drawing("Online", consumption("Power", UNREADABLE), consumption("Power", number(3)))));
+
+    assertThat(read().unstatedDraw()).isEqualTo(stated(new UnstatedDrawValues(true, false)));
+  }
+
+  @Test
   void theComponentWithTheLowestOrdinal_standsForItsItem() {
     for (int ordinal : new int[] {4, 2, 7}) {
       values.accept(
