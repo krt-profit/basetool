@@ -26,7 +26,7 @@ import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 
 /** What a request demands of a stop: its place filters and rating thresholds (REQ-TRADE-128). */
-public final class StopRules {
+public final class TerminalRules {
 
   private final PlaceRules places;
   private final RatingAdmission thresholds;
@@ -39,7 +39,7 @@ public final class StopRules {
    * @param offers the rating thresholds
    * @param ratings the aggregates the thresholds are compared with
    */
-  public StopRules(
+  public TerminalRules(
       @NotNull RoutePlaceFilters places,
       @NotNull RouteOfferFilters offers,
       @NotNull RouteRatings ratings) {

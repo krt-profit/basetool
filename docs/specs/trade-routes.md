@@ -585,7 +585,7 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 
 - [x] A threshold leaves an object with too few ratings in the route.
 
-**Enforced by (the threshold):** `RatingAdmissionTest`, `StopRulesTest`, `RouteRequestValidationTest`
+**Enforced by (the threshold):** `RatingAdmissionTest`, `TerminalRulesTest`, `RouteRequestValidationTest`
 
 #### REQ-TRADE-027 — Stop overheads are stored per member; the form is kept per browser
 
@@ -2510,7 +2510,7 @@ spec).
 - [ ] A terminal whose station is unlinked shows "Ort nicht verknüpft" and stays in a route with a
   danger threshold.
 
-**Enforced by:** `StoredTradeCatalogueIntegrationTest`, `StopRulesTest` · **Code:**
+**Enforced by:** `StoredTradeCatalogueIntegrationTest`, `TerminalRulesTest` · **Code:**
 `TerminalPlaceObjects.placeByTerminal`
 
 #### REQ-TRADE-117 — A rating report is one member's observation on one visit
@@ -2653,7 +2653,7 @@ spec).
 
 - [ ] Two members' danger reports show the mean marked "wenige Meldungen" and exclude nothing.
 
-**Enforced by:** `RatingAggregationTest`, `StopRulesTest`
+**Enforced by:** `RatingAggregationTest`, `TerminalRulesTest`
 
 #### REQ-TRADE-126 — Danger and bugs show a mean; availability a reliability
 
@@ -2696,7 +2696,7 @@ spec).
 - [x] A danger threshold of 3 excludes both terminals of a place with danger 3.5 from 3 members.
 - [x] An availability threshold removes only the one commodity side, not the terminal.
 
-**Enforced by:** `StopRulesTest`, `RouteMarketTest`
+**Enforced by:** `TerminalRulesTest`, `RouteMarketTest`
 
 ### Rating surfaces
 

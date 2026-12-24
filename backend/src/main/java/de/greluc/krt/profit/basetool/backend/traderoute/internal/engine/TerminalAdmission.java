@@ -29,7 +29,7 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class TerminalAdmission {
 
-  private final StopRules rules;
+  private final TerminalRules rules;
   private final Set<UUID> excluded;
   private final Set<UUID> named;
 
@@ -40,7 +40,7 @@ public final class TerminalAdmission {
    * @param ratings the aggregates its thresholds are compared with
    */
   public TerminalAdmission(@NotNull RouteQuery query, @NotNull RouteRatings ratings) {
-    rules = new StopRules(query.places(), query.offers(), ratings);
+    rules = new TerminalRules(query.places(), query.offers(), ratings);
     excluded = query.excludedTerminalIds();
     named = query.namedTerminalIds();
   }

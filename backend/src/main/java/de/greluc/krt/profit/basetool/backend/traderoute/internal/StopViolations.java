@@ -22,7 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopViolation;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.StopRules;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.TerminalRules;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -39,7 +39,7 @@ final class StopViolations {
   private final RouteRequest request;
   private final Map<UUID, RouteTerminal> terminals;
   private final Set<UUID> avoided;
-  private final StopRules rules;
+  private final TerminalRules rules;
 
   /**
    * Reads the rules.
@@ -51,7 +51,8 @@ final class StopViolations {
     this.terminals = request.snapshot().terminals();
     this.avoided = request.data().geometry().avoidedTerminals(request.travel().avoided());
     this.rules =
-        new StopRules(this.request.places(), this.request.offers(), request.snapshot().ratings());
+        new TerminalRules(
+            this.request.places(), this.request.offers(), request.snapshot().ratings());
   }
 
   /**

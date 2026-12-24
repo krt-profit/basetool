@@ -39,7 +39,7 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /** What a rating threshold excludes (REQ-TRADE-116, REQ-TRADE-125, REQ-TRADE-128). */
-class StopRulesTest {
+class TerminalRulesTest {
 
   private static final UUID STATION = new UUID(1, 1);
   private static final RouteTerminal ADMIN_OFFICE = terminal(1, STATION);
@@ -52,7 +52,7 @@ class StopRulesTest {
 
   @Test
   void aDangerThresholdExcludesEveryTerminalOfThePlaceOnly() {
-    StopRules rules = rules(ratings(RatingObject.danger(STATION), "3.5", true));
+    TerminalRules rules = rules(ratings(RatingObject.danger(STATION), "3.5", true));
 
     assertThat(rules.brokenBy(ADMIN_OFFICE)).containsExactly(StopViolation.DANGER);
     assertThat(rules.brokenBy(TRADE_DESK)).containsExactly(StopViolation.DANGER);
@@ -62,7 +62,7 @@ class StopRulesTest {
 
   @Test
   void aBugThresholdExcludesTheRatedTerminalOnly() {
-    StopRules rules = rules(ratings(RatingObject.bugs(ADMIN_OFFICE.id()), "4.0", true));
+    TerminalRules rules = rules(ratings(RatingObject.bugs(ADMIN_OFFICE.id()), "4.0", true));
 
     assertThat(rules.brokenBy(ADMIN_OFFICE)).containsExactly(StopViolation.BUGS);
     assertThat(rules.brokenBy(TRADE_DESK)).isEmpty();
@@ -70,7 +70,7 @@ class StopRulesTest {
 
   @Test
   void tooFewMembersExcludeNothing() {
-    StopRules rules = rules(ratings(RatingObject.danger(STATION), "5.0", false));
+    TerminalRules rules = rules(ratings(RatingObject.danger(STATION), "5.0", false));
 
     assertThat(rules.brokenBy(ADMIN_OFFICE)).isEmpty();
   }
@@ -88,8 +88,8 @@ class StopRulesTest {
         .isTrue();
   }
 
-  private static StopRules rules(RouteRatings ratings) {
-    return new StopRules(RoutePlaceFilters.DEFAULT, THRESHOLDS, ratings);
+  private static TerminalRules rules(RouteRatings ratings) {
+    return new TerminalRules(RoutePlaceFilters.DEFAULT, THRESHOLDS, ratings);
   }
 
   private static RouteRatings ratings(RatingObject object, String value, boolean conclusive) {
