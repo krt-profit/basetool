@@ -137,7 +137,7 @@ class StarmapMeasuringE2eTest {
       press(shops, "Enter");
       assertThat(shops).hasAttribute("aria-current", "page");
 
-      press(page.locator("#starmap-filter [aria-controls]"), "Enter");
+      press(page.locator("#starmap-filter > [aria-controls]"), "Enter");
       Locator outposts = page.locator("#starmap-filter [data-map-filter='kind:OUTPOST']");
       press(outposts, "Enter");
       assertThat(row(page, EAST)).hasCount(0);
