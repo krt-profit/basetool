@@ -62,7 +62,28 @@ function heirOf(region, { data, waited }) {
 }
 
 /**
- * Shows markup in a region.
+ * Puts the fields of a region back to what its markup says. A choice of the member changes a field
+ * but not the markup, so equal markup alone does not tell what the field shows.
+ *
+ * @param {HTMLElement} region the region
+ */
+function restoreFields(region) {
+    for (const field of region.querySelectorAll(
+        'option, input[type="checkbox"], input[type="radio"]',
+    )) {
+        if ('defaultSelected' in field) {
+            const option = /** @type {HTMLOptionElement} */ (field);
+            option.selected = option.defaultSelected;
+        } else {
+            const box = /** @type {HTMLInputElement} */ (field);
+            box.checked = box.defaultChecked;
+        }
+    }
+}
+
+/**
+ * Shows markup in a region. Its options, switches and radios show what the markup says afterwards,
+ * also when it stays the same.
  *
  * @param {HTMLElement} region the region
  * @param {KrtHtml} markup the markup
@@ -70,7 +91,10 @@ function heirOf(region, { data, waited }) {
  */
 export function updateRegion(region, markup) {
     const text = String(markup);
-    if (shownMarkup.get(region) === text) return false;
+    if (shownMarkup.get(region) === text) {
+        restoreFields(region);
+        return false;
+    }
     const active = /** @type {HTMLElement | null} */ (document.activeElement);
     const held =
         active && region.contains(active)

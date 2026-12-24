@@ -1604,6 +1604,17 @@ val testStarmapGlobeJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/vendor"))
   }
 
+val testStarmapRegionJs =
+  registerNodeScriptTest(
+    "testStarmapRegionJs",
+    "Tests of the parts of the starmap page: written only when they change, their fields as the state says.",
+    "scripts/starmap-region.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testStarmapWaysJs =
   registerNodeScriptTest(
     "testStarmapWaysJs",
@@ -2074,6 +2085,7 @@ tasks.named("check").configure {
     testStarmapSurfaceJs,
     testStarmapStepsJs,
     testStarmapMeasureJs,
+    testStarmapRegionJs,
     testStarmapWaysJs,
     testLoanerMatrixJs,
     testLoanerPairsJs,

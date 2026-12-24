@@ -403,7 +403,7 @@ const panelOf = (page) => page.element('starmap-measure-body').markup;
 
     await page.click('starmap-measure-body', { measureDo: 'back' });
     assert.equal((panelOf(page).match(/data-measure-point=/g) || []).length, 2);
-    assert.match(page.voice(), /measure\.taken/);
+    assert.match(page.voice(), /measure\.taken.*measure\.total/, 'the shorter total is said');
 
     let stopped = 0;
     page.element('starmap').fire('keydown', {
@@ -529,6 +529,10 @@ const panelOf = (page) => page.element('starmap-measure-body').markup;
     await page.click('starmap-measure-body', { measureRemove: '2' });
     assert.deepEqual(page.measured.at(-1), ['lorville', 'twin-a', 'twin-c']);
     assert.doesNotMatch(panelOf(page), /measure\.missing/);
+    assert.ok(
+        page.said().some((text) => /measure\.removed/.test(text)),
+        'taking out a missing point is said',
+    );
 }
 
 {
@@ -586,8 +590,13 @@ const DRIVES = {
     ],
 };
 const AVOIDED = {
-    connections: [{ gatewayOrbitId: 'g1', otherGatewayOrbitId: 'g2' }],
-    starSystemIds: ['pyro'],
+    connections: [
+        {
+            gatewayOrbitId: '0e2e0000-0000-4000-8000-000000000001',
+            otherGatewayOrbitId: '0e2e0000-0000-4000-8000-000000000002',
+        },
+    ],
+    starSystemIds: ['0e2e0000-0000-4000-8000-000000000003'],
 };
 
 /** Answers with a time when a ship is named, and with a detour while something is avoided. */
@@ -676,6 +685,69 @@ async function measuring(options = {}) {
     await page.change('starmap-measure-ship', { id: 'starmap-measure-ship', value: '' });
     assert.deepEqual(page.conditions.at(-1), {});
     assert.equal(page.remembered().measure.ship, null);
+}
+
+{
+    const page = await measuring();
+    const ship = (value) =>
+        page.change('starmap-measure-ship', { id: 'starmap-measure-ship', value });
+    const drive = page.element('starmap-measure-drive');
+    for (const next of ['type:pisces', 'own:mine', 'type:gladius']) {
+        await ship('type:gladius');
+        await page.change('starmap-measure-drive', { id: 'starmap-measure-drive', value: 'atlas' });
+        assert.equal(drive.value, 'atlas');
+        await ship(next);
+        assert.equal(page.conditions.at(-1).ship.quantumDriveId, undefined);
+        assert.equal(drive.value, '', 'another ship shows its own drive');
+    }
+    await page.change('starmap-measure-drive', { id: 'starmap-measure-drive', value: 'atlas' });
+    await ship('');
+    await ship('type:gladius');
+    assert.equal(drive.value, '', 'so does a ship chosen after none');
+}
+
+{
+    const page = await measuring({
+        measure: ({ points }) =>
+            Promise.resolve({
+                ok: true,
+                status: 200,
+                body: {
+                    sections: points
+                        .slice(1)
+                        .map((_, at) => known(5, at === 0 ? { seconds: 90 } : { untimed: 'STAR' })),
+                    drive: { gameItemId: 'beacon', source: 'FACTORY', estimates: [] },
+                },
+            }),
+        stored: { measure: { ship: { type: 'pisces' } } },
+    });
+    await page.click('starmap-list', { mapId: 'twin-b' });
+    assert.doesNotMatch(page.voice(), /1:30/, 'the total has no time');
+    assert.match(panelOf(page), /measure\.flightOnly/, 'the time of a section says what it is');
+}
+
+{
+    const page = await measuring({ avoided: AVOIDED });
+    const field = page.element('starmap-measure-avoid');
+    field.checked = true;
+    await page.change('starmap-measure-avoid', {});
+    const fewer = { ...AVOIDED, starSystemIds: [] };
+    await page.avoidElsewhere(fewer);
+    assert.deepEqual(page.conditions.at(-1), { avoided: fewer }, 'another tab changes the way');
+    await page.avoidElsewhere({ connections: [], starSystemIds: [] });
+    assert.match(page.element('starmap-measure-avoid-hint').markup, /measure\.avoid\.none/);
+}
+
+{
+    const { gatewayOrbitId } = AVOIDED.connections[0];
+    const page = await measuring({
+        avoided: {
+            connections: [...AVOIDED.connections, { gatewayOrbitId, otherGatewayOrbitId: 'g2' }],
+            starSystemIds: ['pyro', 7, ...AVOIDED.starSystemIds],
+        },
+        stored: { measure: { ship: null, avoid: true } },
+    });
+    assert.deepEqual(page.conditions.at(-1), { avoided: AVOIDED }, 'a broken id is left out');
 }
 
 {

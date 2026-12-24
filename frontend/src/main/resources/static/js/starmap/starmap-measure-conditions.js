@@ -304,6 +304,12 @@ export class MeasuringConditions {
         this.ports.onChange();
     }
 
+    /** Takes over the avoided places another tab has changed. */
+    avoidedElsewhere() {
+        this.render();
+        if (this.ports.choice.avoid) this.ports.onChange();
+    }
+
     /** Reads again what could not be read. */
     async reload() {
         if (this.lost === 'drives') await (this.drivesRead = this.readDrives());

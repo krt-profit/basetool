@@ -34,6 +34,9 @@
 /** The key of the lists in the browser's storage. */
 export const ROUTE_AVOIDANCES_KEY = 'trade_route_avoidances';
 
+/** How the id of an orbit or a star system is written. */
+const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
+
 /**
  * Reads the lists.
  *
@@ -44,7 +47,7 @@ export function readRouteAvoidances(storage) {
     try {
         const { connections, starSystemIds } =
             JSON.parse(storage().getItem(ROUTE_AVOIDANCES_KEY) || '{}') || {};
-        const isId = (/** @type {unknown} */ id) => typeof id === 'string';
+        const isId = (/** @type {unknown} */ id) => typeof id === 'string' && UUID.test(id);
         return {
             connections: (Array.isArray(connections) ? connections : [])
                 .filter((entry) => isId(entry?.gatewayOrbitId) && isId(entry?.otherGatewayOrbitId))

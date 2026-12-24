@@ -23,7 +23,7 @@
  */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
-import { readRouteAvoidances } from '/js/kernel/krt-route-avoidances.js';
+import { ROUTE_AVOIDANCES_KEY, readRouteAvoidances } from '/js/kernel/krt-route-avoidances.js';
 import { MeasuringConditions } from '/js/starmap/starmap-measure-conditions.js';
 import { isEnterable } from '/js/starmap/starmap-model.js';
 import { Measurement } from '/js/starmap/starmap-measurement.js';
@@ -188,8 +188,29 @@ export class Measuring {
 
     /** Says the total once every value is there. */
     sayTotal() {
-        const { total } = this.measurement.view();
-        if (total) this.page.map.say(mapText('measure.total', totalText(total)));
+        this.page.map.say(this.totalNews().join(''));
+    }
+
+    /**
+     * Words the total for a screen reader.
+     *
+     * @returns {string[]} the total; empty while a value is due and without a section
+     */
+    totalNews() {
+        const { total, state } = this.measurement.view();
+        return total && state === 'rest' ? [mapText('measure.total', totalText(total))] : [];
+    }
+
+    /**
+     * Takes a point out and says so, with the total when no value is due.
+     *
+     * @param {number} index its place in the chain
+     */
+    takeOut(index) {
+        const { name } = this.measurement.points[index];
+        this.hint = null;
+        this.measurement.remove(index);
+        this.page.map.say([mapText('measure.removed', name), ...this.totalNews()].join('. '));
     }
 
     /**
@@ -243,7 +264,7 @@ export class Measuring {
         if (what === 'end') this.end();
         else if (what === 'back') {
             this.measurement.takeBack();
-            map.say(mapText('measure.taken'));
+            map.say([mapText('measure.taken'), ...this.totalNews()].join('. '));
         } else if (what === 'retry') this.retry();
         else if (what === 'body' && map.place.focus !== null) {
             this.pick(map.place.focus);
@@ -264,7 +285,7 @@ export class Measuring {
         this.measurement.measure();
     }
 
-    /** Binds the buttons and Escape. */
+    /** Binds the buttons, Escape and the avoided places another tab changes. */
     bind() {
         const { page, toggle, body } = this.parts;
         toggle.addEventListener('click', () => (this.active ? this.end() : this.start()));
@@ -274,10 +295,11 @@ export class Measuring {
             const { measureDo, measurePoint, measureRemove } = button.dataset;
             if (measurePoint !== undefined) {
                 this.page.map.look(this.measurement.points[Number(measurePoint)].id);
-            } else if (measureRemove !== undefined) {
-                this.hint = null;
-                this.measurement.remove(Number(measureRemove));
-            } else this.act(measureDo);
+            } else if (measureRemove !== undefined) this.takeOut(Number(measureRemove));
+            else this.act(measureDo);
+        });
+        window.addEventListener('storage', ({ key }) => {
+            if (key === ROUTE_AVOIDANCES_KEY || key === null) this.conditions.avoidedElsewhere();
         });
         page.addEventListener('keydown', (event) => {
             if (event.key !== 'Escape' || event.defaultPrevented || !this.active) return;

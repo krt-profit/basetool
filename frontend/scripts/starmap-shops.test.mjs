@@ -77,6 +77,10 @@ class FakeElement extends HTMLElement {
         return false;
     }
 
+    querySelectorAll() {
+        return [];
+    }
+
     closest(selector) {
         return this.matches(selector) ? this : null;
     }

@@ -95,6 +95,47 @@ class PagePart extends FakeElement {
     }
 }
 
+/** A field of options that keeps what was chosen until its markup is written again. */
+class SelectPart extends PagePart {
+    set innerHTML(value) {
+        this.markup = String(value);
+        this.options = [...this.markup.matchAll(/<option value="([^"]*)"( selected)?>/g)].map(
+            ([, option, selected]) => this.option(option, selected !== undefined),
+        );
+        this.value = (this.options.find((each) => each.defaultSelected) ?? this.options[0])?.value;
+    }
+
+    option(value, defaultSelected) {
+        const choose = (selected) => {
+            if (selected) this.value = value;
+            else if (this.value === value) this.value = this.options[0].value;
+        };
+        return {
+            value,
+            defaultSelected,
+            set selected(selected) {
+                choose(selected);
+            },
+        };
+    }
+
+    querySelectorAll(selector) {
+        return selector.includes('option') ? this.options : [];
+    }
+}
+
+/** The live region, which remembers every text it was given. */
+class VoicePart extends PagePart {
+    set textContent(value) {
+        super.textContent = value;
+        (this.said ??= []).push(value);
+    }
+
+    get textContent() {
+        return super.textContent;
+    }
+}
+
 /** One object of an answer at a position in kilometres. */
 export function object(id, kind, [x, y, z], extra = {}) {
     return {
@@ -167,6 +208,9 @@ export async function open({
     const drawing = new PagePart('drawing');
     const observers = [];
     const elements = {
+        'starmap-voice': new VoicePart('starmap-voice'),
+        'starmap-measure-ship': new SelectPart('starmap-measure-ship'),
+        'starmap-measure-drive': new SelectPart('starmap-measure-drive'),
         'starmap-menu': new PagePart('starmap-menu', menu),
         'starmap-canvas': new PagePart('starmap-canvas', {
             '.map-starfield': new PagePart('stars'),
@@ -291,6 +335,12 @@ export async function open({
     };
     return {
         resize,
+        /** Changes the avoided places in another tab, and tells the page so. */
+        avoidElsewhere: async (lists) => {
+            kept.set('trade_route_avoidances', JSON.stringify(lists));
+            returning.get('storage')({ key: 'trade_route_avoidances' });
+            await rest();
+        },
         /** Tells the page that its window has the focus again. */
         windowFocused: () => returning.get('focus')(),
         /** Tells the page that its tab is in front again or no longer. */
@@ -357,6 +407,8 @@ export async function open({
         },
         view: () => menu['[data-map-view-name]'].textContent,
         views: () => menu['[data-map-views]'].markup,
+        /** Lists what the live region has said. */
+        said: () => element('starmap-voice').said,
         voice: () => element('starmap-voice').textContent,
         list: () => element('starmap-list').markup,
         crumbs: () => element('starmap-crumbs').markup,

@@ -150,12 +150,13 @@ export function totalText({ state, metres, seconds }) {
  * @param {MeasuringPage['flight']} flight the chosen ship, or null
  * @returns {string[]} the drive, what is estimated and what the time leaves out; nothing without a ship
  */
-function flightFacts({ total, sections, drive }, flight) {
+function flightFacts({ sections, drive }, flight) {
     if (flight === null || !sections.some(({ state }) => state === 'known')) return [];
     if (drive === null) return [mapText('measure.drive.none')];
     const name = flight.driveName(drive.gameItemId);
+    const isTimed = sections.some(({ section }) => typeof section?.seconds === 'number');
     return [
-        ...(total && total.seconds !== null ? [mapText('measure.flightOnly')] : []),
+        ...(isTimed ? [mapText('measure.flightOnly')] : []),
         ...(name === null ? [] : [mapText('measure.drive.used', name)]),
         ...(drive.estimates ?? []).map((estimate) => mapText(`measure.drive.${estimate}`)),
     ];
