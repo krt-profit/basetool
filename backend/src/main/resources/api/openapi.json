@@ -110971,7 +110971,7 @@
           },
           "massGuardIgnored" : {
             "type" : "string",
-            "enum" : [ "PREVIEW_OUTDATED", "PREVIEW_UNREADABLE" ]
+            "enum" : [ "PREVIEW_OUTDATED", "PREVIEW_UNREADABLE", "REMOVAL_GREW" ]
           },
           "massGuardPercent" : {
             "type" : "integer",

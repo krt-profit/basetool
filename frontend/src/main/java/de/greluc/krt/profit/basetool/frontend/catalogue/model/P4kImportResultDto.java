@@ -79,7 +79,8 @@ import java.util.List;
  * @param standingHolds what the mass guard holds back since an earlier run and the run leaves
  *     standing, or {@code null} in a result stored without them
  * @param basedOnRunId the newest applied run when the run was computed, or {@code null}
- * @param massGuardIgnored why the ticked mass-guard box released nothing, or {@code null}
+ * @param massGuardIgnored why the ticked mass-guard box did not count, or not everywhere, or {@code
+ *     null}
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @DtoMirror

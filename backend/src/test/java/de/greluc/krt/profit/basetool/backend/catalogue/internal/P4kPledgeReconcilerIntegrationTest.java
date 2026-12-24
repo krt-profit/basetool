@@ -558,7 +558,7 @@ class P4kPledgeReconcilerIntegrationTest {
     P4kImportContext context = apply(catalogue, false);
     context.setMassGuard(
         new P4kMassGuard(
-            Map.of(), Map.of(), Set.of(new P4kMassGuard.Guarded(P4kKind.SHIP_PLEDGE, null))));
+            Map.of(), Map.of(), Map.of(new P4kMassGuard.Guarded(P4kKind.SHIP_PLEDGE, null), 2)));
 
     assertThat(pledgeReconciler.reconcile(catalogue, context)).isTrue();
 

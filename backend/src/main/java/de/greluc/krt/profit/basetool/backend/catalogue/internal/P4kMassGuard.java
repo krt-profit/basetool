@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -34,7 +35,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * % of a kind's or a table's rows only when the admin overrides it. While the guard holds rows
  * back, the share is taken of the rows there were before, so the rows a held run adds never make
  * room for the removal it held back. A hold ends when the admin releases it, or when a run settles
- * it; the admin releases only what the applied preview named.
+ * it; the admin releases only what the applied preview named, and no larger removal than it showed.
  */
 final class P4kMassGuard {
 
@@ -53,11 +54,14 @@ final class P4kMassGuard {
   /** The rows before the held run, by what the guard holds back. */
   private final Map<Guarded, Integer> heldBases;
 
-  /** What the admin lets the run remove or stop holding. */
-  private final Set<Guarded> released;
+  /** What the admin lets the run remove or stop holding, each with the most rows it may lose. */
+  private final Map<Guarded, Integer> released;
 
   /** What the run settled: it judged every row, or it holds the removal back anew. */
   private final Set<Guarded> settled = new HashSet<>();
+
+  /** Whether a released kind or table would have lost more rows than the preview showed. */
+  private boolean outgrown;
 
   /**
    * Creates the guard of a run.
@@ -69,10 +73,10 @@ final class P4kMassGuard {
   P4kMassGuard(
       @NotNull Map<P4kKind, Integer> live,
       @NotNull Map<Guarded, Integer> heldBases,
-      @NotNull Set<Guarded> released) {
+      @NotNull Map<Guarded, Integer> released) {
     this.live = Map.copyOf(live);
     this.heldBases = Map.copyOf(heldBases);
-    this.released = Set.copyOf(released);
+    this.released = Map.copyOf(released);
   }
 
   /**
@@ -82,32 +86,34 @@ final class P4kMassGuard {
    */
   @NotNull
   static P4kMassGuard idle() {
-    return new P4kMassGuard(Map.of(), Map.of(), Set.of());
+    return new P4kMassGuard(Map.of(), Map.of(), Map.of());
   }
 
   /**
-   * Lists what a preview named as held: what it would hold back itself, and the holds of earlier
-   * runs it would leave standing.
+   * Lists what a preview named as held: what it would hold back itself, with the rows it showed,
+   * and the holds of earlier runs it would leave standing, for which it showed no removal.
    *
    * @param preview the preview's result, or {@code null} when none can be read
-   * @return the named kinds and tables; none for a result that names no holds
+   * @return the shown rows by kind and table; none for a result that names no holds
    */
   @NotNull
   @Unmodifiable
-  static Set<Guarded> namedBy(@Nullable P4kImportResultDto preview) {
+  static Map<Guarded, Integer> namedBy(@Nullable P4kImportResultDto preview) {
     if (preview == null) {
-      return Set.of();
+      return Map.of();
     }
-    Set<Guarded> named = new HashSet<>();
+    Map<Guarded, Integer> named = new HashMap<>();
     if (preview.sweeps() != null) {
       preview.sweeps().stream()
           .filter(sweep -> sweep.outcome() == P4kSweepOutcome.SKIPPED_MASS_GUARD)
-          .forEach(sweep -> named.add(new Guarded(sweep.kind(), sweep.dataset())));
+          .forEach(sweep -> named.put(new Guarded(sweep.kind(), sweep.dataset()), sweep.toStamp()));
     }
     if (preview.standingHolds() != null) {
-      preview.standingHolds().forEach(hold -> named.add(new Guarded(hold.kind(), hold.dataset())));
+      preview
+          .standingHolds()
+          .forEach(hold -> named.putIfAbsent(new Guarded(hold.kind(), hold.dataset()), 0));
     }
-    return Set.copyOf(named);
+    return Map.copyOf(named);
   }
 
   /**
@@ -169,14 +175,32 @@ final class P4kMassGuard {
   }
 
   /**
-   * Whether the admin released a kind or a table, so the run may remove more than the guard allows.
+   * Decides whether the admin released a removal the guard would hold back. One larger than the
+   * applied preview showed is not released, and {@link #isOutgrown()} tells so afterwards.
    *
    * @param kind the kind
    * @param table the table's name in the report, {@code null} for the kind itself
-   * @return {@code true} when the applied preview named it and the admin ticked the box
+   * @param toRemove the rows the run would stamp or remove
+   * @return {@code true} when the admin ticked the box and the preview named at least that many
    */
-  boolean isReleased(@NotNull P4kKind kind, @Nullable String table) {
-    return released.contains(new Guarded(kind, table));
+  boolean releases(@NotNull P4kKind kind, @Nullable String table, int toRemove) {
+    Integer shown = released.get(new Guarded(kind, table));
+    if (shown == null) {
+      return false;
+    }
+    boolean covered = toRemove <= shown;
+    outgrown |= !covered;
+    return covered;
+  }
+
+  /**
+   * Whether the run held back a released kind or table because the removal was larger than the
+   * preview showed.
+   *
+   * @return {@code true} when that happened at least once
+   */
+  boolean isOutgrown() {
+    return outgrown;
   }
 
   /**
@@ -206,7 +230,7 @@ final class P4kMassGuard {
   private List<P4kImportResultDto.Hold> unsettled(boolean ofReleased) {
     return heldBases.entrySet().stream()
         .filter(hold -> !settled.contains(hold.getKey()))
-        .filter(hold -> released.contains(hold.getKey()) == ofReleased)
+        .filter(hold -> released.containsKey(hold.getKey()) == ofReleased)
         .map(hold ->
             new P4kImportResultDto.Hold(
                 hold.getKey().kind(), hold.getKey().table(), hold.getValue()))

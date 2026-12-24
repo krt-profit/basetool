@@ -601,7 +601,8 @@ do next:
   upload. The page says so, closes the dialog and reads the job list for two more minutes, until a
   job of the same preview appears that the list did not hold when the request was sent. A read that
   fails, a dialog cancelled meanwhile and the APPLY of another preview do not end that wait; a second
-  APPLY without an answer is waited for beside the first. An answer refused as redirected counts as a
+  APPLY without an answer is waited for beside the first, and a job ends the wait of the oldest
+  one it can answer. An answer refused as redirected counts as a
   failed read; only a gate that sends the browser to its page ends the poll.
 - **The page follows a job to its end.** It reads the list every three seconds while a job waits or
   runs, and from the moment the server created one. Up to 19 failed reads in a row change nothing;
@@ -631,6 +632,10 @@ do next:
   one that finished before the page opened refreshes nothing.
 - [x] A job the list shows before the answer is lost, and one whose dialog was cancelled during the
   request, is still recognised as the awaited one.
+- [x] Two APPLYs without an answer are both awaited: a job ends one wait only, and the missing one is
+  named when its time is over.
+- [x] An answer refused as redirected leaves the page reading and is named like any failed read; a
+  gate ends the poll without a note.
 - [x] Failed reads leave the poll of an active job running until the 20th in a row, and so they do
   before the first list; the end of the poll and the end of the wait are each named on the page.
 - [x] An answer older than the one shown, or asked for before a job was created, changes nothing.
@@ -950,6 +955,13 @@ not offer the box; the check inside the APPLY decides, under the lock it holds. 
 cannot be read releases nothing either (`PREVIEW_UNREADABLE`), and the server log warns. The page shows
 the reason in the result panel, above the holds that stand.
 
+**The box releases no more than the preview showed.** A merge, a correction or an assigned review
+case can add rows a run would remove without any run in between. So a named kind or table is let go
+only while its removal is not larger than the number the preview showed; for a hold the preview only
+listed as standing that number is 0. A larger removal stays held, the other named ones are still
+released, and the result says so (`massGuardIgnored` = `REMOVAL_GREW`). Both conditions hold
+together: the same newest run, and no larger removal.
+
 While the smaller number counts, the preview and the
 result name it with a note and the stored number beside it, and the row's reason is
 `SKIPPED_MASS_GUARD_HELD_BASE`. A preview measures and reports as the APPLY does.
@@ -972,9 +984,11 @@ result name it with a note and the stored number beside it, and the row's reason
   unreadable list or value of a listed item and with rows whose item is not listed; the report names
   the hold, and the next complete catalogue is held against the same number.
 - [x] An APPLY with partial items still removes the rows a listed item's list no longer names.
-- [x] With the box, an APPLY of a preview releases nothing once another run was applied since, for a
+- [x] With the box, an APPLY of a preview releases nothing once a run was applied since, for a
   kind and for a table, whether the preview named it or not; the result names the reason. Without a
   run in between the box releases what the preview named.
+- [x] Without a run in between, a kind and a table whose removal has become larger than the preview
+  showed stay held, and the result names that reason; one that has not is released.
 - [x] The dialog of an outdated preview says so and offers no box; the result panel lists the holds
   that stand.
 - [x] An APPLY with the box ends the hold also when it cannot judge every row, and so does one that
@@ -1008,14 +1022,14 @@ and reports the same.
 The box is the APPLY parameter `overrideMassGuard`, stored on the job (`override_mass_guard`); the
 audit event's subject is the run, its details `kind`, for a table also `dataset`, then `count` and
 `sharePercent`, or for a hold the box ended without the run judging it `endedHoldOf`, the number the
-hold measured against. A box that released nothing is no such event; `CATALOGUE_P4K_APPLIED` then
+hold measured against. A box that did not count is no such event; `CATALOGUE_P4K_APPLIED` then
 carries `massGuardIgnored` with the reason.
 
 **Enforced by:** `P4kImportServiceSweepTest`, `P4kImportReportControllerMvcTest`,
 `P4kTableSweepTest`, `P4kItemValueGuardImportTest`, `P4kDefaultMountImportTest`,
-`P4kItemPortImportTest`, `P4kLoadoutValueImportTest`, `P4kMassGuardImportTest`, `P4kTableHoldImportTest`,
-`P4kSweeperTest`, `P4kImportJobRunnerTest`, `P4kImportResultDtoTest`, `catalogue-admin.test.mjs`
-· **Code:** `P4kMassGuard`,
+`P4kItemPortImportTest`, `P4kLoadoutValueImportTest`, `P4kMassGuardImportTest`,
+`P4kMassGuardReleaseTest`, `P4kTableHoldImportTest`, `P4kSweeperTest`, `P4kImportJobRunnerTest`,
+`P4kImportJobMapperTest`, `P4kImportResultDtoTest`, `catalogue-admin.test.mjs` · **Code:** `P4kMassGuard`,
 `P4kMassGuardRelease`, `P4kMassGuardHistory`, `P4kSweeper`, `P4kTableSweep` · **ADR:**
 [ADR-0336](../adr/0336-a-complete-p4k-kind-sweeps-vanished-rows-behind-a-mass-guard-and-every-run-keeps-a-change-report.md) · **Issues:** #2888, #2901
 

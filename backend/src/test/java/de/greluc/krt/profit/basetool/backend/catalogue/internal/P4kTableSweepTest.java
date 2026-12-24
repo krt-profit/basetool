@@ -158,7 +158,7 @@ class P4kTableSweepTest {
         new P4kMassGuard(
             Map.of(),
             Map.of(),
-            override ? Set.of(new P4kMassGuard.Guarded(P4kKind.ITEM, TABLE)) : Set.of()));
+            override ? Map.of(new P4kMassGuard.Guarded(P4kKind.ITEM, TABLE), 100) : Map.of()));
     return context;
   }
 }

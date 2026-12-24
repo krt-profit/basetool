@@ -204,6 +204,23 @@ test('two APPLYs without an answer are both awaited, and a missing one is told',
     assert.deepEqual(page.ends, ['UNCONFIRMED']);
 });
 
+test('a job ends the wait of one attempt of its preview only, also in later lists', async () => {
+    const page = new Page();
+    page.poll.awaitUnconfirmed(page.poll.attempt('p-1'));
+    await page.answer([]);
+    page.poll.awaitUnconfirmed(page.poll.attempt('p-1'));
+    const first = { ...DONE, id: 'a-1', previewJobId: 'p-1' };
+    await page.answer([first]);
+    assert.equal(page.poll.state(), 'awaiting', 'the second is still missing');
+    page.tick();
+    await page.answer([first]);
+    assert.equal(page.poll.state(), 'awaiting', 'the same job answers nobody else');
+    page.tick();
+    await page.answer([{ ...DONE, id: 'a-2', previewJobId: 'p-1' }, first]);
+    assert.equal(page.poll.state(), 'idle');
+    assert.deepEqual(page.ends, []);
+});
+
 test('the wait expires, stops the poll and says so', async () => {
     const page = new Page();
     page.poll.awaitUnconfirmed(page.poll.attempt('p-1'));

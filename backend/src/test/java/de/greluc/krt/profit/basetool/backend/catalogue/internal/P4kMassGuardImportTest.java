@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobStatus;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
@@ -94,6 +95,7 @@ class P4kMassGuardImportTest {
   @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private GameItemRepository gameItemRepository;
   @Autowired private ShipTypeRepository shipTypeRepository;
+  @Autowired private GameItemDefaultMountRepository mountRepository;
   @Autowired private EntityManager entityManager;
   @Autowired private AuditService auditService;
 
@@ -328,6 +330,44 @@ class P4kMassGuardImportTest {
         .singleElement()
         .asString()
         .doesNotContain("massGuardIgnored");
+  }
+
+  @Test
+  void theOverride_leavesAKindHeld_whoseRemovalOutgrewItsPreview_withoutARunInBetween() {
+    byte[] file = itemsListing(listed);
+    P4kImportResultDto preview = runs.preview(file);
+    fixtures.knownItems(P4kSweepFixtures.guids(1));
+
+    P4kImportResultDto applied = runs.applyShown(file, preview);
+
+    assertThat(items(applied))
+        .extracting(P4kImportResultDto.Sweep::outcome, P4kImportResultDto.Sweep::toStamp)
+        .containsExactly(P4kSweepOutcome.SKIPPED_MASS_GUARD, GONE + 1);
+    assertThat(applied.massGuardIgnored()).isEqualTo(P4kMassGuardIgnored.REMOVAL_GREW);
+    assertThat(stamped()).isZero();
+    assertThat(overrides(applied.runId())).isEmpty();
+  }
+
+  @Test
+  void theOverride_leavesATableHeld_whoseRemovalOutgrewItsPreview_andReleasesTheKind() {
+    runs.apply(withMounts(0, KNOWN), true, true);
+    fixtures.knownItems(P4kSweepFixtures.guids(ADDED));
+    byte[] file = withMounts(GONE, KNOWN + ADDED);
+    P4kImportResultDto preview = runs.preview(file);
+    UUID mounted = gameItemRepository.findByP4kUuid(kept.getFirst()).orElseThrow().getId();
+    mountRepository.saveAndFlush(
+        new GameItemDefaultMount(mounted, new UUID(2, 0), 1, 0, P4kValueOrigin.UNENCRYPTED));
+    long before = stamped();
+
+    P4kImportResultDto applied = runs.applyShown(file, preview);
+
+    assertThat(sweep(applied, P4kKind.ITEM, MOUNTS))
+        .extracting(P4kImportResultDto.Sweep::outcome, P4kImportResultDto.Sweep::toStamp)
+        .containsExactly(P4kSweepOutcome.SKIPPED_MASS_GUARD, GONE + 1);
+    assertThat(applied.massGuardIgnored()).isEqualTo(P4kMassGuardIgnored.REMOVAL_GREW);
+    assertThat(overrides(applied.runId())).noneMatch(details -> details.contains(MOUNTS));
+    assertThat(items(applied).outcome()).isEqualTo(P4kSweepOutcome.SWEPT);
+    assertThat(stamped()).isEqualTo(before + ADDED);
   }
 
   @Test
