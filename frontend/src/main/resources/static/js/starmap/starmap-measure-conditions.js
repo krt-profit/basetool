@@ -88,7 +88,6 @@ export class MeasuringConditions {
         this.drivesRead = Promise.resolve();
         /** What could not be read. */
         this.lost = /** @type {'ships' | 'drives' | null} */ (null);
-        fields.avoid.checked = ports.choice.avoid;
         this.bind();
         this.render();
     }

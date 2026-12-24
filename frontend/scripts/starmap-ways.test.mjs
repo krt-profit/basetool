@@ -136,6 +136,14 @@ const spotOf = (scene, id) => {
     return [x, y];
 };
 
+/** A top view that is near an empty corner of a level. */
+function awayFrom(model, focus) {
+    const view = new TopView();
+    view.zoom(24, [0, 0], SIZE, focus);
+    view.pan(-1e6, -1e6, SIZE, focus);
+    return view;
+}
+
 /** Whether two points are the same but for rounding. */
 const same = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6;
 
@@ -242,6 +250,11 @@ for (const [name, View] of Object.entries(VIEWS)) {
             beyond.badges.map(({ text }) => text),
             ['B'],
         );
+        for (const level of ['stanton', 'pyro']) {
+            const model = twoSystems();
+            const { exits } = draw(model, level, data, { view: awayFrom(model, level) }).overlay;
+            assert.equal(exits.length, 0, 'a gateway off the map carries no mark');
+        }
         const whole = draw(twoSystems(), null, data, { view }).overlay;
         assert.equal(whole.paths[0].runs.length, 1, `${name}: the overview shows the chain`);
         assert.equal(whole.exits.length, 0);
