@@ -156,7 +156,9 @@ class RouteJobsOutageTest {
                 || command.equals("remove") && key.startsWith("lease:"));
     held.letGo.set(true);
     await().until(() -> !redis.refused.isEmpty());
-    clock.pass(RouteJobStore.LEASE);
+    clock.pass(RouteJobStore.LEASE.minusSeconds(1));
+    here.runner.renewLeases();
+    clock.pass(Duration.ofSeconds(1));
     await()
         .until(() -> {
           here.runner.report();
