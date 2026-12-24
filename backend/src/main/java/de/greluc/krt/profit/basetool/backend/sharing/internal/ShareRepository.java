@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.sharing.internal;
 
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareKind;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -48,6 +50,15 @@ public interface ShareRepository extends JpaRepository<Share, UUID> {
    * @return the share
    */
   Optional<Share> findByKindAndTargetId(ShareKind kind, UUID targetId);
+
+  /**
+   * Finds the shares of some targets.
+   *
+   * @param kind the targets' kind
+   * @param targetIds the targets' ids
+   * @return the shares, in no particular order
+   */
+  List<Share> findByKindAndTargetIdIn(ShareKind kind, Collection<UUID> targetIds);
 
   /**
    * Takes a code out of the space of unused ones, for good.

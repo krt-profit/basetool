@@ -22,11 +22,16 @@ package de.greluc.krt.profit.basetool.backend.sharing.internal;
 import de.greluc.krt.profit.basetool.backend.sharing.api.OpenedShare;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCode;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCodes;
+import de.greluc.krt.profit.basetool.backend.sharing.api.ShareKind;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareTarget;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -70,6 +75,17 @@ class ShareCodeService implements ShareCodes {
         .findByKindAndTargetId(target.kind(), target.id())
         .map(Share::opened)
         .map(OpenedShare::code);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public @NotNull @Unmodifiable Map<UUID, ShareCode> codesOf(
+      @NotNull ShareKind kind, @NotNull Collection<UUID> targetIds) {
+    return targetIds.isEmpty()
+        ? Map.of()
+        : shares.findByKindAndTargetIdIn(kind, targetIds).stream()
+            .map(Share::opened)
+            .collect(Collectors.toUnmodifiableMap(share -> share.target().id(), OpenedShare::code));
   }
 
   @Override

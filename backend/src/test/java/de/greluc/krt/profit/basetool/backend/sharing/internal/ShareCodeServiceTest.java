@@ -29,6 +29,9 @@ import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCodes;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareKind;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareTarget;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
+import de.greluc.krt.profit.basetool.backend.support.StatementCounter;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -63,6 +66,24 @@ class ShareCodeServiceTest {
 
     assertThat(shareCodes.share(loadout, owner)).isEqualTo(code);
     assertThat(shareCodes.codeOf(loadout)).contains(code);
+  }
+
+  @Test
+  void theCodesOfManyTargets_areReadWithOneQuery_andOnlyOfTheirKind() throws Exception {
+    ShareTarget other = new ShareTarget(ShareKind.LOADOUT, UUID.randomUUID());
+    ShareTarget route = new ShareTarget(ShareKind.ROUTE, UUID.randomUUID());
+    ShareCode code = shareCodes.share(loadout, owner);
+    ShareCode otherCode = shareCodes.share(other, owner);
+    shareCodes.share(route, owner);
+    List<UUID> targets = List.of(loadout.id(), other.id(), route.id(), UUID.randomUUID());
+
+    StatementCounter.Measured<Map<UUID, ShareCode>> read =
+        StatementCounter.measured(() -> shareCodes.codesOf(ShareKind.LOADOUT, targets));
+
+    assertThat(read.result())
+        .containsOnly(Map.entry(loadout.id(), code), Map.entry(other.id(), otherCode));
+    assertThat(read.statements()).isEqualTo(1);
+    assertThat(shareCodes.codesOf(ShareKind.LOADOUT, List.of())).isEmpty();
   }
 
   @Test
