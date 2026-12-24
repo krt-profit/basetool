@@ -94,7 +94,7 @@ export function chipsOf(filter) {
 function chipRow(chips, added) {
     return krtHtml`${chips.map(({ text, step }) => {
         const remove = mapText('filter.remove', text);
-        return krtHtml`<span class="filter-chip${added.has(text) ? ' is-added' : ''}">${text} <button type="button" class="filter-chip__remove" data-map-filter="${step}" aria-label="${remove}" title="${remove}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-close"></use></svg></button></span>`;
+        return krtHtml`<span class="filter-chip${added.has(text) ? ' is-added' : ''}"><span class="filter-chip__text" title="${text}">${text}</span> <button type="button" class="filter-chip__remove" data-map-filter="${step}" aria-label="${remove}" title="${remove}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-close"></use></svg></button></span>`;
     })}${
         chips.length > 1
             ? krtHtml`<button type="button" class="filter-chips__reset" data-map-filter="${filterStep('reset')}">${mapText('filter.reset')}</button>`

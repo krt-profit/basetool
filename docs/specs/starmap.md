@@ -109,11 +109,14 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - Celestial bodies, landing zones, stations and gateways always show their name, shortened or left out
   only where there is no room. Other places show it when chosen or touched, or when there is room.
 - The whole level and the names keep out from under the buttons and the filter chips on the map, on a
-  phone too. Below 768 px of the page's width the chips are one row that scrolls sideways beside the
-  buttons and fades at a cut edge; from there on they wrap. An added chip comes into view, and so does
-  one with the keyboard focus. What lies over the map is cut off at the side where that costs the least room. Where the
+  phone too. What lies over the map is cut off at the side where that costs the least room. Where the
   chips would leave less than 200 × 120 px, the level takes the room beside the buttons alone, and the
   chips may lie over it.
+- Below 768 px of the page's width or 520 px of its height the filter chips are one row that scrolls
+  sideways beside the buttons and fades at a cut edge; on a larger page they wrap. A chip wider than the
+  row ends in an ellipsis and has its full text in `title`. An added chip comes into view, and so does
+  one with the keyboard focus. When a chip is taken away, the focus goes to the button of the next one,
+  else of the one before it, else to the filter button.
 - A name beside a mark starts 5 px beyond its outermost ring, so nothing touches its first letter.
 - The badges and signs of a layer stand at a corner of their marker, the upper right one first, or
   beside it, where they cover no other marker, badge, sign or button. Badges take their spot first. A
@@ -142,8 +145,9 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   the buttons, in all three views (`starmap-scene.test.mjs`).
 - [x] The faded edges follow the scroll position and the chips that come and go
   (`krt-scroll-cue.test.mjs`); an added chip and one with the keyboard focus come into view, one that is
-  tapped does not move (`starmap-steps.test.mjs`).
-- [ ] At the end of the row on a phone, the last chip's button and the reset can be tapped
+  tapped does not move, and the focus stays in the row when a chip is taken away
+  (`starmap-steps.test.mjs`).
+- [ ] At the end of the row on a phone, upright or sideways, the last chip's button and the reset can be tapped
   (`StarmapE2eTest`).
 - [x] In *Schema* a badge at the root lies whole on the map, also before a way exists
   (`starmap-ways.test.mjs`).

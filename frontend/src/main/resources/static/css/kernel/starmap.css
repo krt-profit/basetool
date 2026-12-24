@@ -890,6 +890,15 @@
     .map-top__row--chips:empty {
         display: none;
     }
+    .map-top__row--chips > .filter-chip {
+        max-width: 100%;
+    }
+    .filter-chip__text {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
     .map-top__row > *,
     .map-top > .map-note {
         pointer-events: auto;
@@ -909,8 +918,14 @@
         letter-spacing: 0.06em;
         cursor: default;
     }
+    .map-top .filter-chips__reset {
+        padding-inline: var(--space-2);
+        background-color: color-mix(in srgb, var(--color-primary) 16%, var(--surface-panel));
+        border-radius: var(--radius-sm);
+    }
     .filter-chip__remove {
         display: inline-flex;
+        flex: none;
         align-items: center;
         justify-content: center;
         width: 22px;
@@ -978,15 +993,17 @@
         align-self: center;
         min-height: var(--touch-target);
     }
-    @container map-page (width < 768px) {
+    @container map-page (width < 768px) or (height < 520px) {
         .map-top__row--chips {
+            --clip-fade: var(--space-6);
+
             flex-wrap: nowrap;
             min-height: calc(var(--touch-target) + 2 * var(--space-1));
             margin-block: calc(-1 * var(--space-1));
             padding-block: var(--space-1);
             overflow-x: auto;
             overscroll-behavior-x: contain;
-            scroll-padding-inline: var(--space-8);
+            scroll-padding-inline: var(--clip-fade);
             scrollbar-width: none;
         }
 
@@ -994,10 +1011,18 @@
             flex: none;
             white-space: nowrap;
         }
+
+        .map-top__row--chips > .filter-chip {
+            max-width: calc(100% + 2 * var(--space-2) - 2 * var(--clip-fade));
+        }
     }
-    @container map-page (width < 768px) and (height >= 520px) {
+    @container map-page ((width < 768px) and (height >= 520px)) or ((width >= 768px) and (height < 520px)) {
         .map-top__row--chips {
             max-width: calc(100% - var(--touch-target));
+        }
+
+        .map-top > .map-note {
+            max-width: min(34rem, 100% - var(--touch-target) - var(--space-2));
         }
     }
     @container map-page (width < 768px) and (height < 520px) {

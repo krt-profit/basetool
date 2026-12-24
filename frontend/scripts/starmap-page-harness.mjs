@@ -150,13 +150,19 @@ class ChipsPart extends PagePart {
     /** @type {{ name: string, where: object }[]} */
     seen = [];
 
+    /** The chips whose button took the focus. */
+    focusedChips = [];
+
     /** Makes a part of the row by its name. */
     partOf(name) {
-        return { scrollIntoView: (where) => this.seen.push({ name, where }) };
+        return {
+            scrollIntoView: (where) => this.seen.push({ name, where }),
+            querySelector: () => ({ focus: () => this.focusedChips.push(name) }),
+        };
     }
 
     get children() {
-        return [...this.markup.matchAll(/<span class="filter-chip[^>]*>(.*?) <button/g)].map(
+        return [...this.markup.matchAll(/<span class="filter-chip__text" title="([^"]*)"/g)].map(
             ([, name]) => this.partOf(name),
         );
     }

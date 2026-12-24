@@ -821,7 +821,7 @@ const loadGlobe = () =>
     assert.deepEqual([badge.hidden, badge.textContent], [false, '1']);
     assert.match(
         chips.markup,
-        /equipment\.CLINIC\{0\} <button[^>]*data-map-filter="equipment:CLINIC"/,
+        /equipment\.CLINIC\{0\}<\/span> <button[^>]*data-map-filter="equipment:CLINIC"/,
     );
     assert.doesNotMatch(chips.markup, /filter\.reset/, 'one chip needs no way to remove all');
     assert.match(equipment.markup, /aria-pressed="true" data-map-filter="equipment:CLINIC"/);
@@ -943,7 +943,7 @@ const loadGlobe = () =>
     assert.match(page.row('twin-a'), /text-muted[^]*auec90[^]*age\.EXPIRED/);
     assert.match(page.row('twin-c'), /text-muted">shop\.unpriced/);
     assert.match(page.list(), /filter\.offKind\{0\}/, 'a match of a kind that is off is told');
-    assert.match(chips.markup, /good\.SELLGold <button[^>]*data-map-filter="good"/);
+    assert.match(chips.markup, /good\.SELLGold<\/span> <button[^>]*data-map-filter="good"/);
     await page.click('starmap-list', { mapId: 'lorville' });
     assert.equal(heading.textContent, 'good.places.SELL4', 'a choice leaves the list');
 
@@ -1016,7 +1016,10 @@ const loadGlobe = () =>
     );
     await page.stock({}, true);
     assert.equal(withStock.checked, true);
-    assert.match(chips.markup, /filter\.withStock\{0\} <button[^>]*data-map-filter="stock"/);
+    assert.match(
+        chips.markup,
+        /filter\.withStock\{0\}<\/span> <button[^>]*data-map-filter="stock"/,
+    );
     assert.match(alerts.markup, /data-map-retry="stock-own"/, 'a failed stock filter says so');
     assert.deepEqual(listed(), everything, 'and leaves the map as it was');
     assert.doesNotMatch(page.list(), /filter\.none|noHits/);
@@ -1147,11 +1150,11 @@ const loadGlobe = () =>
     const before = listed();
     await page.click('starmap-details-body', { mapFilter: 'want:REFINERY' });
     assert.equal(page.element('starmap-details').hidden, true, 'a count leads back to the map');
-    assert.match(chips.markup, /filter-chip is-added">equipment\.REFINERY/);
+    assert.match(chips.markup, /filter-chip is-added">.*?equipment\.REFINERY/);
     assert.match(note.markup, /filter\.setequipment\.REFINERY.*data-map-undo/s);
     assert.ok(!listed().includes('lorville'));
     await page.pass(3);
-    assert.match(chips.markup, /filter-chip">equipment\.REFINERY/, 'the chip calms down');
+    assert.match(chips.markup, /filter-chip">.*?equipment\.REFINERY/, 'the chip calms down');
     assert.notEqual(note.markup, '', 'the note stays');
     const button = page.filter['[aria-controls]'];
     const { focused } = button;
@@ -1818,13 +1821,29 @@ for (const view of ['top', 'schema', 'globe']) {
         });
         return names();
     };
-    assert.deepEqual(focusOn(true), ['chip', 'button'], 'by keyboard the chip, then its button');
+    assert.deepEqual(focusOn(true), ['chip'], 'a chip whose button has the focus by keyboard');
     assert.deepEqual(focusOn(false), [], 'a tap moves nothing under the finger');
     const reset = { ...row.partOf('reset'), matches: () => true, closest: () => null };
     row.fire('focusin', { target: reset });
-    assert.deepEqual(
-        [...new Set(names())],
-        ['reset'],
-        'the button after the chips stands for itself',
-    );
+    assert.deepEqual(names(), ['reset'], 'the button after the chips stands for itself');
+
+    await page.step('equipment:CLINIC');
+    await page.step('equipment:REFUEL');
+    const remove = async (mapFilter) => {
+        await page.click('starmap-chips', { mapFilter });
+        return row.focusedChips.splice(0).map((name) => name.replace('{0}', ''));
+    };
+    const button = page.filter['[aria-controls]'];
+    const { focused } = button;
+    assert.deepEqual(await remove('equipment:CLINIC'), ['equipment.REFUEL'], 'the next chip');
+    assert.deepEqual(await remove('kinds'), ['equipment.REFUEL'], 'else the previous one');
+    assert.deepEqual(await remove('equipment:REFINERY'), ['equipment.REFUEL']);
+    assert.doesNotMatch(row.markup, /filter-chips__reset/, 'one chip needs no reset');
+    assert.equal(button.focused, focused);
+    assert.deepEqual(await remove('equipment:REFUEL'), []);
+    assert.deepEqual([button.focused, row.markup], [focused + 1, ''], 'at last the filter button');
+    await page.step('equipment:CLINIC');
+    await page.step('equipment:REFUEL');
+    assert.deepEqual(await remove('reset'), []);
+    assert.equal(button.focused, focused + 2, 'so does the reset');
 }

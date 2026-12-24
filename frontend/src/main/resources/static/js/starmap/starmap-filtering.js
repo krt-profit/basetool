@@ -386,6 +386,21 @@ export class MapFiltering {
         this.told = answered;
     }
 
+    /**
+     * Hands the focus to the button of a chip, or of the last one before it. Without a chip the filter
+     * button takes it.
+     *
+     * @param {number} at the place of the chip in the row, -1 for none
+     */
+    focusChip(at) {
+        const last = chipsOf(this.filter).length - 1;
+        const chip = this.parts.chips.children[Math.min(at, last)];
+        const remove = /** @type {HTMLElement | null | undefined} */ (
+            chip?.querySelector('.filter-chip__remove')
+        );
+        (remove ?? this.button).focus({ preventScroll: true });
+    }
+
     /** Binds panel and chips. */
     bind() {
         const { panel, close } = bindPopover(this.parts.menu);
@@ -404,13 +419,15 @@ export class MapFiltering {
             }
         });
         this.parts.chips.addEventListener('click', (event) => {
-            if (this.step(event) && !this.filter.changed) this.button.focus();
+            const target = /** @type {Element} */ (event.target).closest('[data-map-filter]');
+            const pressed = target instanceof HTMLElement ? target.dataset.mapFilter : null;
+            const at = chipsOf(this.filter).findIndex(({ step }) => step === pressed);
+            if (this.step(event)) this.focusChip(at);
         });
         this.parts.chips.addEventListener('focusin', (event) => {
             const target = /** @type {Element} */ (event.target);
             if (!target.matches(':focus-visible')) return;
             bringIntoView(target.closest('.filter-chip') ?? target);
-            bringIntoView(target);
         });
     }
 }

@@ -295,16 +295,20 @@ class StarmapE2eTest {
   /**
    * On a phone the filter chips are one row that scrolls sideways. At its end the last chip's
    * button and the reset can be tapped beside the buttons of the map (REQ-MAP-012).
+   *
+   * @param width the width of the phone in pixels, held upright or sideways
+   * @param height its height in pixels
    */
-  @Test
-  void onAPhoneTheFilterChipsAreOneRowWhoseEndCanBeTapped() {
+  @ParameterizedTest
+  @CsvSource({"375, 812", "812, 375"})
+  void onAPhoneTheFilterChipsAreOneRowWhoseEndCanBeTapped(int width, int height) {
     String baseUrl = STACK.baseUrl();
     Path storageState = E2eSupport.authenticatedStorageState(browser, baseUrl, USERNAME, PASSWORD);
     try (BrowserContext context =
         browser.newContext(
             new Browser.NewContextOptions()
                 .setIgnoreHTTPSErrors(true)
-                .setViewportSize(375, 812)
+                .setViewportSize(width, height)
                 .setStorageStatePath(storageState))) {
       Page page = context.newPage();
       try {

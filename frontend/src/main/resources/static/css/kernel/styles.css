@@ -6709,17 +6709,25 @@
         overflow-x: auto;
     }
     :is(.tab-nav, .map-top__row--chips).is-clipped-start {
-        mask-image: linear-gradient(to right, transparent, var(--color-white) var(--space-8));
+        mask-image: linear-gradient(
+            to right,
+            transparent,
+            var(--color-white) var(--clip-fade, var(--space-8))
+        );
     }
     :is(.tab-nav, .map-top__row--chips).is-clipped-end {
-        mask-image: linear-gradient(to left, transparent, var(--color-white) var(--space-8));
+        mask-image: linear-gradient(
+            to left,
+            transparent,
+            var(--color-white) var(--clip-fade, var(--space-8))
+        );
     }
     :is(.tab-nav, .map-top__row--chips).is-clipped-start.is-clipped-end {
         mask-image: linear-gradient(
             to right,
             transparent,
-            var(--color-white) var(--space-8),
-            var(--color-white) calc(100% - var(--space-8)),
+            var(--color-white) var(--clip-fade, var(--space-8)),
+            var(--color-white) calc(100% - var(--clip-fade, var(--space-8))),
             transparent
         );
     }
