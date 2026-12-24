@@ -187,7 +187,9 @@ export class MeasuringConditions {
             ...(ship
                 ? {
                       ship: {
-                          ...(ship.own ? { hangarShipId: ship.own } : { shipTypeId: ship.type }),
+                          ...(ship.own
+                              ? { hangarShipId: ship.own }
+                              : { shipTypeId: ship.type ?? undefined }),
                           ...(ship.drive ? { quantumDriveId: ship.drive } : {}),
                       },
                   }
@@ -273,7 +275,7 @@ export class MeasuringConditions {
     /**
      * Renders what the member has to know about ship and drive.
      *
-     * @returns {KrtHtml | string} a failure with its retry, that the drives are unchecked, or nothing
+     * @returns {KrtHtml} a failure with its retry, that the drives are unchecked, or nothing
      */
     noteMarkup() {
         if (this.lost) {
