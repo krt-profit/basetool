@@ -239,6 +239,18 @@ class RouteJobsCountedTest {
   }
 
   @Test
+  void aCountThatFailsCostsNoStop() {
+    RouteJob job = begun(new Held());
+    redis.fail(Trouble.LOST, (command, key) -> command.equals("claim") && isOwnCount(key));
+
+    RouteJob stopped = here.jobs.stop(job.id(), MEMBER);
+
+    assertThat(redis.refused).isNotEmpty();
+    assertThat(stopped.status()).isEqualTo(RouteJobStatus.STOPPED);
+    assertThat(counted()).isEmpty();
+  }
+
+  @Test
   void eachLackOfRoomCountsOnceUnderItsReason() {
     JobOwner client = new JobOwner(UUID.randomUUID(), new RouteJobChannel("some-client"));
     here.jobs.start(TestTasks.search("client", new Held()), client);
