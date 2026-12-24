@@ -606,6 +606,9 @@ do next:
 - **An APPLY request without an answer** may have created its job, since the request copies the stored
   upload. The page says so, closes the dialog and reads the job list for two more minutes, until the
   job appears.
+- **A finished APPLY refreshes the page.** The run list, the review list and the due banner reload
+  once the job list shows an APPLY as finished that it did not show so before, also one that
+  finished before the page ever saw it running.
 
 **Acceptance**
 
@@ -618,6 +621,8 @@ do next:
   has ended.
 - [x] After a 504, a 502 or no answer the page reloads the job list and keeps reading it; after any
   other error it reloads the list and keeps the dialog.
+- [x] An APPLY without an answer that finishes between two reads of the list refreshes the page once;
+  one that finished before the page opened refreshes nothing.
 
 **Enforced by:** `P4kImportJobServiceTest`, `P4kImportJobRunnerTest`, `P4kImportJobMapperTest`,
 `P4kApplyJobClaimIntegrationTest`, `P4kImportServiceBuildOrderTest`, `P4kEnumCheckConstraintTest`,
@@ -902,7 +907,10 @@ is taken of the smaller of two numbers: the live rows, and the rows the last APP
 measured against. So the rows a run adds never make room for a removal, neither in that run nor in the
 next APPLY of the same catalogue. The hold ends with the first later APPLY that sweeps the kind, with
 the box or without it because fewer rows vanish; an APPLY that cannot sweep it (partial, empty, a
-repeated GUID) leaves it. A hold is per kind and per table below. It is read from the
+repeated GUID) leaves it. An APPLY whose items are not complete keeps the rows of the items it does
+not list and so leaves the hold of a table too, also when that table's own dataset is complete; it
+still removes, within the guard, what the list of a listed item no longer names, and reports both. A
+hold is per kind and per table below. It is read from the
 `SWEEP_SKIPPED` rows of the applied runs, which no pruning removes: it deletes jobs and older
 `UNMATCHED` rows, never a run or its other rows. While the smaller number counts, the preview and the
 result name it with a note and the stored number beside it, and the row's reason is
@@ -924,6 +932,8 @@ result name it with a note and the stored number beside it, and the row's reason
   report alike.
 - [x] A second APPLY of a held catalogue is held again and reports the same, also when the first one
   added rows, a partial run came in between or the jobs were pruned.
+- [x] The hold of a table outlives an APPLY whose items are partial while the table's own dataset is
+  complete; that APPLY still removes the rows a listed item's list no longer names.
 - [x] An APPLY with the box, or one that removes at most 5 % of the smaller number, sweeps, and the
   next run measures against the live rows again.
 - [x] A held kind or table does not change what another one is measured against.

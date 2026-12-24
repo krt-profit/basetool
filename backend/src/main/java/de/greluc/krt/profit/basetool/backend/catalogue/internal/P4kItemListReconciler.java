@@ -105,16 +105,20 @@ abstract class P4kItemListReconciler<E extends Record, R> {
   final void reconcile(@NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
     catalogue.items().forEach(item -> report(item, context));
     Map<UUID, List<R>> stored = storedRows();
-    List<Change<R>> changes = changes(catalogue, stored, context);
+    P4kTableSweep sweep = new P4kTableSweep(P4kKind.ITEM, catalogue.head(), context);
+    P4kSweepOutcome unlistedKept =
+        sweep.keepsUnlisted(P4kKind.ITEM.getCatalogueField(), !catalogue.items().isEmpty());
+    List<Change<R>> changes =
+        changes(catalogue, stored, unlistedKept == null && !table.outlivesItem(), context);
+    boolean complete = isComplete(catalogue.head());
+    int known = stored.values().stream().mapToInt(List::size).sum();
+    int vanished = changes.stream().mapToInt(change -> change.vanished().size()).sum();
     boolean removes =
-        new P4kTableSweep(P4kKind.ITEM, catalogue.head(), context)
-            .removes(
-                table.name(),
-                table.completeness(),
-                stored.values().stream().mapToInt(List::size).sum(),
-                changes.stream().mapToInt(change -> change.vanished().size()).sum());
+        complete
+            ? sweep.removesListed(table.name(), unlistedKept, known, vanished)
+            : sweep.removes(table.name(), table.completeness(), known, vanished);
     if (context.isApply()) {
-      write(changes, isComplete(catalogue.head()), removes);
+      write(changes, complete, removes);
     }
   }
 
@@ -123,6 +127,7 @@ abstract class P4kItemListReconciler<E extends Record, R> {
    *
    * @param catalogue the catalogue
    * @param stored the stored rows by item
+   * @param unlistedGo whether the rows of an item the catalogue does not list are gone
    * @param context the run
    * @return one change per listed item and per item with rows the catalogue does not list
    */
@@ -130,6 +135,7 @@ abstract class P4kItemListReconciler<E extends Record, R> {
   private List<Change<R>> changes(
       @NotNull P4kCatalogue catalogue,
       @NotNull Map<UUID, List<R>> stored,
+      boolean unlistedGo,
       @NotNull P4kImportContext context) {
     P4kRowIds items = P4kRowIds.load(entityManager, P4kKind.ITEM, context);
     List<Change<R>> changes = new ArrayList<>();
@@ -145,14 +151,10 @@ abstract class P4kItemListReconciler<E extends Record, R> {
                 context.corrections(P4kKind.ITEM, item.guid())));
       }
     }
-    boolean removed =
-        !table.outlivesItem()
-            && catalogue.head().isComplete(P4kKind.ITEM)
-            && !catalogue.items().isEmpty();
     stored.forEach((itemId, current) -> {
       if (!listed.contains(itemId)) {
         changes.add(
-            removed
+            unlistedGo
                 ? new Change<>(itemId, current, List.of(), current)
                 : new Change<>(itemId, current, withoutOrigins(current), List.of()));
       }

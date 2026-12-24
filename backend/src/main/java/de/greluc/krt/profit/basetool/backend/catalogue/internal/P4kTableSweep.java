@@ -22,11 +22,14 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Decides whether a run removes the rows of a kind's table the catalogue no longer supports, and
  * reports the decision, a preview's like an APPLY's (REQ-P4K-012): never while the catalogue does
  * not state the table completely, and more than the mass guard allows only on the admin's override.
+ * A run that keeps the rows of the owners the catalogue does not list reports the table as skipped
+ * as well, so a hold of the guard stands.
  */
 final class P4kTableSweep {
 
@@ -54,6 +57,21 @@ final class P4kTableSweep {
   }
 
   /**
+   * Tells why the rows of an owner the catalogue does not list stay.
+   *
+   * @param owners the catalogue field that lists the owners
+   * @param listsAny whether the catalogue lists an owner at all
+   * @return the reason, or {@code null} when an unlisted owner is gone
+   */
+  @Nullable
+  P4kSweepOutcome keepsUnlisted(@NotNull String owners, boolean listsAny) {
+    if (!listsAny || head.isEmpty(owners)) {
+      return P4kSweepOutcome.SKIPPED_EMPTY;
+    }
+    return head.isComplete(owners) ? null : P4kSweepOutcome.SKIPPED_PARTIAL;
+  }
+
+  /**
    * Decides on a table a completeness key covers.
    *
    * @param table the table's name in the report
@@ -63,44 +81,45 @@ final class P4kTableSweep {
    * @return {@code true} when the run removes them
    */
   boolean removes(@NotNull String table, @NotNull String completeness, int known, int toRemove) {
-    if (!head.isComplete(completeness)) {
-      return keeps(
-          table,
-          head.isEmpty(completeness)
-              ? P4kSweepOutcome.SKIPPED_EMPTY
-              : P4kSweepOutcome.SKIPPED_PARTIAL,
-          known);
+    P4kSweepOutcome reason = keepsUnlisted(completeness, true);
+    if (reason != null) {
+      return keeps(table, reason, known);
     }
-    return removes(table, known, toRemove);
+    return removesListed(table, null, known, toRemove);
   }
 
   /**
-   * Decides on a table the catalogue states completely.
+   * Decides on a table whose rows the catalogue states for each owner it lists.
    *
    * @param table the table's name in the report
+   * @param unlistedKept why the rows of the unlisted owners stay, from {@link #keepsUnlisted}
    * @param known the table's rows
    * @param toRemove the rows the catalogue no longer supports
    * @return {@code true} when the run removes them
    */
-  boolean removes(@NotNull String table, int known, int toRemove) {
+  boolean removesListed(
+      @NotNull String table, @Nullable P4kSweepOutcome unlistedKept, int known, int toRemove) {
     P4kMassGuard.Base base = context.getMassGuard().base(kind, table, known);
-    boolean held = base.isExceededBy(toRemove) && !context.isOverrideMassGuard();
-    context
-        .getReport()
-        .sweepTable(
-            kind,
-            table,
-            held ? P4kSweepOutcome.SKIPPED_MASS_GUARD : P4kSweepOutcome.SWEPT,
-            base,
-            toRemove);
-    return !held;
+    if (base.isExceededBy(toRemove) && !context.isOverrideMassGuard()) {
+      context
+          .getReport()
+          .sweepTable(kind, table, P4kSweepOutcome.SKIPPED_MASS_GUARD, base, toRemove);
+      return false;
+    }
+    if (unlistedKept == null || toRemove > 0) {
+      context.getReport().sweepTable(kind, table, P4kSweepOutcome.SWEPT, base, toRemove);
+    }
+    if (unlistedKept != null) {
+      keeps(table, unlistedKept, known);
+    }
+    return true;
   }
 
   /**
-   * Reports a table whose rows all stay.
+   * Reports that rows of a table stay whatever the mass guard allows.
    *
    * @param table the table's name in the report
-   * @param reason why the run removes none
+   * @param reason why they stay
    * @param known the table's rows
    * @return {@code false}, as the run removes nothing
    */

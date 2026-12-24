@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
@@ -33,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.UUID;
+import org.assertj.core.groups.Tuple;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -71,6 +73,7 @@ class P4kMovedItemListImportTest {
 
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
+  @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private P4kCorrectionRepository correctionRepository;
   @Autowired private P4kReviewCaseRepository caseRepository;
   @Autowired private GameItemRepository gameItemRepository;
@@ -122,6 +125,42 @@ class P4kMovedItemListImportTest {
     assertThat(modes(successor)).isEmpty();
     assertThat(modes(mover).getFirst().getFireRate()).isNotEqualTo(CORRECTED);
     assertThat(reasons(correction)).containsExactly(P4kReviewReason.CORRECTION_TARGET_MISSING);
+  }
+
+  @Test
+  void aPreview_reportsTheMoveAsTheApplyDoes() {
+    item("Successor", null, "krt_specimen_" + OLD_INDEX);
+    correct(NEW);
+    ObjectNode root = P4kTestCatalogues.tree();
+    specimen.addTo(root, OLD, OLD_INDEX, List.of());
+    specimen.addTo(root, NEW, NEW_INDEX, List.of(UNREAD));
+    byte[] file = P4kTestCatalogues.bytes(root);
+
+    final P4kImportService.P4kPreview preview = runs.previewWithReport(file);
+    assertThat(gameItemRepository.findById(mover).orElseThrow().getP4kUuid()).isEqualTo(OLD);
+    P4kImportResultDto applied = runs.apply(file, true);
+
+    assertThat(gameItemRepository.findByP4kUuid(NEW).orElseThrow().getId()).isEqualTo(mover);
+    assertThat(preview.result().items()).isEqualTo(applied.items());
+    assertThat(preview.result().sweeps()).isEqualTo(applied.sweeps());
+    assertThat(rows(preview.changes()))
+        .isNotEmpty()
+        .isEqualTo(rows(P4kImportRuns.report(changeRepository, applied.runId())));
+  }
+
+  @NotNull
+  private static List<Tuple> rows(@NotNull List<P4kImportChange> changes) {
+    return changes.stream()
+        .map(change ->
+            tuple(
+                change.getKind(),
+                change.getChangeType(),
+                change.getGuid(),
+                change.getClassName(),
+                change.getFieldName(),
+                change.getOldValue(),
+                change.getNewValue()))
+        .toList();
   }
 
   @NotNull

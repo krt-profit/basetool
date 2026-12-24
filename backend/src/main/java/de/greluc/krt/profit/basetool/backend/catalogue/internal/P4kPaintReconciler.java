@@ -110,7 +110,7 @@ class P4kPaintReconciler {
     int known = stored.values().stream().mapToInt(Map::size).sum();
     boolean removes =
         new P4kTableSweep(P4kKind.ITEM, head, context)
-            .removes(P4kCatalogue.PAINTS, known, gone.size());
+            .removesListed(P4kCatalogue.PAINTS, null, known, gone.size());
     if (!context.isApply()) {
       return;
     }

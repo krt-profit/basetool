@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
@@ -70,6 +71,9 @@ class P4kMassGuardImportTest {
 
   /** The table of the default mounts. */
   private static final String MOUNTS = "defaultMounts";
+
+  /** The table of the item tags. */
+  private static final String TAGS = "itemTags";
 
   /** The cell of an item's default mounts. */
   private static final String MOUNTS_CELL = "defaultMountEditability";
@@ -208,6 +212,68 @@ class P4kMassGuardImportTest {
         .containsExactly(STILL_HELD + " " + KNOWN + " " + GONE);
   }
 
+  @Test
+  void theHoldOfAListTable_outlivesARunWithPartialItems() {
+    runs.apply(withMounts(0, KNOWN), true, true);
+    byte[] file = withMounts(GONE, KNOWN + ADDED);
+    assertTableHeld(file, MOUNTS, HELD);
+
+    P4kImportResultDto between = runs.apply(partialItems(withMounts(0, KNOWN + ADDED)), true);
+
+    assertThat(sweeps(between, MOUNTS))
+        .extracting(P4kImportResultDto.Sweep::outcome)
+        .containsExactly(P4kSweepOutcome.SKIPPED_PARTIAL);
+    assertTableHeld(file, MOUNTS, STILL_HELD);
+  }
+
+  @Test
+  void theHoldOfARowTable_outlivesARunWithPartialItems() {
+    List<UUID> all = new ArrayList<>(kept);
+    all.addAll(gone);
+    runs.apply(itemsListing(all), true);
+    byte[] file = itemsListing(listed);
+    assertTableHeld(file, TAGS, HELD);
+
+    P4kImportResultDto between = runs.apply(partialItems(file), true);
+
+    assertThat(sweeps(between, TAGS))
+        .extracting(P4kImportResultDto.Sweep::outcome)
+        .containsExactly(P4kSweepOutcome.SKIPPED_PARTIAL);
+    assertTableHeld(file, TAGS, STILL_HELD);
+  }
+
+  @Test
+  void partialItems_stillLoseTheRowsTheirOwnListNoLongerNames() {
+    runs.apply(withMounts(0, KNOWN), true, true);
+
+    P4kImportResultDto result = runs.apply(partialItems(withMounts(1, KNOWN)), true);
+
+    assertThat(sweeps(result, MOUNTS))
+        .extracting(P4kImportResultDto.Sweep::outcome, P4kImportResultDto.Sweep::toStamp)
+        .containsExactly(
+            tuple(P4kSweepOutcome.SWEPT, 1), tuple(P4kSweepOutcome.SKIPPED_PARTIAL, 0));
+    P4kImportResultDto next = runs.apply(withMounts(1, KNOWN), true);
+    assertThat(sweep(next, P4kKind.ITEM, MOUNTS).known()).isEqualTo(KNOWN - 1);
+  }
+
+  /**
+   * Previews and applies a file and checks that both hold the gone rows of a table back alike.
+   *
+   * @param file the file
+   * @param table the table
+   * @param reason the reason in the report
+   */
+  private void assertTableHeld(
+      byte @NotNull [] file, @NotNull String table, @NotNull String reason) {
+    P4kImportService.P4kPreview preview = runs.previewWithReport(file);
+    P4kImportResultDto applied = runs.apply(file, true);
+
+    String row = reason + " " + KNOWN + " " + GONE;
+    assertThat(skips(preview.changes(), table)).containsExactly(row);
+    assertThat(skips(P4kImportRuns.report(changeRepository, applied.runId()), table))
+        .containsExactly(row);
+  }
+
   /**
    * Previews and applies a file and checks that both hold the gone items back alike.
    *
@@ -250,6 +316,18 @@ class P4kMassGuardImportTest {
         .filter(sweep -> sweep.kind() == kind && Objects.equals(table, sweep.dataset()))
         .findFirst()
         .orElseThrow();
+  }
+
+  @NotNull
+  private static List<P4kImportResultDto.Sweep> sweeps(
+      @NotNull P4kImportResultDto result, @NotNull String table) {
+    return result.sweeps().stream().filter(sweep -> table.equals(sweep.dataset())).toList();
+  }
+
+  private static byte @NotNull [] partialItems(byte @NotNull [] file) {
+    ObjectNode root = (ObjectNode) MAPPER.readTree(file);
+    P4kReducedRecords.partial(root, P4kReducedRecords.ITEMS);
+    return P4kTestCatalogues.bytes(root);
   }
 
   private long stamped() {

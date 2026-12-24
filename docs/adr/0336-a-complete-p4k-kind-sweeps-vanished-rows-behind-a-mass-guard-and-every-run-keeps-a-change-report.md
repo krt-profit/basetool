@@ -127,6 +127,8 @@ held run still adds its rows, so the second APPLY of the same catalogue would pa
 **Decision.** A kind's live rows are counted before the run writes. While a hold stands, the guard
 measures against the smaller of the stored rows and the number the last held APPLY measured against,
 per kind and per table (REQ-P4K-012). A hold ends with the next APPLY that sweeps the kind or table.
+An APPLY that keeps the rows of items it does not list, because the items are not complete, does not
+sweep a table, even if it removes rows a listed item no longer has; it reports the table as skipped.
 The number is read from the `SWEEP_SKIPPED` rows of the applied runs, which are kept; it needs no
 column of its own. The page names the number and why it is smaller than the stored rows.
 

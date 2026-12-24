@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKindCompleteness;
 import java.io.ByteArrayInputStream;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -76,6 +77,48 @@ class P4kTableSweepTest {
     assertThat(sweep(P4kKindCompleteness.PARTIAL, context).removes(TABLE, FIELD, 100, 1)).isFalse();
 
     assertOutcome(context, P4kSweepOutcome.SKIPPED_PARTIAL);
+  }
+
+  @Test
+  void rowsOfUnlistedItems_stayUnlessTheItemsAreCompleteAndNotEmpty() {
+    P4kImportContext context = context(false);
+
+    assertThat(sweep(P4kKindCompleteness.COMPLETE, context).keepsUnlisted(FIELD, true)).isNull();
+    assertThat(sweep(P4kKindCompleteness.COMPLETE, context).keepsUnlisted(FIELD, false))
+        .isEqualTo(P4kSweepOutcome.SKIPPED_EMPTY);
+    assertThat(sweep(P4kKindCompleteness.EMPTY, context).keepsUnlisted(FIELD, true))
+        .isEqualTo(P4kSweepOutcome.SKIPPED_EMPTY);
+    assertThat(sweep(P4kKindCompleteness.PARTIAL, context).keepsUnlisted(FIELD, true))
+        .isEqualTo(P4kSweepOutcome.SKIPPED_PARTIAL);
+  }
+
+  @Test
+  void keptRowsOfUnlistedItems_areReportedAsSkipped_besideWhatTheRunRemoves() {
+    P4kImportContext nothing = context(false);
+    P4kImportContext some = context(false);
+    P4kImportContext held = context(false);
+
+    assertThat(removesListed(nothing, P4kSweepOutcome.SKIPPED_PARTIAL, 0)).isTrue();
+    assertThat(removesListed(some, P4kSweepOutcome.SKIPPED_EMPTY, 5)).isTrue();
+    assertThat(removesListed(held, P4kSweepOutcome.SKIPPED_PARTIAL, 6)).isFalse();
+
+    assertThat(outcomes(nothing)).containsExactly(P4kSweepOutcome.SKIPPED_PARTIAL);
+    assertThat(outcomes(some))
+        .containsExactly(P4kSweepOutcome.SWEPT, P4kSweepOutcome.SKIPPED_EMPTY);
+    assertThat(outcomes(held)).containsExactly(P4kSweepOutcome.SKIPPED_MASS_GUARD);
+  }
+
+  private static boolean removesListed(
+      @NotNull P4kImportContext context, @NotNull P4kSweepOutcome unlistedKept, int toRemove) {
+    return sweep(P4kKindCompleteness.COMPLETE, context)
+        .removesListed(TABLE, unlistedKept, 100, toRemove);
+  }
+
+  @NotNull
+  private static List<P4kSweepOutcome> outcomes(@NotNull P4kImportContext context) {
+    return context.getReport().tableSweeps().stream()
+        .map(P4kImportResultDto.Sweep::outcome)
+        .toList();
   }
 
   private static void assertOutcome(

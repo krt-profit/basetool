@@ -220,8 +220,9 @@ public class P4kShopReconciler {
     }
     boolean removes =
         new P4kTableSweep(KIND, head, context)
-            .removes(
+            .removesListed(
                 SHOP_ITEMS,
+                null,
                 storedItems.values().stream().mapToInt(Map::size).sum(),
                 gone.values().stream().mapToInt(Set::size).sum());
     if (context.isApply()) {

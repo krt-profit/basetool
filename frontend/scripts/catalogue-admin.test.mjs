@@ -1253,8 +1253,10 @@ await test('a job without a Build has no Build label in the stacked list', () =>
  * Confirms the APPLY dialog against a transport that fails, and returns the page afterwards.
  *
  * @param {number | null} status the HTTP status, null for no answer at all
+ * @param {object[]} [before] the jobs the page lists when the dialog is confirmed
+ * @param {object[]} [after] the jobs the server lists afterwards
  */
-async function applyAnswered(status) {
+async function applyAnswered(status, before = [], after = before) {
     const page = p4kImport(
         [
             'const krtFetch = {',
@@ -1262,10 +1264,12 @@ async function applyAnswered(status) {
             '    if (s === null) opts.onNetworkError(new Error("gone")); else opts.onError(s, null);',
             '    return Promise.resolve({ ok: false }); },',
             '  get(url) { __ui.reads = (__ui.reads || 0) + 1;',
-            '    return Promise.resolve({ ok: true, json: () => Promise.resolve([]) }); },',
+            `    const jobs = ${JSON.stringify(after)};`,
+            '    return Promise.resolve({ ok: true, json: () => Promise.resolve(jobs) }); },',
             '};',
         ].join('\n'),
     );
+    page.fn('pollControl')(before);
     page.fn('applyTargetId = "p-1"');
     page.fn('confirmApply')();
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -1283,6 +1287,26 @@ await test('an APPLY without an answer closes the dialog, says so and keeps read
         page.fn('pollControl')([{ id: 'a-1', kind: 'APPLY', status: 'RUNNING' }]);
         page.fn('pollControl')([{ id: 'a-1', kind: 'APPLY', status: 'SUCCEEDED' }]);
         assert.equal(page.fn('pollTimer'), null, 'the poll ends with the job it waited for');
+    }
+});
+
+await test('an unconfirmed APPLY that finished between two polls still refreshes the page once', async () => {
+    const preview = { id: 'p-1', kind: 'PREVIEW', status: 'SUCCEEDED' };
+    const older = { id: 'a-0', kind: 'APPLY', status: 'SUCCEEDED' };
+    const listed = [older, preview];
+    const finished = [{ id: 'a-1', kind: 'APPLY', status: 'SUCCEEDED' }, ...listed];
+    for (const status of [502, 504, null]) {
+        const waiting = await applyAnswered(status, listed);
+        assert.equal(waiting.ui.applied, undefined, 'an earlier APPLY refreshes nothing');
+        assert.ok(waiting.fn('pollTimer'), 'the page waits for the job');
+        waiting.fn('pollControl')(finished);
+        waiting.fn('pollControl')(finished);
+        assert.equal(waiting.ui.applied, 1);
+        assert.equal(waiting.fn('pollTimer'), null, 'the page stops waiting for the job');
+
+        const atOnce = await applyAnswered(status, listed, finished);
+        assert.equal(atOnce.ui.applied, 1, 'the job finished before the first read');
+        assert.equal(atOnce.fn('pollTimer'), null);
     }
 });
 

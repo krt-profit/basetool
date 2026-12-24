@@ -95,7 +95,8 @@ class P4kShipVariants {
       }
     }
     boolean removes =
-        new P4kTableSweep(P4kKind.SHIP, head, context).removes(TABLE, rows.size(), unlisted.size());
+        new P4kTableSweep(P4kKind.SHIP, head, context)
+            .removesListed(TABLE, null, rows.size(), unlisted.size());
     if (!context.isApply()) {
       return;
     }
