@@ -524,6 +524,7 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
     port.setPortTags(List.copyOf(listOf(dto.portTags())));
     port.setRequiredTags(List.copyOf(listOf(dto.requiredTags())));
     port.setItemGuid(P4kGuids.parse(dto.itemGuid()));
+    port.setItemUnresolved(dto.unresolved() != null && dto.itemGuid() == null);
   }
 
   /** The ports of one owner's tree while it is built. */

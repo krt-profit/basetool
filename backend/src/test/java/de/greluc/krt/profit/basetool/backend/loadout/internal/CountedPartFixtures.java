@@ -24,7 +24,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoGridValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItemValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPort;
@@ -32,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MissileValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceFlowUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireMode;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -52,11 +52,12 @@ final class CountedPartFixtures {
    * @return the part
    */
   static @NotNull CountedPart gun(
-      @NotNull String slot, @NotNull GameItemWeaponMode mode, @NotNull QualityEffect quality) {
+      @NotNull String slot, @NotNull WeaponFireMode mode, @NotNull QualityEffect quality) {
     return known(
         slot,
         "WeaponGun",
-        new LoadoutItemValues(Map.of(), Map.of(), List.of(mode), null, null, null, null, null),
+        new LoadoutItemValues(
+            Map.of(), Map.of(), List.of(mode), null, null, null, null, null, null),
         quality);
   }
 
@@ -72,7 +73,7 @@ final class CountedPartFixtures {
     return known(
         slot,
         "Missile",
-        new LoadoutItemValues(Map.of(), Map.of(), List.of(), null, missile, null, null, null),
+        new LoadoutItemValues(Map.of(), Map.of(), List.of(), null, missile, null, null, null, null),
         QualityEffect.NONE);
   }
 
@@ -91,7 +92,7 @@ final class CountedPartFixtures {
     return known(
         slot,
         "Shield",
-        new LoadoutItemValues(stats, Map.of(), List.of(), null, null, null, null, null),
+        new LoadoutItemValues(stats, Map.of(), List.of(), null, null, null, null, null, null),
         quality);
   }
 
@@ -108,7 +109,7 @@ final class CountedPartFixtures {
     return known(
         slot,
         "CargoGrid",
-        new LoadoutItemValues(Map.of(), Map.of(), List.of(), grid, null, null, null, null),
+        new LoadoutItemValues(Map.of(), Map.of(), List.of(), grid, null, null, null, null, null),
         QualityEffect.NONE);
   }
 
@@ -134,7 +135,15 @@ final class CountedPartFixtures {
         slot,
         power ? "PowerPlant" : "Cooler",
         new LoadoutItemValues(
-            Map.of(), Map.of(), List.of(), null, null, amount == null ? null : output, null, null),
+            Map.of(),
+            Map.of(),
+            List.of(),
+            null,
+            null,
+            amount == null ? null : output,
+            null,
+            null,
+            null),
         QualityEffect.NONE);
   }
 
@@ -166,7 +175,7 @@ final class CountedPartFixtures {
         slot,
         "Radar",
         new LoadoutItemValues(
-            Map.of(), Map.of(fact, amount), List.of(), null, null, null, null, null),
+            Map.of(), Map.of(fact, amount), List.of(), null, null, null, null, null, null),
         QualityEffect.NONE);
   }
 
@@ -201,6 +210,7 @@ final class CountedPartFixtures {
             true,
             false,
             UUID.randomUUID(),
+            false,
             itemId,
             List.of());
     return new CountedPart(

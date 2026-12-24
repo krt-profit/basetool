@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.PilotControlValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SignatureValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.UnstatedDrawValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemLoadoutValues;
 import java.util.HashSet;
@@ -106,6 +107,9 @@ final class P4kReducedLoadoutValues {
   private final P4kReducedComponents<P4kComponentValue<PilotControlValues>> pilotControls =
       new P4kReducedComponents<>();
 
+  private final P4kReducedComponents<P4kComponentValue<UnstatedDrawValues>> unstatedDraws =
+      new P4kReducedComponents<>();
+
   /**
    * Takes one component row.
    *
@@ -121,6 +125,7 @@ final class P4kReducedLoadoutValues {
       case P4kReducedItemStats.Paths.RESOURCE_COMPONENTS -> {
         outputs.accept(row, output(row));
         signatures.accept(row, signature(row));
+        unstatedDraws.accept(row, unstatedDraw(row));
       }
       default -> throw new IllegalArgumentException("Not a loadout value dataset: " + path);
     }
@@ -142,7 +147,8 @@ final class P4kReducedLoadoutValues {
         outputs.of(guid),
         signatures.of(guid),
         flight.of(guid),
-        pilotControls.of(guid));
+        pilotControls.of(guid),
+        unstatedDraws.of(guid));
   }
 
   /**
@@ -254,6 +260,22 @@ final class P4kReducedLoadoutValues {
     P4kReducedFields fields = new P4kReducedFields(row);
     Boolean vehiclePilot = fields.flag("allowVehiclePilot");
     return fields.reading(vehiclePilot == null ? null : new PilotControlValues(vehiclePilot));
+  }
+
+  /**
+   * Reads which resources a component draws without a readable amount.
+   *
+   * @param row the {@code configurations.resourceComponents} row
+   * @return the resources, no value for a component that states each draw or draws nothing
+   */
+  @NotNull
+  private static P4kComponentValue<UnstatedDrawValues> unstatedDraw(@NotNull JsonNode row) {
+    boolean power = P4kReducedFlowFacts.drawsUnstated(row, P4kReducedFlowFacts.POWER);
+    boolean coolant = P4kReducedFlowFacts.drawsUnstated(row, P4kReducedFlowFacts.COOLANT);
+    return new P4kComponentValue<>(
+        power || coolant ? new UnstatedDrawValues(power, coolant) : null,
+        P4kReducedCells.origin(row.get(STATES)),
+        Set.of());
   }
 
   /**

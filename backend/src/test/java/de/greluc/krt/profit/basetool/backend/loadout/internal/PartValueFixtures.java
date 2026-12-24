@@ -33,12 +33,14 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemResourceOutpu
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSignature;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatSource;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemUnstatedDraw;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MissileValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceFlowUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SignatureValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.UnstatedDrawValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponBurst;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponModeDetails;
@@ -258,6 +260,19 @@ final class PartValueFixtures {
    */
   void flight(@NotNull UUID item, @NotNull FlightValues limits) {
     store(new GameItemFlightController(item, limits, P4kValueOrigin.UNENCRYPTED));
+  }
+
+  /**
+   * Stores that a component draws a resource without a stated amount.
+   *
+   * @param item the component
+   * @param power whether it draws power
+   * @param coolant whether it draws coolant
+   */
+  void unstatedDraw(@NotNull UUID item, boolean power, boolean coolant) {
+    store(
+        new GameItemUnstatedDraw(
+            item, new UnstatedDrawValues(power, coolant), P4kValueOrigin.UNENCRYPTED));
   }
 
   /**

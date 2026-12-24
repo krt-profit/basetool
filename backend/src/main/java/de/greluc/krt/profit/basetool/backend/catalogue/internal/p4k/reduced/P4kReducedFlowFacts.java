@@ -47,7 +47,10 @@ final class P4kReducedFlowFacts {
   static final String TRAVELLING = "Travelling";
 
   /** The power resource. */
-  private static final String POWER = "Power";
+  static final String POWER = "Power";
+
+  /** The coolant resource. */
+  static final String COOLANT = "Coolant";
 
   /** The quantum fuel resource. */
   private static final String QUANTUM_FUEL = "QuantumFuel";
@@ -64,8 +67,7 @@ final class P4kReducedFlowFacts {
           new Draw(
               ONLINE, POWER, P4kReducedFlowUnit.SEGMENTS, GameItemFact.POWER_CONSUMPTION_SEGMENTS),
           new Draw(ONLINE, POWER, P4kReducedFlowUnit.STANDARD, GameItemFact.POWER_CONSUMPTION_SRU),
-          new Draw(
-              ONLINE, "Coolant", P4kReducedFlowUnit.STANDARD, GameItemFact.COOLANT_CONSUMPTION),
+          new Draw(ONLINE, COOLANT, P4kReducedFlowUnit.STANDARD, GameItemFact.COOLANT_CONSUMPTION),
           new Draw(ONLINE, FUEL, P4kReducedFlowUnit.STANDARD, GameItemFact.FUEL_CONSUMPTION),
           new Draw(ONLINE, FUEL, P4kReducedFlowUnit.CENTI, GameItemFact.FUEL_CONSUMPTION_CENTI_SRU),
           new Draw(
@@ -152,6 +154,56 @@ final class P4kReducedFlowFacts {
       }
     }
     return values;
+  }
+
+  /**
+   * Tells whether a component draws a resource without a readable amount while online: its online
+   * state consumes it in a form the import does not read, or it has no online state and another
+   * state consumes it.
+   *
+   * @param row the {@code configurations.resourceComponents} row
+   * @param resource the resource, e.g. {@code Power}
+   * @return {@code false} for a component that states its draw or draws nothing
+   */
+  static boolean drawsUnstated(@NotNull JsonNode row, @NotNull String resource) {
+    boolean online = false;
+    boolean drawnElsewhere = false;
+    for (JsonNode state : P4kReducedCells.list(row.get("states"))) {
+      boolean consumed = false;
+      Set<GameItemFact> read = EnumSet.noneOf(GameItemFact.class);
+      for (JsonNode delta : P4kReducedCells.list(state.get("deltas"))) {
+        if (consumes(delta, resource)) {
+          consumed = true;
+          Map<GameItemFact, Double> values = new EnumMap<>(GameItemFact.class);
+          readConsumption(ONLINE, delta, values, EnumSet.noneOf(GameItemFact.class));
+          read.addAll(values.keySet());
+        }
+      }
+      if (ONLINE.equals(P4kReducedCells.text(state.get("name")))) {
+        if (!online && consumed && !statesDraw(read, resource)) {
+          return true;
+        }
+        online = true;
+      } else {
+        drawnElsewhere |= consumed;
+      }
+    }
+    return !online && drawnElsewhere;
+  }
+
+  private static boolean consumes(@NotNull JsonNode delta, @NotNull String resource) {
+    String kind = P4kReducedCells.text(delta.get("kind"));
+    return kind != null
+        && CONSUMING.contains(kind)
+        && resource.equals(
+            P4kReducedCells.text(P4kReducedCells.field(delta, "consumption").get("resource")));
+  }
+
+  private static boolean statesDraw(@NotNull Set<GameItemFact> read, @NotNull String resource) {
+    return DRAWS.stream()
+        .filter(draw -> draw.state().equals(ONLINE) && draw.resource().equals(resource))
+        .map(Draw::fact)
+        .anyMatch(read::contains);
   }
 
   /**

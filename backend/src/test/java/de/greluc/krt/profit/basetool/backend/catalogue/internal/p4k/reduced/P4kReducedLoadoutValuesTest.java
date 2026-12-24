@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.PilotControlValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceFlowUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SignatureValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.UnstatedDrawValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemLoadoutValues;
 import java.util.Set;
@@ -216,6 +217,42 @@ class P4kReducedLoadoutValuesTest {
   }
 
   @Test
+  void aComponentThatDrawsInAnotherStateThanOnline_drawsAnUnstatedAmount() {
+    values.accept(
+        RESOURCES,
+        states(
+            drawing("Idle", consumption("Power", number(3))),
+            drawing("Charging", consumption("Coolant", number(3)))));
+
+    assertThat(read().unstatedDraw()).isEqualTo(stated(new UnstatedDrawValues(true, true)));
+  }
+
+  @Test
+  void aComponentWhoseOnlineDrawIsUnreadable_drawsAnUnstatedAmountOfThatResourceAlone() {
+    values.accept(
+        RESOURCES,
+        states(
+            drawing(
+                "Online", consumption("Power", UNREADABLE), consumption("Coolant", number(3)))));
+
+    assertThat(read().unstatedDraw()).isEqualTo(stated(new UnstatedDrawValues(true, false)));
+  }
+
+  @Test
+  void aComponentThatStatesItsOnlineDraw_orDrawsNothing_hasNoUnstatedDraw() {
+    values.accept(
+        RESOURCES,
+        states(
+            drawing("Idle", consumption("Power", number(1)), consumption("Coolant", number(1))),
+            drawing("Online", consumption("Power", number(3)))));
+    assertThat(read().unstatedDraw()).isEqualTo(stated(null));
+
+    P4kReducedLoadoutValues silent = new P4kReducedLoadoutValues();
+    silent.accept(RESOURCES, states(drawing("Idle")));
+    assertThat(silent.of(ITEM, null).unstatedDraw()).isEqualTo(stated(null));
+  }
+
+  @Test
   void theComponentWithTheLowestOrdinal_standsForItsItem() {
     for (int ordinal : new int[] {4, 2, 7}) {
       values.accept(
@@ -313,6 +350,26 @@ class P4kReducedLoadoutValuesTest {
                     cell(object("nominalSignature", electromagnetic)),
                     "IRSignature",
                     cell(object("nominalSignature", infrared))))));
+  }
+
+  @NotNull
+  private static String drawing(@NotNull String name, @NotNull String... deltas) {
+    return cell(object("name", text(name), "deltas", cell("[" + String.join(",", deltas) + "]")));
+  }
+
+  @NotNull
+  private static String consumption(@NotNull String resource, @NotNull String amount) {
+    return object(
+        "kind",
+        "\"consumption\"",
+        "consumption",
+        cell(
+            object(
+                "resource",
+                text(resource),
+                "resourceAmountPerSecond",
+                cell(
+                    object("kind", "\"standardResourceUnit\"", "standardResourceUnits", amount)))));
   }
 
   @NotNull

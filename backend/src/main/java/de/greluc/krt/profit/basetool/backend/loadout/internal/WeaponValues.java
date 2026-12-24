@@ -23,10 +23,10 @@ import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftedValue;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.QualityEffect;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.NominalProjectile;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ValueAssumption;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponBurst;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponModeDetails;
 import java.util.ArrayList;
@@ -59,20 +59,20 @@ final class WeaponValues {
    * @return its values
    */
   static @NotNull LoadoutWeaponDto of(@NotNull CountedPart weapon) {
-    List<GameItemWeaponMode> modes = weapon.values().fireModes();
+    List<WeaponFireMode> modes = weapon.values().fireModes();
     if (modes.isEmpty()) {
       return LoadoutWeaponDto.unknown(weapon.named(), null, 0);
     }
-    GameItemWeaponMode first = modes.getFirst();
-    int count = (int) modes.stream().mapToInt(GameItemWeaponMode::getModeIndex).distinct().count();
-    List<GameItemWeaponMode> others =
-        modes.stream().skip(1).filter(mode -> mode.getModeIndex() == first.getModeIndex()).toList();
+    WeaponFireMode first = modes.getFirst();
+    int count = (int) modes.stream().mapToInt(WeaponFireMode::modeIndex).distinct().count();
+    List<WeaponFireMode> others =
+        modes.stream().skip(1).filter(mode -> mode.modeIndex() == first.modeIndex()).toList();
     if (others.isEmpty()) {
-      return ofEntry(weapon, first, first.getFireRate(), count);
+      return ofEntry(weapon, first, first.fireRate(), count);
     }
     return others.stream().allMatch(other -> differsOnlyInRate(first, other))
         ? ofEntry(weapon, first, null, count)
-        : LoadoutWeaponDto.unknown(weapon.named(), first.getModeKind(), count);
+        : LoadoutWeaponDto.unknown(weapon.named(), first.kind(), count);
   }
 
   /**
@@ -83,12 +83,12 @@ final class WeaponValues {
    * @return whether the entries agree in everything except their rate
    */
   private static boolean differsOnlyInRate(
-      @NotNull GameItemWeaponMode first, @NotNull GameItemWeaponMode other) {
-    return first.getModeKind() == WeaponFireModeKind.SEQUENCE
-        && first.getAmmunitionRole() == other.getAmmunitionRole()
-        && Objects.equals(first.getPellets(), other.getPellets())
-        && Objects.equals(first.getFlightDistance(), other.getFlightDistance())
-        && Objects.equals(first.getDetails(), other.getDetails());
+      @NotNull WeaponFireMode first, @NotNull WeaponFireMode other) {
+    return first.kind() == WeaponFireModeKind.SEQUENCE
+        && first.ammunitionRole() == other.ammunitionRole()
+        && Objects.equals(first.pellets(), other.pellets())
+        && Objects.equals(first.flightDistance(), other.flightDistance())
+        && Objects.equals(first.details(), other.details());
   }
 
   /**
@@ -102,22 +102,21 @@ final class WeaponValues {
    */
   private static @NotNull LoadoutWeaponDto ofEntry(
       @NotNull CountedPart weapon,
-      @NotNull GameItemWeaponMode entry,
+      @NotNull WeaponFireMode entry,
       @Nullable Double storedRate,
       int modes) {
-    WeaponModeDetails details =
-        entry.getDetails() == null ? WeaponModeDetails.NONE : entry.getDetails();
-    CraftedValue fireRate = fireRate(weapon, entry.getModeKind(), storedRate);
+    WeaponModeDetails details = entry.details() == null ? WeaponModeDetails.NONE : entry.details();
+    CraftedValue fireRate = fireRate(weapon, entry.kind(), storedRate);
     NominalProjectile.Values projected =
         projection(
-            entry.getModeKind(),
+            entry.kind(),
             perProjectile(details.damagePerPellet(), weapon.quality()),
-            entry.getPellets(),
+            entry.pellets(),
             fireRate.value());
     WeaponBurst burst = details.burst();
     return new LoadoutWeaponDto(
         weapon.named(),
-        entry.getModeKind(),
+        entry.kind(),
         modes,
         projected == null ? null : projected.alpha().value(),
         projected == null ? null : projected.nominalDps().value(),
@@ -126,8 +125,8 @@ final class WeaponValues {
             : NominalProjectile.perBurst(projected.alpha(), burst.shotCount()).value(),
         fireRate.value(),
         fireRate.assumptions(),
-        entry.getFlightDistance(),
-        entry.getModeKind() == WeaponFireModeKind.BEAM ? beam(weapon, entry) : null,
+        entry.flightDistance(),
+        entry.kind() == WeaponFireModeKind.BEAM ? beam(weapon, entry) : null,
         burst,
         details.charge(),
         details.heat(),
@@ -201,13 +200,13 @@ final class WeaponValues {
   }
 
   private static @NotNull LoadoutBeamDto beam(
-      @NotNull CountedPart weapon, @NotNull GameItemWeaponMode entry) {
+      @NotNull CountedPart weapon, @NotNull WeaponFireMode entry) {
     return new LoadoutBeamDto(
         weapon
             .quality()
-            .valueOf(BlueprintStatProperty.WEAPON_DAMAGE, entry.getDamagePerSecond())
+            .valueOf(BlueprintStatProperty.WEAPON_DAMAGE, entry.damagePerSecond())
             .value(),
-        entry.getFullDamageRange(),
-        entry.getZeroDamageRange());
+        entry.fullDamageRange(),
+        entry.zeroDamageRange());
   }
 }

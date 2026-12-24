@@ -154,6 +154,10 @@ public abstract class LoadoutPortColumns {
   @Column(name = "item_guid")
   private UUID itemGuid;
 
+  /** Whether the export names a default item for which it found no GUID. */
+  @Column(name = "item_unresolved", nullable = false)
+  private boolean itemUnresolved;
+
   /** The item row {@link #itemGuid} resolves to, {@code null} when there is none. */
   @Nullable
   @Column(name = "game_item_id")

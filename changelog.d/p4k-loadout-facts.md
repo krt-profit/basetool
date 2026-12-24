@@ -13,3 +13,5 @@
 - **P4K-Import.** Der Import speichert die Geschwindigkeiten und Drehraten jeder Flugsteuerung.
 - **P4K-Import.** Der Import speichert je Feuermodus Durchschlag, Schadensabfall, Hitze und
   Anlaufzeit und je Turm, ob der Pilot ihn abfeuern kann.
+- **P4K-Import.** Der Import speichert die Werte der fest verbauten Teile von Spielerschiffen, die
+  kein eigener Gegenstand sind. Sie stehen im Änderungsbericht als „Werksteile ohne Gegenstand“.

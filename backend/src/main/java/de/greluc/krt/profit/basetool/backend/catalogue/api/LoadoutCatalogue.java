@@ -71,6 +71,15 @@ public interface LoadoutCatalogue {
   LoadoutItem item(@NotNull UUID itemId);
 
   /**
+   * Returns what the catalogue states about a factory part that is no catalogue item.
+   *
+   * @param itemGuid the part's GUID in the game files
+   * @return the part, or {@code null} when none is stored or it was not read
+   */
+  @Nullable
+  LoadoutFactoryPart factoryPart(@NotNull UUID itemGuid);
+
+  /**
    * Returns the paints of a ship type (REQ-P4K-041), retired ones included.
    *
    * @param shipTypeId the ship type

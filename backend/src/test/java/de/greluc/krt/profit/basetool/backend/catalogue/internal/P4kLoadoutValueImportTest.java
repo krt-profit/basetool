@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemPilotControlR
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemResourceOutputRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSignatureRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemUnstatedDrawRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MissileValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
@@ -44,6 +45,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.PilotControlValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceFlowUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SignatureValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.UnstatedDrawValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
@@ -80,6 +82,9 @@ class P4kLoadoutValueImportTest {
   /** The dataset that states whether the pilot fires a turret. */
   private static final String TURRETS = "configurations.turretHealth";
 
+  /** The dataset that states what a component draws and generates. */
+  private static final String RESOURCES = "configurations.resourceComponents";
+
   @Autowired private AuditService auditService;
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
@@ -90,6 +95,7 @@ class P4kLoadoutValueImportTest {
   @Autowired private GameItemResourceOutputRepository outputs;
   @Autowired private GameItemSignatureRepository signatures;
   @Autowired private GameItemPilotControlRepository pilotControls;
+  @Autowired private GameItemUnstatedDrawRepository unstatedDraws;
   @Autowired private GameItemFlightControllerRepository controllers;
   @Autowired private P4kLoadoutValueReconciler reconciler;
   @Autowired private EntityManager entityManager;
@@ -128,6 +134,38 @@ class P4kLoadoutValueImportTest {
         .isEqualTo(new ResourceOutputValues(20.0, ResourceFlowUnit.POWER_SEGMENT, null, null));
     assertThat(signatures.findById(itemId(SALVAGE_HEAD)).orElseThrow().getValues())
         .isEqualTo(new SignatureValues(700.0, 700.0, null, null));
+  }
+
+  @Test
+  void anApply_storesThatAnItemDrawsPowerWithoutAStatedAmount() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(root, RESOURCES).add(idleConsumer(CANNON));
+
+    apply(root);
+
+    assertThat(unstatedDraws.findById(itemId(CANNON)).orElseThrow().getValues())
+        .isEqualTo(new UnstatedDrawValues(true, false));
+    assertThat(unstatedDraws.findById(itemId(SALVAGE_HEAD))).isEmpty();
+  }
+
+  /**
+   * Writes the resource component of an item that draws power while idle and has no online state.
+   *
+   * @param owner the item
+   * @return the row
+   */
+  @NotNull
+  private static ObjectNode idleConsumer(@NotNull UUID owner) {
+    String amount =
+        P4kCells.object("kind", "\"powerSegmentResourceUnit\"", "units", P4kCells.cell("1"));
+    String consumed =
+        P4kCells.object(
+            "resource", P4kCells.text("Power"), "resourceAmountPerSecond", P4kCells.cell(amount));
+    String delta =
+        P4kCells.object("kind", "\"consumption\"", "consumption", P4kCells.cell(consumed));
+    String state =
+        P4kCells.object("name", P4kCells.text("Idle"), "deltas", P4kCells.cell("[" + delta + "]"));
+    return P4kCells.component(owner.toString(), 0, "states", P4kCells.cell("[" + state + "]"));
   }
 
   @Test
@@ -260,6 +298,7 @@ class P4kLoadoutValueImportTest {
     P4kReducedRecords.rows(root, "configurations.resourceComponents").add(generator(SALVAGE_HEAD));
     P4kReducedRecords.rows(root, "configurations.ifcs").add(controller(CANNON));
     P4kReducedRecords.rows(root, TURRETS).add(turret(CANNON, P4kCells.cell("false")));
+    P4kReducedRecords.rows(root, RESOURCES).add(idleConsumer(CANNON));
     apply(root);
     Map<String, List<String>> before = rowVersions();
     assertThat(before.values()).noneMatch(List::isEmpty);
@@ -284,7 +323,8 @@ class P4kLoadoutValueImportTest {
             "game_item_resource_output",
             "game_item_signature",
             "game_item_flight_controller",
-            "game_item_pilot_control")) {
+            "game_item_pilot_control",
+            "game_item_unstated_draw")) {
       List<?> rows =
           entityManager
               .createNativeQuery(

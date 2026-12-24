@@ -31,6 +31,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemResourceOutpu
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemResourceOutputRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSignature;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSignatureRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemUnstatedDraw;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemUnstatedDrawRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemLoadoutValues;
 import jakarta.persistence.EntityManager;
@@ -58,6 +60,7 @@ class P4kLoadoutValueReconciler {
    * @param signatures the items' signatures
    * @param controllers the speed and rotation limits
    * @param pilotControls whether the pilot can fire the turrets
+   * @param unstatedDraws the items that draw a resource without a stated amount
    * @param entityManager the run's entity manager
    */
   P4kLoadoutValueReconciler(
@@ -67,6 +70,7 @@ class P4kLoadoutValueReconciler {
       @NotNull GameItemSignatureRepository signatures,
       @NotNull GameItemFlightControllerRepository controllers,
       @NotNull GameItemPilotControlRepository pilotControls,
+      @NotNull GameItemUnstatedDrawRepository unstatedDraws,
       @NotNull EntityManager entityManager) {
     tables =
         List.of(
@@ -105,7 +109,13 @@ class P4kLoadoutValueReconciler {
                 entityManager,
                 P4kCatalogue.PILOT_CONTROL,
                 P4kItemLoadoutValues::pilotControl,
-                GameItemPilotControl::new));
+                GameItemPilotControl::new),
+            new P4kItemValueReconciler<>(
+                unstatedDraws,
+                entityManager,
+                P4kCatalogue.UNSTATED_DRAW,
+                P4kItemLoadoutValues::unstatedDraw,
+                GameItemUnstatedDraw::new));
   }
 
   /**

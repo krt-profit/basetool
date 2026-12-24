@@ -288,6 +288,8 @@ over the tanks of its default loadout before the ships are reconciled (REQ-P4K-0
 (`GameItemMiningLaser`, REQ-P4K-105), which a mining laser blueprint's recipe shows.
 `P4kLoadoutValueReconciler` keeps one table per kind of value a ship loadout adds up, such as a
 cargo grid's capacity (`GameItemCargoGrid`, REQ-P4K-119), each through a `P4kItemValueReconciler`.
+`P4kFactoryPartReconciler` keeps the same values for the parts player ships mount that are no
+`game_item` (`LoadoutFactoryPartRow`, REQ-P4K-123, ADR-0501).
 `P4kReducedCargoGrids` derives the container sizes a ship's cargo grids take from the grids it
 mounts and the freight containers `P4kCargoContainers` picks from the space the cargo items occupy
 (`P4kCargoBox`, REQ-P4K-104, ADR-0459).

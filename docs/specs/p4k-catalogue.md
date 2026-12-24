@@ -3782,7 +3782,8 @@ values; no exchange route serves them yet (#2821 decides).
 The tree is `ship_type_loadout_port` (`V353`): one row per port with its ship type, its parent, its
 place among its siblings, `types` as `Type` or `Type.SubType` per entry (the reduced catalogue
 also names the subtypes of vehicle ports), `item_guid` (the
-catalogue's GUID, kept for an entity without a row, a docked vehicle included), `game_item_id` and
+catalogue's GUID, kept for an entity without a row, a docked vehicle included), `item_unresolved`
+(REQ-P4K-123), `game_item_id` and
 `p4k_value_origin` (REQ-P4K-085). `V541` adds what p4kx reads from the port's flags,
 `mount_editability` (`EDITABLE`, `UNEDITABLE`, `CONFLICTING` or `PRESENT_UNMARKED`) and
 `mount_swap_only`, from `mountFlags`, and `visibility` (`VISIBLE`, `INVISIBLE` or `UNSPECIFIED`); all
@@ -5276,6 +5277,7 @@ shows on its own. The import stores each kind in a table of its own, written by 
 | Signature | `game_item_signature` (`V544`) | `configurations.resourceComponents` | `signatures` |
 | Flight controller | `game_item_flight_controller` (`V545`) | `configurations.ifcs` | `flightControllers` |
 | Pilot control | `game_item_pilot_control` (`V547`) | `configurations.turretHealth` | `pilotControl` |
+| Draw without an amount | `game_item_unstated_draw` (`V609`) | `configurations.resourceComponents` | `unstatedDraw` |
 | Power pools of a ship | `ship_type.power_pools` (`V544`, JSON) | `declarations.resourceNetworkLinks` | the ships' |
 | Fire mode | `game_item_weapon_mode.details` (`V543`, JSON) | the stat sources of REQ-P4K-030 | the items' |
 
@@ -5306,6 +5308,10 @@ shows on its own. The import stores each kind in a table of its own, written by 
 - **Pilot control.** Whether a turret or mount lets the vehicle's pilot fire it
   (`allowVehiclePilot`), the mark the preset of the weapon groups reads (REQ-LCALC-006). A turret
   whose mark is `null` or absent has no row, which differs from `false`.
+- **Draw without an amount.** An item that draws power or coolant although the catalogue does not
+  state how much it draws while online: its `Online` state consumes the resource in a unit or an
+  amount the import does not read, or it has no `Online` state and another state consumes it, as an
+  EMP device does. Any other item has no row: it states its draw (REQ-P4K-111) or draws nothing.
 - **Power pools of a ship.** Whether the ship distributes power at most by default and its pools in
   slot order: the kind (`FixedPowerPool`, `DynamicPowerPool`), the item type it feeds, a fixed
   pool's size and a dynamic pool's most items, negative for no limit. An empty slot has no pool; the
@@ -5379,7 +5385,9 @@ other assignment fits, for example:
 - [x] A charge time, a heat or a grid's mining mark the catalogue cannot read keeps the stored entries
   or row and is reported, in a preview too.
 - [x] A turret's mark is stored with `true` and `false`; one without a mark has no row.
-- [x] A second APPLY of unchanged values writes none of the six tables.
+- [x] An item without an `Online` state that draws power in another one is marked, and so is one whose
+  online draw cannot be read; one that states its draw or draws nothing has no row.
+- [x] A second APPLY of unchanged values writes none of the seven tables.
 - [x] A second APPLY updates a changed value and removes the row of an item without the component; a
   partial dataset and a preview change nothing.
 - [x] An absent or empty dataset removes no row, and the preview and the report say so.
@@ -5395,8 +5403,57 @@ other assignment fits, for example:
 `GameItemWeaponModeWriterTest` · **Code:** `P4kItemLoadoutValues`, `P4kReducedLoadoutValues`,
 `P4kReducedFields`, `P4kReducedComponents`, `P4kItemValueReconciler`, `P4kLoadoutValueReconciler`,
 `P4kReducedPowerPools`, `GameItemCargoGrid`, `GameItemMissile`, `GameItemResourceOutput`,
-`GameItemSignature`, `GameItemFlightController`, `GameItemPilotControl`, `ShipPowerPools`,
-`WeaponModeDetails`, V542–V545, V547 · **Issues:** #4447, #4448, #4449, #4450, #4451
+`GameItemSignature`, `GameItemFlightController`, `GameItemPilotControl`, `GameItemUnstatedDraw`,
+`ShipPowerPools`, `WeaponModeDetails`, V542–V545, V547, V609 · **Issues:** #4447, #4448, #4449, #4450, #4451
+
+### REQ-P4K-123 — what the catalogue states about a factory part that is no item is stored for the loadouts
+
+A ship mounts parts the Basetool holds no `game_item` for: controllers, doors, seats, armour, grids
+and turrets no player can get. The loadout calculator (REQ-LCALC-003) and the weapon assignment
+(REQ-LOADOUT-010) need to know what they are. `loadout_factory_part` (`V610`) holds one row per
+such part, keyed by its game GUID (ADR-0501).
+
+- **Which parts.** Every part the default loadout of a **player** ship mounts, nested ports included,
+  that resolves to no `game_item` and is no ship or vehicle. A part of any other ship has no row.
+- **What it holds.** The type, subtype and size, and as JSON (`part_values`) what an item keeps in the
+  tables of REQ-P4K-119 and beside the blueprint stats: the base values (REQ-P4K-030), the facts
+  (REQ-P4K-111), the fire modes, the cargo grid, the missile, the output, the signature, the flight
+  limits and the unstated draw. A value the import cannot read is left out. The row carries the strictest
+  origin of all of it (REQ-P4K-085).
+- **Defined or not.** The export mounts some parts, such as displays and windows, without defining them.
+  Their row says so (`defined`) and states nothing else, which differs from a part that states no
+  value.
+- **An item counts first.** A row is read only for a port without an item. Once an import resolves the
+  part to an item, the row goes.
+- **It stays internal.** No list, search, picker, exchange route or page shows such a part, and it fits no
+  slot. A loadout names it by its slot alone.
+- **Writes.** An APPLY writes the table only while the catalogue lists every ship, loadout, item and value
+  dataset a row rests on completely. The rest follows REQ-P4K-119: only a changed row is written, a
+  removal past the mass guard needs the admin's box, and rows that were kept are one `SWEEP_SKIPPED`
+  report row with `factoryParts` as its record.
+- **A part without a GUID.** A port whose default item the export names without finding its GUID has
+  nothing to key a row by. Both port tables keep that as `item_unresolved` (`V611`); the port is not
+  empty.
+
+The LIVE export (`sc-alpha-5.0.0`, change 13468618) mounts 5,864 distinct parts on its 327 player
+ships, 36 of them undefined. That is the most rows the table can hold; each one with an item has none.
+The items are in memory when the table is written, so the import reads nothing twice.
+
+**Acceptance**
+
+- [x] The parts of a player ship without an item are stored with type, size and values; one the export
+  does not define is stored as undefined.
+- [x] The values of a part are those the import stores for the same part as an item.
+- [x] A part that is or becomes an item, a mounted vehicle and a part of any other ship have no row.
+- [x] A changed part is rewritten; an unchanged APPLY and a preview write nothing.
+- [x] An incomplete dataset, no mounted part at all and a removal past the mass guard keep the rows, and
+  the report says so.
+- [x] A port whose item the export names without a GUID is stored as unresolved.
+
+**Enforced by:** `P4kFactoryPartImportTest`, `P4kLoadoutImportTest`, `LoadoutCalculationServiceTest` ·
+**Code:** `P4kFactoryPartReconciler`, `P4kFactoryPartFacts`, `P4kMountedParts`,
+`LoadoutFactoryPartRow`, V610, V611 · **ADR:**
+[ADR-0501](../adr/0501-a-factory-part-without-an-item-keeps-its-values-by-game-guid.md)
 
 ## Out of scope
 

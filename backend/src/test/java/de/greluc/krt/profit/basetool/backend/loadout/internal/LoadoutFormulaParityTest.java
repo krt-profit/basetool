@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.NominalProjectile;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceFlowUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponBurst;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -114,7 +115,8 @@ class LoadoutFormulaParityTest {
               new WeaponBurst(shots.isNull() ? null : shots.intValue(), null));
 
       NominalProjectile.Channels burst =
-          WeaponValues.of(CountedPartFixtures.gun("nose", mode, QualityEffect.NONE))
+          WeaponValues.of(
+                  CountedPartFixtures.gun("nose", WeaponFireMode.of(mode), QualityEffect.NONE))
               .damagePerBurst();
 
       JsonNode expected = vector.path("expected");
@@ -200,7 +202,9 @@ class LoadoutFormulaParityTest {
       } else {
         groups
             .computeIfAbsent(group(mounted.path("group")), _ -> new ArrayList<>())
-            .add(WeaponValues.of(CountedPartFixtures.gun(slot, mode(input), quality)));
+            .add(
+                WeaponValues.of(
+                    CountedPartFixtures.gun(slot, WeaponFireMode.of(mode(input)), quality)));
       }
     }
     JsonNode expected = testCase.path("expected").path("ship").path(name);
