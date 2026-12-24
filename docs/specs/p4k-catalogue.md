@@ -513,13 +513,13 @@ comparison is always within one Channel, where the contract guarantees the numbe
 - [x] Re-applying change `12913470` on the override succeeds and changes no row a second time.
 - [x] `"9"` is lower than `"10"` (numeric, not text, comparison).
 
-The refusal fails the APPLY job with a message; a PREVIEW of such a catalogue is refused, failed
-and counted the same way, so no preview offers an APPLY that would be refused. A re-applied run
-moves `p4k_seen_run_id` to the new run and writes no other value.
+The refusal fails the APPLY job with its reason (REQ-P4K-122); a PREVIEW of such a catalogue is
+refused, failed and counted the same way, so no preview offers an APPLY that would be refused. A
+re-applied run moves `p4k_seen_run_id` to the new run and writes no other value.
 
 An APPLY runs under the `SyncCoordinator` lock the Wiki and UEX syncs share, so it never runs
 beside their duplicate merges (ADR-0349); it waits up to `krt.sync.coordinator.max-wait-ms`, and
-when that elapses the job fails with a message and writes nothing. A PREVIEW takes no lock.
+when that elapses the job fails with its reason and writes nothing. A PREVIEW takes no lock.
 
 **Enforced by:** `P4kImportServiceBuildOrderTest`, `P4kImportJobRunnerTest`,
 `P4kManufacturerFamilyImportTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md) · **Issues:** #2885
@@ -544,7 +544,7 @@ the last applied):
   and the confirm button stays disabled.
 - **Block.** An APPLY of the newest applied run's Build runs only with the parameter
   `overrideAppliedBuild`, stored on the job (`override_applied_build`, V524). Without it the APPLY is
-  refused under the `SyncCoordinator` lock before it writes, the job fails with a message, and
+  refused under the `SyncCoordinator` lock before it writes, the job fails with its reason, and
   `basetool_p4k_import_rejected_total` counts reason `same_build`. A PREVIEW of that Build is not
   refused.
 - **Audit.** An APPLY that applied the newest run's Build again on the override records
@@ -571,6 +571,35 @@ the last applied):
 `p4k-import.js`, V524 · **ADR:**
 [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md)
 Amendment 1
+
+### REQ-P4K-122 — a failed import job says why, and a preview has one APPLY at a time
+
+A P4K import job that ends `FAILED` tells the admin, in the page's language, why it ended and what to
+do next:
+
+- **Known reasons.** `p4k_import_job.failure_reason` (nullable, V555) holds one constant of
+  `P4kImportFailure`: `INTERRUPTED` (the backend restarted), `CATALOGUE_LOCKED` (a sync held the
+  catalogue past the wait limit), `OLDER_BUILD` (REQ-P4K-004), `SAME_BUILD` (REQ-P4K-107),
+  `UNREADABLE`, `TOO_LARGE` or `UNSUPPORTED` (the stored catalogue). The page has a German and an
+  English text for each.
+- **Any other failure** has no reason; the page shows the message stored in `error_message`.
+- **Applied nevertheless.** A failed APPLY whose run exists (`p4k_import_run.job_id`) carries
+  `applied`. The page then shows it as applied with open follow-up work: the data are committed, and
+  at most the settlement of concept ship marks and loaners after the commit is missing, which the
+  daily loaner check makes up (REQ-HANGAR-036). Every other failed job wrote nothing.
+
+**Acceptance**
+
+- [x] Each known reason is stored as its code without a message, and any other failure as its message
+  without a code.
+- [x] Every reason has a German and an English text on the page.
+- [x] A failed APPLY whose run was committed is `applied`; one without a run and a running one are not,
+  and a list reads the runs once.
+
+**Enforced by:** `P4kImportJobServiceTest`, `P4kImportJobRunnerTest`, `P4kImportJobMapperTest`,
+`P4kApplyJobClaimIntegrationTest`, `P4kImportServiceBuildOrderTest`, `P4kEnumCheckConstraintTest`,
+`P4kImportFailureTextTest`, `catalogue-admin.test.mjs` · **Code:** `P4kImportFailure`,
+`P4kImportRefusedException`, `P4kImportJobService`, `P4kImportJobMapper`, `p4k-import.js`, V555
 
 ### REQ-P4K-005 — every successful APPLY is recorded as a run, and every matched row names it
 

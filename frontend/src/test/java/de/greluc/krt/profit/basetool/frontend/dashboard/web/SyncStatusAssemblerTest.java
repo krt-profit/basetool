@@ -69,6 +69,8 @@ class SyncStatusAssemblerTest {
         null,
         null,
         null,
+        null,
+        false,
         createdAt,
         null,
         finishedAt);

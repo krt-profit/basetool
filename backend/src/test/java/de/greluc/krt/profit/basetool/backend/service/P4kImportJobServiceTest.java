@@ -36,6 +36,7 @@ import static org.mockito.Mockito.when;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportFailure;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJob;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
@@ -233,6 +234,20 @@ class P4kImportJobServiceTest {
   }
 
   @Test
+  void markFailed_forAKnownReason_storesItsCodeAndNoMessage() {
+    UUID id = UUID.randomUUID();
+    P4kImportJob job = jobWithId(id, P4kImportJobStatus.RUNNING);
+    when(jobRepository.findById(id)).thenReturn(Optional.of(job));
+
+    service.markFailed(id, P4kImportFailure.OLDER_BUILD);
+
+    assertEquals(P4kImportJobStatus.FAILED, job.getStatus());
+    assertEquals(P4kImportFailure.OLDER_BUILD, job.getFailureReason());
+    assertNull(job.getErrorMessage());
+    assertNotNull(job.getFinishedAt());
+  }
+
+  @Test
   void markRunning_setsStatusAndStartedAt() {
     UUID id = UUID.randomUUID();
     P4kImportJob job = jobWithId(id, P4kImportJobStatus.PENDING);
@@ -272,6 +287,7 @@ class P4kImportJobServiceTest {
 
     assertEquals(P4kImportJobStatus.FAILED, job.getStatus());
     assertEquals("boom", job.getErrorMessage());
+    assertNull(job.getFailureReason());
     assertNotNull(job.getFinishedAt());
     assertNull(job.getResultJson());
     assertEquals(1.0, terminalCount(MetricNames.OUTCOME_FAILED, P4kImportJobKind.PREVIEW.name()));
@@ -327,7 +343,9 @@ class P4kImportJobServiceTest {
     assertEquals(P4kImportJobStatus.FAILED, pending.getStatus());
     assertEquals(P4kImportJobStatus.FAILED, running.getStatus());
     assertNotNull(pending.getFinishedAt());
-    assertNotNull(running.getErrorMessage());
+    assertEquals(P4kImportFailure.INTERRUPTED, pending.getFailureReason());
+    assertEquals(P4kImportFailure.INTERRUPTED, running.getFailureReason());
+    assertNull(running.getErrorMessage());
     assertEquals(1.0, terminalCount(MetricNames.OUTCOME_FAILED, P4kImportJobKind.PREVIEW.name()));
     assertEquals(1.0, terminalCount(MetricNames.OUTCOME_FAILED, P4kImportJobKind.APPLY.name()));
   }

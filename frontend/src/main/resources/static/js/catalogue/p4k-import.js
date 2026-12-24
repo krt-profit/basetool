@@ -327,7 +327,7 @@ function statusChip(job) {
         case 'SUCCEEDED':
             return 'chip--success';
         case 'FAILED':
-            return 'chip--danger';
+            return job.applied ? 'chip--warning' : 'chip--danger';
         default:
             return 'chip--muted';
     }
@@ -472,7 +472,9 @@ function statusLabel(job) {
         case 'SUCCEEDED':
             return krtI18nText(i18n().statusSucceeded, 'krtP4kImportI18n.statusSucceeded');
         case 'FAILED':
-            return krtI18nText(i18n().statusFailed, 'krtP4kImportI18n.statusFailed');
+            return job.applied
+                ? krtI18nText(i18n().statusApplied, 'krtP4kImportI18n.statusApplied')
+                : krtI18nText(i18n().statusFailed, 'krtP4kImportI18n.statusFailed');
         default:
             return job.status || '';
     }
@@ -594,16 +596,31 @@ function renderBuild(build) {
 }
 
 /**
+ * Why a job failed: that its data are applied when only the work after the commit is missing, the
+ * text of a known reason, else the stored message (REQ-P4K-122).
+ *
+ * @param {P4kJob} job the failed job
+ * @returns {string} the text
+ */
+function failureText(job) {
+    if (job.applied) {
+        return krtI18nText(i18n()['failure.applied'], 'krtP4kImportI18n[failure.applied]');
+    }
+    if (job.failureReason) {
+        const key = `failure.${job.failureReason}`;
+        return krtI18nText(i18n()[key], `krtP4kImportI18n.${key}`);
+    }
+    return job.errorMessage || krtI18nText(i18n().statusFailed, 'krtP4kImportI18n.statusFailed');
+}
+
+/**
  * Summary column text of a job.
  *
  * @param {P4kJob} job the job
  * @returns {string} the summary
  */
 function summaryText(job) {
-    if (job.status === 'FAILED')
-        return (
-            job.errorMessage || krtI18nText(i18n().statusFailed, 'krtP4kImportI18n.statusFailed')
-        );
+    if (job.status === 'FAILED') return failureText(job);
     if (job.status === 'SUCCEEDED')
         return `${String(createdTotal(job.result))} ${krtI18nText(
             i18n().colCreated,

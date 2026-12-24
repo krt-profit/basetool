@@ -259,6 +259,8 @@ class DashboardAdminWidgetMvcTest {
         null,
         null,
         null,
+        null,
+        false,
         finished.minus(5, ChronoUnit.MINUTES).toString(),
         null,
         finished.toString());

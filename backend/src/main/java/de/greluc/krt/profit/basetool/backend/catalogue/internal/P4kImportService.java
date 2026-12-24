@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportFailure;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRejectionReason;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionOverlay;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRunSettlement;
@@ -36,7 +37,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCompressi
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContentTooLargeException;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKindCompleteness;
-import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -124,8 +124,8 @@ public class P4kImportService {
    *
    * @param payload the stored upload
    * @return the result with {@code dryRun = true} and no run, and the report rows
-   * @throws BadRequestException when the payload is no readable reduced LIVE catalogue, or its
-   *     Build is older than that of the last applied run, which an APPLY would refuse
+   * @throws P4kImportRefusedException when the payload is no readable reduced LIVE catalogue, or
+   *     its Build is older than that of the last applied run, which an APPLY would refuse
    */
   @NotNull
   public P4kPreview previewImport(byte @NotNull [] payload) {
@@ -162,8 +162,8 @@ public class P4kImportService {
    * @param payload the stored upload
    * @param request the job, the uploader and the admin's choices
    * @return the result with the run id
-   * @throws BadRequestException when the payload is unreadable, its Build is older than that of the
-   *     last applied run, or it is that run's Build and the admin did not override
+   * @throws P4kImportRefusedException when the payload is unreadable, its Build is older than that
+   *     of the last applied run, or it is that run's Build and the admin did not override
    */
   @Transactional
   @NotNull
@@ -290,7 +290,7 @@ public class P4kImportService {
       P4kCatalogueHead head = read(payload, reader::readHead);
       P4kBuild build = head == null ? null : head.build();
       return build == null ? null : P4kChangeNumber.parse(build.changeNumber());
-    } catch (BadRequestException _) {
+    } catch (P4kImportRefusedException _) {
       return null;
     }
   }
@@ -300,7 +300,7 @@ public class P4kImportService {
    *
    * @param payload the stored upload, compressed
    * @return the catalogue
-   * @throws BadRequestException when it cannot be read or passes a size limit
+   * @throws P4kImportRefusedException when it cannot be read or passes a size limit
    */
   @NotNull
   private P4kCatalogue read(byte @NotNull [] payload) {
@@ -315,7 +315,7 @@ public class P4kImportService {
    * @param step reads the decompressed content
    * @param <T> what the step returns
    * @return the step's result
-   * @throws BadRequestException when it cannot be read or passes a size limit
+   * @throws P4kImportRefusedException when it cannot be read or passes a size limit
    */
   @Nullable
   private <T> T read(byte @NotNull [] payload, @NotNull Function<InputStream, T> step) {
@@ -323,9 +323,11 @@ public class P4kImportService {
         P4kCompression.openDecompressed(payload, properties.decompressedLimitBytes())) {
       return step.apply(in);
     } catch (P4kCatalogueFormatException e) {
-      throw new BadRequestException("The stored catalogue is not readable catalogue JSON.", e);
+      throw new P4kImportRefusedException(
+          P4kImportFailure.UNREADABLE, "The stored catalogue is not readable catalogue JSON.", e);
     } catch (P4kContentTooLargeException e) {
-      throw new BadRequestException("The stored catalogue exceeds a size limit.", e);
+      throw new P4kImportRefusedException(
+          P4kImportFailure.TOO_LARGE, "The stored catalogue exceeds a size limit.", e);
     } catch (IOException e) {
       throw new UncheckedIOException("Reading an in-memory catalogue failed.", e);
     }
@@ -336,14 +338,15 @@ public class P4kImportService {
    *
    * @param head the head
    * @return the Build
-   * @throws BadRequestException when the head breaks a gate rule
+   * @throws P4kImportRefusedException when the head breaks a gate rule
    */
   @NotNull
   private static P4kBuild requireBuild(@NotNull P4kCatalogueHead head) {
     P4kRejectionReason refusal = P4kUploadGate.headRefusal(head);
     P4kBuild build = head.build();
     if (refusal != null || build == null) {
-      throw new BadRequestException(
+      throw new P4kImportRefusedException(
+          P4kImportFailure.UNSUPPORTED,
           "The stored catalogue is no complete LIVE catalogue in a format the import reads.");
     }
     return build;

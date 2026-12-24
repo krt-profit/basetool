@@ -1197,6 +1197,26 @@ await test('a sweep measured against the rows before a held import says so besid
     });
 });
 
+await test('a failed job shows the text of its reason, and one that committed says the data are applied', () => {
+    const page = p4kImport();
+    const i18n = page.fn('window.krtP4kImportI18n');
+    i18n['failure.INTERRUPTED'] = 'nothing written';
+    i18n['failure.applied'] = 'data applied';
+    const failed = { kind: 'APPLY', status: 'FAILED', failureReason: 'INTERRUPTED' };
+    const committed = { ...failed, applied: true };
+
+    assert.equal(page.fn('summaryText')(failed), 'nothing written');
+    assert.equal(page.fn('statusChip')(failed), 'chip--danger');
+    assert.equal(page.fn('summaryText')(committed), 'data applied');
+    assert.equal(page.fn('statusChip')(committed), 'chip--warning');
+    assert.equal(page.fn('statusLabel')(committed), 'krtP4kImportI18n.statusApplied');
+    assert.equal(
+        page.fn('summaryText')({ status: 'FAILED', errorMessage: 'stored text' }),
+        'stored text',
+        'a job without a reason shows its message',
+    );
+});
+
 await test('an upload above the multipart limit names the size limit', async () => {
     const page = p4kImport(
         [
