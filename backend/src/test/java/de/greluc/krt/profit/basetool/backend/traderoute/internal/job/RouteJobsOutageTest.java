@@ -129,6 +129,48 @@ class RouteJobsOutageTest {
   }
 
   @Test
+  void anEndAfterAnAbortSomeoneSawIsNotStored() {
+    RouteJob job = begun();
+    clock.pass(RouteJobStore.LEASE);
+    RouteJob aborted = seen(job);
+    clearInvocations(liveSync);
+
+    held.letGo.set(true);
+    await()
+        .untilAsserted(() -> {
+          here.runner.report();
+          verify(liveSync).jobsChanged(MEMBER.memberId());
+        });
+
+    assertThat(aborted.status()).isEqualTo(RouteJobStatus.ABORTED);
+    assertThat(seen(job)).isEqualTo(aborted);
+  }
+
+  @Test
+  void aLostLeaseIsNotRenewedWhileItCannotBeDropped() {
+    RouteJob job = begun();
+    redis.fail(
+        Trouble.LOST,
+        (command, key) ->
+            command.equals("write") && key.startsWith("run:")
+                || command.equals("remove") && key.startsWith("lease:"));
+    held.letGo.set(true);
+    await().until(() -> !redis.refused.isEmpty());
+    clock.pass(RouteJobStore.LEASE);
+    await()
+        .until(() -> {
+          here.runner.report();
+          return redis.refused.stream().anyMatch(name -> name.startsWith("remove lease:"));
+        });
+
+    clock.pass(RouteJobStore.LEASE.minusSeconds(1));
+    here.runner.renewLeases();
+    clock.pass(Duration.ofSeconds(1));
+
+    assertThat(seen(job).status()).isEqualTo(RouteJobStatus.ABORTED);
+  }
+
+  @Test
   void aStateThatNeverGetsStoredEndsAsAbortedAlthoughTheLeaseCouldBeRenewed() {
     RouteJob job = begun();
     redis.fail(Trouble.LOST, (command, key) -> command.equals("write") && key.startsWith("run:"));
