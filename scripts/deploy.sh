@@ -180,8 +180,9 @@ Environment overrides (all optional, sensible defaults shown):
   BASETOOL_COSIGN_VERIFY_DELAY=5      (first retry delay in seconds, then doubling)
   BASETOOL_REQUIRE_ONE_RELEASE=true   (refuse a target set that no single release-images run
                                   built or re-tagged; false = break-glass)
-  BASETOOL_MIXED_RELEASE_GRACE=900   (seconds a mixed target set is waited out as a
-                                  promotion in progress before it fails the deploy)
+  BASETOOL_MIXED_RELEASE_GRACE=900   (seconds a mixed target set, or one whose Keycloak
+                                  image does not resolve, is waited out before it
+                                  fails the deploy)
   BASETOOL_REQUIRE_CURRENT_SCRIPTS=true   (refuse a release whose config bundle lists a
                                   deploy.sh, lib/ or render-env-d.py hash the host's
                                   copy does not have; false = break-glass, --force
@@ -297,6 +298,8 @@ KEYCLOAK_SPI_STAGE_JAR="${STATE_DIR}/keycloak-spi-stage.jar"
 KEYCLOAK_SPI_PREVIOUS_JAR="${STATE_DIR}/keycloak-spi-previous.jar"
 HEALTH_RESTART_FILE="${STATE_DIR}/health-restart.digests"
 MIXED_RELEASE_FILE="${STATE_DIR}/mixed-release.since"
+KEYCLOAK_UNRESOLVED_FILE="${STATE_DIR}/keycloak-unresolved.since"
+DEPLOY_FAILURE_FILE="${STATE_DIR}/deploy-failure.target"
 
 TEXTFILE_DIR="${BASETOOL_MONITORING_TEXTFILE_DIR:-/var/lib/basetool/textfile}"
 DEPLOY_METRIC_FILE="${TEXTFILE_DIR}/deploy.prom"
@@ -530,8 +533,8 @@ on_pre_gate_exit() {
 
 exec 200>"${LOCKFILE}"
 if ! flock -n 200; then
-  if [[ "${INSTALL_ONLY}" == "true" ]]; then
-    fail "--install-only: another deploy is in progress (lock: ${LOCKFILE}); nothing was changed. Wait for it, then run it again"
+  if [[ "${INSTALL_ONLY}" == "true" || "${REAPPLY_REQUESTED}" == "true" ]]; then
+    fail "another deploy is in progress (lock: ${LOCKFILE}); nothing was changed. Wait for it, then: $(repeat_command)"
   fi
   log "another deploy is in progress (lock: ${LOCKFILE}); exiting"
   exit 0
@@ -618,6 +621,7 @@ else
   KEYCLOAK_SPI_DIGEST="$(resolve_digest "${KEYCLOAK_SPI_IMAGE}:${TARGET_TAG}")" || KEYCLOAK_SPI_DIGEST=""
 
   KEYCLOAK_DIGEST="$(resolve_digest "${KEYCLOAK_IMAGE}:${TARGET_TAG}")" || KEYCLOAK_DIGEST=""
+  [[ -z "${KEYCLOAK_DIGEST}" ]] || rm -f "${KEYCLOAK_UNRESOLVED_FILE}"
 fi
 
 log "target backend  ${BACKEND_DIGEST}"
@@ -763,6 +767,7 @@ elif [[ -f "${LAST_DEPLOYED_FILE}" ]] \
     if [[ "${CHECK_ONLY}" != "true" ]]; then
       log "no change — already at target digests (running stack verified)"
       write_stack_health_metric healthy
+      end_reported_failure release
       reconcile_monitoring_reloads
       reconcile_edge
       exit 0
@@ -1124,7 +1129,8 @@ if rt_apply_stack; then
       rm -f "${FAILED_FILE}"
     fi
     log "deploy successful — the deployed release is re-applied (a rollback or success recorded before is left as it was)"
-    [[ "${REAPPLY_REQUESTED}" != "true" ]] || write_deploy_metric failure_resolved
+    end_reported_failure release
+    [[ "${REAPPLY_REQUESTED}" != "true" ]] || end_reported_failure installation
   else
     rm -f "${FAILED_FILE}" "${CONFIG_BLOCKED_FILE}" "${REAPPLY_FAILED_FILE}"
     log "deploy successful"

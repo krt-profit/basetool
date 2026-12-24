@@ -198,7 +198,12 @@ the deployed target), and stamps `basetool_deploy_last_health_restart_failed_tim
 (`DeployHealthRestartFailing`, "the running release could not be restored") rather than a deploy
 outcome. A re-apply that succeeds is not a deploy outcome either: it stamps the stack-health
 heartbeat, not `basetool_deploy_last_success_timestamp`, which would clear a `DeployRolledBack` or
-`DeployFailed` raised by a different release that has still not shipped. `DeployRolledBack`
+`DeployFailed` raised by a different release that has still not shipped. `deploy-failure.target` in the
+state directory names the target of the reported failure. A failure of the deployed release itself, such
+as a signature that could not be verified, ends (`basetool_deploy_last_failure_timestamp 0`) with the next
+completed re-apply or the next tick that finds the release in place. One of another release ends only
+when a release ships, and a failure of the deployed release in between does not take its place.
+`DeployRolledBack`
 therefore means a rollback to a different release, always.
 
 **An operator re-applies the deployed release with `deploy.sh --reapply`** (since 2026-09-26). The
@@ -207,8 +212,8 @@ newer release — and the run is a re-apply in every respect above: it re-delive
 bundle and units, rewrites its pin, re-stages its provider JAR and swaps it in only when the live one
 differs (a byte-identical JAR restarts nothing), passes the health gate, rotates no anchor and rolls
 nothing back. It is refused, before any registry call and without a metric or a failure record, on a
-host with no deployed release (no marker), together with `--tag`, and when the pin record names an
-app digest the marker does not. It bypasses the re-apply backoff — the backoff throttles the timer,
+host with no deployed release (no marker), together with `--tag`, while another run holds the deploy
+lock, and when the pin record names an app digest the marker does not. It bypasses the re-apply backoff — the backoff throttles the timer,
 and an operator who asks for a re-apply now has chosen to spend the restart window now — but leaves
 the bad-digest backoff (`failed.digests`) and the stateful-infra marker alone, because those may
 belong to the newer target the tag names; clearing them would let the next tick retry a release that
@@ -288,8 +293,10 @@ holds back the re-apply of another service's missing container. `--force` bypass
   `failed.digests` of another target as it was. When it fails it behaves like a failed drift
   re-apply.
 - [ ] `deploy.sh --reapply` is refused — exit 1, no registry call, no metric, no failure record — on a
-  host with no `last-deployed.digests`, together with `--tag`, and when `current-digest-pin.yml`
-  names an app digest the marker does not.
+  host with no `last-deployed.digests`, together with `--tag`, while another run holds the lock, and when
+  `current-digest-pin.yml` names an app digest the marker does not.
+- [x] A completed `--reapply` ends the reported failure of the release it applies and leaves the one of a
+  release that has not shipped, also when a `--reapply` failed in between.
 - [ ] Deleting `last-deployed.digests` still makes the next run a release that rotates all three
   anchors onto the deployed release (documented, not a way to re-apply).
 
@@ -4634,7 +4641,12 @@ connection with Keycloak stays classical while the other internal hops prefer `X
   name `basetool-keycloak` by the release tag; `deploy.sh` resolves the target's Keycloak digest,
   verifies its signature, pins the unit to it like the app images and rolls the pin back with them.
   It refuses a unit that names `basetool-keycloak` when the target has no resolvable Keycloak image,
-  so the tag is never pulled unverified, and gates a change of the Keycloak line (REQ-OPS-006).
+  so the tag is never pulled unverified, and gates a change of the Keycloak line (REQ-OPS-006). One
+  failed lookup is no missing image: a run waits it out for `BASETOOL_MIXED_RELEASE_GRACE` like a mixed
+  set (REQ-OPS-036), with `keycloak-unresolved.since` as its record, changes nothing, exits 0 and stamps
+  no failure. When the same set stays without the image for longer, the run fails and stamps
+  `basetool_deploy_last_failure_timestamp`. `--install-only` and `--reapply` are refused at once
+  (REQ-OPS-075).
 - **The daily runtime-image scan covers it**: `vulnerability-scan.yml` scans the `:stable` the
   Keycloak unit names, once it has been published.
 
@@ -4863,7 +4875,10 @@ restarts and rolls back nothing. The only unit it stops is one the release retir
   A signature that does not verify and a step that fails are failures and stamp
   `basetool_deploy_last_failure_timestamp` (`DeployFailed`), a failed `--reapply` step
   `basetool_deploy_last_health_restart_failed_timestamp` instead (REQ-OPS-003). A completed `--reapply`
-  ends `DeployFailed`; it leaves a recorded rollback alone.
+  ends a `DeployFailed` of the installed release or of an `--install-only`. It leaves the one of another
+  release (REQ-OPS-003) and a recorded rollback alone.
+  **Exception: `basetool_host_scripts_drift`.** Every comparison with a release's host scripts reports its
+  result, also when the run is refused for it, because it describes the host and not the run.
 - **A failed installation** puts the files of the release before back like any failure before the gate
   (REQ-OPS-003), starts nothing and leaves the hold. **Exception: the release the host already records.**
   What was applied of it stays, since it is that release, and the log says so. It stamps `DeployFailed`,
@@ -4872,7 +4887,8 @@ restarts and rolls back nothing. The only unit it stops is one the release retir
 - **The advice to install a release's host scripts** is not logged by `--install-only` nor while the hold
   exists: the scripts of an older release know no hold.
 - **A restore can be given up**: after a failed installation with `--reapply`, after a successful one by
-  installing the release wanted and then `--reapply`.
+  installing the release wanted and then `--reapply`. Once a database has been replaced, the deletions made
+  since the snapshot are re-applied before that (REQ-DATA-048).
 
 **Acceptance**
 
@@ -4892,7 +4908,9 @@ restarts and rolls back nothing. The only unit it stops is one the release retir
 - [x] A failed installation of the recorded release keeps what it applied and stamps a failed deploy, not
   a failed restart.
 - [x] After a failed installation of another release `--reapply` starts the release before, ends the hold
-  and ends `DeployFailed`.
+  and ends `DeployFailed`, unless another release's failure was reported before the installation.
+- [x] An installation refused for a directory the config apply cannot write, or for a Keycloak image that
+  does not resolve, stamps no failure and records no backoff.
 - [x] The cleanup also removes nothing when the hold appears while it waits for the user manager.
 - [x] A host without any release gets its units and pins.
 - [x] The installation is refused as listed above, and `--check-only --install-only` verifies the release

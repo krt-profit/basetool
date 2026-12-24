@@ -4785,24 +4785,92 @@ scenario_keycloak_line_change_waits_for_force() {
   rm -rf "${tmp}"
 }
 
-scenario_keycloak_unit_without_a_resolved_image_is_refused() {
-  echo "Scenario: a keycloak unit on the project image is refused when the target has no Keycloak digest"
+# A converged host whose keycloak unit runs the project's image, with a release that has one deployed.
+keycloak_lookup_host() {
+  setup_host "$1"
+  podman_units "$1"
+  sed -i "s#^Image=placeholder\$#Image=${KC_IMAGE}:stable#" "${T_UNIT_DIR}/keycloak.container"
+  write_marker "${PMARKER}|${KDIG_A}"
+  mapfile -t T_LOOKUP_FAKE < <(
+    podman_env
+    podman_converged_env
+    keycloak_converged_env "${KDIG_A}"
+  )
+}
+
+assert_no_state_file() {
+  if [[ ! -e "${T_STATE_DIR}/$1" ]]; then
+    record 1 "$2"
+  else
+    record 0 "$2 ($1 exists)"
+  fi
+}
+
+scenario_keycloak_lookup_that_fails_once_is_waited_out() {
+  echo "Scenario: one failed lookup of the Keycloak image on a converged host changes and reports nothing; a lasting one fails the deploy until the lookup works again"
   local tmp rc=0
   tmp="$(mktmp)"
-  setup_host "${tmp}"
-  podman_units "${tmp}"
-  sed -i "s#^Image=placeholder\$#Image=${KC_IMAGE}:stable#" "${T_UNIT_DIR}/keycloak.container"
-  write_marker "${PMARKER_OLD}"
-  mapfile -t pod < <(podman_env)
-  mapfile -t conv < <(podman_converged_env)
-  run_deploy -- "${pod[@]}" "${conv[@]}" || rc=$?
-  assert_exit 1 "$rc" "unresolved: the release is refused"
+  keycloak_lookup_host "${tmp}"
+  run_deploy -- "${T_LOOKUP_FAKE[@]}" || rc=$?
+  assert_exit 0 "$rc" "lookup fails once: the tick is no failure"
+  assert_contains "${KC_IMAGE}:stable is not resolvable" "lookup fails once: the log names the image"
+  assert_no_docker "podman pull" "lookup fails once: nothing is pulled"
+  assert_no_apply "lookup fails once: nothing is started"
+  assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "lookup fails once: no failure is stamped"
+  rc=0
+  run_deploy -- "${T_LOOKUP_FAKE[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_A}" || rc=$?
+  assert_exit 0 "$rc" "lookup works again: the tick succeeds"
+  assert_no_state_file keycloak-unresolved.since "lookup works again: the next failed one starts a new wait"
+
+  printf '%d %s\n' "$(($(date +%s) - 1000))" "${PMARKER}" >"${T_STATE_DIR}/keycloak-unresolved.since"
+  rc=0
+  run_deploy -- "${T_LOOKUP_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "lookup keeps failing: the run fails"
   assert_contains "PRE-FLIGHT: the keycloak unit runs ${KC_IMAGE}, but ${KC_IMAGE}:stable is not resolvable" \
-    "unresolved: the refusal names the image"
-  assert_no_docker "podman pull" "unresolved: nothing is pulled"
-  assert_no_docker "systemctl --user stop" "unresolved: nothing is stopped"
-  assert_no_apply "unresolved: nothing is started"
-  assert_no_pin backend "unresolved: no digest pin is written"
+    "lookup keeps failing: the refusal names the image"
+  assert_no_docker "podman pull" "lookup keeps failing: nothing is pulled"
+  assert_no_docker "systemctl --user stop" "lookup keeps failing: nothing is stopped"
+  assert_no_apply "lookup keeps failing: nothing is started"
+  assert_no_pin backend "lookup keeps failing: no digest pin is written"
+  assert_failure_metric "lookup keeps failing: the failure is stamped"
+  rc=0
+  run_deploy -- "${T_LOOKUP_FAKE[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_A}" || rc=$?
+  assert_exit 0 "$rc" "lookup recovered: the tick succeeds"
+  assert_contains "already at target digests" "lookup recovered: ...with nothing to do"
+  assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "lookup recovered: the failure is no longer reported"
+  rm -rf "${tmp}"
+}
+
+scenario_keycloak_lookup_fails_for_a_new_config_bundle() {
+  echo "Scenario: the Keycloak image of a release with a new config bundle does not resolve: waited out, then refused; --install-only is refused at once and reports nothing"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  printf '[Container]\nContainerName=keycloak\nImage=%s:stable\n' "${KC_IMAGE}" >"${T_BUNDLE}/quadlet/systemd/keycloak.container"
+  run_deploy -- "${T_INSTALL_FAKE[@]}" "FAKE_REMOTE_KCSPI=$(hexdig 5b9)" "FAKE_KCSPI_JAR=NEW jar" || rc=$?
+  assert_exit 0 "$rc" "new bundle, first sighting: the tick is no failure"
+  assert_contains "keycloak-spi changed → staging" "new bundle, first sighting: the provider JAR was staged"
+  assert_contains "${KC_IMAGE}:stable is not resolvable" "new bundle, first sighting: the log names the image"
+  assert_file_says "${T_COMPOSE_DIR}/docker/edge/nginx.conf" "N edge" "new bundle, first sighting: the live config tree is untouched"
+  assert_no_state_file keycloak-spi-stage.jar "new bundle, first sighting: no staged JAR is left"
+  assert_no_state_file failed.digests "new bundle, first sighting: no backoff is recorded"
+  assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "new bundle, first sighting: no failure is stamped"
+
+  rm -f "${T_STATE_DIR}/keycloak-unresolved.since"
+  rc=0
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "new bundle, --install-only: refused at once"
+  assert_contains "PRE-FLIGHT: the keycloak unit runs ${KC_IMAGE}" "new bundle, --install-only: the refusal says why"
+  assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "new bundle, --install-only: no failure is stamped"
+  assert_no_state_file failed.digests "new bundle, --install-only: no backoff is recorded"
+  assert_hold no "new bundle, --install-only: the timer is not held"
+
+  printf '%d %s\n' "$(($(date +%s) - 1000))" "${MARKER_INSTALLED}" >"${T_STATE_DIR}/keycloak-unresolved.since"
+  rc=0
+  run_deploy -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "new bundle, lasting: the release is refused"
+  assert_failure_metric "new bundle, lasting: the failure is stamped"
+  assert_file_says "${T_COMPOSE_DIR}/docker/edge/nginx.conf" "N edge" "new bundle, lasting: the live config tree is untouched"
   rm -rf "${tmp}"
 }
 
@@ -5215,6 +5283,13 @@ scenario_install_only_is_refused_before_anything_changes() {
   run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
   assert_exit 1 "$rc" "a deploy is running: an install that did not happen is no success"
   assert_contains "another deploy is in progress" "a deploy is running: the refusal says why"
+  rc=0
+  run_deploy --reapply --force -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "a deploy is running: a --reapply that did not happen is no success either"
+  assert_contains "then: deploy.sh --reapply --force" "a deploy is running: ...and the refusal names the command"
+  rc=0
+  run_deploy -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 0 "$rc" "a deploy is running: a tick ends quietly"
   assert_untouched_units "refused: nothing is started or stopped"
   rm -rf "${tmp}"
 }
@@ -5330,6 +5405,97 @@ scenario_install_only_of_another_database_image_needs_force() {
   rm -rf "${tmp}"
 }
 
+# Runs --install-only while directory $1 cannot be written and expects the refusal $2 without a trace.
+check_install_refused_for_unwritable() {
+  local dir="$1" needle="$2" rc=0
+  chmod 0555 "${dir}"
+  if [[ -w "${dir}" ]]; then
+    echo "  skip - this runner cannot make a directory unwritable (root, or a noacl mount)"
+    chmod 0755 "${dir}"
+    return 0
+  fi
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  chmod 0755 "${dir}"
+  assert_exit 1 "$rc" "unwritable ${needle#PRE-FLIGHT: "${T_TMP}/"}: refused"
+  assert_contains "${needle}" "unwritable: ...the refusal names it"
+  assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "unwritable: ...no failure is stamped"
+  assert_no_state_file failed.digests "unwritable: ...no backoff is recorded"
+  assert_hold no "unwritable: ...the timer is not held"
+  assert_file_says "${T_COMPOSE_DIR}/docker/edge/nginx.conf" "N edge" "unwritable: ...nothing was changed"
+}
+
+scenario_install_only_refused_for_an_unwritable_tree_reports_nothing() {
+  echo "Scenario: --install-only is refused without a failure for every place the config apply could not write"
+  T_TMP="$(mktmp)"
+  install_only_host "${T_TMP}"
+  mkdir -p "${T_BUNDLE}/env.d"
+  check_install_refused_for_unwritable "${T_COMPOSE_DIR}" "PRE-FLIGHT: ${T_COMPOSE_DIR} is not writable"
+  check_install_refused_for_unwritable "${T_UNIT_DIR}" "PRE-FLIGHT: ${T_UNIT_DIR} is not writable"
+  check_install_refused_for_unwritable "${T_CONFIG_DIR}" "PRE-FLIGHT: ${T_CONFIG_DIR}/env.d does not exist"
+  mkdir "${T_CONFIG_DIR}/env.d"
+  check_install_refused_for_unwritable "${T_CONFIG_DIR}/env.d" "PRE-FLIGHT: ${T_CONFIG_DIR}/env.d is not writable"
+  check_install_refused_for_unwritable "${T_COMPOSE_DIR}/docker/acme" "PRE-FLIGHT: ${T_COMPOSE_DIR}/docker/acme is not owned or not writable"
+  rm -r "${T_COMPOSE_DIR}/docker/acme"
+  check_install_refused_for_unwritable "${T_COMPOSE_DIR}/docker" "PRE-FLIGHT: ${T_COMPOSE_DIR}/docker is not writable"
+  rm -rf "${T_TMP}"
+}
+
+# Runs one tick for N+1 whose signature does not verify, so DeployFailed reports N+1.
+fail_next_release() {
+  run_deploy -- "$@" "FAKE_CONFIG_BUNDLE=${T_BUNDLE}" "FAKE_REMOTE_BACKEND=${DIG_BACKEND_NEXT}" "FAKE_COSIGN_RC=1" \
+    "BASETOOL_COSIGN_VERIFY_ATTEMPTS=1" || true
+  assert_failure_metric "a failed N+1 is reported"
+}
+
+scenario_reapply_ends_only_a_failure_of_its_own() {
+  echo "Scenario: a completed --reapply ends the reported failure of the release it applies, and leaves the one of a release that has not shipped"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  reapply_host "${tmp}"
+  mapfile -t fake < <(spi_env)
+  fake+=("FAKE_CONFIG_BUNDLE=${T_BUNDLE}" "FAKE_KCSPI_JAR=OLD jar")
+  run_deploy --reapply -- "${fake[@]}" "FAKE_COSIGN_RC=1" "BASETOOL_COSIGN_VERIFY_ATTEMPTS=1" || rc=$?
+  assert_exit 1 "$rc" "own failure: a --reapply whose signature does not verify fails"
+  assert_failure_metric "own failure: ...and is reported"
+  rc=0
+  run_deploy --reapply -- "${fake[@]}" || rc=$?
+  assert_exit 0 "$rc" "own failure: the next --reapply succeeds"
+  assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "own failure: ...and ends the report"
+
+  fail_next_release "${fake[@]}"
+  rc=0
+  run_deploy --reapply -- "${fake[@]}" || rc=$?
+  assert_exit 0 "$rc" "failure of N+1: --reapply of N succeeds"
+  assert_failure_metric "failure of N+1: it is still reported, since N+1 has not shipped"
+  run_deploy -- "${fake[@]}" || true
+  assert_failure_metric "failure of N+1: a tick that finds N in place does not end it either"
+  run_deploy --reapply -- "${fake[@]}" "FAKE_COSIGN_RC=1" "BASETOOL_COSIGN_VERIFY_ATTEMPTS=1" || true
+  run_deploy --reapply -- "${fake[@]}" || true
+  assert_failure_metric "failure of N+1: a failed --reapply of N in between does not hide it"
+
+  rm -f "${T_STATE_DIR}/deploy-failure.target"
+  run_deploy --reapply -- "${fake[@]}" || true
+  assert_failure_metric "a failure nobody noted the target of is left alone"
+  rm -rf "${tmp}"
+}
+
+scenario_restore_given_up_keeps_the_failure_reported_before_it() {
+  echo "Scenario: a failed --install-only that is given up leaves the failure of another release reported before the restore"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  seed_release_tree "${T_BUNDLE}" "N"
+  mapfile -t fake < <(spi_env)
+  fail_next_release "${fake[@]}" "${NO_APPLICATION_CONTAINERS[@]}"
+  run_deploy --tag 1.2.3 --install-only -- "${T_INSTALL_FAKE[@]}" "FAKE_REMOTE_BACKEND=${DIG_BACKEND_OLD}" "FAKE_PULL_RC=1" || true
+  assert_hold yes "given up: the failed install holds the timer"
+  run_deploy --reapply -- "${fake[@]}" "${NO_APPLICATION_CONTAINERS[@]}" "FAKE_CONFIG_BUNDLE=${T_BUNDLE}" || rc=$?
+  assert_exit 0 "$rc" "given up: --reapply starts the release before"
+  assert_hold no "given up: ...and ends the hold"
+  assert_failure_metric "given up: N+1 is still reported"
+  rm -rf "${tmp}"
+}
+
 scenario_install_only_check_changes_nothing() {
   echo "Scenario: --check-only --install-only verifies the release under a running stack and changes nothing"
   local tmp rc=0
@@ -5347,7 +5513,8 @@ scenario_install_only_check_changes_nothing() {
 
 scenario_keycloak_image_is_verified_pinned_and_pulled
 scenario_keycloak_line_change_waits_for_force
-scenario_keycloak_unit_without_a_resolved_image_is_refused
+scenario_keycloak_lookup_that_fails_once_is_waited_out
+scenario_keycloak_lookup_fails_for_a_new_config_bundle
 scenario_keycloak_rollback_drops_a_pin_the_previous_release_lacked
 scenario_keycloak_reapply_reads_the_sixth_field
 scenario_install_only_installs_a_release_and_starts_nothing
@@ -5364,6 +5531,9 @@ scenario_install_only_that_fails_leaves_the_release_before_and_the_hold
 scenario_install_only_of_the_recorded_release_that_fails_keeps_its_files
 scenario_install_only_hold_that_lists_a_stopped_or_no_unit
 scenario_install_only_of_another_database_image_needs_force
+scenario_install_only_refused_for_an_unwritable_tree_reports_nothing
+scenario_reapply_ends_only_a_failure_of_its_own
+scenario_restore_given_up_keeps_the_failure_reported_before_it
 scenario_install_only_check_changes_nothing
 
 echo

@@ -200,12 +200,53 @@ write_token_expiry_metric() {
   } | write_textfile "$(basename "${TOKEN_METRIC_FILE}")" || true
 }
 
+# Whether target $1 is the release last-deployed.digests names, or that release with its sixth
+# field, the Keycloak image, not resolved.
+is_recorded_release() {
+  local recorded
+  recorded="$(cat "${LAST_DEPLOYED_FILE}" 2>/dev/null)" || return 1
+  [[ -n "$1" ]] && [[ "$1" == "${recorded}" || "$1" == "$(cut -d'|' -f1-5 <<<"${recorded}")" ]]
+}
+
+# Whether the failure noted in DEPLOY_FAILURE_FILE belongs to the recorded release ($1 = release) or
+# to an --install-only ($1 = installation).
+reported_failure_is_of() {
+  local target="" run=""
+  [[ -f "${DEPLOY_FAILURE_FILE}" ]] || return 1
+  read -r target run <"${DEPLOY_FAILURE_FILE}" || return 1
+  if [[ "$1" == "installation" ]]; then
+    [[ "${run}" == "installation" ]]
+  else
+    is_recorded_release "${target}"
+  fi
+}
+
+# Notes the target of a failure as "<EXPECTED_MARKER> <release|installation>"; $1 tells whether an
+# earlier failure is still reported. A failure of the recorded release or of an --install-only does
+# not take over the report of another release, which ends only when that one ships (REQ-OPS-003).
+note_failure_target() {
+  local run=release
+  [[ "${INSTALL_ONLY}" != "true" ]] || run=installation
+  if [[ "$1" == "true" ]] && ! reported_failure_is_of release && ! reported_failure_is_of installation; then
+    if [[ "${run}" == "installation" ]] || is_recorded_release "${EXPECTED_MARKER}"; then
+      return 0
+    fi
+  fi
+  printf '%s %s\n' "${EXPECTED_MARKER}" "${run}" >"${DEPLOY_FAILURE_FILE}"
+}
+
+# Ends DeployFailed when the reported failure belongs to $1 (see reported_failure_is_of).
+end_reported_failure() {
+  reported_failure_is_of "$1" || return 0
+  write_deploy_metric failure_resolved
+}
+
 write_deploy_metric() {
   local outcome="$1" now dur f v blocked
   now="$(date +%s)"
   dur=$((now - START_EPOCH))
   f="${DEPLOY_METRIC_FILE}"
-  local prev_success=0 prev_rollback=0 prev_failure=0 prev_blocked=0
+  local prev_success=0 prev_rollback=0 prev_failure=0 prev_blocked=0 reported=false
   if [[ -f "${f}" ]]; then
     prev_success="$(awk '/^basetool_deploy_last_success_timestamp /{print $2}' "${f}" 2>/dev/null || echo 0)"
     prev_rollback="$(awk '/^basetool_deploy_last_rollback_timestamp /{print $2}' "${f}" 2>/dev/null || echo 0)"
@@ -216,10 +257,21 @@ write_deploy_metric() {
     [[ "${!v}" =~ ^[0-9]+$ ]] || printf -v "${v}" '%s' 0
   done
   case "${outcome}" in
-    success) prev_success="${now}" ;;
+    success)
+      prev_success="${now}"
+      rm -f "${DEPLOY_FAILURE_FILE}"
+      ;;
     rollback) prev_rollback="${now}" ;;
-    failure) prev_failure="${now}" ;;
-    failure_resolved) prev_failure=0 ;;
+    failure)
+      ((prev_failure <= prev_success)) || reported=true
+      note_failure_target "${reported}" \
+        || log "WARN: ${DEPLOY_FAILURE_FILE} could not be written — this failure is reported until the next release ships"
+      prev_failure="${now}"
+      ;;
+    failure_resolved)
+      prev_failure=0
+      rm -f "${DEPLOY_FAILURE_FILE}"
+      ;;
     blocked) prev_blocked="${now}" ;;
   esac
   blocked=0

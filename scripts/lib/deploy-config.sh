@@ -53,14 +53,24 @@ infra_image_pins() {
 KEYCLOAK_LINE_LABEL="de.greluc.krt.profit.basetool.keycloak.line"
 
 # Refuses a keycloak unit file $1 that runs this project's Keycloak image when the target has no
-# resolved digest for it: the unit's own tag would be pulled unverified (REQ-OPS-070).
+# resolved digest for it: the unit's own tag would be pulled unverified (REQ-OPS-070). One failed
+# lookup is no missing image, so the target is waited out first; --install-only and --reapply are
+# refused at once.
 assert_keycloak_image_resolved() {
-  local ref
+  local ref problem waited
   [[ -z "${KEYCLOAK_DIGEST}" && -f "$1" ]] || return 0
   ref="$(sed -n 's/^Image=\([^[:space:]]\{1,\}\)[[:space:]]*$/\1/p' "$1" | tail -n 1)"
-  if [[ "${ref}" == "${KEYCLOAK_IMAGE}:"* || "${ref}" == "${KEYCLOAK_IMAGE}@"* ]]; then
-    refuse "PRE-FLIGHT: the keycloak unit runs ${KEYCLOAK_IMAGE}, but ${KEYCLOAK_IMAGE}:${TARGET_TAG} is not resolvable — refusing to start an image whose signature was not verified; nothing was changed"
+  [[ "${ref}" == "${KEYCLOAK_IMAGE}:"* || "${ref}" == "${KEYCLOAK_IMAGE}@"* ]] || return 0
+  problem="the keycloak unit runs ${KEYCLOAK_IMAGE}, but ${KEYCLOAK_IMAGE}:${TARGET_TAG} is not resolvable"
+  if [[ "${INSTALL_ONLY}" != "true" && "${REAPPLY_REQUESTED}" != "true" ]]; then
+    waited="$(target_waited_seconds "${KEYCLOAK_UNRESOLVED_FILE}")"
+    if ((waited < MIXED_RELEASE_GRACE)); then
+      log "${problem} — waiting for it (${waited}s/${MIXED_RELEASE_GRACE}s), nothing applied, the next tick looks it up again"
+      rm -f "${KEYCLOAK_SPI_STAGE_JAR}"
+      exit 0
+    fi
   fi
+  refuse "PRE-FLIGHT: ${problem} — refusing to start an image whose signature was not verified; nothing was changed"
 }
 
 # Prints "<bound line> <target line>" when the Keycloak image pinned on this host and the target

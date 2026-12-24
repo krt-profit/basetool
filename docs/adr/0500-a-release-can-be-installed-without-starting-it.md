@@ -35,8 +35,10 @@ therefore deployed onto empty databases first and replaced them afterwards. That
    stopped release look unused to it.
 6. **A refusal of `--install-only` or `--reapply` raises no alert.** The operator reads it and repeats the
    command, and neither run stamps the success that would end `DeployFailed`. One function decides that
-   for all gates an operator can answer. A failed signature or step is still reported, and a completed
-   `--reapply` ends the report.
+   for all gates an operator can answer. A failed signature or step is still reported. A completed
+   `--reapply` ends the report of the installed release or of an `--install-only`, and leaves the one of
+   another release that has not shipped (`REQ-OPS-003`). `HostScriptDrift` is not part of this: it
+   describes the host's scripts, not the run, so a refusal for them still writes its metric.
 
 ## Consequences
 

@@ -117,18 +117,18 @@ release_revision_problem() {
   return 1
 }
 
-# Prints how long this exact mixed target set has stood: the record is "<epoch> <EXPECTED_MARKER>",
-# and a record taken for any other set restarts the clock.
-mixed_release_waited_seconds() {
-  local now since="" seen_set=""
+# Prints how long this exact target set has been waited out in record $1: the record is
+# "<epoch> <EXPECTED_MARKER>", and one taken for any other set restarts the clock.
+target_waited_seconds() {
+  local file="$1" now since="" seen_set=""
   now="$(date +%s)"
-  if [[ -f "${MIXED_RELEASE_FILE}" ]]; then
-    read -r since seen_set _ <"${MIXED_RELEASE_FILE}" || true
+  if [[ -f "${file}" ]]; then
+    read -r since seen_set _ <"${file}" || true
   fi
   if [[ "${seen_set}" != "${EXPECTED_MARKER}" ]] \
     || ! [[ "${since}" =~ ^[0-9]+$ ]] || ((10#${since} > now)); then
     since="${now}"
-    printf '%d %s\n' "${since}" "${EXPECTED_MARKER}" >"${MIXED_RELEASE_FILE}"
+    printf '%d %s\n' "${since}" "${EXPECTED_MARKER}" >"${file}"
   fi
   echo $((now - 10#${since}))
 }
@@ -150,7 +150,7 @@ assert_one_release_or_die() {
   if [[ "${rc}" -ne 1 ]]; then
     refuse "the ${TARGET_TAG} set cannot be shown to be one release: ${problem} — refusing to deploy, the next tick retries (BASETOOL_REQUIRE_ONE_RELEASE=false is the break-glass)"
   fi
-  waited="$(mixed_release_waited_seconds)"
+  waited="$(target_waited_seconds "${MIXED_RELEASE_FILE}")"
   if ((waited < MIXED_RELEASE_GRACE)); then
     log "the ${TARGET_TAG} set is not one release yet: ${problem} — a promotion is probably in progress; waiting for it to finish (${waited}s/${MIXED_RELEASE_GRACE}s), nothing applied, the next tick retries"
     exit 0
