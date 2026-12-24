@@ -15,11 +15,13 @@ function markClippedEdges(strip) {
 }
 
 /**
- * Keeps the clipped-edge marks of every tab strip current across scrolling, resizes and tabs that
- * appear or disappear.
+ * Keeps the clipped-edge marks of the tab strips below a root current across scrolling, resizes and
+ * tabs that appear or disappear.
+ *
+ * @param {ParentNode} root the document, or a container whose content was just swapped
  */
-export function initTabScrollCues() {
-    const strips = document.querySelectorAll(STRIPS);
+export function initTabScrollCues(root) {
+    const strips = root.querySelectorAll(STRIPS);
     if (strips.length === 0) return;
     const observer = new ResizeObserver((entries) => {
         for (const entry of entries) {

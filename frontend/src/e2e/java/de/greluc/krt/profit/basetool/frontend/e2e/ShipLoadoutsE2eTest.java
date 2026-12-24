@@ -37,6 +37,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * A member opens the loadout page of a ship, takes the default loadout over, names, copies, marks
@@ -53,9 +55,9 @@ class ShipLoadoutsE2eTest {
 
   private static final String USERNAME = System.getProperty("e2e.username", "test-admin");
   private static final String PASSWORD = System.getProperty("e2e.password", "test-admin-pw");
-  private static final int PHONE_WIDTH = 375;
   private static final int PHONE_HEIGHT = 812;
   private static final int TWO_LINES = 72;
+  private static final int LONGEST_NAME = 60;
   private static final int DESKTOP_WIDTH = 1280;
   private static final int DESKTOP_HEIGHT = 800;
   private static final Pattern CHOSEN = Pattern.compile(".*/loadouts\\?loadout=[0-9a-f-]{36}$");
@@ -102,6 +104,8 @@ class ShipLoadoutsE2eTest {
       try {
         Page other = context.newPage();
         open(other, shipId);
+        other.getByTestId("loadout-tab-default").click();
+        assertThat(other.getByTestId("loadout-shown")).isFocused();
         open(page, shipId);
         page.evaluate("window.__krtNoReload = true;");
         assertThat(page.getByTestId("loadout-tab-default")).hasAttribute("aria-current", "page");
@@ -127,6 +131,7 @@ class ShipLoadoutsE2eTest {
 
         openMore(page, "loadout-copy-open");
         assertThat(page.getByTestId("loadout-erkul-url")).isHidden();
+        assertThat(page.getByTestId("loadout-name")).hasValue("");
         saveName(page, "Kopie");
         assertThat(tab(page, "Kopie")).hasAttribute("aria-current", "page");
         E2eSupport.capture(page, "ship-loadouts-desktop");
@@ -153,10 +158,44 @@ class ShipLoadoutsE2eTest {
   }
 
   @Test
-  void onAPhone_aRunOpensByKeyboard_andNothingIsWiderThanTheScreen() {
+  void aNameThatAnotherPageChangedMeanwhile_isShown_andTheTypedOneCanStillBeSaved() {
+    String name = "E2E Loadout Stale " + UUID.randomUUID().toString().substring(0, 8);
+    String shipId = seeder.seedShipWithSlots(USERNAME, PASSWORD, name);
+    try (BrowserContext context = context(DESKTOP_WIDTH, DESKTOP_HEIGHT)) {
+      Page page = context.newPage();
+      try {
+        open(page, shipId);
+        page.getByTestId("loadout-create").click();
+        saveName(page, "Eskorte");
+        assertThat(tab(page, "Eskorte")).hasAttribute("aria-current", "page");
+        Page other = context.newPage();
+        E2eSupport.navigate(other, page.url());
+        openMore(page, "loadout-label-open");
+        openMore(other, "loadout-label-open");
+        saveName(other, "Geleitschutz");
+
+        page.getByTestId("loadout-name").fill("Rennen");
+        page.getByTestId("loadout-label-submit").click();
+        assertThat(page.getByTestId("loadout-stored-label")).containsText("Geleitschutz");
+        assertThat(page.getByTestId("loadout-name")).hasValue("Rennen");
+        assertThat(tab(page, "Geleitschutz")).isVisible();
+
+        page.getByTestId("loadout-label-submit").click();
+        assertThat(page.getByTestId("loadout-label-form")).isHidden();
+        assertThat(tab(page, "Rennen")).isVisible();
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "ship-loadouts-stale-name");
+        throw failure;
+      }
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {360, 375})
+  void onAPhone_aRunOpensByKeyboard_andNothingIsWiderThanTheScreen(int width) {
     String name = "E2E Loadout Phone " + UUID.randomUUID().toString().substring(0, 8);
     String shipId = seeder.seedShipWithSlots(USERNAME, PASSWORD, name);
-    try (BrowserContext context = context(PHONE_WIDTH, PHONE_HEIGHT)) {
+    try (BrowserContext context = context(width, PHONE_HEIGHT)) {
       Page page = context.newPage();
       try {
         open(page, shipId);
@@ -168,6 +207,10 @@ class ShipLoadoutsE2eTest {
                 >= page.getByTestId("loadout-tabs").boundingBox().y
                     + page.getByTestId("loadout-tabs").boundingBox().height,
             "the action does not cover the switcher");
+        page.getByTestId("loadout-create").click();
+        saveName(page, "W".repeat(LONGEST_NAME));
+        assertThat(tab(page, "WWW")).hasAttribute("aria-current", "page");
+        assertThat(tab(page, "WWW")).isInViewport();
         Locator run = page.getByTestId("loadout-run");
         run.locator("summary").focus();
         page.keyboard().press("Enter");
@@ -177,7 +220,7 @@ class ShipLoadoutsE2eTest {
             page.evaluate(
                 "document.documentElement.scrollWidth <= document.documentElement.clientWidth"),
             "the page does not scroll sideways");
-        E2eSupport.capture(page, "ship-loadouts-phone");
+        E2eSupport.capture(page, "ship-loadouts-phone-" + width);
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "ship-loadouts-phone");
         throw failure;

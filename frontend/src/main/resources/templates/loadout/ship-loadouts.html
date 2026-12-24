@@ -11,7 +11,7 @@
 <main data-testid="loadout-page">
     <th:block th:replace="~{kernel/fragments/page-head :: pageHead(eyebrowKey='hangar.title', eyebrowHref=@{/hangar},
         titleText=${#messages.msg('loadout.page.heading', #strings.isEmpty(shipLoadouts.shipName()) ? shipLoadouts.shipTypeName() : shipLoadouts.shipName())})}"></th:block>
-    <p class="lo-subtitle" data-testid="loadout-ship-type" th:text="${shipLoadouts.shipTypeName()}">Constellation Andromeda</p>
+    <p id="loadout-shown" class="visually-hidden" tabindex="-1" data-testid="loadout-shown"></p>
 
     <div id="loadout-editor" data-testid="loadout-editor"
          th:data-live-sync-topic="${loadoutLiveSyncTopic}" th:data-page-url="${loadoutPageUrl}"
@@ -24,7 +24,12 @@
             <form id="loadout-label-form" class="no-track" data-testid="loadout-label-form">
                 <div class="krt-modal-body">
                     <p class="form-hint" data-mode-hint="create" hidden th:text="#{loadout.form.create.hint}">Das neue Loadout startet mit den Teilen ab Werk.</p>
-                    <p class="form-hint" data-mode-hint="copy" hidden th:text="#{loadout.form.copy.hint}">Teile, Herkunft und Qualit&auml;t werden kopiert, Notizen nicht.</p>
+                    <p class="form-hint" data-mode-hint="copy" hidden th:text="#{loadout.form.copy.hint}">Teile, Herkunft, Qualit&auml;t und deine privaten Notizen werden kopiert.</p>
+                    <div class="alert alert-warning" role="alert" data-stored-label hidden data-testid="loadout-stored-label">
+                        <p th:text="#{loadout.form.stored}">Name oder Link wurden inzwischen woanders ge&auml;ndert. Gespeichert ist jetzt:</p>
+                        <p><strong data-stored-name></strong> <span data-stored-link></span></p>
+                        <p th:text="#{loadout.form.stored.hint}">Beim Speichern gilt, was hier im Formular steht.</p>
+                    </div>
                     <div class="form-group">
                         <label for="loadout-name" th:text="#{loadout.form.name}">Name</label>
                         <input type="text" id="loadout-name" name="name" required maxlength="60" autocomplete="off"
@@ -32,7 +37,7 @@
                     </div>
                     <div class="form-group" data-link-field>
                         <label for="loadout-erkul-url" th:text="#{loadout.form.link}">Link zu Erkul (optional)</label>
-                        <input type="url" id="loadout-erkul-url" name="erkulUrl" autocomplete="off" inputmode="url"
+                        <input type="url" id="loadout-erkul-url" name="erkulUrl" maxlength="500" autocomplete="off" inputmode="url"
                                aria-describedby="loadout-erkul-hint" data-testid="loadout-erkul-url">
                         <p id="loadout-erkul-hint" class="form-hint" th:text="#{loadout.form.link.hint}">Ein Merker f&uuml;r dich. Das Basetool liest den Build dort nicht aus.</p>
                     </div>

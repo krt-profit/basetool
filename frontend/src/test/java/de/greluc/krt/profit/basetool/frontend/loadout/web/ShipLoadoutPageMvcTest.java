@@ -30,6 +30,7 @@ import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixt
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -223,6 +224,21 @@ class ShipLoadoutPageMvcTest {
         .doesNotContain("data-testid=\"loadout-copy-open\"")
         .doesNotContain("data-testid=\"loadout-activate\"")
         .doesNotContain("data-testid=\"loadout-values\"");
+    verify(backendApiClient, never())
+        .post(eq(OF_SHIP + "/calculation"), any(), eq(LoadoutCalculationDto.class), eq(SHIP));
+  }
+
+  @Test
+  void theNameDialog_saysThatACopyTakesTheNotesAlong_andBoundsTheLink() throws Exception {
+    assertThat(render(get(PAGE)))
+        .contains("Teile, Herkunft, Qualität und deine privaten Notizen werden kopiert.")
+        .containsPattern("name=\"erkulUrl\" maxlength=\"500\"");
+  }
+
+  @Test
+  void aRunsSummary_holdsNoBlockElement() throws Exception {
+    assertThat(render(get(PAGE)))
+        .containsPattern("(?s)<summary><span[^>]*lo-row(?:(?!</summary>|<div).)*</summary>");
   }
 
   @Test
@@ -236,6 +252,7 @@ class ShipLoadoutPageMvcTest {
   void theEditorFragment_rendersWithoutThePage() throws Exception {
     assertThat(render(get(PAGE).param("fragment", "editor")))
         .contains("data-testid=\"loadout-tabs\"")
+        .contains("Constellation Andromeda")
         .doesNotContain("<h1>")
         .doesNotContain("loadout-label-modal\"");
   }

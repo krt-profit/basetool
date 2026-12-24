@@ -678,6 +678,9 @@ bar on a phone, icons for copying and sharing) are added to it by the change tha
 - Deleting asks first. The confirmation says that notes go too, that the default loadout counts from
   then on when the active one is deleted, and which unfinished missions the member had chosen it for.
 - A dormant loadout opens read only, with the reason and „Löschen".
+- Saving a name or link that another page changed meanwhile keeps the typed text in the dialog and shows
+  what is stored; saving again replaces it. The dialog says that a copy takes the private notes along.
+- After a switch or a write the focus rests above the editor, so the page keeps following other pages.
 
 **Acceptance**
 

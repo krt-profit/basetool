@@ -2,16 +2,17 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
 <th:block th:fragment="editor">
+    <p class="lo-subtitle" data-testid="loadout-ship-type" th:text="${shipLoadouts.shipTypeName()}">Constellation Andromeda</p>
     <div class="lo-bar">
-        <nav class="lo-tabs" data-testid="loadout-tabs" th:aria-label="#{loadout.tabs.label}">
-            <a class="lo-tab" data-loadout-tab data-testid="loadout-tab-default" th:href="${loadoutPageUrl}"
-               th:classappend="${selected == null} ? 'is-active'" th:attr="aria-current=${selected == null} ? 'page' : null"
+        <nav class="tab-nav lo-tabs" data-testid="loadout-tabs" th:aria-label="#{loadout.tabs.label}">
+            <a class="tab" data-loadout-tab data-testid="loadout-tab-default" th:href="${loadoutPageUrl}"
+               th:classappend="${selected == null} ? 'active'" th:attr="aria-current=${selected == null} ? 'page' : null"
                ><span th:text="#{loadout.default.name}">Standard-Loadout</span><span
                 th:if="${shipLoadouts.active().loadoutId() == null}" class="chip chip--success" th:text="#{loadout.chip.counts}">Z&auml;hlt</span></a>
-            <a th:each="loadout : ${shipLoadouts.loadouts()}" class="lo-tab" data-loadout-tab data-testid="loadout-tab"
+            <a th:each="loadout : ${shipLoadouts.loadouts()}" class="tab" data-loadout-tab data-testid="loadout-tab"
                th:with="current=${selected != null and selected.id() == loadout.id()}"
                th:href="@{${loadoutPageUrl}(loadout=${loadout.id()})}"
-               th:classappend="${current} ? 'is-active'" th:attr="aria-current=${current} ? 'page' : null"
+               th:classappend="${current} ? 'active'" th:attr="aria-current=${current} ? 'page' : null"
                ><span th:text="${loadout.name()}">Eskorte</span><span
                 th:if="${shipLoadouts.active().loadoutId() == loadout.id()}" class="chip chip--success" th:text="#{loadout.chip.active}">Aktiv</span><span
                 th:if="${#lists.contains(shipLoadouts.needAttention(), loadout.id())}" class="chip chip--warning" data-testid="loadout-tab-attention" th:text="#{loadout.chip.check}">Pr&uuml;fen</span></a>
@@ -84,13 +85,13 @@
                 <ul class="lo-rows">
                     <li th:each="row : ${band.rows()}">
                         <th:block th:if="${#lists.isEmpty(row.members())}">
-                            <div th:replace="~{loadout/fragments/editor :: slotRow(${row}, 1)}"></div>
+                            <span th:replace="~{loadout/fragments/editor :: slotRow(${row}, 1)}"></span>
                         </th:block>
                         <details th:unless="${#lists.isEmpty(row.members())}" class="lo-run" data-testid="loadout-run">
                             <summary><th:block th:insert="~{loadout/fragments/editor :: slotRow(${row}, ${#lists.size(row.members())})}"></th:block><svg
                                 class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-down"/></svg></summary>
                             <ul class="lo-rows">
-                                <li th:each="member : ${row.members()}"><div th:replace="~{loadout/fragments/editor :: slotRow(${member}, 1)}"></div></li>
+                                <li th:each="member : ${row.members()}"><span th:replace="~{loadout/fragments/editor :: slotRow(${member}, 1)}"></span></li>
                             </ul>
                         </details>
                     </li>
@@ -129,7 +130,7 @@
     </div>
 </th:block>
 
-<div th:fragment="slotRow(row, count)" class="lo-row" data-testid="loadout-row"
+<span th:fragment="slotRow(row, count)" class="lo-row" data-testid="loadout-row"
      th:classappend="|lo-indent-${row.indent()}| + (${row.set()} ? ' is-set' : '') + (${row.stale()} ? ' is-stale' : '')"
      th:attr="data-slot=${row.slot().path()}">
     <span class="lo-row__slot"><span th:text="${row.name()}">Waffenplatz links</span>
@@ -151,6 +152,6 @@
         <span th:each="value : ${row.values()}" class="lo-row__value"><span class="lo-row__label" th:text="#{__${value.labelKey()}__}">Alpha</span>
             <strong th:text="${value.text()}">540</strong><span th:if="${value.estimated()}" class="lo-row__estimated" th:text="| (#{loadout.value.estimated})|"> (gesch&auml;tzt)</span></span>
     </span>
-</div>
+</span>
 </body>
 </html>

@@ -71,10 +71,16 @@ const sections = krtPageSections.create({
     receiver: { coalesceMs: 1500 },
 });
 
-/** Puts the focus on the loadout now shown, since its former element left the page. */
-function focusCurrentTab() {
-    const current = editor?.querySelector('[data-loadout-tab][aria-current]');
-    if (current instanceof HTMLElement) current.focus();
+/**
+ * Puts the focus on the name of the loadout now shown, since the focused element left the page. The
+ * target stands above the editor: focus inside it would hold back every change of another page.
+ */
+function focusShown() {
+    const target = document.getElementById('loadout-shown');
+    const current = editor?.querySelector('[data-loadout-tab][aria-current] > span');
+    if (!target) return;
+    target.textContent = current?.textContent || '';
+    target.focus({ preventScroll: true });
 }
 
 /**
@@ -86,7 +92,7 @@ async function show(loadoutId) {
     const query = loadoutId ? `?loadout=${encodeURIComponent(loadoutId)}` : '';
     history.replaceState(history.state, '', pageUrl + query);
     await sections.refresh('loadouts');
-    focusCurrentTab();
+    focusShown();
 }
 
 /**
@@ -103,6 +109,44 @@ function showRefusal(body) {
 }
 
 /**
+ * Shows the name and link another page saved below the typed ones and takes over their counter, so
+ * the next save goes through.
+ *
+ * @param {any} body the problem body
+ * @returns {boolean} true, the refusal is handled
+ */
+function keepTyped(body) {
+    if (naming.mode !== 'label' || body?.code !== STALE_WRITE) return showRefusal(body);
+    void sections.refresh('loadouts', { broadcast: false }).then(() => {
+        const stored = editor?.querySelector(
+            `[data-trigger="loadout-label"][data-loadout-id="${CSS.escape(naming.loadoutId)}"]`,
+        );
+        if (stored instanceof HTMLElement) {
+            naming.labelVersion = Number(stored.dataset.labelVersion);
+            showStored(stored.dataset);
+        } else {
+            krtModal.close(LABEL_MODAL);
+        }
+    });
+    return true;
+}
+
+/**
+ * Shows or hides what is stored in place of the typed name and link.
+ *
+ * @param {DOMStringMap | null} data the stored values, or null to hide them
+ */
+function showStored(data) {
+    const box = labelForm?.querySelector('[data-stored-label]');
+    const name = box?.querySelector('[data-stored-name]');
+    const link = box?.querySelector('[data-stored-link]');
+    if (!(box instanceof HTMLElement) || !name || !link) return;
+    name.textContent = data?.name || '';
+    link.textContent = data?.erkulUrl || '';
+    box.hidden = !data;
+}
+
+/**
  * Opens the name dialog.
  *
  * @param {LabelMode} mode what saving it does
@@ -114,7 +158,8 @@ function openNaming(mode, data) {
     naming.loadoutId = data.loadoutId || '';
     naming.labelVersion = Number(data.labelVersion || 0);
     labelForm.reset();
-    field('name').value = data.name || '';
+    showStored(null);
+    field('name').value = mode === 'label' ? data.name || '' : '';
     field('erkulUrl').value = data.erkulUrl || '';
     labelForm.querySelectorAll('[data-mode-hint]').forEach((hint) => {
         if (hint instanceof HTMLElement) hint.hidden = hint.dataset.modeHint !== mode;
@@ -171,7 +216,7 @@ function namingWrite() {
 
 labelForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const result = await sections.write({ ...namingWrite(), onConflict: showRefusal });
+    const result = await sections.write({ ...namingWrite(), onConflict: keepTyped });
     if (!result.ok) return;
     const saved = /** @type {Loadout} */ (result.body);
     krtModal.close(LABEL_MODAL);
@@ -231,5 +276,5 @@ editor?.addEventListener('click', async (event) => {
         history: true,
         errorMessage: pageText('loadError'),
     });
-    focusCurrentTab();
+    focusShown();
 });
