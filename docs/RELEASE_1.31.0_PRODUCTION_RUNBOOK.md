@@ -277,9 +277,10 @@ members before the databases are replaced that everything since the snapshot is 
    `v1.30.4`.
 2. **Step 5** with `--tag 1.30.4 --install-only --force`. `--force`, because the host has the scripts of
    1.31.0 and 1.31.0 also brings a newer Keycloak.
-3. **Step 6 for both databases.** Then run the command for the newest migrations from above. Expected: the
-   version noted with the snapshot, and `t` in every row. A higher version means that this is not the
-   snapshot: repeat step 6 without saving the register again.
+3. **Step 6 for both databases.** Its first `dropdb` is the last moment to
+   [go to 1.31.0 instead](#from-the-restore-back-to-1310). Then run the command for the newest migrations
+   from above. Expected: the version noted with the snapshot, and `t` in every row. A higher version
+   means that this is not the snapshot: repeat step 6 without saving the register again.
 4. **Step 7** up to its end, with `--reapply --force`.
 5. **Step 8**, but enable **only** the backup timer: `systemctl enable --now basetool-backup.timer`.
 6. **Enable the deploy timer**, `systemctl enable --now basetool-deploy.timer`, only in one of these states:
@@ -294,6 +295,30 @@ members before the databases are replaced that everything since the snapshot is 
      `no change (already at target digests, running stack verified)`. The testing images do not go back
      with it.
 
+### From the restore back to 1.31.0
+
+This leaves a restore that has been started, for the [forward fix](#forward-fix-after-v562) or for
+[another try](#try-1310-again). Step 5 of `backup.md` holds every other run back, so their
+`deploy.sh --force` is refused from there on. The owner does every step as root on production, each after
+an explicit yes.
+
+**It is possible only until the first `dropdb` of step 6.** Up to there both databases are the ones 1.31.0
+migrated, and nothing members wrote is lost. From the first `dropdb` on, finish the restore up to its last
+step; [Try 1.31.0 again](#try-1310-again) then works as written.
+
+1. Leave the timers disabled. After a stop of `V562`, resolve the named rows as in step 1 of the forward
+   fix; `db-backend` runs.
+2. When step 2 of `backup.md` is done, the host configuration is the one of the snapshot. Make again what
+   was changed in it since.
+3. Before step 5 of `backup.md` has run, go on with `deploy.sh --force` as written in the section you came
+   for. Afterwards install 1.31.0, with the applications still stopped:
+   `cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --tag 1.31.0 --install-only --force`. Expected:
+   `the release is installed and recorded, nothing was started`.
+4. `cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --reapply --force`. Expected:
+   `deploy successful`. A failure rolls nothing back: fix the cause and repeat this command.
+5. Delete the unpacked snapshot, `rm -rf /var/lib/basetool/backup/restore`, because it holds secrets in
+   plain text. Then enable the timers again.
+
 ### How a run of `deploy.sh` ends
 
 The last lines of its output and of `/var/log/basetool/deploy.log`:
@@ -306,7 +331,8 @@ The last lines of its output and of `/var/log/basetool/deploy.log`:
 | `another deploy is in progress` | wait for it with the `flock` line above, repeat |
 | `HOST SCRIPTS: […]` or `differs (on this host: …)` | nothing was changed. On the way to 1.30.4 repeat with `--force`; on the way to 1.31.0 install its host scripts |
 | `cannot resolve …`, `login to … failed`, `SECURITY: …`, `PRE-FLIGHT: …` | nothing was started. Fix what the line names, repeat |
-| any other failure of `--install-only` | the files are back as they were, and nothing was started. Fix the cause, repeat |
+| any other failure of `--install-only` | nothing was started, but the files may be partly replaced: a failed install of the recorded release puts nothing back, and after a failed 1.31.0 the record still names 1.30.4. Fix the cause and repeat the same command, with the same options |
+| `--install-only has run on this host and no release has been applied since` | a restore was started and not finished, so `deploy.sh --force` starts nothing. To finish it, go on with its next step. To go to 1.31.0 instead: [from the restore back to 1.31.0](#from-the-restore-back-to-1310) |
 | `on a re-apply of the deployed release — not rolling back` | the release stays in place and the data is untouched. Fix the unit it names, repeat `--reapply --force` |
 | `--reapply: … refusing to guess` | the pins and the record name different releases. Repeat the `--install-only` command of the restore, then `--reapply --force` |
 | `rolled back to previous digest pin successfully` | 1.31.0 failed and 1.30.4 runs: it stopped before `V525` |
