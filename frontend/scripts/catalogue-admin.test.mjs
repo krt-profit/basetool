@@ -51,7 +51,7 @@ const STUBS = {
         '}',
     ].join('\n'),
     '/js/kernel/krt-modal.js':
-        'const krtModal = { open(id) { __ui.opened.push(id); }, close(id) { __ui.closed.push(id); } };',
+        'const krtModal = { open(id) { __ui.opened.push(id); __ui.shown = id; }, close(id) { __ui.closed.push(id); __ui.shown = null; }, isOpen(id) { return __ui.shown === id; } };',
     '/js/kernel/krt-fetch.js': [
         'const krtFetch = {',
         '  get(url, opts) { return __net.read(url, opts || {}); },',
@@ -113,6 +113,11 @@ class FakeElement {
         this.markup = null;
         this.listeners = {};
         this.attributes = {};
+        this.classes = new Set();
+        this.classList = {
+            add: (name) => this.classes.add(name),
+            remove: (name) => this.classes.delete(name),
+        };
     }
 
     addEventListener(type, listener) {
@@ -125,6 +130,14 @@ class FakeElement {
 
     getAttribute(name) {
         return this.attributes[name] ?? null;
+    }
+
+    removeAttribute(name) {
+        delete this.attributes[name];
+    }
+
+    focus() {
+        this.focused = true;
     }
 
     querySelectorAll() {
@@ -166,6 +179,7 @@ function load(entry, elements, read = () => new Promise(() => {}), extraStubs = 
         successes: [],
         opened: [],
         closed: [],
+        shown: null,
         pickers: [],
         linkChanges: [],
         confirms: [],
@@ -381,6 +395,10 @@ await test('only a planet or moon offers a surface type, with the current one ma
     const moon = rendered(objectRow(MOON));
     assert.match(moon, /data-setting="visibility" data-current="" aria-label="overrideLabel"/);
     assert.match(moon, /data-setting="surface" data-current="DESERT" aria-label="surfaceLabel"/);
+    assert.match(
+        moon,
+        /<span aria-hidden="true">surfaceLabel:<\/span><select data-setting="surface"/,
+    );
     assert.match(moon, /<option value="VOLCANIC">surface.VOLCANIC</);
 
     const station = rendered(objectRow({ ...MOON, surfaceType: null, hasSurface: false }));
@@ -431,7 +449,8 @@ await test('a link row with a storage place names it and offers no clear', () =>
         manual: true,
     };
 
-    const free = rendered(placeRow(linked));
+    const free = rendered(placeRow({ ...linked, starSystem: 'Stanton' }));
+    assert.match(free, /<td data-label="system">Stanton<\/td><td data-label="linkedObject">/);
     assert.match(free, /data-link-action="CLEAR"/);
     assert.doesNotMatch(free, /storagePlace/);
 
@@ -735,6 +754,10 @@ await test('a proposal row names its object, its registration, the objects shari
     const row = rendered(page.fn('proposalRow')(PROPOSAL));
     assert.match(row, /data-proposal-id="o-7"/);
     assert.match(row, /cell-title">Rest Stop</);
+    assert.match(
+        row,
+        /<td data-testid="starmap-proposal-storage"><span>type: Outpost · system: stanton<\/span><span class="cell-sub"><span class="chip chip--info">/,
+    );
     assert.match(row, /chip--info">storageRegistered</);
     assert.match(row, /cell-sub">proposalSharedBy: Apron, bay</);
     assert.match(row, /data-proposal-create>storageCreate</);
@@ -839,7 +862,10 @@ await test('the waiting list names each UEX place without an object and its empt
     assert.equal(elements['starmap-waiting-empty'].hidden, true);
     const row = rendered(elements['starmap-waiting'].markup[0]);
     assert.match(row, /cell-title">Area 18</);
-    assert.match(row, /<td>waitingKind.CITY<\/td><td>Stanton<\/td>/);
+    assert.match(
+        row,
+        /<td data-label="type">waitingKind.CITY<\/td><td data-label="system">Stanton<\/td>/,
+    );
 
     page.fn('reloadWaiting')();
     await settled();
@@ -875,11 +901,16 @@ await test('a confirmed dismissal posts once, toasts and reloads the proposals',
     const { page, reads, writes } = proposalPage({ ok: true });
     const button = new FakeElement('dismiss');
 
+    page.ui.labels.proposalDismissText = 'Dismiss {0} for good.';
     page.fn('dismissProposal')(PROPOSAL, button);
     await settled();
 
     assert.equal(page.ui.confirms.length, 1);
-    assert.equal(page.ui.confirms[0].message, 'proposalDismissText', 'the final warning is asked');
+    assert.equal(
+        page.ui.confirms[0].message,
+        'Dismiss Rest Stop (rest_stop) for good.',
+        'the final warning names the object unmistakably',
+    );
     assert.equal(page.ui.confirms[0].confirm, 'proposalDismissConfirm');
     assert.equal(writes.length, 1);
     assert.equal(writes[0].method, 'POST');
@@ -958,6 +989,164 @@ for (const [list, subject] of [
         assert.deepEqual(reads, ['/admin/starmap/storage-proposals?page=0']);
     });
 }
+
+/** Loads the page with the storage-place dialog open on the proposal of a shared game name. */
+function storageDialogPage() {
+    const elements = Object.fromEntries(
+        ['starmap-storage-object', 'starmap-storage-object-key', 'starmap-storage-name-error'].map(
+            (id) => [id, new FakeElement(id)],
+        ),
+    );
+    const name = new FakeInput('starmap-storage-name');
+    elements['starmap-storage-name'] = name;
+    elements['starmap-storage-form'] = new FakeForm('starmap-storage-form', [name]);
+    const page = load('catalogue/starmap.js', elements, undefined, STARMAP_STUBS);
+    page.fn('openStorageDialog')({
+        ...PROPOSAL,
+        className: 'Nyx_TSG_QVExtractionStation_022',
+        name: 'QV Extraction Station',
+        starSystem: 'nyx',
+    });
+    return { page, elements, name, error: elements['starmap-storage-name-error'] };
+}
+
+await test('the storage-place dialog tells objects of one name apart by class name and system', async () => {
+    const { elements } = storageDialogPage();
+    assert.equal(elements['starmap-storage-object'].textContent, 'QV Extraction Station');
+    assert.equal(
+        elements['starmap-storage-object-key'].textContent,
+        'Nyx_TSG_QVExtractionStation_022 · nyx',
+    );
+});
+
+await test('a taken name is told at the name field and keeps the dialog with its input', async () => {
+    const { page, name, error } = storageDialogPage();
+    name.value = 'QV Extraction Station';
+    page.fn('onStorageSubmit')({ preventDefault() {} });
+
+    assert.equal(page.net.writes[0].onConflict({ code: 'DUPLICATE_ENTITY' }), true);
+    assert.equal(error.textContent, 'nameTaken');
+    assert.equal(name.attributes['aria-invalid'], 'true');
+    assert.equal(name.classes.has('input-error'), true);
+    assert.equal(name.focused, true);
+    assert.equal(name.value, 'QV Extraction Station');
+    assert.deepEqual(page.ui.errors, []);
+    assert.deepEqual(page.ui.closed, []);
+
+    page.fn('initStarmap')();
+    name.listeners.input();
+    assert.equal(error.textContent, '', 'typing another name clears the message');
+    assert.equal(name.attributes['aria-invalid'], undefined);
+    assert.equal(name.classes.has('input-error'), false);
+});
+
+await test('a taken name is told in a toast once its dialog is closed', async () => {
+    const { page, error } = storageDialogPage();
+    page.fn('onStorageSubmit')({ preventDefault() {} });
+    page.fn('krtModal').close('starmap-storage-modal');
+
+    assert.equal(page.net.writes[0].onConflict({ code: 'DUPLICATE_ENTITY' }), true);
+    assert.deepEqual(page.ui.errors, ['nameTaken']);
+    assert.equal(error.textContent, '');
+});
+
+await test('a late answer leaves the dialog opened again on the same object alone', async () => {
+    const { page, name, error } = storageDialogPage();
+    const again = { id: 'o-same', guid: 'g-same', name: 'Same' };
+    page.fn('openStorageDialog')(again);
+    page.net.writeResult = { ok: true, body: { id: 'loc-1' } };
+    page.fn('onStorageSubmit')({ preventDefault() {} });
+    page.fn('krtModal').close('starmap-storage-modal');
+    page.fn('openStorageDialog')(again);
+    name.value = 'Krt Second Name';
+    page.net.writes[0].onConflict({ code: 'DUPLICATE_ENTITY' });
+    page.net.writes[0].onConflict({ code: 'BUSINESS_CONFLICT' });
+    await settled();
+
+    assert.deepEqual(page.ui.errors, ['nameTaken', 'conflict']);
+    assert.equal(error.textContent, '');
+    assert.equal(name.value, 'Krt Second Name');
+    assert.deepEqual(page.ui.closed, ['starmap-storage-modal'], 'only the admin closed it');
+});
+
+await test('an answer for one object leaves the dialog opened for another one alone', async () => {
+    const { page, name, error } = storageDialogPage();
+    page.net.writeResult = { ok: true, body: { id: 'loc-1' } };
+    page.fn('onStorageSubmit')({ preventDefault() {} });
+    page.fn('openStorageDialog')({ id: 'o-other', guid: 'g-other', name: 'Other' });
+    name.value = 'Krt Other Depot';
+    await settled();
+
+    assert.deepEqual(page.ui.successes, ['toastStorage']);
+    page.net.writes[0].onConflict({ code: 'DUPLICATE_ENTITY' });
+    page.net.writes[0].onConflict({ code: 'BUSINESS_CONFLICT' });
+    assert.deepEqual(page.ui.errors, ['nameTaken', 'conflict']);
+    assert.equal(error.textContent, '');
+    assert.deepEqual(page.ui.closed, [], 'the other dialog stays open');
+
+    page.fn('onStorageSubmit')({ preventDefault() {} });
+    assert.equal(page.net.writes[1].payload.name, 'Krt Other Depot');
+    assert.equal(page.net.writes[1].payload.starmapObjectGuid, 'g-other');
+});
+
+await test('an object that changed meanwhile closes the dialog with the conflict toast', async () => {
+    const { page, error } = storageDialogPage();
+    page.fn('onStorageSubmit')({ preventDefault() {} });
+
+    assert.equal(page.net.writes[0].onConflict({ code: 'BUSINESS_CONFLICT' }), true);
+    assert.equal(error.textContent, '');
+    assert.deepEqual(page.ui.errors, ['conflict']);
+    assert.deepEqual(page.ui.closed, ['starmap-storage-modal']);
+});
+
+await test('an object row says what each fact means and keeps the setting beside the actions', async () => {
+    const page = load('catalogue/starmap.js', {}, undefined, STARMAP_STUBS);
+    const object = {
+        id: 'o-1',
+        name: 'Area04',
+        className: 'Area04',
+        type: 'Outpost',
+        starSystem: 'stanton',
+        hasPosition: true,
+        hideInStarmap: null,
+        visible: true,
+    };
+    const row = rendered(page.fn('objectRow')(object));
+    assert.match(
+        row,
+        /<td data-testid="starmap-object-data"><span>type: Outpost · system: stanton<\/span>/,
+    );
+    assert.match(row, /<td class="cell-status starmap-phone-label" data-label="visibility">/);
+    assert.match(row, /<span class="cell-sub">position: yes<\/span>/);
+    assert.match(row, /<span class="cell-sub">hiddenInGame: unknown<\/span>/);
+    assert.match(
+        row,
+        /<td class="cell-actions"><button [^>]*data-storage-create>storageCreate<\/button> <span class="starmap-override starmap-phone-label" data-label="overrideLabel"><select data-setting="visibility"/,
+    );
+
+    const systemless = rendered(page.fn('objectRow')({ ...object, starSystem: null }));
+    assert.match(
+        systemless,
+        /<span>type: Outpost<\/span>/,
+        'a missing system leaves nothing behind',
+    );
+    assert.doesNotMatch(row, /retired|storagePlace/);
+
+    const placed = rendered(
+        page.fn('objectRow')({
+            ...object,
+            storagePlaceId: 'o-1',
+            storagePlaceName: 'Depot Area04',
+            retired: true,
+        }),
+    );
+    assert.match(
+        placed,
+        /<span class="cell-sub">storagePlace: Depot Area04<\/span><span class="cell-sub"><span class="chip chip--warning">retired<\/span><\/span><\/td>/,
+        'the storage place and a retired object show with the name',
+    );
+    assert.doesNotMatch(placed, /data-storage-create/);
+});
 
 /**
  * A read the test settles by hand.

@@ -45,6 +45,7 @@ import {
     readList,
     storageChips,
     t,
+    typeAndSystem,
 } from '/js/catalogue/starmap-common.js';
 import {
     askStoragePlaceEffect,
@@ -86,11 +87,18 @@ let objectsPage = 0;
 let placesPage = 0;
 
 /**
- * The object the storage-place dialog creates a place on, or the proposal on it, as shown.
+ * One opening of the storage-place dialog, with the object it creates a place on, or the proposal on
+ * it, as shown. Its identity tells two openings on one object apart.
  *
- * @type {StarmapObject | ApiDto<'StarmapStorageProposalDto'> | null}
+ * @typedef {{ target: StarmapObject | ApiDto<'StarmapStorageProposalDto'> }} StorageOpening
  */
-let storageTarget = null;
+
+/**
+ * The latest opening of the storage-place dialog.
+ *
+ * @type {StorageOpening | null}
+ */
+let storageOpening = null;
 
 /**
  * The page's section seam: writes go through it, and a peer admin's change or an APPLY, announced in
@@ -154,6 +162,19 @@ function yesNo(value) {
 }
 
 /**
+ * Renders what the P4K data says about an object: its type and star system, whether it has a
+ * position, whether the game hides it in the starmap, and its player storage.
+ *
+ * @param {StarmapObject} o the object
+ * @returns {KrtHtml} the cell content
+ */
+function gameDataCell(o) {
+    return krtHtml`${typeAndSystem(o)}<span class="cell-sub">${t('position')}: ${yesNo(o.hasPosition)}</span><span class="cell-sub">${t(
+        'hiddenInGame',
+    )}: ${yesNo(o.hideInStarmap)}</span> ${storageCell(o)}`;
+}
+
+/**
  * Renders one object row.
  *
  * @param {StarmapObject} o the object
@@ -164,29 +185,33 @@ function objectRow(o) {
         ? krtHtml`<span class="chip chip--success">${t('visible')}</span>`
         : krtHtml`<span class="chip chip--muted">${t('hidden')}</span>`;
     const retired = o.retired
-        ? krtHtml` <span class="chip chip--warning">${t('retired')}</span>`
+        ? krtHtml`<span class="cell-sub"><span class="chip chip--warning">${t('retired')}</span></span>`
         : '';
-    /** @type {KrtHtml | string} */
-    let storage = '';
-    if (o.storagePlaceId) {
-        storage = krtHtml`<span class="chip chip--muted">${t('storageExists')}</span>`;
-    } else if (o.visible) {
-        storage = krtHtml`<button type="button" class="btn btn-ghost btn-xs" data-storage-create>${t(
-            'storageCreate',
-        )}</button>`;
-    }
+    const storagePlace = o.storagePlaceId
+        ? krtHtml`<span class="cell-sub">${t('storagePlace')}: ${o.storagePlaceName || ''}</span>`
+        : '';
+    const create =
+        o.visible && !o.storagePlaceId
+            ? krtHtml`<button type="button" class="btn btn-ghost btn-xs" data-storage-create>${t(
+                  'storageCreate',
+              )}</button>`
+            : '';
+    const surface = o.hasSurface
+        ? krtHtml` <span class="starmap-override"><span aria-hidden="true">${t('surfaceLabel')}:</span>${settingSelect(
+              'surface',
+              o,
+          )}</span>`
+        : '';
     return krtHtml`<tr data-testid="starmap-object-row" data-object-id="${idOf(o)}"><td><span class="cell-title">${mapName(
         objectName(o),
         idOf(o),
-    )}</span><span class="cell-sub data-value--mono">${o.className || ''}</span></td><td>${
-        o.type || ''
-    }</td><td>${o.starSystem || ''}</td><td>${yesNo(o.hasPosition)}</td><td>${yesNo(
-        o.hideInStarmap,
-    )}</td><td data-testid="starmap-object-storage">${storageCell(
+    )}</span><span class="cell-sub data-value--mono">${o.className || ''}</span>${storagePlace}${retired}</td><td data-testid="starmap-object-data">${gameDataCell(
         o,
-    )}</td><td class="cell-status">${visibility}${retired}</td><td>${settingSelect('visibility', o)}</td><td>${
-        o.hasSurface ? settingSelect('surface', o) : ''
-    }</td><td class="cell-actions">${storage}</td></tr>`;
+    )}</td><td class="cell-status starmap-phone-label" data-label="${t(
+        'visibility',
+    )}">${visibility}</td><td class="cell-actions">${create} <span class="starmap-override starmap-phone-label" data-label="${t(
+        'overrideLabel',
+    )}">${settingSelect('visibility', o)}</span>${surface}</td></tr>`;
 }
 
 /**
@@ -284,9 +309,14 @@ function onSettingChange(select) {
 function openStorageDialog(o) {
     const form = $('starmap-storage-form');
     if (form instanceof HTMLFormElement) form.reset();
-    storageTarget = o;
+    storageOpening = { target: o };
+    clearNameError();
     const objectLabel = $('starmap-storage-object');
     if (objectLabel) objectLabel.textContent = objectName(o);
+    const objectKey = $('starmap-storage-object-key');
+    if (objectKey) {
+        objectKey.textContent = [o.className, o.starSystem].filter(Boolean).join(' · ');
+    }
     const name = $('starmap-storage-name');
     const uexPlace = 'uexPlaces' in o ? o.uexPlaces?.[0] : null;
     if (name instanceof HTMLInputElement) name.value = uexPlace?.name || '';
@@ -294,14 +324,48 @@ function openStorageDialog(o) {
 }
 
 /**
- * Creates the storage place the dialog describes and settles it in both lists.
+ * Whether the storage-place dialog is still open as it was when a write was sent from it.
+ *
+ * @param {StorageOpening} opening the opening that sent the write
+ * @returns {boolean} false once the dialog is closed or was opened again
+ */
+function stillOpen(opening) {
+    return storageOpening === opening && krtModal.isOpen('starmap-storage-modal');
+}
+
+/** Removes the message at the storage-place dialog's name field. */
+function clearNameError() {
+    const slot = $('starmap-storage-name-error');
+    if (slot) slot.textContent = '';
+    const name = $('starmap-storage-name');
+    if (!name) return;
+    name.removeAttribute('aria-invalid');
+    name.classList.remove('input-error');
+}
+
+/** Tells at the storage-place dialog's name field that another place has the name. */
+function showNameTaken() {
+    const slot = $('starmap-storage-name-error');
+    if (slot) slot.textContent = t('nameTaken');
+    const name = $('starmap-storage-name');
+    if (!name) return;
+    name.setAttribute('aria-invalid', 'true');
+    name.classList.add('input-error');
+    name.focus();
+}
+
+/**
+ * Creates the storage place the dialog describes and settles it in both lists. A name another
+ * place has is told at its field and keeps the dialog; any other conflict closes it. An answer that
+ * finds the dialog closed or opened again leaves it alone and is told in a toast.
  *
  * @param {SubmitEvent} e the submit
  */
 function onStorageSubmit(e) {
     e.preventDefault();
-    const target = storageTarget;
-    if (!target) return;
+    const opening = storageOpening;
+    if (!opening) return;
+    const { target } = opening;
     const objectId = idOf(target);
     const name = $('starmap-storage-name');
     const description = $('starmap-storage-description');
@@ -321,9 +385,15 @@ function onStorageSubmit(e) {
             submitter: $('starmap-storage-submit'),
             toast: false,
             errorMessage: t('error'),
-            onConflict() {
+            onConflict(body) {
+                const shown = stillOpen(opening);
+                if (body?.code === 'DUPLICATE_ENTITY') {
+                    if (shown) showNameTaken();
+                    else showFrontendErrorToast(t('nameTaken'));
+                    return true;
+                }
                 showFrontendErrorToast(t('conflict'));
-                krtModal.close('starmap-storage-modal');
+                if (shown) krtModal.close('starmap-storage-modal');
                 reloadProposals();
                 loadObjects(objectsPage);
                 return true;
@@ -337,8 +407,10 @@ function onStorageSubmit(e) {
         .then((result) => {
             if (!result.ok) return;
             const created = /** @type {ApiDto<'LocationDto'>} */ (result.body);
-            krtModal.close('starmap-storage-modal');
-            storageTarget = null;
+            if (stillOpen(opening)) {
+                krtModal.close('starmap-storage-modal');
+                storageOpening = null;
+            }
             showFrontendSuccessToast(t('toastStorage'));
             settleStoragePlace(objectId, created);
         });
@@ -404,7 +476,9 @@ function placeRow(p) {
     return krtHtml`<tr data-testid="starmap-place-row" data-place-id="${idOf(p)}"><td><span class="cell-title">${mapName(
         p.name || '',
         p.starmapObjectId,
-    )}</span></td><td>${p.starSystem || ''}</td><td>${linked}${manual}${storagePlace}</td><td class="cell-actions"><button type="button" class="btn btn-ghost btn-xs" data-link-open>${t(
+    )}</span></td><td data-label="${t('system')}">${p.starSystem || ''}</td><td data-label="${t(
+        'linkedObject',
+    )}">${linked}${manual}${storagePlace}</td><td class="cell-actions"><button type="button" class="btn btn-ghost btn-xs" data-link-open>${t(
         'actionLink',
     )}</button>${clear}${release}</td></tr>`;
 }
@@ -582,6 +656,8 @@ function initStarmap() {
     });
     const storageForm = $('starmap-storage-form');
     if (storageForm) storageForm.addEventListener('submit', onStorageSubmit);
+    const storageName = $('starmap-storage-name');
+    if (storageName) storageName.addEventListener('input', clearNameError);
     bindLinkChoice();
     bindProposals({ sections, createPlace: openStorageDialog });
     bindWaiting();

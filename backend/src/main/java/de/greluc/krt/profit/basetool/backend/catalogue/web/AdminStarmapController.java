@@ -308,7 +308,7 @@ public class AdminStarmapController {
             "The row's link or storage place changed since it was read, a named object's id stands"
                 + " for another object of the game by now, the object to move the storage place to"
                 + " carries one or left the game, the linked object's storage place would take the"
-                + " row unconfirmed, or an import is running.")
+                + " row unconfirmed, or an import, a sync or another admin's change is running.")
   })
   public StarmapPlaceLinkDto changeLink(
       @PathVariable("kind") StarmapPlaceKind kind,
