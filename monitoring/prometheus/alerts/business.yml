@@ -100,7 +100,7 @@ groups:
           severity: warning
         annotations:
           summary: "Route data stale >2h ({{ $labels.instance }})"
-          description: "The backend replica {{ $labels.instance }} computes trade routes on data it read more than 2 hours ago, or has none at all, although the route tool is on. It should read the data again after every sync and after 15 minutes at the latest. Look for 'Could not build the route data' in the backend log."
+          description: "The backend replica {{ $labels.instance }} has not been able to read the route data for more than 2 hours, or never was, although the route tool is on. Every new search and edit step on it fails, and TradeRouteJobFailures does not see that, because no job starts. Look for 'Could not build the route data' in the backend log."
 
       - alert: TradeRouteJobFailures
         expr: sum(increase(basetool_traderoute_jobs_total{outcome=~"failed|lease_expired"}[30m])) / sum(increase(basetool_traderoute_jobs_total[30m])) > 0.05 and on() max(basetool_traderoute_enabled) == 1

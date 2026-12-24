@@ -29,19 +29,23 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import de.greluc.krt.profit.basetool.backend.kernel.Roles;
-import java.util.Arrays;
+import de.greluc.krt.profit.basetool.backend.support.AnotherModule;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.expression.spel.SpelNode;
+import org.springframework.expression.spel.ast.OpAnd;
+import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -51,6 +55,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.ReflectionUtils;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
@@ -65,11 +70,8 @@ class TradeRouteGateTest {
   private static final String JOBS = "/api/v1/trade-routes/admin/jobs";
   private static final String MEMBER = "ROLE_KRT_MEMBER";
   private static final String ADMIN = "ROLE_ADMIN";
-  private static final String MEMBER_GATE = "hasAnyRole('KRT_MEMBER','ADMIN')";
-  private static final Set<String> ROUTE_TOOL_SEGMENTS = Set.of("trade-routes", "stop-ratings");
-
-  /** Stands for a controller outside the route tool's module. */
-  private static final Class<?> ANOTHER_MODULE = Object.class;
+  private static final Set<String> GATES =
+      Set.of(conjunctsOf("hasAnyRole('KRT_MEMBER','ADMIN')").getFirst(), "hasRole('ADMIN')");
 
   @Autowired private WebApplicationContext context;
   @Autowired private RequestMappingHandlerMapping requestMappingHandlerMapping;
@@ -106,14 +108,20 @@ class TradeRouteGateTest {
     assertThat(
             openRouteToolPaths(
                 Stream.of(
-                    new Mapping("/api/v1/materials", ANOTHER_MODULE),
-                    new Mapping("/api/v1/trade-routes/saved", ANOTHER_MODULE),
-                    new Mapping("/api/v1/exchange/trade-routes/{id}", ANOTHER_MODULE),
-                    new Mapping("/api/v1/stop-ratings", ANOTHER_MODULE))))
+                    planted("/api/v1/materials", "other"),
+                    planted("/api/v1/trade-routes/saved", "other"),
+                    planted("/api/v1/exchange/trade-routes/{id}", "other"),
+                    planted("/api/v1/stop-ratings", "other"),
+                    planted("/api/v1/missions/{id}/routes/{routeId}", "other"),
+                    planted("/api/v1/missions/{id}/plan", "answersWithARoute"),
+                    planted("/api/v1/missions/{id}/plan", "takesARoute"))))
         .containsExactly(
             "/api/v1/trade-routes/saved",
             "/api/v1/exchange/trade-routes/{id}",
-            "/api/v1/stop-ratings");
+            "/api/v1/stop-ratings",
+            "/api/v1/missions/{id}/routes/{routeId}",
+            "/api/v1/missions/{id}/plan",
+            "/api/v1/missions/{id}/plan");
   }
 
   @Test
@@ -162,23 +170,31 @@ class TradeRouteGateTest {
 
   @Test
   void everyEndpointOfTheToolAsksForAMemberOrAnAdmin() {
-    List<HandlerMethod> handlers =
-        requestMappingHandlerMapping.getHandlerMethods().entrySet().stream()
-            .filter(mapping ->
-                mapping.getKey().getPatternValues().stream()
-                    .anyMatch(TradeRouteGateTest::namesTheRouteTool))
-            .map(Map.Entry::getValue)
-            .toList();
+    List<Mapping> tool = mappings().filter(Mapping::isOfTheTool).toList();
 
-    assertThat(handlers)
-        .isNotEmpty()
-        .allSatisfy(handler ->
-            assertThat(gateOf(handler))
-                .as(handler.toString())
-                .satisfiesAnyOf(
-                    gate -> assertThat(gate).isEqualTo(MEMBER_GATE),
-                    gate -> assertThat(gate).startsWith(MEMBER_GATE + " and "),
-                    gate -> assertThat(gate).isEqualTo(Roles.HAS_ROLE_ADMIN)));
+    assertThat(tool)
+        .extracting(Mapping::path)
+        .contains(STATE, SETTINGS, "/api/v1/trade-routes/jobs/search");
+    assertThat(tool)
+        .allSatisfy(mapping ->
+            assertThat(isGuarded(gateOf(mapping.handler()))).as(mapping.toString()).isTrue());
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = ';',
+      value = {
+        "true; hasAnyRole('KRT_MEMBER','ADMIN')",
+        "true; hasRole('ADMIN')",
+        "true; hasAnyRole('KRT_MEMBER', 'ADMIN') and (@a.x() or @b.y())",
+        "true; @a.x() and hasAnyRole('KRT_MEMBER','ADMIN')",
+        "false; hasAnyRole('KRT_MEMBER','ADMIN') and @a.x() or @b.y()",
+        "false; hasAnyRole('KRT_MEMBER','ADMIN','BANK_EMPLOYEE')",
+        "false; isAuthenticated()",
+        "false; ''"
+      })
+  void aGateHoldsOnlyWhenNothingPassesBesideTheMemberRole(boolean guarded, String gate) {
+    assertThat(isGuarded(gate)).isEqualTo(guarded);
   }
 
   @Test
@@ -221,11 +237,33 @@ class TradeRouteGateTest {
     return requestMappingHandlerMapping.getHandlerMethods().entrySet().stream()
         .flatMap(mapping ->
             mapping.getKey().getPatternValues().stream()
-                .map(path -> new Mapping(path, mapping.getValue().getBeanType())));
+                .map(path -> new Mapping(path, mapping.getValue())));
   }
 
-  private static boolean namesTheRouteTool(String path) {
-    return Arrays.stream(path.split("/", -1)).anyMatch(ROUTE_TOOL_SEGMENTS::contains);
+  private static Mapping planted(String path, String handler) {
+    return new Mapping(
+        path,
+        new HandlerMethod(
+            new AnotherModule(),
+            Objects.requireNonNull(
+                ReflectionUtils.findMethod(AnotherModule.class, handler, (Class<?>[]) null))));
+  }
+
+  /** Whether an access rule lets nobody pass without the member or the admin role. */
+  private static boolean isGuarded(String gate) {
+    return !gate.isEmpty() && conjunctsOf(gate).stream().anyMatch(GATES::contains);
+  }
+
+  private static List<String> conjunctsOf(String gate) {
+    return conjunctsOf(new SpelExpressionParser().parseRaw(gate).getAST()).toList();
+  }
+
+  private static Stream<String> conjunctsOf(SpelNode node) {
+    return node instanceof OpAnd
+        ? IntStream.range(0, node.getChildCount())
+            .mapToObj(node::getChild)
+            .flatMap(TradeRouteGateTest::conjunctsOf)
+        : Stream.of(node.toStringAST());
   }
 
   /** The access rule of a handler: its own, else that of its controller. */
@@ -238,10 +276,10 @@ class TradeRouteGateTest {
         .orElse("");
   }
 
-  /** The paths that name the route tool and that neither the gate nor the open mark covers. */
+  /** The paths of the route tool that neither the gate nor the open mark covers. */
   private static List<String> openRouteToolPaths(Stream<Mapping> mappings) {
     return mappings
-        .filter(mapping -> namesTheRouteTool(mapping.path()))
+        .filter(Mapping::isOfTheTool)
         .filter(mapping -> !TradeRouteGate.isGated(mapping.controller()))
         .filter(mapping -> !mapping.controller().isAnnotationPresent(AnswersWhileSwitchedOff.class))
         .map(Mapping::path)
@@ -280,7 +318,16 @@ class TradeRouteGateTest {
    * One mapped path.
    *
    * @param path the path pattern
-   * @param controller the class that serves it
+   * @param handler the method that serves it
    */
-  private record Mapping(String path, Class<?> controller) {}
+  private record Mapping(String path, HandlerMethod handler) {
+
+    private Class<?> controller() {
+      return handler.getBeanType();
+    }
+
+    private boolean isOfTheTool() {
+      return RouteToolEndpoints.contains(path, controller(), handler.getMethod());
+    }
+  }
 }

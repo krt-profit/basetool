@@ -40,7 +40,7 @@ because a quality goal nobody measures is a preference, and a gate that cannot f
 ## 10.3 What operationalises them
 
 - **296 alert rules** in six rule files — `apps`, `business`, `containers-runtime`,
-  `infrastructure`, `meta`, `ops-automation` — with `promtool` unit tests beside them, plus 16
+  `infrastructure`, `meta`, `ops-automation` — with `promtool` unit tests beside them, plus 18
   LogQL alerts in the Loki ruler. The `meta`
   rules are the ones that matter most and are easiest to forget: they alert on the *monitoring
   itself* being silent, which is the failure mode that makes every other alert useless.

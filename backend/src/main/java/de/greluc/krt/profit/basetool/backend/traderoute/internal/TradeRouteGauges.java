@@ -34,10 +34,10 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -46,7 +46,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Samples the tool's switch, the age of this replica's route data and the age bands of the price
- * rows (REQ-TRADE-179). The data's age has a series only while the tool is on and data is kept.
+ * rows (REQ-TRADE-179). The data's age has a series only while the tool is on and data is kept; it
+ * is computed at each scrape from memory, so it grows while no sample succeeds.
  */
 @Component
 @RequiredArgsConstructor
@@ -87,7 +88,7 @@ class TradeRouteGauges implements BusinessGaugeSource {
     Instant now = clock.instant();
     boolean on = tool.isEnabled();
     enabled.set(on ? 1 : 0);
-    showSnapshotAge(on ? data.readAt() : Optional.empty(), now);
+    showSnapshotAge(on && data.readAt().isPresent());
     PriceRules rules = properties.priceRules();
     PriceRowAges rows = catalogue.priceRowAges(now.minus(rules.fresh()), now.minus(rules.expire()));
     showPriceRows(PriceAge.FRESH, rows.fresh());
@@ -95,14 +96,20 @@ class TradeRouteGauges implements BusinessGaugeSource {
     showPriceRows(PriceAge.EXPIRED, rows.expired());
   }
 
-  private void showSnapshotAge(@NotNull Optional<Instant> readAt, @NotNull Instant now) {
+  private void showSnapshotAge(boolean shown) {
     Objects.requireNonNull(snapshotAge)
         .register(
-            readAt.stream()
-                .<MultiGauge.Row<?>>map(
-                    at -> MultiGauge.Row.of(Tags.empty(), Duration.between(at, now).toSeconds()))
-                .toList(),
+            shown
+                ? List.of(MultiGauge.Row.of(Tags.empty(), this, TradeRouteGauges::snapshotAge))
+                : List.of(),
             true);
+  }
+
+  /** The seconds since the last good read, or not a number once the data is dropped. */
+  private double snapshotAge() {
+    return data.readAt()
+        .map(readAt -> (double) Duration.between(readAt, clock.instant()).toSeconds())
+        .orElse(Double.NaN);
   }
 
   private void showPriceRows(@NotNull PriceAge age, long rows) {

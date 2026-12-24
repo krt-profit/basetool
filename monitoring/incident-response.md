@@ -254,7 +254,7 @@ The hourly UEX commodity price job (`uex_price_sync`, REQ-TRADE-002) has had no 
 
 ### TradeRouteSnapshotStale
 
-A backend replica computes trade routes on data it read more than 2 hours ago, or has none, while the route tool is on (REQ-TRADE-043, REQ-TRADE-179). It checks every minute and reads again after a sync and after 15 minutes at the latest, so every read since then failed. The backend log says why at `Could not build the route data`: the catalogue read (correlate with the PostgreSQL alerts) or the travel geometry. Routes still work on the old data; without any data each request fails. A backend restart does not help while the cause stands. If members get wrong routes, switch the tool off on `/admin/trade-routes`; that silences the engine alerts too.
+A backend replica has not been able to read the route data for more than 2 hours, or never was, while the route tool is on (REQ-TRADE-043, REQ-TRADE-179). It checks every minute and reads again after a sync and after 15 minutes at the latest, so every read since then failed. The backend log says why at `Could not build the route data`: the catalogue read (correlate with the PostgreSQL alerts) or the travel geometry. The tool never computes on outdated data: once the data is older than 15 minutes or a sync changed it, every new search and edit step on this replica fails until a read succeeds. No job starts then, so `TradeRouteJobFailures` stays silent. Finished jobs stay readable. A backend restart does not help while the cause stands. If the cause takes longer to fix, switch the tool off on `/admin/trade-routes`: the members then see that it is off instead of errors, and the engine alerts fall silent.
 
 ### TradeRouteJobFailures
 

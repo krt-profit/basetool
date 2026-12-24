@@ -3435,6 +3435,8 @@ Each reports executions, duration, last success, items, step failures and `enabl
   - `outcome` = `completed`, `deadline`, `stopped`, `discarded` (replaced by a newer job of the
     member, channel or tab), `not_fitting` (the edit was refused with a reason instead of a route,
     REQ-TRADE-044), `lease_expired`, `failed`, `cache_hit`, `joined`.
+  - a job whose replica died counts as `lease_expired` once somebody reads it; one that nobody
+    reads again is not counted.
 - `basetool_traderoute_job_duration_seconds{lane,type,length}`, a timer with bounded histogram
   buckets up to the deadline.
 - `basetool_traderoute_job_refusals_total{reason}`, `reason` = `search_lane_full`,
@@ -3459,7 +3461,8 @@ Each reports executions, duration, last success, items, step failures and `enabl
 - `basetool_traderoute_enabled`, `1` while the switch is on, else `0`; the guard of the engine
   alerts.
 - `basetool_traderoute_snapshot_age_seconds`, per replica, the age of the data version it computes
-  on; published only while the switch is on.
+  on, grown at each scrape since the last good read, so it also grows while the database is away;
+  published only while the switch is on.
 - `basetool_uex_price_rows{freshness}`, `freshness` = `fresh`, `stale`, `expired` by
   REQ-TRADE-004.
 
@@ -3493,7 +3496,8 @@ All `warning`, each with a promtool rule test that fires and stays silent.
     `traderoute_flight_cleanup` join `ScheduledJobStale`.
 - **Engine**, only while `basetool_traderoute_enabled == 1`:
   - `TradeRouteSnapshotStale`: a replica's snapshot older than 2 hours, or a replica without one,
-    for 10 minutes.
+    for 10 minutes. New searches and edit steps fail there from the first failed read on
+    (REQ-TRADE-043) without a job that could count as failed.
   - `TradeRouteJobFailures`: `failed` plus `lease_expired` above 5 % of all route jobs over
     30 minutes.
   - `TradeRouteSearchLaneSaturated`: more than 20 `search_lane_full` refusals in 15 minutes,

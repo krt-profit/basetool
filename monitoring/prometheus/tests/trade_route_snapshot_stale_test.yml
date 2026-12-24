@@ -28,7 +28,7 @@ tests:
               instance: "backend:11271"
             exp_annotations:
               summary: "Route data stale >2h (backend:11271)"
-              description: "The backend replica backend:11271 computes trade routes on data it read more than 2 hours ago, or has none at all, although the route tool is on. It should read the data again after every sync and after 15 minutes at the latest. Look for 'Could not build the route data' in the backend log."
+              description: "The backend replica backend:11271 has not been able to read the route data for more than 2 hours, or never was, although the route tool is on. Every new search and edit step on it fails, and TradeRouteJobFailures does not see that, because no job starts. Look for 'Could not build the route data' in the backend log."
 
   - name: fires - the tool is on and the replica has no data
     interval: 1m
@@ -45,7 +45,19 @@ tests:
               instance: "backend:11271"
             exp_annotations:
               summary: "Route data stale >2h (backend:11271)"
-              description: "The backend replica backend:11271 computes trade routes on data it read more than 2 hours ago, or has none at all, although the route tool is on. It should read the data again after every sync and after 15 minutes at the latest. Look for 'Could not build the route data' in the backend log."
+              description: "The backend replica backend:11271 has not been able to read the route data for more than 2 hours, or never was, although the route tool is on. Every new search and edit step on it fails, and TradeRouteJobFailures does not see that, because no job starts. Look for 'Could not build the route data' in the backend log."
+
+  - name: silent - the data is exactly two hours old
+    interval: 1m
+    input_series:
+      - series: 'basetool_traderoute_enabled{job="basetool-backend",instance="backend:11271"}'
+        values: "1x90"
+      - series: 'basetool_traderoute_snapshot_age_seconds{job="basetool-backend",instance="backend:11271"}'
+        values: "7200x90"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: TradeRouteSnapshotStale
+        exp_alerts: []
 
   - name: silent - the data is read again within its age
     interval: 1m

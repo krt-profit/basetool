@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -32,7 +33,6 @@ import io.micrometer.prometheusmetrics.PrometheusMeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,18 +46,16 @@ class TradeRouteGaugesTest {
   private final TradeRouteSwitch tool = mock(TradeRouteSwitch.class);
   private final RouteDataKeeper data = mock(RouteDataKeeper.class);
   private final TradeCatalogueReader catalogue = mock(TradeCatalogueReader.class);
+  private final Clock clock = mock(Clock.class);
   private final PrometheusMeterRegistry registry =
       new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
   private final TradeRouteGauges gauges =
       new TradeRouteGauges(
-          tool,
-          data,
-          catalogue,
-          BoundProperties.defaults(TradeRouteProperties.class),
-          Clock.fixed(NOW, ZoneOffset.UTC));
+          tool, data, catalogue, BoundProperties.defaults(TradeRouteProperties.class), clock);
 
   @BeforeEach
   void setUp() {
+    when(clock.instant()).thenReturn(NOW);
     gauges.register(registry);
   }
 
@@ -80,6 +78,19 @@ class TradeRouteGaugesTest {
         .containsExactly("basetool_traderoute_enabled 1.0");
     assertThat(series("basetool_traderoute_snapshot_age_seconds"))
         .containsExactly("basetool_traderoute_snapshot_age_seconds 300.0");
+  }
+
+  @Test
+  void theAgeGrowsWhileNoSampleSucceeds() {
+    stored();
+    when(tool.isEnabled()).thenReturn(true).thenThrow(new IllegalStateException("no database"));
+    gauges.sample();
+
+    when(clock.instant()).thenReturn(NOW.plus(Duration.ofHours(3)));
+
+    assertThatIllegalStateException().isThrownBy(gauges::sample);
+    assertThat(series("basetool_traderoute_snapshot_age_seconds"))
+        .containsExactly("basetool_traderoute_snapshot_age_seconds 11100.0");
   }
 
   @Test
