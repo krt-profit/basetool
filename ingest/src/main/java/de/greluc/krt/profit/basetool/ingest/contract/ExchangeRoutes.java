@@ -221,6 +221,9 @@ public final class ExchangeRoutes {
    */
   public static final String JOB_ORDERS_PATH = "/exchange/v1/job-orders";
 
+  /** The root of the trade-route family, which closes with the route tool's switch. */
+  public static final String TRADE_ROUTES_PATH = "/exchange/v1/trade-routes";
+
   /** Every authenticated exchange route. */
   public static final @Unmodifiable List<Route> ROUTES =
       List.of(
@@ -401,6 +404,10 @@ public final class ExchangeRoutes {
   private static final PathPattern JOB_ORDER_FAMILY =
       PathPatternParser.defaultInstance.parse(JOB_ORDERS_PATH + "/**");
 
+  /** The trade-route family as a pattern, matched against the decoded path segments. */
+  private static final PathPattern TRADE_ROUTE_FAMILY =
+      PathPatternParser.defaultInstance.parse(TRADE_ROUTES_PATH + "/**");
+
   /** Not instantiable. */
   private ExchangeRoutes() {}
 
@@ -449,6 +456,17 @@ public final class ExchangeRoutes {
    */
   public static boolean isJobOrder(@NotNull String path) {
     return JOB_ORDER_FAMILY.matches(PathContainer.parsePath(path));
+  }
+
+  /**
+   * Tells whether a request path belongs to the trade-route family, judged on the decoded segments
+   * as {@link #find} matches them, so a percent-encoded spelling is in the family too.
+   *
+   * @param path the raw request path
+   * @return {@code true} for {@link #TRADE_ROUTES_PATH} and every path below it
+   */
+  public static boolean isTradeRoute(@NotNull String path) {
+    return TRADE_ROUTE_FAMILY.matches(PathContainer.parsePath(path));
   }
 
   /**

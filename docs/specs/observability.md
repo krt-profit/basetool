@@ -2463,8 +2463,11 @@ reports.
 - `basetool_exchange_gate_refused_total{reason}` counter for every exchange-layer request the
   backend's `ExchangeGate` refused (`not_relayed` / `switch_off` / `client_unknown` /
   `client_suspended` / `scope_missing` / `installation_revoked` / `client_revoked` /
-  `revocations_unreadable`), registered at zero. The gateway checks first, so a
-  sustained rate means the two disagree: `ExchangeGateRefusing` (warning, 15 m). Each refusal of a
+  `revocations_unreadable` / `trade_route_switch_off` / `trade_route_not_permitted` /
+  `further_scope_missing`), registered at zero. The gateway checks first, so a
+  sustained rate means the two disagree: `ExchangeGateRefusing` (warning, 15 m). The alert leaves out
+  the two reasons only the backend can decide, a member without the route tool's role and a body
+  that needs a second scope (REQ-TXCH-001, REQ-TXCH-002). Each refusal of a
   relayed request answers the gateway gate's own code for it, which the relay passes to the client
   unchanged, so it is counted as the relay's `refused` outcome, not as `failed` (REQ-XCH-025). The relay's
   own refusals join `basetool_on_behalf_of_refused_total` as `forged_exchange_header`,

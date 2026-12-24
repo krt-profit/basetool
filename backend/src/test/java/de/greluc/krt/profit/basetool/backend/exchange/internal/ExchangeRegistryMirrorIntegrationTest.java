@@ -30,6 +30,8 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditDomain;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
 import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.ExternalServiceException;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteSettingsService;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteSettingsUpdateRequest;
 import de.greluc.krt.profit.basetool.testsupport.containers.TestImages;
 import de.greluc.krt.profit.basetool.testsupport.redis.RedisAclTemplate;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -39,6 +41,7 @@ import java.util.Optional;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -78,6 +81,7 @@ class ExchangeRegistryMirrorIntegrationTest {
 
   @Autowired private ExchangeRegistryService registryService;
   @Autowired private ExchangeRegistryMirrorSync mirrorSync;
+  @Autowired private TradeRouteSettingsService routeToolSettings;
   @Autowired private ExchangeRegistryReconcileTask reconcileTask;
   @Autowired private ExchangeClientRepository clientRepository;
   @Autowired private ExchangeSettingsRepository settingsRepository;
@@ -85,6 +89,7 @@ class ExchangeRegistryMirrorIntegrationTest {
   @Autowired private PlatformTransactionManager transactionManager;
   @Autowired private MeterRegistry meterRegistry;
   @MockitoSpyBean private ExchangeRegistryMirror mirror;
+  private boolean routeToolWasOn;
 
   /**
    * Points the backend at the container, as its own ACL user.
@@ -101,6 +106,11 @@ class ExchangeRegistryMirrorIntegrationTest {
         () -> RedisAclTemplate.E2E_PASSWORDS.get("REDIS_BACKEND_PASSWORD"));
   }
 
+  @BeforeEach
+  void rememberTheRouteTool() {
+    routeToolWasOn = routeToolSettings.read().enabled();
+  }
+
   @AfterEach
   void cleanUp() {
     reset(mirror);
@@ -112,6 +122,9 @@ class ExchangeRegistryMirrorIntegrationTest {
     settings.setJobOrdersEnabled(false);
     settings.setJobOrderWritesEnabled(false);
     settingsRepository.saveAndFlush(settings);
+    if (routeToolSettings.read().enabled() != routeToolWasOn) {
+      switchRouteTool(routeToolWasOn);
+    }
     auditEventRepository.deleteAll(
         auditEventRepository.findAll().stream()
             .filter(event -> event.getDomain() == AuditDomain.CONNECTED_APPS)
@@ -451,6 +464,40 @@ class ExchangeRegistryMirrorIntegrationTest {
                         == ConnectedAppsAuditEventType.JOB_ORDER_EXCHANGE_SWITCH_CHANGED)
                 .count())
         .isEqualTo(4);
+  }
+
+  @Test
+  void theRouteToolsSwitchReachesTheMirrorAfterItsCommit() {
+    switchRouteTool(true);
+    assertThat(mirrored().tradeRoutesEnabled()).isTrue();
+
+    inOuterTransaction(
+        () -> {
+          switchRouteTool(false);
+          assertThat(mirrored().tradeRoutesEnabled()).as("not before the commit").isTrue();
+        },
+        false);
+
+    assertThat(mirrored().tradeRoutesEnabled()).isFalse();
+  }
+
+  @Test
+  void anUnwritableMirrorDoesNotUndoTheRouteToolsFlipAndTheReconcileHealsIt() {
+    switchRouteTool(true);
+    doThrow(new RedisConnectionFailureException("down")).when(mirror).write(any(), anyLong());
+
+    switchRouteTool(false);
+
+    assertThat(routeToolSettings.read().enabled()).isFalse();
+    reset(mirror);
+    assertThat(mirrored().tradeRoutesEnabled()).isTrue();
+    reconcileTask.reconcile();
+    assertThat(mirrored().tradeRoutesEnabled()).isFalse();
+  }
+
+  private void switchRouteTool(boolean enabled) {
+    routeToolSettings.update(
+        new TradeRouteSettingsUpdateRequest(enabled, routeToolSettings.read().version()));
   }
 
   /**

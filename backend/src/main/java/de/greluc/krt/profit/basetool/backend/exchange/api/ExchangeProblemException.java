@@ -99,6 +99,9 @@ public final class ExchangeProblemException extends DomainProblem {
    */
   public static final String JOB_ORDER_TARGET_TOO_LOW = "JOB_ORDER_TARGET_TOO_LOW";
 
+  /** The route tool is switched off (REQ-TXCH-001). */
+  public static final String TRADE_ROUTES_DISABLED = "TRADE_ROUTES_DISABLED";
+
   /** The relayed client is not in the registry. */
   public static final String CLIENT_NOT_ALLOWED = "CLIENT_NOT_ALLOWED";
 
@@ -230,6 +233,16 @@ public final class ExchangeProblemException extends DomainProblem {
         HttpStatus.SERVICE_UNAVAILABLE,
         JOB_ORDER_WRITES_DISABLED,
         "Job-order writes are switched off on the exchange.");
+  }
+
+  /**
+   * The refusal of a trade-route request while the route tool is switched off.
+   *
+   * @return the {@code 404 TRADE_ROUTES_DISABLED} refusal
+   */
+  public static @NotNull ExchangeProblemException tradeRoutesDisabled() {
+    return new ExchangeProblemException(
+        HttpStatus.NOT_FOUND, TRADE_ROUTES_DISABLED, "The route tool is switched off.");
   }
 
   /**

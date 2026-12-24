@@ -53,6 +53,12 @@ public final class ExchangeSeam {
   public static final String JOB_ORDERS_PATH = "/job-orders";
 
   /**
+   * The root of the trade-route family below either prefix, which closes with the route tool's
+   * switch.
+   */
+  public static final String TRADE_ROUTES_PATH = "/trade-routes";
+
+  /**
    * The seconds a client waits after the {@code 503} of an area switch: {@code
    * BANK_EXCHANGE_DISABLED}, {@code JOB_ORDER_EXCHANGE_DISABLED} or {@code
    * JOB_ORDER_WRITES_DISABLED}.
@@ -726,6 +732,7 @@ public final class ExchangeSeam {
           Map.entry("BANK_EXCHANGE_DISABLED", 503),
           Map.entry("JOB_ORDER_EXCHANGE_DISABLED", 503),
           Map.entry("JOB_ORDER_WRITES_DISABLED", 503),
+          Map.entry("TRADE_ROUTES_DISABLED", 404),
           Map.entry("REGISTRY_UNAVAILABLE", 503),
           Map.entry("CLIENT_NOT_ALLOWED", 403),
           Map.entry("CLIENT_SUSPENDED", 403),
@@ -797,6 +804,7 @@ public final class ExchangeSeam {
           "bankEnabled",
           "jobOrdersEnabled",
           "jobOrderWritesEnabled",
+          "tradeRoutesEnabled",
           "clients");
 
   /** The members of one client in the registry mirror document. */
@@ -821,7 +829,7 @@ public final class ExchangeSeam {
       """
       {"schemaVersion":1,"revision":42,"writtenAt":"2026-10-01T12:00:00Z","enabled":true,\
       "bankEnabled":true,"jobOrdersEnabled":true,"jobOrderWritesEnabled":true,\
-      "clients":{\
+      "tradeRoutesEnabled":true,"clients":{\
       "sx-tool":{"displayName":"SC Extractor","status":"SUSPENDED",\
       "capabilities":["exchange.connect"],"minClientVersion":null,\
       "requestsPerMinute":null,"writesPerDay":null,"catalogMemberRequestsPerMinute":null,\

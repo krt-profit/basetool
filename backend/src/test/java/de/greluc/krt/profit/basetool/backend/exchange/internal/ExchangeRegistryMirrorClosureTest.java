@@ -202,7 +202,7 @@ class ExchangeRegistryMirrorClosureTest {
     new RedisExchangeRegistryMirror(admin, KEY, Clock.systemUTC())
         .write(
             new ExchangeRegistrySnapshot(
-                enabled ? EnumSet.allOf(ExchangeSwitch.class) : Set.of(), clients),
+                enabled ? EnumSet.allOf(ExchangeSwitch.class) : Set.of(), enabled, clients),
             revision);
   }
 

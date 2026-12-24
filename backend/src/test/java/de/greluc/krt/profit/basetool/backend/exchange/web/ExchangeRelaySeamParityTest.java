@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapabilit
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeGate;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeScopeTransitionProperties;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.JobOrderExchangeRoutes;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.TradeRouteExchangeRoutes;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogKind;
 import de.greluc.krt.profit.basetool.backend.identity.api.PendingApprovalAccessFilter;
 import de.greluc.krt.profit.basetool.backend.kernel.CoreProblemCode;
@@ -222,6 +223,12 @@ class ExchangeRelaySeamParityTest {
   void theJobOrderSwitchesGateTheSeamsJobOrderRouteFamily() {
     assertThat(JobOrderExchangeRoutes.PATH)
         .isEqualTo(ExchangeSeam.RELAY_PREFIX + ExchangeSeam.JOB_ORDERS_PATH);
+  }
+
+  @Test
+  void theRouteToolsSwitchGatesTheSeamsTradeRouteFamily() {
+    assertThat(TradeRouteExchangeRoutes.PATH)
+        .isEqualTo(ExchangeSeam.RELAY_PREFIX + ExchangeSeam.TRADE_ROUTES_PATH);
   }
 
   @Test
@@ -437,6 +444,7 @@ class ExchangeRelaySeamParityTest {
             ExchangeProblemException::bankExchangeDisabled,
             ExchangeProblemException::jobOrderExchangeDisabled,
             ExchangeProblemException::jobOrderWritesDisabled,
+            ExchangeProblemException::tradeRoutesDisabled,
             ExchangeProblemException::clientNotAllowed,
             ExchangeProblemException::clientSuspended,
             ExchangeProblemException::installationRevoked,
@@ -448,7 +456,7 @@ class ExchangeRelaySeamParityTest {
       ExchangeProblemException problem = refusal.get();
       answered.put(problem.code(), problem.status().value());
     }
-    assertThat(answered).hasSize(10).isEqualTo(new TreeMap<>(expected));
+    assertThat(answered).hasSize(11).isEqualTo(new TreeMap<>(expected));
   }
 
   /**

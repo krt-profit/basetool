@@ -38,6 +38,7 @@ import java.io.InputStream;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
@@ -187,7 +188,7 @@ public class ExchangeRelay {
   /**
    * The codes of the gateway's registry gate, each with the only status it may arrive with: the
    * backend's exchange gate answers the same situation with the same code and status (REQ-XCH-025);
-   * every {@link AreaSwitch} adds its code with {@code 503}.
+   * every {@link AreaSwitch} adds its code with the status of its refusal.
    */
   static final Map<String, Integer> GATE_STATUSES =
       withAreaSwitches(
@@ -200,7 +201,7 @@ public class ExchangeRelay {
               Map.entry(ExchangeRefusals.INSTALLATION_REVOKED, HttpStatus.UNAUTHORIZED.value()),
               Map.entry(ExchangeRefusals.CLIENT_REVOKED, HttpStatus.UNAUTHORIZED.value()),
               Map.entry(ExchangeRefusals.SCOPE_MISSING, HttpStatus.FORBIDDEN.value())),
-          area -> HttpStatus.SERVICE_UNAVAILABLE.value());
+          area -> area.getRefusal().getStatus().value());
 
   /**
    * The registry codes a backend refusal may reach a client with, each with the fixed detail the
@@ -335,14 +336,14 @@ public class ExchangeRelay {
   /** Backend codes the exchange contract names and a client may see as they are. */
   static final Set<String> PASSED_THROUGH = DETAILS.keySet();
 
-  /**
-   * The gate codes of the area switches, which carry {@value
-   * ExchangeGateFilter#AREA_RETRY_AFTER_SECONDS} seconds of {@code Retry-After}.
-   */
-  private static final Set<String> AREA_SWITCH_CODES =
+  /** The {@code Retry-After} of the area switches whose refusal names a wait, by their code. */
+  private static final Map<String, String> AREA_WAITS =
       Arrays.stream(AreaSwitch.values())
-          .map(AreaSwitch::getCode)
-          .collect(Collectors.toUnmodifiableSet());
+          .filter(area -> area.getRefusal().getRetryAfterSeconds() != null)
+          .collect(
+              Collectors.toUnmodifiableMap(
+                  AreaSwitch::getCode,
+                  area -> Objects.requireNonNull(area.getRefusal().getRetryAfterSeconds())));
 
   /** Outcome: the backend answered 2xx and the gateway passed the answer on. */
   static final String OUTCOME_OK = "ok";
@@ -713,7 +714,7 @@ public class ExchangeRelay {
    * Returns the fixed {@code Retry-After} of a code: for a relayed refusal the same the gateway's
    * gate sends with that code, for {@code RELAY_BUSY} {@value #BUSY_RETRY_AFTER_SECONDS}, for
    * {@code CATALOG_NOT_READY} {@value #CATALOG_NOT_READY_RETRY_AFTER_SECONDS} and for the code of
-   * every {@link AreaSwitch} {@value ExchangeGateFilter#AREA_RETRY_AFTER_SECONDS}.
+   * every {@link AreaSwitch} what its refusal names.
    *
    * @param code a problem code, or {@code null}
    * @return the seconds, or {@code null} when the code carries no fixed wait
@@ -725,8 +726,8 @@ public class ExchangeRelay {
     if (CATALOG_NOT_READY.equals(code)) {
       return CATALOG_NOT_READY_RETRY_AFTER_SECONDS;
     }
-    if (code != null && AREA_SWITCH_CODES.contains(code)) {
-      return ExchangeGateFilter.AREA_RETRY_AFTER_SECONDS;
+    if (code != null && AREA_WAITS.containsKey(code)) {
+      return AREA_WAITS.get(code);
     }
     return ExchangeRefusals.EXCHANGE_DISABLED.equals(code)
             || ExchangeRefusals.REGISTRY_UNAVAILABLE.equals(code)

@@ -30,9 +30,9 @@ import org.springframework.http.HttpMethod;
 
 /**
  * A switch of one area of the exchange beside the global switch, in the order the gate checks them
- * (REQ-BXCH-006, REQ-OXCH-009): the registry mirror member that carries it, which requests it stops
- * and the {@code 503} problem code and detail it answers with while it is off. A new area switch is
- * one constant here.
+ * (REQ-BXCH-006, REQ-OXCH-009, REQ-TXCH-001): the registry mirror member that carries it, which
+ * requests it stops, and the problem it answers with while it is off. A new area switch is one
+ * constant here.
  */
 @RequiredArgsConstructor
 public enum AreaSwitch {
@@ -41,6 +41,7 @@ public enum AreaSwitch {
   BANK(
       "bankEnabled",
       (method, path) -> ExchangeRoutes.isBank(path),
+      AreaRefusal.PAUSED,
       "BANK_EXCHANGE_DISABLED",
       "The bank is switched off for connected applications; every other area keeps working."),
 
@@ -48,6 +49,7 @@ public enum AreaSwitch {
   JOB_ORDERS(
       "jobOrdersEnabled",
       (method, path) -> ExchangeRoutes.isJobOrder(path),
+      AreaRefusal.PAUSED,
       "JOB_ORDER_EXCHANGE_DISABLED",
       "Job orders are switched off for connected applications; every other area keeps working."),
 
@@ -58,9 +60,20 @@ public enum AreaSwitch {
   JOB_ORDER_WRITES(
       "jobOrderWritesEnabled",
       (method, path) -> HttpMethod.POST.matches(method) && ExchangeRoutes.isJobOrder(path),
+      AreaRefusal.PAUSED,
       "JOB_ORDER_WRITES_DISABLED",
       "Job-order writes are switched off for connected applications; job-order reads and every"
-          + " other area keep working.");
+          + " other area keep working."),
+
+  /**
+   * The route tool's own switch: every path at or below {@link ExchangeRoutes#TRADE_ROUTES_PATH}.
+   */
+  TRADE_ROUTES(
+      "tradeRoutesEnabled",
+      (method, path) -> ExchangeRoutes.isTradeRoute(path),
+      AreaRefusal.ABSENT,
+      "TRADE_ROUTES_DISABLED",
+      "The Basetool's route tool is switched off; every other area keeps working.");
 
   /**
    * The boolean member of the registry mirror document that carries the switch; a document without
@@ -70,6 +83,9 @@ public enum AreaSwitch {
 
   /** Tells from a request's HTTP method and raw path whether it lies in the switch's area. */
   @NotNull private final BiPredicate<String, String> area;
+
+  /** How a request of the area is refused while the switch is off. */
+  @Getter @NotNull private final AreaRefusal refusal;
 
   /** The problem code of the refusal while the switch is off. */
   @Getter @NotNull private final String code;

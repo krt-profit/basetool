@@ -208,14 +208,15 @@ class ExchangeRelayTest {
     assertGate(503, "BANK_EXCHANGE_DISABLED", AreaSwitch.BANK.getDetail());
     assertGate(503, "JOB_ORDER_EXCHANGE_DISABLED", AreaSwitch.JOB_ORDERS.getDetail());
     assertGate(503, "JOB_ORDER_WRITES_DISABLED", AreaSwitch.JOB_ORDER_WRITES.getDetail());
+    assertGate(404, "TRADE_ROUTES_DISABLED", AreaSwitch.TRADE_ROUTES.getDetail());
     assertGate(503, "REGISTRY_UNAVAILABLE", ExchangeGateFilter.REGISTRY_UNAVAILABLE_DETAIL);
     assertGate(403, "CLIENT_NOT_ALLOWED", ExchangeGateFilter.CLIENT_NOT_ALLOWED_DETAIL);
     assertGate(403, "CLIENT_SUSPENDED", ExchangeGateFilter.CLIENT_SUSPENDED_DETAIL);
     assertGate(401, "INSTALLATION_REVOKED", ExchangeGateFilter.INSTALLATION_REVOKED_DETAIL);
     assertGate(401, "CLIENT_REVOKED", ExchangeGateFilter.CLIENT_REVOKED_DETAIL);
     assertGate(403, "SCOPE_MISSING", ExchangeGateFilter.SCOPE_MISSING_DETAIL);
-    assertThat(ExchangeRelay.GATE_STATUSES).hasSize(10);
-    assertThat(count("refused")).isEqualTo(10.0d);
+    assertThat(ExchangeRelay.GATE_STATUSES).hasSize(11);
+    assertThat(count("refused")).isEqualTo(11.0d);
     assertThat(ExchangeRelay.retryAfterSeconds("BANK_EXCHANGE_DISABLED")).isEqualTo("300");
     assertThat(ExchangeRelay.retryAfterSeconds("JOB_ORDER_EXCHANGE_DISABLED")).isEqualTo("300");
     assertThat(ExchangeRelay.retryAfterSeconds("JOB_ORDER_WRITES_DISABLED")).isEqualTo("300");

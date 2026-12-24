@@ -57,9 +57,10 @@ import org.springframework.web.context.request.ServletRequestAttributes;
  * disconnected the installation or, after the connection was made, the client (REQ-XCH-008), and
  * the needed capability was both relayed and granted in the registry (for {@code catalog/resolve}
  * and {@code catalog/locations}, until the catalogue scope transition ends, any usable capability,
- * REQ-CATX-028). Every refusal is counted; a relayed request is refused with the code and status
- * the gateway's own gate answers for the same situation (REQ-XCH-025), so a client sees one code
- * whichever side refuses it.
+ * REQ-CATX-028). A request of the trade-route family also needs the route tool switched on and the
+ * member to hold its gate (REQ-TXCH-001, {@link TradeRouteExchangeAccess}). Every refusal is
+ * counted; a relayed request is refused with the code and status the gateway's own gate answers for
+ * the same situation (REQ-XCH-025), so a client sees one code whichever side refuses it.
  */
 @Slf4j
 @Component("exchangeGate")
@@ -82,6 +83,18 @@ public class ExchangeGate {
 
   /** Refusal reason: the job-order writes switch is off and the request is a job-order write. */
   static final String REASON_JOB_ORDER_WRITES_SWITCH_OFF = "job_order_writes_switch_off";
+
+  /** Refusal reason: the route tool is off and the request is for the trade-route family. */
+  static final String REASON_TRADE_ROUTE_SWITCH_OFF = "trade_route_switch_off";
+
+  /** Refusal reason: the member of a trade-route request does not hold the route tool's gate. */
+  static final String REASON_TRADE_ROUTE_NOT_PERMITTED = "trade_route_not_permitted";
+
+  /**
+   * Refusal reason: the content of an admitted request needs a further capability the client does
+   * not hold.
+   */
+  static final String REASON_FURTHER_SCOPE_MISSING = "further_scope_missing";
 
   /** Refusal reason: the relayed client is not in the registry. */
   static final String REASON_CLIENT_UNKNOWN = "client_unknown";
@@ -111,6 +124,9 @@ public class ExchangeGate {
   /** Tells whether the catalogue scope transition still runs (REQ-CATX-028). */
   private final ExchangeScopeTransition scopeTransition;
 
+  /** Checks what a trade-route request needs beside the exchange's own conditions. */
+  private final TradeRouteExchangeAccess tradeRouteAccess;
+
   /** How each switch refuses a request it stops, iterated in the switches' declaration order. */
   private final EnumMap<ExchangeSwitch, ExchangeSwitchRefusal> switchRefusals;
 
@@ -126,6 +142,7 @@ public class ExchangeGate {
    * @param bankMetrics counts a bank route refused while the bank switch is off
    * @param jobOrderMetrics counts a job-order route refused while a job-order switch is off
    * @param scopeTransition tells whether the catalogue scope transition still runs
+   * @param tradeRouteAccess checks the route tool's switch and gate for a trade-route request
    */
   public ExchangeGate(
       ExchangeClientRepository clientRepository,
@@ -136,7 +153,8 @@ public class ExchangeGate {
       MeterRegistry meterRegistry,
       ExchangeBankMetrics bankMetrics,
       ExchangeJobOrderMetrics jobOrderMetrics,
-      ExchangeScopeTransition scopeTransition) {
+      ExchangeScopeTransition scopeTransition,
+      TradeRouteExchangeAccess tradeRouteAccess) {
     this.clientRepository = clientRepository;
     this.settingsRepository = settingsRepository;
     this.installationRepository = installationRepository;
@@ -144,6 +162,7 @@ public class ExchangeGate {
     this.revocationMirror = revocationMirror;
     this.meterRegistry = meterRegistry;
     this.scopeTransition = scopeTransition;
+    this.tradeRouteAccess = tradeRouteAccess;
     this.switchRefusals = ExchangeSwitchRefusal.byArea(bankMetrics, jobOrderMetrics);
   }
 
@@ -153,6 +172,9 @@ public class ExchangeGate {
     Stream.concat(
             Stream.of(
                 REASON_NOT_RELAYED,
+                REASON_TRADE_ROUTE_SWITCH_OFF,
+                REASON_TRADE_ROUTE_NOT_PERMITTED,
+                REASON_FURTHER_SCOPE_MISSING,
                 REASON_CLIENT_UNKNOWN,
                 REASON_CLIENT_SUSPENDED,
                 REASON_SCOPE_MISSING,
@@ -171,7 +193,7 @@ public class ExchangeGate {
    * @param scope the capability's OAuth scope
    * @param authentication the current authentication
    * @return {@code true} when every condition holds, {@code false} when the caller is not a relayed
-   *     acting member
+   *     acting member or, on a trade-route request, a member without the route tool's gate
    * @throws ExchangeProblemException with the gateway's code for a relayed request the registry,
    *     the revocations or the grants refuse
    */
@@ -184,7 +206,34 @@ public class ExchangeGate {
     if (!usable.get().contains(scope)) {
       throw refuse(REASON_SCOPE_MISSING, ExchangeProblemException.scopeMissing());
     }
-    return true;
+    return admitsTradeRoute(Objects.requireNonNull(authentication));
+  }
+
+  /**
+   * Checks what a trade-route request needs beside its scope; any other request passes.
+   *
+   * @param authentication the relayed authentication
+   * @return {@code false} when the member does not hold the route tool's gate
+   * @throws ExchangeProblemException {@code 404 TRADE_ROUTES_DISABLED} while the tool is off
+   */
+  private boolean admitsTradeRoute(@NotNull Authentication authentication) {
+    HttpServletRequest request = currentRequest();
+    Optional<TradeRouteExchangeAccess.Denial> denial =
+        tradeRouteAccess.denialOf(
+            request == null ? null : request.getRequestURI(),
+            UUID.fromString(((SubjectAuthentication) authentication).subject()));
+    if (denial.isEmpty()) {
+      return true;
+    }
+    return switch (denial.get()) {
+      case TOOL_SWITCHED_OFF ->
+          throw refuse(
+              REASON_TRADE_ROUTE_SWITCH_OFF, ExchangeProblemException.tradeRoutesDisabled());
+      case NOT_A_MEMBER -> {
+        count(REASON_TRADE_ROUTE_NOT_PERMITTED);
+        yield false;
+      }
+    };
   }
 
   /**
@@ -297,6 +346,21 @@ public class ExchangeGate {
         .findWithCapabilitiesByClientId(subject.externalClient())
         .map(client -> client.getCapabilities().contains(capability))
         .orElse(false);
+  }
+
+  /**
+   * Refuses an admitted request whose content needs a further capability the client does not hold.
+   *
+   * @param capability the further capability
+   * @param authentication the admitted relayed authentication
+   * @throws ExchangeProblemException {@code 403 SCOPE_MISSING} without the capability
+   */
+  @Transactional(readOnly = true)
+  public void requireFurther(
+      @NotNull ExchangeCapability capability, @NotNull Authentication authentication) {
+    if (!holds(capability, authentication)) {
+      throw refuse(REASON_FURTHER_SCOPE_MISSING, ExchangeProblemException.scopeMissing());
+    }
   }
 
   /**

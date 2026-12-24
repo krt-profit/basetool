@@ -2264,6 +2264,12 @@ A client that cannot set its `User-Agent` — a Chromium browser extension — s
 > detail (`ExchangeRelay.DETAILS`), and the registry names it
 > ([REQ-OXCH-004](orders-exchange.md#req-oxch-004--create-options-and-the-create-of-an-auec-order)).
 
+> [!note] Amended 2026-12-24 (REQ-TXCH-001) — `TRADE_ROUTES_DISABLED` is a gate code
+> The route tool's own switch closes the trade-route family: `404 TRADE_ROUTES_DISABLED` joins the
+> codes the backend's `@exchangeGate` re-checks with the gateway's own code and status. The gateway
+> answers it after the client and its scope are checked, without a `Retry-After`
+> ([REQ-TXCH-001](trade-routes-exchange.md#req-txch-001--trade-routes-are-a-route-family-of-their-own-behind-the-exchanges-gates)).
+
 > [!note] Amended 2026-11-23 (REQ-OXCH-009) — the job-order switch codes are gate codes
 > `503 JOB_ORDER_EXCHANGE_DISABLED` and `503 JOB_ORDER_WRITES_DISABLED` join the codes the backend's
 > `@exchangeGate` re-checks with the gateway's own code and status; the relay passes each only with

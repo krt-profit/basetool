@@ -50,7 +50,9 @@ The guiding rules:
   EXCHANGE_DISABLED`, REQ-XCH-003), the client's grant of the route's scope (`403 SCOPE_MISSING`,
   REQ-XCH-004) and the route tool's switch `traderoutes.enabled`. While the tool switch is off,
   every path at or below `/api/v1/exchange/trade-routes` answers `404 TRADE_ROUTES_DISABLED`,
-  whether a route serves it or not, and the gateway passes it on; stored saved routes, reports and
+  whether a route serves it or not, and the gateway passes it on. The registry mirror carries the
+  switch as `tradeRoutesEnabled`, so the gateway answers the same itself; a mirror without the
+  member reads it as off; stored saved routes, reports and
   flights stay. The refusal comes before the daily write quota and the daily route-job cap.
 - **No anonymous route.** The family serves only an acting member's token; there is no public
   variant and nothing under `/catalog` (ADR-0467 covers the catalogue alone).
@@ -64,9 +66,12 @@ The guiding rules:
 
 - [ ] Every route of this spec is listed in `ExchangeRoutes` and the seam with its method and scope;
   a path below the prefix no route serves is `404 NOT_FOUND` while the tool switch is on.
-- [ ] With the tool switch off every family path answers `404 TRADE_ROUTES_DISABLED` on the gateway
+- [x] With the tool switch off every family path answers `404 TRADE_ROUTES_DISABLED` on the gateway
   and in the backend gate, before the quota and the cap; the global switch wins with `503`.
-- [ ] A member without `KRT_MEMBER` and `ADMIN` gets `403 NOT_PERMITTED` on every route.
+  *`ExchangeGateTest` on both sides, `ExchangeRegistryMirrorIntegrationTest`,
+  `AreaSwitchRoundTripTest`.*
+- [x] A member without `KRT_MEMBER` and `ADMIN` gets `403 NOT_PERMITTED` on every route.
+  *`ExchangeGateTest` (backend).*
 
 #### REQ-TXCH-002 — Six scopes, each with its consent line
 
