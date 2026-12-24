@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.frontend.starmap.model;
 
+import de.greluc.krt.profit.basetool.frontend.kernel.model.BackendEnumAsString;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import java.util.List;
 
@@ -40,5 +41,6 @@ public record MeasuredDetourDto(List<LeftOut> closed, Double extraSeconds, doubl
    * @param secondGateway the name of the other
    * @param reason why it is closed
    */
-  public record LeftOut(String firstGateway, String secondGateway, String reason) {}
+  public record LeftOut(
+      String firstGateway, String secondGateway, @BackendEnumAsString String reason) {}
 }
