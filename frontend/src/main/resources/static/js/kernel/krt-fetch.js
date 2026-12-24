@@ -381,7 +381,7 @@ function readSignal(options) {
  * re-authentication and terms gates (REQ-FE-031).
  *
  * @param {string} url the same-origin URL to read
- * @param {KrtReadOpts} [opts] accept, extra headers, signal and supersede key
+ * @param {KrtReadOpts} [opts] accept, extra headers, signal, supersede key and gate callback
  * @returns {Promise<Response | null>} the response, ok or not; null when a gate navigated away
  *     or the answer came through a redirect, which for a background read is a login or consent
  *     page rather than the resource
@@ -415,6 +415,7 @@ async function get(url, opts) {
     }
     krtMaintenance.observe(response);
     if (maybeReauthenticate(response) || maybeSessionGate(response)) {
+        if (options.onGate) options.onGate();
         return null;
     }
     if (response.redirected) {
