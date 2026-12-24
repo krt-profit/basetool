@@ -72,9 +72,6 @@ class P4kMassGuardImportTest {
   /** The table of the default mounts. */
   private static final String MOUNTS = "defaultMounts";
 
-  /** The table of the item tags. */
-  private static final String TAGS = "itemTags";
-
   /** The cell of an item's default mounts. */
   private static final String MOUNTS_CELL = "defaultMountEditability";
 
@@ -173,6 +170,19 @@ class P4kMassGuardImportTest {
   }
 
   @Test
+  void theOverride_endsTheHold_alsoWhenTheRunCannotSweepTheKind() {
+    assertHeld(itemsListing(listed), HELD);
+
+    runs.apply(partialItems(itemsListing(listed)), true, true);
+
+    assertThat(stamped()).isZero();
+    P4kImportResultDto next = runs.apply(itemsListing(listed), true);
+    assertThat(items(next).outcome()).isEqualTo(P4kSweepOutcome.SWEPT);
+    assertThat(items(next).known()).isEqualTo(KNOWN + ADDED);
+    assertThat(stamped()).isEqualTo(GONE);
+  }
+
+  @Test
   void theHoldOfOneKind_leavesAnotherKindAlone() {
     List<UUID> ships = P4kSweepFixtures.guids(KNOWN + 10);
     fixtures.knownShips(ships);
@@ -213,36 +223,6 @@ class P4kMassGuardImportTest {
   }
 
   @Test
-  void theHoldOfAListTable_outlivesARunWithPartialItems() {
-    runs.apply(withMounts(0, KNOWN), true, true);
-    byte[] file = withMounts(GONE, KNOWN + ADDED);
-    assertTableHeld(file, MOUNTS, HELD);
-
-    P4kImportResultDto between = runs.apply(partialItems(withMounts(0, KNOWN + ADDED)), true);
-
-    assertThat(sweeps(between, MOUNTS))
-        .extracting(P4kImportResultDto.Sweep::outcome)
-        .containsExactly(P4kSweepOutcome.SKIPPED_PARTIAL);
-    assertTableHeld(file, MOUNTS, STILL_HELD);
-  }
-
-  @Test
-  void theHoldOfARowTable_outlivesARunWithPartialItems() {
-    List<UUID> all = new ArrayList<>(kept);
-    all.addAll(gone);
-    runs.apply(itemsListing(all), true);
-    byte[] file = itemsListing(listed);
-    assertTableHeld(file, TAGS, HELD);
-
-    P4kImportResultDto between = runs.apply(partialItems(file), true);
-
-    assertThat(sweeps(between, TAGS))
-        .extracting(P4kImportResultDto.Sweep::outcome)
-        .containsExactly(P4kSweepOutcome.SKIPPED_PARTIAL);
-    assertTableHeld(file, TAGS, STILL_HELD);
-  }
-
-  @Test
   void partialItems_stillLoseTheRowsTheirOwnListNoLongerNames() {
     runs.apply(withMounts(0, KNOWN), true, true);
 
@@ -254,24 +234,6 @@ class P4kMassGuardImportTest {
             tuple(P4kSweepOutcome.SWEPT, 1), tuple(P4kSweepOutcome.SKIPPED_PARTIAL, 0));
     P4kImportResultDto next = runs.apply(withMounts(1, KNOWN), true);
     assertThat(sweep(next, P4kKind.ITEM, MOUNTS).known()).isEqualTo(KNOWN - 1);
-  }
-
-  /**
-   * Previews and applies a file and checks that both hold the gone rows of a table back alike.
-   *
-   * @param file the file
-   * @param table the table
-   * @param reason the reason in the report
-   */
-  private void assertTableHeld(
-      byte @NotNull [] file, @NotNull String table, @NotNull String reason) {
-    P4kImportService.P4kPreview preview = runs.previewWithReport(file);
-    P4kImportResultDto applied = runs.apply(file, true);
-
-    String row = reason + " " + KNOWN + " " + GONE;
-    assertThat(skips(preview.changes(), table)).containsExactly(row);
-    assertThat(skips(P4kImportRuns.report(changeRepository, applied.runId()), table))
-        .containsExactly(row);
   }
 
   /**

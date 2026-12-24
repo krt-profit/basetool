@@ -1254,7 +1254,8 @@ await test('a job without a Build has no Build label in the stacked list', () =>
  *
  * @param {number | null} status the HTTP status, null for no answer at all
  * @param {object[]} [before] the jobs the page lists when the dialog is confirmed
- * @param {object[]} [after] the jobs the server lists afterwards
+ * @param {object[] | string} [after] the jobs the server lists afterwards, or how the read of them
+ *     fails: `error`, `none` without an answer, `gate` when the re-auth gate takes over
  */
 async function applyAnswered(status, before = [], after = before) {
     const page = p4kImport(
@@ -1265,11 +1266,14 @@ async function applyAnswered(status, before = [], after = before) {
             '    return Promise.resolve({ ok: false }); },',
             '  get(url) { __ui.reads = (__ui.reads || 0) + 1;',
             `    const jobs = ${JSON.stringify(after)};`,
-            '    return Promise.resolve({ ok: true, json: () => Promise.resolve(jobs) }); },',
+            '    if (jobs === "none") return Promise.reject(new Error("gone"));',
+            '    if (jobs === "gate") return Promise.resolve(null);',
+            '    const ok = jobs !== "error";',
+            '    return Promise.resolve({ ok, json: () => Promise.resolve(jobs) }); },',
             '};',
         ].join('\n'),
     );
-    page.fn('pollControl')(before);
+    page.fn('(jobs) => { lastJobs = jobs; pollControl(jobs); }')(before);
     page.fn('applyTargetId = "p-1"');
     page.fn('confirmApply')();
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -1284,17 +1288,18 @@ await test('an APPLY without an answer closes the dialog, says so and keeps read
         assert.equal(page.ui.reads, 1, 'the list is read at once');
         assert.ok(page.fn('pollTimer'), 'the poll waits for the job that may still appear');
 
-        page.fn('pollControl')([{ id: 'a-1', kind: 'APPLY', status: 'RUNNING' }]);
-        page.fn('pollControl')([{ id: 'a-1', kind: 'APPLY', status: 'SUCCEEDED' }]);
+        const own = { id: 'a-1', kind: 'APPLY', previewJobId: 'p-1' };
+        page.fn('pollControl')([{ ...own, status: 'RUNNING' }]);
+        page.fn('pollControl')([{ ...own, status: 'SUCCEEDED' }]);
         assert.equal(page.fn('pollTimer'), null, 'the poll ends with the job it waited for');
     }
 });
 
 await test('an unconfirmed APPLY that finished between two polls still refreshes the page once', async () => {
     const preview = { id: 'p-1', kind: 'PREVIEW', status: 'SUCCEEDED' };
-    const older = { id: 'a-0', kind: 'APPLY', status: 'SUCCEEDED' };
+    const older = { id: 'a-0', kind: 'APPLY', status: 'SUCCEEDED', previewJobId: 'p-1' };
     const listed = [older, preview];
-    const finished = [{ id: 'a-1', kind: 'APPLY', status: 'SUCCEEDED' }, ...listed];
+    const finished = [{ ...older, id: 'a-1' }, ...listed];
     for (const status of [502, 504, null]) {
         const waiting = await applyAnswered(status, listed);
         assert.equal(waiting.ui.applied, undefined, 'an earlier APPLY refreshes nothing');
@@ -1308,6 +1313,39 @@ await test('an unconfirmed APPLY that finished between two polls still refreshes
         assert.equal(atOnce.ui.applied, 1, 'the job finished before the first read');
         assert.equal(atOnce.fn('pollTimer'), null);
     }
+});
+
+await test('an APPLY from another preview refreshes the page but never ends the wait for the own one', async () => {
+    const other = { id: 'a-9', kind: 'APPLY', status: 'RUNNING', previewJobId: 'p-9' };
+    const own = { id: 'a-1', kind: 'APPLY', status: 'SUCCEEDED', previewJobId: 'p-1' };
+    const page = await applyAnswered(504);
+
+    page.fn('pollControl')([other]);
+    page.fn('pollControl')([{ ...other, status: 'SUCCEEDED' }]);
+    assert.equal(page.ui.applied, 1);
+    assert.ok(page.fn('pollTimer'), 'the own APPLY may still appear');
+
+    page.fn('pollControl')([own, { ...other, status: 'SUCCEEDED' }]);
+    assert.equal(page.ui.applied, 2);
+    assert.equal(page.fn('pollTimer'), null);
+});
+
+await test('the wait for an unconfirmed APPLY starts also when the list cannot be read', async () => {
+    for (const failure of ['error', 'none']) {
+        const page = await applyAnswered(502, [], failure);
+        assert.equal(page.ui.reads, 1);
+        assert.ok(page.fn('pollTimer'), `the page reads the list again after ${failure}`);
+    }
+    const gated = await applyAnswered(502, [], 'gate');
+    assert.equal(gated.fn('pollTimer'), null, 'a page the gate leaves reads nothing more');
+});
+
+await test('an older list that arrives late refreshes nothing twice', () => {
+    const page = p4kImport();
+    const older = { id: 'a-1', kind: 'APPLY', status: 'SUCCEEDED' };
+    const newer = { id: 'a-2', kind: 'APPLY', status: 'SUCCEEDED' };
+    [[older], [newer, older], [older], [newer, older]].forEach(page.fn('pollControl'));
+    assert.equal(page.ui.applied, 1);
 });
 
 await test('an APPLY refused beside a running one says so and reads the list; another error keeps the dialog', async () => {

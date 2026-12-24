@@ -88,13 +88,15 @@ abstract class P4kItemListReconciler<E extends Record, R> {
    * @param stored the stored rows
    * @param wanted the rows the item should hold
    * @param vanished the stored rows the catalogue no longer lists
+   * @param judged whether the catalogue tells about the stored rows
    * @param <R> the row type
    */
   private record Change<R>(
       @NotNull UUID itemId,
       @NotNull List<R> stored,
       @NotNull List<R> wanted,
-      @NotNull List<R> vanished) {}
+      @NotNull List<R> vanished,
+      boolean judged) {}
 
   /**
    * Reconciles the lists of a run; items must be reconciled first.
@@ -113,10 +115,16 @@ abstract class P4kItemListReconciler<E extends Record, R> {
     boolean complete = isComplete(catalogue.head());
     int known = stored.values().stream().mapToInt(List::size).sum();
     int vanished = changes.stream().mapToInt(change -> change.vanished().size()).sum();
+    int unjudged =
+        changes.stream()
+            .filter(change -> !change.judged())
+            .mapToInt(change -> change.stored().size())
+            .sum();
+    P4kTableSweep.Rows rows = new P4kTableSweep.Rows(known, vanished, unjudged);
     boolean removes =
         complete
-            ? sweep.removesListed(table.name(), unlistedKept, known, vanished)
-            : sweep.removes(table.name(), table.completeness(), known, vanished);
+            ? sweep.removesListed(table.name(), unlistedKept, rows)
+            : sweep.removes(table.name(), table.completeness(), rows);
     if (context.isApply()) {
       write(changes, complete, removes);
     }
@@ -155,8 +163,8 @@ abstract class P4kItemListReconciler<E extends Record, R> {
       if (!listed.contains(itemId)) {
         changes.add(
             unlistedGo
-                ? new Change<>(itemId, current, List.of(), current)
-                : new Change<>(itemId, current, withoutOrigins(current), List.of()));
+                ? new Change<>(itemId, current, List.of(), current, true)
+                : new Change<>(itemId, current, withoutOrigins(current), List.of(), false));
       }
     });
     return changes;
@@ -182,9 +190,10 @@ abstract class P4kItemListReconciler<E extends Record, R> {
     if (uncorrected == null || read == null) {
       List<E> kept = corrections.kept(table.place(), table.entry(), itemId);
       List<R> rows = kept == null ? withoutOrigins(stored) : unattestedRows(kept);
-      return new Change<>(itemId, stored, rows, List.of());
+      return new Change<>(itemId, stored, rows, List.of(), false);
     }
-    return new Change<>(itemId, stored, read, vanished(stored, read, removed(uncorrected, read)));
+    return new Change<>(
+        itemId, stored, read, vanished(stored, read, removed(uncorrected, read)), true);
   }
 
   /**

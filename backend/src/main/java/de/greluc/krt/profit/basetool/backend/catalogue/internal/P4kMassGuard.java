@@ -20,15 +20,20 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * The mass guard of one P4K run (REQ-P4K-012): a run stamps or removes more than {@value #PERCENT}
  * % of a kind's or a table's rows only when the admin overrides it. While the guard holds rows
  * back, the share is taken of the rows there were before, so the rows a held run adds never make
- * room for the removal it held back.
+ * room for the removal it held back. A hold ends when the admin overrides the guard, or when a run
+ * settles it.
  */
 final class P4kMassGuard {
 
@@ -38,14 +43,17 @@ final class P4kMassGuard {
   /** The report's reason of a held removal whose share is taken of fewer rows than are stored. */
   static final String HELD_BASE = "SKIPPED_MASS_GUARD_HELD_BASE";
 
-  /** A guard that holds nothing back yet. */
-  static final P4kMassGuard IDLE = new P4kMassGuard(Map.of(), Map.of());
+  /** The report's reason of a hold that outlives a run without a new decision. */
+  static final String HOLD_STANDS = "MASS_GUARD_HOLD_STANDS";
 
   /** The live P4K-known rows of each swept kind when the run started. */
   private final Map<P4kKind, Integer> live;
 
   /** The rows before the held run, by what the guard holds back. */
   private final Map<Guarded, Integer> heldBases;
+
+  /** What the run settled: it judged every row, or it holds the removal back anew. */
+  private final Set<Guarded> settled = new HashSet<>();
 
   /**
    * Creates the guard of a run.
@@ -56,6 +64,16 @@ final class P4kMassGuard {
   P4kMassGuard(@NotNull Map<P4kKind, Integer> live, @NotNull Map<Guarded, Integer> heldBases) {
     this.live = Map.copyOf(live);
     this.heldBases = Map.copyOf(heldBases);
+  }
+
+  /**
+   * Returns a guard that holds nothing back yet.
+   *
+   * @return the guard
+   */
+  @NotNull
+  static P4kMassGuard idle() {
+    return new P4kMassGuard(Map.of(), Map.of());
   }
 
   /**
@@ -103,6 +121,30 @@ final class P4kMassGuard {
     boolean isExceededBy(int toRemove) {
       return exceeds(rows, toRemove);
     }
+  }
+
+  /**
+   * Ends the hold of an earlier run, because this one judged every stored row or holds a removal
+   * back itself.
+   *
+   * @param kind the kind
+   * @param table the table's name in the report, {@code null} for the kind itself
+   */
+  void settle(@NotNull P4kKind kind, @Nullable String table) {
+    settled.add(new Guarded(kind, table));
+  }
+
+  /**
+   * Returns the holds of earlier runs this one did not settle.
+   *
+   * @return the rows there were before the held run, by what the guard still holds back
+   */
+  @NotNull
+  @Unmodifiable
+  Map<Guarded, Integer> standing() {
+    return heldBases.entrySet().stream()
+        .filter(hold -> !settled.contains(hold.getKey()))
+        .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
   }
 
   /**

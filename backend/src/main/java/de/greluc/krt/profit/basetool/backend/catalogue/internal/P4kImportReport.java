@@ -320,6 +320,16 @@ public final class P4kImportReport {
   }
 
   /**
+   * Adds the report row of an earlier run's hold this one leaves standing (REQ-P4K-012).
+   *
+   * @param held what the guard still holds back
+   * @param base the rows there were before the held run
+   */
+  void holdStands(P4kMassGuard.@NotNull Guarded held, int base) {
+    addSweepSkipped(held.kind(), held.table(), P4kMassGuard.HOLD_STANDS, base, 0);
+  }
+
+  /**
    * Returns the stored rows of a base that counts fewer.
    *
    * @param base the base
@@ -348,15 +358,25 @@ public final class P4kImportReport {
     if (outcome == P4kSweepOutcome.SWEPT) {
       return;
     }
+    String reason =
+        outcome == P4kSweepOutcome.SKIPPED_MASS_GUARD && base.isHeld()
+            ? P4kMassGuard.HELD_BASE
+            : outcome.name();
+    addSweepSkipped(kind, dataset, reason, base.rows(), toRemove);
+  }
+
+  private void addSweepSkipped(
+      @NotNull P4kKind kind,
+      @Nullable String dataset,
+      @NotNull String reason,
+      int rows,
+      int toRemove) {
     P4kImportChange change = new P4kImportChange();
     change.setKind(kind);
     change.setChangeType(P4kChangeType.SWEEP_SKIPPED);
     change.setClassName(dataset);
-    change.setFieldName(
-        outcome == P4kSweepOutcome.SKIPPED_MASS_GUARD && base.isHeld()
-            ? P4kMassGuard.HELD_BASE
-            : outcome.name());
-    change.setOldValue(Integer.toString(base.rows()));
+    change.setFieldName(reason);
+    change.setOldValue(Integer.toString(rows));
     change.setNewValue(Integer.toString(toRemove));
     add(change);
   }

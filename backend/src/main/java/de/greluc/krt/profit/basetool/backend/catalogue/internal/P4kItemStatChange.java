@@ -68,6 +68,34 @@ record P4kItemStatChange(
   }
 
   /**
+   * Counts the stored P4K values the catalogue tells about.
+   *
+   * @return the number of rows whose value it does not leave unstated
+   */
+  int judgedStats() {
+    return (int)
+        storedStats.stream()
+            .filter(stat -> stat.getSource() == GameItemStatSource.P4K)
+            .filter(stat -> !stats.unstated().contains(stat.getProperty()))
+            .count();
+  }
+
+  /**
+   * Counts the stored facts of some groups the catalogue tells about.
+   *
+   * @param groups the groups
+   * @return the number of rows whose fact it does not leave unstated
+   */
+  int judgedFacts(@NotNull Set<GameItemFactGroup> groups) {
+    return (int)
+        storedFacts.stream()
+            .map(GameItemFactValue::getFact)
+            .filter(fact -> groups.contains(fact.getGroup()))
+            .filter(fact -> facts == null || !facts.unstated().contains(fact))
+            .count();
+  }
+
+  /**
    * Counts the stored facts of some groups the catalogue no longer carries.
    *
    * @param groups the groups

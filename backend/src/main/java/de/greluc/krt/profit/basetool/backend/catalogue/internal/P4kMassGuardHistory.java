@@ -31,9 +31,8 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /**
- * Reads from the reports of the applied runs what the mass guard still holds back (REQ-P4K-012). A
- * hold ends with the first later APPLY that sweeps the kind or table, with or without the override;
- * a run that cannot sweep it, because it is partial, empty or repeats a GUID, leaves the hold.
+ * Reads from the report of the newest applied run what the mass guard still holds back
+ * (REQ-P4K-012): each run reports the holds it leaves, an earlier run's included.
  */
 @Component
 @RequiredArgsConstructor
@@ -41,7 +40,10 @@ class P4kMassGuardHistory {
 
   /** The report's reasons of a removal the guard held back. */
   private static final List<String> HELD =
-      List.of(P4kSweepOutcome.SKIPPED_MASS_GUARD.name(), P4kMassGuard.HELD_BASE);
+      List.of(
+          P4kSweepOutcome.SKIPPED_MASS_GUARD.name(),
+          P4kMassGuard.HELD_BASE,
+          P4kMassGuard.HOLD_STANDS);
 
   private final P4kImportChangeRepository changeRepository;
   private final EntityManager entityManager;
@@ -55,10 +57,12 @@ class P4kMassGuardHistory {
   P4kMassGuard guard() {
     Map<P4kMassGuard.Guarded, Integer> bases = new HashMap<>();
     for (P4kImportChange hold :
-        changeRepository.findStandingHolds(P4kChangeType.SWEEP_SKIPPED, HELD)) {
-      bases.put(
-          new P4kMassGuard.Guarded(hold.getKind(), hold.getClassName()),
-          Integer.valueOf(Objects.requireNonNull(hold.getOldValue())));
+        changeRepository.findNewestRunsChanges(P4kChangeType.SWEEP_SKIPPED, HELD)) {
+      if (hold.getClassName() != null || hold.getKind().isSwept()) {
+        bases.put(
+            new P4kMassGuard.Guarded(hold.getKind(), hold.getClassName()),
+            Integer.valueOf(Objects.requireNonNull(hold.getOldValue())));
+      }
     }
     return new P4kMassGuard(liveRows(), bases);
   }

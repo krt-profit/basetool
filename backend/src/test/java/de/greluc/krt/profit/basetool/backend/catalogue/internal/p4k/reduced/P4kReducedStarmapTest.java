@@ -44,6 +44,19 @@ class P4kReducedStarmapTest {
 
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
   private static final String OBJECT = "00000000-0000-4000-8000-000000004182";
+
+  /** The amenity named "Clinic". */
+  private static final String CLINIC = "aaaaaaaa-1111-4111-8111-111111111111";
+
+  /** The amenity named "Garage". */
+  private static final String GARAGE = "bbbbbbbb-1111-4111-8111-111111111111";
+
+  /** An amenity the catalogue does not list. */
+  private static final String UNLISTED = "cccccccc-1111-4111-8111-111111111111";
+
+  /** A faction. */
+  private static final String FACTION = "ffffffff-1111-4111-8111-111111111111";
+
   private static final String TYPE = "00000000-0000-4000-8000-000000004183";
 
   private final P4kReducedStarmap starmap = new P4kReducedStarmap();
@@ -119,10 +132,10 @@ class P4kReducedStarmapTest {
 
   @Test
   void theAmenities_keepTheOrderAndRepeatsOfTheLinks_andNoLinksAreAnEmptyList() {
-    acceptAmenity("a", text("Clinic"));
-    acceptAmenity("b", encrypted("\"Garage\""));
-    acceptObject("amenities", cell("[" + link("a", "x/y") + "," + link("a", "x/y") + "]"));
-    acceptObject("amenities", cell("[" + link("b", "x/y") + "," + link("a", "x/y") + "]"));
+    acceptAmenity(CLINIC, text("Clinic"));
+    acceptAmenity(GARAGE, encrypted("\"Garage\""));
+    acceptObject("amenities", cell("[" + link(CLINIC, "x/y") + "," + link(CLINIC, "x/y") + "]"));
+    acceptObject("amenities", cell("[" + link(GARAGE, "x/y") + "," + link(CLINIC, "x/y") + "]"));
     acceptObject("amenities", cell("[]"));
 
     assertThat(objects())
@@ -135,10 +148,10 @@ class P4kReducedStarmapTest {
 
   @Test
   void anAmenityWithoutAName_leavesTheWholeListUnknown_andAnAbsentListIsNone() {
-    acceptAmenity("a", text("Clinic"));
-    acceptAmenity("b", ABSENT);
-    acceptObject("amenities", cell("[" + link("a", "x/y") + "," + link("b", "x/y") + "]"));
-    acceptObject("amenities", cell("[" + link("missing", "x/y") + "]"));
+    acceptAmenity(CLINIC, text("Clinic"));
+    acceptAmenity(GARAGE, ABSENT);
+    acceptObject("amenities", cell("[" + link(CLINIC, "x/y") + "," + link(GARAGE, "x/y") + "]"));
+    acceptObject("amenities", cell("[" + link(UNLISTED, "x/y") + "]"));
     acceptObject("amenities", ABSENT);
 
     assertThat(objects())
@@ -153,7 +166,7 @@ class P4kReducedStarmapTest {
   void theFactionAndTheJurisdiction_areTheNamesOfTheirRecords() {
     acceptObject(
         "affiliation",
-        link("f", "libs/records/factions_legacy/headhunters"),
+        link(FACTION, "libs/records/factions_legacy/headhunters"),
         "jurisdiction",
         ABSENT);
 

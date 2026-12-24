@@ -42,7 +42,8 @@ class P4kTableSweepTest {
   void aCompleteCatalogue_removesUpToTheGuardsShare() {
     P4kImportContext context = context(false);
 
-    assertThat(sweep(P4kKindCompleteness.COMPLETE, context).removes(TABLE, FIELD, 100, 5)).isTrue();
+    assertThat(sweep(P4kKindCompleteness.COMPLETE, context).removes(TABLE, FIELD, rows(5)))
+        .isTrue();
 
     assertThat(context.getReport().tableSweeps())
         .singleElement()
@@ -60,9 +61,9 @@ class P4kTableSweepTest {
     P4kImportContext guarded = context(false);
     P4kImportContext overridden = context(true);
 
-    assertThat(sweep(P4kKindCompleteness.COMPLETE, guarded).removes(TABLE, FIELD, 100, 6))
+    assertThat(sweep(P4kKindCompleteness.COMPLETE, guarded).removes(TABLE, FIELD, rows(6)))
         .isFalse();
-    assertThat(sweep(P4kKindCompleteness.COMPLETE, overridden).removes(TABLE, FIELD, 100, 6))
+    assertThat(sweep(P4kKindCompleteness.COMPLETE, overridden).removes(TABLE, FIELD, rows(6)))
         .isTrue();
 
     assertOutcome(guarded, P4kSweepOutcome.SKIPPED_MASS_GUARD);
@@ -73,7 +74,8 @@ class P4kTableSweepTest {
   void aCatalogueThatDoesNotStateTheTableCompletely_removesNothing_whateverTheOverride() {
     P4kImportContext context = context(true);
 
-    assertThat(sweep(P4kKindCompleteness.PARTIAL, context).removes(TABLE, FIELD, 100, 1)).isFalse();
+    assertThat(sweep(P4kKindCompleteness.PARTIAL, context).removes(TABLE, FIELD, rows(1)))
+        .isFalse();
 
     assertOutcome(context, P4kSweepOutcome.SKIPPED_PARTIAL);
   }
@@ -110,7 +112,12 @@ class P4kTableSweepTest {
   private static boolean removesListed(
       @NotNull P4kImportContext context, @NotNull P4kSweepOutcome unlistedKept, int toRemove) {
     return sweep(P4kKindCompleteness.COMPLETE, context)
-        .removesListed(TABLE, unlistedKept, 100, toRemove);
+        .removesListed(TABLE, unlistedKept, rows(toRemove));
+  }
+
+  @NotNull
+  private static P4kTableSweep.Rows rows(int gone) {
+    return new P4kTableSweep.Rows(100, gone, 0);
   }
 
   @NotNull
