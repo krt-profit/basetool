@@ -38,9 +38,9 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * Checks without a stack that a list table whose rows carry several actions keeps every action and
- * setting inside its box beside long names and technical keys, that an empty cell takes no room on
- * a phone, and that a refused field shows the danger border with and without focus (REQ-UI-027 rule
- * 6).
+ * setting inside its box beside long names and technical keys, that wrapped actions keep a gap,
+ * that an empty cell takes no room on a phone, and that a refused field shows the danger border
+ * with and without focus (REQ-UI-027 rule 6).
  */
 @Tag("e2e")
 @Tag("browser-sensitive")
@@ -107,6 +107,21 @@ class WrapActionsLayoutE2eTest {
       }).map(control => control.getAttribute('aria-label') || control.textContent.trim())
       """;
 
+  /** The vertical gaps between two neighbouring actions of a cell that lie on different lines. */
+  private static final String LINE_GAPS =
+      """
+      () => [...document.querySelectorAll('td.cell-actions')].flatMap(cell => {
+        const boxes = [...cell.querySelectorAll('button, select')]
+          .map(control => control.getBoundingClientRect());
+        return boxes.slice(1).map((box, index) => [boxes[index], box])
+          .filter(([before, after]) => after.top >= before.bottom - 0.5)
+          .map(([before, after]) => Math.round(after.top - before.bottom));
+      })
+      """;
+
+  /** The least gap between two lines of actions, in CSS pixels ({@code --space-1}). */
+  private static final int LINE_GAP = 4;
+
   private static Playwright playwright;
   private static Browser browser;
 
@@ -129,8 +144,8 @@ class WrapActionsLayoutE2eTest {
   }
 
   /**
-   * Asserts that every action and setting lies inside its table's box, and that the empty cell
-   * shows only where the table keeps its columns.
+   * Asserts that every action and setting lies inside its table's box, that wrapped ones do not
+   * touch, and that the empty cell shows only where the table keeps its columns.
    *
    * @param width the viewport width in CSS pixels
    * @param height the viewport height in CSS pixels
@@ -142,11 +157,20 @@ class WrapActionsLayoutE2eTest {
     try (BrowserContext context = fixtureContext(width, height)) {
       Page page = openFixture(context);
       List<?> cutOff = (List<?>) page.evaluate(CUT_OFF);
+      List<Integer> lineGaps =
+          ((List<?>) page.evaluate(LINE_GAPS))
+              .stream().map(gap -> ((Number) gap).intValue()).toList();
       SoftAssertions.assertSoftly(soft -> {
         soft.assertThat(page.locator(".cell-actions :is(button, select)").count()).isEqualTo(5);
         soft.assertThat(cutOff)
             .as("REQ-UI-027 rule 6: actions outside their box at %d px", width)
             .isEmpty();
+        if (stacked) {
+          soft.assertThat(lineGaps).as("wrapped actions at %d px", width).isNotEmpty();
+        }
+        soft.assertThat(lineGaps)
+            .as("gaps between wrapped actions at %d px", width)
+            .allSatisfy(gap -> assertThat(gap).isGreaterThanOrEqualTo(LINE_GAP));
         soft.assertThat(page.locator("#empty-cell").isVisible())
             .as("the empty cell takes room at %d px", width)
             .isEqualTo(!stacked);

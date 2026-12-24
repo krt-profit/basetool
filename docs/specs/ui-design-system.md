@@ -2314,8 +2314,9 @@ pattern carries the same ids as its fragment — the bank's account filter is th
 
 Rule 6 pins the row link's hit area and its hover and focus cue (krt-profit/design-system List
 table); `RowLinkHitAreaE2eTest` checks both at 375 and 1280 px. `WrapActionsLayoutE2eTest` checks at
-375, 810 and 1280 px that every action of a `.data-table--wrap-actions` lies inside the box and that an
-empty cell takes no room on a phone, and that a field with `.input-error` keeps its danger border.
+375, 810 and 1280 px that every action of a `.data-table--wrap-actions` lies inside the box, that
+wrapped ones keep their gap and that an empty cell takes no room on a phone, and that a field with
+`.input-error` keeps its danger border.
 
 **Rollout.** Phase 0 (this requirement's foundation) ships the design-system update, the fragments,
 the scripts and the breakpoint gate; the list pages, the home page and the forms, the areas of the
