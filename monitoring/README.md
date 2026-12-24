@@ -178,7 +178,7 @@ deliberately not pins opts out with an `image-pin-gate: ignore-file` marker in i
   as not obtainable (REQ-P4K-048), the open storage-place proposals (panel 28, REQ-P4K-086), the
   refused uploads (REQ-OBS-022) and, in its row „Loaner", the
   loaner and concept-ship panels (see *Dashboard 12: the Loaner row* below). `16-trade-routes.json`
-  („Trade routes") shows the route tool's data jobs, route jobs, refusals, data age and flights
+  („Trade routes") shows the route tool's data jobs, route jobs, refusals, data age, stop reports and flights
   (REQ-TRADE-182). `17-starmap.json`
   („Starmap") shows the measurements by outcome, their duration and those over the budget
   (REQ-OBS-029).

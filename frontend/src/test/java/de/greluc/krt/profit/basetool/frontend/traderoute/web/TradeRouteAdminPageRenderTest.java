@@ -80,7 +80,9 @@ class TradeRouteAdminPageRenderTest {
         .thenReturn(
             List.of(
                 new TradeDataJob("uex_price_sync", 3_600, true, STARTED, STARTED, "PARTIAL", 2_120),
-                new TradeDataJob("uex_distance_sync", 86_400, false, null, null, null, 0)));
+                new TradeDataJob("uex_distance_sync", 86_400, false, null, null, null, 0),
+                new TradeDataJob(
+                    "stop_rating_cleanup", 86_400, true, STARTED, STARTED, "SUCCESS", 7)));
   }
 
   @Test
@@ -122,6 +124,10 @@ class TradeRouteAdminPageRenderTest {
         .contains("Entfernungen")
         .contains("Abgeschaltet")
         .contains("Noch kein Lauf");
+    assertThat(row(page, "stop_rating_cleanup"))
+        .contains("Abgelaufene Bewertungen l\u00f6schen")
+        .contains("Erfolgreich")
+        .contains("7 gel\u00f6scht");
   }
 
   @Test

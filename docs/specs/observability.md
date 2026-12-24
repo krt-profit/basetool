@@ -5420,10 +5420,11 @@ REQ-OBS-011, REQ-OBS-012 · **Issues:** #3109
 > [!note] Built so far: the jobs `uex_price_sync` with `TradeRoutePriceSyncStale`,
 > `uex_jump_point_sync` and `uex_distance_sync` with their legs in `ScheduledJobStale`, the job
 > `stop_rating_cleanup` with its leg, the entry and alert leg of `traderoute_flight_cleanup`, the
-> `TRADE_ROUTE` exclusion of the audit silence alert, the gauges, the route-job metrics, the engine alerts and the dashboard. The refusal `daily_cap`
-> stays at zero and the flight metrics are specified only. The route tool's own spec holds
-> the rules ([`trade-routes.md`](trade-routes.md), REQ-TRADE-177…182); this entry is the map the
-> monitoring plane reads them from.
+> `TRADE_ROUTE` exclusion of the audit silence alert, the gauges, the route-job metrics, the counter
+> of the stop reports, the engine alerts and the dashboard. The refusal `daily_cap` stays at zero and
+> the flight metrics are specified only. The route tool's own spec holds the rules
+> ([`trade-routes.md`](trade-routes.md), REQ-TRADE-177…182); this entry is the map the monitoring
+> plane reads them from.
 
 The route tool ([`trade-routes.md`](trade-routes.md)) is a lean metric core on the backend job
 (`application="basetool-backend"`). Every label is a fixed enumeration; no member, unit, mission,
@@ -5440,6 +5441,7 @@ route, flight or job id is a label (REQ-OBS-006).
 - **Gauges** (REQ-TRADE-179). `basetool_traderoute_enabled` (the tool switch, the guard of the engine
   alerts), `basetool_traderoute_snapshot_age_seconds` per replica while the switch is on, and
   `basetool_uex_price_rows{freshness}`.
+- **Stop ratings** (REQ-TRADE-117). `basetool_traderoute_stop_reports_total{scale,outcome}`; no alert.
 - **Flights** (REQ-TRADE-180). `basetool_traderoute_flights_total{kind,outcome}` and
   `basetool_traderoute_flight_conflicts_total{part}`.
 - **Audit.** The `TRADE_ROUTE` domain counts in `basetool_audit_events_total{domain}` and is excluded
@@ -5462,7 +5464,8 @@ Alerts, all `warning`, each with a promtool rule test that fires and stays silen
   ending at the deadline over 1 hour, with at least 10 of them in that hour).
 
 The dashboard `monitoring/grafana/dashboards/16-trade-routes.json` shows the data jobs, the route jobs
-split by length and channel, the refusals, the snapshot and price age, the switch and the flights
+split by length and channel, the refusals, the snapshot and price age, the switch, the stop reports
+and the flights
 (REQ-TRADE-182).
 
 **Acceptance**

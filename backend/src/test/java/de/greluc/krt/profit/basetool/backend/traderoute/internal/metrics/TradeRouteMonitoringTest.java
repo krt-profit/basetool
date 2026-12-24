@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.platform.api.ScheduledJob;
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
 import de.greluc.krt.profit.basetool.backend.support.RepositoryRoot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.StopReportMetrics;
 import io.micrometer.prometheusmetrics.PrometheusConfig;
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry;
 import java.io.IOException;
@@ -76,7 +77,8 @@ class TradeRouteMonitoringTest {
           exposed(TradeRouteMetricNames.JOB_REFUSALS, "_total"),
           exposed(TradeRouteMetricNames.ENABLED, ""),
           exposed(TradeRouteMetricNames.SNAPSHOT_AGE, "_seconds"),
-          exposed(TradeRouteMetricNames.PRICE_ROWS, ""));
+          exposed(TradeRouteMetricNames.PRICE_ROWS, ""),
+          exposed(TradeRouteMetricNames.STOP_REPORTS, "_total"));
 
   @Test
   void everyPanelQueriesAMetricOfTheRouteTool() throws IOException {
@@ -143,14 +145,15 @@ class TradeRouteMonitoringTest {
   private static Map<String, Set<String>> knownLabelValues() {
     PrometheusMeterRegistry registry = new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
     new RouteJobMetrics(registry, BoundProperties.defaults(TradeRouteProperties.class));
-    Stream<String> routeJobs =
+    new StopReportMetrics(registry);
+    Stream<String> meters =
         SELECTOR
             .matcher(registry.scrape())
             .results()
             .flatMap(series -> valuesOf(series.group(1), series.group(2)));
     Stream<String> scheduledJobs =
         Arrays.stream(ScheduledJob.values()).map(job -> "scheduled_job task=" + job.label());
-    return Stream.concat(routeJobs, scheduledJobs)
+    return Stream.concat(meters, scheduledJobs)
         .collect(Collectors.groupingBy(value -> value.split(" ", 2)[0], Collectors.toSet()));
   }
 

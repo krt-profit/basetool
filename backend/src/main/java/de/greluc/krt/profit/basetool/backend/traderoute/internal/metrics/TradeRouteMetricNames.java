@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.metrics;
 
 /**
- * Backend {@code basetool_*} metric names of the route tool (REQ-TRADE-178, REQ-TRADE-179). The
- * names are part of the dashboards and alerts under {@code monitoring/}.
+ * Backend {@code basetool_*} metric names of the route tool (REQ-TRADE-117, REQ-TRADE-178,
+ * REQ-TRADE-179). The names are part of the dashboards and alerts under {@code monitoring/}.
  */
 public final class TradeRouteMetricNames {
 
@@ -46,6 +46,9 @@ public final class TradeRouteMetricNames {
   /** Gauge {@code basetool_uex_price_rows{freshness}}: the price rows by age band. */
   public static final String PRICE_ROWS = "basetool.uex.price.rows";
 
+  /** Counter {@code basetool_traderoute_stop_reports_total{scale,outcome}}. */
+  public static final String STOP_REPORTS = "basetool.traderoute.stop.reports";
+
   /** Tag key: the lane, {@code search} or {@code fast}. */
   public static final String TAG_LANE = "lane";
 
@@ -60,6 +63,9 @@ public final class TradeRouteMetricNames {
 
   /** Tag key: the age band of a price. */
   public static final String TAG_FRESHNESS = "freshness";
+
+  /** Tag key: the scale of a report, {@code danger}, {@code bugs} or {@code availability}. */
+  public static final String TAG_SCALE = "scale";
 
   private TradeRouteMetricNames() {}
 }

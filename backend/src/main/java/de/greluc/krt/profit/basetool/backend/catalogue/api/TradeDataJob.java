@@ -33,7 +33,7 @@ import org.jetbrains.annotations.Nullable;
  * @param lastFinishedAt when its last run finished, or {@code null} while it runs or before the
  *     first one
  * @param lastResult how the last run ended, or {@code null} before the first one
- * @param rowsStored the rows the last run stored
+ * @param items the rows the last run stored, or for a cleanup deleted
  */
 public record TradeDataJob(
     @NotNull String job,
@@ -42,4 +42,4 @@ public record TradeDataJob(
     @Nullable Instant lastStartedAt,
     @Nullable Instant lastFinishedAt,
     @Nullable String lastResult,
-    long rowsStored) {}
+    long items) {}

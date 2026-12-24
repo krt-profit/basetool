@@ -2523,6 +2523,9 @@ spec).
   upsert on that key, so two concurrent reports of one member end as one row.
 - A member reports at most 60 times an hour on the web (`traderoute.ratings.report-budget`); beyond
   it `429` with `Retry-After`. A client's reports count against the exchange write quota.
+- `basetool_traderoute_stop_reports_total{scale,outcome}` counts the web's reports, `scale` = `danger`,
+  `bugs`, `availability`, `outcome` = `stored` (a replacement included), `budget` (refused by the
+  hourly budget); every pair exists at zero. A report that is refused as invalid is not counted.
 - Reports go with the account (`ON DELETE CASCADE` to `app_user`, REQ-DATA-008) and with their
   object: a deleted place, terminal or commodity takes its reports with it. A hidden terminal keeps
   its reports until they end.
@@ -3288,11 +3291,11 @@ On top of REQ-TRADE-165:
 - [x] A stale version of the setting answers `409`.
 
 **Enforced by:** `TradeRouteGateTest`, `TradeRouteSettingsServiceTest`, `SystemSettingServiceTest`,
-`StoredTradeDataJobsTest`, `TradeRouteAdminPageRenderTest`, `TradeRouteBackendClientTest`,
+`StoredTradeDataJobsTest`, `RouteDataJobsTest`, `TradeRouteAdminPageRenderTest`, `TradeRouteBackendClientTest`,
 `trade-route-admin.test.mjs` · **Code:** `TradeRouteSwitch`,
-`TradeRouteSettingsService`, `ModuleOwnedSettings`, `/admin/trade-routes`, V655 · **State:** the
-card "Datenjobs" lists the price, distance and jump-point jobs; the two cleanups join it with the
-jobs themselves
+`TradeRouteSettingsService`, `ModuleOwnedSettings`, `RouteDataJobs`, `/admin/trade-routes`, V655,
+V750 · **State:** the card "Datenjobs" lists all but the flight cleanup, which joins it with the job
+itself
 
 #### REQ-TRADE-168 — While the switch is off the route tool answers `404` and hides, and its data stays
 
@@ -3378,12 +3381,13 @@ A new `AuditDomain` `TRADE_ROUTE` ("Handelsrouten"), `ADMIN` only like every are
 
 - [ ] Each write of the table records exactly one event of its type, in the transaction of the write.
 - [ ] A saved-route write from a client records its event with the client id.
-- [ ] A cleanup run that deleted nothing records no event.
+- [x] A cleanup run that deleted nothing records no event.
 - [x] Deleting an account with saved routes and shares records one purge summary with both counts.
 - [x] The Handelsrouten tab offers every type of the area with a label in both languages.
 
 **Enforced by:** `AuditEventTypeTest`, `AuditReportServiceTest`, `AdminAuditLogPageControllerTest`,
-`audit_domain_silence_alerts_quiet_month_test.yml` (the vocabulary, the tab and the alert exclusion)
+`audit_domain_silence_alerts_quiet_month_test.yml` (the vocabulary, the tab and the alert exclusion),
+`SavedRouteServiceTest`, `SharedRouteServiceTest`, `StopRatingServiceTest` (the writes)
 
 #### REQ-TRADE-171 — A route's subject label is its stop sequence; no member free text enters a row
 
@@ -3479,7 +3483,8 @@ Each is a documented exception of REQ-AUDIT-001:
 
 - [ ] A search, a report and a personal flight's tick each record no audit row.
 
-**Enforced by (the search and the stop overheads):** `TradeRouteUnauditedActionsTest`
+**Enforced by (the search and the stop overheads):** `TradeRouteUnauditedActionsTest` · **(the
+reports):** `StopRatingServiceTest`
 
 ### Notice
 
@@ -3533,6 +3538,8 @@ Each reports executions, duration, last success, items, step failures and `enabl
 **Acceptance**
 
 - [ ] Each job publishes its executions, duration, items and enabled gauge after its first run.
+
+**Enforced by (the rating cleanup):** `StopRatingCleanupTaskTest`
 
 #### REQ-TRADE-178 — Route jobs are counted by lane, building block, length, channel and outcome
 
@@ -3645,11 +3652,12 @@ All `warning`, each with a promtool rule test that fires and stays silent.
   length; deadline share and cache hits.
 - **Refusals:** by reason, the long slot's apart.
 - **Data:** snapshot age per replica, price rows by freshness, the switch.
+- **Stop ratings:** reports by scale and outcome (REQ-TRADE-117).
 - **Flights:** flights by kind and outcome, conflicts by part.
 
 **Acceptance**
 
-- [x] Every panel queries a metric of REQ-TRADE-177…180.
+- [x] Every panel queries a metric of REQ-TRADE-117 or REQ-TRADE-177…180.
 
 **Enforced by:** `TradeRouteMonitoringTest`
 

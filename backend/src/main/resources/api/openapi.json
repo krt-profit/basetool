@@ -129877,6 +129877,10 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "items" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "job" : {
             "type" : "string"
           },
@@ -129890,10 +129894,6 @@
           "lastStartedAt" : {
             "type" : "string",
             "format" : "date-time"
-          },
-          "rowsStored" : {
-            "type" : "integer",
-            "format" : "int64"
           }
         }
       },

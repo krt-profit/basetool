@@ -70,7 +70,7 @@
                                 <th:block th:if="${job.lastResult() != null}">
                                     <span class="chip" th:classappend="${job.lastResult() == 'FAILED'} ? 'chip--danger' : (${job.lastResult() == 'PARTIAL'} ? 'chip--warning' : (${job.lastResult() == 'RUNNING'} ? 'chip--info' : 'chip--success'))"
                                           th:text="#{${'admin.syncReports.status.' + job.lastResult()}}">Erfolgreich</span>
-                                    <span class="chip chip--data" th:text="#{traderoute.admin.job.rows(${job.rowsStored()})}">2.120 gespeichert</span>
+                                    <span class="chip chip--data" th:text="#{${'traderoute.admin.job.items.' + job.job()}(${job.items()})}">2.120 gespeichert</span>
                                 </th:block>
                                 <span th:if="${job.lastResult() == null}">&ndash;</span>
                             </td>

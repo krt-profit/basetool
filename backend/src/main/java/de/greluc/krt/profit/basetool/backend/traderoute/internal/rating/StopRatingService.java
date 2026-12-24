@@ -69,6 +69,7 @@ public class StopRatingService {
   private final StopRatingRepository reports;
   private final RouteDataSource data;
   private final StopRatingBudget budget;
+  private final StopReportMetrics metrics;
   private final StopRatingNames names;
   private final LatestPatchChange patches;
   private final TradeRouteProperties properties;
@@ -103,8 +104,8 @@ public class StopRatingService {
    */
   @Transactional
   public void report(@NotNull UUID memberId, @NotNull StopRatingRequest request) {
-    budget.spend(memberId);
     RatingObject object = request.object();
+    budget.spend(memberId, object.scale());
     new StopRatingRules(data.current().catalogue()).require(object);
     Instant now = clock.instant();
     reports.report(
@@ -119,6 +120,7 @@ public class StopRatingService {
         now,
         LocalDate.ofInstant(now, ZoneOffset.UTC),
         WEB);
+    metrics.count(object.scale(), StopReportOutcome.STORED);
     liveSync.reportsChanged(memberId);
   }
 

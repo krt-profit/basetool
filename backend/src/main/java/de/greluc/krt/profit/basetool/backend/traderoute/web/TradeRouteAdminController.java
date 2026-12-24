@@ -20,11 +20,11 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.web;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeDataJob;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeDataJobReader;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteSettingsResponse;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteSettingsService;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteSettingsUpdateRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.datajob.RouteDataJobs;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -51,7 +51,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class TradeRouteAdminController {
 
   private final TradeRouteSettingsService settings;
-  private final TradeDataJobReader jobs;
+  private final RouteDataJobs jobs;
 
   /**
    * Reads the switch.
@@ -102,6 +102,6 @@ public class TradeRouteAdminController {
     @ApiResponse(responseCode = "403", description = "The caller is no administrator.")
   })
   public List<TradeDataJob> listTradeDataJobs() {
-    return jobs.jobs();
+    return jobs.list();
   }
 }

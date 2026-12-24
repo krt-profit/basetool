@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.rating;
 
 import de.greluc.krt.profit.basetool.backend.kernel.RateLimitExceededException;
 import de.greluc.krt.profit.basetool.backend.platform.api.KeyedWindowBudget;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingScale;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import java.time.Duration;
 import java.util.UUID;
@@ -34,13 +35,16 @@ class StopRatingBudget {
   private static final Duration PERIOD = Duration.ofHours(1);
 
   private final KeyedWindowBudget<UUID> budget;
+  private final StopReportMetrics metrics;
 
   /**
    * Creates the budget.
    *
    * @param properties how many reports an hour allows
+   * @param metrics counts the refusals
    */
-  StopRatingBudget(@NotNull TradeRouteProperties properties) {
+  StopRatingBudget(@NotNull TradeRouteProperties properties, @NotNull StopReportMetrics metrics) {
+    this.metrics = metrics;
     budget = new KeyedWindowBudget<>(properties.ratings().reportBudget(), PERIOD);
   }
 
@@ -48,11 +52,13 @@ class StopRatingBudget {
    * Spends one report.
    *
    * @param memberId the member
+   * @param scale what the report rates
    * @throws RateLimitExceededException when the hour's reports are used up
    */
-  void spend(@NotNull UUID memberId) {
+  void spend(@NotNull UUID memberId, @NotNull RatingScale scale) {
     long wait = budget.spend(memberId);
     if (wait > 0) {
+      metrics.count(scale, StopReportOutcome.BUDGET);
       throw new RateLimitExceededException("error.traderoute.rating.budget", wait);
     }
   }

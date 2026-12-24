@@ -44,6 +44,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -102,7 +103,9 @@ class StopRatingServiceTest {
                   0,
                   NOW))
           .data();
-  private final StopRatingBudget budget = new StopRatingBudget(PROPERTIES);
+  private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
+  private final StopReportMetrics metrics = new StopReportMetrics(meters);
+  private final StopRatingBudget budget = new StopRatingBudget(PROPERTIES, metrics);
 
   private UUID member;
   private UUID other;
@@ -175,6 +178,9 @@ class StopRatingServiceTest {
         .isInstanceOf(RateLimitExceededException.class);
     service.report(other, new StopRatingRequest(bugs, 5));
     assertThat(valuesOf(member)).containsExactly(1);
+    assertThat(counted("bugs", "stored")).isEqualTo(61);
+    assertThat(counted("bugs", "budget")).isEqualTo(1);
+    assertThat(counted("danger", "budget")).isZero();
   }
 
   @Test
@@ -201,6 +207,18 @@ class StopRatingServiceTest {
     service.delete(member, id);
     assertThat(service.own(member)).isEmpty();
     assertThat(service.own(other)).hasSize(1);
+  }
+
+  @Test
+  void aReportItsReplacementAndItsDeletionLeaveNoAuditRow() {
+    StopRatingService service = at(NOW.toString());
+    long before = audits.count();
+
+    service.report(member, new StopRatingRequest(bugs, 4));
+    service.report(member, new StopRatingRequest(bugs, 2));
+    service.delete(member, service.own(member).getFirst().id());
+
+    assertThat(audits.count()).isEqualTo(before);
   }
 
   @Test
@@ -325,13 +343,21 @@ class StopRatingServiceTest {
     assertThat(valuesOf(other)).isEmpty();
   }
 
+  private double counted(String scale, String outcome) {
+    return meters
+        .get("basetool.traderoute.stop.reports")
+        .tags("scale", scale, "outcome", outcome)
+        .counter()
+        .count();
+  }
+
   private StopRatingService at(String time) {
     return service(Instant.parse(time), data);
   }
 
   private StopRatingService service(Instant time, RouteData current) {
     return new StopRatingService(
-        reports, () -> current, budget, names, patches, PROPERTIES, liveSync, clock(time));
+        reports, () -> current, budget, metrics, names, patches, PROPERTIES, liveSync, clock(time));
   }
 
   private RouteRatings ratingsAt(String time) {

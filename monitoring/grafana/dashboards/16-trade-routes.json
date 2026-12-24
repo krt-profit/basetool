@@ -717,12 +717,74 @@
       ]
     },
     {
-      "id": 18,
+      "id": 21,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
         "y": 44
+      },
+      "type": "row",
+      "title": "Stop ratings",
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 22,
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 45
+      },
+      "type": "timeseries",
+      "title": "Stop reports/hour by scale and outcome",
+      "description": "Members' reports about stops: stored (a second one of the same day included) or refused because the member's hourly budget was spent. Who reported is nowhere shown. REQ-TRADE-117.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (scale, outcome) (increase(basetool_traderoute_stop_reports_total[1h]))",
+          "refId": "A",
+          "legendFormat": "{{scale}} {{outcome}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 53
       },
       "type": "row",
       "title": "Flights",
@@ -735,7 +797,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 45
+        "y": 54
       },
       "type": "timeseries",
       "title": "Flights/hour by kind and outcome",
@@ -784,7 +846,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 45
+        "y": 54
       },
       "type": "timeseries",
       "title": "Flight conflicts/hour by part",

@@ -33,7 +33,7 @@ import org.jetbrains.annotations.Nullable;
  * @param lastStartedAt when its last run started, or {@code null} before the first one
  * @param lastFinishedAt when its last run finished, or {@code null} while there is no end
  * @param lastResult how the last run ended, or {@code null} before the first one
- * @param rowsStored the rows the last run stored
+ * @param items the rows the last run stored, or for a cleanup deleted
  */
 @DtoMirror
 public record TradeDataJob(
@@ -43,7 +43,7 @@ public record TradeDataJob(
     @Nullable Instant lastStartedAt,
     @Nullable Instant lastFinishedAt,
     @Nullable String lastResult,
-    long rowsStored) {
+    long items) {
 
   private static final long SECONDS_PER_MINUTE = 60;
 

@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.rating;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.ScheduledJob;
 import de.greluc.krt.profit.basetool.backend.platform.api.TaskMetrics;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.datajob.DataJobRuns;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -32,12 +33,15 @@ import org.springframework.stereotype.Component;
 class StopRatingCleanupTask {
 
   private final StopRatingCleanup cleanup;
+  private final DataJobRuns runs;
   private final TaskMetrics taskMetrics;
 
   /** Runs the cleanup; {@link TaskMetrics} records and swallows a failure. */
   @Scheduled(cron = "${traderoute.ratings.cleanup-cron:0 40 3 * * *}", zone = "UTC")
   void deleteEndedReports() {
-    taskMetrics.recordCounting(ScheduledJob.STOP_RATING_CLEANUP, cleanup::run);
+    taskMetrics.recordCounting(
+        ScheduledJob.STOP_RATING_CLEANUP,
+        () -> runs.recorded(ScheduledJob.STOP_RATING_CLEANUP, cleanup::run));
   }
 
   /** Publishes that the job is scheduled, so its staleness alert applies from the start. */
