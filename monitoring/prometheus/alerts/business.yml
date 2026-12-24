@@ -93,6 +93,42 @@ groups:
           summary: "Commodity price sync stale >3h"
           description: "The hourly UEX commodity price sync last succeeded more than 3 hours ago — the material price lists and the route tool show older prices than UEX has. The price list could not be read, was empty or cut off, or rows could not be stored. Check the UEX tab of the sync reports and the backend logs."
 
+      - alert: TradeRouteSnapshotStale
+        expr: (basetool_traderoute_snapshot_age_seconds > 7200 and on(instance) basetool_traderoute_enabled == 1) or (basetool_traderoute_enabled == 1 unless on(instance) basetool_traderoute_snapshot_age_seconds)
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Route data stale >2h ({{ $labels.instance }})"
+          description: "The backend replica {{ $labels.instance }} computes trade routes on data it read more than 2 hours ago, or has none at all, although the route tool is on. It should read the data again after every sync and after 15 minutes at the latest. Look for 'Could not build the route data' in the backend log."
+
+      - alert: TradeRouteJobFailures
+        expr: sum(increase(basetool_traderoute_jobs_total{outcome=~"failed|lease_expired"}[30m])) / sum(increase(basetool_traderoute_jobs_total[30m])) > 0.05 and on() max(basetool_traderoute_enabled) == 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Trade route jobs failing (>5%)"
+          description: "More than 5 % of the route jobs of the last 30 minutes broke off with an error or lost their worker. The members see no route. Look for 'Route computation' in the backend log; many lost workers without an error point to restarts or to an unreachable Redis."
+
+      - alert: TradeRouteSearchLaneSaturated
+        expr: sum(increase(basetool_traderoute_job_refusals_total{reason="search_lane_full"}[15m])) > 20 and on() max(basetool_traderoute_enabled) == 1
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Trade route searches refused, the lane is full"
+          description: "More than 20 trade route searches over up to 5 stops were refused per 15 minutes, for 15 minutes, because both slots and the queue were full. Compare the refusals and the durations on the dashboard Trade routes; traderoute.jobs.short-queue sets how many searches may wait."
+
+      - alert: TradeRouteDeadlineHits
+        expr: sum(increase(basetool_traderoute_jobs_total{lane="search",length="short",outcome="deadline"}[1h])) / sum(increase(basetool_traderoute_jobs_total{lane="search",length="short"}[1h])) > 0.25 and on() max(basetool_traderoute_enabled) == 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Short trade route searches hit the deadline (>25%)"
+          description: "More than 25 % of the trade route searches over up to 5 stops within the last hour were cut by the deadline. The members get the best route found by then, not the best one. Compare the p95 duration on the dashboard Trade routes with the CPU of the backend."
+
       - alert: LoanerMatrixReadStale
         expr: ((time() - (basetool_catalogue_attempt_last_complete_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"} > 0)) > 691200 and on() (basetool_scheduled_job_enabled{task="loaner_matrix_sync"} == 1)) or (absent(basetool_catalogue_attempt_last_complete_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 691200 and on() (basetool_scheduled_job_enabled{task="loaner_matrix_sync"} == 1))
         for: 10m

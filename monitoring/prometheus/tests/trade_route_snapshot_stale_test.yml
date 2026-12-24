@@ -1,0 +1,72 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 5m
+
+tests:
+  - name: fires - one replica's data is older than two hours, the other reads on
+    interval: 1m
+    input_series:
+      - series: 'basetool_traderoute_enabled{job="basetool-backend",instance="backend:11271"}'
+        values: "1x90"
+      - series: 'basetool_traderoute_enabled{job="basetool-backend",instance="backend-2:11271"}'
+        values: "1x90"
+      - series: 'basetool_traderoute_snapshot_age_seconds{job="basetool-backend",instance="backend:11271"}'
+        values: "7300+60x90"
+      - series: 'basetool_traderoute_snapshot_age_seconds{job="basetool-backend",instance="backend-2:11271"}'
+        values: "300x90"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: TradeRouteSnapshotStale
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: TradeRouteSnapshotStale
+        exp_alerts:
+          - exp_labels:
+              severity: "warning"
+              job: "basetool-backend"
+              instance: "backend:11271"
+            exp_annotations:
+              summary: "Route data stale >2h (backend:11271)"
+              description: "The backend replica backend:11271 computes trade routes on data it read more than 2 hours ago, or has none at all, although the route tool is on. It should read the data again after every sync and after 15 minutes at the latest. Look for 'Could not build the route data' in the backend log."
+
+  - name: fires - the tool is on and the replica has no data
+    interval: 1m
+    input_series:
+      - series: 'basetool_traderoute_enabled{job="basetool-backend",instance="backend:11271"}'
+        values: "1x90"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: TradeRouteSnapshotStale
+        exp_alerts:
+          - exp_labels:
+              severity: "warning"
+              job: "basetool-backend"
+              instance: "backend:11271"
+            exp_annotations:
+              summary: "Route data stale >2h (backend:11271)"
+              description: "The backend replica backend:11271 computes trade routes on data it read more than 2 hours ago, or has none at all, although the route tool is on. It should read the data again after every sync and after 15 minutes at the latest. Look for 'Could not build the route data' in the backend log."
+
+  - name: silent - the data is read again within its age
+    interval: 1m
+    input_series:
+      - series: 'basetool_traderoute_enabled{job="basetool-backend",instance="backend:11271"}'
+        values: "1x90"
+      - series: 'basetool_traderoute_snapshot_age_seconds{job="basetool-backend",instance="backend:11271"}'
+        values: "900x90"
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: TradeRouteSnapshotStale
+        exp_alerts: []
+
+  - name: silent - the tool is off, whatever the age reads
+    interval: 1m
+    input_series:
+      - series: 'basetool_traderoute_enabled{job="basetool-backend",instance="backend:11271"}'
+        values: "0x90"
+      - series: 'basetool_traderoute_snapshot_age_seconds{job="basetool-backend",instance="backend:11271"}'
+        values: "90000x90"
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: TradeRouteSnapshotStale
+        exp_alerts: []

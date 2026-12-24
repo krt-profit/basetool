@@ -167,7 +167,7 @@ deliberately not pins opts out with an `image-pin-gate: ignore-file` marker in i
   exporters get theirs from the role's `exporter-web.yml.j2`. `scripts/check-monitoring-tls.py`
   (CI: repo-lint) fails a listener without client verification, a client without its leaf, or
   anything below TLS 1.3.
-- **`grafana/provisioning/{datasources,dashboards}`** + **`grafana/dashboards/*.json`** — 16
+- **`grafana/provisioning/{datasources,dashboards}`** + **`grafana/dashboards/*.json`** — 17
   dashboards, provisioned **read-only** (see the sandbox-export workflow below). `15-exchange.json`
   („Exchange") is the per-client view of the third-party exchange, with a `client_id` variable
   that filters its metrics and its gateway log panel, a row „Hangar" for the hangar reads (see
@@ -177,7 +177,9 @@ deliberately not pins opts out with an `image-pin-gate: ignore-file` marker in i
   import is due, the last APPLY run, the stamped rows, the open review cases, the items an admin hid
   as not obtainable (REQ-P4K-048), the open storage-place proposals (panel 28, REQ-P4K-086), the
   refused uploads (REQ-OBS-022) and, in its row „Loaner", the
-  loaner and concept-ship panels (see *Dashboard 12: the Loaner row* below). `17-starmap.json`
+  loaner and concept-ship panels (see *Dashboard 12: the Loaner row* below). `16-trade-routes.json`
+  („Trade routes") shows the route tool's data jobs, route jobs, refusals, data age and flights
+  (REQ-TRADE-182). `17-starmap.json`
   („Starmap") shows the measurements by outcome, their duration and those over the budget
   (REQ-OBS-029).
 

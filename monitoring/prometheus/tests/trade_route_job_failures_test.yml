@@ -1,0 +1,86 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 5m
+
+tests:
+  - name: fires - failed and lost jobs together pass five percent
+    interval: 1m
+    input_series:
+      - series: 'basetool_traderoute_enabled{job="basetool-backend",instance="backend:11271"}'
+        values: "1x90"
+      - series: 'basetool_traderoute_jobs_total{job="basetool-backend",instance="backend:11271",lane="search",type="search",length="short",channel="web",outcome="completed"}'
+        values: "0+92x90"
+      - series: 'basetool_traderoute_jobs_total{job="basetool-backend",instance="backend:11271",lane="search",type="search",length="short",channel="web",outcome="failed"}'
+        values: "0+4x90"
+      - series: 'basetool_traderoute_jobs_total{job="basetool-backend",instance="backend:11271",lane="fast",type="candidates",length="short",channel="web",outcome="lease_expired"}'
+        values: "0+4x90"
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: TradeRouteJobFailures
+        exp_alerts:
+          - exp_labels:
+              severity: "warning"
+            exp_annotations:
+              summary: "Trade route jobs failing (>5%)"
+              description: "More than 5 % of the route jobs of the last 30 minutes broke off with an error or lost their worker. The members see no route. Look for 'Route computation' in the backend log; many lost workers without an error point to restarts or to an unreachable Redis."
+
+  - name: silent - four percent fail
+    interval: 1m
+    input_series:
+      - series: 'basetool_traderoute_enabled{job="basetool-backend",instance="backend:11271"}'
+        values: "1x90"
+      - series: 'basetool_traderoute_jobs_total{job="basetool-backend",instance="backend:11271",lane="search",type="search",length="short",channel="web",outcome="completed"}'
+        values: "0+96x90"
+      - series: 'basetool_traderoute_jobs_total{job="basetool-backend",instance="backend:11271",lane="search",type="search",length="short",channel="web",outcome="failed"}'
+        values: "0+4x90"
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: TradeRouteJobFailures
+        exp_alerts: []
+
+  - name: silent - a deadline, a stop and a replacement are no failures
+    interval: 1m
+    input_series:
+      - series: 'basetool_traderoute_enabled{job="basetool-backend",instance="backend:11271"}'
+        values: "1x90"
+      - series: 'basetool_traderoute_jobs_total{job="basetool-backend",instance="backend:11271",lane="search",type="search",length="short",channel="web",outcome="deadline"}'
+        values: "0+5x90"
+      - series: 'basetool_traderoute_jobs_total{job="basetool-backend",instance="backend:11271",lane="search",type="search",length="short",channel="web",outcome="stopped"}'
+        values: "0+5x90"
+      - series: 'basetool_traderoute_jobs_total{job="basetool-backend",instance="backend:11271",lane="search",type="search",length="short",channel="web",outcome="discarded"}'
+        values: "0+5x90"
+      - series: 'basetool_traderoute_jobs_total{job="basetool-backend",instance="backend:11271",lane="search",type="search",length="short",channel="web",outcome="failed"}'
+        values: "0x90"
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: TradeRouteJobFailures
+        exp_alerts: []
+
+  - name: silent - nobody plans a route
+    interval: 1m
+    input_series:
+      - series: 'basetool_traderoute_enabled{job="basetool-backend",instance="backend:11271"}'
+        values: "1x90"
+      - series: 'basetool_traderoute_jobs_total{job="basetool-backend",instance="backend:11271",lane="search",type="search",length="short",channel="web",outcome="completed"}'
+        values: "7x90"
+      - series: 'basetool_traderoute_jobs_total{job="basetool-backend",instance="backend:11271",lane="search",type="search",length="short",channel="web",outcome="failed"}'
+        values: "3x90"
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: TradeRouteJobFailures
+        exp_alerts: []
+
+  - name: silent - the tool is off
+    interval: 1m
+    input_series:
+      - series: 'basetool_traderoute_enabled{job="basetool-backend",instance="backend:11271"}'
+        values: "0x90"
+      - series: 'basetool_traderoute_jobs_total{job="basetool-backend",instance="backend:11271",lane="search",type="search",length="short",channel="web",outcome="completed"}'
+        values: "0+1x90"
+      - series: 'basetool_traderoute_jobs_total{job="basetool-backend",instance="backend:11271",lane="search",type="search",length="short",channel="web",outcome="failed"}'
+        values: "0+9x90"
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: TradeRouteJobFailures
+        exp_alerts: []

@@ -252,6 +252,22 @@ A UEX/SC-Wiki catalogue sync has not succeeded in >48h. Check `/admin/sync-repor
 
 The hourly UEX commodity price job (`uex_price_sync`, REQ-TRADE-002) has had no complete run for more than 3 hours, or none since a start longer ago than that, while the UEX scheduler is on. The stored prices stay; `/materials` and the route tool show them with their age. Open the UEX tab of `/admin/sync-reports` and read the latest `COMMODITY_PRICE` attempt: `FAILED` points to the UEX read (correlate with `ExternalFetchErrors{source="uex"}`), `PARTIAL` to an empty or cut-off price list, a price without a commodity or terminal id, or rows that could not be stored (backend log). A price of a terminal the catalogue lacks does not hold the run back: it is skipped, and the report names the terminal („Terminal nicht im Katalog“) until the daily sweep adds it. The job waits for a running UEX or SC Wiki sweep on the shared sync lock, so a sweep that hangs holds it back too (`CatalogueAttemptRunningTooLong`). Correct the cause; the next run follows within the hour.
 
+### TradeRouteSnapshotStale
+
+A backend replica computes trade routes on data it read more than 2 hours ago, or has none, while the route tool is on (REQ-TRADE-043, REQ-TRADE-179). It checks every minute and reads again after a sync and after 15 minutes at the latest, so every read since then failed. The backend log says why at `Could not build the route data`: the catalogue read (correlate with the PostgreSQL alerts) or the travel geometry. Routes still work on the old data; without any data each request fails. A backend restart does not help while the cause stands. If members get wrong routes, switch the tool off on `/admin/trade-routes`; that silences the engine alerts too.
+
+### TradeRouteJobFailures
+
+More than 5 % of the route jobs of the last 30 minutes ended as `failed` or `lease_expired` (REQ-TRADE-178). With few jobs a single failure is enough, so read the number of jobs on the dashboard „Trade routes" first. `failed`: the backend log has the exception at `Route computation … failed`. `lease_expired`: the replica that computed gave no sign of life for 15 seconds; correlate with a restart, with `RedisDown` and with a starved CPU. Members start such a job again by hand.
+
+### TradeRouteSearchLaneSaturated
+
+More than 20 searches over up to 5 stops were refused with `search_lane_full` in 15 minutes, for 15 minutes (REQ-TRADE-042). Two run at a time and four wait per replica. On the dashboard „Trade routes" compare the jobs per hour with the p95 duration: long durations point to the CPU of the backend, many jobs of `channel="exchange"` to a client that searches in a loop. `traderoute.jobs.short-queue` lengthens the queue, not the throughput.
+
+### TradeRouteDeadlineHits
+
+More than 25 % of the searches over up to 5 stops of the last hour were cut by the 60-second deadline (REQ-TRADE-041); the members get the best route found by then with a hint. Look at the p95 duration by type and at the CPU of the backend. If only the durations rose, compare with the last catalogue change: more terminals or commodities make every search larger.
+
 ### LoanerMatrixReadStale
 
 The RSI loaner article (`source="RSI"`, `aggregate="LOANER_MATRIX"`) has had no complete read (`SUCCESS` or `UNCHANGED`) for more than 8 days, or none since a start longer ago than that, while the weekly read `loaner_matrix_sync` is enabled. The longest regular gap is 7.5 days plus up to an hour of waiting for the sync coordinator. The applied revision stays in force. Open the RSI tab of `/admin/sync-reports`: a `PARTIAL` attempt with `LOANER_MATRIX_RESHAPED` names the shape rule the article broke (REQ-HANGAR-022), a `FAILED` one points to the `LoanerArticleClient` WARN lines and `ExternalFetchErrors{source="rsi"}`. Once the cause is fixed, use „Jetzt lesen“ on `/admin/loaner-matrix`.
