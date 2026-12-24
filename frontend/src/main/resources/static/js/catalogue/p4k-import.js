@@ -8,6 +8,8 @@ import { formatTimestamp } from '/js/catalogue/catalogue-time.js';
 import { countText } from '/js/catalogue/p4k-counts.js';
 import { createJobPoll } from '/js/catalogue/p4k-job-poll.js';
 
+/** @import { ApplyAttempt, JobPollEnd } from '/js/catalogue/p4k-job-poll.js' */
+
 /** @typedef {ApiDto<'P4kImportJobDto'>} P4kJob */
 /** @typedef {ApiDto<'P4kImportResultDto'>} P4kResult */
 /** @typedef {ApiDto<'Build'>} P4kBuild */
@@ -59,6 +61,7 @@ const jobPoll = createJobPoll({
     onJobs(jobs) {
         lastJobs = jobs;
         renderJobs(jobs);
+        if (jobPoll.state() !== 'idle') showPollEnd(null);
     },
     onApplied: refreshAfterApply,
     onEnd: showPollEnd,
@@ -85,16 +88,14 @@ function jobsUrl() {
 /**
  * Reads a jobs-proxy answer as JSON, or resolves to null when the answer is not job data.
  *
- * A null response means `krtFetch.get` handed the answer to the re-auth or consent gate or
- * refused it as redirected; that and a non-OK or unparseable answer yield null, which makes the
- * callers disarm the poll.
+ * A null response means `krtFetch.get` handed the answer to a gate or refused it as redirected;
+ * that and a non-OK or unparseable answer yield null, which the poll counts as a failed read.
  *
  * @param {Response | null} resp the jobs-proxy response
  * @returns {Promise<any> | null} the parsed body, or null when the answer is not job data
  */
 function readJson(resp) {
-    if (!resp) return gateTookOver();
-    if (!resp.ok) return null;
+    if (!resp || !resp.ok) return null;
     return resp.json().catch(() => {
         return null;
     });
@@ -107,19 +108,16 @@ function readJson(resp) {
  * @returns {Promise<any>} the parsed body, or null when the answer is not job data
  */
 function readJobs(url) {
-    return krtFetch.get(url, { accept: 'application/json' }).then(readJson);
+    return krtFetch.get(url, { accept: 'application/json', onGate: gateTookOver }).then(readJson);
 }
 
 /**
  * Records that a gate is navigating the page away and ends the poll, so the departing page
  * cannot keep re-requesting the resource that just refused it.
- *
- * @returns {null} always null, so readJson's callers take their "not job data" path
  */
 function gateTookOver() {
     gated = true;
     jobPoll.leave();
-    return null;
 }
 
 function toastError() {
@@ -269,7 +267,7 @@ function upload() {
 /**
  * Says above the job list why the page no longer follows it, or takes the note away.
  *
- * @param {import('/js/catalogue/p4k-job-poll.js').JobPollEnd | null} end why, or null for no note
+ * @param {JobPollEnd | null} end why, or null for no note
  */
 function showPollEnd(end) {
     const note = $('krt-p4k-poll-note');
@@ -767,6 +765,7 @@ function renderResult(result) {
     }
 
     renderSweeps(result.sweeps || []);
+    renderResultHolds(result);
 
     const ingredientsEl = $('krt-p4k-ingredients');
     if (ingredientsEl) ingredientsEl.textContent = countText(result.ingredientsResolved);
@@ -860,19 +859,51 @@ function renderSweeps(sweeps) {
 }
 
 /**
+ * Says in the result panel why the ticked mass-guard box did not count, or not everywhere, and
+ * lists the holds of earlier imports that still stand (REQ-P4K-012).
+ *
+ * @param {P4kResult} result the import result
+ */
+function renderResultHolds(result) {
+    const note = $('krt-p4k-mass-guard-ignored');
+    if (note) {
+        const key = `massGuardIgnored.${result.massGuardIgnored}`;
+        note.hidden = !result.massGuardIgnored;
+        note.textContent = result.massGuardIgnored
+            ? krtI18nText(i18n()[key], `krtP4kImportI18n.${key}`)
+            : '';
+    }
+    renderGuarded('krt-p4k-result-holds', holdEntries(result.standingHolds || []));
+}
+
+/**
+ * Lists holds by their name and the rows they are measured against.
+ *
+ * @param {P4kHold[]} holds the holds
+ * @returns {KrtHtml[]} one entry per hold
+ */
+function holdEntries(holds) {
+    return holds.map((hold) => krtHtml`<li>${sweepName(hold)}: ${standingText(hold)}</li>`);
+}
+
+/**
  * Lists the kinds and tables whose sweep the mass guard would hold back, with the rows it would
  * stamp or remove, and below them the holds of earlier imports this one would leave standing. The
- * box ends both, so it shows for either.
+ * box ends both, so it shows for either; an outdated preview shows a note instead, because its box
+ * would release nothing.
  *
  * @param {P4kResult | undefined} result the preview result
+ * @param {boolean} [outdated] whether an import was applied since the preview
  */
-function renderMassGuard(result) {
+function renderMassGuard(result, outdated = false) {
+    const note = $('krt-p4k-mass-guard-outdated');
+    if (note) note.hidden = !outdated;
     const held = ((result && result.sweeps) || []).filter(
         (s) => s.outcome === 'SKIPPED_MASS_GUARD',
     );
     const standing = (result && result.standingHolds) || [];
     const wrap = $('krt-p4k-mass-guard-wrap');
-    if (wrap) wrap.hidden = held.length === 0 && standing.length === 0;
+    if (wrap) wrap.hidden = outdated || (held.length === 0 && standing.length === 0);
     const hint = $('krt-p4k-mass-guard-hint');
     if (hint) {
         const percent = result && result.massGuardPercent != null ? result.massGuardPercent : '';
@@ -885,14 +916,11 @@ function renderMassGuard(result) {
                 krtHtml`<li>${sweepName(s)}: <span class="data-value">${countText(s.toStamp)}</span> / ${countText(s.known)} <span class="cell-sub">${heldBaseText(s)}</span></li>`,
         ),
     );
-    renderGuarded(
-        'krt-p4k-mass-guard-standing',
-        standing.map((hold) => krtHtml`<li>${sweepName(hold)}: ${standingText(hold)}</li>`),
-    );
+    renderGuarded('krt-p4k-mass-guard-standing', holdEntries(standing));
 }
 
 /**
- * Fills one list of the mass guard's box and hides it with its hint when it is empty.
+ * Fills one list of the mass guard and hides it with its hint when it is empty.
  *
  * @param {string} id the list's id, also the start of the id of its hint
  * @param {KrtHtml[]} entries the entries
@@ -949,7 +977,7 @@ function showApply(job) {
     if (createNewEl) createNewEl.checked = false;
     if (markAnywayEl) markAnywayEl.checked = false;
     if (reapplyEl) reapplyEl.checked = false;
-    renderMassGuard(job.result);
+    renderMassGuard(job.result, !!job.outdated);
     if (wouldCreateEl) wouldCreateEl.textContent = countText(wouldCreate(job.result));
     renderApplyBuild(job.result ? job.result.build : null);
     renderBuildNotice(job.buildCheck || null);
@@ -1031,7 +1059,7 @@ function cancelApply() {
  * latter the page watches the list for the job that may still appear.
  *
  * @param {number | null} status the HTTP status, null without an answer
- * @param {import('/js/catalogue/p4k-job-poll.js').ApplyAttempt} attempt the refused attempt
+ * @param {ApplyAttempt} attempt the refused attempt
  */
 function applyRefused(status, attempt) {
     const running = status === 409;

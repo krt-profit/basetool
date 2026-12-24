@@ -125,19 +125,27 @@ held run still adds its rows, so the second APPLY of the same catalogue would pa
 
 **Decision.** A kind's live rows are counted before the run writes. While a hold stands, the guard
 measures against the smaller of the stored rows and the number the last held APPLY measured against,
-per kind and per table (REQ-P4K-012). One rule ends a hold: the admin used the box, or the run judged
-every stored row and its removal was within the guard. A run that keeps a row for another reason than
-the guard, because its owner is not listed or its list or value cannot be read, has not judged it, so
-the hold and its number stand. The reconcilers count those rows. `P4kSweeper` decides for a kind and
-`P4kTableSweep` for a table; `P4kImportService` ends every hold when the admin used the box and
-records those the run did not judge. Each run reports the holds it leaves, and the dialog lists them, so the number is read from the `SWEEP_SKIPPED` rows of the newest applied run,
-which are kept; it needs no column of its own. The page names the number and why it is smaller than
-the stored rows.
+per kind and per table (REQ-P4K-012). One rule ends a hold: the admin released it with the box, or
+the run judged every stored row and its removal was within the guard. A run that keeps a row for
+another reason than the guard, because its owner is not listed or its list or value cannot be read,
+has not judged it, so the hold and its number stand. The reconcilers count those rows. `P4kSweeper`
+decides for a kind and `P4kTableSweep` for a table. The box releases the kinds and tables the
+applied preview named, read from that preview's stored result, never the guard as a whole. Two
+conditions limit it. It releases nothing once a run was applied after the preview was computed: the
+numbers the admin confirmed are then no longer those the run would remove, even under the same name.
+And it lets a named kind or table go only while the removal is not larger than the preview showed,
+because merges, corrections and assigned review cases change the stored rows without a run.
+`P4kImportService` records the released holds the run did not judge. Each run reports the holds it
+leaves, and the dialog lists them. So the number is read from the `SWEEP_SKIPPED` rows of the newest
+applied run, which are kept; it needs no column of its own. The page names the number and why it is
+smaller than the stored rows.
 
-**Rejected.** Counting the rows a held run added and subtracting them: the rows carry no run, and the
-result would differ from the number the admin saw. A column on the run: the report already holds it.
-A list of the outcomes that leave a hold: each new reason to keep a row would need an entry, and one
-without it deletes held rows without the box.
+**Rejected.** Comparing only the numbers of the preview with those of the APPLY: equal counts may
+stand for other rows, and the admin would still have to be told what changed. Counting the rows a
+held run added and subtracting them: the rows carry no run, and the result would differ from the
+number the admin saw. A column on the run: the report already holds it. A list of the outcomes that
+leave a hold: each new reason to keep a row would need an entry, and one without it deletes held
+rows without the box.
 
 **Consequences.** The guard gets stricter only while a hold stands. An admin who neither ticks the box
 nor uploads a catalogue that removes less keeps being asked.

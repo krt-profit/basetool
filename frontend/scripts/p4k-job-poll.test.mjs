@@ -126,6 +126,32 @@ test('failed reads leave the poll running while a job is active, until there are
     assert.deepEqual(page.ends, ['UNREADABLE']);
 });
 
+test('until a first list arrives a failed read is repeated', async () => {
+    const page = new Page();
+    page.poll.refresh();
+    await page.answer(null);
+    assert.equal(page.poll.state(), 'active');
+    page.tick();
+    await page.answer([RUNNING]);
+    page.tick();
+    await page.answer([DONE]);
+    assert.equal(page.applied, 1);
+    assert.deepEqual(page.ends, []);
+});
+
+test('a list that cannot be read once ends the poll and is told', async () => {
+    const page = new Page();
+    page.poll.refresh();
+    await page.answer(null);
+    for (let i = 2; i <= MAX_FAILED; i += 1) {
+        assert.ok(page.armed, `the poll goes on (${i})`);
+        page.tick();
+        await page.answer(null);
+    }
+    assert.equal(page.armed, null);
+    assert.deepEqual(page.ends, ['UNREADABLE']);
+});
+
 test('a job the server just created is followed also when the next read fails', async () => {
     const page = new Page();
     await page.list([]);
@@ -162,6 +188,35 @@ test('a job listed between the request and its lost answer is the awaited one', 
     await page.list([DONE]);
     page.poll.awaitUnconfirmed(attempt);
     await page.answer([DONE]);
+    assert.equal(page.poll.state(), 'idle');
+    assert.deepEqual(page.ends, []);
+});
+
+test('two APPLYs without an answer are both awaited, and a missing one is told', async () => {
+    const page = new Page();
+    page.poll.awaitUnconfirmed(page.poll.attempt('p-1'));
+    await page.answer([]);
+    page.poll.awaitUnconfirmed(page.poll.attempt('p-2'));
+    await page.answer([{ ...DONE, id: 'a-2', previewJobId: 'p-2' }]);
+    assert.equal(page.poll.state(), 'awaiting', 'the first is still missing');
+    page.time = WAIT_MS;
+    page.tick();
+    assert.deepEqual(page.ends, ['UNCONFIRMED']);
+});
+
+test('a job ends the wait of one attempt of its preview only, also in later lists', async () => {
+    const page = new Page();
+    page.poll.awaitUnconfirmed(page.poll.attempt('p-1'));
+    await page.answer([]);
+    page.poll.awaitUnconfirmed(page.poll.attempt('p-1'));
+    const first = { ...DONE, id: 'a-1', previewJobId: 'p-1' };
+    await page.answer([first]);
+    assert.equal(page.poll.state(), 'awaiting', 'the second is still missing');
+    page.tick();
+    await page.answer([first]);
+    assert.equal(page.poll.state(), 'awaiting', 'the same job answers nobody else');
+    page.tick();
+    await page.answer([{ ...DONE, id: 'a-2', previewJobId: 'p-1' }, first]);
     assert.equal(page.poll.state(), 'idle');
     assert.deepEqual(page.ends, []);
 });
@@ -222,6 +277,8 @@ test('a page that is being left reads nothing more and says nothing', async () =
     page.poll.leave();
     await page.answer([DONE]);
     page.poll.refresh();
+    page.poll.followNew();
+    page.poll.awaitUnconfirmed(page.poll.attempt('p-1'));
     assert.equal(page.armed, null);
     assert.equal(page.reads.length, 0);
     assert.equal(page.lists.length, 1);

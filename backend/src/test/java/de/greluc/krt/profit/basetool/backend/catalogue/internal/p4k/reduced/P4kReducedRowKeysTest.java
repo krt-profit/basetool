@@ -78,7 +78,22 @@ class P4kReducedRowKeysTest {
     "projections.commodityPresentation,commodityGuid,commodities",
     "projections.resourceGroupParents,guid,resourceGroups",
     "definitions.starmapTypes,guid,starmapObjects",
-    "placements.starmapPlacements,objectGuid,starmapObjects"
+    "placements.starmapPlacements,objectGuid,starmapObjects",
+    "definitions.blueprints,guid,blueprints",
+    "definitions.blueprintCategories,guid,blueprintCategories",
+    "configurations.cargoLoadingGlobals,guid,cargoLoadingRules",
+    "configurations.shopCommodityGlobals,guid,cargoLoadingRules",
+    "definitions.resourceTypes,guid,resourceTypes",
+    "shops,key,shops",
+    "definitions.blueprintPools,guid,blueprintPools",
+    "projections.contracts,guid,contracts",
+    "contractScenarios,guid,contractScenarios",
+    "definitions.factions,guid,factions",
+    "definitions.factionReputations,guid,factionReputations",
+    "definitions.reputationStandings,guid,reputationStandings",
+    "definitions.reputationScopes,guid,reputationScopes",
+    "definitions.reputationContexts,guid,reputationContexts",
+    "definitions.reputationPerks,guid,reputationPerks"
   })
   void aRowWithoutAReadableKey_makesWhatIsBuiltFromItsDatasetPartial_andIsCounted(
       @NotNull String path, @NotNull String field, @NotNull String catalogueField) {
@@ -121,6 +136,22 @@ class P4kReducedRowKeysTest {
             new P4kUnreadKey(P4kKind.ITEM, P4kReducedItemStats.Paths.DURABILITY, "ownerGuid", 1),
             new P4kUnreadKey(
                 P4kKind.ITEM, P4kReducedItemStats.Paths.RESISTANCE_MACROS, "source.guid", 1));
+  }
+
+  @Test
+  void aSubContractWithoutAReadableGuid_isNotTakenForItsContract() {
+    keys.accept(P4kReducedContracts.CONTRACTS, row().put("guid", GUID));
+    assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys()).isEmpty();
+    ObjectNode sub = row().put("guid", GUID);
+    sub.set("subContractGuid", P4kCells.withState("unreadable"));
+
+    keys.accept(P4kReducedContracts.CONTRACTS, sub);
+    keys.accept(
+        P4kReducedContracts.CONTRACTS, row().put("guid", GUID).put("subContractGuid", "no-guid"));
+
+    assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys())
+        .containsExactly(
+            new P4kUnreadKey(P4kKind.CONTRACT, P4kReducedContracts.CONTRACTS, "guid", 2));
   }
 
   @Test

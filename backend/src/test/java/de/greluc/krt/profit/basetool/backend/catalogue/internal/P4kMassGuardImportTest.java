@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobStatus;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
@@ -44,6 +45,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
@@ -92,6 +95,7 @@ class P4kMassGuardImportTest {
   @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private GameItemRepository gameItemRepository;
   @Autowired private ShipTypeRepository shipTypeRepository;
+  @Autowired private GameItemDefaultMountRepository mountRepository;
   @Autowired private EntityManager entityManager;
   @Autowired private AuditService auditService;
 
@@ -214,8 +218,170 @@ class P4kMassGuardImportTest {
     assertThat(overrides(runId)).contains("kind=ITEM dataset=" + MOUNTS + " endedHoldOf=" + KNOWN);
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void theOverride_leavesAHoldOfAKindItsPreviewDidNotName(boolean partial) {
+    List<UUID> other = new ArrayList<>(kept);
+    other.addAll(gone.subList(1, GONE));
+    byte[] shown = partial ? partialItems(itemsListing(other)) : itemsListing(other);
+    P4kImportResultDto preview = runs.preview(shown);
+    assertThat(preview.standingHolds()).isEmpty();
+    assertHeld(itemsListing(listed), HELD);
+
+    P4kImportResultDto applied = runs.applyShown(shown, preview);
+
+    assertThat(stamped()).isZero();
+    assertThat(items(applied).outcome())
+        .isEqualTo(partial ? P4kSweepOutcome.SKIPPED_PARTIAL : P4kSweepOutcome.SKIPPED_MASS_GUARD);
+    assertThat(applied.standingHolds())
+        .isEqualTo(
+            partial ? List.of(new P4kImportResultDto.Hold(P4kKind.ITEM, null, KNOWN)) : List.of());
+    assertThat(overrides(applied.runId())).isEmpty();
+    assertHeld(itemsListing(listed), STILL_HELD);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void theOverride_leavesAHoldOfATableItsPreviewDidNotName(boolean partial) {
+    runs.apply(withMounts(0, KNOWN), true, true);
+    byte[] shown = partial ? partialItems(withMounts(0, KNOWN)) : withMounts(0, KNOWN);
+    P4kImportResultDto preview = runs.preview(shown);
+    byte[] held = withMounts(GONE, KNOWN + ADDED);
+    runs.apply(held, true);
+
+    P4kImportResultDto applied = runs.applyShown(shown, preview);
+
+    assertThat(sweeps(applied, MOUNTS))
+        .extracting(P4kImportResultDto.Sweep::outcome)
+        .containsExactly(P4kSweepOutcome.SKIPPED_MASS_GUARD);
+    assertThat(overrides(applied.runId())).noneMatch(details -> details.contains(MOUNTS));
+    assertThat(sweep(runs.apply(held, true), P4kKind.ITEM, MOUNTS))
+        .extracting(P4kImportResultDto.Sweep::outcome, P4kImportResultDto.Sweep::known)
+        .containsExactly(P4kSweepOutcome.SKIPPED_MASS_GUARD, KNOWN);
+  }
+
   @Test
-  void anUnreadableGuid_ofAKindWhoseKeysNobodyWatches_sweepsNothing_andLeavesTheHold() {
+  void theOverride_releasesNothingOfAKindItsPreviewNamed_onceAnotherRunWasApplied() {
+    byte[] shown = itemsListing(listed);
+    P4kImportResultDto preview = runs.preview(shown);
+    assertThat(items(preview).outcome()).isEqualTo(P4kSweepOutcome.SKIPPED_MASS_GUARD);
+    List<UUID> more = new ArrayList<>(listed);
+    more.addAll(P4kSweepFixtures.guids(ADDED));
+    runs.apply(itemsListing(more), true);
+
+    P4kImportResultDto applied = runs.applyShown(shown, preview);
+
+    assertThat(stamped()).isZero();
+    assertThat(items(applied).outcome()).isEqualTo(P4kSweepOutcome.SKIPPED_MASS_GUARD);
+    assertThat(overrides(applied.runId())).isEmpty();
+  }
+
+  @Test
+  void theOverride_releasesNothingOfATableItsPreviewNamed_onceAnotherRunWasApplied() {
+    runs.apply(withMounts(0, KNOWN), true, true);
+    byte[] shown = withMounts(GONE, KNOWN + ADDED);
+    P4kImportResultDto preview = runs.preview(shown);
+    assertThat(sweep(preview, P4kKind.ITEM, MOUNTS).outcome())
+        .isEqualTo(P4kSweepOutcome.SKIPPED_MASS_GUARD);
+    runs.apply(withMounts(0, KNOWN + 2 * ADDED), true);
+
+    P4kImportResultDto applied = runs.applyShown(shown, preview);
+
+    assertThat(sweep(applied, P4kKind.ITEM, MOUNTS).outcome())
+        .isEqualTo(P4kSweepOutcome.SKIPPED_MASS_GUARD);
+    assertThat(overrides(applied.runId())).noneMatch(details -> details.contains(MOUNTS));
+  }
+
+  @Test
+  void theOverride_releasesWhatItsPreviewNamed_withoutARunInBetween() {
+    byte[] shown = itemsListing(listed);
+    assertHeld(shown, HELD);
+    P4kImportResultDto preview = runs.preview(shown);
+
+    runs.applyShown(shown, preview);
+
+    assertThat(stamped()).isEqualTo(GONE);
+  }
+
+  @Test
+  void aBoxWithoutEffect_saysWhy_inTheResultAndTheAuditLog() {
+    byte[] file = itemsListing(listed);
+    P4kImportResultDto preview = runs.preview(file);
+    P4kImportResultDto first = runs.applyShown(file, preview);
+    P4kImportResultDto outdated = runs.applyShown(file, preview);
+    P4kImportResultDto unread = runs.applyShown(file, null);
+    P4kImportResultDto unticked = runs.apply(file, true);
+
+    assertThat(List.of(first, outdated, unread, unticked))
+        .extracting(P4kImportResultDto::massGuardIgnored)
+        .containsExactly(
+            null,
+            P4kMassGuardIgnored.PREVIEW_OUTDATED,
+            P4kMassGuardIgnored.PREVIEW_UNREADABLE,
+            null);
+    assertThat(List.of(outdated, unread, unticked))
+        .extracting(P4kImportResultDto::basedOnRunId)
+        .containsExactly(first.runId(), outdated.runId(), unread.runId());
+    assertThat(audited(CatalogueAuditEventType.CATALOGUE_P4K_APPLIED, outdated.runId()))
+        .singleElement()
+        .asString()
+        .contains("massGuardIgnored=PREVIEW_OUTDATED");
+    assertThat(audited(CatalogueAuditEventType.CATALOGUE_P4K_APPLIED, unticked.runId()))
+        .singleElement()
+        .asString()
+        .doesNotContain("massGuardIgnored");
+  }
+
+  @Test
+  void theOverride_leavesAKindHeld_whoseRemovalOutgrewItsPreview_withoutARunInBetween() {
+    byte[] file = itemsListing(listed);
+    P4kImportResultDto preview = runs.preview(file);
+    fixtures.knownItems(P4kSweepFixtures.guids(1));
+
+    P4kImportResultDto applied = runs.applyShown(file, preview);
+
+    assertThat(items(applied))
+        .extracting(P4kImportResultDto.Sweep::outcome, P4kImportResultDto.Sweep::toStamp)
+        .containsExactly(P4kSweepOutcome.SKIPPED_MASS_GUARD, GONE + 1);
+    assertThat(applied.massGuardIgnored()).isEqualTo(P4kMassGuardIgnored.REMOVAL_GREW);
+    assertThat(stamped()).isZero();
+    assertThat(overrides(applied.runId())).isEmpty();
+  }
+
+  @Test
+  void theOverride_leavesATableHeld_whoseRemovalOutgrewItsPreview_andReleasesTheKind() {
+    runs.apply(withMounts(0, KNOWN), true, true);
+    fixtures.knownItems(P4kSweepFixtures.guids(ADDED));
+    byte[] file = withMounts(GONE, KNOWN + ADDED);
+    P4kImportResultDto preview = runs.preview(file);
+    UUID mounted = gameItemRepository.findByP4kUuid(kept.getFirst()).orElseThrow().getId();
+    mountRepository.saveAndFlush(
+        new GameItemDefaultMount(mounted, new UUID(2, 0), 1, 0, P4kValueOrigin.UNENCRYPTED));
+    long before = stamped();
+
+    P4kImportResultDto applied = runs.applyShown(file, preview);
+
+    assertThat(sweep(applied, P4kKind.ITEM, MOUNTS))
+        .extracting(P4kImportResultDto.Sweep::outcome, P4kImportResultDto.Sweep::toStamp)
+        .containsExactly(P4kSweepOutcome.SKIPPED_MASS_GUARD, GONE + 1);
+    assertThat(applied.massGuardIgnored()).isEqualTo(P4kMassGuardIgnored.REMOVAL_GREW);
+    assertThat(overrides(applied.runId())).noneMatch(details -> details.contains(MOUNTS));
+    assertThat(items(applied).outcome()).isEqualTo(P4kSweepOutcome.SWEPT);
+    assertThat(stamped()).isEqualTo(before + ADDED);
+  }
+
+  @Test
+  void theOverride_releasesNothing_whenThePreviewCannotBeRead() {
+    assertHeld(itemsListing(listed), HELD);
+
+    P4kImportResultDto applied = runs.applyShown(itemsListing(listed), null);
+
+    assertThat(items(applied).outcome()).isEqualTo(P4kSweepOutcome.SKIPPED_MASS_GUARD);
+    assertThat(stamped()).isZero();
+  }
+
+  @Test
+  void anUnreadableGuid_makesItsKindPartial_sweepsNothing_andLeavesTheHold() {
     runs.apply(P4kTestCatalogues.bytes(P4kTestCatalogues.tree()), true, true);
     ObjectNode shorter = P4kTestCatalogues.tree();
     P4kReducedRecords.rows(shorter, CATEGORIES).remove(0);
@@ -230,6 +396,8 @@ class P4kMassGuardImportTest {
 
     assertThat(sweep(skipped, P4kKind.BLUEPRINT_CATEGORY, null).outcome())
         .isEqualTo(P4kSweepOutcome.SKIPPED_PARTIAL);
+    assertThat(Objects.requireNonNull(skipped.blueprintCategories()).completeness())
+        .isEqualTo(P4kCompleteness.PARTIAL);
     assertThat(P4kImportRuns.report(changeRepository, skipped.runId()))
         .filteredOn(change ->
             change.getKind() == P4kKind.BLUEPRINT_CATEGORY
@@ -321,15 +489,13 @@ class P4kMassGuardImportTest {
 
   @NotNull
   private List<String> overrides(@Nullable UUID runId) {
+    return audited(CatalogueAuditEventType.CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN, runId);
+  }
+
+  @NotNull
+  private List<String> audited(@NotNull CatalogueAuditEventType type, @Nullable UUID runId) {
     return auditService
-        .getEvents(
-            AuditDomain.CATALOGUE,
-            null,
-            null,
-            null,
-            CatalogueAuditEventType.CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN,
-            null,
-            PageRequest.of(0, 50))
+        .getEvents(AuditDomain.CATALOGUE, null, null, null, type, null, PageRequest.of(0, 50))
         .getContent()
         .stream()
         .filter(event -> Objects.equals(runId, event.subjectId()))

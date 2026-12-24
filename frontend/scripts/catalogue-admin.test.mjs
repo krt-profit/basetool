@@ -1308,6 +1308,49 @@ await test('a hold that merely stands shows the box and is listed by its name', 
     assert.deepEqual(hidden(), [false, false, false, true, true]);
 });
 
+await test('the dialog of an outdated preview says so and offers no box', () => {
+    const elements = Object.fromEntries(
+        ['krt-p4k-mass-guard-wrap', 'krt-p4k-mass-guard-outdated'].map((id) => [
+            id,
+            new FakeElement(id),
+        ]),
+    );
+    const page = p4kImport(undefined, elements);
+    const result = { sweeps: [{ kind: 'ITEM', outcome: 'SKIPPED_MASS_GUARD', known: 50 }] };
+    const hidden = () => Object.values(elements).map((element) => element.hidden);
+
+    page.fn('showApply')({ id: 'p-1', result, outdated: true });
+    assert.deepEqual(hidden(), [true, false]);
+
+    page.fn('showApply')({ id: 'p-1', result, outdated: false });
+    assert.deepEqual(hidden(), [false, true]);
+});
+
+await test('the result panel lists the holds that stand and says why the box had no effect', () => {
+    const elements = Object.fromEntries(
+        ['krt-p4k-result-holds', 'krt-p4k-result-holds-hint', 'krt-p4k-mass-guard-ignored'].map(
+            (id) => [id, new FakeElement(id)],
+        ),
+    );
+    const page = p4kImport(undefined, elements);
+    const i18n = page.fn('window.krtP4kImportI18n');
+    i18n['kind.ITEM'] = 'Items';
+    i18n['massGuard.before'] = '{0} rows before';
+    i18n['massGuardIgnored.PREVIEW_OUTDATED'] = 'an import was applied';
+    const hidden = () => Object.values(elements).map((element) => element.hidden);
+
+    page.fn('renderResult')({
+        standingHolds: [{ kind: 'ITEM', known: 50 }],
+        massGuardIgnored: 'PREVIEW_OUTDATED',
+    });
+    assert.deepEqual(hidden(), [false, false, false]);
+    assert.match(JSON.stringify(elements['krt-p4k-result-holds'].markup), /Items.*50 rows before/);
+    assert.equal(elements['krt-p4k-mass-guard-ignored'].textContent, 'an import was applied');
+
+    page.fn('renderResult')({});
+    assert.deepEqual(hidden(), [true, true, true]);
+});
+
 await test('a failed job shows the text of its reason, and one that committed says the data are applied', () => {
     const page = p4kImport();
     const i18n = page.fn('window.krtP4kImportI18n');
@@ -1356,7 +1399,7 @@ async function applyPage(before = []) {
             'const krtFetch = {',
             '  write(opts) { __net.writes.push(opts);',
             '    return new Promise((resolve) => { __net.settle = resolve; }); },',
-            '  get(url) { __ui.reads = (__ui.reads || 0) + 1; return __net.read(url); },',
+            '  get(url, opts) { __ui.reads = (__ui.reads || 0) + 1; return __net.read(url, opts); },',
             '};',
         ].join('\n'),
     );
@@ -1434,11 +1477,24 @@ await test('a started APPLY is followed also when the next read of the list fail
 
 await test('a page a gate leaves reads the list no more', async () => {
     const page = await applyPage();
-    page.net.read = () => Promise.resolve(null);
+    page.net.read = (_url, opts) => {
+        opts.onGate();
+        return Promise.resolve(null);
+    };
     await fail(page, 502);
     page.fn('jobPoll').refresh();
     assert.equal(page.ui.reads, 1);
     assert.equal(pollState(page), 'idle');
+});
+
+await test('an answer refused as redirected is a failed read, and the page goes on', async () => {
+    const page = await applyPage();
+    page.net.read = () => Promise.resolve(null);
+    await fail(page, 502);
+    assert.equal(pollState(page), 'awaiting');
+    page.fn('jobPoll').refresh();
+    assert.equal(page.ui.reads, 2);
+    assert.equal(page.fn('gated'), false);
 });
 
 await test('opening the dialog reads the list again', async () => {
@@ -1461,6 +1517,17 @@ await test('the page says why it reads the list no more, until the next job', ()
     assert.equal(note.hidden, false);
     assert.equal(note.textContent, 'krtP4kImportI18n.poll.UNCONFIRMED');
     page.fn('followNewJob')();
+    assert.equal(note.hidden, true);
+});
+
+await test('the note goes once the poll runs again, and stays beside a list without a job', async () => {
+    const note = new FakeElement('krt-p4k-poll-note');
+    const page = p4kImport(undefined, { [note.id]: note });
+    const job = { id: 'a-1', kind: 'APPLY', previewJobId: 'p-1' };
+    page.fn('showPollEnd')('UNREADABLE');
+    await readList(page, [{ ...job, status: 'SUCCEEDED' }]);
+    assert.equal(note.hidden, false);
+    await readList(page, [{ ...job, status: 'RUNNING' }]);
     assert.equal(note.hidden, true);
 });
 

@@ -123,7 +123,7 @@ class P4kPledgeReconciler {
     boolean guarded =
         removesMoreThanHalf(listed.size(), removed.size())
             || newGuidMarks(plan, ships, listed) > MASS_GUARD_NEW_MARKS;
-    if (guarded && !context.isOverrideMassGuard()) {
+    if (guarded && !context.getMassGuard().releases(P4kKind.SHIP_PLEDGE, null, removed.size())) {
       report.sweep(
           P4kKind.SHIP_PLEDGE,
           P4kSweepOutcome.SKIPPED_MASS_GUARD,

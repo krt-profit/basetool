@@ -23,32 +23,28 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJob;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobStatus;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kChangeNumber;
-import de.greluc.krt.profit.basetool.logging.ParseFailures;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
 
 /**
  * Converts {@link P4kImportJob} entities to {@link P4kImportJobDto}. Hand-written rather than a
  * MapStruct mapper on purpose: the job's {@code result_json} column is stored as plain JSON text
  * and must be <em>deserialized</em> back into a {@link P4kImportResultDto}, which MapStruct cannot
- * do, so the {@link ObjectMapper} is wired in by constructor and used in {@link #parseResult}. A
- * finished preview also gets its Build compared with the newest applied run (REQ-P4K-107), and a
- * failed APPLY whether its run was committed (REQ-P4K-122); each is read once per mapping call.
+ * do, so the {@link P4kImportResultCodec} reads it. A finished preview also gets its Build compared
+ * with the newest applied run (REQ-P4K-107), and a failed APPLY whether its run was committed
+ * (REQ-P4K-122); each is read once per mapping call.
  */
 @Component
 @RequiredArgsConstructor
-@Slf4j
 public class P4kImportJobMapper {
 
-  private final ObjectMapper objectMapper;
+  private final P4kImportResultCodec resultCodec;
   private final P4kBuildOrder buildOrder;
   private final P4kImportRunRepository runRepository;
 
@@ -107,7 +103,7 @@ public class P4kImportJobMapper {
   @NotNull
   private P4kImportJobDto mapAgainst(
       @NotNull P4kImportJob job, @Nullable P4kImportRun newest, boolean applied) {
-    P4kImportResultDto result = parseResult(job.getResultJson());
+    P4kImportResultDto result = resultCodec.decode(job.getResultJson());
     return new P4kImportJobDto(
         job.getId(),
         job.getKind(),
@@ -120,6 +116,7 @@ public class P4kImportJobMapper {
         job.getPreviewJobId(),
         result,
         isFinishedPreview(job) ? buildCheck(result, newest) : null,
+        isFinishedPreview(job) && isOutdated(result, newest),
         job.getFailureReason(),
         job.getErrorMessage(),
         applied,
@@ -150,6 +147,19 @@ public class P4kImportJobMapper {
   }
 
   /**
+   * Tells whether a run was applied after a preview was computed (REQ-P4K-012).
+   *
+   * @param result the preview's result, or {@code null} when it could not be read
+   * @param newest the newest applied run, or {@code null} before the first run
+   * @return {@code true} when the newest run is not the one the preview was computed against
+   */
+  private static boolean isOutdated(
+      @Nullable P4kImportResultDto result, @Nullable P4kImportRun newest) {
+    return result != null
+        && !Objects.equals(result.basedOnRunId(), newest == null ? null : newest.getId());
+  }
+
+  /**
    * Compares a finished preview's Build with the newest applied run (REQ-P4K-107).
    *
    * @param result the preview's result, or {@code null} when it could not be read
@@ -173,26 +183,5 @@ public class P4kImportJobMapper {
         newest.getChangeNumber(),
         newest.getBuildVersion(),
         newest.getAppliedAt());
-  }
-
-  /**
-   * Deserializes a stored {@code result_json} into a {@link P4kImportResultDto}; blank or
-   * unparseable values yield {@code null}, the latter logged.
-   *
-   * @param resultJson the stored JSON, or {@code null}
-   * @return the parsed result, or {@code null}
-   */
-  @Nullable
-  private P4kImportResultDto parseResult(@Nullable String resultJson) {
-    if (resultJson == null || resultJson.isBlank()) {
-      return null;
-    }
-    try {
-      return objectMapper.readValue(resultJson, P4kImportResultDto.class);
-    } catch (JacksonException e) {
-      log.warn(
-          "P4K import job: stored result_json could not be parsed ({})", ParseFailures.describe(e));
-      return null;
-    }
   }
 }

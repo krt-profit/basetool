@@ -81,6 +81,11 @@ import org.jetbrains.annotations.Nullable;
  * @param standingHolds what the mass guard holds back since an earlier run and this one leaves
  *     standing, so the admin's box would end it (REQ-P4K-012); {@code null} in a result stored
  *     without them
+ * @param basedOnRunId the newest applied run when this one was computed, {@code null} before the
+ *     first run and in a result stored without it; a preview whose run is no longer the newest is
+ *     outdated (REQ-P4K-012)
+ * @param massGuardIgnored why the ticked mass-guard box did not count, or not everywhere, {@code
+ *     null} when it counted or was not ticked
  */
 public record P4kImportResultDto(
     boolean dryRun,
@@ -111,7 +116,9 @@ public record P4kImportResultDto(
     @Nullable UUID runId,
     @Nullable List<Sweep> sweeps,
     @Nullable Integer massGuardPercent,
-    @Nullable List<Hold> standingHolds) {
+    @Nullable List<Hold> standingHolds,
+    @Nullable UUID basedOnRunId,
+    @Nullable P4kMassGuardIgnored massGuardIgnored) {
 
   /**
    * What the mass guard still holds back since an earlier run (REQ-P4K-012).

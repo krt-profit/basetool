@@ -71,10 +71,7 @@ public final class P4kImportContext {
   /** Whether unmatched playable items and ships are created (REQ-P4K-009). */
   @Getter private final boolean createItemsAndShips;
 
-  /** Whether the admin lets the run remove more than the mass guard allows (REQ-P4K-012). */
-  @Getter private final boolean overrideMassGuard;
-
-  /** What the mass guard measures the run's removals against. */
+  /** What the run's removals are measured against, and which of them the admin released. */
   @Getter(AccessLevel.PACKAGE)
   @Setter(AccessLevel.PACKAGE)
   private P4kMassGuard massGuard = P4kMassGuard.idle();
@@ -216,7 +213,6 @@ public final class P4kImportContext {
     this.now = now;
     this.runId = runId;
     this.createItemsAndShips = choices.createItemsAndShips();
-    this.overrideMassGuard = choices.overrideMassGuard();
     this.report = new P4kImportReport(adminClosed);
     indexRepeated(P4kKind.ITEM, catalogue.items());
     indexRepeated(P4kKind.SHIP, catalogue.ships());

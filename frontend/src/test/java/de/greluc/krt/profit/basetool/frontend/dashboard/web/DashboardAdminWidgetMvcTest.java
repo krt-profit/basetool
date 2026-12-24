@@ -258,6 +258,7 @@ class DashboardAdminWidgetMvcTest {
         null,
         null,
         null,
+        false,
         null,
         null,
         false,

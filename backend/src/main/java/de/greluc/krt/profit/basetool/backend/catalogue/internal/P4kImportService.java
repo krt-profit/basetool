@@ -106,9 +106,28 @@ public class P4kImportService {
    * @param jobId the APPLY job
    * @param createdBy the administrator who uploaded the catalogue
    * @param choices the boxes the administrator ticked
+   * @param preview the result of the applied preview, which names what the mass-guard box releases;
+   *     {@code null} when none can be read
    */
   public record P4kApplyRequest(
-      @NotNull UUID jobId, @NotNull UUID createdBy, @NotNull P4kApplyChoices choices) {}
+      @NotNull UUID jobId,
+      @NotNull UUID createdBy,
+      @NotNull P4kApplyChoices choices,
+      @Nullable P4kImportResultDto preview) {
+
+    /**
+     * Decides what the mass guard releases in this run (REQ-P4K-012).
+     *
+     * @param newestRunId the newest applied run, {@code null} before the first
+     * @return the release, an empty one without the box
+     */
+    @NotNull
+    private P4kMassGuardRelease release(@Nullable UUID newestRunId) {
+      return choices.overrideMassGuard()
+          ? P4kMassGuardRelease.ofBox(preview, newestRunId)
+          : P4kMassGuardRelease.none(newestRunId);
+    }
+  }
 
   /**
    * What a preview computed: its result and the change report an APPLY would write.
@@ -133,19 +152,25 @@ public class P4kImportService {
     P4kCatalogue raw = read(payload);
     P4kBuild build = requireBuild(raw.head());
     buildOrder.refuseOlder(build);
+    final P4kMassGuardRelease release = P4kMassGuardRelease.none(newestRunId());
     P4kCorrectionOverlay.Result corrections = correctionOverlay.overlay(raw);
     P4kCatalogue catalogue = corrections.catalogue();
     P4kImportContext context =
         P4kImportContext.forPreview(
             catalogue, Instant.now(), reviewCaseRepository.findAdminClosedKeys());
-    context.setMassGuard(massGuardHistory.guard());
+    context.setMassGuard(massGuardHistory.guard(release.released()));
     context.indexCorrections(corrections.applied());
     corrections.reportInto(context.getReport());
     P4kReconcilers.Outcome reconciled = reconcile(payload, catalogue, context);
     sweepAndFollow(catalogue, context, reconciled);
     return new P4kPreview(
-        result(catalogue, build, context, reconciled.ingredientsResolved()),
+        result(catalogue, build, context, reconciled.ingredientsResolved(), release),
         context.getReport().changes());
+  }
+
+  @Nullable
+  private UUID newestRunId() {
+    return buildOrder.newestAppliedRun().map(P4kImportRun::getId).orElse(null);
   }
 
   /**
@@ -179,7 +204,8 @@ public class P4kImportService {
         correctionOverlay.overlay(raw).withFindings(scmdbFindings);
     P4kCatalogue catalogue = corrections.catalogue();
     final P4kConceptMarks.MarkHolders guids = conceptMarks.holders();
-    final P4kMassGuard massGuard = massGuardHistory.guard();
+    final P4kMassGuardRelease release = request.release(newestRunId());
+    final P4kMassGuard massGuard = massGuardHistory.guard(release.released());
     Instant now = Instant.now();
     P4kImportRun run =
         runRepository.save(
@@ -202,7 +228,8 @@ public class P4kImportService {
     final int unmatchedRowsDropped =
         recorder.record(run.getId(), context.getReport(), run.completeKinds());
     correctionSettlement.settle(corrections, run.getId(), context.getNow());
-    P4kImportResultDto result = result(catalogue, build, context, reconciled.ingredientsResolved());
+    P4kImportResultDto result =
+        result(catalogue, build, context, reconciled.ingredientsResolved(), release);
     if (admission.reapplied()) {
       auditReapplied(run);
     }
@@ -251,9 +278,7 @@ public class P4kImportService {
     reconcilers.reviewMaterials(reconciled, context);
     productKeyReview.follow(context, context.getNow());
     conceptOverrideCheck.report(context.getReport());
-    if (!context.isOverrideMassGuard()) {
-      context.getMassGuard().standing().forEach(context.getReport()::holdStands);
-    }
+    context.getMassGuard().standing().forEach(context.getReport()::holdStands);
     return overridden;
   }
 
@@ -433,6 +458,7 @@ public class P4kImportService {
    * @param build the Build
    * @param context the run
    * @param ingredientsResolved the ingredient lines the blueprints resolved
+   * @param release what the mass guard released
    * @return the result
    */
   @NotNull
@@ -440,7 +466,8 @@ public class P4kImportService {
       @NotNull P4kCatalogue catalogue,
       @NotNull P4kBuild build,
       @NotNull P4kImportContext context,
-      int ingredientsResolved) {
+      int ingredientsResolved,
+      @NotNull P4kMassGuardRelease release) {
     P4kCatalogueHead head = catalogue.head();
     P4kImportReport report = context.getReport();
     P4kPatchVersion patch = P4kPatchVersion.of(build);
@@ -485,7 +512,9 @@ public class P4kImportService {
                 report.tableSweeps().stream())
             .toList(),
         P4kMassGuard.PERCENT,
-        report.standingHolds());
+        report.standingHolds(),
+        release.basedOnRunId(),
+        release.ignoredAfter(context.getMassGuard()));
   }
 
   /**
@@ -520,9 +549,7 @@ public class P4kImportService {
             sweep.outcome() == P4kSweepOutcome.SWEPT
                 && P4kMassGuard.exceeds(sweep.known(), sweep.toStamp()))
         .forEach(sweep -> auditOverride(run, sweep));
-    if (context.isOverrideMassGuard()) {
-      context.getMassGuard().standing().forEach(hold -> auditEndedHold(run, hold));
-    }
+    context.getMassGuard().ended().forEach(hold -> auditEndedHold(run, hold));
   }
 
   /**
@@ -647,7 +674,11 @@ public class P4kImportService {
   @NotNull
   private static AuditDetails auditDetails(
       @NotNull P4kImportRun run, @NotNull P4kImportResultDto result) {
-    return AuditDetails.of("branch", run.getBuildBranch())
+    AuditDetails details = AuditDetails.of("branch", run.getBuildBranch());
+    if (result.massGuardIgnored() != null) {
+      details = details.with("massGuardIgnored", result.massGuardIgnored().name());
+    }
+    return details
         .with("change", run.getChangeNumber())
         .with("createItemsAndShips", result.createItemsAndShips())
         .with("manufacturers", counts(result.manufacturers()))
