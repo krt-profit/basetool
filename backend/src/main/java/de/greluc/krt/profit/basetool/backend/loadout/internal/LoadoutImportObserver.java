@@ -22,12 +22,10 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueApplied;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueApplyObserver;
 import de.greluc.krt.profit.basetool.backend.loadout.api.events.LoadoutNotices;
-import de.greluc.krt.profit.basetool.backend.loadout.api.events.LoadoutStatusesChanged;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import java.util.stream.Gatherers;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -40,7 +38,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Tells each member once how many of their loadouts a P4K import made stale (REQ-LOADOUT-022),
  * their open pages about every loadout whose condition it changed, and other modules which loadouts
- * have a changed status (REQ-LXCH-003). It writes no loadout.
+ * have a changed status (REQ-LXCH-003). {@link LoadoutImportWindow} follows up on what members save
+ * until the import commits. It writes no loadout.
  */
 @Component
 @RequiredArgsConstructor
@@ -50,6 +49,7 @@ public class LoadoutImportObserver implements CatalogueApplyObserver {
   private final LoadoutConditions conditions;
   private final ApplicationEventPublisher eventPublisher;
   private final LoadoutLiveSync liveSync;
+  private final LoadoutStatusAnnouncer announcer;
 
   @Override
   public @NotNull CatalogueApplied beforeApply() {
@@ -59,6 +59,7 @@ public class LoadoutImportObserver implements CatalogueApplyObserver {
       notifyOwners(before, after);
       refreshPages(before, after);
       announceStatuses(before, after);
+      eventPublisher.publishEvent(LoadoutsJudged.of(after));
     };
   }
 
@@ -99,22 +100,18 @@ public class LoadoutImportObserver implements CatalogueApplyObserver {
   }
 
   /**
-   * Publishes the loadouts of which an entry, the paint or being dormant stands differently.
+   * Names the loadouts of which an entry, the paint or being dormant may stand differently.
    *
    * @param before the conditions before the import
    * @param after the conditions now
    */
   private void announceStatuses(
       @NotNull Map<UUID, LoadoutCondition> before, @NotNull List<LoadoutCondition> after) {
-    after.stream()
-        .filter(loadout -> {
-          LoadoutCondition earlier = before.get(loadout.loadoutId());
-          return earlier != null && loadout.statusesDiffer(earlier);
-        })
-        .map(LoadoutCondition::loadoutId)
-        .gather(Gatherers.windowFixed(LoadoutStatusesChanged.MAX_LOADOUTS))
-        .map(LoadoutStatusesChanged::new)
-        .forEach(eventPublisher::publishEvent);
+    announcer.announce(
+        after.stream()
+            .filter(loadout -> loadout.standsDifferently(before.get(loadout.loadoutId())))
+            .map(LoadoutCondition::loadoutId)
+            .toList());
   }
 
   private static @NotNull @Unmodifiable Map<UUID, LoadoutCondition> byLoadout(

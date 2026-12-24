@@ -254,6 +254,34 @@ class LoadoutConditionsTest {
   }
 
   @Test
+  void aLoadoutCreatedDuringAnImport_isNamed() {
+    AtomicReference<UUID> created = new AtomicReference<>();
+
+    duringAnImport(
+        () -> created.set(loadout(ada, ship, "Shield", null, entry(SHIELD, parts.otherShield))));
+
+    assertThat(changedStatuses()).containsExactly(created.get());
+  }
+
+  @Test
+  void aPartSwappedDuringAnImport_forOneThatStandsTheSameAfterwards_namesItsLoadout() {
+    UUID swapped = loadout(ada, ship, "Shield", null, entry(SHIELD, parts.otherShield));
+    loadout(ada, ship, "Untouched", null, entry(SHIELD, parts.otherShield));
+    UUID bigger = parts.item("Bigger shield", "Shield", 4);
+    parts.changePort(SHIELD, 4, parts.shield);
+
+    duringAnImport(() -> {
+      equipment.save(
+          ada.getId(),
+          swapped,
+          new LoadoutEquipmentRequest(1L, List.of(entry(SHIELD, bigger)), null, List.of()));
+      parts.changePort(SHIELD, 5, parts.shield);
+    });
+
+    assertThat(changedStatuses()).containsExactly(swapped);
+  }
+
+  @Test
   void anImportThatPutsLoadoutsToRest_namesThem_theEmptyOnesIncluded() {
     UUID empty = loadout(ada, ship, "Empty", null);
 
