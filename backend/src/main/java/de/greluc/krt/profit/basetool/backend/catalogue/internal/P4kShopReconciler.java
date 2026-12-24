@@ -218,13 +218,13 @@ public class P4kShopReconciler {
         }
       }
     }
+    P4kTableSweep sweep = new P4kTableSweep(KIND, head, context);
     boolean removes =
-        new P4kTableSweep(KIND, head, context)
-            .removesListed(
-                SHOP_ITEMS,
-                null,
-                storedItems.values().stream().mapToInt(Map::size).sum(),
-                gone.values().stream().mapToInt(Set::size).sum());
+        sweep.removesListed(
+            SHOP_ITEMS,
+            sweep.keepsUnlisted(KIND.getCatalogueField(), !records.isEmpty()),
+            storedItems.values().stream().mapToInt(Map::size).sum(),
+            gone.values().stream().mapToInt(Set::size).sum());
     if (context.isApply()) {
       takenOff.forEach((shopId, itemIds) ->
           P4kLinkDiff.inChunks(

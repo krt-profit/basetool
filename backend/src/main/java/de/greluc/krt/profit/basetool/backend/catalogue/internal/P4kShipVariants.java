@@ -75,7 +75,9 @@ class P4kShipVariants {
       @NotNull P4kImportContext context) {
     Map<UUID, ShipTypeP4kVariant> wanted = wanted(ships, context);
     Set<UUID> unread = unread(ships);
-    boolean dropUnlisted = head.isComplete(P4kKind.SHIP) && !wanted.isEmpty();
+    P4kTableSweep sweep = new P4kTableSweep(P4kKind.SHIP, head, context);
+    P4kSweepOutcome unlistedKept =
+        sweep.keepsUnlisted(P4kKind.SHIP.getCatalogueField(), !wanted.isEmpty());
     Map<String, UUID> claimedBy = new HashMap<>();
     wanted.values().forEach(v -> claimedBy.put(folded(v.getClassName()), v.getVariantUuid()));
     List<ShipTypeP4kVariant> rows = variantRepository.findAll();
@@ -91,12 +93,10 @@ class P4kShipVariants {
       } else if (wanted.containsKey(guid)) {
         stored.put(guid, row);
       } else {
-        (dropUnlisted && !unread.contains(guid) ? unlisted : kept).add(row);
+        (unlistedKept == null && !unread.contains(guid) ? unlisted : kept).add(row);
       }
     }
-    boolean removes =
-        new P4kTableSweep(P4kKind.SHIP, head, context)
-            .removesListed(TABLE, null, rows.size(), unlisted.size());
+    boolean removes = sweep.removesListed(TABLE, unlistedKept, rows.size(), unlisted.size());
     if (!context.isApply()) {
       return;
     }

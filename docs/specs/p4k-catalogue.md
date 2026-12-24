@@ -959,7 +959,10 @@ table with the share of that table's rows, and the result lists each table besid
 The report files ship loadouts and variants under the kind `SHIP`, shop items under `SHOP` and every
 other table under `ITEM`. A link an owner's readable list no longer names goes while the owner's
 kind is not complete, since the list itself is stated; the links of owners the catalogue does not
-list stay then.
+list stay then, the report names the table as skipped (`partial` or empty) and a hold of it stands.
+The owners are the paints, the shops and the ships; a catalogue without any ship variant counts as
+empty for the variants, and one without a shop still reports the item lists.
+
 Every stored row the catalogue no longer lists counts, whatever else changes in its list; only the
 value, entry or row that a correction itself removes is neither counted nor held back (REQ-P4K-092).
 The rows of a list are compared by key, and rows of one key by their number: of two stored entries

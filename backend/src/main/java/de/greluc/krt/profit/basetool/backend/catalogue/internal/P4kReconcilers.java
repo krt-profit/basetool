@@ -130,12 +130,10 @@ class P4kReconcilers {
             context);
       }
     }
-    if (!catalogue.shops().isEmpty()) {
-      shopLinker.link(
-          shopReconciler.reconcile(catalogue.shops(), catalogue.head(), context),
-          catalogue.starmapObjects(),
-          context);
-    }
+    shopLinker.link(
+        shopReconciler.reconcile(catalogue.shops(), catalogue.head(), context),
+        catalogue.starmapObjects(),
+        context);
     reputationReconciler.reconcile(
         catalogue.reputation(), catalogue.head().isComplete(P4kCatalogue.EARNED_SCOPES), context);
     contractReconciler.reconcile(catalogue.contracts().contracts(), context);

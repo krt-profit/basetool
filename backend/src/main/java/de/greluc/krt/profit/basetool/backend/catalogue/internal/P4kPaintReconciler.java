@@ -101,16 +101,15 @@ class P4kPaintReconciler {
         });
       }
     }
-    boolean unlistedGo = head.isComplete(P4kCatalogue.PAINTS) && !paints.isEmpty();
+    P4kTableSweep sweep = new P4kTableSweep(P4kKind.ITEM, head, context);
+    P4kSweepOutcome unlistedKept = sweep.keepsUnlisted(P4kCatalogue.PAINTS, !paints.isEmpty());
     stored.forEach((itemId, links) -> {
       if (!listed.contains(itemId)) {
-        (unlistedGo ? gone : kept).addAll(links.values());
+        (unlistedKept == null ? gone : kept).addAll(links.values());
       }
     });
     int known = stored.values().stream().mapToInt(Map::size).sum();
-    boolean removes =
-        new P4kTableSweep(P4kKind.ITEM, head, context)
-            .removesListed(P4kCatalogue.PAINTS, null, known, gone.size());
+    boolean removes = sweep.removesListed(P4kCatalogue.PAINTS, unlistedKept, known, gone.size());
     if (!context.isApply()) {
       return;
     }
