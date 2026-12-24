@@ -91,43 +91,49 @@ function focusShown() {
 async function show(loadoutId) {
     const query = loadoutId ? `?loadout=${encodeURIComponent(loadoutId)}` : '';
     history.replaceState(history.state, '', pageUrl + query);
-    await sections.refresh('loadouts');
-    focusShown();
+    const [shown] = await sections.refresh('loadouts');
+    if (shown) focusShown();
 }
 
 /**
- * Shows the state another page saved after a refused write.
+ * Shows the state another page saved after a refused write. When it cannot be read, the failed
+ * refresh reports itself.
  *
  * @param {any} body the problem body
- * @returns {boolean} true, the refusal is handled
+ * @returns {Promise<boolean>} true once the refusal is handled
  */
-function showRefusal(body) {
-    const stale = body?.code === STALE_WRITE;
-    showFrontendErrorToast((!stale && body?.detail) || pageText('conflict'));
-    if (stale) void sections.refresh('loadouts', { broadcast: false });
+async function showRefusal(body) {
+    if (body?.code !== STALE_WRITE) {
+        showFrontendErrorToast(body?.detail || pageText('conflict'));
+        return true;
+    }
+    const [refreshed] = await sections.refresh('loadouts', { broadcast: false });
+    if (refreshed) showFrontendErrorToast(pageText('conflict'));
     return true;
 }
 
 /**
- * Shows the name and link another page saved below the typed ones and takes over their counter, so
- * the next save goes through.
+ * Shows the name and link another page saved above the typed ones and takes over their counter, so
+ * the next save goes through. The dialog closes when the loadout can no longer be named.
  *
  * @param {any} body the problem body
- * @returns {boolean} true, the refusal is handled
+ * @returns {Promise<boolean>} true once the refusal is handled and the counter is fresh
  */
-function keepTyped(body) {
+async function keepTyped(body) {
     if (naming.mode !== 'label' || body?.code !== STALE_WRITE) return showRefusal(body);
-    void sections.refresh('loadouts', { broadcast: false }).then(() => {
-        const stored = editor?.querySelector(
-            `[data-trigger="loadout-label"][data-loadout-id="${CSS.escape(naming.loadoutId)}"]`,
-        );
-        if (stored instanceof HTMLElement) {
-            naming.labelVersion = Number(stored.dataset.labelVersion);
-            showStored(stored.dataset);
-        } else {
-            krtModal.close(LABEL_MODAL);
-        }
-    });
+    const { loadoutId } = naming;
+    const [refreshed] = await sections.refresh('loadouts', { broadcast: false });
+    if (!refreshed || naming.mode !== 'label' || naming.loadoutId !== loadoutId) return true;
+    const stored = editor?.querySelector(
+        `[data-trigger="loadout-label"][data-loadout-id="${CSS.escape(loadoutId)}"]`,
+    );
+    if (stored instanceof HTMLElement) {
+        naming.labelVersion = Number(stored.dataset.labelVersion);
+        showStored(stored.dataset);
+    } else {
+        krtModal.close(LABEL_MODAL);
+        showFrontendErrorToast(pageText('conflict'));
+    }
     return true;
 }
 
@@ -269,12 +275,21 @@ editor?.addEventListener('click', async (event) => {
     if (!(tab instanceof HTMLAnchorElement)) return;
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
-    await krtFetch.swap({
+    const shown = await krtFetch.swap({
         url: tab.href,
         container: editor,
         fragmentValue: 'editor',
         history: true,
         errorMessage: pageText('loadError'),
     });
-    focusShown();
+    if (shown) focusShown();
+});
+
+document.addEventListener('krt:swapped', (event) => {
+    if (event.detail.container !== editor) return;
+    const heading = document.querySelector('.page-title h1');
+    const current = editor?.querySelector('[data-page-heading]');
+    if (heading && current instanceof HTMLElement) {
+        heading.textContent = current.dataset.pageHeading || '';
+    }
 });

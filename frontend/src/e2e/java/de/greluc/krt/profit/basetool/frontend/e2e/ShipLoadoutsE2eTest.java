@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -29,6 +30,7 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterAll;
@@ -58,6 +60,29 @@ class ShipLoadoutsE2eTest {
   private static final int PHONE_HEIGHT = 812;
   private static final int TWO_LINES = 72;
   private static final int LONGEST_NAME = 60;
+  private static final int LOADOUTS_BEYOND_THE_SCREEN = 5;
+  private static final Duration SETTLED = Duration.ofSeconds(5);
+
+  /**
+   * Tells why the current tab is not in view or a scroll cue of its strip is wrong, empty when all
+   * is well. A tab wider than the strip only has to show its beginning.
+   */
+  private static final String TAB_STRIP_FAULT =
+      """
+      strip => {
+        const tab = strip.querySelector('[aria-current="page"]').getBoundingClientRect();
+        const box = strip.getBoundingClientRect();
+        const max = strip.scrollWidth - strip.clientWidth;
+        const wanted = [max > 1 && strip.scrollLeft > 1, max > 1 && strip.scrollLeft < max - 1];
+        const shown = ['start', 'end'].map(it => strip.classList.contains('is-clipped-' + it));
+        const ends = tab.width > box.width || tab.right <= box.right + 1;
+        if (tab.left < box.left - 1 || tab.left > box.right || !ends) {
+          return `tab ${tab.left} to ${tab.right} in ${box.left} to ${box.right}`;
+        }
+        return wanted.join() === shown.join() ? '' : `cues ${shown} instead of ${wanted}`;
+      }\
+      """;
+
   private static final int DESKTOP_WIDTH = 1280;
   private static final int DESKTOP_HEIGHT = 800;
   private static final Pattern CHOSEN = Pattern.compile(".*/loadouts\\?loadout=[0-9a-f-]{36}$");
@@ -179,6 +204,7 @@ class ShipLoadoutsE2eTest {
         assertThat(page.getByTestId("loadout-stored-label")).containsText("Geleitschutz");
         assertThat(page.getByTestId("loadout-name")).hasValue("Rennen");
         assertThat(tab(page, "Geleitschutz")).isVisible();
+        assertThat(page.locator("#krt-livesync-pill")).hasCount(0);
 
         page.getByTestId("loadout-label-submit").click();
         assertThat(page.getByTestId("loadout-label-form")).isHidden();
@@ -207,10 +233,17 @@ class ShipLoadoutsE2eTest {
                 >= page.getByTestId("loadout-tabs").boundingBox().y
                     + page.getByTestId("loadout-tabs").boundingBox().height,
             "the action does not cover the switcher");
-        page.getByTestId("loadout-create").click();
-        saveName(page, "W".repeat(LONGEST_NAME));
-        assertThat(tab(page, "WWW")).hasAttribute("aria-current", "page");
-        assertThat(tab(page, "WWW")).isInViewport();
+        for (int number = 1; number <= LOADOUTS_BEYOND_THE_SCREEN; number++) {
+          create(page, "Eskorte " + number);
+          assertCurrentTabInView(page);
+        }
+        assertTrue(
+            tab(page, "Eskorte " + LOADOUTS_BEYOND_THE_SCREEN)
+                .evaluate("tab => tab.offsetLeft > tab.parentElement.clientWidth")
+                .equals(Boolean.TRUE),
+            "the last tab lies outside an unscrolled strip");
+        create(page, "W".repeat(LONGEST_NAME));
+        assertCurrentTabInView(page);
         Locator run = page.getByTestId("loadout-run");
         run.locator("summary").focus();
         page.keyboard().press("Enter");
@@ -245,6 +278,20 @@ class ShipLoadoutsE2eTest {
 
   private static Locator tab(Page page, String name) {
     return page.getByTestId("loadout-tab").filter(new Locator.FilterOptions().setHasText(name));
+  }
+
+  private static void create(Page page, String name) {
+    page.getByTestId("loadout-tab-default").click();
+    page.getByTestId("loadout-create").click();
+    saveName(page, name);
+    assertThat(tab(page, name)).hasAttribute("aria-current", "page");
+  }
+
+  private static void assertCurrentTabInView(Page page) {
+    await()
+        .atMost(SETTLED)
+        .untilAsserted(
+            () -> assertEquals("", page.getByTestId("loadout-tabs").evaluate(TAB_STRIP_FAULT)));
   }
 
   private static void openMore(Page page, String item) {

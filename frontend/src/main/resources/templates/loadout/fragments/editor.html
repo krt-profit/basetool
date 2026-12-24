@@ -2,7 +2,8 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
 <th:block th:fragment="editor">
-    <p class="lo-subtitle" data-testid="loadout-ship-type" th:text="${shipLoadouts.shipTypeName()}">Constellation Andromeda</p>
+    <p class="lo-subtitle" data-testid="loadout-ship-type" th:data-page-heading="#{loadout.page.heading(${shipLoadouts.shownName()})}"
+       th:text="${shipLoadouts.shipTypeName()}">Constellation Andromeda</p>
     <div class="lo-bar">
         <nav class="tab-nav lo-tabs" data-testid="loadout-tabs" th:aria-label="#{loadout.tabs.label}">
             <a class="tab" data-loadout-tab data-testid="loadout-tab-default" th:href="${loadoutPageUrl}"
@@ -13,7 +14,7 @@
                th:with="current=${selected != null and selected.id() == loadout.id()}"
                th:href="@{${loadoutPageUrl}(loadout=${loadout.id()})}"
                th:classappend="${current} ? 'active'" th:attr="aria-current=${current} ? 'page' : null"
-               ><span th:text="${loadout.name()}">Eskorte</span><span
+               ><span class="lo-tab-name" th:text="${loadout.name()}">Eskorte</span><span
                 th:if="${shipLoadouts.active().loadoutId() == loadout.id()}" class="chip chip--success" th:text="#{loadout.chip.active}">Aktiv</span><span
                 th:if="${#lists.contains(shipLoadouts.needAttention(), loadout.id())}" class="chip chip--warning" data-testid="loadout-tab-attention" th:text="#{loadout.chip.check}">Pr&uuml;fen</span></a>
         </nav>

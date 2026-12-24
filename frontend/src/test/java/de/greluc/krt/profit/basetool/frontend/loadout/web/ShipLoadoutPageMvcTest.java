@@ -253,6 +253,7 @@ class ShipLoadoutPageMvcTest {
     assertThat(render(get(PAGE).param("fragment", "editor")))
         .contains("data-testid=\"loadout-tabs\"")
         .contains("Constellation Andromeda")
+        .contains("data-page-heading=\"Ada · Loadouts\"")
         .doesNotContain("<h1>")
         .doesNotContain("loadout-label-modal\"");
   }

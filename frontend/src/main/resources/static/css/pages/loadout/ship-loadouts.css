@@ -25,6 +25,10 @@
         min-width: 0;
         margin-block-end: 0;
     }
+    .lo-tab-name {
+        letter-spacing: normal;
+        text-transform: none;
+    }
     .lo-tabs .chip {
         margin-left: var(--space-2);
     }

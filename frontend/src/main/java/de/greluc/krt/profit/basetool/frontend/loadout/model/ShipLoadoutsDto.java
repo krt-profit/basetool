@@ -64,4 +64,13 @@ public record ShipLoadoutsDto(
     loadouts = List.copyOf(loadouts);
     needAttention = List.copyOf(needAttention);
   }
+
+  /**
+   * Names the ship in the page's heading.
+   *
+   * @return the name the member gave it, or the name of its type without one
+   */
+  public @NotNull String shownName() {
+    return shipName == null || shipName.isEmpty() ? shipTypeName : shipName;
+  }
 }

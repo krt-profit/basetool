@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusChange;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusObserver;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
@@ -66,6 +67,8 @@ import java.util.Objects;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.verification.VerificationMode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -91,6 +94,7 @@ class ShipLoadoutEffectsTest {
   @Autowired private HangarService hangarService;
   @Autowired private HangarImportService fleetImport;
   @Autowired private HangarConceptMarks conceptMarks;
+  @Autowired private List<ShipTypeStatusObserver> statusObservers;
   @Autowired private HangarLoanerVisibility loanerVisibility;
   @Autowired private ShipPatchWipe patchWipe;
   @Autowired private ShipRepository ships;
@@ -155,16 +159,21 @@ class ShipLoadoutEffectsTest {
     assertAnnounced(never());
   }
 
-  @Test
-  void aConceptMark_tellsTheOwnersOpenPages() {
+  @ParameterizedTest
+  @CsvSource({
+    "FLIGHT_READY, CONCEPT_SHIP, 1",
+    "CONCEPT_SHIP, FLIGHT_READY, 1",
+    "IN_PRODUCTION, NOT_IN_GAME, 1",
+    "IN_CONCEPT, IN_PRODUCTION, 0"
+  })
+  void aConceptMarkSetOrLifted_tellsTheOwnersOpenPages(
+      ShipTypeStatus from, ShipTypeStatus to, int announcements) {
     clearInvocations(publisher);
+    List<ShipTypeStatusChange> changes = List.of(new ShipTypeStatusChange(type.getId(), from, to));
 
-    conceptMarks.typeStatusesChanged(
-        List.of(
-            new ShipTypeStatusChange(
-                type.getId(), ShipTypeStatus.FLIGHT_READY, ShipTypeStatus.CONCEPT_SHIP)));
+    statusObservers.forEach(observer -> observer.typeStatusesChanged(changes));
 
-    assertAnnounced(times(1));
+    assertAnnounced(times(announcements));
   }
 
   @Test
