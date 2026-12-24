@@ -173,7 +173,11 @@ public class ActingMemberFilter extends OncePerRequestFilter {
           "/api/v1/exchange/trade-routes/saved-routes/{id}/content",
           "/api/v1/exchange/trade-routes/saved-routes/{id}/delete",
           "/api/v1/exchange/trade-routes/jobs/open-saved",
-          "/api/v1/exchange/trade-routes/jobs/open-shared");
+          "/api/v1/exchange/trade-routes/jobs/open-shared",
+          "/api/v1/exchange/trade-routes/jobs/replan",
+          "/api/v1/exchange/trade-routes/jobs/optimise",
+          "/api/v1/exchange/trade-routes/jobs/candidates",
+          "/api/v1/exchange/trade-routes/jobs/alternatives");
 
   /** {@link #ACTING_PATHS} parsed once, matched on the decoded path. */
   private static final List<PathPattern> EXCHANGE_PATHS =

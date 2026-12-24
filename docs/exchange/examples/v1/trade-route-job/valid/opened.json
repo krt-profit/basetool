@@ -365,6 +365,8 @@
         }
       ],
       "changedLegs": []
-    }
+    },
+    "candidates": null,
+    "alternatives": null
   }
 }

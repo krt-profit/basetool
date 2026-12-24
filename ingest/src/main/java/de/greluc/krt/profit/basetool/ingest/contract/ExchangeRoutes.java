@@ -424,6 +424,14 @@ public final class ExchangeRoutes {
           route(
               HttpMethod.POST,
               TRADE_ROUTES_PATH + "/jobs/open-shared",
+              "exchange.traderoutes.plan"),
+          route(HttpMethod.POST, TRADE_ROUTES_PATH + "/jobs/replan", "exchange.traderoutes.plan"),
+          route(HttpMethod.POST, TRADE_ROUTES_PATH + "/jobs/optimise", "exchange.traderoutes.plan"),
+          route(
+              HttpMethod.POST, TRADE_ROUTES_PATH + "/jobs/candidates", "exchange.traderoutes.plan"),
+          route(
+              HttpMethod.POST,
+              TRADE_ROUTES_PATH + "/jobs/alternatives",
               "exchange.traderoutes.plan"));
 
   /** The bank route family as a pattern, matched against the decoded path segments. */

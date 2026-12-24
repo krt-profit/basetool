@@ -88,6 +88,7 @@ The [bank contract](bank-exchange.md) specifies its accounts, bookings, requests
 | `GET /exchange/v1/trade-routes/catalog` · `…/settings` | `exchange.traderoutes.plan` | REQ-TXCH-007, REQ-TXCH-008 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
 | `POST /exchange/v1/trade-routes/jobs/search` · `GET …/jobs/{id}` · `POST …/jobs/{id}/stop` | `exchange.traderoutes.plan` (+ `exchange.hangar.read` for a hangar ship) | REQ-TXCH-009…013 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
 | `POST /exchange/v1/trade-routes/jobs/open-saved` · `…/open-shared` | `exchange.traderoutes.plan` (+ `exchange.traderoutes.read` for a saved route, + `exchange.hangar.read` for a hangar ship) | REQ-TXCH-014 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
+| `POST /exchange/v1/trade-routes/jobs/replan` · `…/optimise` · `…/candidates` · `…/alternatives` | `exchange.traderoutes.plan` (+ `exchange.hangar.read` for a hangar ship) | REQ-TXCH-015, REQ-TXCH-016 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
 | `GET /exchange/v1/trade-routes/saved-routes` · `GET …/{id}` | `exchange.traderoutes.read` | REQ-TXCH-017 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
 | `POST /exchange/v1/trade-routes/saved-routes` · `POST …/{id}/label` · `…/content` · `…/delete` | `exchange.traderoutes.write` | REQ-TXCH-017 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
 

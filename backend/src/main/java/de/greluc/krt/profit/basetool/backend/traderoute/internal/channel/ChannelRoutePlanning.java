@@ -19,12 +19,19 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.channel;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteAlternativesRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCandidatesRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOptimiseRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlanning;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteReplanRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEdits;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteSearches;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteOpening;
@@ -44,6 +51,8 @@ class ChannelRoutePlanning implements RoutePlanning {
 
   private final RouteSearches searches;
   private final RouteJobs jobs;
+  private final RouteEdits edits;
+  private final JobRoutes routes;
   private final SavedRouteOpening savedRoutes;
   private final SharedRouteOpening sharedRoutes;
 
@@ -76,6 +85,49 @@ class ChannelRoutePlanning implements RoutePlanning {
       @NotNull String code,
       @NotNull List<RouteShipEntry> ships) {
     return sharedRoutes.open(new JobOwner(memberId, channel), code, ships).job();
+  }
+
+  @NotNull
+  @Override
+  public RouteRequest requestOf(
+      @NotNull UUID memberId, @NotNull RouteJobChannel channel, @NotNull RouteBase base) {
+    return routes.read(base, new JobOwner(memberId, channel)).request();
+  }
+
+  @NotNull
+  @Override
+  public RouteJob replan(
+      @NotNull UUID memberId,
+      @NotNull RouteJobChannel channel,
+      @NotNull RouteReplanRequest request) {
+    return edits.replan(request, new JobOwner(memberId, channel));
+  }
+
+  @NotNull
+  @Override
+  public RouteJob optimise(
+      @NotNull UUID memberId,
+      @NotNull RouteJobChannel channel,
+      @NotNull RouteOptimiseRequest request) {
+    return edits.optimise(request, new JobOwner(memberId, channel));
+  }
+
+  @NotNull
+  @Override
+  public RouteJob candidates(
+      @NotNull UUID memberId,
+      @NotNull RouteJobChannel channel,
+      @NotNull RouteCandidatesRequest request) {
+    return edits.candidates(request, new JobOwner(memberId, channel));
+  }
+
+  @NotNull
+  @Override
+  public RouteJob alternatives(
+      @NotNull UUID memberId,
+      @NotNull RouteJobChannel channel,
+      @NotNull RouteAlternativesRequest request) {
+    return edits.alternatives(request, new JobOwner(memberId, channel));
   }
 
   @NotNull

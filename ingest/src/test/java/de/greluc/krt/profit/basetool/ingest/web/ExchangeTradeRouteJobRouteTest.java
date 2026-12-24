@@ -27,6 +27,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -133,7 +134,11 @@ class ExchangeTradeRouteJobRouteTest {
   @ParameterizedTest
   @CsvSource({
     "/open-saved, trade-route-open--saved/valid/other-ships.json",
-    "/open-shared, trade-route-open--shared/valid/typed-code.json"
+    "/open-shared, trade-route-open--shared/valid/typed-code.json",
+    "/replan, trade-route-step--replan/valid/taken.json",
+    "/optimise, trade-route-step--optimise/valid/pinned.json",
+    "/candidates, trade-route-step--candidates/valid/build-start.json",
+    "/alternatives, trade-route-step--alternatives/valid/first-stop.json"
   })
   void everyStartIsAcceptedAndCounted(String start, String body) throws Exception {
     relayed(HttpMethod.POST, start, ok(example("trade-route-job/valid/opened.json")));
@@ -145,6 +150,25 @@ class ExchangeTradeRouteJobRouteTest {
 
     verify(quotas).countTradeRouteJob(anyString(), anyString());
     verify(quotas, never()).countWrite(anyString(), anyString());
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "/open-saved, trade-route-open--saved/invalid/own-stops.json",
+    "/open-shared, trade-route-open--shared/invalid/no-code.json",
+    "/replan, trade-route-step--replan/invalid/own-plan.json",
+    "/replan, trade-route-step--replan/invalid/neither-base-nor-request.json",
+    "/optimise, trade-route-step--optimise/invalid/no-base.json",
+    "/candidates, trade-route-step--candidates/invalid/no-position.json",
+    "/alternatives, trade-route-step--alternatives/invalid/no-stop.json"
+  })
+  void aStartWithAPlanOrAGapNeverReachesTheBasetool(String start, String body) throws Exception {
+    call(HttpMethod.POST, start, example(body))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("SCHEMA_INVALID"));
+
+    verifyNoInteractions(relay);
+    verify(quotas, never()).countTradeRouteJob(anyString(), anyString());
   }
 
   @Test

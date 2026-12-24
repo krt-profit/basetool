@@ -60,6 +60,8 @@
       path: resources/job-orders.md
     - title: Trade routes
       path: resources/trade-routes.md
+    - title: Editing trade routes
+      path: resources/trade-route-editing.md
     - title: Saved trade routes
       path: resources/saved-trade-routes.md
 - section: Reference

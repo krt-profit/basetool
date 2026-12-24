@@ -166,6 +166,10 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTrade
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteOpenDto.ExchangeTradeRouteOpenSharedDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteRequestDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteSettingsDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteStepDto.ExchangeTradeRouteAlternativesDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteStepDto.ExchangeTradeRouteCandidatesDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteStepDto.ExchangeTradeRouteOptimiseDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteStepDto.ExchangeTradeRouteReplanDto;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -294,6 +298,16 @@ class ExchangeFieldRatchetTest {
               ExchangeTradeRouteOpenSavedDto.class, "trade-route-open.schema.json#/$defs/saved"),
           Map.entry(
               ExchangeTradeRouteOpenSharedDto.class, "trade-route-open.schema.json#/$defs/shared"),
+          Map.entry(
+              ExchangeTradeRouteReplanDto.class, "trade-route-step.schema.json#/$defs/replan"),
+          Map.entry(
+              ExchangeTradeRouteOptimiseDto.class, "trade-route-step.schema.json#/$defs/optimise"),
+          Map.entry(
+              ExchangeTradeRouteCandidatesDto.class,
+              "trade-route-step.schema.json#/$defs/candidates"),
+          Map.entry(
+              ExchangeTradeRouteAlternativesDto.class,
+              "trade-route-step.schema.json#/$defs/alternatives"),
           Map.entry(ExchangeChangeResultDto.class, "change-result.schema.json"),
           Map.entry(
               ExchangeBlueprintChangeSet.class, "change-set.schema.json#/$defs/blueprintChangeSet"),

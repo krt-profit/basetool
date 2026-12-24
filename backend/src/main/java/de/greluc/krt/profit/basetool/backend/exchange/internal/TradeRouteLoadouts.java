@@ -22,6 +22,8 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteRequestDto.ExchangeTradeShipLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteLoadoutKind;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.SavedRouteView;
 import lombok.RequiredArgsConstructor;
@@ -111,6 +113,34 @@ class TradeRouteLoadouts {
       throw gate.furtherScopeMissing();
     }
     return job;
+  }
+
+  /**
+   * Keeps the request a step takes over from its base on what the client may read: a hangar ship of
+   * an opened route follows its active loadout, which the member may change meanwhile.
+   *
+   * @param request the request of the base
+   * @return the same request with the default loadout of every hangar ship
+   */
+  @NotNull
+  RouteRequest pinned(@NotNull RouteRequest request) {
+    return request.withShips(
+        request.ships().stream().map(TradeRouteLoadouts::withDefaultLoadout).toList());
+  }
+
+  @NotNull
+  private static RouteShipEntry withDefaultLoadout(@NotNull RouteShipEntry ship) {
+    return ship.hangarShipId() == null
+        ? ship
+        : new RouteShipEntry(
+            null,
+            ship.count(),
+            ship.hangarShipId(),
+            ship.quantumDriveId(),
+            ship.reservedScu(),
+            ship.startingCapital(),
+            FACTORY,
+            null);
   }
 
   /**

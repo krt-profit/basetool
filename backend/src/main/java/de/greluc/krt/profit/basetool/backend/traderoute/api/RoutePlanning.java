@@ -91,6 +91,88 @@ public interface RoutePlanning {
       @NotNull List<RouteShipEntry> ships);
 
   /**
+   * Reads what the route of a job was computed for.
+   *
+   * @param memberId the member the job belongs to
+   * @param channel the channel the job belongs to
+   * @param base the route
+   * @return its working request
+   * @throws TradeRouteProblemException when the job is unknown, expired or of another member or
+   *     channel, or holds no such route
+   */
+  @NotNull
+  RouteRequest requestOf(
+      @NotNull UUID memberId, @NotNull RouteJobChannel channel, @NotNull @Valid RouteBase base);
+
+  /**
+   * Plans the cargo of given stops (REQ-TRADE-044, block 1).
+   *
+   * @param memberId the member the base and the job belong to
+   * @param channel the channel the base and the job belong to
+   * @param request the step
+   * @return the job
+   * @throws jakarta.validation.ConstraintViolationException when the step is malformed
+   * @throws TradeRouteProblemException when the base, the stops or anything else does not fit, or
+   *     no job is taken on
+   */
+  @NotNull
+  RouteJob replan(
+      @NotNull UUID memberId,
+      @NotNull RouteJobChannel channel,
+      @NotNull @Valid RouteReplanRequest request);
+
+  /**
+   * Searches better stops around the pinned ones (REQ-TRADE-044, block 2).
+   *
+   * @param memberId the member the base and the job belong to
+   * @param channel the channel the base and the job belong to
+   * @param request the step
+   * @return the job
+   * @throws jakarta.validation.ConstraintViolationException when the step is malformed
+   * @throws TradeRouteProblemException when the base, the stops or anything else does not fit, or
+   *     no job is taken on
+   */
+  @NotNull
+  RouteJob optimise(
+      @NotNull UUID memberId,
+      @NotNull RouteJobChannel channel,
+      @NotNull @Valid RouteOptimiseRequest request);
+
+  /**
+   * Ranks the terminals for one more stop (REQ-TRADE-044, block 3).
+   *
+   * @param memberId the member the base and the job belong to
+   * @param channel the channel the base and the job belong to
+   * @param request the step
+   * @return the job
+   * @throws jakarta.validation.ConstraintViolationException when the step is malformed
+   * @throws TradeRouteProblemException when the base, the stops or anything else does not fit, or
+   *     no job is taken on
+   */
+  @NotNull
+  RouteJob candidates(
+      @NotNull UUID memberId,
+      @NotNull RouteJobChannel channel,
+      @NotNull @Valid RouteCandidatesRequest request);
+
+  /**
+   * Lists what else a stop can load (REQ-TRADE-044, block 4).
+   *
+   * @param memberId the member the base and the job belong to
+   * @param channel the channel the base and the job belong to
+   * @param request the step
+   * @return the job
+   * @throws jakarta.validation.ConstraintViolationException when the step is malformed
+   * @throws TradeRouteProblemException when the base, the stops or anything else does not fit, or
+   *     no job is taken on
+   */
+  @NotNull
+  RouteJob alternatives(
+      @NotNull UUID memberId,
+      @NotNull RouteJobChannel channel,
+      @NotNull @Valid RouteAlternativesRequest request);
+
+  /**
    * Reads a job.
    *
    * @param memberId the member the job belongs to

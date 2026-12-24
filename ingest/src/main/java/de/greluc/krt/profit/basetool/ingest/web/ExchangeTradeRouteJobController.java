@@ -53,6 +53,7 @@ public class ExchangeTradeRouteJobController {
   static final String JOB_SCHEMA = "trade-route-job.schema.json";
   static final String REQUEST_SCHEMA = "trade-route-request.schema.json";
   static final String OPEN_SCHEMA = "trade-route-open.schema.json#/$defs/";
+  static final String STEP_SCHEMA = "trade-route-step.schema.json#/$defs/";
 
   /** The seconds between two polls of a running job. */
   static final String POLL_SECONDS = "2";
@@ -115,6 +116,78 @@ public class ExchangeTradeRouteJobController {
       @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
           String acceptLanguage) {
     return start("/open-shared", OPEN_SCHEMA + "shared", body, request, acceptLanguage);
+  }
+
+  /**
+   * Relays a re-plan of the cargo.
+   *
+   * @param body the client's request
+   * @param request the admitted request
+   * @param acceptLanguage the caller's language
+   * @return {@code 202} with the job and its {@code Location}, or a problem
+   */
+  @PostMapping("/replan")
+  @PreAuthorize("isAuthenticated()")
+  public @NotNull ResponseEntity<?> replan(
+      @NotNull @RequestBody JsonNode body,
+      @NotNull HttpServletRequest request,
+      @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
+          String acceptLanguage) {
+    return start("/replan", STEP_SCHEMA + "replan", body, request, acceptLanguage);
+  }
+
+  /**
+   * Relays a search for better stops.
+   *
+   * @param body the client's request
+   * @param request the admitted request
+   * @param acceptLanguage the caller's language
+   * @return {@code 202} with the job and its {@code Location}, or a problem
+   */
+  @PostMapping("/optimise")
+  @PreAuthorize("isAuthenticated()")
+  public @NotNull ResponseEntity<?> optimise(
+      @NotNull @RequestBody JsonNode body,
+      @NotNull HttpServletRequest request,
+      @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
+          String acceptLanguage) {
+    return start("/optimise", STEP_SCHEMA + "optimise", body, request, acceptLanguage);
+  }
+
+  /**
+   * Relays the choice of a further stop.
+   *
+   * @param body the client's request
+   * @param request the admitted request
+   * @param acceptLanguage the caller's language
+   * @return {@code 202} with the job and its {@code Location}, or a problem
+   */
+  @PostMapping("/candidates")
+  @PreAuthorize("isAuthenticated()")
+  public @NotNull ResponseEntity<?> candidates(
+      @NotNull @RequestBody JsonNode body,
+      @NotNull HttpServletRequest request,
+      @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
+          String acceptLanguage) {
+    return start("/candidates", STEP_SCHEMA + "candidates", body, request, acceptLanguage);
+  }
+
+  /**
+   * Relays the choice of more cargo at a stop.
+   *
+   * @param body the client's request
+   * @param request the admitted request
+   * @param acceptLanguage the caller's language
+   * @return {@code 202} with the job and its {@code Location}, or a problem
+   */
+  @PostMapping("/alternatives")
+  @PreAuthorize("isAuthenticated()")
+  public @NotNull ResponseEntity<?> alternatives(
+      @NotNull @RequestBody JsonNode body,
+      @NotNull HttpServletRequest request,
+      @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
+          String acceptLanguage) {
+    return start("/alternatives", STEP_SCHEMA + "alternatives", body, request, acceptLanguage);
   }
 
   /**

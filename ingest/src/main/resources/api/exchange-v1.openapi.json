@@ -6590,6 +6590,254 @@
         }
       }
     },
+    "/exchange/v1/trade-routes/jobs/replan": {
+      "post": {
+        "operationId": "trade_route_job_replan",
+        "summary": "Plan the cargo of given stops.",
+        "description": "The result is one route with index 0 and what the step changed; it can be a base in turn. An expired base is 404 TRADE_ROUTE_JOB_EXPIRED, a result that is no route 409 TRADE_ROUTE_BASE_NOT_USABLE. Counts against the daily job cap.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.plan"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-step.schema.json#/$defs/replan"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "description": "The job's path.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-job.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/jobs/optimise": {
+      "post": {
+        "operationId": "trade_route_job_optimise",
+        "summary": "Search better stops around the pinned ones.",
+        "description": "A search: the client keeps one per member, and it takes the search slot of the connected applications. Counts against the daily job cap.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.plan"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-step.schema.json#/$defs/optimise"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "description": "The job's path.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-job.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/jobs/candidates": {
+      "post": {
+        "operationId": "trade_route_job_candidates",
+        "summary": "Rank the terminals for one more stop.",
+        "description": "The result is a list, neither a base nor saveable. Without a base it starts a route built by hand. Counts against the daily job cap.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.plan"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-step.schema.json#/$defs/candidates"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "description": "The job's path.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-job.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/jobs/alternatives": {
+      "post": {
+        "operationId": "trade_route_job_alternatives",
+        "summary": "List what else a stop can load.",
+        "description": "The result is a list, neither a base nor saveable. Take one with replan and taken. Counts against the daily job cap.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.plan"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-step.schema.json#/$defs/alternatives"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "description": "The job's path.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-job.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/catalog/v1/public/manufacturers": {
       "get": {
         "operationId": "public_catalog_manufacturers_entry",

@@ -308,6 +308,8 @@
       }
     ],
     "refusal": null,
-    "deviations": null
+    "deviations": null,
+    "candidates": null,
+    "alternatives": null
   }
 }

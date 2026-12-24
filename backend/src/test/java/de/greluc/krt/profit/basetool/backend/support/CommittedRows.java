@@ -167,6 +167,17 @@ public final class CommittedRows implements AfterEachCallback {
   }
 
   /**
+   * Records a committed terminal.
+   *
+   * @param id the terminal's id
+   * @return the same id
+   */
+  @NotNull
+  public UUID terminal(@NotNull UUID id) {
+    return record(Table.TERMINAL, id);
+  }
+
+  /**
    * Records a committed star system.
    *
    * @param id the star system's id
@@ -350,6 +361,7 @@ public final class CommittedRows implements AfterEachCallback {
     MATERIAL("material"),
     GAME_ITEM("game_item"),
     STARMAP_OBJECT("starmap_object"),
+    TERMINAL("terminal"),
     STAR_SYSTEM("star_system"),
     BANK_ACCOUNT("bank_account"),
     BANK_HOLDER("bank_holder"),

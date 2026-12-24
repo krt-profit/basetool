@@ -24,6 +24,8 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTrade
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteJobDto.ExchangeTradeRouteResultDto;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteAlternative;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteCandidates;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteDeviations;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import java.util.List;
@@ -86,12 +88,17 @@ class TradeRouteJobAnswers {
   private static ExchangeTradeRouteResultDto result(
       @NotNull TradeRouteResult result, @NotNull TradeRouteNames known) {
     TradeRouteMapper mapper = new TradeRouteMapper(known);
+    TradeRouteChoiceMapper choices = new TradeRouteChoiceMapper(known);
+    TradeRouteCandidates candidates = result.candidates();
+    List<TradeRouteAlternative> alternatives = result.alternatives();
     TradeRouteDeviations deviations = result.deviations();
     return new ExchangeTradeRouteResultDto(
         result.dataVersion(),
         IntStream.range(0, result.routes().size())
             .mapToObj(index -> mapper.route(index, result.routes().get(index)))
             .toList(),
+        candidates == null ? null : choices.candidates(candidates),
+        alternatives == null ? null : choices.alternatives(alternatives),
         result.refusal(),
         deviations == null ? null : new TradeRouteDeviationMapper(known).deviations(deviations));
   }

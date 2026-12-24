@@ -93,7 +93,7 @@ public final class ExchangeSeam {
   public static final String CONNECT = "exchange.connect";
 
   /**
-   * The 79 relay operations on 75 backend paths, each with the gateway route that relays it, the
+   * The 83 relay operations on 79 backend paths, each with the gateway route that relays it, the
    * capability both sides demand and the published schemas of its body and answer.
    */
   public static final @Unmodifiable List<RelayOperation> OPERATIONS =
@@ -730,6 +730,38 @@ public final class ExchangeSeam {
               "exchange.traderoutes.plan",
               false,
               "trade-route-open.schema.json#/$defs/shared",
+              "trade-route-job.schema.json"),
+          new RelayOperation(
+              "POST",
+              "/trade-routes/jobs/replan",
+              "/trade-routes/jobs/replan",
+              "exchange.traderoutes.plan",
+              false,
+              "trade-route-step.schema.json#/$defs/replan",
+              "trade-route-job.schema.json"),
+          new RelayOperation(
+              "POST",
+              "/trade-routes/jobs/optimise",
+              "/trade-routes/jobs/optimise",
+              "exchange.traderoutes.plan",
+              false,
+              "trade-route-step.schema.json#/$defs/optimise",
+              "trade-route-job.schema.json"),
+          new RelayOperation(
+              "POST",
+              "/trade-routes/jobs/candidates",
+              "/trade-routes/jobs/candidates",
+              "exchange.traderoutes.plan",
+              false,
+              "trade-route-step.schema.json#/$defs/candidates",
+              "trade-route-job.schema.json"),
+          new RelayOperation(
+              "POST",
+              "/trade-routes/jobs/alternatives",
+              "/trade-routes/jobs/alternatives",
+              "exchange.traderoutes.plan",
+              false,
+              "trade-route-step.schema.json#/$defs/alternatives",
               "trade-route-job.schema.json"));
 
   /** The query parameters a paged relay operation passes on. */

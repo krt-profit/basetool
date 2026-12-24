@@ -96,6 +96,8 @@ any exchange scope still passes.
   as a Logistician; switched on with the first grant of each scope.
 - [Trade routes](resources/trade-routes.md) — searching the best trade routes for a ship list, with
   the catalogue and the member's stop times.
+- [Editing trade routes](resources/trade-route-editing.md) — re-planning, better stops, further
+  stops and more cargo on a computed route.
 - [Saved trade routes](resources/saved-trade-routes.md) — the member's saved routes: reading,
   saving, renaming, replacing and deleting them.
 

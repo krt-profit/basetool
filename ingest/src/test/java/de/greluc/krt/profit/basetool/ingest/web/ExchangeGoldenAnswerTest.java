@@ -704,6 +704,25 @@ class ExchangeGoldenAnswerTest {
         post(
             "/trade-routes/jobs/open-shared",
             fixture("trade-route-open--shared/valid/typed-code.json")));
+    routes.put(
+        "route-post-trade-route-replan",
+        post(
+            "/trade-routes/jobs/replan", fixture("trade-route-step--replan/valid/new-order.json")));
+    routes.put(
+        "route-post-trade-route-optimise",
+        post(
+            "/trade-routes/jobs/optimise",
+            fixture("trade-route-step--optimise/valid/pinned.json")));
+    routes.put(
+        "route-post-trade-route-candidates",
+        post(
+            "/trade-routes/jobs/candidates",
+            fixture("trade-route-step--candidates/valid/append.json")));
+    routes.put(
+        "route-post-trade-route-alternatives",
+        post(
+            "/trade-routes/jobs/alternatives",
+            fixture("trade-route-step--alternatives/valid/first-stop.json")));
     routes.put("route-get-openapi", get("/openapi.json"));
     routes.put("route-get-schema", get("/schemas/page.schema.json"));
     return routes;
@@ -855,6 +874,14 @@ class ExchangeGoldenAnswerTest {
             fixture("trade-route-job/valid/opened.json");
         case "POST /api/v1/exchange/trade-routes/jobs/open-shared" ->
             fixture("trade-route-job/valid/opened.json");
+        case "POST /api/v1/exchange/trade-routes/jobs/replan" ->
+            fixture("trade-route-job/valid/replanned.json");
+        case "POST /api/v1/exchange/trade-routes/jobs/optimise" ->
+            fixture("trade-route-job/valid/replanned.json");
+        case "POST /api/v1/exchange/trade-routes/jobs/candidates" ->
+            fixture("trade-route-job/valid/candidates.json");
+        case "POST /api/v1/exchange/trade-routes/jobs/alternatives" ->
+            fixture("trade-route-job/valid/alternatives.json");
         case "GET /api/v1/exchange/job-orders/create-options" ->
             fixture("job-order-create-options/valid/logistician.json");
         case "POST /api/v1/exchange/job-orders" ->

@@ -165,13 +165,41 @@
             }
           ],
           "description": "What became of an opened route since its snapshot; null for every other job."
+        },
+        "candidates": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/candidates"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The terminals for one more stop; null for every other kind of job."
+        },
+        "alternatives": {
+          "oneOf": [
+            {
+              "type": "array",
+              "maxItems": 1000,
+              "items": {
+                "$ref": "#/$defs/alternative"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What else the stop can load, the best first; null for every other kind of job."
         }
       },
       "required": [
         "dataVersion",
         "routes",
         "refusal",
-        "deviations"
+        "deviations",
+        "candidates",
+        "alternatives"
       ]
     },
     "route": {
@@ -1225,6 +1253,236 @@
         "stops",
         "ships",
         "changedLegs"
+      ]
+    },
+    "candidates": {
+      "type": "object",
+      "properties": {
+        "now": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/figures"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The figures without the stop; null for a single stop, which is no route yet."
+        },
+        "upToHere": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/candidate"
+          },
+          "description": "Ranked by the route with the stop."
+        },
+        "withOnwardFlight": {
+          "oneOf": [
+            {
+              "type": "array",
+              "maxItems": 100,
+              "items": {
+                "$ref": "#/$defs/candidate"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Ranked with the best flight after the stop; null where the next flight is part of the route already or no further stop fits."
+        },
+        "forced": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "$ref": "#/$defs/candidate"
+          },
+          "description": "The forced terminals the route does not visit yet."
+        }
+      },
+      "required": [
+        "now",
+        "upToHere",
+        "withOnwardFlight",
+        "forced"
+      ]
+    },
+    "candidate": {
+      "type": "object",
+      "properties": {
+        "stop": {
+          "$ref": "#/$defs/stop",
+          "description": "The terminal and what the route would do there."
+        },
+        "rank": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "Its rank; null below the ones shown."
+        },
+        "figures": {
+          "$ref": "#/$defs/figures",
+          "description": "The figures of the route with the stop."
+        },
+        "overTimeLimit": {
+          "type": "boolean",
+          "description": "Whether that route breaks the time limit."
+        },
+        "reachesMinimumProfit": {
+          "type": "boolean",
+          "description": "Whether that route reaches the minimum profit."
+        },
+        "onward": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/onward"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The best flight after it; null without one."
+        },
+        "movedSales": {
+          "type": "array",
+          "maxItems": 5000,
+          "items": {
+            "$ref": "#/$defs/changeLine"
+          },
+          "description": "The sales that move to it from an earlier stop."
+        },
+        "addedPurchases": {
+          "type": "array",
+          "maxItems": 5000,
+          "items": {
+            "$ref": "#/$defs/changeLine"
+          },
+          "description": "What earlier stops load in addition for it."
+        },
+        "changedLines": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many purchases with their sales change before it."
+        }
+      },
+      "required": [
+        "stop",
+        "rank",
+        "figures",
+        "overTimeLimit",
+        "reachesMinimumProfit",
+        "onward",
+        "movedSales",
+        "addedPurchases",
+        "changedLines"
+      ]
+    },
+    "onward": {
+      "type": "object",
+      "properties": {
+        "terminal": {
+          "$ref": "#/$defs/named",
+          "description": "Where it leads."
+        },
+        "cargo": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "type": "object",
+            "properties": {
+              "commodity": {
+                "$ref": "#/$defs/named",
+                "description": "The commodity."
+              },
+              "scu": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "How much."
+              }
+            },
+            "required": [
+              "commodity",
+              "scu"
+            ]
+          },
+          "description": "What it carries, the largest amount first."
+        },
+        "profit": {
+          "type": "integer",
+          "description": "Its profit in aUEC."
+        },
+        "seconds": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "How long it takes; null when unknown."
+        },
+        "estimated": {
+          "type": "boolean",
+          "description": "Always true: one flight with the hold and the money at hand then."
+        }
+      },
+      "required": [
+        "terminal",
+        "cargo",
+        "profit",
+        "seconds",
+        "estimated"
+      ]
+    },
+    "alternative": {
+      "type": "object",
+      "properties": {
+        "commodity": {
+          "$ref": "#/$defs/named",
+          "description": "The commodity."
+        },
+        "buyStop": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The index of the stop it is bought at."
+        },
+        "sellStop": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The index of the stop it is sold at."
+        },
+        "sellTerminal": {
+          "$ref": "#/$defs/named",
+          "description": "That stop's terminal."
+        },
+        "scu": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How much fits the hold, the money, the stock and the demand."
+        },
+        "purchasePrice": {
+          "type": "integer",
+          "description": "The price of one SCU paid."
+        },
+        "salePrice": {
+          "type": "integer",
+          "description": "The price of one SCU received."
+        },
+        "profit": {
+          "type": "integer",
+          "description": "What it adds."
+        }
+      },
+      "required": [
+        "commodity",
+        "buyStop",
+        "sellStop",
+        "sellTerminal",
+        "scu",
+        "purchasePrice",
+        "salePrice",
+        "profit"
       ]
     }
   }
