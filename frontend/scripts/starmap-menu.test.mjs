@@ -150,7 +150,9 @@ function menu() {
     assert.deepEqual(heard, ['schema', ['own', false], ['stars', false]]);
     page.listeners.pointerdown({ target: panel });
     assert.equal(panel.hidden, false, 'a choice leaves the menu open');
-    root.listeners.keydown({ key: 'Escape' });
+    let claimed = 0;
+    root.listeners.keydown({ key: 'Escape', preventDefault: () => (claimed += 1) });
+    assert.equal(claimed, 1, 'the page leaves this Escape to the menu');
     assert.equal(panel.hidden, true);
     assert.equal(button.focused, 1, 'Escape gives the focus back');
     button.listeners.click();
