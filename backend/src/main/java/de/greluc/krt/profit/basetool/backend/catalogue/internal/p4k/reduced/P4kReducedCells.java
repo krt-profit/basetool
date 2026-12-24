@@ -64,6 +64,9 @@ final class P4kReducedCells {
   /** The field holding a record link's GUID. */
   private static final String GUID = "guid";
 
+  /** The end of the name of a field that holds a GUID. */
+  private static final String GUID_SUFFIX = "Guid";
+
   /** The field telling whether a record link's target exists. */
   private static final String STATUS = "status";
 
@@ -173,7 +176,8 @@ final class P4kReducedCells {
   }
 
   /**
-   * Lists the cells of a subtree the catalogue cannot read.
+   * Lists the cells of a subtree the catalogue cannot read; a text under a field named for a GUID
+   * that is none counts as one.
    *
    * @param node the subtree's root, or {@code null}
    * @param path the root's path
@@ -213,9 +217,22 @@ final class P4kReducedCells {
       node.values().forEach(element -> collectUnreadable(element, path, paths));
     } else {
       node.properties()
-          .forEach(
-              field -> collectUnreadable(field.getValue(), path + '.' + field.getKey(), paths));
+          .forEach(field -> {
+            String inner = path + '.' + field.getKey();
+            if (isBrokenGuid(field.getKey(), field.getValue())) {
+              paths.add(inner);
+            }
+            collectUnreadable(field.getValue(), inner, paths);
+          });
     }
+  }
+
+  private static boolean isBrokenGuid(@NotNull String field, @NotNull JsonNode node) {
+    if (!field.equals(GUID) && !field.endsWith(GUID_SUFFIX)) {
+      return false;
+    }
+    String text = text(node);
+    return text != null && guidText(text) == null;
   }
 
   /**
@@ -582,11 +599,12 @@ final class P4kReducedCells {
    * or a tagged link ({@code {kind: "record", value: link}}).
    *
    * @param node the node, or {@code null}
-   * @return the GUID, or {@code null} for no link, a dangling link and a non-record tag
+   * @return the GUID, or {@code null} for no link, a dangling link, a non-record tag and a text
+   *     that is no GUID
    */
   @Nullable
   static String link(@Nullable JsonNode node) {
-    return text(linkGuid(node));
+    return guid(linkGuid(node));
   }
 
   /**
@@ -686,8 +704,8 @@ final class P4kReducedCells {
    * Reads an array of record links.
    *
    * @param node the node, or {@code null}
-   * @return the GUIDs in stored order, a dangling link read as {@code null}; {@code null} when the
-   *     value is no array
+   * @return the GUIDs in stored order, an element {@link #link} reads none from as {@code null};
+   *     {@code null} when the value is no array
    */
   @Nullable
   static List<String> links(@Nullable JsonNode node) {
