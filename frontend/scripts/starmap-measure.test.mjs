@@ -468,6 +468,9 @@ for (const view of ['top', 'schema', 'globe']) {
     await page.click('starmap-list', { mapId: 'hurston' });
     assert.match(page.crumbs(), /aria-current="true">hurston/, 'choosing a body enters it');
     assert.match(panelOf(page), /measure\.body/);
+    const [, chain] = panelOf(page).split('measure__actions--chain');
+    assert.match(chain, /data-measure-do="end"/);
+    assert.doesNotMatch(chain, /data-measure-do="body"/, 'its button scrolls with the points');
     await page.click('starmap-measure-body', { measureDo: 'body' });
     assert.match(page.voice(), /A: hurston/);
 }
@@ -503,6 +506,61 @@ for (const view of ['top', 'schema', 'globe']) {
     field.value = '';
     page.element('starmap').fire('keydown', { key: 'Escape', target: field });
     assert.equal(page.element('starmap-measure').hidden, true, 'and ends the measurement then');
+}
+
+{
+    const page = await open({ measure: flown, pageWidth: 375 });
+    const panel = page.element('starmap-places');
+    const field = page.element('starmap-search');
+    const searching = () => panel.dataset.searching;
+    await page.click('starmap-list', { mapId: 'stanton' });
+    page.element('starmap-measure-toggle').fire('click');
+    await page.click('starmap-list', { mapId: 'twin-a' });
+    assert.equal(searching(), 'false');
+
+    panel.dataset.sheet = 'peek';
+    page.document.activeElement = field;
+    await page.type('l');
+    assert.deepEqual([panel.dataset.sheet, searching()], ['half', 'true'], 'the field stays');
+    await page.type('');
+    assert.equal(searching(), 'true', 'also emptied, as long as the member stands in it');
+    page.document.activeElement = null;
+    field.fire('blur');
+    assert.equal(searching(), 'true', 'nothing moves under a finger');
+    await page.rest();
+    assert.equal(searching(), 'false', 'the points are back once the member left the empty field');
+    await page.type('twin-a');
+    await page.click('starmap-list', { mapId: 'twin-a' });
+    assert.match(page.voice(), /measure\.same/);
+    assert.deepEqual(
+        [field.value, searching()],
+        ['twin-a', 'true'],
+        'a refused hit keeps the term',
+    );
+
+    await page.type('lorville');
+    page.element('starmap-list').scrollTop = 90;
+    await page.click('starmap-list', { mapId: 'lorville' });
+    assert.ok(page.said().some((text) => /B: lorville/.test(text)));
+    assert.deepEqual(
+        [field.value, searching()],
+        ['', 'false'],
+        'a hit that became a point ends it',
+    );
+    assert.match(page.list(), /data-map-id="hurston"/, 'the list shows the level of the point');
+    assert.equal(page.element('starmap-list').scrollTop, 0);
+
+    await page.type('hurston');
+    await page.click('starmap-measure-body', { measureDo: 'body' });
+    assert.deepEqual([field.value, searching()], ['', 'false']);
+    await page.click('starmap-measure-body', { measureDo: 'end' });
+
+    await page.type('lorville');
+    await page.click('starmap-list', { mapId: 'lorville' });
+    assert.equal(field.value, 'lorville', 'without a measurement the hits stay');
+    await page.click('starmap-details-head', { detailsMeasure: 'lorville' });
+    assert.match(panelOf(page), /lorville/);
+    assert.deepEqual([field.value, searching()], ['', 'false'], 'so does the first point');
 }
 
 for (const id of ['starmap-measure-avoid', 'starmap-measure-ship']) {

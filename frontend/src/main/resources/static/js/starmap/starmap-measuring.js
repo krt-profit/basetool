@@ -66,6 +66,7 @@ import { mapText } from '/js/starmap/starmap-text.js';
  * @property {MeasuringChoice} choice what the member measures with
  * @property {() => void} save remembers it
  * @property {() => void} render renders the page
+ * @property {() => void} onPoint hears that an object became a point, before the page is rendered
  */
 
 /** The layer of a measurement; it lies above every other one. */
@@ -159,7 +160,10 @@ export class Measuring {
         this.follow();
         this.page.map.deselect();
         this.measurement.start();
-        if (from !== null) this.pick(from);
+        if (from !== null) {
+            this.pick(from);
+            this.page.render();
+        }
         raiseSheet(this.parts.list);
         this.page.map.say([mapText('measure.started'), this.takeNews()].filter(Boolean).join('. '));
     }
@@ -190,6 +194,7 @@ export class Measuring {
         const name = this.page.model.objects.get(id)?.name ?? '';
         const done = this.measurement.add(id);
         this.hint = done === 'added' ? null : mapText(`measure.${done}`, name);
+        if (done === 'added') this.page.onPoint();
         const letter = this.measurement.view().points.at(-1)?.letter ?? '';
         this.news = this.hint ?? `${letter}: ${name}`;
     }

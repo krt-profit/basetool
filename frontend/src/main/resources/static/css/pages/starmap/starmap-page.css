@@ -91,6 +91,9 @@
         gap: var(--space-2);
         padding: var(--space-2) var(--space-3) var(--space-3);
     }
+    .measure__actions:has(+ .measure__actions) {
+        padding-bottom: 0;
+    }
     .place-head__top > .place-head__measure {
         display: none;
     }
@@ -103,16 +106,24 @@
         }
         .map-page__panel[data-sheet='half'] > .measure:has(.route-list) {
             max-height: max(60%, 100% - 2 * var(--touch-target));
+            scroll-padding-bottom: calc(
+                2 * var(--touch-target) + 2 * var(--space-2) + var(--space-3)
+            );
+        }
+        .map-page__panel[data-sheet='half'][data-searching='true'] > .measure {
+            display: none;
         }
         .map-page__panel[data-sheet='half'] > .measure:has(.route-list) > .place-list__title {
             display: none;
         }
-        .map-page__panel[data-sheet='half'] .measure__actions {
+        .map-page__panel[data-sheet='half'] .measure__actions--chain {
             position: sticky;
             bottom: 0;
             background-color: var(--surface-panel);
         }
-        .map-page__panel[data-sheet='half'] > .measure:has(.route-list) ~ .map-page__head {
+        .map-page__panel[data-sheet='half']:not([data-searching='true'])
+            > .measure:has(.route-list)
+            ~ .map-page__head {
             display: none;
         }
     }

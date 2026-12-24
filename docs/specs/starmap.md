@@ -554,8 +554,11 @@ accepted this.
 - **768 to 1199 px:** one column on the right; the details replace the list, and closing brings it
   back.
 - **Below 768 px:** the details are a sheet from below with three heights (head only, half, 82 %). The
-  place list uses the same sheet. While a measurement has points, the half-open sheet shows its first
-  way and *Beenden*; the search of the list waits for the higher sheet.
+  place list uses the same sheet, whose search stands in its head and shows at every height.
+- While a measurement has points, the half-open sheet shows its first way and *Beenden* instead of the
+  search. While the member searches there, so while the search has the focus or a term, search and hits
+  take the place of the measurement. A hit that becomes a point ends the search, and the list shows the
+  level of the point.
 - The head and the tabs stay in place while three rows of 44 px fit under them; on a lower page the
   whole panel scrolls. It starts at its top when another place opens and at the least height.
 - These widths are those of the page itself, not of the window, so a pinned navigation rail counts. The
@@ -564,8 +567,10 @@ accepted this.
 **Acceptance**
 
 - [x] The page works on the six device classes of REQ-UI-009 without sideways scrolling.
-- [x] On a phone the half-open sheet shows the first way and the end of a measurement
-  (`StarmapMeasuringE2eTest`).
+- [ ] On a phone of 812 and of 667 px height, the half-open sheet shows the first way and the end of a
+  measurement, on a planet too; a point with the focus stands above the buttons.
+- [x] The search keeps its field while it is used, whatever the height of the sheet; a hit that became
+  a point clears it, a refused one does not (`starmap-measure.test.mjs`).
 
 ### Address, jumps and access
 

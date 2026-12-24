@@ -38,6 +38,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Measures over three seeded outposts on the starmap page {@code /starmap}: the distance, the
@@ -58,8 +60,11 @@ class StarmapMeasuringE2eTest {
   private static final String EAST = "0e2e0000-0000-4000-8000-000000009102";
   private static final String NORTH = "0e2e0000-0000-4000-8000-000000009103";
   private static final String SHIP_TYPE = "0e2e0000-0000-4000-8000-000000009120";
+  private static final String PLANET = "0e2e0000-0000-4000-8000-000000009105";
   private static final int PHONE_WIDTH = 375;
+  private static final int NARROW_PHONE_WIDTH = 320;
   private static final int PHONE_HEIGHT = 812;
+  private static final int LOW_PHONE_HEIGHT = 667;
 
   private static Playwright playwright;
   private static Browser browser;
@@ -172,28 +177,21 @@ class StarmapMeasuringE2eTest {
   }
 
   /**
-   * On a phone the half-open sheet shows the first way and the end of the measurement
-   * (REQ-MAP-032).
+   * On a phone the half-open sheet shows the first way and the end of the measurement, on a planet
+   * too, whose own button scrolls with the points (REQ-MAP-032).
+   *
+   * @param height the height of the phone in pixels
    */
-  @Test
-  void onAPhoneTheHalfOpenSheetShowsTheFirstWayAndItsEnd() {
+  @ParameterizedTest
+  @ValueSource(ints = {PHONE_HEIGHT, LOW_PHONE_HEIGHT})
+  void onAPhoneTheHalfOpenSheetShowsTheFirstWayAndItsEnd(int height) {
     onTheMap(page -> {
-      page.setViewportSize(PHONE_WIDTH, PHONE_HEIGHT);
-      row(page, SYSTEM).click();
-      page.locator("#starmap-measure-toggle").click();
-      for (String place : List.of(WEST, EAST, NORTH)) {
-        row(page, place).click();
-      }
-      Locator points = page.locator("#starmap-measure-body [data-measure-point]");
-      assertThat(points).hasCount(3);
-      assertThat(page.locator("#starmap-places")).hasAttribute("data-sheet", "half");
-      BoundingBox sheet = page.locator("#starmap-measure").boundingBox();
-      BoundingBox end = page.locator("[data-measure-do='end']").boundingBox();
-      BoundingBox second = points.nth(1).boundingBox();
-      Assertions.assertTrue(points.first().boundingBox().y >= sheet.y, "the first point");
-      Assertions.assertTrue(second.y + second.height <= end.y, "the second point");
-      Assertions.assertTrue(end.y + end.height <= sheet.y + sheet.height, "the end button");
-      Assertions.assertTrue(end.y + end.height <= PHONE_HEIGHT, "the end button on screen");
+      measureOnAPhone(page, PHONE_WIDTH, height);
+      assertFirstWayAndEndShow(page, height);
+
+      row(page, PLANET).click();
+      assertThat(page.locator("[data-measure-do='body']")).hasCount(1);
+      assertFirstWayAndEndShow(page, height);
 
       Locator field = page.locator(".krt-combobox:has(#starmap-measure-ship) .krt-combobox__input");
       E2eSupport.selectComboboxByValue(field, "type:" + SHIP_TYPE);
@@ -202,6 +200,93 @@ class StarmapMeasuringE2eTest {
       BoundingBox drive = page.locator("#starmap-measure-drive").boundingBox();
       Assertions.assertEquals(ship.width, drive.width, 1, "both fields are equally wide");
     });
+  }
+
+  /** A point that takes the focus stands above the buttons, also where they need two rows. */
+  @Test
+  void aFocusedPointIsNotBehindTheButtons() {
+    onTheMap(page -> {
+      measureOnAPhone(page, NARROW_PHONE_WIDTH, LOW_PHONE_HEIGHT);
+      BoundingBox back = page.locator("[data-measure-do='back']").boundingBox();
+      BoundingBox end = page.locator("[data-measure-do='end']").boundingBox();
+      Assertions.assertTrue(end.y >= back.y + back.height, "the buttons stand in two rows");
+
+      Locator points = page.locator("#starmap-measure-body [data-measure-point]");
+      points.first().focus();
+      for (int index = 1; index < points.count(); index++) {
+        page.keyboard().press("Tab");
+        assertThat(points.nth(index)).isFocused();
+        BoundingBox point = points.nth(index).boundingBox();
+        double buttons = page.locator(".measure__actions--chain").boundingBox().y;
+        Assertions.assertTrue(point.y + point.height <= buttons, "point " + index);
+      }
+    });
+  }
+
+  /** The search raises the lowest sheet and keeps its field until a hit became a point. */
+  @Test
+  void onAPhoneTheSearchKeepsItsFieldWhileMeasuring() {
+    onTheMap(page -> {
+      page.setViewportSize(PHONE_WIDTH, PHONE_HEIGHT);
+      row(page, SYSTEM).click();
+      page.locator("#starmap-measure-toggle").click();
+      row(page, WEST).click();
+      Locator search = page.locator("#starmap-search");
+      assertThat(search).isHidden();
+
+      Locator sheet = page.locator("#starmap-places");
+      page.locator("#starmap-places .map-page__grip").focus();
+      page.keyboard().press("ArrowDown");
+      assertThat(sheet).hasAttribute("data-sheet", "peek");
+      search.click();
+      page.keyboard().type("E2E Measuring East");
+      assertThat(sheet).hasAttribute("data-sheet", "half");
+      assertThat(search).isVisible();
+      assertThat(search).hasValue("E2E Measuring East");
+      assertThat(row(page, WEST)).hasCount(0);
+
+      row(page, EAST).click();
+      assertThat(page.locator("#starmap-measure-body [data-measure-point]")).hasCount(2);
+      assertThat(search).hasValue("");
+      assertThat(search).isHidden();
+      assertThat(row(page, WEST)).hasCount(1);
+    });
+  }
+
+  /**
+   * Measures over the three outposts on a phone, whose sheet stays half open.
+   *
+   * @param page the page with the map
+   * @param width the width of the phone in pixels
+   * @param height its height in pixels
+   */
+  private static void measureOnAPhone(Page page, int width, int height) {
+    page.setViewportSize(width, height);
+    row(page, SYSTEM).click();
+    page.locator("#starmap-measure-toggle").click();
+    for (String place : List.of(WEST, EAST, NORTH)) {
+      row(page, place).click();
+    }
+    assertThat(page.locator("#starmap-measure-body [data-measure-point]")).hasCount(3);
+    assertThat(page.locator("#starmap-places")).hasAttribute("data-sheet", "half");
+  }
+
+  /**
+   * Asserts that the first two points and the button that ends the measurement are in sight.
+   *
+   * @param page the page with the measurement
+   * @param height the height of the phone in pixels
+   */
+  private static void assertFirstWayAndEndShow(Page page, int height) {
+    Locator points = page.locator("#starmap-measure-body [data-measure-point]");
+    BoundingBox section = page.locator("#starmap-measure").boundingBox();
+    BoundingBox buttons = page.locator(".measure__actions--chain").boundingBox();
+    BoundingBox end = page.locator("[data-measure-do='end']").boundingBox();
+    BoundingBox second = points.nth(1).boundingBox();
+    Assertions.assertTrue(points.first().boundingBox().y >= section.y, "the first point");
+    Assertions.assertTrue(second.y + second.height <= buttons.y, "the second point");
+    Assertions.assertTrue(end.y + end.height <= section.y + section.height, "the end button");
+    Assertions.assertTrue(end.y + end.height <= height, "the end button on screen");
   }
 
   /**

@@ -11,7 +11,10 @@ VALUES ('0e2e0000-0000-4000-8000-000000009104', '0e2e0000-0000-4000-8000-0000000
         15000000000, 0, 0, NULL, 0),
        ('0e2e0000-0000-4000-8000-000000009103', '0e2e0000-0000-4000-8000-0000000091a3',
         'E2E_Measuring_North', 'Outpost', 'E2E Measuring North', 'E2E Measuring System', false,
-        15000000000, 2000000000, 0, NULL, 0)
+        15000000000, 2000000000, 0, NULL, 0),
+       ('0e2e0000-0000-4000-8000-000000009105', '0e2e0000-0000-4000-8000-0000000091a5',
+        'E2E_Measuring_Planet', 'Planet', 'E2E Measuring Planet', 'E2E Measuring System', false,
+        0, 20000000000, 0, 1000000, 0)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO star_system (id, version, created_at, updated_at, name, is_available_live,

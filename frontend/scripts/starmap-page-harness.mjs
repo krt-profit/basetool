@@ -463,6 +463,7 @@ export async function open({
             returning.get('storage')({ key: 'trade_route_avoidances' });
             await rest();
         },
+        document,
         visited,
         /** Goes one step back in the history of the browser. */
         back: async () => {

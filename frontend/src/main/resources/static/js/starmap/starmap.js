@@ -73,6 +73,9 @@ import { describeStep } from '/js/starmap/starmap-voice.js';
 /** How long the list waits for a moving map to rest, in milliseconds. */
 const LIST_DELAY = 90;
 
+/** How long a press on the list may take before it moves, in milliseconds. */
+const TAP_DELAY = 300;
+
 /** How long the number of hits waits for the next letter before it is said, in milliseconds. */
 const SAY_DELAY = 500;
 
@@ -282,6 +285,11 @@ function initStarmap() {
             choice: choices.measure,
             save: () => storeChoices(storage, choices),
             render,
+            onPoint: () => {
+                if (search.term === '') return;
+                clearSearch();
+                list.scrollTop = 0;
+            },
         },
     );
     window.addEventListener('focus', refresh);
@@ -519,6 +527,8 @@ function initStarmap() {
         heading.textContent = listHeading(state);
         grip.textContent = measuring.active ? measuring.heading() : heading.textContent;
         measuring.render();
+        const searching = search.term !== '' || document.activeElement === searchField;
+        panel.dataset.searching = String(searching);
         renderPlaceList(list, state);
         details.show(state.selected === state.focus ? null : state.selected);
         area.render();
@@ -615,6 +625,8 @@ function initStarmap() {
     }
 
     searchField.addEventListener('input', runSearch);
+    // The list moves once the tap that took the focus has reached its row.
+    searchField.addEventListener('blur', () => window.setTimeout(render, TAP_DELAY));
     crumbs.addEventListener('click', (event) => {
         const step = /** @type {Element} */ (event.target).closest('[data-map-level]');
         if (step instanceof HTMLElement) map.go(step.dataset.mapLevel || null);
