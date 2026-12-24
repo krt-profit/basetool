@@ -548,13 +548,14 @@ class P4kReducedCatalogueReaderTest {
   }
 
   @Test
-  void aPerksOrigin_leavesOutAMissingReward_butNotOneItCannotRead() {
-    assertThat(wikelosPerkWithReward(encryptedCell("absent")))
+  void aPerksOrigin_leavesOutAMissingReward_andAnUnreadableOneMakesTheListUnreadable() {
+    assertThat(wikelosPerksWithReward(encryptedCell("absent")).map(List::getFirst).value())
         .extracting(P4kReputationPerk::rewardItemGuid, P4kReputationPerk::origin)
         .containsExactly(null, UNENCRYPTED);
-    assertThat(wikelosPerkWithReward(encryptedCell("unreadable")))
-        .extracting(P4kReputationPerk::rewardItemGuid, P4kReputationPerk::origin)
-        .containsExactly(null, P4kValueOrigin.ENCRYPTED);
+    P4kSourced<List<P4kReputationPerk>> unread =
+        wikelosPerksWithReward(encryptedCell("unreadable"));
+    assertThat(unread.value()).isNull();
+    assertThat(unread.gap()).isEqualTo(P4kGap.UNREADABLE);
   }
 
   /**
@@ -568,12 +569,12 @@ class P4kReducedCatalogueReaderTest {
   }
 
   /**
-   * Reads the first perk of Wikelo's list with another reward cell.
+   * Reads the perks of Wikelo's list with another reward cell on the first.
    *
    * @param reward the reward cell
-   * @return the perk
+   * @return the perks
    */
-  private P4kReputationPerk wikelosPerkWithReward(ObjectNode reward) {
+  private P4kSourced<List<P4kReputationPerk>> wikelosPerksWithReward(ObjectNode reward) {
     ObjectNode root = P4kTestCatalogues.reducedTree();
     ObjectNode list =
         P4kReducedRecords.row(
@@ -586,9 +587,7 @@ class P4kReducedCatalogueReaderTest {
         .filter(perks -> "PerkReputationList_Wikelo".equals(perks.className()))
         .findFirst()
         .orElseThrow()
-        .perks()
-        .value()
-        .getFirst();
+        .perks();
   }
 
   @Test

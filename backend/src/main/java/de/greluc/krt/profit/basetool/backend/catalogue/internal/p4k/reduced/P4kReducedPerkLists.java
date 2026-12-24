@@ -20,7 +20,6 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationPerk;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationPerkListDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
@@ -131,14 +130,16 @@ final class P4kReducedPerkLists {
     P4kSourced<String> nameId = P4kReducedCells.sourcedText(perk.get("displayName"));
     P4kSourced<String> descriptionId = P4kReducedCells.sourcedText(perk.get("displayDescription"));
     P4kSourced<String> rewardItem = P4kReducedCells.sourcedLink(rewardNode);
-    boolean statesReward = rewardItem.value() != null || rewardItem.gap() == P4kGap.UNREADABLE;
     P4kValueOrigin origin =
         entryOrigin
             .and(P4kReducedCells.strictest(scopeNode))
             .and(P4kReducedCells.strictest(standingNode))
             .and(perkType.origin())
             .and(perkName.origin())
-            .and(statesReward ? P4kReducedCells.strictest(rewardNode) : P4kValueOrigin.UNENCRYPTED);
+            .and(
+                rewardItem.value() == null
+                    ? P4kValueOrigin.UNENCRYPTED
+                    : P4kReducedCells.strictest(rewardNode));
     return texts ->
         new P4kReputationPerk(
             scope,
