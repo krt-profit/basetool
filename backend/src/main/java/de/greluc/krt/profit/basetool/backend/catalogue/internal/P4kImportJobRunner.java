@@ -33,10 +33,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.ObjectMapper;
 
 /**
  * Runs an enqueued {@link de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJob} on the
@@ -65,7 +65,7 @@ public class P4kImportJobRunner {
   private final P4kImportService importService;
   private final P4kPreviewReportCodec reportCodec;
   private final P4kCatalogueChange catalogueChange;
-  private final ObjectMapper objectMapper;
+  private final P4kImportResultCodec resultCodec;
   private final AuthHelperService authHelperService;
   private final SyncCoordinator syncCoordinator;
   private final CatalogueAdminLiveSync adminLiveSync;
@@ -105,7 +105,7 @@ public class P4kImportJobRunner {
       settle(
           jobId,
           kind,
-          () -> jobService.markSucceeded(jobId, objectMapper.writeValueAsString(result)),
+          () -> jobService.markSucceeded(jobId, resultCodec.encode(result)),
           "succeeded");
     } catch (P4kImportRefusedException e) {
       log.warn("P4K import job {} ({}) refused: {}", jobId, kind, e.getMessage());
@@ -144,12 +144,30 @@ public class P4kImportJobRunner {
       P4kImportJob job = jobService.getJob(jobId);
       return applyExclusively(
           bytes,
-          new P4kImportService.P4kApplyRequest(jobId, job.getCreatedBy(), P4kApplyChoices.of(job)));
+          new P4kImportService.P4kApplyRequest(
+              jobId, job.getCreatedBy(), P4kApplyChoices.of(job), previewOf(job)));
     }
     P4kImportService.P4kPreview preview = importService.previewImport(bytes);
     jobService.storePreviewReport(
         jobId, reportCodec.encode(preview.changes().stream().map(P4kImportChangeDto::of).toList()));
     return preview.result();
+  }
+
+  /**
+   * Reads the result of the preview an APPLY job applies.
+   *
+   * @param job the APPLY job
+   * @return the result, or {@code null} when the preview is gone or its result cannot be read
+   */
+  @Nullable
+  private P4kImportResultDto previewOf(@NotNull P4kImportJob job) {
+    UUID previewJobId = job.getPreviewJobId();
+    return previewJobId == null
+        ? null
+        : jobService
+            .findJob(previewJobId)
+            .map(preview -> resultCodec.decode(preview.getResultJson()))
+            .orElse(null);
   }
 
   /**

@@ -178,7 +178,10 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   of its loadout parts (REQ-P4K-119) and a ship's power pools, such a cell keeps the stored value
   and is one `UNKNOWN_VALUE` row with the new value `unreadable`, in a preview too. An item's P4K
   attributes (type, subtype, size, grade, class, mass, manufacturer) and a resource group's parent
-  keep the stored value as well and are reported. A record link whose text is no GUID is such a cell.
+  keep the stored value as well and are reported. In these cells a record link whose text is no GUID
+  counts as one that cannot be read, and a ship whose base record is such a link is taken neither for
+  a base nor for a variant of its own. The item of a loadout port is outside this rule: a text there
+  that is no GUID is stored as a port without an item.
 - **An item's list is written as a whole or not at all.** The fire modes, default mounts and
   declared ports of an item are lists. An APPLY writes such a list when the catalogue gives every
   row, key and value of it and the list's dataset is complete. Otherwise the stored list stays as it
@@ -198,7 +201,10 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   the run removes nothing the lost row may have stated, and one `UNKNOWN_VALUE` row names the
   dataset, the key field, the number of such rows and `unreadable`, in a preview too. The watched
   datasets are those of the items and their values, ships, loadouts, starmap objects, commodities,
-  resource groups and manufacturers (`P4kReducedRowKeys`).
+  resource groups, resource types, manufacturers, shops (by their `key`), blueprints and their
+  categories, blueprint pools, contracts, contract scenarios, cargo loading rules, factions, faction
+  reputations, standings, scopes, contexts and perk lists (`P4kReducedRowKeys`). A sub contract
+  without a readable GUID of its own is such a row, never its contract.
 - **The old formats are gone:** the flat format of the KRT P4K Reader and the version-2 catalogue
   of p4kx 0.4 have no reader; such a file fails the gate as `schema_version`.
 
@@ -593,8 +599,14 @@ do next:
   the preview can be applied again.
 - **An APPLY request without an answer** may have created its job, since the request copies the stored
   upload. The page says so, closes the dialog and reads the job list for two more minutes, until a
-  new job of the same preview appears. A read that fails and the APPLY of another preview do not end
-  that wait.
+  job of the same preview appears that the list did not hold when the request was sent. A read that
+  fails, a dialog cancelled meanwhile and the APPLY of another preview do not end that wait.
+- **The page follows a job to its end.** It reads the list every three seconds while a job waits or
+  runs, and from the moment the server created one. Up to 19 failed reads in a row change nothing;
+  with the 20th it stops. The same holds before the first list has arrived, when the page cannot
+  know whether a job runs. When it stops for that reason, or because the two minutes are over and no
+  job is active, a note above the list says which and asks to reload the page; the note goes once
+  the page follows a job again. Opening the APPLY dialog reads the list again. Of two answers under way the one asked for last counts.
 - **A finished APPLY refreshes the page.** The run list, the review list and the due banner reload
   once the job list shows an APPLY as finished that it never showed so before, also one that
   finished before the page ever saw it running. An older list that arrives late refreshes nothing.
@@ -614,11 +626,18 @@ do next:
   another preview starts or finishes meanwhile.
 - [x] An APPLY without an answer that finishes between two reads of the list refreshes the page once;
   one that finished before the page opened refreshes nothing.
+- [x] A job the list shows before the answer is lost, and one whose dialog was cancelled during the
+  request, is still recognised as the awaited one.
+- [x] Failed reads leave the poll of an active job running until the 20th in a row, and so they do
+  before the first list; the end of the poll and the end of the wait are each named on the page.
+- [x] An answer older than the one shown, or asked for before a job was created, changes nothing.
 
 **Enforced by:** `P4kImportJobServiceTest`, `P4kImportJobRunnerTest`, `P4kImportJobMapperTest`,
 `P4kApplyJobClaimIntegrationTest`, `P4kImportServiceBuildOrderTest`, `P4kEnumCheckConstraintTest`,
-`P4kImportFailureTextTest`, `catalogue-admin.test.mjs` · **Code:** `P4kImportFailure`,
-`P4kImportRefusedException`, `P4kImportJobService`, `P4kImportJobMapper`, `p4k-import.js`, V555
+`P4kImportFailureTextTest`, `catalogue-admin.test.mjs`, `p4k-job-poll.test.mjs`,
+`BackgroundReadGateContractTest` · **Code:** `P4kImportFailure`,
+`P4kImportRefusedException`, `P4kImportJobService`, `P4kImportJobMapper`, `p4k-import.js`,
+`p4k-job-poll.js`, V555
 
 ### REQ-P4K-005 — every successful APPLY is recorded as a run, and every matched row names it
 
@@ -858,6 +877,8 @@ categories from `blueprintCategories`, REQ-P4K-027), the starmap objects (REQ-P4
 - [x] A complete kind stamps a P4K-known row it no longer lists and leaves a UEX-only row alone.
 - [x] A kind with a repeated GUID, an empty kind and a partial kind each stamp nothing, and the
   report says why.
+- [x] A record whose own GUID cannot be read makes its kind partial: it stamps nothing and leaves a
+  hold standing.
 - [x] A stamped row matched again is cleared and reported `REAPPEARED`.
 - [x] A dataset without a row, or one the export marks unavailable, leaves every kind built from
   it incomplete, whatever its selection says.
@@ -895,20 +916,30 @@ is taken of the smaller of two numbers: the live rows, and the rows the last APP
 measured against. So the rows a run adds never make room for a removal, neither in that run nor in the
 next APPLY of the same catalogue. A hold is per kind and per table below, and it ends in two ways only:
 
-- the admin applies with the box, whatever that run can judge;
+- the admin applies with the box a preview that named the hold, whatever that run can judge;
 - an APPLY without the box judges every stored row and removes no more than 5 % of the smaller number.
 
-An APPLY judges every row of a kind when it can sweep the kind (not partial, not empty, no repeated
-GUID), and every row of a table when it keeps none for another reason than the guard: the rows of an
-owner it does not list, because the owners are partial or empty or because the rows outlive their
-owner, and the rows whose list or value cannot be read. Otherwise the hold and its number stand, and
+An APPLY judges every row of a kind when it can sweep the kind: not partial, not empty, no repeated
+and no unreadable GUID. It judges every row of a table when it keeps none for another reason than the
+guard. Such reasons are an owner it does not list, because the owners are partial or empty or because
+the rows outlive their owner, and a list or value it cannot read. Otherwise the hold and its number stand, and
 the report says so in one `SWEEP_SKIPPED` row of the reason `MASS_GUARD_HOLD_STANDS`. Such an APPLY
 still removes, within the guard, what the list of a listed item no longer names. A value p4kx can
 never read therefore keeps a hold until the admin uses the box.
 
 Every APPLY reports the holds it leaves, so they are read from the `SWEEP_SKIPPED` rows of the newest
 applied run, which no pruning removes: it deletes jobs and older `UNMATCHED` rows, never a run or its
-other rows. While the smaller number counts, the preview and the
+other rows. The preview and the result list the holds they leave (`standingHolds`: kind, table and the
+number). The APPLY dialog names each of them and shows the box whenever there is one, also when this
+run itself holds nothing back.
+
+**The box covers what the preview named, and nothing else.** The APPLY reads the stored result of its
+preview: the kinds and tables that preview held back and the holds it listed as standing. With the box
+it removes there past the guard and ends those holds, and each one the run could not judge is an audit
+event of its own. What the preview did not name, because another APPLY held it back since, stays held
+and is reported. A preview whose result cannot be read, or that lists no holds, names none.
+
+While the smaller number counts, the preview and the
 result name it with a note and the stored number beside it, and the row's reason is
 `SKIPPED_MASS_GUARD_HELD_BASE`. A preview measures and reports as the APPLY does.
 
@@ -930,10 +961,14 @@ result name it with a note and the stored number beside it, and the row's reason
   unreadable list or value of a listed item and with rows whose item is not listed; the report names
   the hold, and the next complete catalogue is held against the same number.
 - [x] An APPLY with partial items still removes the rows a listed item's list no longer names.
+- [x] With the box, a hold another APPLY left after the preview stays, for a kind and for a table,
+  with complete and with partial items.
 - [x] An APPLY with the box ends the hold also when it cannot judge every row, and so does one that
   judges every row and removes at most 5 % of the smaller number; the next run measures against the
   live rows again.
 - [x] A held kind or table does not change what another one is measured against.
+- [x] The dialog shows the box and names the hold when a hold merely stands; an APPLY with the box
+  records each hold it ended, of a kind and of a table.
 
 **Tables of item values.** What a run removes from a table of its own is guarded like a kind, per
 table with the share of that table's rows, and the result lists each table beside the kinds:
@@ -957,13 +992,16 @@ key, lose their attestation (REQ-P4K-085), and a second APPLY of the same catalo
 and reports the same.
 
 The box is the APPLY parameter `overrideMassGuard`, stored on the job (`override_mass_guard`); the
-audit event's subject is the run, its details `kind`, for a table also `dataset`, `count` and
-`sharePercent`.
+audit event's subject is the run, its details `kind`, for a table also `dataset`, then `count` and
+`sharePercent`, or for a hold the box ended without the run judging it `endedHoldOf`, the number the
+hold measured against.
 
 **Enforced by:** `P4kImportServiceSweepTest`, `P4kImportReportControllerMvcTest`,
 `P4kTableSweepTest`, `P4kItemValueGuardImportTest`, `P4kDefaultMountImportTest`,
-`P4kItemPortImportTest`, `P4kLoadoutValueImportTest`, `P4kMassGuardImportTest`, `P4kTableHoldImportTest` ·
-**Code:** `P4kMassGuard`, `P4kMassGuardHistory` · **ADR:**
+`P4kItemPortImportTest`, `P4kLoadoutValueImportTest`, `P4kMassGuardImportTest`, `P4kTableHoldImportTest`,
+`P4kSweeperTest`, `P4kImportJobRunnerTest`, `P4kImportResultDtoTest`, `catalogue-admin.test.mjs`
+· **Code:** `P4kMassGuard`,
+`P4kMassGuardHistory`, `P4kSweeper`, `P4kTableSweep` · **ADR:**
 [ADR-0336](../adr/0336-a-complete-p4k-kind-sweeps-vanished-rows-behind-a-mass-guard-and-every-run-keeps-a-change-report.md) · **Issues:** #2888, #2901
 
 ### REQ-P4K-013 — a row the P4K stamped leaves every picker and keeps its references

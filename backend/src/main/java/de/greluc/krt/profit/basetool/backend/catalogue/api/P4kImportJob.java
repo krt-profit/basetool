@@ -114,8 +114,9 @@ public class P4kImportJob extends AbstractEntity<UUID> {
   private String errorMessage;
 
   /**
-   * For an APPLY run, the PREVIEW job it was launched from (informational only; the APPLY holds its
-   * own copy of the upload); {@code null} for a PREVIEW run.
+   * For an APPLY run, the PREVIEW job it was launched from (the APPLY holds its own copy of the
+   * upload and reads from the preview what the mass-guard box releases); {@code null} for a PREVIEW
+   * run.
    */
   @Column(name = "preview_job_id")
   private UUID previewJobId;

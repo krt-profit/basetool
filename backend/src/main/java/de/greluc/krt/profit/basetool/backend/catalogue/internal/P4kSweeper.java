@@ -38,9 +38,9 @@ import org.springframework.stereotype.Component;
 /**
  * The orphan sweep of a P4K run (REQ-P4K-011, REQ-P4K-012, ADR-0336): per kind, on a valid census
  * only, it stamps {@code p4k_deleted_at} on every P4K-known row whose GUID the catalogue no longer
- * lists, unless the mass guard ({@link P4kMassGuard}) holds that back and the admin did not
- * override it. Runs after the reconcilers, inside the run's transaction; a preview computes the
- * same report and writes nothing.
+ * lists, unless the mass guard ({@link P4kMassGuard}) holds that back and the admin did not release
+ * the kind. Runs after the reconcilers, inside the run's transaction; a preview computes the same
+ * report and writes nothing.
  */
 @Component
 @RequiredArgsConstructor
@@ -95,7 +95,12 @@ public class P4kSweeper {
     Set<UUID> listed = new HashSet<>();
     for (P4kRecord record : records) {
       UUID guid = record.parsedGuid();
-      if (guid != null && !listed.add(guid)) {
+      if (guid == null) {
+        log.warn("P4K sweep of {} skipped: a record has no readable GUID.", kind);
+        report.sweep(kind, P4kSweepOutcome.SKIPPED_PARTIAL, live, 0);
+        return false;
+      }
+      if (!listed.add(guid)) {
         log.warn("P4K sweep of {} skipped: GUID {} occurs twice in the catalogue.", kind, guid);
         report.sweep(kind, P4kSweepOutcome.SKIPPED_DUPLICATE_GUID, live, 0);
         return false;
@@ -107,7 +112,7 @@ public class P4kSweeper {
     P4kMassGuard.Base base = context.getMassGuard().base(kind);
     boolean guarded = base.isExceededBy(vanished.size());
     context.getMassGuard().settle(kind, null);
-    if (guarded && !context.isOverrideMassGuard()) {
+    if (guarded && !context.getMassGuard().isReleased(kind, null)) {
       report.sweep(kind, P4kSweepOutcome.SKIPPED_MASS_GUARD, base, vanished.size());
       return false;
     }

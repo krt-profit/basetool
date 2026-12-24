@@ -468,6 +468,22 @@ class P4kReducedItemFactsTest {
   }
 
   @Test
+  void aSuitArmourWhoseMacroLinkIsNoGuid_leavesItsFactsUnstated_andNamesTheCell() {
+    stats.accept(
+        P4kReducedItemStats.Paths.SUIT_ARMOR,
+        json(
+            "{'ownerGuid':'"
+                + OWNER
+                + "','damageResistance':{'state':'present','containsEncryptedSource':false,"
+                + "'value':{'guid':'HeavyArmor','status':'present'}}}"));
+
+    assertThat(facts().unstated()).containsAll(GameItemFactGroup.SUIT_ARMOR.facts());
+    assertThat(Objects.requireNonNull(stats.build(OWNER, "Char_Armor_Torso")).unreadable())
+        .containsExactly(
+            Map.entry(P4kStatSource.SUIT_ARMOR, Set.of("suitArmor.damageResistance.guid")));
+  }
+
+  @Test
   void theOnlineState_givesEachConsumptionInItsUnit_thePowerFraction_andThePowerRanges() {
     flows(
         "",

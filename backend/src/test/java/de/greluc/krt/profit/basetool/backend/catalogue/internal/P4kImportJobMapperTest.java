@@ -60,7 +60,7 @@ class P4kImportJobMapperTest {
 
   private final P4kImportJobMapper mapper =
       new P4kImportJobMapper(
-          JsonMapper.builder().build(),
+          new P4kImportResultCodec(JsonMapper.builder().build()),
           new P4kBuildOrder(runRepository, new P4kRejections(new SimpleMeterRegistry())),
           runRepository);
 
@@ -104,7 +104,7 @@ class P4kImportJobMapperTest {
     P4kImportJob job = new P4kImportJob();
     job.setResultJson("{\"dryRun\": \"" + MARKER + "\"}");
 
-    Logger logger = (Logger) LoggerFactory.getLogger(P4kImportJobMapper.class);
+    Logger logger = (Logger) LoggerFactory.getLogger(P4kImportResultCodec.class);
     ListAppender<ILoggingEvent> appender = new ListAppender<>();
     appender.start();
     logger.addAppender(appender);

@@ -47,8 +47,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -105,9 +107,25 @@ public class P4kImportService {
    * @param jobId the APPLY job
    * @param createdBy the administrator who uploaded the catalogue
    * @param choices the boxes the administrator ticked
+   * @param preview the result of the applied preview, which names what the mass-guard box releases;
+   *     {@code null} when none can be read, so the box releases nothing
    */
   public record P4kApplyRequest(
-      @NotNull UUID jobId, @NotNull UUID createdBy, @NotNull P4kApplyChoices choices) {}
+      @NotNull UUID jobId,
+      @NotNull UUID createdBy,
+      @NotNull P4kApplyChoices choices,
+      @Nullable P4kImportResultDto preview) {
+
+    /**
+     * Lists what the mass guard releases in this run (REQ-P4K-012).
+     *
+     * @return what the preview named, nothing without the box
+     */
+    @NotNull
+    private Set<P4kMassGuard.Guarded> released() {
+      return choices.overrideMassGuard() ? P4kMassGuard.namedBy(preview) : Set.of();
+    }
+  }
 
   /**
    * What a preview computed: its result and the change report an APPLY would write.
@@ -137,7 +155,7 @@ public class P4kImportService {
     P4kImportContext context =
         P4kImportContext.forPreview(
             catalogue, Instant.now(), reviewCaseRepository.findAdminClosedKeys());
-    context.setMassGuard(massGuardHistory.guard());
+    context.setMassGuard(massGuardHistory.guard(Set.of()));
     context.indexCorrections(corrections.applied());
     corrections.reportInto(context.getReport());
     P4kReconcilers.Outcome reconciled = reconcile(payload, catalogue, context);
@@ -178,7 +196,7 @@ public class P4kImportService {
         correctionOverlay.overlay(raw).withFindings(scmdbFindings);
     P4kCatalogue catalogue = corrections.catalogue();
     final P4kConceptMarks.MarkHolders guids = conceptMarks.holders();
-    final P4kMassGuard massGuard = massGuardHistory.guard();
+    final P4kMassGuard massGuard = massGuardHistory.guard(request.released());
     Instant now = Instant.now();
     P4kImportRun run =
         runRepository.save(
@@ -205,7 +223,7 @@ public class P4kImportService {
     if (admission.reapplied()) {
       auditReapplied(run);
     }
-    auditOverrides(run, overridden, context.getReport());
+    auditOverrides(run, overridden, context);
     syncReportService.logP4kRunSummary(run.getId(), summary(result, context.getReport()));
     int pendingMarks = conceptMarks.notePending(guids, run.getId(), now);
     auditRecorder.record(
@@ -250,9 +268,7 @@ public class P4kImportService {
     reconcilers.reviewMaterials(reconciled, context);
     productKeyReview.follow(context, context.getNow());
     conceptOverrideCheck.report(context.getReport());
-    if (!context.isOverrideMassGuard()) {
-      context.getMassGuard().standing().forEach(context.getReport()::holdStands);
-    }
+    context.getMassGuard().standing().forEach(context.getReport()::holdStands);
     return overridden;
   }
 
@@ -483,7 +499,8 @@ public class P4kImportService {
                 Arrays.stream(P4kKind.values()).map(report::sweepResult),
                 report.tableSweeps().stream())
             .toList(),
-        P4kMassGuard.PERCENT);
+        P4kMassGuard.PERCENT,
+        report.standingHolds());
   }
 
   /**
@@ -502,20 +519,23 @@ public class P4kImportService {
   }
 
   /**
-   * Records an audit event for every kind and table swept on the admin's mass-guard override.
+   * Records an audit event for every kind and table swept on the admin's mass-guard override, and
+   * for every earlier hold it ended beside them.
    *
    * @param run the run
    * @param kinds the kinds swept only because of the override
-   * @param report the run's report, which holds the sweeps of the tables
+   * @param context the run's context, whose report holds the sweeps of the tables
    */
   private void auditOverrides(
-      @NotNull P4kImportRun run, @NotNull List<P4kKind> kinds, @NotNull P4kImportReport report) {
+      @NotNull P4kImportRun run, @NotNull List<P4kKind> kinds, @NotNull P4kImportContext context) {
+    P4kImportReport report = context.getReport();
     kinds.forEach(kind -> auditOverride(run, report.sweepResult(kind)));
     report.tableSweeps().stream()
         .filter(sweep ->
             sweep.outcome() == P4kSweepOutcome.SWEPT
                 && P4kMassGuard.exceeds(sweep.known(), sweep.toStamp()))
         .forEach(sweep -> auditOverride(run, sweep));
+    context.getMassGuard().ended().forEach(hold -> auditEndedHold(run, hold));
   }
 
   /**
@@ -527,18 +547,43 @@ public class P4kImportService {
    */
   private void auditOverride(@NotNull P4kImportRun run, @NotNull P4kImportResultDto.Sweep sweep) {
     double share = sweep.known() == 0 ? 0 : 100.0 * sweep.toStamp() / sweep.known();
-    AuditDetails details = AuditDetails.of("kind", sweep.kind().name());
-    if (sweep.dataset() != null) {
-      details = details.with("dataset", sweep.dataset());
+    auditMassGuard(
+        run,
+        sweep.kind(),
+        sweep.dataset(),
+        details ->
+            details
+                .with("count", sweep.toStamp())
+                .with("sharePercent", String.format(Locale.ROOT, "%.1f", share)));
+  }
+
+  /**
+   * Records the audit event of an earlier run's hold the admin's mass-guard override ended although
+   * the run did not judge every row of the kind or table (REQ-P4K-012).
+   *
+   * @param run the run
+   * @param hold the hold
+   */
+  private void auditEndedHold(@NotNull P4kImportRun run, P4kImportResultDto.@NotNull Hold hold) {
+    auditMassGuard(
+        run, hold.kind(), hold.dataset(), details -> details.with("endedHoldOf", hold.known()));
+  }
+
+  private void auditMassGuard(
+      @NotNull P4kImportRun run,
+      @NotNull P4kKind kind,
+      @Nullable String dataset,
+      @NotNull UnaryOperator<AuditDetails> counts) {
+    AuditDetails details = AuditDetails.of("kind", kind.name());
+    if (dataset != null) {
+      details = details.with("dataset", dataset);
     }
     auditRecorder.record(
         CatalogueAuditEventType.CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN,
         run.getId(),
-        sweep.kind().name(),
+        kind.name(),
         null,
-        details
-            .with("count", sweep.toStamp())
-            .with("sharePercent", String.format(Locale.ROOT, "%.1f", share)));
+        counts.apply(details));
   }
 
   /**

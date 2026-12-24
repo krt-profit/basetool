@@ -42,7 +42,6 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
-import org.springframework.util.StringUtils;
 
 /**
  * Merges a second ship type of a game ship into the row of its P4K record (REQ-P4K-053). A row
@@ -718,9 +717,7 @@ class P4kShipTwins {
     @Nullable
     private P4kShipDto playerBase(@NotNull String key) {
       P4kShipDto record = P4kShipIdentityMoves.sole(byClass.get(key));
-      return record != null && !StringUtils.hasText(record.variantOf().value()) && isPlayer(record)
-          ? record
-          : null;
+      return record != null && record.headsGroup() && isPlayer(record) ? record : null;
     }
 
     /**

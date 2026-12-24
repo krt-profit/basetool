@@ -180,7 +180,7 @@ class AdminP4kCorrectionControllerMvcTest {
     importService.applyImport(
         P4kCompression.toStoredPayload(P4kTestCatalogues.fixtureBytes()),
         new P4kImportService.P4kApplyRequest(
-            job.getId(), job.getCreatedBy(), new P4kApplyChoices(false, false, false)));
+            job.getId(), job.getCreatedBy(), new P4kApplyChoices(false, false, false), null));
     entityManager.flush();
   }
 

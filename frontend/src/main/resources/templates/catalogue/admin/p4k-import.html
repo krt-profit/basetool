@@ -39,6 +39,7 @@
         <div class="toolbar">
             <h2 id="krt-p4k-jobs-title" class="card-title" th:text="#{admin.p4kImport.jobs.title}">Importe</h2>
         </div>
+        <p id="krt-p4k-poll-note" class="alert alert-warning" role="status" data-testid="p4k-poll-note" hidden></p>
         <div class="card card--flush">
             <div class="table-responsive" data-p4k-jobs-table>
                 <table class="data-table data-table--stack">
@@ -102,6 +103,8 @@
                 <div id="krt-p4k-mass-guard-wrap" class="form-group" hidden>
                     <p id="krt-p4k-mass-guard-hint" class="form-hint" th:data-template="#{admin.p4kImport.massGuard.hint('{0}')}"></p>
                     <ul id="krt-p4k-mass-guard"></ul>
+                    <p id="krt-p4k-mass-guard-standing-hint" class="form-hint" th:text="#{admin.p4kImport.massGuard.standing}" hidden>Aus einem früheren Import hält der Mengenschutz hier noch Einträge zurück.</p>
+                    <ul id="krt-p4k-mass-guard-standing" data-testid="p4k-standing-holds" hidden></ul>
                     <label>
                         <input type="checkbox" id="krt-p4k-mark-anyway">
                         <span th:text="#{admin.p4kImport.massGuard.label}">Trotzdem markieren und entfernen</span>
@@ -594,6 +597,9 @@
         'sweep.SKIPPED_MASS_GUARD_HELD_BASE': /*[[#{admin.p4kImport.sweep.SKIPPED_MASS_GUARD_HELD_BASE}]]*/ 'SKIPPED_MASS_GUARD_HELD_BASE',
         'sweep.MASS_GUARD_HOLD_STANDS': /*[[#{admin.p4kImport.sweep.MASS_GUARD_HOLD_STANDS}]]*/ 'MASS_GUARD_HOLD_STANDS',
         'sweep.heldBase': /*[[#{admin.p4kImport.sweep.heldBase}]]*/ '{0}',
+        'massGuard.before': /*[[#{admin.p4kImport.massGuard.before}]]*/ '{0}',
+        'poll.UNCONFIRMED': /*[[#{admin.p4kImport.poll.UNCONFIRMED}]]*/ 'UNCONFIRMED',
+        'poll.UNREADABLE': /*[[#{admin.p4kImport.poll.UNREADABLE}]]*/ 'UNREADABLE',
         'table.itemStats': /*[[#{admin.p4kImport.table.itemStats}]]*/ 'itemStats',
         'table.weaponModes': /*[[#{admin.p4kImport.table.weaponModes}]]*/ 'weaponModes',
         'table.itemFacts': /*[[#{admin.p4kImport.table.itemFacts}]]*/ 'itemFacts',

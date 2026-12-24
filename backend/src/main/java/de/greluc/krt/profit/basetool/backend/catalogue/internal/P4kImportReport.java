@@ -96,6 +96,9 @@ public final class P4kImportReport {
   /** What the run did with the tables of item values, in run order. */
   private final List<P4kImportResultDto.Sweep> tableSweeps = new ArrayList<>();
 
+  /** The holds of earlier runs this one leaves standing. */
+  private final List<P4kImportResultDto.Hold> standingHolds = new ArrayList<>();
+
   /** The GUIDs of the records the run created a row from, or in a preview would, per kind. */
   private final Map<P4kKind, Set<UUID>> addedGuids = new EnumMap<>(P4kKind.class);
 
@@ -320,13 +323,24 @@ public final class P4kImportReport {
   }
 
   /**
-   * Adds the report row of an earlier run's hold this one leaves standing (REQ-P4K-012).
+   * Records an earlier run's hold this one leaves standing, with its report row (REQ-P4K-012).
    *
-   * @param held what the guard still holds back
-   * @param base the rows there were before the held run
+   * @param hold the hold
    */
-  void holdStands(P4kMassGuard.@NotNull Guarded held, int base) {
-    addSweepSkipped(held.kind(), held.table(), P4kMassGuard.HOLD_STANDS, base, 0);
+  void holdStands(P4kImportResultDto.@NotNull Hold hold) {
+    standingHolds.add(hold);
+    addSweepSkipped(hold.kind(), hold.dataset(), P4kMassGuard.HOLD_STANDS, hold.known(), 0);
+  }
+
+  /**
+   * Returns the holds of earlier runs this one leaves standing.
+   *
+   * @return the holds, in the order they were recorded
+   */
+  @NotNull
+  @Unmodifiable
+  List<P4kImportResultDto.Hold> standingHolds() {
+    return List.copyOf(standingHolds);
   }
 
   /**

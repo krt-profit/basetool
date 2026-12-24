@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKindCompleteness;
 import java.io.ByteArrayInputStream;
 import java.time.Instant;
@@ -145,12 +146,19 @@ class P4kTableSweepTest {
 
   @NotNull
   private static P4kImportContext context(boolean override) {
-    return P4kImportContext.forApply(
-        P4kTestCatalogues.reader()
-            .read(new ByteArrayInputStream(P4kTestCatalogues.fixtureBytes()), Long.MAX_VALUE),
-        Instant.EPOCH,
-        UUID.randomUUID(),
-        new P4kApplyChoices(false, override, false),
-        Set.of());
+    P4kImportContext context =
+        P4kImportContext.forApply(
+            P4kTestCatalogues.reader()
+                .read(new ByteArrayInputStream(P4kTestCatalogues.fixtureBytes()), Long.MAX_VALUE),
+            Instant.EPOCH,
+            UUID.randomUUID(),
+            new P4kApplyChoices(false, override, false),
+            Set.of());
+    context.setMassGuard(
+        new P4kMassGuard(
+            Map.of(),
+            Map.of(),
+            override ? Set.of(new P4kMassGuard.Guarded(P4kKind.ITEM, TABLE)) : Set.of()));
+    return context;
   }
 }
