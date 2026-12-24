@@ -878,7 +878,7 @@ The deployed release could not be restored: a container runs the target image bu
 
 ### DeployHeartbeatStale
 
-No tick has found the stack at target and healthy for over an hour (or the heartbeat was never written): the deployer stopped, is stuck on its lock, aborts before writing, or is deliberately skipping. `systemctl list-timers basetool-deploy.timer`, `systemctl status basetool-deploy.service`, then `{app="ops-deploy"}` for the last tick. A gated stateful-infra change and a post-rollback backoff also stop it — `DeployConfigBlocked` / `DeployRolledBack` name those. So does a release installed with `deploy.sh --install-only` and not applied since (REQ-OPS-075): finish the restore, then `deploy.sh --reapply`.
+No tick has found the stack at target and healthy for over an hour (or the heartbeat was never written): the deployer stopped, is stuck on its lock, aborts before writing, or is deliberately skipping. `systemctl list-timers basetool-deploy.timer`, `systemctl status basetool-deploy.service`, then `{app="ops-deploy"}` for the last tick. A gated stateful-infra change and a post-rollback backoff also stop it — `DeployConfigBlocked` / `DeployRolledBack` name those. So does a release installed with `deploy.sh --install-only` and not applied since (REQ-OPS-075): finish the restore, then `deploy.sh --reapply`, or give it up ([`docs/deployment.md`](../docs/deployment.md#troubleshooting), the row of `--install-only has run on this host`).
 
 ### DeployConfigBlocked
 
@@ -902,7 +902,7 @@ No successful drill for 8 days (one weekly drill missed; 35 days until 2026-09-2
 
 ### HostScriptDrift
 
-A script the role installs under `/opt/basetool/scripts` is not the deployed release's (`differs`) or is absent (`missing`); the `file` label names it. `{app="ops-deploy"} \|~ "host scripts:"` lists them. Scripts reach a host only through the role: run it from the release's tag with `--tags deploy,scripts` ([`docs/deployment.md`](../docs/deployment.md) → *Before a promotion: the host scripts*). A stale `deploy.sh`, `lib/` or `render-env-d.py` also makes the next release be refused (`HOST SCRIPTS:`, `DeployFailed`).
+A script the role installs under `/opt/basetool/scripts` is not the deployed release's (`differs`) or is absent (`missing`); the `file` label names it. `{app="ops-deploy"} \|~ "host scripts:"` lists them. Scripts reach a host only through the role: run it from the release's tag with `--tags deploy,scripts` ([`docs/deployment.md`](../docs/deployment.md) → *Before a promotion: the host scripts*). A stale `deploy.sh`, `lib/` or `render-env-d.py` also makes the next release be refused (`HOST SCRIPTS:`, `DeployFailed`). During a restore (`install-only.hold` exists) leave the scripts alone: those of an older release know no hold.
 
 ### PrometheusTsdbApproachingCap
 
