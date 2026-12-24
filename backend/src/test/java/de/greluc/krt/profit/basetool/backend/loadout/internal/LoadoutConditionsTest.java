@@ -40,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.Acquisition;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.events.LoadoutStatusesChanged;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
@@ -226,6 +227,42 @@ class LoadoutConditionsTest {
   }
 
   @Test
+  void anImport_namesTheLoadoutsOfWhichAnEntryStandsDifferently_andNoOther() {
+    UUID both =
+        loadout(
+            ada,
+            ship,
+            "Both",
+            null,
+            entry(SHIELD, parts.otherShield),
+            entry(EquipmentFixtures.NOSE, parts.otherTurret));
+    UUID painted = loadout(ada, ship, "Painted", parts.paint);
+    loadout(ada, ship, "Empty", null);
+    parts.retire(parts.otherShield);
+
+    duringAnImport(() -> parts.retire(parts.otherTurret));
+    assertThat(changedStatuses()).containsExactly(both);
+
+    duringAnImport(() -> {});
+    assertThat(changedStatuses()).containsExactly(both);
+
+    duringAnImport(() -> parts.retire(parts.paint));
+    assertThat(changedStatuses()).containsExactly(both, painted);
+    assertThat(notices())
+        .extracting(NoticeEvent::renderParams)
+        .containsExactly(Map.of("ships", "1", "loadouts", "1"));
+  }
+
+  @Test
+  void anImportThatPutsLoadoutsToRest_namesThem_theEmptyOnesIncluded() {
+    UUID empty = loadout(ada, ship, "Empty", null);
+
+    duringAnImport(() -> hangar.markConcept(parts.type));
+
+    assertThat(changedStatuses()).containsExactly(empty);
+  }
+
+  @Test
   void whatWasStaleBefore_isNotAnnouncedAgain() {
     loadout(ada, ship, "One", null, entry(SHIELD, parts.otherShield));
     duringAnImport(() -> parts.retire(parts.otherShield));
@@ -409,6 +446,12 @@ class LoadoutConditionsTest {
 
   private @NotNull Map<String, Object> row(@NotNull UUID loadout) {
     return jdbc.queryForMap("SELECT * FROM ship_loadout WHERE id = ?", loadout);
+  }
+
+  private @NotNull List<UUID> changedStatuses() {
+    return events.stream(LoadoutStatusesChanged.class)
+        .flatMap(event -> event.loadoutIds().stream())
+        .toList();
   }
 
   private @NotNull List<NoticeEvent> notices() {

@@ -22,10 +22,12 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueApplied;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueApplyObserver;
 import de.greluc.krt.profit.basetool.backend.loadout.api.events.LoadoutNotices;
+import de.greluc.krt.profit.basetool.backend.loadout.api.events.LoadoutStatusesChanged;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Gatherers;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -36,8 +38,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Tells each member once how many of their loadouts a P4K import made stale (REQ-LOADOUT-022), and
- * their open pages about every loadout whose condition it changed. It writes no loadout.
+ * Tells each member once how many of their loadouts a P4K import made stale (REQ-LOADOUT-022),
+ * their open pages about every loadout whose condition it changed, and other modules which loadouts
+ * have a changed status (REQ-LXCH-003). It writes no loadout.
  */
 @Component
 @RequiredArgsConstructor
@@ -55,6 +58,7 @@ public class LoadoutImportObserver implements CatalogueApplyObserver {
       List<LoadoutCondition> after = conditions.all();
       notifyOwners(before, after);
       refreshPages(before, after);
+      announceStatuses(before, after);
     };
   }
 
@@ -92,6 +96,25 @@ public class LoadoutImportObserver implements CatalogueApplyObserver {
         .map(LoadoutCondition::ownerId)
         .distinct()
         .forEach(liveSync::loadoutsChanged);
+  }
+
+  /**
+   * Publishes the loadouts of which an entry, the paint or being dormant stands differently.
+   *
+   * @param before the conditions before the import
+   * @param after the conditions now
+   */
+  private void announceStatuses(
+      @NotNull Map<UUID, LoadoutCondition> before, @NotNull List<LoadoutCondition> after) {
+    after.stream()
+        .filter(loadout -> {
+          LoadoutCondition earlier = before.get(loadout.loadoutId());
+          return earlier != null && loadout.statusesDiffer(earlier);
+        })
+        .map(LoadoutCondition::loadoutId)
+        .gather(Gatherers.windowFixed(LoadoutStatusesChanged.MAX_LOADOUTS))
+        .map(LoadoutStatusesChanged::new)
+        .forEach(eventPublisher::publishEvent);
   }
 
   private static @NotNull @Unmodifiable Map<UUID, LoadoutCondition> byLoadout(
