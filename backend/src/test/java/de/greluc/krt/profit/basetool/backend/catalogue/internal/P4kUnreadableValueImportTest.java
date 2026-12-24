@@ -362,8 +362,10 @@ class P4kUnreadableValueImportTest {
     titan.setName("Avenger Titan");
     titan.setClassName("AEGS_Avenger_Titan");
     shipTypeRepository.save(titan);
-    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
     UUID guid = P4kTestCatalogues.PLAYER_SHIP;
+    ObjectNode readable = P4kTestCatalogues.tree();
+    P4kReducedRecords.ship(readable, guid).putArray("itemPortTags").add("AEGS_Avenger");
+    runs.apply(P4kTestCatalogues.bytes(readable), false);
     List<String> columns = List.of("mass", "health", "role", "item_port_tags", "scu");
     final List<String> before =
         columns.stream().map(column -> new Column("ship_type", column, guid).value()).toList();

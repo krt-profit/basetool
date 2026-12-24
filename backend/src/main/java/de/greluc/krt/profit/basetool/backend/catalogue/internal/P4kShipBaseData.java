@@ -295,7 +295,9 @@ class P4kShipBaseData {
         @NotNull P4kSourced<V> incoming,
         @NotNull Consumer<V> setter,
         @NotNull Function<V, String> label) {
-      complete &= current == null || incoming.value() != null;
+      if (current != null && incoming.value() == null) {
+        complete = false;
+      }
     }
   }
 

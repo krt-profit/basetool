@@ -446,7 +446,10 @@ final class P4kReducedCells {
    */
   @NotNull
   static P4kSourced<List<P4kSourced<String>>> sourcedTexts(@Nullable JsonNode node) {
-    return sourcedList(node, P4kReducedCells::sourcedText);
+    return value(node).isArray()
+        ? new P4kSourced<>(
+            elements(node).stream().map(P4kReducedCells::sourcedText).toList(), strictest(node))
+        : P4kSourced.missing(gap(node));
   }
 
   /**

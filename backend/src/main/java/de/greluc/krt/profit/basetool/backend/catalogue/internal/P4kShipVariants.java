@@ -55,6 +55,9 @@ class P4kShipVariants {
   /** The name of the variants in the report. */
   private static final String TABLE = "shipVariants";
 
+  /** The place of the base's GUID in a ship record. */
+  private static final String VARIANT_OF = "variantOf";
+
   private final ShipTypeP4kVariantRepository variantRepository;
   private final EntityManager entityManager;
 
@@ -83,7 +86,7 @@ class P4kShipVariants {
     for (ShipTypeP4kVariant row : rows) {
       UUID guid = row.getVariantUuid();
       UUID claimant = claimedBy.get(folded(row.getClassName()));
-      if (claimant != null && !claimant.equals(guid)) {
+      if ((claimant != null && !claimant.equals(guid)) || isCorrectedAway(guid, wanted, context)) {
         replaced.add(row);
       } else if (wanted.containsKey(guid)) {
         stored.put(guid, row);
@@ -124,6 +127,23 @@ class P4kShipVariants {
     rows.forEach(entityManager::detach);
     variantRepository.deleteAllByIdInBatch(
         rows.stream().map(ShipTypeP4kVariant::getVariantUuid).toList());
+  }
+
+  /**
+   * Tells whether a correction states that a ship is no variant; its row neither counts for the
+   * mass guard nor stays behind it (REQ-P4K-092).
+   *
+   * @param guid the ship's GUID
+   * @param wanted the variants the corrected catalogue lists
+   * @param context the run
+   * @return {@code true} when one does
+   */
+  private static boolean isCorrectedAway(
+      @NotNull UUID guid,
+      @NotNull Map<UUID, ShipTypeP4kVariant> wanted,
+      @NotNull P4kImportContext context) {
+    return !wanted.containsKey(guid)
+        && context.corrections(P4kKind.SHIP, guid.toString()).clear(VARIANT_OF);
   }
 
   /**

@@ -4447,6 +4447,10 @@ nothing:
   one container at one place, or two rows of one vehicle whose counts add up to more than the column
   holds. The list is stored without that correction. A value that no list could hold is refused when
   the correction is made (REQ-P4K-091); one stored before opens the case.
+- **A shop's item list** (REQ-P4K-044) takes the correction of an entry the export cannot read, once
+  every other entry can be read; until then the stored list stays and the correction opens its case.
+  An item a correction takes off the list and a ship a correction states is no variant go without
+  the box of the mass guard (REQ-P4K-012).
 - **The stored item** a list belongs to is the one that holds the record's GUID or moves to it in
   this run (REQ-P4K-055), so a correction reaches its entry in the run of the move. A list whose
   stored item is not the only one is left as it is.

@@ -246,7 +246,7 @@ class P4kReducedCellsTest {
   }
 
   @Test
-  void aSourcedList_isReadWhole_orNotAtAll() {
+  void aSourcedListOfTexts_tellsPerEntryWhatCannotBeRead() {
     String unreadable = "{'state':'unreadable','value':null,'" + MARKER + "':false}";
     String readable = cell("[" + cell("'a'", false) + "," + cell("'b'", false) + "]", false);
     String broken = cell("[" + cell("'a'", false) + "," + unreadable + "]", false);
@@ -254,7 +254,9 @@ class P4kReducedCellsTest {
     assertThat(P4kReducedCells.sourcedTexts(json(readable)).value())
         .extracting(P4kSourced::value)
         .containsExactly("a", "b");
-    assertThat(P4kReducedCells.sourcedTexts(json(broken)).gap()).isEqualTo(P4kGap.UNREADABLE);
+    assertThat(P4kReducedCells.sourcedTexts(json(broken)).value())
+        .extracting(P4kSourced::gap)
+        .containsExactly(null, P4kGap.UNREADABLE);
     assertThat(P4kReducedCells.sourcedTexts(json(unreadable)).gap()).isEqualTo(P4kGap.UNREADABLE);
     assertThat(
             P4kReducedCells.sourcedTexts(

@@ -168,6 +168,7 @@ public class P4kShopReconciler {
     P4kRowIds objects = P4kRowIds.load(entityManager, P4kKind.STARMAP_OBJECT, context);
     Map<UUID, Map<UUID, P4kValueOrigin>> storedItems = storedItems();
     Map<UUID, Set<UUID>> gone = new LinkedHashMap<>();
+    Map<UUID, Set<UUID>> takenOff = new LinkedHashMap<>();
     Map<UUID, Map<@Nullable P4kValueOrigin, Set<UUID>>> reorigined = new LinkedHashMap<>();
     P4kMirroredFacts<P4kShopDto, Shop> place =
         new P4kMirroredFacts<>(
@@ -188,7 +189,7 @@ public class P4kShopReconciler {
       if (rawKind != null && P4kClosedSet.isUnknown(P4kShopKind.class, rawKind)) {
         context.getReport().unknownValue(KIND, record, KIND_FIELD, rawKind);
       }
-      if (record.itemGuids().gap() == P4kGap.UNREADABLE) {
+      if (record.itemList().gap() == P4kGap.UNREADABLE) {
         context.getReport().unreadable(KIND, record, ITEM_GUIDS);
       }
       Shop row = write(record, key, guid, place, byGuid, context);
@@ -196,13 +197,16 @@ public class P4kShopReconciler {
       run.put(guid, new Reconciled(record, row));
       Map<UUID, @Nullable P4kValueOrigin> current = storedItems.getOrDefault(row.getId(), Map.of());
       Map<UUID, @Nullable P4kValueOrigin> wanted =
-          record.itemGuids().keepsStored()
+          record.itemList().keepsStored()
               ? unattested(current.keySet())
               : itemOrigins(record, items);
       P4kLinkDiff<UUID> diff = P4kLinkDiff.of(wanted.keySet(), current.keySet());
-      if (!diff.removed().isEmpty()) {
-        gone.put(row.getId(), diff.removed());
-      }
+      Set<UUID> corrected = takenOff(record, wanted.keySet(), items, context);
+      Map<Boolean, Set<UUID>> removed =
+          diff.removed().stream()
+              .collect(Collectors.partitioningBy(corrected::contains, Collectors.toSet()));
+      gone.put(row.getId(), removed.get(false));
+      takenOff.put(row.getId(), removed.get(true));
       if (context.isApply()) {
         attest(record, row, place);
         diff.added()
@@ -221,6 +225,9 @@ public class P4kShopReconciler {
                 storedItems.values().stream().mapToInt(Map::size).sum(),
                 gone.values().stream().mapToInt(Set::size).sum());
     if (context.isApply()) {
+      takenOff.forEach((shopId, itemIds) ->
+          P4kLinkDiff.inChunks(
+              List.copyOf(itemIds), chunk -> itemRepository.deleteLinks(shopId, chunk)));
       gone.forEach((shopId, itemIds) ->
           P4kLinkDiff.inChunks(
               List.copyOf(itemIds),
@@ -333,6 +340,30 @@ public class P4kShopReconciler {
       }
     }
     return origins;
+  }
+
+  /**
+   * Lists the items a correction takes off a shop's list, which neither count for the mass guard
+   * nor stay behind it (REQ-P4K-092).
+   *
+   * @param record the corrected record
+   * @param wanted the item ids of its list
+   * @param items the items by GUID
+   * @param context the run
+   * @return the ids of the items only the uncorrected list names
+   */
+  @NotNull
+  private static Set<UUID> takenOff(
+      @NotNull P4kShopDto record,
+      @NotNull Set<UUID> wanted,
+      @NotNull P4kRowIds items,
+      @NotNull P4kImportContext context) {
+    if (!(context.corrections(KIND, record.guid()).raw() instanceof P4kShopDto raw)) {
+      return Set.of();
+    }
+    return itemOrigins(raw, items).keySet().stream()
+        .filter(id -> !wanted.contains(id))
+        .collect(Collectors.toUnmodifiableSet());
   }
 
   /**

@@ -279,6 +279,21 @@ final class P4kRecordPaths {
   }
 
   /**
+   * Tells whether a list holds an entry the catalogue cannot read.
+   *
+   * @param root the record
+   * @param path the list's path
+   * @return {@code true} when one of its entries is missing for that reason
+   */
+  static boolean hasUnreadEntry(@NotNull Record root, @NotNull P4kCorrectionPath path) {
+    Located located = read(root, path, null);
+    return located != null
+        && located.value() instanceof List<?> list
+        && list.stream()
+            .anyMatch(entry -> entry instanceof P4kSourced<?> sourced && sourced.keepsStored());
+  }
+
+  /**
    * Rebuilds a record with the value below one of its components replaced.
    *
    * @param node the record
