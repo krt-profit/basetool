@@ -359,7 +359,8 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
 - Other members' hangar ships enter only through a mission route's route fleet.
 - A hangar ship counts as its type with a **loadout** (REQ-LOADOUT-044). The active loadout is preset,
   the default loadout when none is active; per ship the member can pick another stored loadout or
-  the default one. Its location neither sets nor presets the start. A catalogue ship type never has
+  the default one. A chosen loadout that exists no more is replaced by the active one, and the answer
+  says so. A request names a hangar ship at most once. Its location neither sets nor presets the start. A catalogue ship type never has
   a loadout.
 - **A hangar ship is offered by its effective cargo capacity,** not by its type's: with cargo modules
   a ship is offered whose type has no cargo space, and one whose loadout leaves 0 SCU is greyed out
@@ -374,7 +375,7 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
 
 - [x] A list of 11 ships, another member's hangar ship or a type without a quantum drive is refused.
 - [ ] A Retaliator with cargo modules is offered; a hangar ship with 0 SCU is refused with the reason.
-- [ ] A loadout of another ship, or of another member, is refused.
+- [x] A loadout of another ship, or of another member, is refused.
 
 **Enforced by (the ship list without loadouts):** `RouteRequestValidationTest`,
 `RouteShipResolverTest`, `StoredQuantumDriveCatalogueTest`
@@ -396,8 +397,9 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
 **Acceptance**
 
 - [x] A complete freight total wins; an incomplete one falls back with the mining exclusion.
-- [ ] The reserve lowers the planned capacity and cannot exceed it.
-- [ ] A loadout that changes no cargo grid leaves the type's value, its fallback included.
+- [x] The reserve lowers the planned capacity and cannot exceed it. A ship whose whole hold is
+  reserved trades nothing.
+- [x] A loadout that changes no cargo grid leaves the type's value, its fallback included.
 
 #### REQ-TRADE-019 — The effective drive is the request's, else the loadout's, else the default
 
@@ -637,8 +639,8 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 - The request names an avoided connection by the orbits of its two gateways. A connection or system
   the graph does not hold is passed over.
 - Both lists are kept per browser like the rest of the form and enter the fingerprint
-  (REQ-TRADE-040). The result names the connections and systems that no longer exist, so that the
-  form can say that they have no effect.
+  (REQ-TRADE-040). The job says how many of the named connections and systems no longer exist, so
+  that the form can say that they have no effect; its stored request holds only the others.
 - No jump connection carries a risk value; risk enters only through the two lists.
 
 **Acceptance**
@@ -870,10 +872,18 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 
 - A search or an edit step starts a **route job**: `202` with a job id. The job lives in Redis with
   its owner, channel, status, input fingerprint, data version, result and intermediate results; it
-  expires 30 minutes after it ends. The worker renews a lease of 15 seconds every second; when a
+  expires 30 minutes after it ends. The worker renews a lease of 15 seconds every second, on a
+  thread that does nothing else, so a slow database or a large result ends no healthy job; when a
   backend dies, the lease expires and the job ends as "aborted, start again". A backend that shuts
   down gives its leases back at once.
-- Without Redis no job starts, is read or stopped: `503`.
+- **Every** computation is a job, a taken alternative included. Before a job starts, only checks
+  without a computation refuse a request.
+- A member keeps the 40 newest jobs (`traderoute.jobs.kept`), web and exchange together; a further
+  one ends the oldest, which then reads as expired.
+- The keys carry the backend's version and build time. An update reads nothing an earlier version
+  wrote: jobs of before the update read as expired. An entry that cannot be read counts as gone.
+- Without Redis no job starts, is read or stopped: `503`, after 2 s at most per command when Redis
+  does not answer (`spring.data.redis.timeout`).
 - A job is read, stopped and saved from only by its member, through the channel that started it
   (the web, or one exchange client).
 
@@ -881,8 +891,13 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 
 - [x] Another member, or the same member through another channel, gets `404` for the job.
 - [x] An expired lease ends the job as aborted.
+- [x] A result that takes longer than the lease to describe ends no job.
+- [x] A Redis that accepts connections and never answers gives `503` within the limit.
+- [x] A job beyond the limit ends the member's oldest one and no other member's.
+- [x] An unreadable entry reads as an expired job, and the next equal request computes anew.
 
-**Enforced by:** `RouteJobsTest`, `RouteJobsControllerTest`, `RedisSharedStoreIntegrationTest`
+**Enforced by:** `RouteJobsTest`, `RouteJobsControllerTest`, `RedisSharedStoreIntegrationTest`,
+`SilentRedisTest`, `StoredRouteTest`
 
 #### REQ-TRADE-040 — Finished jobs are a result cache shared across members
 
@@ -903,7 +918,7 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 
 - [x] Two members with identical effective inputs get one computation.
 - [x] Changing any listed input changes the fingerprint.
-- [ ] A cached result shows a second member no mark from the first one's loadout.
+- [x] A cached result shows a second member no mark from the first one's loadout.
 
 **Enforced by:** `RouteFingerprintTest`, `RouteJobsTest`
 
@@ -939,7 +954,10 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   worked off in under half a minute.
 - **Fast lane:** re-plan cargo, candidates for a position and alternative commodities at a stop; its
   own executor of 2 threads with a short queue. Fast-lane jobs neither count as a search nor cancel
-  one.
+  one. At most two edit steps of a member wait or run on a replica at a time, web and exchange
+  together, so that one member cannot fill the lane; a further one answers `429`
+  (`TRADE_ROUTE_EDIT_LIMIT_REACHED`) with `Retry-After` 2 s. An edit step honours a stop and the
+  deadline like a search and then answers with what it has.
 - **One search job per member and channel:** a new search of a channel replaces its older one.
 - A budget per member for route jobs of both lanes, web and exchange together, counted across the
   replicas (30 per clock minute, `traderoute.jobs.budget`); beyond it `429` with `Retry-After` up to
@@ -951,6 +969,7 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 
 - [x] A second web search of the member cancels the first; a fast-lane job does not.
 - [x] A waiting web long job starts before an earlier waiting exchange long job.
+- [x] A member's third edit step is refused while another member's is taken.
 
 **Enforced by:** `JobLaneTest`, `RouteJobsTest`, `JobBudgetTest`
 
@@ -1011,7 +1030,9 @@ engine. The web calls are `POST /api/v1/trade-routes/jobs/{replan,optimise,candi
 
 A terminal at which the longer route would trade nothing is no candidate, unless its onward flight
 is worth it or it is a missing forced terminal (REQ-TRADE-061). Alternatives a member takes are added
-to the plan in full or the step is refused (`TRADE_ROUTE_PATH_NOT_FITTING`).
+to the plan in full or the step is refused (`TRADE_ROUTE_PATH_NOT_FITTING`): with `409` when the
+data holds no offer for it any more, otherwise as the job's result, which then holds that code and no
+route.
 
 A block refuses, before it starts a job: an unknown or expired base (`404`); a base that is a list or
 has no route at the index, a missing base where cargo is kept, and kept cargo of another number of
@@ -1023,12 +1044,14 @@ Every block takes the member's sold-out and no-demand marks (closed offers and r
 quantities) and an optional **fixed prefix**: done stops and loading jobs with actual quantities and
 prices, cargo aboard and cash at hand (a flight's frozen part, or the hold mode of building stop by
 stop). In a convoy, candidates are first scored with the combined hold, the best 20 re-planned
-exactly, the best 10 shown.
+exactly, the best 10 shown. When such a comparison is stopped or reaches the deadline, the best 3 of
+each ranking are still planned exactly, so the answer holds what was found.
 
 **Acceptance**
 
 - [x] A block on an expired base fails with "unknown or expired job"; re-plan cargo then runs
   without one.
+- [x] A convoy's comparison stopped at any point answers with exactly planned candidates.
 - [ ] The fixed prefix is never changed by a block.
 
 **Enforced by:** `EditedCargoTest`, `RouteEditorTest`, `CandidateSearchTest`, `RouteReplanTest`,
@@ -1366,6 +1389,7 @@ of a saved, unit or mission route is in the sections of those routes.
 **Acceptance**
 
 - [x] Taken alternatives never exceed the freed hold or cash; the rest of the plan stays unchanged.
+- [x] A taken alternative that does not fit ends the job with the refusal and without a route.
 - [x] Sell-side insert candidates all buy the unsold commodity.
 
 **Enforced by:** `EditedCargoTest`, `CandidateSearchTest`, `RouteChoicesTest`
