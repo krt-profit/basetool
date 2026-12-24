@@ -265,6 +265,12 @@ class PersonalDataExportColumnCoverageTest {
           Map.entry("ship_active_loadout.created_at", MARK_BOOKKEEPING),
           Map.entry("ship_active_loadout.updated_at", MARK_BOOKKEEPING),
           Map.entry(
+              "trade_route_saved.route",
+              "The computed stops and cargo; the section exports the request and the figures."),
+          Map.entry(
+              "trade_route_saved.ships",
+              "What the computation counted with for each ship of the exported request."),
+          Map.entry(
               "ship_loadout.place",
               "Which of the ship's ten places the loadout takes; no statement about the member."),
           Map.entry("purchasing_deal.mission_id", INTERNAL_LINK),

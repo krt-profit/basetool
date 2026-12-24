@@ -911,8 +911,9 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 - [x] A job beyond the limit ends the member's oldest one and no other member's.
 - [x] An unreadable entry reads as an expired job, and the next equal request computes anew.
 
-**Enforced by:** `RouteJobsTest`, `RouteJobStoreTest`, `RouteJobsOutageTest`, `RouteJobsControllerTest`,
-`RedisSharedStoreIntegrationTest`, `SharedStoreConfigTest`, `SilentRedisTest`, `StoredRouteTest`
+**Enforced by:** `RouteJobsTest`, `RouteJobStoreTest`, `RouteJobsOutageTest`,
+`RouteJobsControllerTest`, `RedisSharedStoreIntegrationTest`, `SharedStoreConfigTest`,
+`SilentRedisTest`, `StoredRouteTest`
 
 #### REQ-TRADE-040 — Finished jobs are a result cache shared across members
 
@@ -1781,24 +1782,31 @@ routes page and route pages below.
 
 **Acceptance**
 
-- [ ] A save without a readable job result of the member, or with a snapshot in the body, is
+- [x] A save without a readable job result of the member, or with a snapshot in the body, is
   refused.
-- [ ] The stored snapshot equals the job result it was saved from.
+- [x] The stored snapshot equals the job result it was saved from.
+
+**Enforced by:** `SavedRouteServiceTest`, `SavedRoutesControllerTest`
 
 #### REQ-TRADE-081 — A saved route has a name, an optional note and a limit of 50
 
 - A **name** is required, prefilled with the stop sequence (REQ-TRADE-079), at most 80 characters,
   not unique. An optional **note** of at most 500 characters is member free text: it never enters
   audit details, logs, metrics or traces.
+- The person search (REQ-SEC-060) finds the name like any other text. A hit in the note names the
+  member and leaves the text out, as with a loadout's note (REQ-LOADOUT-051).
 - At most **50 saved routes** per member, a named constant; saving at the limit is refused with a
   hint.
 - Deleting asks first and is then immediate and final; the route's shares stay (REQ-TRADE-092).
 
 **Acceptance**
 
-- [ ] The 51st save is refused and stores nothing.
-- [ ] A name over 80 or a note over 500 characters is refused.
+- [x] The 51st save is refused and stores nothing.
+- [x] A name over 80 or a note over 500 characters is refused.
+- [x] A hit of the person search in a note carries no excerpt.
 - [ ] A deleted saved route's shares still open.
+
+**Enforced by:** `SavedRouteServiceTest`, `SavedRoutesControllerTest`
 
 #### REQ-TRADE-082 — A saved route locks its label and its content apart
 
@@ -1809,8 +1817,10 @@ routes page and route pages below.
 
 **Acceptance**
 
-- [ ] A rename and a concurrent content update both succeed.
-- [ ] A content update or a delete on a stale content version answers `409` and changes nothing.
+- [x] A rename and a concurrent content update both succeed.
+- [x] A content update or a delete on a stale content version answers `409` and changes nothing.
+
+**Enforced by:** `SavedRouteServiceTest`
 
 #### REQ-TRADE-083 — A saved route belongs to its member alone
 
@@ -1820,8 +1830,10 @@ routes page and route pages below.
 
 **Acceptance**
 
-- [ ] Another member's saved route answers `404` on every verb.
-- [ ] Deleting an account deletes its saved routes.
+- [x] Another member's saved route answers `404` on every verb.
+- [x] Deleting an account deletes its saved routes.
+
+**Enforced by:** `SavedRouteServiceTest`, `SavedRoutesControllerTest`
 
 #### REQ-TRADE-084 — Opening a saved route re-plans its cargo with the request resolved again
 
@@ -3292,7 +3304,9 @@ A new `AuditDomain` `TRADE_ROUTE` ("Handelsrouten"), `ADMIN` only like every are
 
 **Acceptance**
 
-- [ ] A route named with a member's handle records no handle in its label or details.
+- [x] A route named with a member's handle records no handle in its label or details.
+
+**Enforced by:** `SavedRouteServiceTest`
 
 #### REQ-TRADE-172 — Mission routes are audited in `MISSION`
 

@@ -77,7 +77,10 @@ public enum TradeRouteProblemCode implements ProblemCode {
   TRADE_ROUTE_BUILD_START_INVALID(HttpStatus.BAD_REQUEST),
 
   /** Only an edit that appends one stop can hold the earlier cargo (REQ-TRADE-056). */
-  TRADE_ROUTE_HOLD_NOT_ALLOWED(HttpStatus.BAD_REQUEST);
+  TRADE_ROUTE_HOLD_NOT_ALLOWED(HttpStatus.BAD_REQUEST),
+
+  /** The member keeps as many saved routes as a member may. */
+  TRADE_ROUTE_SAVED_LIMIT_REACHED(HttpStatus.CONFLICT);
 
   /** The status the code is answered with. */
   private final HttpStatus status;

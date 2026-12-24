@@ -28,18 +28,19 @@ import org.springframework.stereotype.Component;
 
 /**
  * The trade-route module's part of the Art. 15 / Art. 20 data export: the member's own stop
- * overheads (REQ-SEC-058).
+ * overheads and saved routes (REQ-SEC-058).
  */
 @Component
-class StopOverheadsExportSections implements PersonalDataExportSection {
+class TradeRouteExportSections implements PersonalDataExportSection {
 
-  private static final int POSITION = 510;
+  private static final int OVERHEADS_POSITION = 510;
+  private static final int SAVED_POSITION = 520;
 
   @Override
   public @NotNull List<Section> sections() {
     return List.of(
         new Section(
-                POSITION,
+                OVERHEADS_POSITION,
                 "tradeRouteStopOverheads",
                 ART_15_20,
                 "Set by the member: minutes per kind of place; an empty value is the default.",
@@ -52,6 +53,23 @@ class StopOverheadsExportSections implements PersonalDataExportSection {
                 FROM trade_route_stop_overheads o
                 WHERE o.user_id = :userId
                 """)
-            .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER));
+            .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER),
+        new Section(
+                SAVED_POSITION,
+                "tradeRoutesSaved",
+                ART_15_20,
+                "Saved by the member: name, note and request; the stops come from the computed"
+                    + " route.",
+                """
+                SELECT r.name, r.note, r.title, r.request::text AS request, r.stop_count,
+                       r.ship_count, r.profit, r.seconds, r.profit_per_hour, r.created_at,
+                       r.updated_at, r.last_opened_at
+                FROM trade_route_saved r
+                WHERE r.user_id = :userId
+                ORDER BY r.created_at, r.id
+                """)
+            .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER)
+            .scrubbing("name", "note")
+            .keeping("title", "The stop sequence: terminal names of the synced catalogue."));
   }
 }

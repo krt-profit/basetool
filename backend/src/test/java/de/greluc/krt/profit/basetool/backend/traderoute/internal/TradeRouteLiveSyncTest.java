@@ -62,11 +62,23 @@ class TradeRouteLiveSyncTest {
   }
 
   @Test
+  void aMembersChangedSavedRoutesAreAnnouncedInTheirOwnRoom() {
+    when(tool.isEnabled()).thenReturn(true);
+
+    liveSync.savedChanged(MEMBER);
+
+    verify(publisher)
+        .publishAfterCommit(
+            LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_OWN, MEMBER), List.of("saved"));
+  }
+
+  @Test
   void nothingIsPublishedWhileTheToolIsOff() {
     when(tool.isEnabled()).thenReturn(false);
 
     liveSync.dataVersionBuilt();
     liveSync.overheadsChanged(MEMBER);
+    liveSync.savedChanged(MEMBER);
 
     verifyNoInteractions(publisher);
   }

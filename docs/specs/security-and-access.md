@@ -2485,7 +2485,7 @@ family decides, so a sub-family can differ from its parent.
 | `/api/v1/special-commands/*/members/**`, `/api/v1/squadrons/*/members/**` | **new** — member rosters |
 | `/api/v1/terms/**` | **new** — `/terms/status` is the caller's own acceptance |
 | `/api/v1/starmap/measurements` | what a member measures and the ship they fly |
-| `/api/v1/trade-routes/**` | a member's own route jobs, ships and stop overheads (REQ-TRADE-014, REQ-TRADE-039) |
+| `/api/v1/trade-routes/**` | a member's own route jobs, ships, stop overheads and saved routes (REQ-TRADE-014, REQ-TRADE-039, REQ-TRADE-080) |
 
 Revalidatable: `announcements/current` (the public banner), `app`, `blueprints`, `cities`, `frequency-types`, `game-items`,
 `job-types`, `kommando-groups`, `locations`, `manufacturers`, `material-categories`,
@@ -3873,7 +3873,9 @@ account keeps its own choice, because a choice is not a belonging that can be he
 #### Amendment (REQ-TRADE-027)
 
 The member's stop overheads for trade routes (`trade_route_stop_overheads.user_id`,
-`StopOverheadsUserReassignment`, position 230) stay with the source account for the same reason.
+`TradeRouteUserReassignment`, position 240) stay with the source account for the same reason. Its
+saved routes (`trade_route_saved.user_id`) follow the member, also beyond the limit of 50, which
+only refuses a further save.
 
 #### Amendment (ADR-0298)
 

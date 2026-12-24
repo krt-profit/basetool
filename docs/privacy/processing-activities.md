@@ -99,6 +99,9 @@ requires it and duplicating it into further files spreads personal data for no g
   units; exported, erased with the account, REQ-ORG-031),
   `trade_route_stop_overheads` (the member's own stop times for trade routes in minutes per kind of
   place, no free text; exported, erased with the account, REQ-TRADE-027),
+  `trade_route_saved` (a member's saved trade routes with name and note, both free text; exported,
+  erased with the account; the admin name search names the member of a hit in a note and never shows
+  its text, REQ-TRADE-080, REQ-TRADE-081),
   `material_exchange_*`, `material_claim`,
   `announcement`.
 - **Transient only:** while a member has a mission open, the frontend shares their handle and the

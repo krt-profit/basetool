@@ -1,0 +1,223 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.internal.saved;
+
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.TradeRouteAuditEventType;
+import de.greluc.krt.profit.basetool.backend.kernel.Entities;
+import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoute;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
+import java.time.Clock;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Keeps each member's own saved routes (REQ-TRADE-080 to REQ-TRADE-083). A route of another member
+ * answers like one that does not exist.
+ */
+@Service
+@RequiredArgsConstructor
+public class SavedRouteService {
+
+  /** How many routes a member keeps. */
+  static final int MAX_PER_MEMBER = 50;
+
+  private final SavedRouteRepository routes;
+  private final JobRoutes computed;
+  private final AuditRecorder auditRecorder;
+  private final TradeRouteLiveSync liveSync;
+  private final Clock clock;
+
+  /**
+   * Lists a member's saved routes.
+   *
+   * @param memberId the member
+   * @return the routes, last opened first
+   */
+  @NotNull
+  @Unmodifiable
+  @Transactional(readOnly = true)
+  public List<SavedRouteSummary> list(@NotNull UUID memberId) {
+    return List.copyOf(routes.findSummaries(memberId));
+  }
+
+  /**
+   * Saves a route one of the member's jobs found.
+   *
+   * @param owner the member and the channel the job was started through
+   * @param request the job's route and its label
+   * @return the saved route
+   * @throws TradeRouteProblemException when the member has no such route, or keeps too many already
+   */
+  @NotNull
+  @Transactional
+  public SavedRouteSummary save(@NotNull JobOwner owner, @NotNull SavedRouteCreateRequest request) {
+    UUID memberId = owner.memberId();
+    routes.lockLimit(memberId);
+    if (routes.countByUserId(memberId) >= MAX_PER_MEMBER) {
+      throw new TradeRouteProblemException(
+          TradeRouteProblemCode.TRADE_ROUTE_SAVED_LIMIT_REACHED, "error.traderoute.saved.limit");
+    }
+    SavedRoute route = new SavedRoute();
+    route.setUserId(memberId);
+    route.setName(request.name());
+    route.setNote(request.note());
+    route.setLastOpenedAt(clock.instant().truncatedTo(ChronoUnit.MICROS));
+    route.setContent(contentOf(request.source(), owner));
+    return written(route, TradeRouteAuditEventType.SAVED_ROUTE_CREATED, route.getContentVersion());
+  }
+
+  /**
+   * Replaces the name and the note.
+   *
+   * @param memberId the member
+   * @param routeId the saved route
+   * @param request the label and the counter it is based on
+   * @return the saved route after the change
+   * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when the counter is
+   *     stale
+   */
+  @NotNull
+  @Transactional
+  public SavedRouteSummary changeLabel(
+      @NotNull UUID memberId, @NotNull UUID routeId, @NotNull SavedRouteLabelRequest request) {
+    SavedRoute route = lockOwn(memberId, routeId);
+    OptimisticLock.checkRequired(
+        route.getLabelVersion(), request.labelVersion(), SavedRoute.class, routeId);
+    if (route.getName().equals(request.name()) && Objects.equals(route.getNote(), request.note())) {
+      return summary(route);
+    }
+    route.setName(request.name());
+    route.setNote(request.note());
+    route.setLabelVersion(route.getLabelVersion() + 1);
+    return written(
+        route, TradeRouteAuditEventType.SAVED_ROUTE_LABEL_CHANGED, route.getLabelVersion());
+  }
+
+  /**
+   * Replaces the request, the stops and the snapshot by those of a route one of the member's jobs
+   * found.
+   *
+   * @param owner the member and the channel the job was started through
+   * @param routeId the saved route
+   * @param request the job's route and the counter the change is based on
+   * @return the saved route after the change
+   * @throws TradeRouteProblemException when the member has no such computed route
+   * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when the counter is
+   *     stale
+   */
+  @NotNull
+  @Transactional
+  public SavedRouteSummary replaceContent(
+      @NotNull JobOwner owner, @NotNull UUID routeId, @NotNull SavedRouteContentRequest request) {
+    SavedRoute route = lockOwn(owner.memberId(), routeId);
+    OptimisticLock.checkRequired(
+        route.getContentVersion(), request.contentVersion(), SavedRoute.class, routeId);
+    route.setContent(contentOf(request.source(), owner));
+    route.setContentVersion(route.getContentVersion() + 1);
+    return written(
+        route, TradeRouteAuditEventType.SAVED_ROUTE_CONTENT_REPLACED, route.getContentVersion());
+  }
+
+  /**
+   * Deletes a saved route for good.
+   *
+   * @param memberId the member
+   * @param routeId the saved route
+   * @param contentVersion the counter of the content the caller last saw
+   * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when the counter is
+   *     stale
+   */
+  @Transactional
+  public void delete(@NotNull UUID memberId, @NotNull UUID routeId, long contentVersion) {
+    SavedRoute route = lockOwn(memberId, routeId);
+    OptimisticLock.checkRequired(
+        route.getContentVersion(), contentVersion, SavedRoute.class, routeId);
+    routes.delete(route);
+    announce(route, TradeRouteAuditEventType.SAVED_ROUTE_DELETED, contentVersion);
+  }
+
+  @NotNull
+  private SavedRoute lockOwn(@NotNull UUID memberId, @NotNull UUID routeId) {
+    return Entities.require(routes.lockOwn(routeId, memberId), "Saved route not found");
+  }
+
+  @NotNull
+  private RouteContent contentOf(@NotNull RouteBase source, @NotNull JobOwner owner) {
+    JobRoute found = computed.read(source, owner);
+    return new RouteContent(found.request(), found.ships(), found.route(), found.dataVersion());
+  }
+
+  @NotNull
+  private SavedRouteSummary written(
+      @NotNull SavedRoute route, @NotNull TradeRouteAuditEventType event, long version) {
+    SavedRoute stored = routes.saveAndFlush(route);
+    announce(stored, event, version);
+    return summary(stored);
+  }
+
+  private void announce(
+      @NotNull SavedRoute route, @NotNull TradeRouteAuditEventType event, long version) {
+    RouteContent content = route.getContent();
+    auditRecorder.record(
+        event,
+        route.getId(),
+        content.auditLabel(),
+        route.getUserId(),
+        AuditDetails.of("stops", content.getStopCount())
+            .with("ships", content.getShipCount())
+            .with("version", version));
+    liveSync.savedChanged(route.getUserId());
+  }
+
+  @NotNull
+  private static SavedRouteSummary summary(@NotNull SavedRoute route) {
+    RouteContent content = route.getContent();
+    return new SavedRouteSummary(
+        route.getId(),
+        route.getName(),
+        route.getNote(),
+        content.getTitle(),
+        content.getStopCount(),
+        content.getShipCount(),
+        content.getProfit(),
+        content.getSeconds(),
+        content.getProfitPerHour(),
+        route.getLabelVersion(),
+        route.getContentVersion(),
+        route.getCreatedAt(),
+        route.getLastOpenedAt());
+  }
+}

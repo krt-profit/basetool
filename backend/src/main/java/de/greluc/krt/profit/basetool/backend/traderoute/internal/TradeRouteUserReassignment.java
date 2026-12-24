@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
+import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRows;
 import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRowsMover;
 import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRowsReassignment;
 import java.util.List;
@@ -26,11 +27,11 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /**
- * The trade-route module's part of the account merge: the stop overheads stay with the source
- * account, so the surviving account keeps its own (REQ-SEC-046).
+ * The trade-route module's part of the account merge: the saved routes follow the member; the stop
+ * overheads stay with the source account, so the surviving account keeps its own (REQ-SEC-046).
  */
 @Component
-class StopOverheadsUserReassignment extends OwnedRowsReassignment {
+class TradeRouteUserReassignment extends OwnedRowsReassignment {
 
   private static final int POSITION = 240;
 
@@ -39,7 +40,11 @@ class StopOverheadsUserReassignment extends OwnedRowsReassignment {
    *
    * @param mover the engine that runs the statements
    */
-  StopOverheadsUserReassignment(@NotNull OwnedRowsMover mover) {
-    super(mover, POSITION, List.of(), List.of("trade_route_stop_overheads.user_id"));
+  TradeRouteUserReassignment(@NotNull OwnedRowsMover mover) {
+    super(
+        mover,
+        POSITION,
+        List.of(OwnedRows.of("trade_route_saved", "user_id")),
+        List.of("trade_route_stop_overheads.user_id"));
   }
 }

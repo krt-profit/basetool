@@ -521,6 +521,7 @@ Besides the exchange's gate contract (`404 NOT_FOUND`, `403 SCOPE_MISSING`, `403
 | `TRADE_ROUTE_LONG_SLOT_FULL` | 503 | the long slot's queue is full |
 | `TRADE_ROUTE_FAST_LANE_BUSY` | 503 | the fast lane's queue is full |
 | `TRADE_ROUTE_EDIT_LIMIT_REACHED` | 429 | two edit steps of the member wait or run already, web and exchange together |
+| `TRADE_ROUTE_SAVED_LIMIT_REACHED` | 409 | the member keeps 50 saved routes already |
 | `TRADE_ROUTE_JOB_EXPIRED` | 404 | a job or base job unknown, expired or of another member or channel |
 | `TRADE_ROUTE_BASE_NOT_USABLE` | 409 | a list result named as base or saved, or a flight base whose counter moved |
 | `TRADE_ROUTE_UNKNOWN_REFERENCE` | 400 | an id that names no terminal, system, commodity, category, ship type, drive or hangar ship |

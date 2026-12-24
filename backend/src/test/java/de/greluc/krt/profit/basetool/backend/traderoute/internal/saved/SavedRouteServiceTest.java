@@ -1,0 +1,271 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.internal.saved;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditEvent;
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
+import de.greluc.krt.profit.basetool.backend.audit.api.TradeRouteAuditEventType;
+import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
+import jakarta.persistence.EntityManager;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.transaction.annotation.Transactional;
+
+/** The routes a member keeps (REQ-TRADE-080 to REQ-TRADE-083). */
+@SpringBootTest
+@Transactional
+class SavedRouteServiceTest {
+
+  @Autowired private SavedRouteService service;
+  @Autowired private SavedRouteRepository routes;
+  @Autowired private TradeRouteUserErasure erasure;
+  @Autowired private RouteJobs jobs;
+  @Autowired private AuditEventRepository audits;
+  @Autowired private ApplicationContext context;
+  @Autowired private EntityManager entityManager;
+  @Autowired private JdbcTemplate jdbc;
+
+  private final RandomRoutes made = new RandomRoutes();
+  private HangarFixtures accounts;
+  private JobOwner owner;
+  private UUID member;
+
+  @BeforeEach
+  void seed() {
+    accounts = HangarFixtures.of(context).withTag("SavedRoute" + UUID.randomUUID());
+    member = accounts.member("one").getId();
+    owner = new JobOwner(member, RouteJobChannel.WEB);
+  }
+
+  @Test
+  void aSavedRouteIsWhatTheJobFound_withoutTheMarksOfTheWorkingState() {
+    TradeRoute found = made.route();
+
+    SavedRouteSummary saved = service.save(owner, create(found, " Ore run ", "  "));
+
+    entityManager.flush();
+    entityManager.clear();
+    SavedRoute stored = routes.findById(saved.id()).orElseThrow();
+    RouteContent content = stored.getContent();
+    assertThat(stored.getName()).isEqualTo("Ore run");
+    assertThat(stored.getNote()).isNull();
+    assertThat(content.getRoute()).isEqualTo(found.withMarks(List.of()).withChange(null));
+    assertThat(content.getRequest()).isEqualTo(JobsForSaving.REQUEST);
+    assertThat(content.getShips()).isEqualTo(JobsForSaving.SHIPS);
+    assertThat(content.getDataVersion()).isEqualTo(JobsForSaving.DATA_VERSION);
+    assertThat(saved.title()).isEqualTo(found.title());
+    assertThat(saved.stops()).isEqualTo(found.stops().size() - 1);
+    assertThat(service.list(member)).containsExactly(saved);
+  }
+
+  @Test
+  void theListIsOrderedByTheLastOpening() {
+    UUID first = saved("first").id();
+    UUID second = saved("second").id();
+    jdbc.update(
+        "UPDATE trade_route_saved SET last_opened_at = now() + interval '1 day' WHERE id = ?",
+        first);
+
+    assertThat(service.list(member))
+        .extracting(SavedRouteSummary::id)
+        .containsExactly(first, second);
+  }
+
+  @Test
+  void theFiftyFirstRouteIsRefusedAndAnotherMembersNot() {
+    RouteBase source = JobsForSaving.ended(jobs, owner, made.route());
+    for (int number = 0; number < SavedRouteService.MAX_PER_MEMBER; number++) {
+      service.save(owner, new SavedRouteCreateRequest(source, "same name", null, null));
+    }
+
+    assertThatThrownBy(
+            () -> service.save(owner, new SavedRouteCreateRequest(source, "one more", null, null)))
+        .isInstanceOfSatisfying(
+            TradeRouteProblemException.class,
+            refusal -> assertThat(refusal.code()).isEqualTo("TRADE_ROUTE_SAVED_LIMIT_REACHED"));
+    assertThat(service.list(member)).hasSize(50);
+    JobOwner other = new JobOwner(accounts.member("two").getId(), RouteJobChannel.WEB);
+    service.save(
+        other,
+        new SavedRouteCreateRequest(
+            JobsForSaving.ended(jobs, other, made.route()), "theirs", null, null));
+  }
+
+  @Test
+  void labelAndContentEachHaveACounterOfTheirOwn() {
+    SavedRouteSummary seen = saved("before");
+    RouteBase newer = JobsForSaving.ended(jobs, owner, made.route());
+
+    SavedRouteSummary renamed = service.changeLabel(member, seen.id(), label("after", seen));
+    SavedRouteSummary replaced =
+        service.replaceContent(owner, seen.id(), content(newer, seen.contentVersion()));
+
+    assertThat(renamed.labelVersion()).isEqualTo(seen.labelVersion() + 1);
+    assertThat(renamed.contentVersion()).isEqualTo(seen.contentVersion());
+    assertThat(replaced.labelVersion()).isEqualTo(renamed.labelVersion());
+    assertThat(replaced.contentVersion()).isEqualTo(seen.contentVersion() + 1);
+    assertThat(replaced.name()).isEqualTo("after");
+    assertThat(replaced.lastOpenedAt()).isEqualTo(seen.lastOpenedAt());
+  }
+
+  @Test
+  void aStaleCounterIsRefusedAndChangesNothing() {
+    SavedRouteSummary seen = saved("before");
+    RouteBase newer = JobsForSaving.ended(jobs, owner, made.route());
+    SavedRouteSummary current =
+        service.replaceContent(owner, seen.id(), content(newer, seen.contentVersion()));
+    SavedRouteSummary now = service.changeLabel(member, seen.id(), label("after", current));
+
+    isStale(() -> service.changeLabel(member, seen.id(), label("late", seen)));
+    isStale(() -> service.replaceContent(owner, seen.id(), content(newer, seen.contentVersion())));
+    isStale(() -> service.delete(member, seen.id(), seen.contentVersion()));
+
+    assertThat(service.list(member)).containsExactly(now);
+  }
+
+  @Test
+  void anotherMembersRouteAnswersLikeAMissingOne() {
+    SavedRouteSummary mine = saved("mine");
+    JobOwner other = new JobOwner(accounts.member("two").getId(), RouteJobChannel.WEB);
+    RouteBase theirs = JobsForSaving.ended(jobs, other, made.route());
+
+    assertThat(service.list(other.memberId())).isEmpty();
+    isMissing(() -> service.changeLabel(other.memberId(), mine.id(), label("theirs", mine)));
+    isMissing(
+        () -> service.replaceContent(other, mine.id(), content(theirs, mine.contentVersion())));
+    isMissing(() -> service.delete(other.memberId(), mine.id(), mine.contentVersion()));
+    assertThatThrownBy(
+            () -> service.save(owner, new SavedRouteCreateRequest(theirs, "x", null, null)))
+        .isInstanceOfSatisfying(
+            TradeRouteProblemException.class,
+            refusal -> assertThat(refusal.code()).isEqualTo("TRADE_ROUTE_JOB_EXPIRED"));
+    assertThat(service.list(member)).containsExactly(mine);
+  }
+
+  @Test
+  void everyWriteIsAuditedOnceUnderItsStopsAndNeverUnderItsName() {
+    SavedRouteSummary saved = service.save(owner, create(made.route(), "Handle", "of a friend"));
+    SavedRouteSummary renamed =
+        service.changeLabel(
+            member, saved.id(), new SavedRouteLabelRequest("Handle two", "secret", 0L));
+    service.changeLabel(member, saved.id(), label("Handle two", "secret", renamed));
+    service.replaceContent(
+        owner, saved.id(), content(JobsForSaving.ended(jobs, owner, made.route()), 0L));
+    service.delete(member, saved.id(), 1L);
+
+    List<AuditEvent> events = audited();
+    assertThat(events)
+        .extracting(event -> String.valueOf(event.getEventType()))
+        .containsExactlyInAnyOrder(
+            "SAVED_ROUTE_CREATED",
+            "SAVED_ROUTE_LABEL_CHANGED",
+            "SAVED_ROUTE_CONTENT_REPLACED",
+            "SAVED_ROUTE_DELETED");
+    assertThat(events)
+        .allSatisfy(event -> {
+          assertThat(event.getSubjectId()).isEqualTo(saved.id());
+          assertThat(event.getSubjectLabel()).startsWith("Terminal ");
+          assertThat(event.getSubjectLabel() + event.getDetails())
+              .doesNotContain("Handle", "friend", "secret");
+          assertThat(event.getDetails()).contains("stops=9", "ships=1", "version=");
+        });
+  }
+
+  @Test
+  void deletingAnAccountDeletesItsRoutesAndRecordsOneSummary() {
+    saved("one");
+    saved("two");
+    entityManager.flush();
+    entityManager.clear();
+
+    erasure.erase(member, UUID.randomUUID());
+    entityManager.flush();
+    jdbc.update("DELETE FROM user_roles WHERE user_id = ?", member);
+    jdbc.update("DELETE FROM app_user WHERE id = ?", member);
+
+    assertThat(service.list(member)).isEmpty();
+    assertThat(audited())
+        .filteredOn(event ->
+            event.getEventType() == TradeRouteAuditEventType.TRADE_ROUTES_PURGED_ON_USER_DELETION)
+        .singleElement()
+        .satisfies(event -> assertThat(event.getDetails()).contains("savedRoutes=2"));
+  }
+
+  @Test
+  void anAccountWithoutRoutesLeavesNoSummary() {
+    erasure.erase(member, UUID.randomUUID());
+
+    assertThat(audited()).isEmpty();
+  }
+
+  private SavedRouteSummary saved(String name) {
+    return service.save(owner, create(made.route(), name, null));
+  }
+
+  private SavedRouteCreateRequest create(TradeRoute found, String name, String note) {
+    return new SavedRouteCreateRequest(JobsForSaving.ended(jobs, owner, found), name, note, null);
+  }
+
+  private static SavedRouteLabelRequest label(String name, SavedRouteSummary seen) {
+    return label(name, null, seen);
+  }
+
+  private static SavedRouteLabelRequest label(String name, String note, SavedRouteSummary seen) {
+    return new SavedRouteLabelRequest(name, note, seen.labelVersion());
+  }
+
+  private static SavedRouteContentRequest content(RouteBase source, long version) {
+    return new SavedRouteContentRequest(source, version, null);
+  }
+
+  private static void isStale(Runnable write) {
+    assertThatThrownBy(write::run).isInstanceOf(ObjectOptimisticLockingFailureException.class);
+  }
+
+  private static void isMissing(Runnable write) {
+    assertThatThrownBy(write::run).isInstanceOf(NotFoundException.class);
+  }
+
+  private List<AuditEvent> audited() {
+    entityManager.flush();
+    return audits.findAll().stream()
+        .filter(event -> member.equals(event.getTargetUserId()))
+        .toList();
+  }
+}

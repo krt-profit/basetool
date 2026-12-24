@@ -1,0 +1,118 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.internal;
+
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.StopSequenceText;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
+import jakarta.persistence.Column;
+import jakarta.persistence.Embeddable;
+import java.math.BigDecimal;
+import java.util.List;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * What a stored route consists of: the request, the snapshot of the route and, copied out of it,
+ * what a list shows (REQ-TRADE-080). The member's marks and the comparison with an earlier state
+ * belong to the planner and are left out.
+ */
+@Embeddable
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class RouteContent {
+
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(nullable = false)
+  private RouteRequest request;
+
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(nullable = false)
+  private List<RouteJobShip> ships;
+
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(nullable = false)
+  private TradeRoute route;
+
+  @Column(name = "data_version", nullable = false)
+  private String dataVersion;
+
+  @Column(nullable = false)
+  private String title;
+
+  @Column(name = "stop_count", nullable = false)
+  private int stopCount;
+
+  @Column(name = "ship_count", nullable = false)
+  private int shipCount;
+
+  @Column(nullable = false)
+  private BigDecimal profit;
+
+  @Nullable private Double seconds;
+
+  @Column(name = "profit_per_hour")
+  @Nullable
+  private BigDecimal profitPerHour;
+
+  /**
+   * Takes over a computed route.
+   *
+   * @param request the request it answers
+   * @param ships what it counts with for each ship
+   * @param route the route
+   * @param dataVersion the data it was computed on
+   */
+  public RouteContent(
+      @NotNull RouteRequest request,
+      @NotNull List<RouteJobShip> ships,
+      @NotNull TradeRoute route,
+      @NotNull String dataVersion) {
+    this.request = request;
+    this.ships = List.copyOf(ships);
+    this.route = route.withMarks(List.of()).withChange(null);
+    this.dataVersion = dataVersion;
+    this.title = route.title();
+    this.stopCount = route.ownStops().size();
+    this.shipCount = ships.size();
+    this.profit = route.profit();
+    this.seconds = route.seconds();
+    this.profitPerHour = route.profitPerHour();
+  }
+
+  /**
+   * Names the route for the audit log: its stops, never what the member calls it (REQ-TRADE-171).
+   *
+   * @return the stop sequence
+   */
+  @NotNull
+  public String auditLabel() {
+    return StopSequenceText.of(
+        route.stops().stream().map(TradeRouteStop::terminalName).toList(),
+        StopSequenceText.AUDIT_LABEL_BUDGET);
+  }
+}

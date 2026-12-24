@@ -24,7 +24,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteAlternativesReq
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCandidatesRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCargoMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteEdit;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOptimiseRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteReplanRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequestLimits;
@@ -34,7 +33,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteChange;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteFigures;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.ResolvedRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteRequestResolver;
@@ -42,7 +40,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteScope;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoute;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -61,7 +60,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class EditPreparation {
 
-  private final RouteJobs jobs;
+  private final JobRoutes routes;
   private final RouteRequestResolver resolver;
   private final TradeRouteProperties properties;
 
@@ -206,15 +205,8 @@ class EditPreparation {
     if (edit.base() == null) {
       return EditDraft.without(edit);
     }
-    RouteJob job = jobs.read(edit.base().jobId(), owner);
-    TradeRouteResult result = job.result();
-    if (!job.kind().yieldsRoutes()
-        || !job.status().isEnded()
-        || result == null
-        || edit.base().routeIndex() >= result.routes().size()) {
-      throw unusableBase("error.traderoute.edit.base");
-    }
-    return EditDraft.of(edit, job.request(), result.routes().get(edit.base().routeIndex()));
+    JobRoute base = routes.read(edit.base(), owner);
+    return EditDraft.of(edit, base.request(), base.route());
   }
 
   /** Builds a route from the request's start terminal when nothing is there yet. */
