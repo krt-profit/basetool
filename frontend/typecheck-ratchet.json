@@ -405,6 +405,7 @@
       "starmap/starmap-message.js",
       "starmap/starmap-model.js",
       "starmap/starmap-navigator.js",
+      "starmap/starmap-node-signs.js",
       "starmap/starmap-notes.js",
       "starmap/starmap-overlay-svg.js",
       "starmap/starmap-overlay.js",
