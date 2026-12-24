@@ -86,6 +86,18 @@ public final class StringNormalization {
   }
 
   /**
+   * Strips a text and composes its characters (Unicode NFC), the form every stored text has.
+   *
+   * @param value the candidate value, may be {@code null}
+   * @return the text to store, or {@code null} when {@code value} is {@code null} or blank
+   */
+  @Contract(value = "null -> null", pure = true)
+  public static @Nullable String stripAndCompose(@Nullable String value) {
+    String stripped = trimToNull(value);
+    return stripped == null ? null : normalizeAndCap(stripped, Integer.MAX_VALUE);
+  }
+
+  /**
    * Full inbound-string pipeline: {@link String#trim()}, optionally ASCII-empty to {@code null},
    * then {@link #normalizeAndCap(String, int)}. A {@code null} input stays {@code null}.
    *

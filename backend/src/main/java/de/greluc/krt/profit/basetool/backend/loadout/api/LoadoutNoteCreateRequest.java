@@ -34,9 +34,9 @@ public record LoadoutNoteCreateRequest(
     @NotBlank @Size(max = LoadoutLimits.MAX_SLOT_PATH) String slot,
     @NotBlank @Size(max = LoadoutLimits.MAX_NOTE) String text) {
 
-  /** Strips the text. */
+  /** Strips and composes the text. */
   public LoadoutNoteCreateRequest {
-    text = StringNormalization.trimToNull(text);
+    text = StringNormalization.stripAndCompose(text);
   }
 
   /**

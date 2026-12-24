@@ -73,7 +73,10 @@ public class LoadoutSlotController {
     @ApiResponse(responseCode = "200", description = "The slots and the parts left out."),
     @ApiResponse(
         responseCode = "400",
-        description = "LOADOUT_SLOT_NOT_SETTABLE or LOADOUT_PART_DOES_NOT_FIT."),
+        description =
+            "LOADOUT_SLOT_NAMED_TWICE, LOADOUT_SLOT_NOT_SETTABLE, LOADOUT_PART_DOES_NOT_FIT,"
+                + " LOADOUT_ITEM_RETIRED, LOADOUT_ITEM_UNKNOWN or LOADOUT_QUALITY_NOT_ALLOWED,"
+                + " each with the slots."),
     @ApiResponse(responseCode = "404", description = "The caller has no such loadout."),
     @ApiResponse(responseCode = "409", description = "LOADOUT_SHIP_TYPE_CARRIES_NONE.")
   })
@@ -98,7 +101,9 @@ public class LoadoutSlotController {
     @ApiResponse(responseCode = "200", description = "The loadout after the move."),
     @ApiResponse(
         responseCode = "400",
-        description = "LOADOUT_SLOT_NOT_SETTABLE or LOADOUT_PART_DOES_NOT_FIT."),
+        description =
+            "LOADOUT_SLOT_NOT_SETTABLE, LOADOUT_PART_DOES_NOT_FIT, LOADOUT_ITEM_RETIRED or"
+                + " LOADOUT_ITEM_UNKNOWN, each with the slots."),
     @ApiResponse(responseCode = "404", description = "The caller has no such loadout or entry."),
     @ApiResponse(
         responseCode = "409",

@@ -32,8 +32,6 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Writes a judged change of a loadout's equipment: raises its counter, stamps the Build and records
@@ -61,7 +59,6 @@ class LoadoutEquipmentWriter {
    * @throws ObjectOptimisticLockingFailureException when the counter is stale, or a merge retired
    *     an item the change names
    */
-  @Transactional(propagation = Propagation.MANDATORY)
   public @NotNull LoadoutEquipmentDto write(
       @NotNull UUID userId,
       @NotNull Ship ship,

@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRecipePositi
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -70,10 +71,14 @@ class LoadoutProvenanceRules {
     Map<String, SlotEntry> entries = new TreeMap<>(wanted.entries());
     LoadoutRefusals refusals = new LoadoutRefusals();
     for (SlotEntry entry : changed) {
-      try {
-        entries.put(entry.key(), completed(entry, stored.entries().get(entry.key()), recipes));
-      } catch (LoadoutRefusedException refusal) {
-        refusals.add(refusal.getProblemCode(), entry.slot());
+      Provenance before = recorded(entry, stored.entries().get(entry.key()));
+      List<CraftingRecipe> options =
+          entry.itemId() == null ? List.of() : recipes.getOrDefault(entry.itemId(), List.of());
+      LoadoutProblemCode broken = brokenRule(entry, before, options);
+      if (broken != null) {
+        refusals.add(broken, entry.slot());
+      } else if (entry.provenance() != null && entry.provenance().crafted()) {
+        entries.put(entry.key(), entry.with(completed(entry.provenance(), options)));
       }
     }
     refusals.throwIfAny();
@@ -81,119 +86,132 @@ class LoadoutProvenanceRules {
   }
 
   /**
-   * Completes one changed entry.
+   * Reads what is recorded about the part an entry names.
    *
    * @param entry the entry
    * @param former the stored entry of its slot, or {@code null}
-   * @param recipes the recipes by crafted item
-   * @return the entry to store
-   * @throws LoadoutRefusedException when it states what its slot cannot have
+   * @return the stored record of the same part, or {@link Provenance#UNKNOWN}
    */
-  private static @NotNull SlotEntry completed(
-      @NotNull SlotEntry entry,
-      @Nullable SlotEntry former,
-      @NotNull Map<UUID, List<CraftingRecipe>> recipes) {
-    Provenance stated = entry.provenance();
-    UUID itemId = entry.itemId();
-    if (stated == null) {
-      return entry;
-    }
-    if (itemId == null || (!stated.crafted() && stated.statesCrafting())) {
-      throw refused(LoadoutProblemCode.LOADOUT_ACQUISITION_NOT_ALLOWED, entry);
-    }
-    if (!stated.crafted()) {
-      return entry;
-    }
-    Provenance before =
-        former != null && itemId.equals(former.itemId()) && former.provenance() != null
-            ? former.provenance()
-            : Provenance.UNKNOWN;
-    CraftingRecipe recipe = recipe(entry, stated, before, recipes.getOrDefault(itemId, List.of()));
-    return entry.with(
-        new Provenance(
-            stated.acquisition(),
-            recipe == null ? null : recipe.blueprintGuid(),
-            qualities(entry, stated, before, recipe)));
+  private static @NotNull Provenance recorded(
+      @NotNull SlotEntry entry, @Nullable SlotEntry former) {
+    return former != null
+            && former.itemId() != null
+            && former.itemId().equals(entry.itemId())
+            && former.provenance() != null
+        ? former.provenance()
+        : Provenance.UNKNOWN;
   }
 
   /**
-   * Finds the recipe of a crafted part.
+   * Finds the rule an entry breaks with what it states about its part.
    *
    * @param entry the entry
-   * @param stated what it states
    * @param before what is stored about the same part
    * @param options the recipes that craft it
-   * @return the recipe, or {@code null} when the catalogue knows none
-   * @throws LoadoutRefusedException when the stated blueprint does not craft the part, or none is
-   *     stated and there are several
+   * @return the rule, or {@code null} when its slot can have what it states
+   */
+  private static @Nullable LoadoutProblemCode brokenRule(
+      @NotNull SlotEntry entry, @NotNull Provenance before, @NotNull List<CraftingRecipe> options) {
+    Provenance stated = entry.provenance();
+    if (stated == null) {
+      return null;
+    }
+    if (entry.itemId() == null || (!stated.crafted() && stated.statesCrafting())) {
+      return LoadoutProblemCode.LOADOUT_ACQUISITION_NOT_ALLOWED;
+    }
+    if (!stated.crafted()) {
+      return null;
+    }
+    UUID named = stated.blueprintGuid();
+    CraftingRecipe recipe = recipe(stated, options);
+    boolean found = recipe != null && recipe.blueprintGuid().equals(named);
+    if (named != null && !found && !named.equals(before.blueprintGuid())) {
+      return LoadoutProblemCode.LOADOUT_BLUEPRINT_NOT_OF_PART;
+    }
+    if (recipe == null && options.size() > 1) {
+      return LoadoutProblemCode.LOADOUT_BLUEPRINT_NOT_NAMED;
+    }
+    return statesForeignPosition(stated, before, recipe)
+        ? LoadoutProblemCode.LOADOUT_QUALITY_NOT_ALLOWED
+        : null;
+  }
+
+  /**
+   * Completes what an entry that breaks no rule states about its crafted part.
+   *
+   * @param stated what the entry states
+   * @param options the recipes that craft the part
+   * @return the record to store
+   */
+  private static @NotNull Provenance completed(
+      @NotNull Provenance stated, @NotNull List<CraftingRecipe> options) {
+    CraftingRecipe recipe = recipe(stated, options);
+    return new Provenance(
+        stated.acquisition(),
+        recipe == null ? null : recipe.blueprintGuid(),
+        qualities(stated, recipe));
+  }
+
+  /**
+   * Finds the recipe a crafted part was made by.
+   *
+   * @param stated what the entry states
+   * @param options the recipes that craft the part
+   * @return the stated recipe, or the only one; {@code null} when neither is known
    */
   private static @Nullable CraftingRecipe recipe(
-      @NotNull SlotEntry entry,
-      @NotNull Provenance stated,
-      @NotNull Provenance before,
-      @NotNull List<CraftingRecipe> options) {
-    UUID named = stated.blueprintGuid();
+      @NotNull Provenance stated, @NotNull List<CraftingRecipe> options) {
     for (CraftingRecipe option : options) {
-      if (option.blueprintGuid().equals(named)) {
+      if (option.blueprintGuid().equals(stated.blueprintGuid())) {
         return option;
       }
     }
-    if (named != null && !named.equals(before.blueprintGuid())) {
-      throw refused(LoadoutProblemCode.LOADOUT_BLUEPRINT_NOT_OF_PART, entry);
+    return options.size() == 1 ? options.getFirst() : null;
+  }
+
+  /**
+   * Tells whether a quality is on a position the recipe lacks and never stood there.
+   *
+   * @param stated what the entry states
+   * @param before what is stored about the same part
+   * @param recipe the recipe, or {@code null}
+   * @return {@code true} for such a position; never for qualities of a blueprint that is gone
+   */
+  private static boolean statesForeignPosition(
+      @NotNull Provenance stated, @NotNull Provenance before, @Nullable CraftingRecipe recipe) {
+    if (statesGoneBlueprint(stated, recipe)) {
+      return false;
     }
-    if (options.size() > 1) {
-      throw refused(LoadoutProblemCode.LOADOUT_BLUEPRINT_NOT_NAMED, entry);
+    Set<BlueprintRecipePosition> known = new HashSet<>();
+    if (recipe != null) {
+      known.addAll(recipe.qualityPositions());
+      if (recipe.blueprintGuid().equals(before.blueprintGuid())) {
+        known.addAll(before.qualities().keySet());
+      }
     }
-    return options.isEmpty() ? null : options.getFirst();
+    return !known.containsAll(stated.qualities().keySet());
   }
 
   /**
    * Picks the qualities to store.
    *
-   * @param entry the entry
-   * @param stated what it states
-   * @param before what is stored about the same part
+   * @param stated what the entry states
    * @param recipe the recipe, or {@code null}
    * @return the qualities on positions of the recipe
-   * @throws LoadoutRefusedException when a quality is on a position the recipe lacks and never
-   *     stood there
    */
   private static @NotNull Map<BlueprintRecipePosition, Integer> qualities(
-      @NotNull SlotEntry entry,
-      @NotNull Provenance stated,
-      @NotNull Provenance before,
-      @Nullable CraftingRecipe recipe) {
-    UUID recipeGuid = recipe == null ? null : recipe.blueprintGuid();
-    if (stated.blueprintGuid() != null && !stated.blueprintGuid().equals(recipeGuid)) {
+      @NotNull Provenance stated, @Nullable CraftingRecipe recipe) {
+    if (recipe == null || statesGoneBlueprint(stated, recipe)) {
       return Map.of();
     }
-    Set<BlueprintRecipePosition> taken = recipe == null ? Set.of() : recipe.qualityPositions();
-    Set<BlueprintRecipePosition> outdated =
-        recipeGuid != null && recipeGuid.equals(before.blueprintGuid())
-            ? before.qualities().keySet()
-            : Set.of();
-    Map<BlueprintRecipePosition, Integer> kept = new LinkedHashMap<>();
-    stated
-        .qualities()
-        .forEach((position, quality) -> {
-          if (taken.contains(position)) {
-            kept.put(position, quality);
-          } else if (!outdated.contains(position)) {
-            throw refused(LoadoutProblemCode.LOADOUT_QUALITY_NOT_ALLOWED, entry);
-          }
-        });
+    Map<BlueprintRecipePosition, Integer> kept = new LinkedHashMap<>(stated.qualities());
+    kept.keySet().retainAll(recipe.qualityPositions());
     return Collections.unmodifiableMap(kept);
   }
 
-  /**
-   * Builds the refusal of an entry.
-   *
-   * @param code the rule it breaks
-   * @param entry the entry
-   * @return the refusal naming its slot
-   */
-  private static @NotNull LoadoutRefusedException refused(
-      @NotNull LoadoutProblemCode code, @NotNull SlotEntry entry) {
-    return new LoadoutRefusedException(code, List.of(entry.slot()));
+  private static boolean statesGoneBlueprint(
+      @NotNull Provenance stated, @Nullable CraftingRecipe recipe) {
+    return stated.blueprintGuid() != null
+        && (recipe == null || !stated.blueprintGuid().equals(recipe.blueprintGuid()));
   }
 }

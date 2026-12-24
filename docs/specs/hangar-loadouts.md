@@ -559,12 +559,30 @@ another module's. They need no web request: each write checks its limits and rul
 caller's transaction and records its audit event. A broken rule or limit is one refusal type with a code
 and the slots concerned. The caller says whether it has the right to the notes.
 
+- **The limits are the same for every caller.** Names and notes are stripped and composed (Unicode NFC)
+  before they are checked and stored. A name holds no control character, a note none but line breaks and
+  tabs. A write that lacks its slots, a path or a weapon assignment is `LOADOUT_REQUEST_INCOMPLETE`.
+- **Several writes in one transaction** go through `LoadoutBatch`. A write that is refused, stale or finds
+  nothing answers with that outcome and leaves the others in place; each decides everything with the ship
+  locked and before it writes. A caller that writes several ships takes them in ascending order of their
+  ids, and reads its own entities again after a write, since a write may detach them.
+- **A change of single slots** (`changeSlots`) names the slots to set and to reset; every other slot and,
+  unless it names one, the paint stay as they are. It holds the rules of a save.
+- **A deletion** takes both counters of the loadout (`deleteUnchanged`) or none (`delete`). The web deletes
+  without them, because the member confirms the deletion of this loadout.
+
 **Acceptance**
 
 - [x] The domain map declares the module, and the module rules hold without a frozen violation.
 - [x] Each limit on names, links, notes, counters and the number of slots is refused without a web request.
+- [x] A write without its slots, a path, an assignment or a recipe position is refused with a code.
+- [x] Of three writes in one committed transaction, a refused, unknown or stale second one leaves the first
+  and the third stored.
+- [x] A change of one slot leaves a stale entry in another slot as it is.
+- [x] A deletion that names a stale counter is refused.
 
-**Tests:** `DomainMapTest`, `ModuleBaselineTest`, `ModularityTest`, `LoadoutCommandsTest`
+**Tests:** `DomainMapTest`, `ModuleBaselineTest`, `ModularityTest`, `LoadoutCommandsTest`,
+`LoadoutBatchTest`, `LoadoutItemMergeRaceTest`
 
 #### REQ-LOADOUT-026 — The hangar reports ship changes through observer SPIs
 

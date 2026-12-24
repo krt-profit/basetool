@@ -31,7 +31,10 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLabelRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMoveDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMoveRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutSeen;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutSlotsRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
+import java.util.Arrays;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -80,7 +83,7 @@ class LoadoutCommandService implements LoadoutCommands {
   public @NotNull LoadoutEquipmentDto saveEquipment(
       @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutEquipmentRequest request) {
     LoadoutLimitChecks.requireVersion(request.equipmentVersion());
-    LoadoutLimitChecks.requireSlotCount(request);
+    LoadoutLimitChecks.requireSettings(request.entries(), request.assignments());
     return equipment.save(userId, loadoutId, request);
   }
 
@@ -91,6 +94,7 @@ class LoadoutCommandService implements LoadoutCommands {
       @NotNull LoadoutMoveRequest request,
       @NotNull NotesAccess access) {
     LoadoutLimitChecks.requireVersion(request.equipmentVersion());
+    LoadoutLimitChecks.requireSlots(Arrays.asList(request.from(), request.to()));
     return moves.move(userId, loadoutId, request, access);
   }
 
@@ -102,7 +106,25 @@ class LoadoutCommandService implements LoadoutCommands {
   }
 
   @Override
+  public @NotNull LoadoutEquipmentDto changeSlots(
+      @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutSlotsRequest request) {
+    LoadoutLimitChecks.requireVersion(request.equipmentVersion());
+    LoadoutLimitChecks.requireSettings(request.entries(), request.assignments());
+    LoadoutLimitChecks.requireSlots(request.resetEntries());
+    LoadoutLimitChecks.requireSlots(request.resetAssignments());
+    return equipment.change(userId, loadoutId, request);
+  }
+
+  @Override
+  public void deleteUnchanged(
+      @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutSeen seen) {
+    LoadoutLimitChecks.requireVersion(seen.labelVersion());
+    LoadoutLimitChecks.requireVersion(seen.equipmentVersion());
+    loadouts.delete(userId, loadoutId, seen);
+  }
+
+  @Override
   public void delete(@NotNull UUID userId, @NotNull UUID loadoutId) {
-    loadouts.delete(userId, loadoutId);
+    loadouts.delete(userId, loadoutId, null);
   }
 }

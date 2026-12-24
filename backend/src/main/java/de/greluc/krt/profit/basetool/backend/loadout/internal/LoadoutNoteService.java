@@ -24,7 +24,6 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
-import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCommands;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteMoveRequest;
@@ -47,10 +46,13 @@ import org.springframework.transaction.annotation.Transactional;
  * Reads and writes the private notes on the slots of a member's own loadouts, each behind its own
  * counter (REQ-LOADOUT-009). A write leaves no audit row, since the row would tell an admin that
  * the note exists (REQ-LOADOUT-046).
+ *
+ * <p>The writes run in the transaction of {@link LoadoutNoteCommandService} or {@link
+ * LoadoutBatchService}, which has checked the limits.
  */
 @Service
 @RequiredArgsConstructor
-public class LoadoutNoteService implements LoadoutNoteCommands {
+public class LoadoutNoteService {
 
   private static final String NOTE_NOT_FOUND = "Loadout note not found";
 
@@ -69,7 +71,6 @@ public class LoadoutNoteService implements LoadoutNoteCommands {
    * @return its notes; every note of a dormant loadout is without a slot
    * @throws NotFoundException when no ship of the member has such a loadout
    */
-  @Override
   @Transactional(readOnly = true)
   public @NotNull LoadoutNotesDto view(@NotNull UUID userId, @NotNull UUID loadoutId) {
     Loadout loadout =
@@ -90,15 +91,12 @@ public class LoadoutNoteService implements LoadoutNoteCommands {
    * @param request the slot and the text
    * @return the stored note
    * @throws NotFoundException when no ship of the member has such a loadout
-   * @throws LoadoutRefusedException when the text is out of bounds, the loadout is dormant or the
-   *     path is no slot a member can set
+   * @throws LoadoutRefusedException when the loadout is dormant or the path is no slot a member can
+   *     set
    * @throws ObjectOptimisticLockingFailureException when the slot has a note the caller did not see
    */
-  @Override
-  @Transactional
   public @NotNull LoadoutNoteDto create(
       @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutNoteCreateRequest request) {
-    LoadoutLimitChecks.requireNote(request.text());
     Ship ship = ships.lockCarryingOf(userId, loadoutId);
     ResolvedSlot slot = settable(request.slot(), slots(ship, loadout(loadoutId)));
     noteOn(loadoutId, slot.path())
@@ -122,14 +120,11 @@ public class LoadoutNoteService implements LoadoutNoteCommands {
    *     no slot a member can set, or that slot has a note
    * @throws ObjectOptimisticLockingFailureException when the counter is stale
    */
-  @Override
-  @Transactional
   public @NotNull LoadoutNoteDto move(
       @NotNull UUID userId,
       @NotNull UUID loadoutId,
       @NotNull UUID noteId,
       @NotNull LoadoutNoteMoveRequest request) {
-    LoadoutLimitChecks.requireVersion(request.version());
     Ship ship = ships.lockCarryingOf(userId, loadoutId);
     LoadoutNote note = seen(loadoutId, noteId, request.version());
     Map<String, ResolvedSlot> slots = slots(ship, loadout(loadoutId));
@@ -173,19 +168,14 @@ public class LoadoutNoteService implements LoadoutNoteCommands {
    * @return the note after the change
    * @throws NotFoundException when no ship of the member has such a loadout, or the loadout no such
    *     note
-   * @throws LoadoutRefusedException when the text is out of bounds, the counter is missing or the
-   *     loadout is dormant
+   * @throws LoadoutRefusedException when the loadout is dormant
    * @throws ObjectOptimisticLockingFailureException when the counter is stale
    */
-  @Override
-  @Transactional
   public @NotNull LoadoutNoteDto change(
       @NotNull UUID userId,
       @NotNull UUID loadoutId,
       @NotNull UUID noteId,
       @NotNull LoadoutNoteRequest request) {
-    LoadoutLimitChecks.requireVersion(request.version());
-    LoadoutLimitChecks.requireNote(request.text());
     Ship ship = ships.lockCarryingOf(userId, loadoutId);
     LoadoutNote note = seen(loadoutId, noteId, request.version());
     note.setText(request.text());
@@ -204,8 +194,6 @@ public class LoadoutNoteService implements LoadoutNoteCommands {
    * @throws LoadoutRefusedException when the loadout is dormant
    * @throws ObjectOptimisticLockingFailureException when the counter is stale
    */
-  @Override
-  @Transactional
   public void delete(
       @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull UUID noteId, long version) {
     ships.lockCarryingOf(userId, loadoutId);

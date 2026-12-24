@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLabelRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutSeen;
 import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import java.time.Instant;
 import java.util.List;
@@ -54,6 +55,9 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Every write locks the ship's row first, so the limit and the unique name hold under concurrent
  * writes. Another member's ship and its loadouts read as missing.
+ *
+ * <p>The writes run in the transaction of {@link LoadoutCommandService} or {@link
+ * LoadoutBatchService}, which has checked the limits. They decide everything before they write.
  */
 @Service
 @RequiredArgsConstructor
@@ -113,7 +117,6 @@ public class LoadoutService {
    * @throws LoadoutRefusedException when the ship's type carries no loadouts, the ship holds ten or
    *     the name is taken
    */
-  @Transactional
   public @NotNull LoadoutDto create(
       @NotNull UUID userId, @NotNull UUID shipId, @NotNull LoadoutCreateRequest request) {
     Ship ship = ships.lockCarrying(userId, shipId);
@@ -135,7 +138,6 @@ public class LoadoutService {
    * @throws ObjectOptimisticLockingFailureException when a merge retired an item of the loadout
    *     while it was copied
    */
-  @Transactional
   public @NotNull LoadoutCopied copy(
       @NotNull UUID userId,
       @NotNull UUID loadoutId,
@@ -160,7 +162,6 @@ public class LoadoutService {
    * @throws LoadoutRefusedException when the loadout is dormant or the name is taken
    * @throws ObjectOptimisticLockingFailureException when the counter is stale
    */
-  @Transactional
   public @NotNull LoadoutDto changeLabel(
       @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutLabelRequest request) {
     Ship ship = ships.lockCarryingOf(userId, loadoutId);
@@ -193,12 +194,19 @@ public class LoadoutService {
    *
    * @param userId the member's {@code app_user.id}
    * @param loadoutId the loadout
+   * @param seen both counters the caller last saw, or {@code null} to delete whatever changed since
    * @throws NotFoundException when no ship of the member has such a loadout
+   * @throws ObjectOptimisticLockingFailureException when a counter is stale
    */
-  @Transactional
-  public void delete(@NotNull UUID userId, @NotNull UUID loadoutId) {
+  public void delete(@NotNull UUID userId, @NotNull UUID loadoutId, @Nullable LoadoutSeen seen) {
     Ship ship = ships.lockOf(userId, loadoutId);
     Loadout loadout = loadout(loadoutId);
+    if (seen != null) {
+      OptimisticLock.checkRequired(
+          loadout.getLabelVersion(), seen.labelVersion(), Loadout.class, loadoutId);
+      OptimisticLock.checkRequired(
+          loadout.getEquipmentVersion(), seen.equipmentVersion(), Loadout.class, loadoutId);
+    }
     long entries = equipment.count(loadoutId);
     activeLoadouts.release(ship.getId(), loadoutId);
     loadouts.delete(loadout);

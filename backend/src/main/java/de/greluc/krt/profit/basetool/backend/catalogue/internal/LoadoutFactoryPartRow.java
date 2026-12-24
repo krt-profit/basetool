@@ -40,8 +40,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * What the catalogue states about a factory part of a player ship that has no {@code game_item}
- * (REQ-P4K-123), written by the P4K import only. Two rows are equal when they state the same.
+ * What the catalogue states about a factory part of a player ship or of an item mounted on one that
+ * has no {@code game_item} (REQ-P4K-123), written by the P4K import only. Two rows are equal when
+ * they state the same.
  */
 @Entity
 @Table(name = "loadout_factory_part")

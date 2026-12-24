@@ -166,9 +166,9 @@ class ActiveLoadoutServiceTest {
   void deletingTheActiveLoadout_leavesNoneActive_andRaisesTheCounter() {
     ActiveLoadoutDto marked = mark(escort.id(), 0);
 
-    loadouts.delete(member.getId(), racing.id());
+    loadouts.delete(member.getId(), racing.id(), null);
     assertThat(service.of(shipId)).as("another one deleted").isEqualTo(marked);
-    loadouts.delete(member.getId(), escort.id());
+    loadouts.delete(member.getId(), escort.id(), null);
 
     assertThat(service.of(shipId))
         .isEqualTo(new ActiveLoadoutDto(null, null, marked.activeVersion() + 1));

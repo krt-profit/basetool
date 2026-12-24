@@ -23,6 +23,7 @@ import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -43,6 +44,16 @@ public interface ActiveLoadoutRepository extends JpaRepository<ActiveLoadout, UU
    * @return the number of ships
    */
   long countByLoadoutIdNotNull();
+
+  /**
+   * Locks the mark of a ship, set or not.
+   *
+   * @param shipId the ship
+   * @return the mark, locked for this transaction, if the ship ever had one
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT a FROM ActiveLoadout a WHERE a.id = :shipId")
+  Optional<ActiveLoadout> lockOf(@Param("shipId") UUID shipId);
 
   /**
    * Locks the set marks of some ships, in ascending id order.

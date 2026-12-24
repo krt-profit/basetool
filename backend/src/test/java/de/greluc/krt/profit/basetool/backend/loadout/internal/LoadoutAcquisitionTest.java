@@ -292,7 +292,7 @@ class LoadoutAcquisitionTest {
 
     save(0, crafted(null, quality(0, 900)));
     activeLoadouts.change(member.getId(), ship.getId(), new ActiveLoadoutRequest(loadout.id(), 0L));
-    loadouts.delete(member.getId(), loadout.id());
+    loadouts.delete(member.getId(), loadout.id(), null);
     entityManager.flush();
 
     assertThat(bookings()).isEqualTo(before);

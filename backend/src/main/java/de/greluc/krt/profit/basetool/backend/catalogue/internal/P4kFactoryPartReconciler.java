@@ -37,10 +37,11 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /**
- * Keeps what the catalogue states about the factory parts of player ships that are no item
- * (REQ-P4K-123): one row per part, written while the catalogue lists every loadout, every item and
- * every value. A part that became an item or that nothing mounts any more loses its row; a row that
- * is kept without the catalogue confirming it loses its attestation.
+ * Keeps what the catalogue states about the parts that player ships, and the items a member can
+ * mount on them, bring from the factory and that are no item themselves (REQ-P4K-123): one row per
+ * part, written while the catalogue lists every loadout, every item and every value. A part that
+ * became an item or that nothing mounts any more loses its row; a row that is kept without the
+ * catalogue confirming it loses its attestation.
  */
 @Slf4j
 @Component

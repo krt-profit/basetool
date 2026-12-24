@@ -301,8 +301,9 @@ hierarchy (a sealed kernel of kinds plus one `ProblemCode` enum per module) land
   `HANGAR_LOANERS_BUSY`, `409`, REQ-HANGAR-036),
   `loadout.api.LoadoutProblemCode` (`LOADOUT_LIMIT_REACHED`, `LOADOUT_NAME_TAKEN`, REQ-LOADOUT-001;
   `LOADOUT_SHIP_TYPE_CARRIES_NONE`, REQ-LOADOUT-014; the limits `LOADOUT_NAME_NOT_ALLOWED`,
-  `LOADOUT_LINK_NOT_ALLOWED`, `LOADOUT_NOTE_NOT_ALLOWED`, `LOADOUT_VERSION_MISSING` and
-  `LOADOUT_TOO_MANY_SLOTS`, REQ-LOADOUT-025; `LOADOUT_SLOT_NOT_SETTABLE`, `LOADOUT_PART_DOES_NOT_FIT`,
+  `LOADOUT_LINK_NOT_ALLOWED`, `LOADOUT_NOTE_NOT_ALLOWED`, `LOADOUT_VERSION_MISSING`,
+  `LOADOUT_REQUEST_INCOMPLETE` and `LOADOUT_TOO_MANY_SLOTS`, REQ-LOADOUT-025;
+  `LOADOUT_SLOT_NOT_SETTABLE`, `LOADOUT_PART_DOES_NOT_FIT`,
   `LOADOUT_SLOT_NAMED_TWICE`, `LOADOUT_ITEM_UNKNOWN` and `LOADOUT_ITEM_RETIRED`, each with every refused
   path in `slots`, and `LOADOUT_PAINT_NOT_OF_SHIP_TYPE`, REQ-LOADOUT-005, REQ-LOADOUT-011;
   `LOADOUT_ACQUISITION_NOT_ALLOWED`, `LOADOUT_BLUEPRINT_NOT_OF_PART`, `LOADOUT_BLUEPRINT_NOT_NAMED` and
@@ -312,7 +313,7 @@ hierarchy (a sealed kernel of kinds plus one `ProblemCode` enum per module) land
   `patchchange.api.PatchChangeProblemCode` (`HOME_LOCATION_REQUIRED`, REQ-PATCH-020;
   `RELOCATION_PENDING`, REQ-PATCH-023; `HOME_LOCATION_NOT_ASKED`, `HOME_LOCATION_ALREADY_CHOSEN`,
   `HOME_LOCATION_NOT_OFFERED`, REQ-PATCH-052; `HOME_LOCATION_PHASE_CHANGED`, REQ-PATCH-062). Names
-  and wire values did not change when they left `CoreProblemCode`; the registry holds 127 codes
+  and wire values did not change when they left `CoreProblemCode`; the registry holds 128 codes
   across the seventeen enums. Two are
   **reserved**, registered but not emitted: `BANK_HOLDER_OVERDRAFT` (ADR-0039) and
   `BANK_CARTEL_APPROVAL_REQUIRED` (ADR-0109). `APP_UPDATE_REQUIRED` left the registry with the app

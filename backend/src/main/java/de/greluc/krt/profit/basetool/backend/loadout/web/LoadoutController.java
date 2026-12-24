@@ -263,9 +263,11 @@ public class LoadoutController {
     @ApiResponse(
         responseCode = "400",
         description =
-            "A slot is named twice, or LOADOUT_SLOT_NOT_SETTABLE, LOADOUT_PART_DOES_NOT_FIT (both"
-                + " with the slots), LOADOUT_PAINT_NOT_OF_SHIP_TYPE, LOADOUT_ITEM_RETIRED or"
-                + " LOADOUT_ITEM_UNKNOWN."),
+            "With the slots: LOADOUT_SLOT_NAMED_TWICE, LOADOUT_SLOT_NOT_SETTABLE,"
+                + " LOADOUT_PART_DOES_NOT_FIT, LOADOUT_ITEM_RETIRED, LOADOUT_ITEM_UNKNOWN,"
+                + " LOADOUT_ACQUISITION_NOT_ALLOWED, LOADOUT_BLUEPRINT_NOT_OF_PART,"
+                + " LOADOUT_BLUEPRINT_NOT_NAMED, LOADOUT_QUALITY_NOT_ALLOWED or"
+                + " LOADOUT_SLOT_NOT_ASSIGNABLE. Without: LOADOUT_PAINT_NOT_OF_SHIP_TYPE."),
     @ApiResponse(responseCode = "404", description = "The caller has no such loadout."),
     @ApiResponse(
         responseCode = "409",

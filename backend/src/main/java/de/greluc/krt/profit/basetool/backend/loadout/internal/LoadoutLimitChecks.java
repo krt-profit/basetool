@@ -20,10 +20,14 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.loadout.api.ErkulLink;
-import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLimits;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotAssignmentDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
+import java.util.List;
+import java.util.function.Function;
+import java.util.function.IntPredicate;
 import java.util.regex.Pattern;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -36,16 +40,22 @@ final class LoadoutLimitChecks {
 
   private static final Pattern LINK = Pattern.compile(ErkulLink.PATTERN, Pattern.CASE_INSENSITIVE);
 
+  /** The control characters a note may hold. */
+  private static final String LAYOUT = "\r\n\t";
+
   private LoadoutLimitChecks() {}
 
   /**
    * Refuses a name no loadout can have.
    *
    * @param name the stripped name
-   * @throws LoadoutRefusedException when it is missing, blank or too long
+   * @throws LoadoutRefusedException when it is missing, blank, too long or holds a control
+   *     character
    */
   static void requireName(@Nullable String name) {
-    require(isText(name, LoadoutLimits.MAX_NAME), LoadoutProblemCode.LOADOUT_NAME_NOT_ALLOWED);
+    require(
+        isText(name, LoadoutLimits.MAX_NAME, _ -> false),
+        LoadoutProblemCode.LOADOUT_NAME_NOT_ALLOWED);
   }
 
   /**
@@ -64,10 +74,13 @@ final class LoadoutLimitChecks {
    * Refuses the text of a note out of its bounds.
    *
    * @param text the stripped text
-   * @throws LoadoutRefusedException when it is missing, blank or too long
+   * @throws LoadoutRefusedException when it is missing, blank, too long or holds a control
+   *     character that is no line break or tab
    */
   static void requireNote(@Nullable String text) {
-    require(isText(text, LoadoutLimits.MAX_NOTE), LoadoutProblemCode.LOADOUT_NOTE_NOT_ALLOWED);
+    require(
+        isText(text, LoadoutLimits.MAX_NOTE, sign -> LAYOUT.indexOf(sign) >= 0),
+        LoadoutProblemCode.LOADOUT_NOTE_NOT_ALLOWED);
   }
 
   /**
@@ -81,20 +94,58 @@ final class LoadoutLimitChecks {
   }
 
   /**
-   * Refuses a save that sets more slots than any ship has.
+   * Refuses settings that lack a slot or name more slots than any ship has.
    *
-   * @param request the save
-   * @throws LoadoutRefusedException when it has too many entries or weapon assignments
+   * @param entries the slots to set
+   * @param assignments who fires the assigned top mounts
+   * @throws LoadoutRefusedException when a list, a slot, its path or its assignment is missing, or
+   *     there are too many
    */
-  static void requireSlotCount(@NotNull LoadoutEquipmentRequest request) {
-    require(
-        request.entries().size() <= LoadoutLimits.MAX_ENTRIES
-            && request.assignments().size() <= LoadoutLimits.MAX_ENTRIES,
-        LoadoutProblemCode.LOADOUT_TOO_MANY_SLOTS);
+  static void requireSettings(
+      @Nullable List<SlotEntryRequest> entries, @Nullable List<SlotAssignmentDto> assignments) {
+    requireSlots(paths(entries, SlotEntryRequest::slot));
+    requireSlots(paths(assignments, SlotAssignmentDto::slot));
+    LoadoutRefusals undecided = new LoadoutRefusals();
+    for (SlotAssignmentDto assignment :
+        assignments == null ? List.<SlotAssignmentDto>of() : assignments) {
+      if (assignment.assignment() == null) {
+        undecided.add(LoadoutProblemCode.LOADOUT_REQUEST_INCOMPLETE, assignment.slot());
+      }
+    }
+    undecided.throwIfAny();
   }
 
-  private static boolean isText(@Nullable String text, int longest) {
-    return text != null && !text.isBlank() && text.length() <= longest;
+  /**
+   * Refuses paths that name no slot or more slots than any ship has.
+   *
+   * @param paths the paths
+   * @throws LoadoutRefusedException when the list or a path is missing or blank, or there are too
+   *     many
+   */
+  static void requireSlots(@Nullable List<@Nullable String> paths) {
+    if (paths == null) {
+      throw new LoadoutRefusedException(LoadoutProblemCode.LOADOUT_REQUEST_INCOMPLETE);
+    }
+    require(paths.size() <= LoadoutLimits.MAX_ENTRIES, LoadoutProblemCode.LOADOUT_TOO_MANY_SLOTS);
+    require(
+        paths.stream().noneMatch(path -> path == null || path.isBlank()),
+        LoadoutProblemCode.LOADOUT_REQUEST_INCOMPLETE);
+  }
+
+  private static <T> @Nullable List<@Nullable String> paths(
+      @Nullable List<T> settings, @NotNull Function<T, String> path) {
+    return settings == null
+        ? null
+        : settings.stream().map(setting -> setting == null ? null : path.apply(setting)).toList();
+  }
+
+  private static boolean isText(
+      @Nullable String text, int longest, @NotNull IntPredicate allowedControl) {
+    return text != null
+        && !text.isBlank()
+        && text.length() <= longest
+        && text.chars()
+            .allMatch(sign -> !Character.isISOControl(sign) || allowedControl.test(sign));
   }
 
   private static void require(boolean held, @NotNull LoadoutProblemCode code) {

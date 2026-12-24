@@ -26,13 +26,16 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLimits;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutSlotsRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.PartQualityDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotAssignmentDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -49,10 +52,69 @@ final class LoadoutRequests {
    * @throws LoadoutRefusedException when a slot is named twice or a quality is not allowed
    */
   static @NotNull LoadoutEquipment equipment(@NotNull LoadoutEquipmentRequest request) {
+    return equipment(request.entries(), request.assignments(), request.paintItemId());
+  }
+
+  /**
+   * Reads what a change of single slots makes of a loadout.
+   *
+   * @param stored what the loadout sets
+   * @param request the slots to set and to reset, and the paint
+   * @return the equipment asked for
+   * @throws LoadoutRefusedException when a slot is named twice or a quality is not allowed
+   */
+  static @NotNull LoadoutEquipment changed(
+      @NotNull LoadoutEquipment stored, @NotNull LoadoutSlotsRequest request) {
+    LoadoutEquipment set =
+        equipment(
+            request.entries(),
+            request.assignments(),
+            request.paint() == null ? stored.paintItemId() : request.paint().itemId());
+    LoadoutRefusals refusals = new LoadoutRefusals();
+    LoadoutEquipment changed =
+        new LoadoutEquipment(
+            merged(stored.entries(), set.entries(), request.resetEntries(), refusals),
+            merged(stored.assignments(), set.assignments(), request.resetAssignments(), refusals),
+            set.paintItemId());
+    refusals.throwIfAny();
+    return changed;
+  }
+
+  private static @NotNull LoadoutEquipment equipment(
+      @NotNull List<SlotEntryRequest> entries,
+      @NotNull List<SlotAssignmentDto> assignments,
+      @Nullable UUID paintItemId) {
     return LoadoutEquipment.of(
-        entries(request.entries()),
-        request.assignments().stream().map(LoadoutRequests::assignment).toList(),
-        request.paintItemId());
+        entries(entries),
+        assignments.stream().map(LoadoutRequests::assignment).toList(),
+        paintItemId);
+  }
+
+  /**
+   * Puts settings over the stored ones and takes others away.
+   *
+   * @param stored the stored settings by key
+   * @param set the settings to put, by key
+   * @param reset the paths of the slots whose setting goes
+   * @param refusals receives a slot that is both set and reset
+   * @param <T> the setting
+   * @return the settings by key
+   */
+  private static <T> @NotNull Map<String, T> merged(
+      @NotNull Map<String, T> stored,
+      @NotNull Map<String, T> set,
+      @NotNull List<String> reset,
+      @NotNull LoadoutRefusals refusals) {
+    Map<String, T> merged = new HashMap<>(stored);
+    merged.putAll(set);
+    for (String slot : reset) {
+      String key = SlotEntry.key(slot);
+      if (set.containsKey(key)) {
+        refusals.add(LoadoutProblemCode.LOADOUT_SLOT_NAMED_TWICE, slot);
+      }
+      merged.remove(key);
+    }
+    return merged;
   }
 
   /**
@@ -117,7 +179,8 @@ final class LoadoutRequests {
     }
     Map<BlueprintRecipePosition, Integer> byPosition = new LinkedHashMap<>();
     for (PartQualityDto quality : qualities) {
-      BlueprintRecipePosition position = quality.position().toPosition();
+      BlueprintRecipePosition position =
+          quality == null || quality.position() == null ? null : quality.position().toPosition();
       if (position == null
           || !onScale(quality.quality())
           || byPosition.put(position, quality.quality()) != null) {
