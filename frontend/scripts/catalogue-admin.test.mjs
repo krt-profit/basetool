@@ -819,6 +819,24 @@ await test('refreshing a review queue that shrank reloads its last page', async 
     assert.equal(pager.hidden, true);
 });
 
+await test('the reason of a case is an element beside its readiness, so the stacked list separates them', async () => {
+    const rows = new FakeElement('krt-p4k-cases');
+    const report = p4kReport({ [rows.id]: rows });
+    const cell = /\["<span>","<\/span>"\],"values":\["reason\.NAME_TAKEN"\]/;
+    const one = { id: 'c-1', version: 0, kind: 'ITEM', reason: 'NAME_TAKEN', guid: 'g' };
+    report.fn('refreshAfterApply')();
+    await report.answer('/resource-groups', []);
+    await report.answer('/materials', []);
+    await report.answer('/review-workspace?', {
+        content: [
+            { id: 'g-1', count: 1, readiness: 'NEEDS_MAPPING', representative: one },
+            { id: 'g-2', count: 2, readiness: 'NEEDS_MAPPING', kind: 'ITEM', reason: 'NAME_TAKEN' },
+        ],
+    });
+    assert.equal(rows.markup.length, 2);
+    rows.markup.forEach((row) => assert.match(JSON.stringify(row), cell));
+});
+
 await test('a pledge-dataset case offers KEEP but never HIDE', async () => {
     const cases = new FakeElement('krt-p4k-cases');
     const report = p4kReport({ [cases.id]: cases });
@@ -1215,6 +1233,20 @@ await test('a failed job shows the text of its reason, and one that committed sa
         'stored text',
         'a job without a reason shows its message',
     );
+});
+
+await test('a job without a Build has no Build label in the stacked list', () => {
+    const rows = new FakeElement('krt-p4k-jobs');
+    rows.closest = () => null;
+    const page = p4kImport(undefined, { [rows.id]: rows });
+    page.fn('jobsBody = document.getElementById("krt-p4k-jobs")');
+    page.fn('window.krtP4kImportI18n').colBuild = 'Build';
+    page.fn('renderJobs')([{ id: 'j-1', kind: 'APPLY', status: 'RUNNING' }]);
+    assert.doesNotMatch(JSON.stringify(rows.markup), /Build/);
+    page.fn('renderJobs')([
+        { id: 'j-2', kind: 'APPLY', status: 'SUCCEEDED', result: { build: { version: '4.10' } } },
+    ]);
+    assert.match(JSON.stringify(rows.markup), /"values":\["Build",/);
 });
 
 /**

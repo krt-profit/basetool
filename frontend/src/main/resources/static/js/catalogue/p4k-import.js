@@ -360,12 +360,13 @@ function renderJobs(jobs) {
     /** @type {KrtHtml[]} */
     const html = [];
     jobs.forEach((job) => {
+        const build = buildCell(job);
         html.push(
             krtHtml`<tr data-testid="p4k-job-row"><td><span class="cell-title">${
                 job.sourceFilename || ''
-            }</span><span class="cell-sub">${formatTimestamp(job.createdAt)}</span></td><td data-label="${
-                buildHeader
-            }">${buildCell(job)}</td><td data-label="${
+            }</span><span class="cell-sub">${formatTimestamp(job.createdAt)}</span></td>${
+                build ? krtHtml`<td data-label="${buildHeader}">${build}</td>` : krtHtml`<td></td>`
+            }<td data-label="${
                 kindHeader
             }">${kindLabel(job)}</td><td class="cell-status"><span class="chip ${statusChip(
                 job,
