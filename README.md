@@ -460,6 +460,7 @@ The starmap groups places by celestial body
 | --- | --- | --- |
 | `starmap.grouping.max-distance` | `100000` | How far a place may lie from the centre of a planet or moon to belong to it, in kilometres; above zero. |
 | `starmap.shops.old-after-days` | `30` | Age in days from which on an item price is marked as old at a shop; above zero. |
+| `starmap.filter.budget` (`STARMAP_FILTER_BUDGET`) | `120` | How often one member may ask per minute for the places with stock or with a commodity or item; at least one. Over it the backend answers `429` with `Retry-After`. |
 
 The starmap and the trade routes judge the age of a commodity price by the same two limits
 ([REQ-TRADE-004](docs/specs/trade-routes.md#req-trade-004--a-price-is-fresh-stale-or-expired-by-its-uex-report-time)):

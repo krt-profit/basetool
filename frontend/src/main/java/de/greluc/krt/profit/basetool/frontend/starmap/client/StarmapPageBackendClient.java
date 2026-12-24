@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopItemDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopsDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockPlacesDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockSectionDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapTradeDto;
 import java.util.UUID;
@@ -48,6 +49,7 @@ public class StarmapPageBackendClient {
       SHOPS + "/{shopId}/items?query={query}&page={page}&size={size}";
   private static final String STOCK = PLACE + "/stock";
   private static final String STOCK_SECTION = STOCK + "/{section}?page={page}";
+  private static final String STOCK_PLACES = "/api/v1/starmap/matches/stock?block={block}";
 
   /** How many items of a shop one page holds. */
   private static final int ITEMS_PER_PAGE = 50;
@@ -123,6 +125,17 @@ public class StarmapPageBackendClient {
   @Nullable
   public StarmapStockSectionDto stockSection(@NotNull UUID id, @NotNull String section, int page) {
     return backendApiClient.get(STOCK_SECTION, StarmapStockSectionDto.class, id, section, page);
+  }
+
+  /**
+   * Reads where the caller has stock.
+   *
+   * @param block whose stock to read, the backend's {@code MapStockBlock}
+   * @return the places by source, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public StarmapStockPlacesDto stockPlaces(@NotNull String block) {
+    return backendApiClient.get(STOCK_PLACES, StarmapStockPlacesDto.class, block);
   }
 
   /**

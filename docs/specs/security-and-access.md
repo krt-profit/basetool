@@ -2481,6 +2481,7 @@ family decides, so a sub-family can differ from its parent.
 | `/api/v1/orders/**` | **new** — assignee and requester handles, claims, handovers, blueprint owners, viewer `canEdit` |
 | `/api/v1/leadership/**` | **new** — the Leitung rosters and viewer-specific capability flags |
 | `/api/v1/special-commands/*/members/**`, `/api/v1/squadrons/*/members/**` | **new** — member rosters |
+| `/api/v1/starmap/matches/**` | the places where the caller has stock, and what a member filters the map by |
 | `/api/v1/starmap/places/**` | the caller's own and unit stock at a place, beside its details, trade and shops |
 | `/api/v1/terms/**` | **new** — `/terms/status` is the caller's own acceptance |
 
@@ -2770,14 +2771,16 @@ bucket map MUST be bounded so a flood of distinct subjects cannot grow it withou
 > the bounded label `bucket="subject_export"`, which the existing per-bucket alert
 > `RateLimitRejectionRatioHigh` and the operations dashboard pick up without a change.
 
-**The starmap's reads have two buckets of their own** (specified, not built): measuring, 60 per minute
+**The starmap's reads have two buckets of their own**: measuring (specified, not built), 60 per minute
 (REQ-MAP-007), and the commodity and stock filters together, 120 per minute (REQ-MAP-035). Both are
 separate from the write and export buckets, keep the rejection contract above, are configurable per
 host and count under the bounded labels `bucket="subject_measure"` and `bucket="subject_map_filter"`.
 
 **Acceptance**
 
-- [ ] A measurement and a filter read spend from their own buckets and never from the write bucket.
+- [ ] A measurement spends from its own bucket and never from the write bucket.
+- [x] A filter read spends from its own bucket and never from the write bucket
+  (`StarmapControllerTest`, `RateLimitRuleCoverageTest`).
 - [x] A second write beyond the budget from the same subject is refused with `429` and a retry hint.
 - [x] The `429` carries `Retry-After` equal to `X-Rate-Limit-Retry-After-Seconds` and a non-null
   `correlationId` equal to its `X-Correlation-Id` header, also through the real filter chain

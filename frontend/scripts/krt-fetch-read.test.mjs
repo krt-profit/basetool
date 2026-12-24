@@ -253,6 +253,15 @@ await test('a redirected answer is refused, not parsed', async () => {
     assert.deepEqual(h.navigations, []);
 });
 
+await test('a refused read names how long to wait', async () => {
+    const h = harness([
+        reply(429, '{"code":"RATE_LIMIT_EXCEEDED"}', { ...JSON_TYPE, 'Retry-After': '42' }),
+        reply(500, '{}', JSON_TYPE),
+    ]);
+    await assert.rejects(h.krtFetch.getJson('/a'), { status: 429, retryAfter: 42 });
+    await assert.rejects(h.krtFetch.getJson('/a'), { status: 500, retryAfter: null });
+});
+
 await test('getJson parses a 2xx JSON answer and asks for JSON', async () => {
     const h = harness([reply(200, '[1,2]', JSON_TYPE)]);
     assert.deepEqual(await h.krtFetch.getJson('/a'), [1, 2]);

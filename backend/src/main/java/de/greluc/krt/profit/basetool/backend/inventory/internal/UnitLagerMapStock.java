@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.inventory.internal;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
+import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockCount;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockPage;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockSection;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockSource;
@@ -60,7 +61,7 @@ class UnitLagerMapStock implements MapStockSource {
   @NotNull
   @Transactional(readOnly = true)
   public MapStockPage read(@NotNull UUID placeId, @NotNull Pageable page) {
-    if (PAGE_ROLES.stream().map(Roles::authority).noneMatch(authHelperService::hasReachableRole)) {
+    if (!mayOpenPage()) {
       return MapStockPage.EMPTY;
     }
     LagerFilter there = LagerFilter.builder().locationIds(List.of(placeId)).build();
@@ -72,5 +73,20 @@ class UnitLagerMapStock implements MapStockSource {
                 page,
                 requestScopeResolver.currentPin().isEmpty()))
         .orElse(MapStockPage.EMPTY);
+  }
+
+  @Override
+  @NotNull
+  @Unmodifiable
+  @Transactional(readOnly = true)
+  public List<MapStockCount> places() {
+    return mayOpenPage()
+        ? LagerMapStack.places(
+            lager.unitStacks(LagerFilter.NONE), lager.unitItemStacks(LagerFilter.NONE))
+        : List.of();
+  }
+
+  private boolean mayOpenPage() {
+    return PAGE_ROLES.stream().map(Roles::authority).anyMatch(authHelperService::hasReachableRole);
   }
 }

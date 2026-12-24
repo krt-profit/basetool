@@ -292,12 +292,14 @@ accepted this.
   data loads only once one is on.
 - A place with stock carries a small crate, filled for own stock, outlined for the unit's, side by
   side when both apply. A group marker and a celestial body carry it when something below them has it.
-  The crate has no number.
+  The crate has no number. The rows of the list show the same crates with their names.
+- The places are read again when a layer is switched on and when the window returns to the front. A
+  read that failed keeps the crates and offers to be repeated.
 
 **Acceptance**
 
-- [ ] With both layers off the map requests no stock.
-- [ ] A planet carries the filled crate when own stock lies on one of its moons.
+- [x] With both layers off the map requests no stock.
+- [x] A planet carries the filled crate when own stock lies on one of its moons.
 
 ### Search and filters
 
@@ -541,7 +543,7 @@ accepted this.
 
 - [ ] A signed-out request is sent to the login; an account without a unit opens the map without the
   block *Einheit*.
-- [ ] The 121st filter request within a minute answers `429` with `Retry-After`.
+- [x] The 121st filter request within a minute answers `429` with `Retry-After`.
 
 #### REQ-MAP-036 — The map is measured and watched
 

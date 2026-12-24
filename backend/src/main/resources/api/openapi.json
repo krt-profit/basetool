@@ -88466,6 +88466,126 @@
         "x-domain" : "starmap"
       }
     },
+    "/api/v1/starmap/matches/stock" : {
+      "get" : {
+        "operationId" : "getStockPlaces",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "block",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "OWN", "UNIT" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StarmapStockPlacesDto"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "tags" : [ "starmap" ],
+        "x-domain" : "starmap"
+      }
+    },
     "/api/v1/starmap/places/{id}" : {
       "get" : {
         "operationId" : "getPlace",
@@ -108384,6 +108504,19 @@
           }
         }
       },
+      "MapStockCount" : {
+        "type" : "object",
+        "properties" : {
+          "entries" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "placeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
       "MapStockRow" : {
         "type" : "object",
         "properties" : {
@@ -119983,6 +120116,32 @@
             "items" : {
               "$ref" : "#/components/schemas/StarmapStockSectionDto"
             }
+          }
+        }
+      },
+      "StarmapStockPlacesDto" : {
+        "type" : "object",
+        "properties" : {
+          "sections" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StarmapStockPlacesSectionDto"
+            }
+          }
+        }
+      },
+      "StarmapStockPlacesSectionDto" : {
+        "type" : "object",
+        "properties" : {
+          "places" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MapStockCount"
+            }
+          },
+          "section" : {
+            "type" : "string",
+            "enum" : [ "OWN_LAGER", "OWN_INVENTORY", "OWN_SHIPS", "OWN_REFINERY_ORDERS", "UNIT_LAGER", "UNIT_REFINERY_ORDERS" ]
           }
         }
       },

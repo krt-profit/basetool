@@ -20,3 +20,6 @@
 - Der Reiter *Bestand* zeigt, was an einem Ort liegt: das eigene Lager, Inventar, die eigenen Schiffe
   und Raffinerieaufträge sowie Lager und Aufträge der Einheit. Man sieht dort nur, was auch die
   jeweilige Seite zeigt; ein Link führt gefiltert dorthin.
+- Zwei Ebenen im Kartenmenü, *Mein Bestand* und *Bestand der Einheit*, markieren die Orte, Monde und
+  Planeten mit Bestand. Neu: `STARMAP_FILTER_BUDGET` (120) begrenzt solche Abfragen je Mitglied und
+  Minute.

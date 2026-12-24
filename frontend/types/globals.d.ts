@@ -264,6 +264,8 @@ interface KrtReadError extends Error {
     reason: 'refused' | 'status' | 'not-json';
     /** The parsed `problem+json` / JSON body of a non-2xx answer, else null. */
     problem: any;
+    /** The seconds of the answer's `Retry-After`, else null. */
+    retryAfter: number | null;
 }
 
 /** Options for the fragment-swap helpers. */

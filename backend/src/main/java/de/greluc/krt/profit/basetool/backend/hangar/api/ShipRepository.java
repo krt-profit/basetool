@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
+import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockCount;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
@@ -702,6 +703,25 @@ public interface ShipRepository
           + MY_SHIPS_VISIBILITY_FILTER
           + " ORDER BY l.name, l.id")
   List<LocationReferenceDto> findLocationsByOwnerId(
+      @Param("ownerId") UUID ownerId, @Param("hidden") @Nullable Boolean hidden);
+
+  /**
+   * Counts one user's ships and loaners by the storage place they lie at (REQ-MAP-021).
+   *
+   * @param ownerId the owning user id
+   * @param hidden optional visibility filter, as in {@link #findLocationsByOwnerId}
+   * @return each place with a ship once
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.starmap.api.MapStockCount(
+        s.location.id, COUNT(s))
+      FROM Ship s
+      WHERE s.owner.id = :ownerId AND s.location IS NOT NULL
+      """
+          + MY_SHIPS_VISIBILITY_FILTER
+          + " GROUP BY s.location.id")
+  List<MapStockCount> countByLocation(
       @Param("ownerId") UUID ownerId, @Param("hidden") @Nullable Boolean hidden);
 
   /**

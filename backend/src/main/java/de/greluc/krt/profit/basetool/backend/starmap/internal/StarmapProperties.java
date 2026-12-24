@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.starmap.internal;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import java.time.Duration;
 import org.jetbrains.annotations.NotNull;
@@ -32,11 +33,21 @@ import org.springframework.validation.annotation.Validated;
  *
  * @param grouping how places are grouped
  * @param shops how the shops of a place show
+ * @param filter the limits of the filters
  */
 @Validated
 @ConfigurationProperties(prefix = "starmap")
 public record StarmapProperties(
-    @DefaultValue @NotNull @Valid Grouping grouping, @DefaultValue @NotNull @Valid Shops shops) {
+    @DefaultValue @NotNull @Valid Grouping grouping,
+    @DefaultValue @NotNull @Valid Shops shops,
+    @DefaultValue @NotNull @Valid Filter filter) {
+
+  /**
+   * The limits of the filters (REQ-MAP-035).
+   *
+   * @param budget how many filter reads a member may send per minute
+   */
+  public record Filter(@DefaultValue("120") @Min(1) int budget) {}
 
   /**
    * How the shops of a place show (REQ-MAP-018).

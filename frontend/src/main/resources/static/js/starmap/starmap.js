@@ -38,7 +38,16 @@ import { SidePanels } from '/js/starmap/starmap-panels.js';
 import { findPlaces } from '/js/starmap/starmap-search.js';
 import { lowerFullSheet, raiseSheet } from '/js/starmap/starmap-sheet.js';
 import { ShopsTab } from '/js/starmap/starmap-shops-tab.js';
+import { stockSigns } from '/js/starmap/starmap-signs.js';
+import {
+    blockOf,
+    blocksOn,
+    registerStockLayers,
+    stockNotes,
+} from '/js/starmap/starmap-stock-layers.js';
+import { StockPlaces } from '/js/starmap/starmap-stock-places.js';
 import { StockTab } from '/js/starmap/starmap-stock-tab.js';
+import { mapText } from '/js/starmap/starmap-text.js';
 import { tradeTab } from '/js/starmap/starmap-trade-tab.js';
 import { describeStep } from '/js/starmap/starmap-voice.js';
 
@@ -88,6 +97,11 @@ function initStarmap() {
     Object.entries(choices.layers).forEach(([id, on]) => layers.switchTo(id, on));
 
     const model = new StarmapModel();
+    const stock = new StockPlaces(
+        (block) => krtFetch.getJson(`${PAGE_URL}/matches/stock?block=${block}`),
+        render,
+    );
+    registerStockLayers(layers, stock);
 
     let listTimer = 0;
     let sayTimer = 0;
@@ -137,9 +151,9 @@ function initStarmap() {
         [overviewTab, tradeTab, new ShopsTab((text) => map.say(text)), new StockTab()],
         () => map.deselect(),
     );
-    window.addEventListener('focus', () => details.refresh());
+    window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) details.refresh();
+        if (!document.hidden) refresh();
     });
     const panels = new SidePanels({
         page: pageElement('starmap'),
@@ -148,6 +162,17 @@ function initStarmap() {
         list: panel,
         details: detailsPanel,
     });
+
+    /** Reads the stock on screen again, which has no other way to stay current. */
+    function refresh() {
+        details.refresh();
+        readStock();
+    }
+
+    /** Reads where the stock of the layers that are on lies. */
+    function readStock() {
+        blocksOn(layers).forEach((block) => stock.of(block).load());
+    }
 
     /**
      * Finds the star system of a level.
@@ -186,12 +211,14 @@ function initStarmap() {
         const { focus, selected, listed } = map.place;
         const system = systemOf(focus);
         const onScreen = map.stage.onScreen();
+        const { lists, signs } = layers.collect(model);
         return {
             model,
             focus,
             selected,
             loading: system === null ? loader.overview : (loader.systems.get(system) ?? 'waiting'),
-            lists: layers.collect(model).lists,
+            lists,
+            signs: stockSigns(signs, model),
             visible: ({ id, drawn }) =>
                 listed
                     ? listed.includes(id)
@@ -214,7 +241,10 @@ function initStarmap() {
         renderPlaceList(list, state);
         details.show(state.selected);
         panels.follow(state.selected);
-        renderNotes(regions, loader, model, map.globe);
+        renderNotes(regions, loader, model, [
+            { name: mapText('globe'), retry: RETRY_GLOBE, state: map.globe },
+            ...stockNotes(layers, stock),
+        ]);
     }
 
     /**
@@ -300,8 +330,10 @@ function initStarmap() {
         const action = /** @type {Element} */ (event.target).closest('[data-map-retry]');
         const what = action instanceof HTMLElement ? action.dataset.mapRetry : undefined;
         if (!what) return;
+        const block = blockOf(what);
         if (what === RETRY_ALL) loader.start();
         else if (what === RETRY_GLOBE) map.loadGlobe();
+        else if (block) stock.of(block).load();
         else loader.retry(what);
         /** @type {HTMLElement | null} */ (crumbs.querySelector('[aria-current]'))?.focus();
     });
@@ -314,6 +346,9 @@ function initStarmap() {
         onLayer: (id, on) => {
             choices.layers[id] = on;
             layers.switchTo(id, on);
+            const block = blockOf(id);
+            if (block && on) stock.of(block).load();
+            else if (block) stock.of(block).rest();
             applyChoices();
         },
         onStars: (on) => {
@@ -323,6 +358,7 @@ function initStarmap() {
     });
     applyChoices();
     wantGlobe();
+    readStock();
     loader.start();
 }
 

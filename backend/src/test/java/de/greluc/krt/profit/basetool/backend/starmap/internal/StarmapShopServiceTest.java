@@ -64,7 +64,9 @@ class StarmapShopServiceTest {
           new StarmapPlaces(places),
           reader,
           new StarmapProperties(
-              new StarmapProperties.Grouping(100_000), new StarmapProperties.Shops(30)),
+              new StarmapProperties.Grouping(100_000),
+              new StarmapProperties.Shops(30),
+              new StarmapProperties.Filter(120)),
           Clock.fixed(NOW, ZoneOffset.UTC));
 
   private MapObjectFacts place;

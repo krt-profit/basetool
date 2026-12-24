@@ -764,6 +764,7 @@
 /ship-data/ship-types/{id}/visibility POST -> ShipDataPageController#toggleShipTypeVisibility gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
 /ship-data/ship-types/{id}/visibility POST headers=[X-Requested-With=XMLHttpRequest] -> ShipDataPageController#toggleShipTypeVisibilityAjax gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
 /starmap GET -> StarmapPageController#page gate=class:isAuthenticated() layout=yes
+/starmap/matches/stock GET -> StarmapMatchDataController#stockPlaces gate=class:isAuthenticated() layout=no
 /starmap/overview GET -> StarmapDataController#overview gate=class:isAuthenticated() layout=no
 /starmap/places/{id} GET -> StarmapPlaceDataController#place gate=class:isAuthenticated() layout=no
 /starmap/places/{id}/shops GET -> StarmapPlaceDataController#shops gate=class:isAuthenticated() layout=no

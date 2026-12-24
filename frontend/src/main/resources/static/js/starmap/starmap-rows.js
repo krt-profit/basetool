@@ -25,6 +25,7 @@ import { isEnterable, isPlace } from '/js/starmap/starmap-model.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 
 /** @import { MapObject, StarmapModel } from '/js/starmap/starmap-model.js' */
+/** @import { RowSigns } from '/js/starmap/starmap-signs.js' */
 
 /**
  * One row of the list.
@@ -37,6 +38,7 @@ import { mapText } from '/js/starmap/starmap-text.js';
  * @property {string | null} [tone] the planet tone of a body
  * @property {boolean} [body] whether it is a star, planet or moon
  * @property {number} [count] how many places it holds
+ * @property {Iterable<string>} [signs] the stock signs
  */
 
 /**
@@ -50,6 +52,18 @@ export function rowSymbol(row) {
     return krtHtml`<svg class="${classes}" aria-hidden="true"${
         row.tone ? krtHtml` data-map-tone="${row.tone}"` : ''
     }><use href="#krt-map-${row.symbol}"></use></svg>`;
+}
+
+/**
+ * Renders a stock sign.
+ *
+ * @param {string} sign the sprite symbol after `krt-map-`
+ * @returns {KrtHtml} the sign
+ */
+function stockSign(sign) {
+    return krtHtml`<svg class="map-stock" role="img" aria-label="${mapText(
+        `sign.${sign}`,
+    )}"><use href="#krt-map-${sign}"></use></svg>`;
 }
 
 /**
@@ -67,7 +81,7 @@ export function rowItem(row, selected) {
         chosen ? krtHtml` aria-current="true"` : ''
     }>${rowSymbol(row)}<span class="place-list__main">${row.name}<span class="place-list__sub">${
         row.sub
-    }</span></span>${
+    }</span></span>${[...(row.signs ?? [])].map(stockSign)}${
         row.count === undefined ? '' : krtHtml`<span class="place-list__value">${row.count}</span>`
     }</button></li>`;
 }
@@ -75,12 +89,12 @@ export function rowItem(row, selected) {
 /**
  * Describes a map object as a row.
  *
- * @param {{ model: StarmapModel, behind?: Set<string> }} state the loaded objects and those on the far
- *     side of the globe
+ * @param {{ model: StarmapModel, behind?: Set<string>, signs?: RowSigns }} state the loaded objects,
+ *     those on the far side of the globe and the stock signs
  * @param {MapObject} object the object
  * @returns {ListRow} the row
  */
-export function objectRow({ model, behind }, object) {
+export function objectRow({ model, behind, signs }, object) {
     const kind = isPlace(object) ? mapText(`kind.${object.kind}`) : mapText(`body.${object.body}`);
     return {
         id: object.id,
@@ -94,5 +108,6 @@ export function objectRow({ model, behind }, object) {
         tone: object.tone,
         body: !isPlace(object),
         count: isEnterable(object) ? model.placesOn(object.id) : undefined,
+        signs: signs?.get(object.id),
     };
 }

@@ -23,10 +23,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantityType;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
+import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockCount;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockPage;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockRow;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockUnit;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +37,7 @@ import java.util.UUID;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.data.domain.Pageable;
 
 /**
@@ -123,6 +126,26 @@ record LagerMapStack(
                     one.totalAmount(),
                     one.entryCount(),
                     callerId.equals(one.user().getId()))));
+  }
+
+  /**
+   * Counts the entries of stacks by place.
+   *
+   * @param materials the material stacks
+   * @param items the game-item stacks
+   * @return the places with their number of entries
+   */
+  @NotNull
+  @Unmodifiable
+  static List<MapStockCount> places(
+      @NotNull List<InventoryStackAggregate> materials,
+      @NotNull List<InventoryItemStackAggregate> items) {
+    Map<UUID, Long> entries = new HashMap<>();
+    materials.forEach(one -> entries.merge(one.location().getId(), one.entryCount(), Long::sum));
+    items.forEach(one -> entries.merge(one.location().getId(), one.entryCount(), Long::sum));
+    return entries.entrySet().stream()
+        .map(place -> new MapStockCount(place.getKey(), place.getValue()))
+        .toList();
   }
 
   /**

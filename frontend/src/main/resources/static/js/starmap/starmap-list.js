@@ -36,6 +36,7 @@ import { applyTones } from '/js/starmap/starmap-tones.js';
 /** @import { SearchState } from '/js/starmap/starmap-search-list.js' */
 /** @import { MapObject, StarmapModel } from '/js/starmap/starmap-model.js' */
 /** @import { LayerView } from '/js/starmap/starmap-layers.js' */
+/** @import { RowSigns } from '/js/starmap/starmap-signs.js' */
 /** @import { LoadState } from '/js/starmap/starmap-loader.js' */
 
 /**
@@ -50,6 +51,7 @@ import { applyTones } from '/js/starmap/starmap-tones.js';
  * @property {Set<string>} [behind] the objects on the far side of the globe
  * @property {SearchState | null} [search] the search, whose hits replace the places
  * @property {LayerView['lists']} [lists] the lists of the layers, shown above the places
+ * @property {RowSigns} [signs] the stock signs of the layers
  */
 
 /**
@@ -75,10 +77,10 @@ function layerLists({ model, selected, lists = [] }) {
 /**
  * Renders the star systems.
  *
- * @param {StarmapModel} model the loaded objects
+ * @param {ListState} state what the list shows
  * @returns {KrtHtml} the list
  */
-function systemList(model) {
+function systemList({ model, signs }) {
     return krtHtml`<h3 class="place-list__title">${mapText('systems')}</h3><ul class="place-list">${[
         ...model.systems.values(),
     ].map((system) =>
@@ -89,6 +91,7 @@ function systemList(model) {
                 name: system.name,
                 sub: mapText('body.SYSTEM'),
                 count: system.places,
+                signs: signs?.get(system.id),
             },
             null,
         ),
@@ -161,7 +164,7 @@ export function renderPlaceList(target, state) {
         updateRegion(target, missingNote(name ?? null, loading === 'failed'));
         return;
     }
-    const places = focus === null ? systemList(model) : placeLists(state, focus);
+    const places = focus === null ? systemList(state) : placeLists(state, focus);
     if (!updateRegion(target, krtHtml`${layerLists(state)}${places}`)) return;
     applyTones(target);
 }

@@ -40,6 +40,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceExcep
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MapEquipmentFact;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MapStockCount;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MapStockRow;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MapTradeTerminal;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapPlaceDto;
@@ -48,6 +49,8 @@ import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopItemDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopsDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockPlacesDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockPlacesSectionDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockSectionDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapTradeDto;
 import java.util.List;
@@ -67,6 +70,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.filter.ShallowEtagHeaderFilter;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 /**
  * MVC test of the starmap page and its reads (REQ-MAP-013, REQ-MAP-032, REQ-MAP-035): every
@@ -79,6 +83,7 @@ class StarmapControllersMvcTest {
   private static final String SYSTEM = "/starmap/systems/{id}";
   private static final String PLACE = "/starmap/places/{id}";
   private static final String BACKEND_PLACE = "/api/v1/starmap/places/{id}";
+  private static final String STOCK_PLACES = "/starmap/matches/stock";
 
   @Autowired private WebApplicationContext context;
 
@@ -320,6 +325,37 @@ class StarmapControllersMvcTest {
   }
 
   @Test
+  void thePlacesWithStockAreReadFresh() throws Exception {
+    String backendPath = "/api/v1/starmap/matches/stock?block={block}";
+    when(backendApiClient.get(backendPath, StarmapStockPlacesDto.class, "OWN"))
+        .thenReturn(
+            new StarmapStockPlacesDto(
+                List.of(
+                    new StarmapStockPlacesSectionDto(
+                        "OWN_LAGER", List.of(new MapStockCount(LORVILLE, 3))))));
+    when(backendApiClient.get(backendPath, StarmapStockPlacesDto.class, "UNIT"))
+        .thenThrow(new BackendServiceException("too many", overTheBudget(), 429));
+
+    mockMvc
+        .perform(get(STOCK_PLACES).param("block", "OWN").with(oidcLogin()))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+        .andExpect(jsonPath("$.sections[0].places[0].placeId").value(LORVILLE.toString()))
+        .andExpect(jsonPath("$.sections[0].places[0].entries").value(3));
+    mockMvc
+        .perform(
+            get(STOCK_PLACES)
+                .param("block", "UNIT")
+                .accept(MediaType.APPLICATION_JSON)
+                .with(oidcLogin()))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().string(HttpHeaders.RETRY_AFTER, "42"));
+    mockMvc
+        .perform(get(STOCK_PLACES).param("block", "OWN").accept(MediaType.TEXT_HTML))
+        .andExpect(status().is3xxRedirection());
+  }
+
+  @Test
   void aPlaceTheBackendDoesNotKnowIsNotFound() throws Exception {
     when(backendApiClient.get(BACKEND_PLACE, StarmapPlaceDto.class, LORVILLE))
         .thenThrow(new BackendServiceException("missing", null, 404));
@@ -334,5 +370,12 @@ class StarmapControllersMvcTest {
     mockMvc
         .perform(get("/starmap/overview").with(oidcLogin()).accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isBadGateway());
+  }
+
+  /** The backend's refusal of a read over the budget. */
+  private static WebClientResponseException overTheBudget() {
+    HttpHeaders headers = new HttpHeaders();
+    headers.set(HttpHeaders.RETRY_AFTER, "42");
+    return WebClientResponseException.create(429, "Too Many Requests", headers, new byte[0], null);
   }
 }

@@ -51,7 +51,9 @@ class StarmapServiceTest {
 
   private static final StarmapProperties PROPERTIES =
       new StarmapProperties(
-          new StarmapProperties.Grouping(100_000), new StarmapProperties.Shops(30));
+          new StarmapProperties.Grouping(100_000),
+          new StarmapProperties.Shops(30),
+          new StarmapProperties.Filter(120));
 
   @Test
   @DisplayName("an object carries what the page searches, filters and draws")

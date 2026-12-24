@@ -19,9 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.starmap.web;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -31,7 +33,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
@@ -41,6 +45,7 @@ class StarmapControllerTest {
 
   private static final String PLACE = "/api/v1/starmap/places/{id}";
   private static final String ITEMS = PLACE + "/shops/{shopId}/items";
+  private static final String STOCK_PLACES = "/api/v1/starmap/matches/stock";
 
   @Autowired private WebApplicationContext context;
 
@@ -80,6 +85,37 @@ class StarmapControllerTest {
   }
 
   @Test
+  @DisplayName("a read of stock places names whose stock it asks for")
+  void aStockReadNamesItsBlock() throws Exception {
+    mockMvc
+        .perform(get(STOCK_PLACES).param("block", "OWN").with(jwt()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.sections").isEmpty())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")));
+    mockMvc.perform(get(STOCK_PLACES).with(jwt())).andExpect(status().isBadRequest());
+    mockMvc
+        .perform(get(STOCK_PLACES).param("block", "OTHERS").with(jwt()))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  @DisplayName("the 121st filter read within a minute is refused with Retry-After")
+  void filterReadsHaveABudget() throws Exception {
+    RequestPostProcessor member = jwt().jwt(token -> token.subject(UUID.randomUUID().toString()));
+    for (int read = 0; read < 120; read++) {
+      mockMvc
+          .perform(get(STOCK_PLACES).param("block", "OWN").with(member))
+          .andExpect(status().isOk());
+    }
+
+    mockMvc
+        .perform(get(STOCK_PLACES).param("block", "OWN").with(member))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().exists(HttpHeaders.RETRY_AFTER));
+    mockMvc.perform(get("/api/v1/starmap").with(member)).andExpect(status().isOk());
+  }
+
+  @Test
   @DisplayName("nobody reads the starmap without signing in")
   void anAnonymousCallIsRefused() throws Exception {
     mockMvc.perform(get("/api/v1/starmap")).andExpect(status().isUnauthorized());
@@ -90,5 +126,6 @@ class StarmapControllerTest {
         .perform(get(ITEMS, UUID.randomUUID(), UUID.randomUUID()))
         .andExpect(status().isUnauthorized());
     mockMvc.perform(get(PLACE + "/stock", UUID.randomUUID())).andExpect(status().isUnauthorized());
+    mockMvc.perform(get(STOCK_PLACES).param("block", "OWN")).andExpect(status().isUnauthorized());
   }
 }

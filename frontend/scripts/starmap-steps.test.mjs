@@ -102,6 +102,9 @@ function object(id, kind, [x, y, z], extra = {}) {
     };
 }
 
+/** The longest a member waits without noticing, in milliseconds. */
+const MOMENT = 1000;
+
 const TWINS = ['twin-a', 'twin-b', 'twin-c'];
 
 const SYSTEM = {
@@ -133,6 +136,7 @@ async function open({
     readSystem = () => Promise.resolve(SYSTEM),
     readPlace = () => Promise.resolve({}),
     readStock = () => Promise.resolve({ entries: 0, sections: [] }),
+    readMatches = () => Promise.resolve({ sections: [] }),
     loadGlobe = null,
     stored = null,
 } = {}) {
@@ -170,7 +174,7 @@ async function open({
     element('starmap-details').hidden = true;
     element('starmap-places').dataset.sheet = 'half';
     element('starmap-details').dataset.sheet = 'half';
-    const waiting = { frames: [], timers: [] };
+    const waiting = { frames: [], timers: new Map(), started: 0 };
     /** @type {string[]} */
     const asked = [];
     Object.assign(globals.window, {
@@ -190,19 +194,25 @@ async function open({
                           ],
                           connections: [],
                       })
-                    : url.includes('/places/')
-                      ? (url.includes('/stock') ? readStock : readPlace)(
-                            url.split('/').slice(3).join('/'),
-                        )
-                      : readSystem(url);
+                    : url.includes('/matches/')
+                      ? readMatches(url.split('/matches/')[1])
+                      : url.includes('/places/')
+                        ? (url.includes('/stock') ? readStock : readPlace)(
+                              url.split('/').slice(3).join('/'),
+                          )
+                        : readSystem(url);
             },
         },
         requestAnimationFrame: (step) => waiting.frames.push(step),
         cancelAnimationFrame: () => {},
         getComputedStyle: () => ({ getPropertyValue: () => '#808080' }),
         matchMedia: (query) => ({ matches: query.includes('reduced-motion') }),
-        setTimeout: (run) => waiting.timers.push(run),
-        clearTimeout: () => waiting.timers.splice(0),
+        setTimeout: (run, delay = 0) => {
+            waiting.started += 1;
+            waiting.timers.set(waiting.started, { run, delay });
+            return waiting.started;
+        },
+        clearTimeout: (id) => waiting.timers.delete(id),
         localStorage: { getItem: () => JSON.stringify(stored), setItem: () => {} },
         loadGlobe,
     });
@@ -223,12 +233,18 @@ async function open({
         },
     });
     vm.runInContext(`(() => { ${source} })()`, context);
-    /** Lets loading, frames and timers finish. */
+    /** Runs the timers whose time comes within some milliseconds. */
+    const elapse = (within) => {
+        for (const [id, { run, delay }] of [...waiting.timers]) {
+            if (delay <= within && waiting.timers.delete(id)) run();
+        }
+    };
+    /** Lets loading, frames and short timers finish. */
     const rest = async () => {
         for (let round = 0; round < 6; round++) {
             await settle();
             for (const step of waiting.frames.splice(0)) step(clock.now);
-            for (const run of waiting.timers.splice(0)) run();
+            elapse(MOMENT);
         }
     };
     await rest();
@@ -290,6 +306,11 @@ async function open({
         drawing,
         asked,
         rest,
+        /** Lets some seconds pass. */
+        pass: async (seconds) => {
+            elapse(seconds * 1000);
+            await rest();
+        },
         click,
         type: async (term) => {
             element('starmap-search').value = term;
@@ -303,6 +324,18 @@ async function open({
             menu['.map-menu__panel'].fire('click', { target });
             await rest();
         },
+        /** Switches a layer in the menu. */
+        layer: async (mapLayer, checked) => {
+            const target = Object.assign(new PagePart(), { dataset: { mapLayer }, checked });
+            menu['.map-menu__panel'].fire('change', { target });
+            await rest();
+        },
+        layers: () => menu['[data-map-layers]'].markup,
+        /** The row of a system or object in the list. */
+        row: (id) =>
+            new RegExp(`data-map-id="${id}"[^]*?</button>`).exec(
+                element('starmap-list').markup,
+            )?.[0] ?? '',
         view: () => menu['[data-map-view-name]'].textContent,
         views: () => menu['[data-map-views]'].markup,
         voice: () => element('starmap-voice').textContent,
@@ -887,4 +920,117 @@ const loadGlobe = () =>
     assert.doesNotMatch(rows[2], /trade\.demand/, 'a side without a price has no amount');
     assert.match(rows[2], /Tin<[^]*trade\.stock40[^]*trade\.buy[^]*1\.234,50[^]*>vor 2 Tagen/);
     assert.match(body.markup, /TDD<\/h3>[^]*trade\.none/);
+}
+
+{
+    const moon = object('aberdeen', 'CELESTIAL_BODY', [10_500_000, 0, 0], {
+        body: 'MOON',
+        bodyId: 'hurston',
+        radius: 1e5,
+    });
+    const camp = object('camp', 'OUTPOST', [10_500_100, 0, 0], { bodyId: 'aberdeen' });
+    const readSystem = () =>
+        Promise.resolve({ ...SYSTEM, objects: [...SYSTEM.objects, moon, camp] });
+    const at = (section, ...places) => ({
+        sections: [{ section, places: places.map((placeId) => ({ placeId, entries: 2 })) }],
+    });
+    let answer = (what) =>
+        Promise.resolve(
+            what.endsWith('OWN') ? at('OWN_LAGER', 'camp') : at('UNIT_LAGER', 'twin-a'),
+        );
+    const reads = [];
+    const readMatches = (what) => {
+        reads.push(what);
+        return answer(what);
+    };
+    const signs = (text, sign) => text.split(`krt-map-stock-${sign}"`).length - 1;
+
+    const page = await open({ readSystem, readMatches });
+    await page.click('starmap-list', { mapId: 'stanton' });
+    page.windowFocused();
+    await page.rest();
+    assert.deepEqual(reads, [], 'with both layers off nobody asks for stock');
+    assert.match(page.layers(), /data-map-layer="stock-own"><[^]*data-map-layer="stock-unit"></);
+
+    await page.layer('stock-own', true);
+    assert.deepEqual(reads, ['stock?block=OWN']);
+    assert.equal(signs(page.drawing.markup, 'own'), 1, 'the planet carries what its moon holds');
+    assert.equal(signs(page.drawing.markup, 'unit'), 0);
+    for (const id of ['hurston', 'aberdeen', 'camp']) {
+        assert.match(page.row(id), /aria-label="sign\.stock-own\{0\}"/, `${id} in words`);
+    }
+    assert.doesNotMatch(page.row('lorville'), /map-stock/);
+
+    await page.layer('stock-unit', true);
+    assert.deepEqual(reads, ['stock?block=OWN', 'stock?block=UNIT']);
+    assert.equal(signs(page.drawing.markup, 'unit'), 1, 'the group of the twins carries it');
+    await page.click('starmap-crumbs', { mapLevel: '' });
+    assert.equal(signs(page.drawing.markup, 'own'), 1, 'a system carries what it holds');
+    assert.match(page.row('stanton'), /krt-map-stock-own"[^]*krt-map-stock-unit"/);
+
+    reads.length = 0;
+    answer = () => Promise.reject(new Error('down'));
+    page.windowFocused();
+    await page.rest();
+    assert.deepEqual(reads, ['stock?block=OWN', 'stock?block=UNIT'], 'a return reads both again');
+    const alerts = page.element('starmap-alerts');
+    assert.match(alerts.markup, /failedlayer\.stock-own[^]*data-map-retry="stock-own"/);
+    assert.match(page.row('stanton'), /krt-map-stock-own"/, 'the last state stays');
+    answer = () => Promise.resolve({ sections: [] });
+    await page.click('starmap-alerts', { mapRetry: 'stock-own' });
+    assert.doesNotMatch(alerts.markup, /stock-own/);
+    assert.doesNotMatch(page.row('stanton'), /krt-map-stock-own"/, 'what is gone loses its sign');
+    await page.layer('stock-unit', false);
+    assert.equal(alerts.markup, '', 'a layer that is off says nothing');
+    assert.doesNotMatch(page.row('stanton'), /map-stock/);
+
+    reads.length = 0;
+    let arrive = () => {};
+    answer = () => new Promise((resolve) => (arrive = resolve));
+    const later = await open({
+        readSystem,
+        readMatches,
+        stored: { layers: { 'stock-unit': true } },
+    });
+    assert.deepEqual(reads, ['stock?block=UNIT'], 'a remembered layer is read with the page');
+    assert.match(later.element('starmap-status').markup, /loadinglayer\.stock-unit/);
+    arrive(at('UNIT_LAGER', 'twin-a'));
+    await later.rest();
+    assert.equal(later.element('starmap-status').markup, '');
+    assert.match(later.row('stanton'), /krt-map-stock-unit"/);
+}
+{
+    const reads = [];
+    const refused = (retryAfter) => Object.assign(new Error('429'), { status: 429, retryAfter });
+    const sections = [{ section: 'OWN_LAGER', places: [{ placeId: 'lorville', entries: 1 }] }];
+    let answer = () => Promise.resolve({ sections });
+    const page = await open({
+        readMatches: (what) => {
+            reads.push(what);
+            return answer();
+        },
+    });
+    const alerts = page.element('starmap-alerts');
+    await page.layer('stock-own', true);
+    answer = () => Promise.reject(refused(42));
+    page.windowFocused();
+    await page.rest();
+    assert.match(alerts.markup, /limited\{0\}/);
+    assert.doesNotMatch(alerts.markup, /data-map-retry/, 'the map asks again by itself');
+    assert.match(page.row('stanton'), /krt-map-stock-own"/, 'the last state stays');
+    reads.length = 0;
+    await page.pass(41);
+    assert.deepEqual(reads, [], 'not before the time the backend named');
+    answer = () => Promise.resolve({ sections });
+    await page.pass(42);
+    assert.deepEqual(reads, ['stock?block=OWN']);
+    assert.equal(alerts.markup, '');
+
+    answer = () => Promise.reject(refused(null));
+    page.windowFocused();
+    await page.rest();
+    await page.layer('stock-own', false);
+    reads.length = 0;
+    await page.pass(600);
+    assert.deepEqual(reads, [], 'a layer that was switched off asks no more');
 }
