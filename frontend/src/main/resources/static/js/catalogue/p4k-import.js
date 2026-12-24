@@ -58,6 +58,7 @@ const jobPoll = createJobPoll({
     onJobs(jobs) {
         lastJobs = jobs;
         renderJobs(jobs);
+        if (jobPoll.state() !== 'idle') showPollEnd(null);
     },
     onApplied: refreshAfterApply,
     onEnd: showPollEnd,
@@ -85,8 +86,8 @@ function jobsUrl() {
  * Reads a jobs-proxy answer as JSON, or resolves to null when the answer is not job data.
  *
  * A null response means `krtFetch.get` handed the answer to the re-auth or consent gate or
- * refused it as redirected; that and a non-OK or unparseable answer yield null, which makes the
- * callers disarm the poll.
+ * refused it as redirected; that and a non-OK or unparseable answer yield null, which the poll
+ * counts as a failed read.
  *
  * @param {Response | null} resp the jobs-proxy response
  * @returns {Promise<any> | null} the parsed body, or null when the answer is not job data

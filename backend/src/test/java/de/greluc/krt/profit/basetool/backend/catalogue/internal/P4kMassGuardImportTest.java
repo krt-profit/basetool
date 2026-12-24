@@ -44,6 +44,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
@@ -214,8 +216,60 @@ class P4kMassGuardImportTest {
     assertThat(overrides(runId)).contains("kind=ITEM dataset=" + MOUNTS + " endedHoldOf=" + KNOWN);
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void theOverride_leavesAHoldOfAKindItsPreviewDidNotName(boolean partial) {
+    List<UUID> other = new ArrayList<>(kept);
+    other.addAll(gone.subList(1, GONE));
+    byte[] shown = partial ? partialItems(itemsListing(other)) : itemsListing(other);
+    P4kImportResultDto preview = runs.preview(shown);
+    assertThat(preview.standingHolds()).isEmpty();
+    assertHeld(itemsListing(listed), HELD);
+
+    P4kImportResultDto applied = runs.applyShown(shown, preview);
+
+    assertThat(stamped()).isZero();
+    assertThat(items(applied).outcome())
+        .isEqualTo(partial ? P4kSweepOutcome.SKIPPED_PARTIAL : P4kSweepOutcome.SKIPPED_MASS_GUARD);
+    assertThat(applied.standingHolds())
+        .isEqualTo(
+            partial ? List.of(new P4kImportResultDto.Hold(P4kKind.ITEM, null, KNOWN)) : List.of());
+    assertThat(overrides(applied.runId())).isEmpty();
+    assertHeld(itemsListing(listed), STILL_HELD);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void theOverride_leavesAHoldOfATableItsPreviewDidNotName(boolean partial) {
+    runs.apply(withMounts(0, KNOWN), true, true);
+    byte[] shown = partial ? partialItems(withMounts(0, KNOWN)) : withMounts(0, KNOWN);
+    P4kImportResultDto preview = runs.preview(shown);
+    byte[] held = withMounts(GONE, KNOWN + ADDED);
+    runs.apply(held, true);
+
+    P4kImportResultDto applied = runs.applyShown(shown, preview);
+
+    assertThat(sweeps(applied, MOUNTS))
+        .extracting(P4kImportResultDto.Sweep::outcome)
+        .containsExactly(P4kSweepOutcome.SKIPPED_MASS_GUARD);
+    assertThat(overrides(applied.runId())).noneMatch(details -> details.contains(MOUNTS));
+    assertThat(sweep(runs.apply(held, true), P4kKind.ITEM, MOUNTS))
+        .extracting(P4kImportResultDto.Sweep::outcome, P4kImportResultDto.Sweep::known)
+        .containsExactly(P4kSweepOutcome.SKIPPED_MASS_GUARD, KNOWN);
+  }
+
   @Test
-  void anUnreadableGuid_ofAKindWhoseKeysNobodyWatches_sweepsNothing_andLeavesTheHold() {
+  void theOverride_releasesNothing_whenThePreviewCannotBeRead() {
+    assertHeld(itemsListing(listed), HELD);
+
+    P4kImportResultDto applied = runs.applyShown(itemsListing(listed), null);
+
+    assertThat(items(applied).outcome()).isEqualTo(P4kSweepOutcome.SKIPPED_MASS_GUARD);
+    assertThat(stamped()).isZero();
+  }
+
+  @Test
+  void anUnreadableGuid_makesItsKindPartial_sweepsNothing_andLeavesTheHold() {
     runs.apply(P4kTestCatalogues.bytes(P4kTestCatalogues.tree()), true, true);
     ObjectNode shorter = P4kTestCatalogues.tree();
     P4kReducedRecords.rows(shorter, CATEGORIES).remove(0);
@@ -230,6 +284,8 @@ class P4kMassGuardImportTest {
 
     assertThat(sweep(skipped, P4kKind.BLUEPRINT_CATEGORY, null).outcome())
         .isEqualTo(P4kSweepOutcome.SKIPPED_PARTIAL);
+    assertThat(Objects.requireNonNull(skipped.blueprintCategories()).completeness())
+        .isEqualTo(P4kCompleteness.PARTIAL);
     assertThat(P4kImportRuns.report(changeRepository, skipped.runId()))
         .filteredOn(change ->
             change.getKind() == P4kKind.BLUEPRINT_CATEGORY

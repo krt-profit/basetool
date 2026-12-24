@@ -47,6 +47,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kApplyMetrics;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCatalogueChange;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportJobRunner;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportJobService;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportResultCodec;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportResultDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kLoanerSettlement;
@@ -66,6 +67,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -97,6 +99,9 @@ import tools.jackson.databind.json.JsonMapper;
 class P4kImportJobRunnerTest {
 
   private static final long SYNC_WAIT_MILLIS = 100;
+
+  private static final P4kImportResultCodec RESULT_CODEC =
+      new P4kImportResultCodec(JsonMapper.builder().build());
 
   @Mock private P4kImportJobService jobService;
   @Mock private P4kImportService importService;
@@ -148,7 +153,7 @@ class P4kImportJobRunnerTest {
         importService,
         new P4kPreviewReportCodec(JsonMapper.builder().build()),
         new P4kCatalogueChange(cacheEvictionService, new CatalogueLiveSync(catalogueUpdates)),
-        JsonMapper.builder().build(),
+        RESULT_CODEC,
         authHelperService,
         syncCoordinator,
         adminLiveSync,
@@ -429,7 +434,8 @@ class P4kImportJobRunnerTest {
     when(jobService.loadPayload(id)).thenReturn(bytes);
     UUID admin = stubAdmin(id, true);
     P4kImportService.P4kApplyRequest request =
-        new P4kImportService.P4kApplyRequest(id, admin, new P4kApplyChoices(true, false, false));
+        new P4kImportService.P4kApplyRequest(
+            id, admin, new P4kApplyChoices(true, false, false), null);
     when(importService.applyImport(bytes, request)).thenReturn(someResult());
 
     runner.run(id, P4kImportJobKind.APPLY, ADMIN);
@@ -444,6 +450,32 @@ class P4kImportJobRunnerTest {
   }
 
   @Test
+  void run_apply_handsOverTheResultOfItsPreview() {
+    UUID id = UUID.randomUUID();
+    byte[] bytes = "{}".getBytes(StandardCharsets.UTF_8);
+    when(jobService.loadPayload(id)).thenReturn(bytes);
+    P4kImportResultDto shown = someResult();
+    P4kImportJob preview = new P4kImportJob();
+    preview.setResultJson(RESULT_CODEC.encode(shown));
+    UUID previewId = UUID.randomUUID();
+    when(jobService.findJob(previewId)).thenReturn(Optional.of(preview));
+    P4kImportJob job = new P4kImportJob();
+    job.setCreatedBy(UUID.randomUUID());
+    job.setOverrideMassGuard(true);
+    job.setPreviewJobId(previewId);
+    when(jobService.getJob(id)).thenReturn(job);
+    P4kImportService.P4kApplyRequest request =
+        new P4kImportService.P4kApplyRequest(
+            id, job.getCreatedBy(), new P4kApplyChoices(false, true, false), shown);
+    when(importService.applyImport(bytes, request)).thenReturn(someResult());
+
+    runner.run(id, P4kImportJobKind.APPLY, ADMIN);
+
+    verify(importService).applyImport(bytes, request);
+    verify(jobService).markSucceeded(eq(id), anyString());
+  }
+
+  @Test
   void run_apply_whoseSuccessCannotBeRecorded_isNeverMarkedFailed_andStillAnnounced() {
     UUID id = UUID.randomUUID();
     byte[] bytes = "{}".getBytes(StandardCharsets.UTF_8);
@@ -452,7 +484,7 @@ class P4kImportJobRunnerTest {
     when(importService.applyImport(
             bytes,
             new P4kImportService.P4kApplyRequest(
-                id, admin, new P4kApplyChoices(false, false, false))))
+                id, admin, new P4kApplyChoices(false, false, false), null)))
         .thenReturn(someResult());
     doThrow(new IllegalStateException("database gone"))
         .when(jobService)
@@ -488,7 +520,7 @@ class P4kImportJobRunnerTest {
     when(importService.applyImport(
             bytes,
             new P4kImportService.P4kApplyRequest(
-                id, admin, new P4kApplyChoices(false, false, false))))
+                id, admin, new P4kApplyChoices(false, false, false), null)))
         .thenAnswer(_ -> {
           actingAs.set(authHelperService.currentAuthentication().orElse(null));
           return someResult();
@@ -509,7 +541,7 @@ class P4kImportJobRunnerTest {
     when(importService.applyImport(
             bytes,
             new P4kImportService.P4kApplyRequest(
-                id, admin, new P4kApplyChoices(false, false, false))))
+                id, admin, new P4kApplyChoices(false, false, false), null)))
         .thenThrow(new BadRequestException("empty catalog"));
 
     runner.run(id, P4kImportJobKind.APPLY, ADMIN);

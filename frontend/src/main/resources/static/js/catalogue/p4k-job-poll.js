@@ -19,8 +19,8 @@
 
 /**
  * The poll of the P4K import's job list (REQ-P4K-122). It is `active` while a listed job waits or
- * runs, `awaiting` while an APPLY without an answer may still appear, and `idle` otherwise; only
- * the first two read the list on their own.
+ * runs and until a first list tells, `awaiting` while an APPLY without an answer may still appear,
+ * and `idle` otherwise; only the first two read the list on their own.
  */
 
 /** @typedef {ApiDto<'P4kImportJobDto'>} PolledJob */
@@ -28,7 +28,7 @@
 
 /**
  * Why the poll gave up: the awaited APPLY did not appear in time, or the list could not be read
- * while a job was active.
+ * while a job was active or before it was read once.
  *
  * @typedef {'UNCONFIRMED' | 'UNREADABLE'} JobPollEnd
  */
@@ -56,7 +56,7 @@ const JOB_POLL_INTERVAL_MS = 3000;
 /** How long the poll waits for an APPLY whose answer did not arrive, in ms. */
 const JOB_POLL_WAIT_MS = 120_000;
 
-/** The failed reads in a row after which the poll gives up on an active job. */
+/** The failed reads in a row after which the poll gives up on an active or unknown job. */
 const JOB_POLL_MAX_FAILED_READS = 20;
 
 /**
@@ -79,7 +79,7 @@ export function createJobPoll(config) {
     /** @type {number | null} */
     let timer = null;
     let left = false;
-    let active = false;
+    let active = true;
     let failedReads = 0;
     /** @type {(ApplyAttempt & { until: number }) | null} */
     let awaited = null;
@@ -147,6 +147,7 @@ export function createJobPoll(config) {
         if (!Array.isArray(jobs)) {
             failedReads += 1;
             if (state() === 'idle') stopPolling();
+            else startPolling();
             return;
         }
         failedReads = 0;
@@ -185,6 +186,7 @@ export function createJobPoll(config) {
 
     /** Arms the timer and reads the list anew; an answer still under way predates the news. */
     function expect() {
+        if (left) return;
         failedReads = 0;
         outdatedUpTo = asked;
         startPolling();

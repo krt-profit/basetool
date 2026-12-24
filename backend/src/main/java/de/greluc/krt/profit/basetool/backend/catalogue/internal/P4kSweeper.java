@@ -43,9 +43,9 @@ import org.springframework.stereotype.Component;
 /**
  * The orphan sweep of a P4K run (REQ-P4K-011, REQ-P4K-012, ADR-0336): per kind, on a valid census
  * only, it stamps {@code p4k_deleted_at} on every P4K-known row whose GUID the catalogue no longer
- * lists, unless the mass guard ({@link P4kMassGuard}) holds that back and the admin did not
- * override it. Runs after the reconcilers, inside the run's transaction; a preview computes the
- * same report and writes nothing.
+ * lists, unless the mass guard ({@link P4kMassGuard}) holds that back and the admin did not release
+ * the kind. Runs after the reconcilers, inside the run's transaction; a preview computes the same
+ * report and writes nothing.
  */
 @Component
 @RequiredArgsConstructor
@@ -104,7 +104,7 @@ public class P4kSweeper {
     P4kMassGuard.Base base = guard.base(kind);
     boolean guarded = base.isExceededBy(unlisted.size());
     guard.settle(kind, null);
-    if (guarded && !context.isOverrideMassGuard()) {
+    if (guarded && !guard.isReleased(kind, null)) {
       report.sweep(kind, P4kSweepOutcome.SKIPPED_MASS_GUARD, base, unlisted.size());
       keep(target, unlisted, context);
       return false;

@@ -33,8 +33,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * The mass guard of one P4K run (REQ-P4K-012): a run stamps or removes more than {@value #PERCENT}
  * % of a kind's or a table's rows only when the admin overrides it. While the guard holds rows
  * back, the share is taken of the rows there were before, so the rows a held run adds never make
- * room for the removal it held back. A hold ends when the admin overrides the guard, or when a run
- * settles it.
+ * room for the removal it held back. A hold ends when the admin releases it, or when a run settles
+ * it; the admin releases only what the applied preview named.
  */
 final class P4kMassGuard {
 
@@ -53,6 +53,9 @@ final class P4kMassGuard {
   /** The rows before the held run, by what the guard holds back. */
   private final Map<Guarded, Integer> heldBases;
 
+  /** What the admin lets the run remove or stop holding. */
+  private final Set<Guarded> released;
+
   /** What the run settled: it judged every row, or it holds the removal back anew. */
   private final Set<Guarded> settled = new HashSet<>();
 
@@ -61,10 +64,15 @@ final class P4kMassGuard {
    *
    * @param live the live P4K-known rows of each kind, those no sweep stamped, before the run writes
    * @param heldBases the rows there were before the held run, by what the guard still holds back
+   * @param released what the admin's box releases, from {@link #namedBy}; empty without the box
    */
-  P4kMassGuard(@NotNull Map<P4kKind, Integer> live, @NotNull Map<Guarded, Integer> heldBases) {
+  P4kMassGuard(
+      @NotNull Map<P4kKind, Integer> live,
+      @NotNull Map<Guarded, Integer> heldBases,
+      @NotNull Set<Guarded> released) {
     this.live = Map.copyOf(live);
     this.heldBases = Map.copyOf(heldBases);
+    this.released = Set.copyOf(released);
   }
 
   /**
@@ -74,7 +82,32 @@ final class P4kMassGuard {
    */
   @NotNull
   static P4kMassGuard idle() {
-    return new P4kMassGuard(Map.of(), Map.of());
+    return new P4kMassGuard(Map.of(), Map.of(), Set.of());
+  }
+
+  /**
+   * Lists what a preview named as held: what it would hold back itself, and the holds of earlier
+   * runs it would leave standing.
+   *
+   * @param preview the preview's result, or {@code null} when none can be read
+   * @return the named kinds and tables; none for a result that names no holds
+   */
+  @NotNull
+  @Unmodifiable
+  static Set<Guarded> namedBy(@Nullable P4kImportResultDto preview) {
+    if (preview == null) {
+      return Set.of();
+    }
+    Set<Guarded> named = new HashSet<>();
+    if (preview.sweeps() != null) {
+      preview.sweeps().stream()
+          .filter(sweep -> sweep.outcome() == P4kSweepOutcome.SKIPPED_MASS_GUARD)
+          .forEach(sweep -> named.add(new Guarded(sweep.kind(), sweep.dataset())));
+    }
+    if (preview.standingHolds() != null) {
+      preview.standingHolds().forEach(hold -> named.add(new Guarded(hold.kind(), hold.dataset())));
+    }
+    return Set.copyOf(named);
   }
 
   /**
@@ -136,15 +169,44 @@ final class P4kMassGuard {
   }
 
   /**
-   * Returns the holds of earlier runs this one did not settle.
+   * Whether the admin released a kind or a table, so the run may remove more than the guard allows.
+   *
+   * @param kind the kind
+   * @param table the table's name in the report, {@code null} for the kind itself
+   * @return {@code true} when the applied preview named it and the admin ticked the box
+   */
+  boolean isReleased(@NotNull P4kKind kind, @Nullable String table) {
+    return released.contains(new Guarded(kind, table));
+  }
+
+  /**
+   * Returns the holds of earlier runs this one neither settled nor was allowed to end.
    *
    * @return the holds, a kind before its tables
    */
   @NotNull
   @Unmodifiable
   List<P4kImportResultDto.Hold> standing() {
+    return unsettled(false);
+  }
+
+  /**
+   * Returns the holds of earlier runs that end only because the admin released them.
+   *
+   * @return the holds, a kind before its tables
+   */
+  @NotNull
+  @Unmodifiable
+  List<P4kImportResultDto.Hold> ended() {
+    return unsettled(true);
+  }
+
+  @NotNull
+  @Unmodifiable
+  private List<P4kImportResultDto.Hold> unsettled(boolean ofReleased) {
     return heldBases.entrySet().stream()
         .filter(hold -> !settled.contains(hold.getKey()))
+        .filter(hold -> released.contains(hold.getKey()) == ofReleased)
         .map(hold ->
             new P4kImportResultDto.Hold(
                 hold.getKey().kind(), hold.getKey().table(), hold.getValue()))

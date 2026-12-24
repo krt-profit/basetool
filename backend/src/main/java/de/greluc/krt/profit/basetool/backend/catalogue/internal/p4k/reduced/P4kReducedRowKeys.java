@@ -32,9 +32,10 @@ import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Watches the keys the parts join the rows of their datasets by (REQ-P4K-003). A row whose key
- * cannot be read belongs to a record nobody can name, so its dataset does not tell of every record
- * any more: what is built from it is partial, and the run reports the rows.
+ * Watches the keys that name the records of the datasets and the keys their parts join by
+ * (REQ-P4K-003). A row whose key cannot be read belongs to a record nobody can name, so its dataset
+ * does not tell of every record any more: what is built from it is partial, and the run reports the
+ * rows.
  */
 final class P4kReducedRowKeys {
 
@@ -227,6 +228,9 @@ final class P4kReducedRowKeys {
                 owner,
                 Key.whole(OWNER_RECORD_INDEX),
                 Key.whole(COMPONENT_ORDINAL)),
+            Keys.of(P4kKind.BLUEPRINT, Set.of(P4kReducedBlueprints.BLUEPRINTS), guid),
+            Keys.of(P4kKind.BLUEPRINT_CATEGORY, Set.of(P4kReducedBlueprints.CATEGORIES), guid),
+            Keys.of(P4kKind.CARGO_LOADING_RULE, P4kReducedCargoLoading.PATHS, guid),
             Keys.of(
                 P4kKind.BLUEPRINT_POOL, Set.of(P4kReducedBlueprintPools.POOLS), guid, className),
             Keys.of(
