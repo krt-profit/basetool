@@ -64,6 +64,20 @@ public interface LoadoutNoteRepository extends JpaRepository<LoadoutNote, UUID> 
       """)
   List<NoteOwner> findOwners(@Param("ids") Collection<UUID> ids);
 
+  /**
+   * Reads the counters of the notes of some loadouts, without a slot or text.
+   *
+   * @param loadoutIds the loadouts
+   * @return the counters, by note
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.loadout.internal.NoteVersion(
+        n.loadoutId, n.id, n.version)
+      FROM LoadoutNote n WHERE n.loadoutId IN :loadoutIds ORDER BY n.id
+      """)
+  List<NoteVersion> readVersionsOf(@Param("loadoutIds") Collection<UUID> loadoutIds);
+
   /** A note and its owner. */
   interface NoteOwner {
 

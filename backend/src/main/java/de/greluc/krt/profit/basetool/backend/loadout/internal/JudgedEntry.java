@@ -21,7 +21,9 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFitVerdict;
+import de.greluc.krt.profit.basetool.backend.loadout.api.StandInReason;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * A member's entry on a slot of the current Build, with the verdict of the fit rule
@@ -40,5 +42,18 @@ record JudgedEntry(@NotNull SlotEntry entry, boolean retired, @NotNull LoadoutFi
    */
   boolean stale() {
     return retired || fit.verdict() == LoadoutFitVerdict.DOES_NOT_FIT;
+  }
+
+  /**
+   * Tells why the factory part counts in the entry's place.
+   *
+   * @return the reason, or {@code null} for an entry that holds
+   */
+  @Nullable
+  StandInReason standIn() {
+    if (retired) {
+      return StandInReason.PART_RETIRED;
+    }
+    return stale() ? StandInReason.PART_DOES_NOT_FIT : null;
   }
 }

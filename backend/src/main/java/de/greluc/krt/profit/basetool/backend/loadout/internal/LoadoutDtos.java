@@ -19,16 +19,22 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogue;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutPaintView;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutPartDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.PartQualityDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotAssignmentDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /** Maps what the module stores to the records its callers read. */
 final class LoadoutDtos {
@@ -123,6 +129,27 @@ final class LoadoutDtos {
     boolean marked = active.getLoadoutId() != null;
     return new ActiveLoadoutDto(
         active.getLoadoutId(), marked ? active.getMarkedAt() : null, active.getMarkVersion());
+  }
+
+  /**
+   * Maps the paint a loadout names.
+   *
+   * @param paintItemId the paint, or {@code null} for the factory one
+   * @param catalogue a snapshot that holds the paint
+   * @param statuses how the loadout stands against the snapshot
+   * @return the paint with its status, or {@code null} for the factory one
+   */
+  static @Nullable LoadoutPaintView paint(
+      @Nullable UUID paintItemId,
+      @NotNull LoadoutCatalogue catalogue,
+      @NotNull LoadoutStatuses statuses) {
+    return paintItemId == null
+        ? null
+        : new LoadoutPaintView(
+            LoadoutPartDto.of(
+                Objects.requireNonNull(
+                    catalogue.item(paintItemId), "the snapshot holds every named item")),
+            statuses.paint());
   }
 
   /**
