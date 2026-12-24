@@ -360,7 +360,7 @@ only by property.
 own (REQ-XCH-054) and is required, beside `.write`, for every change set that holds a `pickup` with
 store lines (REQ-XCH-053).
 
-Loadouts add `exchange.loadouts.read` / `.write` / `.notes` / `.share` (specified, not implemented);
+Loadouts add `exchange.loadouts.read` / `.write` / `.notes` / `.share`;
 `.read` is granted only with `exchange.hangar.read`, the other three only with `.read`
 ([REQ-LXCH-002](loadouts-exchange.md#req-lxch-002--four-scopes-each-with-its-consent-line)).
 
@@ -3181,9 +3181,9 @@ it, so a rename on one side alone fails that side's build:
   the bank reads), the gateway's `ExchangeRoutes` and its relay
   prefix (`ExchangeRelaySeamParityTest` in both modules), and the paths the relay actually calls
   (`ExchangeGoldenAnswerTest`);
-- the five relay headers, the twenty-five capability scopes (`exchange.orgstock.details` and
-  `exchange.demand.details` the two that gate no route of their own; `exchange.bank.request` the one no
-  route serves yet), the gate codes with their statuses, the
+- the five relay headers, the thirty-nine capability scopes (`exchange.orgstock.details` and
+  `exchange.demand.details` the two that gate no route of their own; the four `exchange.loadouts.*`
+  without a route), the gate codes with their statuses, the
   codes the gateway passes through (the shared `NOT_FOUND` of REQ-BXCH-002 and `NOT_BANK_STAFF` of REQ-BXCH-005 among them) and the
   four backend codes it translates;
 - the registry mirror document: the backend's writer must produce the seam's sample document, and

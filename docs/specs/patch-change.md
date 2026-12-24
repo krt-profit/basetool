@@ -1306,7 +1306,7 @@ read; an admin role widens nothing.
 ### REQ-PATCH-052 — An exchange client makes the member's choice with the web's rules
 
 Under the capability `exchange.patch.write`, which the registry grants only together with
-`exchange.patch.read` (`error.exchange.client.patchWriteNeedsRead`),
+`exchange.patch.read` (`error.exchange.client.partnerMissing.exchange.patch.write`),
 `POST /exchange/v1/me/patch-change/home-location` with `{"location": "<id>", "patchChange": "<id>"}`,
 the phase the client's read showed (REQ-PATCH-062), makes the member's
 choice with the rules of REQ-PATCH-021 and REQ-PATCH-022 and runs the same relocation in the same

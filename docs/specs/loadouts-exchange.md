@@ -69,8 +69,11 @@ It is no field of the ship. Paths are below `/exchange/v1`:
 
 **Acceptance**
 
-- [ ] The four scopes exist in the registry, the realm, the consent screen (DE/EN), the admin client page
+- [x] The four scopes exist in the registry, the realm, the consent screen (DE/EN), the admin client page
   and the application form; no client is granted them.
+  *`ExchangeCapabilityPublicationTest`, `ExchangeRelaySeamParityTest`,
+  `AdminExchangeRegistryControllerTest`, `AdminExchangeClientsPageControllerMvcTest`; only the
+  sandbox's throwaway client holds them, as `SandboxSeedCapabilitiesTest` asks.*
 - [ ] A client with every scope but `.notes` finds no difference between a loadout with and without
   notes.
 

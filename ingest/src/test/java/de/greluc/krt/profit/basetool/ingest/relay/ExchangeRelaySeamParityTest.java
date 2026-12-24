@@ -336,7 +336,9 @@ class ExchangeRelaySeamParityTest {
     }
     assertThat(routes).hasSize(66).isEqualTo(new TreeMap<>(expected));
     assertThat(scopes).doesNotContainAnyElementsOf(ExchangeSeam.ADDITIVE_SCOPES);
+    assertThat(scopes).doesNotContainAnyElementsOf(ExchangeSeam.SCOPES_WITHOUT_ROUTE);
     scopes.addAll(ExchangeSeam.ADDITIVE_SCOPES);
+    scopes.addAll(ExchangeSeam.SCOPES_WITHOUT_ROUTE);
     assertThat(scopes).isEqualTo(new TreeSet<>(ExchangeSeam.CAPABILITY_SCOPES));
   }
 

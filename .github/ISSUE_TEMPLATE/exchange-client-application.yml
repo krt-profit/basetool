@@ -89,6 +89,10 @@ body:
         - label: exchange.stock.write
         - label: exchange.hangar.read
         - label: exchange.hangar.write
+        - label: exchange.loadouts.read
+        - label: exchange.loadouts.write
+        - label: exchange.loadouts.notes
+        - label: exchange.loadouts.share
         - label: exchange.demand.read
         - label: exchange.demand.details
         - label: exchange.orgunits.read

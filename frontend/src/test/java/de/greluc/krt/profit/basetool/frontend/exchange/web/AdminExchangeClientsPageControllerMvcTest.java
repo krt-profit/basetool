@@ -170,6 +170,23 @@ class AdminExchangeClientsPageControllerMvcTest {
                     containsString(
                         "mit Namen im gemeinsamen Lagerbestand der Einheiten lesen, in denen du"
                             + " Logistiker bist")))
+        .andExpect(content().string(containsString("value=\"exchange.loadouts.read\"")))
+        .andExpect(
+            content()
+                .string(
+                    containsString(
+                        "Deine Loadouts lesen, auch wie du an die Teile gekommen bist (Pledge"
+                            + " eingeschlossen)")))
+        .andExpect(content().string(containsString("value=\"exchange.loadouts.write\"")))
+        .andExpect(content().string(containsString("Deine Loadouts anlegen, ändern und löschen")))
+        .andExpect(content().string(containsString("value=\"exchange.loadouts.notes\"")))
+        .andExpect(
+            content().string(containsString("Deine privaten Notizen zu Loadouts lesen und ändern")))
+        .andExpect(content().string(containsString("value=\"exchange.loadouts.share\"")))
+        .andExpect(
+            content()
+                .string(
+                    containsString("Deine Loadouts per Freigabecode teilen und Freigaben beenden")))
         .andExpect(content().string(containsString("value=\"exchange.demand.details\"")))
         .andExpect(
             content()

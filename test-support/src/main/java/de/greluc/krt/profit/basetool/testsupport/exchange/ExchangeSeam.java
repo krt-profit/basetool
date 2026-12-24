@@ -655,7 +655,7 @@ public final class ExchangeSeam {
           INSTALLATION_HEADER,
           CONNECTED_AT_HEADER);
 
-  /** The thirty-five capability scopes. */
+  /** The thirty-nine capability scopes. */
   public static final @Unmodifiable Set<String> CAPABILITY_SCOPES =
       Set.of(
           CONNECT,
@@ -665,6 +665,10 @@ public final class ExchangeSeam {
           "exchange.stock.write",
           "exchange.hangar.read",
           "exchange.hangar.write",
+          "exchange.loadouts.read",
+          "exchange.loadouts.write",
+          "exchange.loadouts.notes",
+          "exchange.loadouts.share",
           "exchange.demand.read",
           "exchange.demand.details",
           "exchange.orgunits.read",
@@ -700,6 +704,14 @@ public final class ExchangeSeam {
    */
   public static final @Unmodifiable Set<String> ADDITIVE_SCOPES =
       Set.of("exchange.orgstock.details", "exchange.demand.details");
+
+  /** The capability scopes the registry can grant although no route serves them (REQ-LXCH-002). */
+  public static final @Unmodifiable Set<String> SCOPES_WITHOUT_ROUTE =
+      Set.of(
+          "exchange.loadouts.read",
+          "exchange.loadouts.write",
+          "exchange.loadouts.notes",
+          "exchange.loadouts.share");
 
   /**
    * The registry gate's codes, each with the only status either side answers it with (REQ-XCH-025).

@@ -5,6 +5,10 @@ the one narrowing on a transition named in [versioning](versioning.md).
 
 ## 2026-12-24
 
+- **New: four scopes for the member's loadouts.** `exchange.loadouts.read`, granted only with
+  `exchange.hangar.read`, and `exchange.loadouts.write`, `.notes` and `.share`, each granted
+  only with `exchange.loadouts.read` ([capabilities](README.md#capabilities)). No client has
+  them yet; apply for the ones your client needs ([onboarding](onboarding.md)).
 - **New: `slotKind` on the ports of `items` and `loadouts`.** For members, a port of
   `defaultLoadout[]` and `ports[]` names the kind of loadout slot it is, such as `WEAPON_GUN`; a
   port without it is not offered as a slot

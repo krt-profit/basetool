@@ -183,6 +183,15 @@ tasks.named<Test>("test") {
     .withPathSensitivity(PathSensitivity.RELATIVE)
 
   inputs
+    .files(
+      layout.settingsDirectory.file(".github/ISSUE_TEMPLATE/exchange-client-application.yml"),
+      layout.settingsDirectory.file("docker/sandbox/keycloak/realm-basetool.json"),
+      fileTree(layout.settingsDirectory.dir("keycloak-theme/krt-theme/login/messages")),
+    )
+    .withPropertyName("exchangeCapabilityPublication")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
+
+  inputs
     .file(layout.settingsDirectory.file("docker/sandbox/seed.sql"))
     .withPropertyName("sandboxSeedScript")
     .withPathSensitivity(PathSensitivity.RELATIVE)

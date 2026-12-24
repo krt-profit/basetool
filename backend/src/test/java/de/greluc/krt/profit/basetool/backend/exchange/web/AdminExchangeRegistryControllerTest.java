@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.exchange.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -31,12 +32,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSwitch;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -160,6 +164,70 @@ class AdminExchangeRegistryControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(VALID.replace("exchange.blueprints.read", "exchange.everything")))
         .andExpect(status().isBadRequest());
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "exchange.loadouts.read, exchange.hangar.read, ''",
+    "exchange.loadouts.write, exchange.loadouts.read, exchange.hangar.read",
+    "exchange.loadouts.notes, exchange.loadouts.read, exchange.hangar.read",
+    "exchange.loadouts.share, exchange.loadouts.read, exchange.hangar.read"
+  })
+  void aLoadoutCapabilityIsGrantedOnlyWithItsPartner(
+      String capability, String partner, String partnersPartner) throws Exception {
+    mockMvc
+        .perform(
+            post(CLIENTS)
+                .with(admin())
+                .header("Accept-Language", "en")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(validWith(capability, partnersPartner)))
+        .andExpect(status().isBadRequest())
+        .andExpect(
+            jsonPath("$.detail")
+                .value(
+                    "The "
+                        + capability
+                        + " capability is granted only together with "
+                        + partner
+                        + "."));
+    mockMvc
+        .perform(
+            post(CLIENTS)
+                .with(admin())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(validWith(capability, partner, partnersPartner)))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.capabilities").value(hasItem(capability)));
+  }
+
+  @Test
+  void aClientKeepsNoLoadoutCapabilityWhenItsPartnerIsTaken() throws Exception {
+    String created =
+        mockMvc
+            .perform(
+                post(CLIENTS)
+                    .with(admin())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(validWith("exchange.hangar.read", "exchange.loadouts.read")))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String id = JsonPath.read(created, "$.id");
+    Number version = JsonPath.read(created, "$.version");
+
+    mockMvc
+        .perform(
+            put(CLIENTS + "/" + id)
+                .with(admin())
+                .header("Accept-Language", "en")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    validWith("exchange.loadouts.read")
+                        .replace("\"clientId\":\"versekit\"", "\"version\":" + version)))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.detail").value(containsString("only together with")));
   }
 
   @Test
@@ -564,5 +632,20 @@ class AdminExchangeRegistryControllerTest {
    */
   private static @NotNull JwtRequestPostProcessor admin() {
     return jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+  }
+
+  /**
+   * The valid registration with more capabilities.
+   *
+   * @param capabilities the scopes to add; a blank one is left out
+   * @return the request body
+   */
+  private static @NotNull String validWith(@NotNull String... capabilities) {
+    String added =
+        Arrays.stream(capabilities)
+            .filter(scope -> !scope.isBlank())
+            .map(scope -> "\"" + scope + "\",")
+            .collect(Collectors.joining());
+    return VALID.replace("\"exchange.connect\",", "\"exchange.connect\"," + added);
   }
 }

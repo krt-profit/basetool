@@ -155,9 +155,9 @@ public class ExchangeRegistryService {
    * @param request the new client
    * @return the saved client
    * @throws DuplicateEntityException when the client id is already registered
-   * @throws BadRequestException when {@code exchange.connect} is missing, {@code
-   *     exchange.patch.write} comes without {@code exchange.patch.read}, the client id is one of
-   *     the Basetool's own, or the display name breaks {@link ExchangeDisplayNames}
+   * @throws BadRequestException when {@code exchange.connect} is missing, a capability comes
+   *     without its partner, the client id is one of the Basetool's own, or the display name breaks
+   *     {@link ExchangeDisplayNames}
    */
   @NotNull
   @Transactional
@@ -202,9 +202,8 @@ public class ExchangeRegistryService {
    * @param id the registry id
    * @param request the new values and the version last seen
    * @return the saved client
-   * @throws BadRequestException when {@code exchange.connect} is missing, {@code
-   *     exchange.patch.write} comes without {@code exchange.patch.read}, or the display name breaks
-   *     {@link ExchangeDisplayNames}
+   * @throws BadRequestException when {@code exchange.connect} is missing, a capability comes
+   *     without its partner, or the display name breaks {@link ExchangeDisplayNames}
    */
   @NotNull
   @Transactional
@@ -470,21 +469,26 @@ public class ExchangeRegistryService {
   }
 
   /**
-   * Refuses a capability set without the base capability, or with the patch-change write without
-   * its read (REQ-PATCH-052).
+   * Refuses a capability set without the base capability, or with a capability without its {@link
+   * ExchangeCapability#getPartner() partner} (REQ-PATCH-052, REQ-LXCH-002).
    *
    * @param capabilities the requested capabilities
-   * @throws BadRequestException when {@code exchange.connect} is missing, or {@code
-   *     exchange.patch.write} comes without {@code exchange.patch.read}
+   * @throws BadRequestException when {@code exchange.connect} is missing, or naming the first
+   *     capability that comes without its partner
    */
   private static void requireGrantable(@NotNull Set<ExchangeCapability> capabilities) {
     if (!capabilities.contains(ExchangeCapability.CONNECT)) {
       throw new BadRequestException("error.exchange.client.connectRequired");
     }
-    if (capabilities.contains(ExchangeCapability.PATCH_WRITE)
-        && !capabilities.contains(ExchangeCapability.PATCH_READ)) {
-      throw new BadRequestException("error.exchange.client.patchWriteNeedsRead");
-    }
+    capabilities.stream()
+        .sorted()
+        .filter(capability -> capability.getPartner() != null)
+        .filter(capability -> !capabilities.contains(capability.getPartner()))
+        .findFirst()
+        .ifPresent(capability -> {
+          throw new BadRequestException(
+              "error.exchange.client.partnerMissing." + capability.getScope());
+        });
   }
 
   /**
