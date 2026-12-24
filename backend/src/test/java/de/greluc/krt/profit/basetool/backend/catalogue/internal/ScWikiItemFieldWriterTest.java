@@ -163,6 +163,24 @@ class ScWikiItemFieldWriterTest {
   }
 
   @Test
+  void aMarkerOfTheGameFiles_isNoDescription() {
+    GameItem described = item();
+    described.setDescriptionDe("Vom P4K gefüllt");
+    GameItem bare = item();
+    ScWikiItemDto markers =
+        dto(
+            "\"description\":{\"en_EN\":\"$%/3.0_N/A\",\"de_DE\":\"! GERMAN_(GERMANY)"
+                + " TRANSLATION NOT FOUND FOR LOCID: item_Desc !\"}");
+
+    writer.apply(described, markers, RUN, Instant.now());
+    writer.apply(bare, markers, RUN, Instant.now());
+
+    assertThat(described.getDescriptionDe()).isEqualTo("Vom P4K gefüllt");
+    assertThat(bare.getDescriptionEn()).isNull();
+    assertThat(bare.getDescriptionDe()).isNull();
+  }
+
+  @Test
   void anUnknownWikiClass_countsOnce() {
     GameItem item = item();
 

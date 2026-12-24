@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationMapper;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.StoragePlaceCreateRequest;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
@@ -75,13 +76,12 @@ class LocationMapperTest {
   }
 
   @Test
-  void toNewEntity_takesTheIdOfTheStarmapObject_andNeitherTheSentIdNorTheVersion() {
+  void toNewEntity_takesTheIdOfTheStarmapObject_andIsNew() {
     UUID object = UUID.randomUUID();
-    LocationDto dto =
-        new LocationDto(
-            UUID.randomUUID(), "New", "Text", false, true, 5L, object, null, null, null);
+    StoragePlaceCreateRequest request =
+        new StoragePlaceCreateRequest("New", "Text", false, true, object, UUID.randomUUID());
 
-    Location entity = mapper.toNewEntity(dto);
+    Location entity = mapper.toNewEntity(request);
 
     assertEquals(object, entity.getId());
     assertNull(entity.getVersion());

@@ -1077,6 +1077,8 @@ interface Window {
     krtP4kCorrectionsI18n?: KrtI18nDict;
     /** Labels of the admin starmap page, from `starmap.html`. */
     krtStarmapI18n?: KrtI18nDict;
+    /** Labels of the starmap page, from `starmap/starmap.html`. */
+    krtMapI18n?: KrtI18nDict;
     /** Labels of the admin shops page, from `shops.html`. */
     krtShopsI18n?: KrtI18nDict;
     /** Labels of the admin factions page, from `factions.html`. */

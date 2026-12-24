@@ -104,7 +104,7 @@ class ModularityTest {
    * other module may depend on them and no declaration allows them.
    */
   private static final Set<String> INTERNAL_ONLY_MODULES =
-      Set.of("dashboard", "leadership", "navigation", "personalinventory", "starmap");
+      Set.of("dashboard", "leadership", "navigation", "personalinventory");
 
   private static final String API = "api";
 

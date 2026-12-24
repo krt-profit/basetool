@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.scwiki.ScWikiItemDto;
-import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -109,10 +108,8 @@ public class ScWikiItemFieldWriter {
       item.setDimensionY(dto.dimension().height());
       item.setDimensionZ(dto.dimension().length());
     }
-    if (dto.description() != null) {
-      writeIfPresent(dto.description().get("en_EN"), item::setDescriptionEn);
-      writeIfPresent(dto.description().get("de_DE"), item::setDescriptionDe);
-    }
+    writeIfPresent(ScWikiDescriptions.english(dto.description()), item::setDescriptionEn);
+    writeIfPresent(ScWikiDescriptions.german(dto.description()), item::setDescriptionDe);
     item.setIsBaseVariant(dto.isBaseVariant());
     item.setIsCraftable(dto.isCraftable());
     item.setScwikiGameVersionSeen(dto.version());
@@ -121,16 +118,15 @@ public class ScWikiItemFieldWriter {
   }
 
   /**
-   * Writes a Wiki text that is present; a missing or blank locale keeps the stored text, which the
-   * P4K import may have filled.
+   * Writes a Wiki text that is present; a missing one keeps the stored text, which the P4K import
+   * may have filled.
    *
-   * @param text the Wiki's text of one locale
+   * @param text the Wiki's text of one locale, or {@code null} when it has none
    * @param setter writes the column
    */
   private static void writeIfPresent(@Nullable String text, @NotNull Consumer<String> setter) {
-    String present = StringNormalization.blankToNull(text);
-    if (present != null) {
-      setter.accept(present);
+    if (text != null) {
+      setter.accept(text);
     }
   }
 

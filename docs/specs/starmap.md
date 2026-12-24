@@ -46,7 +46,7 @@ for every signed-in member but linked nowhere.
   They are listed for every member, whether anything lies there or not, storage places taken out of
   the pickers (`location.hidden`) included.
 - Any other object the import no longer has is gone from map, list and search; a link to it opens its
-  details with the mark „nicht mehr im Spiel".
+  details with its name and the mark „nicht mehr im Spiel".
 - Object names, descriptions and details are game texts and stay with signed-in members
   (REQ-P4K-033).
 
@@ -73,13 +73,15 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 | Special site | `PointOfInterest`, `NavPoint` | off |
 
 - The first matching rule from the top decides.
+- **Gap:** the import does not store `navIcon` yet (REQ-P4K-034), so no object becomes a landing zone,
+  and a station is known by its UEX link alone. Landing zones show as special sites until then.
 - In the **starting state** a single object of a kind that is off still shows when it has a UEX link
   or a storage place. Once a member switches a kind, off means off for all its objects.
   *Zurücksetzen* restores the starting state.
 
 **Acceptance**
 
-- [x] Each rule gives its kind on a fixture object, and a gateway is never a station.
+- [ ] Each rule gives its kind on a fixture object, and a gateway is never a station.
 - [ ] An asteroid base with a UEX link shows in the starting state and disappears when the member
   switches its kind off.
 
@@ -98,20 +100,21 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 **Acceptance**
 
 - [x] A place 99,000 km from a moon belongs to it; one 101,000 km from every body stands free.
-- [ ] The overview draws one line per jump connection of the system graph.
+- [x] The overview draws one line per jump connection of the system graph.
 
 #### REQ-MAP-012 — Crowded places become a group, and important names always show
 
-- Markers that overlap become one group marker with a number. Choosing it zooms in until it dissolves,
-  or lists its places when it cannot.
-- Celestial bodies, gateways, landing zones and stations are never grouped; one that would overlap is
-  pushed aside with a thin line to its true spot.
+- Markers that overlap become one group marker with a number, whatever their kinds; it names none.
+  Choosing it zooms in until it dissolves, or lists its places when it cannot.
+- Celestial bodies, gateways, landing zones, stations and the selected place are never grouped; one
+  that would overlap is pushed aside with a thin line to its true spot.
 - Celestial bodies, landing zones, stations and gateways always show their name, shortened or left out
   only where there is no room. Other places show it when chosen or touched, or when there is room.
+- A name beside a mark starts 5 px beyond its outermost ring, so nothing touches its first letter.
 
 **Acceptance**
 
-- [ ] Every place of a crowded planet is reachable at 360 px width, through its marker or its group.
+- [x] Every place of a crowded planet is reachable at 360 px width, through its marker or its group.
 
 ### Loading and live update
 
@@ -129,8 +132,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 
 **Acceptance**
 
-- [ ] A system that fails to load leaves the others usable and can be tried again.
-- [ ] A second visit without a change transfers no system.
+- [x] A system that fails to load leaves the others usable and can be tried again.
+- [x] A second visit without a change transfers no system.
 
 #### REQ-MAP-014 — Changed objects wait behind a hint; stock and prices update in place
 
@@ -144,8 +147,9 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 | Inventar | read again when the tab opens, when *Mein Bestand* is switched on and when the window returns to the front | none |
 
 - The hint appears only when a checksum differs, so a sync that changes prices alone raises none.
-- A visibility override, a place link, a storage place or a surface type an admin changes announces
-  the room `catalogue` beside `catalogue-admin` and empties the frontend's catalogue.
+- A visibility override, a place link, a shop link, a storage place or a surface type an admin
+  changes announces the room `catalogue` beside `catalogue-admin` and empties the frontend's
+  catalogue.
 - Stock is read again only while its tab is open or a stock switch is on.
 - A changed value is highlighted briefly in its row. A list is sorted again only when it is opened or
   searched anew, so no row jumps away under the reader.
@@ -162,9 +166,13 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 #### REQ-MAP-015 — A place has a fixed head and up to four tabs
 
 - **Head:** name, kind, location (system › planet › moon), armistice, monitoring, faction,
-  jurisdiction and the marks of REQ-MAP-009.
+  jurisdiction and the marks of REQ-MAP-009. Name, kind and location show at once; armistice and
+  monitoring show only where the source states them.
 - **Tabs with a count:** *Überblick · Handel · Läden · Bestand*. An empty tab is left out. The details
-  open on *Überblick* unless a link names a tab.
+  open on *Überblick* unless a link names a tab. Each tab loads on its own, so a failed one leaves
+  the others usable and offers to be read again. *Überblick* has no count.
+- A button for more rows or for another try stays while it waits, and hands the focus to the first new
+  row or the new content.
 - **Überblick:** the equipment, the refinery yields with their 7- and 30-day averages
   (REQ-REFINERY-026) and, at the very bottom, the game's description.
 - A place without a UEX link says „Keine Handelsdaten verknüpft". One no longer in the game shows head
@@ -172,14 +180,14 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 
 **Acceptance**
 
-- [ ] An outpost without trade and stock shows one tab; a landing zone with all of them shows four
+- [x] An outpost without trade and stock shows one tab; a landing zone with all of them shows four
   with counts.
 
 #### REQ-MAP-016 — For each fact one source leads
 
 | Fact | Rule |
 | --- | --- |
-| Equipment | the archive's `amenities` lead; UEX adds what they do not name and never removes one; the origin stands in a tooltip, on a phone in the expanded row |
+| Equipment | the archive's `amenities` lead; UEX adds what they do not name and never removes one; the origin stands in a tooltip and, for a member without a pointer, in the list *Herkunft der Angaben* below the equipment. An amenity the map does not know shows under its English name |
 | Loading dock | an admin's override beats both |
 | Refinery | REQ-REFINERY-020 only, so the map names the refineries a refinery order offers |
 | Faction, jurisdiction | the name UEX gives; the archive states only the key of the record (REQ-P4K-034), which is not shown |
@@ -190,16 +198,18 @@ accepted this.
 
 **Acceptance**
 
-- [ ] A clinic only UEX names and a freight elevator only the archive names both show, each with its
+- [x] A clinic only UEX names and a freight elevator only the archive names both show, each with its
   origin.
-- [ ] A station the archive calls a refinery without a live UEX refinery terminal is not shown as one.
+- [x] A station the archive calls a refinery without a live UEX refinery terminal is not shown as one.
 
 #### REQ-MAP-017 — *Handel* lists the commodity terminals with prices and ages
 
 - Per commodity terminal: its loading modes and largest box, and per commodity the buy price, the sell
-  price, the reported stock or demand, and the age. A commodity links to its material page.
+  price, the reported stock or demand, and the age. A commodity links to its material page. A stock or
+  demand of zero shows as „0 SCU", a missing one as unknown.
 - Ages follow REQ-TRADE-004. An expired price still shows, muted, and never counts as a best price.
-- A terminal an admin hid does not appear.
+- A terminal an admin hid does not appear. One without any reported price stays and says so.
+- The tab's count is the number of commodity terminals.
 
 **Acceptance**
 
@@ -213,10 +223,15 @@ accepted this.
 - Items only the linked P4K shop's list names stand below as „Preis unbekannt". A P4K shop without a
   UEX terminal appears without prices.
 - Vehicle dealers, rentals and fuel stations show by name only, since their prices are not synced.
+- Shops of the game that are linked to a UEX terminal share its row and stand at the terminal's
+  place, wherever the game puts them. One linked to a commodity terminal belongs to *Handel* instead,
+  and one at a terminal an admin hid stands at its own place and shows without prices.
+- Priced items come first, then by name. The search covers the English and the German name. A screen
+  reader hears the number of items found. Escape empties the search first and closes the details then.
 
 **Acceptance**
 
-- [ ] A shop with about 1,000 items opens page by page, and its search reaches all of them.
+- [x] A shop with about 1,000 items opens page by page, and its search reaches all of them.
 
 #### REQ-MAP-019 — A celestial body and a system count what lies on them
 
@@ -242,12 +257,16 @@ accepted this.
 | *Einheit* | Einheitslager, refinery orders of the unit | the active unit; without one the caller's whole reach (REQ-ORG-032), headed „Alle meine Org-Einheiten", each row with its unit's shorthand |
 
 - One read-only section per source with its count: Lager one row per material or item with its sum,
-  ships by name and type, refinery orders by material, status and time left. A long section loads more
-  on demand and links to its page filtered to the place.
+  ships by type and manufacturer, refinery orders by their output materials, status and time left. In
+  *Einheit* a material or item has one row per org unit. Each section's title links to its page
+  filtered to the place, and a long section loads more on demand.
 - Refinery orders are the open, running and ready ones. A hidden loaner counts nowhere
   (REQ-HANGAR-044).
 - *Einheit* names no owners. An own shared entry stands in both blocks („Gold 150, davon 100 von
-  dir"). The tab's count is the number of entries, each counted once.
+  dir"). A section's count is the number of entries its rows stand for; the tab's count adds them up,
+  an entry that stands in both blocks counted once.
+- The tab is read again each time it opens and when the window returns to the front, and keeps the
+  pages of a section that were loaded. A tab that failed to load stays and offers to be read again.
 
 **Nothing leaks.** These rules bind every read of stock on the map:
 
@@ -261,10 +280,11 @@ accepted this.
 
 **Acceptance**
 
-- [ ] For each source, the map shows a caller exactly the entries its page shows them at the place,
+- [x] For each source, the map shows a caller exactly the entries its page shows them at the place,
   for a member, a Logistician, an officer and an admin.
 - [ ] Another member's ship at a place changes no row, count, sign or filter result for an officer.
-- [ ] A place where only entries outside the caller's reach lie looks the same as an empty one.
+  The tab is built; signs and filters are not.
+- [x] A place where only entries outside the caller's reach lie looks the same as an empty one.
 
 #### REQ-MAP-021 — Two layers mark the places with stock
 
@@ -287,7 +307,9 @@ accepted this.
   storage place, and the names of terminals and shops; such a hit is the row of its place with
   „Terminal: …". Text is folded as in the quick access (REQ-UI-026).
 - It covers all systems, places without a marker and kinds that are off. Hits in the area on screen
-  come first. Choosing a hit moves there and opens its details.
+  come first, then a hit on the place's own name before one on another name, a terminal or a shop. The
+  order stays while the member goes from hit to hit. Choosing a hit moves there and opens its details;
+  the chosen place shows on the map even while its kind is off.
 - With a filter set, it covers the matches of the equipment, commodity and stock filters and announces
   the rest: „1 weitere Fundstelle außerhalb des Filters: Filter aufheben".
 - A commodity is a filter, not a search term. The search text stays in the browser; it is neither sent
@@ -295,8 +317,8 @@ accepted this.
 
 **Acceptance**
 
-- [ ] „Lorville" and a part of its UEX code find the same place; a terminal's name finds its place.
-- [ ] No request and no address contains the search text.
+- [x] „Lorville" and a part of its UEX code find the same place; a terminal's name finds its place.
+- [x] No request and no address contains the search text.
 
 #### REQ-MAP-023 — Four filters combine with AND
 
@@ -337,6 +359,11 @@ accepted this.
 
 - Without a search it lists the area on screen, grouped by celestial body; with a filter the matches;
   with a search the hits of all systems.
+- A body stands first in its own group, followed by its places, ordered by kind and then by name. A
+  moon is a group of its own after its planet. The star and the places without a body stand first,
+  under „Frei im System", the star in the lead.
+- A system, planet or moon states how many places it holds; the number of a planet includes the places
+  of its moons.
 - Everything the map offers for a place works from the list by keyboard and screen reader. Places
   without a marker stand in it. In 3D it names a place on the far side „auf der Rückseite".
 
@@ -363,26 +390,37 @@ accepted this.
 
 - Tapping a body or zooming into it enters it; the breadcrumb leads back. Zooming out leaves exactly
   one level per movement, followed by a pause of 0.6 s. *Aufsicht* zooms 1 to 24 times within a level.
+- A screen reader hears the level entered, the object the keyboard stands on, a selection, a group
+  zoomed into or opened in the list, and a cleared selection.
+- An object stays in view from its choice until the member moves the map, also when its details take
+  room from the map.
 - Arrow keys go to the next object in that direction, Enter selects or enters, Escape clears the
-  selection and then goes one level up, plus and minus zoom. Buttons for zoom and reset stand on the
-  map.
+  selection and then goes one level up, plus and minus zoom. Buttons for one level up, zoom and reset
+  stand on the map. In the overview the button for one level up stays in place and has no effect, which
+  a screen reader hears.
 - `prefers-reduced-motion` replaces movements by a cut.
 
 **Acceptance**
 
-- [ ] The way from the overview to a moon's outpost and back works by keyboard alone.
+- [x] The way from the overview to a moon's outpost and back works by keyboard alone.
 
 #### REQ-MAP-028 — The 3D view loads on demand and is optional
 
 - three.js loads only when the member chooses 3D (ADR-0484). A browser without WebGL 2 is not offered
   the view; a remembered 3D choice then opens *Aufsicht*.
 - The globe hides its far side. Choosing a place there, in the list too, turns the globe to it.
+- While it loads, the view on screen stays and a note says so. When loading fails, the note offers to
+  try again.
+- Dragging turns the globe about its pole and tilts it up to 85° either way; the star field turns with
+  it. Zoom works as in *Aufsicht*. In the overview dragging moves the map.
 - The view draws only when something changes, and restores itself after a lost WebGL context.
 
 **Acceptance**
 
-- [ ] The page in *Aufsicht* requests no file of three.js.
+- [x] The page in *Aufsicht* requests no file of three.js.
 - [ ] The view runs under the enforced Trusted Types policy without a violation.
+- [x] A place on the far side has no marker, is named so in the list and comes to the front when it is
+  chosen.
 
 #### REQ-MAP-029 — The map is drawn with own graphics only
 
@@ -390,15 +428,16 @@ accepted this.
   the selection only. Status and department colours are not used for kinds.
 - A planet is a disc in its `--krt-planet-*` tone, or its hash tone without one; a moon takes its
   planet's tone, muted; stars share one warm white. A body shown large becomes a surface of its type
-  (REQ-P4K-118) with a ring in the tone, generated in the browser and seeded by its GUID. Every body
-  has a light edge that reaches 3 : 1 against the canvas.
+  (REQ-P4K-118), rock without a type, with a ring in the tone, generated in the browser and seeded by
+  its id. Every body has a light edge that reaches 3 : 1 against the canvas.
 - No image file, no Fan Kit asset and nothing traced from the game is used, so the page carries no
   Fan Kit band (REQ-UI-018).
 - Symbols, tones, surfaces and controls come from the design system.
 
 **Acceptance**
 
-- [ ] The kinds are told apart by shape under a grayscale filter and with forced colours.
+- [x] The kinds are told apart by shape under a grayscale filter and with forced colours.
+- [x] A body shown large carries the surface of its type, which looks the same on every visit.
 
 #### REQ-MAP-030 — A star field lies behind the map
 
@@ -409,7 +448,7 @@ accepted this.
 
 **Acceptance**
 
-- [ ] The star field is absent under forced colours and from the accessibility tree.
+- [x] The star field is absent under forced colours and from the accessibility tree.
 
 #### REQ-MAP-031 — Layers supply data, and the views draw them
 
@@ -432,6 +471,8 @@ accepted this.
   back.
 - **Below 768 px:** the details are a sheet from below with three heights (head only, half, 82 %). The
   place list uses the same sheet.
+- The head and the tabs stay in place while three rows of 44 px fit under them; on a lower page the
+  whole panel scrolls. It starts at its top when another place opens and at the least height.
 - These widths are those of the page itself, not of the window, so a pinned navigation rail counts. The
   page is a size container and arranges itself by container queries (REQ-UI-009).
 

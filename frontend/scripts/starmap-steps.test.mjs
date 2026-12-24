@@ -1,0 +1,890 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * Tests of the starmap page as a whole (REQ-MAP-013, REQ-MAP-025, REQ-MAP-027): what a key, a wheel
+ * or a click changes in map, list and breadcrumb, and what a screen reader hears of it.
+ */
+
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { FakeElement, fakePage } from './fake-page.mjs';
+import { flattenModule } from './flatten-module.mjs';
+
+const source = flattenModule('starmap/starmap.js', {
+    '/js/kernel/krt-fetch.js': 'const krtFetch = window.krtFetch;',
+    '/js/starmap/starmap-globe-loader.js':
+        'const offersGlobe = () => window.loadGlobe !== null; const loadGlobe = () => window.loadGlobe();',
+});
+
+/** The map area of the page, in pixels. */
+const AREA = { width: 1000, height: 800 };
+
+/** An element that finds the parts it is given and remembers what was scrolled into view. */
+class PagePart extends FakeElement {
+    constructor(id = '', parts = {}) {
+        super(id);
+        this.parts = parts;
+        this.markup = '';
+        this.scrollTop = 0;
+        this.scrolled = [];
+        this.style = { setProperty() {}, removeProperty() {} };
+        this.clientWidth = AREA.width;
+        this.clientHeight = AREA.height;
+    }
+
+    set innerHTML(value) {
+        this.markup = String(value);
+    }
+
+    set textContent(value) {
+        this.markup = value;
+    }
+
+    get textContent() {
+        return this.markup ?? '';
+    }
+
+    querySelector(selector) {
+        if (selector === '[aria-current]' && /aria-current/.test(this.markup)) {
+            return { scrollIntoView: () => this.scrolled.push(this.scrollTop), focus() {} };
+        }
+        return this.parts[selector] ?? null;
+    }
+
+    append(child) {
+        this.markup += child.markup;
+    }
+
+    getContext() {
+        return null;
+    }
+
+    toDataURL() {
+        return '';
+    }
+
+    toggleAttribute() {}
+
+    setPointerCapture() {}
+
+    getBoundingClientRect() {
+        return { left: 0, top: 0 };
+    }
+}
+
+/** One object of an answer at a position in kilometres. */
+function object(id, kind, [x, y, z], extra = {}) {
+    return {
+        id,
+        name: id,
+        kind,
+        position: { x: x * 1000, y: y * 1000, z: z * 1000 },
+        drawn: true,
+        shownAtFirst: true,
+        ...extra,
+    };
+}
+
+const TWINS = ['twin-a', 'twin-b', 'twin-c'];
+
+const SYSTEM = {
+    id: 'stanton',
+    checksum: 'a',
+    tones: {},
+    objects: [
+        object('sun', 'CELESTIAL_BODY', [0, 0, 0], { body: 'STAR' }),
+        object('hurston', 'CELESTIAL_BODY', [10_000_000, 0, 0], { body: 'PLANET', radius: 1e6 }),
+        object('lorville', 'STATION', [10_000_500, 0, 900], {
+            bodyId: 'hurston',
+            uexNames: [{ name: 'Lorville', code: 'LORV-01', nickname: null }],
+            terminals: [{ id: 't1', name: 'TDD - Trade and Development' }],
+        }),
+        object('derelict', 'INSTALLATION', [10_000_900, 300, 0], {
+            bodyId: 'hurston',
+            shownAtFirst: false,
+            nameDe: 'Verlassene Außenstelle',
+        }),
+        ...TWINS.map((id) => object(id, 'OUTPOST', [0, -20_000_000, 0])),
+    ],
+};
+
+/** Waits until every promise that is due has run. */
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+/** Opens the page over one system and hands out its parts and what a member does with them. */
+async function open({
+    readSystem = () => Promise.resolve(SYSTEM),
+    readPlace = () => Promise.resolve({}),
+    readStock = () => Promise.resolve({ entries: 0, sections: [] }),
+    loadGlobe = null,
+    stored = null,
+} = {}) {
+    const { document, globals } = fakePage({ path: '/starmap' });
+    const returning = new Map();
+    document.hidden = false;
+    globals.window.addEventListener = (type, listen) => returning.set(type, listen);
+    document.addEventListener = (type, listen) => returning.set(type, listen);
+    const menu = Object.fromEntries(
+        [
+            '[aria-controls]',
+            '.map-menu__panel',
+            '[data-map-view-name]',
+            '[data-map-views]',
+            '[data-map-layers-title]',
+            '[data-map-layers]',
+            '[data-map-stars]',
+        ].map((selector) => [selector, new PagePart(selector)]),
+    );
+    const drawing = new PagePart('drawing');
+    const observers = [];
+    const elements = {
+        'starmap-menu': new PagePart('starmap-menu', menu),
+        'starmap-canvas': new PagePart('starmap-canvas', {
+            '.map-starfield': new PagePart('stars'),
+            '[data-map-surfaces]': new PagePart('surfaces'),
+            '[data-map-scene]': drawing,
+        }),
+    };
+    const element = (id) => (elements[id] ??= new PagePart(id));
+    document.getElementById = element;
+    document.documentElement = { lang: 'de' };
+    document.createElement = () => new PagePart();
+    document.createElementNS = () => new PagePart();
+    element('starmap-details').hidden = true;
+    element('starmap-places').dataset.sheet = 'half';
+    element('starmap-details').dataset.sheet = 'half';
+    const waiting = { frames: [], timers: [] };
+    /** @type {string[]} */
+    const asked = [];
+    Object.assign(globals.window, {
+        krtMapI18n: new Proxy({}, { get: (_target, key) => `${String(key)}{0}` }),
+        krtI18nText: (value) => value,
+        krtFetch: {
+            getJson: (url) => {
+                asked.push(url);
+                return url.endsWith('/overview')
+                    ? Promise.resolve({
+                          systems: [
+                              {
+                                  id: 'stanton',
+                                  name: 'Stanton',
+                                  counts: [{ kind: 'STATION', count: 4, shownAtFirst: 4 }],
+                              },
+                          ],
+                          connections: [],
+                      })
+                    : url.includes('/places/')
+                      ? (url.includes('/stock') ? readStock : readPlace)(
+                            url.split('/').slice(3).join('/'),
+                        )
+                      : readSystem(url);
+            },
+        },
+        requestAnimationFrame: (step) => waiting.frames.push(step),
+        cancelAnimationFrame: () => {},
+        getComputedStyle: () => ({ getPropertyValue: () => '#808080' }),
+        matchMedia: (query) => ({ matches: query.includes('reduced-motion') }),
+        setTimeout: (run) => waiting.timers.push(run),
+        clearTimeout: () => waiting.timers.splice(0),
+        localStorage: { getItem: () => JSON.stringify(stored), setItem: () => {} },
+        loadGlobe,
+    });
+    const clock = { now: 0 };
+    const context = vm.createContext({
+        ...globals,
+        performance: { now: () => clock.now },
+        HTMLElement: FakeElement,
+        ResizeObserver: class {
+            constructor(run) {
+                this.run = run;
+            }
+
+            observe() {
+                observers.push(this.run);
+                this.run();
+            }
+        },
+    });
+    vm.runInContext(`(() => { ${source} })()`, context);
+    /** Lets loading, frames and timers finish. */
+    const rest = async () => {
+        for (let round = 0; round < 6; round++) {
+            await settle();
+            for (const step of waiting.frames.splice(0)) step(clock.now);
+            for (const run of waiting.timers.splice(0)) run();
+        }
+    };
+    await rest();
+    const canvas = element('starmap-canvas');
+    /** Clicks an element that carries data attributes. */
+    const click = async (id, dataset) => {
+        const target = new PagePart();
+        target.dataset = dataset;
+        target.closest = () => target;
+        element(id).fire('click', { target });
+        await rest();
+    };
+    /** Gives the map area another size, as the browser does when a panel opens beside it. */
+    const resize = async (width, height) => {
+        [canvas.clientWidth, canvas.clientHeight] = [width, height];
+        for (const run of observers) run();
+        await rest();
+    };
+    return {
+        resize,
+        /** Tells the page that its window has the focus again. */
+        windowFocused: () => returning.get('focus')(),
+        /** Tells the page that its tab is in front again or no longer. */
+        tabShown: (shown) => {
+            document.hidden = !shown;
+            returning.get('visibilitychange')();
+        },
+        /** Whether the map draws the chosen place within its area. */
+        chosenInView: () => {
+            const [, x, y] =
+                /is-selected[^>]*translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(drawing.markup) ?? [];
+            return x > 0 && y > 0 && x < canvas.clientWidth && y < canvas.clientHeight;
+        },
+        /** Taps the map at a point. */
+        tap: async ([clientX, clientY]) => {
+            const press = { button: 0, pointerId: 1, pointerType: 'mouse', clientX, clientY };
+            canvas.fire('pointerdown', press);
+            canvas.fire('pointerup', press);
+            await rest();
+        },
+        /** Drags the map by a distance. */
+        drag: async (dx, dy) => {
+            const from = { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 0, clientY: 0 };
+            const to = { ...from, clientX: dx, clientY: dy };
+            canvas.fire('pointerdown', from);
+            canvas.fire('pointermove', to);
+            canvas.fire('pointerup', to);
+            await rest();
+        },
+        /** Finds the markers of a symbol on the map, in pixels. */
+        markers: (symbol) =>
+            drawing.markup
+                .split('<g class="map-marker')
+                .filter((mark) => mark.includes(`#krt-map-${symbol}"`))
+                .map((mark) =>
+                    /translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(mark).slice(1).map(Number),
+                ),
+        element,
+        drawing,
+        asked,
+        rest,
+        click,
+        type: async (term) => {
+            element('starmap-search').value = term;
+            element('starmap-search').fire('input', {});
+            await rest();
+        },
+        choose: async (view) => {
+            const target = new PagePart();
+            target.dataset = { mapView: view };
+            target.closest = () => target;
+            menu['.map-menu__panel'].fire('click', { target });
+            await rest();
+        },
+        view: () => menu['[data-map-view-name]'].textContent,
+        views: () => menu['[data-map-views]'].markup,
+        voice: () => element('starmap-voice').textContent,
+        list: () => element('starmap-list').markup,
+        crumbs: () => element('starmap-crumbs').markup,
+        press: async (key) => {
+            canvas.fire('keydown', { key, repeat: false });
+            await rest();
+        },
+        wheel: async (deltaY, [clientX, clientY]) => {
+            clock.now += 1000;
+            canvas.fire('wheel', { deltaY, deltaMode: 0, clientX, clientY });
+            await rest();
+        },
+    };
+}
+
+{
+    const page = await open();
+    assert.match(page.crumbs(), /aria-current="true">overview/);
+    assert.match(page.list(), /data-map-id="stanton"/);
+    assert.match(page.drawing.markup, /stanton/i, 'the map draws the overview');
+    assert.equal(page.element('starmap-up').getAttribute('aria-disabled'), 'true');
+
+    page.element('starmap-list').scrollTop = 240;
+    page.element('starmap-places').scrollTop = 60;
+    await page.press('ArrowRight');
+    assert.equal(page.voice(), 'Stanton, body.SYSTEM{0}, places4');
+    await page.press('Enter');
+    assert.equal(page.voice(), 'Stanton · places4', 'a new level is named');
+    assert.match(page.crumbs(), /aria-current="true">Stanton/);
+    assert.equal(page.element('starmap-up').getAttribute('aria-disabled'), 'false');
+    assert.equal(
+        page.element('starmap-canvas').getAttribute('aria-label'),
+        'canvasStanton · places4',
+    );
+    assert.equal(page.element('starmap-list').scrollTop, 0, 'a new level is listed from its top');
+    assert.equal(page.element('starmap-places').scrollTop, 0, 'a low sheet scrolls as a whole');
+
+    page.element('starmap-list').scrollTop = 90;
+    await page.click('starmap-list', { mapId: 'twin-b' });
+    assert.equal(page.voice(), 'selectedtwin-b');
+    assert.equal(
+        page.element('starmap-list').scrollTop,
+        90,
+        'a choice on the level keeps the list',
+    );
+    await page.press('Escape');
+    assert.equal(page.voice(), 'cleared{0}');
+    assert.match(page.crumbs(), /aria-current="true">Stanton/, 'the level stays');
+
+    await page.click('starmap-list', { mapId: 'lorville' });
+    assert.equal(page.voice(), 'hurston · place{0}. selectedlorville');
+    assert.deepEqual(
+        page.element('starmap-list').scrolled,
+        [0],
+        'the chosen place is brought into view from the top of the list',
+    );
+    await page.click('starmap-crumbs', { mapLevel: '' });
+    assert.match(page.crumbs(), /aria-current="true">overview/);
+    assert.equal(page.voice(), 'overview{0}');
+}
+
+{
+    const page = await open();
+    await page.click('starmap-list', { mapId: 'stanton' });
+    const listed = () => (page.list().match(/data-map-id="[^"]+"/g) || []).length;
+    const whole = listed();
+    for (let step = 0; step < 6 && !/, group|^places3/.test(page.voice()); step++) {
+        await page.press('ArrowDown');
+    }
+    assert.equal(page.voice(), 'places3', 'the keyboard stands on the group');
+    await page.press('Enter');
+    assert.equal(page.voice(), 'nearer{0}', 'a group zoomed into says so');
+    for (let step = 0; step < 8 && page.voice() === 'nearer{0}'; step++) await page.press('Enter');
+    assert.equal(page.voice(), 'listed3');
+    assert.equal(listed(), 3, 'the list shows the places of the group alone');
+
+    const { width, height } = AREA;
+    await page.wheel(40, [width / 2, height / 2]);
+    assert.equal(page.voice(), 'cleared{0}');
+    await page.press('0');
+    await page.click('starmap-controls', { mapControl: 'reset' });
+    assert.equal(listed(), whole, 'a zoom closes the list of the group on the page as well');
+    await page.press('Escape');
+    assert.match(page.crumbs(), /aria-current="true">overview/);
+}
+
+{
+    let answer = () => Promise.reject(new Error('down'));
+    const page = await open({ readSystem: () => answer() });
+    await page.click('starmap-list', { mapId: 'stanton' });
+    assert.match(page.list(), /failedStanton/);
+    assert.match(page.element('starmap-alerts').markup, /data-map-retry="stanton"/);
+    answer = () => Promise.resolve(SYSTEM);
+    await page.click('starmap-alerts', { mapRetry: 'stanton' });
+    assert.match(page.list(), /data-map-id="hurston"/);
+    assert.equal(page.element('starmap-alerts').markup, '');
+    assert.match(page.drawing.markup, /map-body--planet/, 'the map draws what came late');
+}
+
+{
+    const drawn = [];
+    let answer = () => Promise.reject(new Error('offline'));
+    let loads = 0;
+    const page = await open({
+        loadGlobe: () => {
+            loads += 1;
+            return answer();
+        },
+    });
+    const backdrop = page.element('starmap-globe');
+    await page.click('starmap-list', { mapId: 'stanton' });
+    assert.equal(loads, 0, 'the flat views load no 3D drawing');
+    assert.match(page.views(), /data-map-view="globe" aria-pressed="false"/);
+
+    await page.choose('globe');
+    assert.equal(page.view(), 'view.top{0}', 'a drawing that failed to load changes no view');
+    assert.match(page.element('starmap-alerts').markup, /failedglobe.*data-map-retry="globe"/s);
+
+    let arrive = () => {};
+    answer = () => new Promise((resolve) => (arrive = resolve));
+    await page.click('starmap-alerts', { mapRetry: 'globe' });
+    assert.match(page.element('starmap-status').markup, /loadingglobe/);
+    assert.equal(page.element('starmap-alerts').markup, '');
+    assert.equal(page.view(), 'view.top{0}', 'the view on screen stays while the 3D drawing loads');
+    await page.choose('globe');
+    assert.equal(loads, 2, 'a second choice does not load twice');
+    arrive({
+        GlobeDrawing: class {
+            draw(scene, _size, stars) {
+                drawn.push({ scene, stars });
+            }
+        },
+    });
+    await page.rest();
+    assert.equal(page.view(), 'view.globe{0}');
+    assert.equal(page.element('starmap-status').markup, '');
+    assert.equal(backdrop.hidden, false);
+    assert.equal(drawn.at(-1).stars, true);
+    assert.match(page.crumbs(), /aria-current="true">Stanton/, 'a new view keeps the level');
+
+    const count = drawn.length;
+    await page.rest();
+    assert.equal(drawn.length, count, 'nothing is drawn while nothing changes');
+    backdrop.fire('webglcontextrestored', {});
+    await page.rest();
+    assert.equal(drawn.length, count + 1, 'a restored context is drawn again');
+
+    await page.choose('schema');
+    assert.equal(backdrop.hidden, true);
+    assert.equal(drawn.length, count + 1);
+}
+
+{
+    const page = await open({ stored: { view: 'globe' } });
+    assert.equal(page.view(), 'view.top{0}', 'without WebGL 2 a remembered 3D opens Aufsicht');
+    assert.doesNotMatch(page.views(), /data-map-view="globe"/);
+}
+
+{
+    let loads = 0;
+    const page = await open({
+        stored: { view: 'globe' },
+        loadGlobe: () => {
+            loads += 1;
+            return Promise.resolve({
+                GlobeDrawing: class {
+                    draw() {}
+                },
+            });
+        },
+    });
+    assert.equal(loads, 1);
+    assert.equal(page.view(), 'view.globe{0}', 'a remembered 3D is loaded with the page');
+}
+
+{
+    const page = await open();
+    await page.click('starmap-list', { mapId: 'stanton' });
+    const [map, crumbs] = [page.drawing.markup, page.crumbs()];
+    const requests = page.asked.length;
+    page.element('starmap-places').dataset.sheet = 'peek';
+    await page.type('lorv');
+    assert.match(page.list(), /data-map-id="lorville"/);
+    assert.doesNotMatch(page.list(), /twin-a/);
+    assert.equal(page.voice(), 'hit{0}', 'a screen reader hears how much was found');
+    assert.equal(page.element('starmap-list-heading').textContent, 'hit{0}');
+    assert.equal(page.element('starmap-places').dataset.sheet, 'half', 'the hits can be seen');
+    assert.equal(page.drawing.markup, map, 'typing changes nothing on the map');
+    assert.equal(page.crumbs(), crumbs);
+    assert.equal(page.asked.length, requests, 'the search asks nobody');
+
+    await page.type('aussenstelle');
+    await page.click('starmap-list', { mapId: 'derelict' });
+    assert.match(page.crumbs(), /aria-current="true">hurston/, 'a hit is gone to');
+    assert.match(
+        page.drawing.markup,
+        /krt-map-installation/,
+        'the chosen place shows, its kind off',
+    );
+    assert.match(page.list(), /is-active" data-map-id="derelict"/, 'the hits stay');
+    await page.press('Escape');
+    assert.doesNotMatch(page.drawing.markup, /krt-map-installation/);
+    await page.type('');
+    assert.match(page.list(), /data-map-id="hurston"/, 'without a term the places are back');
+}
+
+{
+    let answer = () => {};
+    const page = await open({ readSystem: () => new Promise((_ok, fail) => (answer = fail)) });
+    await page.type('lorville');
+    assert.match(page.list(), /loadingStanton/);
+    assert.doesNotMatch(page.list(), /noHits/, 'a missing system is no missing place');
+    answer(new Error('down'));
+    await page.rest();
+    assert.match(page.list(), /failedStanton/);
+    assert.doesNotMatch(page.list(), /noHits/);
+}
+
+{
+    const answers = [];
+    const page = await open({
+        readPlace: (id) => new Promise((resolve, reject) => answers.push({ id, resolve, reject })),
+    });
+    const [panel, body] = [page.element('starmap-details'), page.element('starmap-details-body')];
+    const head = () => page.element('starmap-details-head').markup;
+    const tabs = () => page.element('starmap-details-tabs').markup;
+    await page.click('starmap-list', { mapId: 'lorville' });
+    assert.equal(panel.hidden, false, 'choosing a place opens its details');
+    assert.match(
+        head(),
+        /place-head__title[^>]*>lorville<[^]*kind\.STATION\{0\} · hurston · Stanton/,
+    );
+    assert.match(body.markup, /details\.loading/, 'the head is there before the rest');
+
+    answers[0].resolve({
+        armistice: true,
+        monitored: false,
+        faction: 'UEE',
+        equipment: [
+            { equipment: 'CLINIC', origin: 'UEX' },
+            { equipment: 'FREIGHT_ELEVATOR', origin: 'GAME' },
+        ],
+        furtherAmenities: ['Zoo'],
+        refineryYields: [
+            { materialId: 'gold', name: 'Gold', percent: 4, weekAveragePercent: 3 },
+            { materialId: 'iron', name: 'Iron', percent: -2 },
+        ],
+        description: 'A <b>big</b> city',
+    });
+    await page.rest();
+    assert.match(head(), /armistice\{0\}<[^]*UEE</);
+    assert.doesNotMatch(head(), /monitored/);
+    assert.match(body.markup, /title="origin\.UEX\{0\}">equipment\.CLINIC/);
+    assert.match(body.markup, /title="origin\.GAME\{0\}">equipment\.FREIGHT_ELEVATOR/);
+    assert.match(body.markup, /kv-key">equipment\.CLINIC\{0\}<[^]*kv-val">origin\.UEX/);
+    assert.match(body.markup, /title="origin\.GAME\{0\}">Zoo</);
+    assert.match(body.markup, /href="\/materials\/gold"[^]*Gold<[^]*\+4 %[^]*yields\.week\+3 %/);
+    assert.match(body.markup, /-2 %/);
+    assert.match(
+        body.markup,
+        /A &lt;b&gt;big&lt;&#x2F;b&gt; city/,
+        'the description comes last and is text',
+    );
+    assert.doesNotMatch(body.markup, /unlinked/);
+    assert.equal((tabs().match(/data-details-tab/g) || []).length, 1, 'nothing else to show');
+
+    [panel.scrollTop, body.scrollTop] = [120, 300];
+    await page.click('starmap-list', { mapId: 'twin-a' });
+    assert.deepEqual([panel.scrollTop, body.scrollTop], [0, 0], 'another place starts at its top');
+    await page.click('starmap-list', { mapId: 'lorville' });
+    answers[1].resolve({ faction: 'late' });
+    await page.rest();
+    assert.doesNotMatch(head(), /late/, 'an answer for a place that is left is dropped');
+
+    answers[2].reject(new Error('down'));
+    await page.rest();
+    assert.match(body.markup, /details\.failed[^]*data-details-retry/);
+    await page.click('starmap-details-body', { detailsRetry: '' });
+    assert.match(
+        body.markup,
+        /aria-disabled="true" data-details-retry[^]*details\.loading/,
+        'the button stays while it waits',
+    );
+    await page.click('starmap-details-body', { detailsRetry: '' });
+    assert.equal(answers.length, 4, 'and does nothing then');
+    answers[3].resolve({});
+    await page.rest();
+    assert.doesNotMatch(body.markup, /details\.failed/);
+
+    panel.fire('keydown', { key: 'Escape', defaultPrevented: true });
+    await page.rest();
+    assert.equal(panel.hidden, false, 'an Escape a field took closes nothing');
+    panel.fire('keydown', { key: 'Escape', defaultPrevented: false });
+    await page.rest();
+    assert.equal(panel.hidden, true);
+    await page.click('starmap-list', { mapId: 'lorville' });
+    answers[4].resolve({});
+    await page.rest();
+    await page.click('starmap-details-head', { detailsClose: '' });
+    assert.equal(panel.hidden, true, 'closing brings the list back');
+    assert.doesNotMatch(page.list(), /is-active/, 'and forgets the choice');
+}
+
+{
+    const lost = object('ruin', 'OUTPOST', [0, 5_000_000, 0], {
+        drawn: false,
+        mark: 'NOT_IN_GAME',
+    });
+    const page = await open({
+        readSystem: () => Promise.resolve({ ...SYSTEM, objects: [...SYSTEM.objects, lost] }),
+    });
+    await page.click('starmap-list', { mapId: 'twin-a' });
+    assert.match(
+        page.element('starmap-details-body').markup,
+        /unlinked/,
+        'UEX has no place for it',
+    );
+    await page.click('starmap-list', { mapId: 'ruin' });
+    assert.equal(page.element('starmap-details-tabs').hidden, true, 'only the head is left');
+    assert.match(page.element('starmap-details-head').markup, /mark\.NOT_IN_GAME/);
+    assert.equal(page.element('starmap-details-body').markup, '');
+}
+
+{
+    const lost = object('ruin', 'OUTPOST', [0, 5_000_000, 0], {
+        drawn: false,
+        mark: 'NOT_IN_GAME',
+    });
+    const gold = (amount) => ({
+        entries: 1,
+        sections: [
+            {
+                section: 'OWN_LAGER',
+                block: 'OWN',
+                entries: 1,
+                totalRows: 1,
+                rows: [{ name: 'Gold', amount, unit: 'SCU' }],
+            },
+        ],
+    });
+    const answers = [];
+    const page = await open({
+        readSystem: () => Promise.resolve({ ...SYSTEM, objects: [...SYSTEM.objects, lost] }),
+        readStock: () => new Promise((resolve, reject) => answers.push({ resolve, reject })),
+    });
+    const [tabs, body] = [
+        page.element('starmap-details-tabs'),
+        page.element('starmap-details-body'),
+    ];
+    await page.click('starmap-list', { mapId: 'twin-a' });
+    assert.doesNotMatch(tabs.markup, /stock/, 'nothing hints at stock before it is known');
+    answers.shift().resolve(gold(5));
+    await page.rest();
+    assert.match(tabs.markup, /data-details-tab="stock"[^]*tab-count">1</);
+
+    await page.click('starmap-details-tabs', { detailsTab: 'stock' });
+    assert.match(body.markup, /Gold<[^]*unit\.SCU5/, 'what is known stays while it is read again');
+    answers.shift().resolve(gold(6));
+    await page.rest();
+    assert.match(body.markup, /unit\.SCU6/);
+
+    page.tabShown(false);
+    assert.equal(answers.length, 0, 'a tab that is left reads nothing');
+    page.tabShown(true);
+    assert.equal(answers.length, 1, 'a tab that is back in front reads again');
+    page.windowFocused();
+    assert.equal(answers.length, 1, 'one read, whatever tells of the return');
+    answers.shift().reject(new Error('down'));
+    await page.rest();
+    assert.match(body.markup, /details\.failed[^]*data-details-retry/);
+    assert.match(tabs.markup, /data-details-tab="stock"/, 'a failed tab stays');
+    await page.click('starmap-details-body', { detailsRetry: '' });
+    answers.shift().resolve({ entries: 0, sections: [] });
+    await page.rest();
+    assert.doesNotMatch(tabs.markup, /stock/, 'an empty tab is left out');
+
+    await page.click('starmap-details-tabs', { detailsTab: 'overview' });
+    page.windowFocused();
+    assert.equal(answers.length, 0, 'another tab reads nothing');
+
+    await page.click('starmap-list', { mapId: 'ruin' });
+    answers.shift().resolve(gold(7));
+    await page.rest();
+    assert.match(body.markup, /unit\.SCU7/, 'a place that left the game shows its stock');
+    assert.equal((tabs.markup.match(/data-details-tab/g) || []).length, 1);
+    page.windowFocused();
+    assert.equal(
+        answers.length,
+        1,
+        'the tab on screen is read again, not the one that is left out',
+    );
+    answers.shift().reject(new Error('down'));
+    await page.rest();
+    assert.match(body.markup, /details\.failed/);
+    await page.click('starmap-details-body', { detailsRetry: '' });
+    answers.shift().resolve(gold(8));
+    await page.rest();
+    assert.match(body.markup, /unit\.SCU8/);
+}
+
+/** A drawing that keeps nothing, in place of the one that needs WebGL. */
+const loadGlobe = () =>
+    Promise.resolve({
+        GlobeDrawing: class {
+            draw() {}
+        },
+    });
+
+{
+    const far = object('far-side', 'OUTPOST', [10_000_000, 1000, 0], { bodyId: 'hurston' });
+    const near = object('near-side', 'OUTPOST', [10_000_000, -1000, 0], { bodyId: 'hurston' });
+    const turned = { ...SYSTEM, objects: [...SYSTEM.objects, far, near] };
+    const isBehind = (page, id) =>
+        new RegExp(`data-map-id="${id}"[^]*?</button>`).exec(page.list())[0].includes('behind{0}');
+    const page = await open({
+        loadGlobe,
+        stored: { view: 'globe' },
+        readSystem: () => Promise.resolve(turned),
+    });
+    await page.click('starmap-list', { mapId: 'stanton' });
+    await page.click('starmap-list', { mapId: 'hurston' });
+    assert.equal(isBehind(page, 'far-side'), true, 'a level that is entered names its far side');
+    assert.equal(isBehind(page, 'near-side'), false);
+
+    let arrive = () => {};
+    const slow = await open({
+        loadGlobe,
+        stored: { view: 'globe' },
+        readSystem: () => new Promise((resolve) => (arrive = resolve)),
+    });
+    await slow.click('starmap-list', { mapId: 'stanton' });
+    assert.match(slow.list(), /loadingStanton/);
+    arrive(turned);
+    await slow.rest();
+    assert.match(slow.list(), /data-map-id="hurston"/, 'what comes late is listed');
+    await slow.click('starmap-list', { mapId: 'hurston' });
+    assert.equal(isBehind(slow, 'far-side'), true);
+
+    const covered = await open({
+        readSystem: () => new Promise((resolve) => (arrive = resolve)),
+    });
+    await covered.click('starmap-list', { mapId: 'stanton' });
+    await covered.resize(0, 0);
+    arrive(turned);
+    await covered.rest();
+    assert.match(covered.list(), /data-map-id="hurston"/, 'also below a panel that covers the map');
+
+    const hidden = await open({ readSystem: () => Promise.resolve(turned) });
+    await hidden.resize(0, 0);
+    await hidden.click('starmap-list', { mapId: 'stanton' });
+    assert.match(hidden.list(), /data-map-id="hurston"/, 'a level is listed without room to draw');
+}
+
+{
+    const crowd = Array.from({ length: 100 }, (_none, i) =>
+        object(`place-${String(i).padStart(2, '0')}`, 'OUTPOST', [10_000_000 + i, 1000, i], {
+            bodyId: 'hurston',
+        }),
+    );
+    const readSystem = () => Promise.resolve({ ...SYSTEM, objects: [...SYSTEM.objects, ...crowd] });
+    for (const place of ['place-30', 'place-31', 'place-33', 'place-99']) {
+        const page = await open({ stored: { view: 'schema' }, readSystem });
+        await page.click('starmap-list', { mapId: 'stanton' });
+        await page.click('starmap-list', { mapId: 'hurston' });
+        await page.click('starmap-list', { mapId: place });
+        await page.resize(460, 500);
+        assert.ok(page.chosenInView(), `${place} stays in view when the details open`);
+    }
+
+    const { width, height } = AREA;
+    const page = await open({
+        readSystem: () =>
+            Promise.resolve({
+                ...SYSTEM,
+                objects: [...SYSTEM.objects, object('edge', 'GATEWAY', [20_000_000, 0, 0])],
+            }),
+    });
+    await page.click('starmap-list', { mapId: 'stanton' });
+    await page.wheel(-240, [width, height / 2]);
+    const [marker] = page.markers('gateway');
+    assert.ok(marker[0] > width * 0.7 && marker[0] < width, 'the gateway lies near the edge');
+    await page.tap(marker);
+    assert.deepEqual(page.markers('gateway')[0], marker, 'a tap moves nothing');
+    await page.resize(width * 0.6, height);
+    assert.ok(page.chosenInView(), 'the details leave the chosen place in view');
+    await page.drag(1000, 0);
+    assert.equal(page.chosenInView(), false);
+    await page.resize(width, height);
+    assert.equal(page.chosenInView(), false, 'a map the member moved stays where it is');
+}
+
+{
+    const crowd = Array.from({ length: 60 }, (_none, i) =>
+        object(`row-${String(i).padStart(2, '0')}`, 'OUTPOST', [0, 5_000_000 + i, 0]),
+    );
+    const page = await open({
+        readSystem: () => Promise.resolve({ ...SYSTEM, objects: [...SYSTEM.objects, ...crowd] }),
+    });
+    await page.click('starmap-list', { mapId: 'stanton' });
+    await page.resize(400, 400);
+    await page.click('starmap-list', { mapId: 'row-59' });
+    await page.choose('schema');
+    assert.ok(page.chosenInView(), 'another view shows the chosen place');
+}
+
+{
+    const day = 86_400_000;
+    const ago = (days) => new Date(Date.now() - days * day - 1_000).toISOString();
+    const market = object('market', 'STATION', [0, 7_000_000, 0], { tradeCount: 2 });
+    const page = await open({
+        readSystem: () => Promise.resolve({ ...SYSTEM, objects: [...SYSTEM.objects, market] }),
+        readPlace: (what) =>
+            Promise.resolve(
+                what === 'market/trade'
+                    ? {
+                          terminals: [
+                              {
+                                  name: 'Admin',
+                                  autoLoad: true,
+                                  freightElevator: true,
+                                  largestBox: 32,
+                                  offers: [
+                                      {
+                                          materialId: 'tin',
+                                          name: 'Tin',
+                                          nameDe: 'Zinn',
+                                          buyPrice: 1234.5,
+                                          stock: 40,
+                                          reportedAt: ago(2),
+                                          age: 'FRESH',
+                                      },
+                                      {
+                                          materialId: 'gold',
+                                          name: 'Gold',
+                                          sellPrice: 90,
+                                          demand: 7,
+                                          reportedAt: ago(20),
+                                          age: 'EXPIRED',
+                                      },
+                                      {
+                                          materialId: 'iron',
+                                          name: 'Iron',
+                                          buyPrice: 4,
+                                          stock: 0,
+                                          sellPrice: 5,
+                                          age: 'STALE',
+                                      },
+                                  ],
+                              },
+                              { name: 'TDD', offers: [] },
+                          ],
+                      }
+                    : {},
+            ),
+    });
+    const body = page.element('starmap-details-body');
+    await page.click('starmap-list', { mapId: 'market' });
+    assert.match(
+        page.element('starmap-details-tabs').markup,
+        /data-details-tab="trade"[^]*tab-count">2</,
+        'the count stands before the prices are read',
+    );
+    assert.ok(!page.asked.some((url) => url.endsWith('/trade')), 'a closed tab reads nothing');
+    await page.click('starmap-details-tabs', { detailsTab: 'trade' });
+    assert.match(
+        body.markup,
+        /trade\.autoLoad[^]*equipment\.FREIGHT_ELEVATOR[^]*trade\.largestBox32/,
+    );
+    assert.doesNotMatch(body.markup, /LOADING_DOCK/);
+    const rows = body.markup.split('<li>').slice(1);
+    assert.deepEqual(
+        rows.map((row) => /href="\/materials\/(\w+)"/.exec(row)[1]),
+        ['gold', 'iron', 'tin'],
+        'by name',
+    );
+    assert.match(rows[0], /value text-muted">[^]*trade\.sell[^]*90[^]*age\.EXPIREDvor 20 Tagen/);
+    assert.match(rows[0], /trade\.demand7/);
+    assert.match(rows[1], /value">[^]*age\.STALEage\.unknown/);
+    assert.match(rows[1], /trade\.stock0 · trade\.demand\.unknown/);
+    assert.doesNotMatch(rows[2], /trade\.demand/, 'a side without a price has no amount');
+    assert.match(rows[2], /Tin<[^]*trade\.stock40[^]*trade\.buy[^]*1\.234,50[^]*>vor 2 Tagen/);
+    assert.match(body.markup, /TDD<\/h3>[^]*trade\.none/);
+}

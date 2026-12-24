@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kRecordCorrections;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemPort;
@@ -31,29 +32,25 @@ import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.Objects;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
  * Keeps {@code game_item_port} in step with the catalogue's {@code configurations.itemPorts}
- * (REQ-P4K-112). An APPLY writes only while the catalogue lists the port containers of every item
- * ({@link P4kCatalogue#ITEM_PORTS}): it replaces the ports of each listed item whose ports changed,
- * an item without a container losing its ports, keeps the ports of an item whose reading is
- * unknown, and a complete item kind also removes the ports of items it no longer lists. Every run
- * reports the fields of an unknown reading; a preview writes nothing.
+ * (REQ-P4K-112). An item without a container loses its ports, one whose reading is unknown keeps
+ * them but for those a correction changes. Every run reports the fields of an unknown reading.
  */
-@Slf4j
 @Component
-@RequiredArgsConstructor
-class P4kItemPortReconciler {
+class P4kItemPortReconciler extends P4kItemListReconciler<P4kItemPortReconciler.Port> {
+
+  /** The place a correction of an item's ports reaches. */
+  static final String PORTS = "ports.ports";
 
   /** Orders stored ports by container, then ordinal, the order a reading lists them in. */
   private static final Comparator<Port> ORDER =
@@ -63,56 +60,20 @@ class P4kItemPortReconciler {
   private final EntityManager entityManager;
 
   /**
-   * Reconciles the port definitions of a run; items must be reconciled first.
+   * Wires the reconciler to its table.
    *
-   * @param catalogue the catalogue, for its items and their completeness
-   * @param context the run
+   * @param portRepository the stored ports
+   * @param entityManager the run's entity manager
    */
-  void reconcile(@NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
-    catalogue.items().forEach(item -> reportUnknown(item, context));
-    if (!context.isApply() || !catalogue.head().isComplete(P4kCatalogue.ITEM_PORTS)) {
-      return;
-    }
-    P4kRowIds items = P4kRowIds.load(entityManager, P4kKind.ITEM, context);
-    Map<UUID, List<Port>> stored = storedPorts();
-    Set<UUID> listed = new HashSet<>();
-    List<UUID> outdated = new ArrayList<>();
-    List<GameItemPort> fresh = new ArrayList<>();
-    for (P4kItemDto item : catalogue.items()) {
-      UUID itemId = items.id(item.guid());
-      P4kItemPorts reading = item.ports();
-      if (itemId == null || !listed.add(itemId) || (reading != null && !reading.isKnown())) {
-        continue;
-      }
-      List<Port> declared =
-          reading == null ? List.of() : reading.ports().stream().map(Port::of).toList();
-      List<Port> current = stored.getOrDefault(itemId, List.of());
-      if (declared.equals(current)) {
-        continue;
-      }
-      if (!current.isEmpty()) {
-        outdated.add(itemId);
-      }
-      declared.forEach(port -> fresh.add(port.row(itemId)));
-    }
-    if (catalogue.head().isComplete(P4kKind.ITEM) && !catalogue.items().isEmpty()) {
-      stored.keySet().stream().filter(itemId -> !listed.contains(itemId)).forEach(outdated::add);
-    }
-    P4kLinkDiff.inChunks(outdated, portRepository::deleteByItems);
-    P4kRowBatches.persist(entityManager, fresh);
-    log.info(
-        "P4K item ports stored: ports of {} items deleted, {} ports written",
-        outdated.size(),
-        fresh.size());
+  P4kItemPortReconciler(
+      @NotNull GameItemPortRepository portRepository, @NotNull EntityManager entityManager) {
+    super(entityManager, P4kCatalogue.ITEM_PORTS);
+    this.portRepository = portRepository;
+    this.entityManager = entityManager;
   }
 
-  /**
-   * Reports each field of an item's unknown reading, once per field.
-   *
-   * @param item the catalogue item
-   * @param context the run
-   */
-  private static void reportUnknown(@NotNull P4kItemDto item, @NotNull P4kImportContext context) {
+  @Override
+  void report(@NotNull P4kItemDto item, @NotNull P4kImportContext context) {
     P4kItemPorts reading = item.ports();
     if (reading == null) {
       return;
@@ -123,20 +84,69 @@ class P4kItemPortReconciler {
             context.getReport().unknownValue(P4kKind.ITEM, item, P4kItemPorts.FIELD, field));
   }
 
-  /**
-   * Reads the stored ports, detached so a replacement can reuse their keys, grouped by item.
-   *
-   * @return the ports in the order of container and ordinal, by item id
-   */
+  @Override
   @NotNull
-  private Map<UUID, List<Port>> storedPorts() {
+  Listing<Port> listing(
+      @NotNull P4kItemDto item,
+      @NotNull List<Port> stored,
+      @NotNull P4kRecordCorrections corrections) {
+    P4kItemPorts reading = item.ports();
+    boolean corrected = corrections.reach(PORTS);
+    if (reading == null) {
+      return new Listing<>(List.of(), true, corrected);
+    }
+    if (reading.isKnown()) {
+      return new Listing<>(reading.ports().stream().map(Port::of).toList(), true, corrected);
+    }
+    List<P4kItemPort> ports =
+        corrections.settle(
+            PORTS,
+            reading.ports(),
+            stored.stream().map(Port::stated).toList(),
+            P4kItemPort.class,
+            port -> key(Port.of(port)));
+    return new Listing<>(ordered(ports.stream().map(Port::of).toList()), false, corrected);
+  }
+
+  @Override
+  @NotNull
+  Map<UUID, List<Port>> storedRows() {
     Map<UUID, List<Port>> stored = new HashMap<>();
     for (GameItemPort row : portRepository.findAll()) {
       entityManager.detach(row);
       stored.computeIfAbsent(row.getGameItemId(), _ -> new ArrayList<>()).add(Port.of(row));
     }
-    stored.replaceAll((_, ports) -> ports.stream().sorted(ORDER).toList());
+    stored.replaceAll((_, ports) -> ordered(ports));
     return stored;
+  }
+
+  @Override
+  @NotNull
+  List<Port> ordered(@NotNull List<Port> rows) {
+    return rows.stream().sorted(ORDER).toList();
+  }
+
+  @Override
+  @NotNull
+  Object key(@NotNull Port row) {
+    return List.of(row.container(), row.ordinal());
+  }
+
+  @Override
+  @NotNull
+  Port unattested(@NotNull Port row) {
+    return row.withOrigin(null);
+  }
+
+  @Override
+  @NotNull
+  Object entity(@NotNull UUID itemId, @NotNull Port row) {
+    return row.row(itemId);
+  }
+
+  @Override
+  void deleteByItems(@NotNull List<UUID> itemIds) {
+    portRepository.deleteByItems(itemIds);
   }
 
   /**
@@ -155,9 +165,9 @@ class P4kItemPortReconciler {
    * @param flags the flags
    * @param portTags the tags the port offers
    * @param requiredTags the tags an item must carry
-   * @param origin the origin, {@code null} for a row no APPLY attested
+   * @param origin the origin, {@code null} for an unattested row
    */
-  private record Port(
+  record Port(
       int container,
       int ordinal,
       @NotNull String name,
@@ -170,10 +180,10 @@ class P4kItemPortReconciler {
       @NotNull List<String> flags,
       @NotNull List<String> portTags,
       @NotNull List<String> requiredTags,
-      @Nullable P4kValueOrigin origin) {
+      @With @Nullable P4kValueOrigin origin) {
 
     /** Copies the lists, so a stored list compares equal to a read one. */
-    private Port {
+    Port {
       types = List.copyOf(types);
       flags = List.copyOf(flags);
       portTags = List.copyOf(portTags);
@@ -227,6 +237,29 @@ class P4kItemPortReconciler {
           row.getPortTags(),
           row.getRequiredTags(),
           row.getP4kValueOrigin());
+    }
+
+    /**
+     * Returns the port as the catalogue states it, so a correction can change one of its values.
+     *
+     * @return the catalogue port, of the strictest origin when the row is unattested
+     */
+    @NotNull
+    private P4kItemPort stated() {
+      P4kValueOrigin stated = Objects.requireNonNullElse(origin, P4kValueOrigin.ENCRYPTED);
+      boolean named = displayNameKey != null || displayNameEn != null || displayNameDe != null;
+      return new P4kItemPort(
+          container,
+          ordinal,
+          name,
+          named ? new P4kLocalisedText(displayNameKey, displayNameEn, displayNameDe, stated) : null,
+          minSize,
+          maxSize,
+          LoadoutTrees.portTypes(types),
+          flags,
+          portTags,
+          requiredTags,
+          stated);
     }
 
     /**

@@ -439,7 +439,9 @@ class MeasurementServiceTest {
         geometries,
         ships,
         new StarmapProperties(
-            new StarmapProperties.Grouping(100_000), new StarmapProperties.Measure(maxPoints, 60)),
+            new StarmapProperties.Grouping(100_000),
+            new StarmapProperties.Measure(maxPoints, 60),
+            new StarmapProperties.Shops(30)),
         new MeasurementMetrics(meters));
   }
 

@@ -82,6 +82,7 @@ class StoredTravelCatalogueIntegrationTest {
   @Autowired private JdbcTemplate jdbc;
   @Autowired private TravelCatalogueReader catalogue;
   @Autowired private StarmapAdminService admin;
+  @Autowired private StarmapLinkChanger linkChanger;
   @Autowired private ApplicationEvents events;
 
   private StarSystem system;
@@ -466,13 +467,16 @@ class StoredTravelCatalogueIntegrationTest {
   void aLinkChangeIsAnnounced() {
     StarmapObject star = stored(object -> object.setType("Star"));
 
-    admin.changeLink(
-        StarmapPlaceKind.STAR_SYSTEM,
-        system.getId(),
-        StarmapLinkAction.SET,
-        star.getId(),
-        null,
-        false);
+    linkChanger.change(
+        new StarmapLinkChange(
+            StarmapPlaceKind.STAR_SYSTEM,
+            system.getId(),
+            StarmapLinkAction.SET,
+            new SeenStarmapObject(star.getId(), star.getP4kUuid()),
+            null,
+            false,
+            null,
+            false));
 
     assertThat(events.stream(TravelDataChangedEvent.class)).hasSize(1);
   }

@@ -100,18 +100,18 @@ final class P4kReducedPowerPools {
    */
   @Nullable
   private static PowerPool pool(@NotNull P4kReducedFields fields, int slot) {
-    String place = String.valueOf(slot);
-    String source = fields.text(POOLS, ITEM_POOLS, place, KIND);
+    P4kFieldPath place = P4kFieldPath.of(POOLS, ITEM_POOLS).at(slot);
+    String source = fields.text(place.then(KIND));
     if (source == null) {
       return null;
     }
     PowerPoolKind kind = KINDS.get(source);
     if (kind == null) {
-      fields.refuse(POOLS, ITEM_POOLS, place, KIND);
+      fields.refuse(place.then(KIND));
     }
-    String itemType = fields.text(POOLS, ITEM_POOLS, place, "itemType");
-    Integer poolSize = fields.integer(POOLS, ITEM_POOLS, place, "poolSize");
-    Integer maxItemCount = fields.integer(POOLS, ITEM_POOLS, place, "maxItemCount");
+    String itemType = fields.text(place.then("itemType"));
+    Integer poolSize = fields.integer(place.then("poolSize"));
+    Integer maxItemCount = fields.integer(place.then("maxItemCount"));
     return kind == null || itemType == null
         ? null
         : new PowerPool(slot, kind, itemType, poolSize, maxItemCount);

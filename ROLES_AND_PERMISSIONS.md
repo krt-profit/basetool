@@ -1293,8 +1293,12 @@ are documented exceptions (REQ-TRADE-170…175).
 
 ### 3.16 Sternenkarte (starmap, REQ-MAP-\*)
 
-> **Partly implemented** ([`starmap.md`](docs/specs/starmap.md), REQ-MAP-007, REQ-MAP-020,
-> REQ-MAP-035): the backend serves the map objects and measures; the pages are not built.
+> **In progress** ([`starmap.md`](docs/specs/starmap.md), REQ-MAP-007, REQ-MAP-020, REQ-MAP-035). Built so
+> far: opening `/starmap`, reading the map objects, details, trade, shops and stock
+> (`/starmap/overview`, `/starmap/systems/{id}`, `/starmap/places/{id}/**`, `GET /api/v1/starmap/**`,
+> `isAuthenticated()`, the stock scoped by each source's page), searching, measuring in the backend
+> (`POST /api/v1/starmap/measurements`, `isAuthenticated()`), and `/admin/starmap`. Measuring on the
+> page and the filters are the target.
 
 | Action | Any signed-in member | Unit member | Admin |
 |:---|:---|:---|:---|
@@ -1514,6 +1518,7 @@ einbuchen“ only for `LOGISTICIAN`, „Administration öffnen“ only for `ADMI
 | Blueprint-Verfügbarkeit (`/blueprint-overview`) | `isAuthenticated()` (backend `canAccessBlueprintOverview`) | if `canAccessBlueprintOverview` |
 | Materialien, Material-Übersicht, Profitberechnung (`/materials/**`, `/materials/profit-calculation`) | `isAuthenticated()`; profit calculation `KRT_MEMBER`/`ADMIN` | always |
 | Mein Inventar, Meine Blueprints (`/personal-inventory/**`), Ruf with both tabs „Mein Ruf“ · „Org-Einheit“ (`/reputation/**`) | `isAuthenticated()` | always, „Mein Ruf“ in the personal menu („Persönlich“) of the drawer’s user row; the tab „Org-Einheit“ through quick search |
+| Sternenkarte (`/starmap`, `/starmap/overview`, `/starmap/systems/{id}`, REQ-MAP-035) | `isAuthenticated()`; read-only | none yet |
 | Star-Citizen-Links (`/sc-links`, REQ-UI-025) | `isAuthenticated()`; read-only | always, as a link in the footer |
 | Leitung (`/organisation/leitung`) | `@officerSurfaceGate.canOpenLeitung()` (page and every write proxy) | tab „Leitung" of Meine Einheit, if `canOpenLeitung` |
 | Meine Einheit → Bank (`/org-unit-bank/**`) | member-or-above | link „Meine Einheit" in the Staffel group for `ADMIN`/`LOGISTICIAN`/`MISSION_MANAGER`/`KRT_MEMBER` |

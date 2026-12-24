@@ -41,6 +41,7 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.P4kReviewCaseDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.P4kReviewGroupDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.P4kReviewOptions;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.P4kReviewResolveRequest;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.P4kReviewStoragePlace;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.P4kReviewWorkspaceDetailDto;
 import de.greluc.krt.profit.basetool.frontend.identity.model.UserDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
@@ -585,14 +586,19 @@ class AdminP4kImportPageControllerMvcTest {
             null,
             review.guid(),
             List.of(216),
-            List.of("EXACT_SCWIKI_UUID", "EXACT_CLASS"));
+            List.of("EXACT_SCWIKI_UUID", "EXACT_CLASS"),
+            null);
     when(backendApiClient.get(
             BASE + "/review-workspace/{caseId}", P4kReviewWorkspaceDetailDto.class, CASE))
         .thenReturn(
             new P4kReviewWorkspaceDetailDto(
                 review,
                 "ships/anvil/hornet",
-                new P4kReviewOptions("ACTIONABLE", null, List.of(candidate))));
+                new P4kReviewOptions(
+                    "ACTIONABLE",
+                    null,
+                    List.of(candidate),
+                    new P4kReviewStoragePlace("Lorville Lager", "Stanton / Lorville"))));
     when(backendApiClient.post(
             BASE + "/review-workspace/{caseId}/apply",
             new P4kReviewApplyRequest("ATTACH_P4K", TARGET, 7L, null, 4L),
@@ -604,6 +610,7 @@ class AdminP4kImportPageControllerMvcTest {
         .perform(get(WORKSPACE + "/{caseId}", CASE))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.recordPath").value("ships/anvil/hornet"))
+        .andExpect(jsonPath("$.options.storagePlace.objectPath").value("Stanton / Lorville"))
         .andExpect(jsonPath("$.options.candidates[0].uexIds[0]").value(216))
         .andExpect(jsonPath("$.options.candidates[0].evidence[0]").value("EXACT_SCWIKI_UUID"));
     mockMvc

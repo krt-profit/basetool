@@ -37,12 +37,19 @@ BEGIN
                    string_agg(place_id::text, ', ' ORDER BY place_id)
               FROM place_object
              WHERE object_id IS NOT NULL
-               AND guid IS DISTINCT FROM exchange_starmap_object_guid(object_id)) found
+               AND guid IS DISTINCT FROM exchange_starmap_object_guid(object_id)
+            UNION ALL
+            SELECT 'storage places whose id is already a starmap object''s',
+                   string_agg(place_id::text, ', ' ORDER BY place_id)
+              FROM place_object
+             WHERE EXISTS (SELECT 1 FROM starmap_object o WHERE o.id = place_id)) found
      WHERE found.ids IS NOT NULL;
     IF v_problems IS NOT NULL THEN
         RAISE EXCEPTION USING ERRCODE = '23514',
             MESSAGE = 'Storage places cannot share one id with their starmap objects: '
-                      || v_problems;
+                      || v_problems,
+            HINT = 'Nothing was changed. RELEASE_1.31.0_PRODUCTION_RUNBOOK.md in the repository'
+                   || ' describes how to resolve each finding.';
     END IF;
 END;
 $$;
@@ -62,7 +69,7 @@ CREATE TABLE starmap_object_redirect (
 );
 
 COMMENT ON TABLE starmap_object_redirect IS
-    'A former id of a storage place''s starmap object as an alias of the object that carries the place; the exchange catalogue publishes it as a redirect (REQ-CATX-008, REQ-P4K-115).';
+    'A former starmap object id as an alias of another object, which the exchange catalogue publishes as a redirect (REQ-CATX-008, REQ-P4K-115). An alias follows its game object: when a storage place moves to another object, the alias names the row that holds the old object''s GUID (REQ-P4K-117).';
 
 INSERT INTO starmap_object_redirect (id, canonical_id)
 SELECT object_id, place_id

@@ -167,6 +167,7 @@ function dismissProposal(p, button) {
             .write({
                 method: 'POST',
                 url: `${PAGE_URL}/storage-proposals/${encodeURIComponent(idOf(p))}/dismissal`,
+                payload: { starmapObjectGuid: p.guid },
                 submitter: button,
                 toast: false,
                 errorMessage: t('error'),

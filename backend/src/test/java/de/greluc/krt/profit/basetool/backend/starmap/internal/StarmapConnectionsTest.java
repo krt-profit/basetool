@@ -28,7 +28,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MapCatalogueFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapSystemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraph;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -38,6 +40,7 @@ class StarmapConnectionsTest {
 
   private static final UUID PYRO = UUID.fromString("7e5b0000-0000-4000-8000-0000000000c2");
   private static final UUID TERRA = UUID.fromString("7e5b0000-0000-4000-8000-0000000000c3");
+  private static final UUID NYX = UUID.fromString("7e5b0000-0000-4000-8000-0000000000c4");
 
   private static final JumpGateway STANTON_END =
       new JumpGateway(UUID.randomUUID(), "Pyro Gateway", SYSTEM, "Stanton");
@@ -60,20 +63,42 @@ class StarmapConnectionsTest {
     assertThat(connections(new JumpEdge(STANTON_END, TERRA_END))).isEmpty();
   }
 
+  @Test
+  @DisplayName("a system's checksum follows its own jump connections and no others")
+  void theChecksumFollowsTheOwnConnections() {
+    Map<String, String> without = checksums();
+    Map<String, String> with = checksums(new JumpEdge(STANTON_END, PYRO_END));
+
+    assertThat(with.get("Stanton")).isNotEqualTo(without.get("Stanton"));
+    assertThat(with.get("Pyro")).isNotEqualTo(without.get("Pyro"));
+    assertThat(with.get("Nyx")).isEqualTo(without.get("Nyx"));
+  }
+
   private static List<StarmapConnectionDto> connections(JumpEdge... edges) {
+    return starmap(edges).connections();
+  }
+
+  private static Map<String, String> checksums(JumpEdge... edges) {
+    return starmap(edges).systems().stream()
+        .collect(Collectors.toMap(StarmapSystemDto::name, StarmapSystemDto::checksum));
+  }
+
+  private static StarmapResponse starmap(JumpEdge... edges) {
     return new StarmapService(
             () ->
                 new MapCatalogueFacts(
                     List.of(
                         new MapSystemFacts(SYSTEM, "Stanton", true),
                         new MapSystemFacts(PYRO, "Pyro", true),
+                        new MapSystemFacts(NYX, "Nyx", true),
                         new MapSystemFacts(TERRA, "Terra", false)),
                     List.of()),
             () -> new SystemGraph(List.of(edges)),
             new StarmapProperties(
-                new StarmapProperties.Grouping(100_000), new StarmapProperties.Measure(10, 60)),
+                new StarmapProperties.Grouping(100_000),
+                new StarmapProperties.Measure(10, 60),
+                new StarmapProperties.Shops(30)),
             JsonMapper.builder().build())
-        .read()
-        .connections();
+        .read();
   }
 }

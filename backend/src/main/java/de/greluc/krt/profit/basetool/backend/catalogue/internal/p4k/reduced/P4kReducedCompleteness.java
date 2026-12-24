@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKindCompleteness;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -200,6 +201,27 @@ final class P4kReducedCompleteness {
           exportComplete
               && paths.stream().allMatch(path -> isFull(path, selections.get(path), allRows));
       out.put(field, new P4kKindCompleteness(status(filled.containsAll(paths), full), null));
+    });
+    return Map.copyOf(out);
+  }
+
+  /**
+   * Takes away the completeness of everything built from datasets that do not tell of every record.
+   *
+   * @param completeness the completeness per catalogue field
+   * @param datasets the dataset paths
+   * @return the completeness with each complete field built from one of them partial
+   */
+  @NotNull
+  @Unmodifiable
+  static Map<String, P4kKindCompleteness> without(
+      @NotNull Map<String, P4kKindCompleteness> completeness, @NotNull Set<String> datasets) {
+    Map<String, P4kKindCompleteness> out = new HashMap<>(completeness);
+    out.replaceAll((field, stated) -> {
+      boolean touched = !Collections.disjoint(SOURCES.getOrDefault(field, Set.of()), datasets);
+      return touched && stated.isComplete()
+          ? new P4kKindCompleteness(P4kKindCompleteness.PARTIAL, null)
+          : stated;
     });
     return Map.copyOf(out);
   }

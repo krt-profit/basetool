@@ -298,6 +298,26 @@ public class RefineryOrderQueryService implements CraftabilityYieldSource {
   }
 
   /**
+   * Counts the caller's own orders among the in-scope ones at a storage place.
+   *
+   * @param userId the caller's identifier
+   * @param statuses the statuses to count
+   * @param locationId the storage place
+   * @return how many of {@link #getAllRefineryOrders}'s orders there are the caller's
+   */
+  public long countOwnInScope(
+      @NotNull UUID userId, @NotNull List<RefineryOrderStatus> statuses, @NotNull UUID locationId) {
+    ScopePredicate scope = listScope(false);
+    return refineryOrderRepository.countOwnedScoped(
+        userId,
+        statuses,
+        locationId,
+        scope.adminAllScope(),
+        scope.activeOrgUnitId(),
+        scope.memberOrgUnitIds());
+  }
+
+  /**
    * Returns the order.
    *
    * @param id refinery order primary key

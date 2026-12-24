@@ -38,6 +38,7 @@ import java.util.UUID;
  * @param manual whether an admin set the link by hand, so the import keeps it
  * @param storagePlaceId the storage place of a city or space station, or {@code null}
  * @param storagePlaceName that place's curated name, or {@code null}
+ * @param storagePlaceObject the starmap object that place stands for, or {@code null}
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @DtoMirror
@@ -51,4 +52,5 @@ public record StarmapPlaceLinkDto(
     String starmapObjectClassName,
     boolean manual,
     UUID storagePlaceId,
-    String storagePlaceName) {}
+    String storagePlaceName,
+    StarmapObjectRefDto storagePlaceObject) {}

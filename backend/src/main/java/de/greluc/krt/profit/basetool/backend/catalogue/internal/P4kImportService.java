@@ -136,6 +136,7 @@ public class P4kImportService {
     P4kImportContext context =
         P4kImportContext.forPreview(
             catalogue, Instant.now(), reviewCaseRepository.findAdminClosedKeys());
+    context.indexCorrections(corrections.applied());
     corrections.reportInto(context.getReport());
     P4kReconcilers.Outcome reconciled = reconcile(payload, catalogue, context);
     sweepAndFollow(catalogue, context, reconciled);
@@ -188,6 +189,7 @@ public class P4kImportService {
             run.getId(),
             request.choices(),
             reviewCaseRepository.findAdminClosedKeys());
+    context.indexCorrections(corrections.applied());
     corrections.reportInto(context.getReport());
     P4kReconcilers.Outcome reconciled = reconcile(payload, catalogue, context);
     final List<P4kKind> overridden = sweepAndFollow(catalogue, context, reconciled);
@@ -259,6 +261,7 @@ public class P4kImportService {
       byte @NotNull [] payload,
       @NotNull P4kCatalogue catalogue,
       @NotNull P4kImportContext context) {
+    catalogue.head().unreadKeys().forEach(context.getReport()::unreadableKey);
     return reconcilers.reconcile(
         catalogue,
         action ->

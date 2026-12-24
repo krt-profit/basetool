@@ -928,7 +928,12 @@ class Seeder:
             self.api.post(
                 self.admin,
                 "/locations",
-                {"name": name, "hidden": False, "starmapObjectId": proposal["id"]},
+                {
+                    "name": name,
+                    "hidden": False,
+                    "starmapObjectId": proposal["id"],
+                    "starmapObjectGuid": proposal["guid"],
+                },
             )
 
     def storage_place(self) -> dict:
@@ -958,6 +963,7 @@ class Seeder:
                         "name": "Test-Station Port Olisar",
                         "hidden": False,
                         "starmapObjectId": target["id"],
+                        "starmapObjectGuid": target["guid"],
                     },
                 )
             page += 1

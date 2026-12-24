@@ -2,7 +2,8 @@
 
 - **Status:** Accepted (implemented for the five base kinds; the category, starmap and shop tables
   join the sweep with their areas). Amendment 1 (2026-12-18): a later complete run replaces a
-  kind's `UNMATCHED` report rows.
+  kind's `UNMATCHED` report rows. Amendment 2 (2026-12-23): the mass guard covers the tables of item
+  values.
 - **Date:** 2026-11-05
 - **Deciders:** @greluc
 - **Related:** the P4K catalogue spec (REQ-P4K-011…016), [`docs/specs/p4k-catalogue.md`](../specs/p4k-catalogue.md) ·
@@ -97,3 +98,20 @@ records the number of rows dropped. `V517` applies the rule to the runs before i
 **Consequences.** The report grows by a run's changes only, about 1 MB per APPLY instead of 5 MB.
 An older run's report no longer lists its unmatched records, while its counts still show how many
 there were.
+
+## Amendment 2 (2026-12-23) — the mass guard covers the tables of item values
+
+**Context.** A complete catalogue that no longer states an item's stat, fact, fire mode, default
+mount or port removes the stored row. A dataset that p4kx reads only in part without saying so would
+empty such a table, and nothing in the preview or the report would show it.
+
+**Decision.** Each table of item values is guarded like a kind, with its own share: removing more
+than 5 % of its rows needs the box "apply marking anyway", the result lists the table with its rows
+and the rows to remove, and a table whose rows were kept is a `SWEEP_SKIPPED` row, in a preview as
+in an APPLY (REQ-P4K-012). The vehicle armour facts are a table of their own, because they come from
+a dataset with its own completeness. A weapon that would lose a fire mode keeps its whole list while
+the guard holds, since its entries are read together. What a correction removes is an admin's
+decision already: it is neither counted nor held.
+
+**Consequences.** A change in the game that removes many values at once needs the box once. The rows
+a guard keeps lose their attestation (ADR-0448 Amendment 7).

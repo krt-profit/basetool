@@ -41,6 +41,7 @@
       "refinery::api",
       "reputation::api",
       "scope::api",
+      "starmap::api",
       "traderoute::api",
       "travel::api"
     })

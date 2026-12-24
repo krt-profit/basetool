@@ -150,19 +150,16 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
   /** Derived Spring-Data query - returns entities matching {@code Name}. */
   Optional<Location> findByName(String name);
 
-  /** Derived Spring-Data query - returns entities matching {@code CityId}. */
-  Optional<Location> findByCityId(UUID cityId);
-
   /**
-   * Lists the storage places of the cities and space stations, hidden ones included (REQ-P4K-035).
+   * Lists every storage place with the city and the space station it references, hidden ones
+   * included (REQ-P4K-035, REQ-P4K-036).
    *
-   * @return one row per storage place that references a city or a space station
+   * @return one row per storage place
    */
   @Query(
       """
       SELECT l.id AS locationId, l.name AS name, l.city.id AS cityId,
-      l.spaceStation.id AS spaceStationId FROM Location l
-      WHERE l.city.id IS NOT NULL OR l.spaceStation.id IS NOT NULL ORDER BY l.name, l.id
+      l.spaceStation.id AS spaceStationId FROM Location l ORDER BY l.name, l.id
       """)
   List<StationStoragePlaceRow> findStationStoragePlaces();
 
@@ -176,17 +173,17 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
   List<UUID> findAllIds();
 
   /**
-   * Finds which of a set of starmap objects carry a storage place, hidden ones included
-   * (REQ-P4K-036).
+   * Finds the storage places on a set of starmap objects, hidden ones included (REQ-P4K-036).
    *
    * @param ids the starmap objects; never empty
-   * @return the ids of those that carry one
+   * @return the id, which is the object's, and the name of each place
    */
-  @Query("SELECT l.id FROM Location l WHERE l.id IN :ids")
-  List<UUID> findIdsIn(@Param("ids") Collection<UUID> ids);
-
-  /** Derived Spring-Data query - returns entities matching {@code SpaceStationId}. */
-  Optional<Location> findBySpaceStationId(UUID spaceStationId);
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto(l.id,
+      l.name) FROM Location l WHERE l.id IN :ids
+      """)
+  List<LocationReferenceDto> findReferencesIn(@Param("ids") Collection<UUID> ids);
 
   /**
    * Pages the non-hidden storage places.

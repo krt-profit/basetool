@@ -1557,6 +1557,151 @@ val testReputationUnitJs =
     )
   }
 
+val testStarmapDataJs =
+  registerNodeScriptTest(
+    "testStarmapDataJs",
+    "Tests of the starmap's data: the systems' loading order and retry, the levels, and the places by celestial body.",
+    "scripts/starmap-data.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testStarmapSceneJs =
+  registerNodeScriptTest(
+    "testStarmapSceneJs",
+    "Tests of the starmap's drawing core: layout, groups, names, the zoom of the top view and the SVG.",
+    "scripts/starmap-scene.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/templates/kernel/fragments/map-symbols.html",
+      ),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/templates/starmap/starmap.html"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/css/kernel/starmap.css"),
+    )
+  }
+
+val testStarmapGlobeJs =
+  registerNodeScriptTest(
+    "testStarmapGlobeJs",
+    "Tests of the starmap's view 3D: turning, hiding the far side, and the scene three.js is given.",
+    "scripts/starmap-globe.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/vendor"))
+  }
+
+val testStarmapSearchJs =
+  registerNodeScriptTest(
+    "testStarmapSearchJs",
+    "Tests of the starmap's search: which names find a place, and the order of the hits.",
+    "scripts/starmap-search.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testStarmapShopsJs =
+  registerNodeScriptTest(
+    "testStarmapShopsJs",
+    "Tests of the starmap's shops: the shops of a place, and the items of an open one page by page.",
+    "scripts/starmap-shops.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testStarmapStockJs =
+  registerNodeScriptTest(
+    "testStarmapStockJs",
+    "Tests of the starmap's stock: own stock and the unit's by source, and long sections page by page.",
+    "scripts/starmap-stock.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testStarmapSurfaceJs =
+  registerNodeScriptTest(
+    "testStarmapSurfaceJs",
+    "Tests of the starmap's generated surfaces: the patterns of the surface types, their colours and when they are painted.",
+    "scripts/starmap-surface.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.file(layout.projectDirectory.file("src/main/resources/static/css/kernel/styles.css"))
+  }
+
+val testStarmapMenuJs =
+  registerNodeScriptTest(
+    "testStarmapMenuJs",
+    "Tests of the map menu: its button names the view, the choices are heard and remembered.",
+    "scripts/starmap-menu.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testStarmapMovesJs =
+  registerNodeScriptTest(
+    "testStarmapMovesJs",
+    "Tests of the movement through the starmap: keyboard, taps, zoom, pinch and the smooth movement.",
+    "scripts/starmap-moves.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testStarmapStepsJs =
+  registerNodeScriptTest(
+    "testStarmapStepsJs",
+    "Tests of the starmap page as a whole: what a key, a wheel or a click changes in map, list and breadcrumb.",
+    "scripts/starmap-steps.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/fake-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testStarmapPageJs =
+  registerNodeScriptTest(
+    "testStarmapPageJs",
+    "Tests of the starmap page: the place list, the notes on what loads or failed, and the heights of the sheet.",
+    "scripts/starmap-page.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testLoanerMatrixJs =
   registerNodeScriptTest(
     "testLoanerMatrixJs",
@@ -1891,6 +2036,17 @@ tasks.named("check").configure {
     testPersonalInventoryWritesJs,
     testRefineryOrdersFilterJs,
     testReputationUnitJs,
+    testStarmapDataJs,
+    testStarmapGlobeJs,
+    testStarmapMenuJs,
+    testStarmapMovesJs,
+    testStarmapPageJs,
+    testStarmapSceneJs,
+    testStarmapSearchJs,
+    testStarmapShopsJs,
+    testStarmapStockJs,
+    testStarmapSurfaceJs,
+    testStarmapStepsJs,
     testLoanerMatrixJs,
     testLoanerPairsJs,
     testLoanerTextsJs,

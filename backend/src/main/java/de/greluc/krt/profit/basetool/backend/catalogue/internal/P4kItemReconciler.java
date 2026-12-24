@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipComponentClass;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemPlayability;
@@ -41,6 +42,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -236,8 +238,8 @@ public class P4kItemReconciler {
   }
 
   /**
-   * Reads the attributes the P4K leads from a record; an unknown grade is reported and, on an
-   * APPLY, counted.
+   * Reads the attributes the P4K leads from a record; one the catalogue cannot read is reported, as
+   * is an unknown grade, which an APPLY counts as well.
    *
    * @param item the record
    * @param context the run
@@ -245,6 +247,7 @@ public class P4kItemReconciler {
    */
   @NotNull
   private P4kItemValues values(@NotNull P4kItemDto item, @NotNull P4kImportContext context) {
+    reportUnreadable(item, context);
     Integer grade = item.grade().value();
     if (P4kGradeMapping.isUnknown(grade)) {
       context.getReport().unknownValue(P4kKind.ITEM, item, GRADE, String.valueOf(grade));
@@ -261,6 +264,26 @@ public class P4kItemReconciler {
         grade,
         itemClass(item, context),
         item.mass().value());
+  }
+
+  /**
+   * Reports each attribute of a record the catalogue states but cannot read; the grade is reported
+   * where its raw value is stored.
+   *
+   * @param item the record
+   * @param context the run
+   */
+  private static void reportUnreadable(
+      @NotNull P4kItemDto item, @NotNull P4kImportContext context) {
+    Stream.of(
+            Map.entry("manufacturerGuid", item.manufacturerGuid()),
+            Map.entry("type", item.type()),
+            Map.entry("subType", item.subType()),
+            Map.entry("size", item.size()),
+            Map.entry(ITEM_CLASS, item.itemClass()),
+            Map.entry("mass", item.mass()))
+        .filter(cell -> cell.getValue().gap() == P4kGap.UNREADABLE)
+        .forEach(cell -> context.getReport().unreadable(P4kKind.ITEM, item, cell.getKey()));
   }
 
   /**
@@ -327,7 +350,8 @@ public class P4kItemReconciler {
     writer.lead("wiki_sub_type", row.getWikiSubType(), values.subType(), row::setWikiSubType);
     writer.lead("size_class", row.getSizeClass(), values.size(), row::setSizeClass);
     writer.lead("grade", row.getGrade(), values.gradeLetter(), row::setGrade);
-    writer.mirror("p4k_grade_raw", row.getP4kGradeRaw(), values.gradeRaw(), row::setP4kGradeRaw);
+    writer.mirrorSourced(
+        "p4k_grade_raw", row.getP4kGradeRaw(), item.grade(), row::setP4kGradeRaw, String::valueOf);
     writer.lead("item_class", row.getItemClass(), values.itemClass(), row::setItemClass);
     writer.lead("mass", row.getMass(), values.mass(), row::setMass);
     writer.fillGameText(
@@ -342,12 +366,13 @@ public class P4kItemReconciler {
         row::setDescriptionDe);
     writer.nameKey(row.getNameKey(), P4kLocalisedText.keyOf(item.name()), row::setNameKey);
     if (context.isApply()) {
-      Manufacturer manufacturer = values.manufacturer();
+      P4kItemValues kept = values.orStored(item, P4kItemValues.of(row));
+      Manufacturer manufacturer = kept.manufacturer();
       if (manufacturer == null
           && context.isAuxiliaryManufacturer(item.manufacturerGuid().value())) {
         manufacturer = row.getP4kManufacturer();
       }
-      values.storeOn(row, manufacturer);
+      kept.storeOn(row, manufacturer);
       attest(row, item, values);
     }
     return writer.isChanged();

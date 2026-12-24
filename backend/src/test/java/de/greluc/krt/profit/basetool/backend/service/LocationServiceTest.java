@@ -30,14 +30,17 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationMapper;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationUsage;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.StoragePlaceCreateRequest;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueAdminLiveSync;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.LocationService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObject;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObjectLocks;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObjectRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapStorageProposals;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapVisibility;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.UexStoragePlaceRows;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.DuplicateEntityException;
 import de.greluc.krt.profit.basetool.backend.kernel.EntityInUseException;
 import java.util.List;
@@ -85,6 +88,7 @@ class LocationServiceTest {
             List.of(orderUsage, shipUsage),
             auditRecorder,
             starmapObjectRepository,
+            new StarmapObjectLocks(starmapObjectRepository),
             starmapVisibility,
             uexStoragePlaceRows,
             storageProposals,
@@ -95,79 +99,77 @@ class LocationServiceTest {
   void createLocation_OnAVisibleStarmapObject_ShouldSave() {
     StarmapObject node = new StarmapObject();
     node.setId(UUID.randomUUID());
+    node.setP4kUuid(UUID.randomUUID());
     node.setHideInStarmap(false);
     node.setStarSystem("stanton");
     node.setPositionX(1.0);
     node.setPositionY(2.0);
     node.setPositionZ(3.0);
-    Location inputLocation = new Location();
-    inputLocation.setName("Port Olisar");
-    inputLocation.setId(node.getId());
+    StoragePlaceCreateRequest request = placeOn(node, "Port Olisar");
+    when(locationMapper.toNewEntity(request)).thenReturn(entityOf(request));
 
     when(locationRepository.existsByNameIgnoreCase("Port Olisar")).thenReturn(false);
-    when(starmapObjectRepository.findById(node.getId())).thenReturn(Optional.of(node));
+    when(starmapObjectRepository.lockByIdIn(List.of(node.getId()))).thenReturn(List.of(node));
     when(starmapVisibility.liveSystems()).thenReturn(Set.of("stanton"));
     when(locationRepository.save(any(Location.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
 
-    Location savedLocation = locationService.createLocation(inputLocation);
+    Location savedLocation = locationService.createLocation(request);
 
     assertNotNull(savedLocation);
     assertEquals("Port Olisar", savedLocation.getName());
-    verify(locationRepository, times(1)).save(inputLocation);
+    verify(locationRepository, times(1)).save(savedLocation);
     verify(adminLiveSync).starmapChanged();
   }
 
   @Test
   void createLocation_OnAHiddenObjectWithAnOpenProposal_ShouldSave() {
     StarmapObject node = hiddenNode();
-    Location inputLocation = new Location();
-    inputLocation.setName("Onyx Depot");
-    inputLocation.setId(node.getId());
+    StoragePlaceCreateRequest request = placeOn(node, "Onyx Depot");
+    when(locationMapper.toNewEntity(request)).thenReturn(entityOf(request));
 
-    when(starmapObjectRepository.findById(node.getId())).thenReturn(Optional.of(node));
+    when(starmapObjectRepository.lockByIdIn(List.of(node.getId()))).thenReturn(List.of(node));
     when(starmapVisibility.liveSystems()).thenReturn(Set.of("stanton"));
     when(storageProposals.isOpen(node)).thenReturn(true);
     when(locationRepository.save(any(Location.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
 
-    assertEquals("Onyx Depot", locationService.createLocation(inputLocation).getName());
-    verify(locationRepository).save(inputLocation);
+    assertEquals("Onyx Depot", locationService.createLocation(request).getName());
+    verify(locationRepository).save(any(Location.class));
   }
 
   @Test
   void createLocation_OnAHiddenObjectWithoutAProposal_ShouldBeRefused() {
     StarmapObject node = hiddenNode();
-    Location inputLocation = new Location();
-    inputLocation.setName("Hidden Depot");
-    inputLocation.setId(node.getId());
+    StoragePlaceCreateRequest request = placeOn(node, "Hidden Depot");
 
-    when(starmapObjectRepository.findById(node.getId())).thenReturn(Optional.of(node));
+    when(starmapObjectRepository.lockByIdIn(List.of(node.getId()))).thenReturn(List.of(node));
     when(starmapVisibility.liveSystems()).thenReturn(Set.of("stanton"));
     when(storageProposals.isOpen(node)).thenReturn(false);
 
-    assertThrows(BadRequestException.class, () -> locationService.createLocation(inputLocation));
+    assertThrows(BadRequestException.class, () -> locationService.createLocation(request));
     verify(locationRepository, never()).save(any(Location.class));
   }
 
   @Test
-  void createLocation_WithoutStarmapObject_ShouldBeRefused() {
-    Location inputLocation = new Location();
-    inputLocation.setName("Free");
+  void createLocation_OnAnIdThatStandsForAnotherObjectByNow_ShouldBeAConflict() {
+    StarmapObject node = hiddenNode();
+    StoragePlaceCreateRequest request =
+        new StoragePlaceCreateRequest(
+            "Moved Depot", null, false, false, node.getId(), UUID.randomUUID());
+    when(starmapObjectRepository.lockByIdIn(List.of(node.getId()))).thenReturn(List.of(node));
 
-    assertThrows(BadRequestException.class, () -> locationService.createLocation(inputLocation));
+    assertThrows(BusinessConflictException.class, () -> locationService.createLocation(request));
     verify(locationRepository, never()).save(any(Location.class));
   }
 
   @Test
   void createLocation_DuplicateName_ShouldThrowException() {
-    Location inputLocation = new Location();
-    inputLocation.setName("Dupe");
+    StoragePlaceCreateRequest request = placeOn(hiddenNode(), "Dupe");
 
     when(locationRepository.existsByNameIgnoreCase("Dupe")).thenReturn(true);
 
-    assertThrows(
-        DuplicateEntityException.class, () -> locationService.createLocation(inputLocation));
+    assertThrows(DuplicateEntityException.class, () -> locationService.createLocation(request));
   }
 
   @Test
@@ -183,6 +185,7 @@ class LocationServiceTest {
 
     assertEquals(
         "Cannot delete location: It is currently used by one or more ships.", thrown.getMessage());
+    verifyNoInteractions(adminLiveSync);
     verify(orderUsage, never()).isUsed(any(UUID.class));
     verify(locationRepository, never()).delete(any(Location.class));
   }
@@ -318,6 +321,30 @@ class LocationServiceTest {
   }
 
   /**
+   * Builds an admin's request for a storage place on an object.
+   *
+   * @param node the object
+   * @param name the place's name
+   * @return the request
+   */
+  private static StoragePlaceCreateRequest placeOn(StarmapObject node, String name) {
+    return new StoragePlaceCreateRequest(name, null, false, false, node.getId(), node.getP4kUuid());
+  }
+
+  /**
+   * Builds the entity the mapper makes of a request.
+   *
+   * @param request the request
+   * @return the new location
+   */
+  private static Location entityOf(StoragePlaceCreateRequest request) {
+    Location location = new Location();
+    location.setId(request.starmapObjectId());
+    location.setName(request.name());
+    return location;
+  }
+
+  /**
    * Builds an object the game hides in the starmap of a live system, so it is not visible.
    *
    * @return the object
@@ -325,6 +352,7 @@ class LocationServiceTest {
   private static StarmapObject hiddenNode() {
     StarmapObject node = new StarmapObject();
     node.setId(UUID.randomUUID());
+    node.setP4kUuid(UUID.randomUUID());
     node.setHideInStarmap(true);
     node.setStarSystem("stanton");
     node.setPositionX(1.0);

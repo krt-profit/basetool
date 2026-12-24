@@ -47,12 +47,16 @@ import org.springframework.data.jpa.repository.JpaRepository;
  * listed item without a value, keeps the row of one whose value cannot be read, and a complete item
  * kind also removes the rows of items it no longer lists. Removing more than the mass guard allows
  * needs the admin's override (REQ-P4K-012); without it every such row is kept. Any other run keeps
- * the stored rows. {@code R} is the row type, keyed by its item's id; {@code V} is the type of the
- * value a row holds.
+ * the stored rows. An APPLY withdraws the origin of each row it keeps without the catalogue's
+ * confirmation (REQ-P4K-085). {@code R} is the row type, keyed by its item's id; {@code V} is the
+ * type of the value a row holds.
  */
 @Slf4j
 @RequiredArgsConstructor(access = AccessLevel.PROTECTED)
 abstract class P4kItemRowReconciler<R, V> {
+
+  /** The row type, whose rows hold their item in {@code gameItemId}. */
+  private final Class<R> entity;
 
   /** The rows, keyed by their item's id. */
   private final JpaRepository<R, UUID> repository;
@@ -72,27 +76,26 @@ abstract class P4kItemRowReconciler<R, V> {
    */
   final void reconcile(@NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
     List<P4kItemReading<V>> readings = readings(catalogue, context);
-    P4kImportReport report = context.getReport();
-    if (!listsEveryValue(catalogue.head())) {
-      P4kSweepOutcome reason =
-          catalogue.head().isEmpty(dataset)
-              ? P4kSweepOutcome.SKIPPED_EMPTY
-              : P4kSweepOutcome.SKIPPED_PARTIAL;
-      report.sweepTable(dataset, reason, Math.toIntExact(repository.count()), 0);
+    Plan<R> plan = plan(catalogue, readings, context);
+    P4kTableSweep sweep = new P4kTableSweep(catalogue.head(), context);
+    boolean listed = listsEveryValue(catalogue.head());
+    boolean removes =
+        listed
+            ? sweep.removes(dataset, plan.stored(), plan.removed().size())
+            : sweep.removes(dataset, dataset, plan.stored(), 0);
+    if (!context.isApply()) {
       return;
     }
-    Plan<R> plan = plan(catalogue, readings, context);
-    boolean held =
-        P4kSweeper.exceedsMassGuard(plan.stored(), plan.removed().size())
-            && !context.isOverrideMassGuard();
-    report.sweepTable(
-        dataset,
-        held ? P4kSweepOutcome.SKIPPED_MASS_GUARD : P4kSweepOutcome.SWEPT,
-        plan.stored(),
-        plan.removed().size());
-    if (context.isApply()) {
-      write(plan, held);
+    List<UUID> kept = new ArrayList<>(plan.unconfirmed());
+    if (listed) {
+      write(plan, removes);
+    } else {
+      kept.addAll(plan.replaced());
     }
+    if (!removes) {
+      kept.addAll(plan.removed());
+    }
+    new P4kItemAttestations(entityManager, entity, "gameItemId").withdraw(kept);
   }
 
   /**
@@ -125,13 +128,15 @@ abstract class P4kItemRowReconciler<R, V> {
    * @param removed the items whose row the catalogue no longer supports
    * @param replaced the items whose row no longer holds the value
    * @param written the new rows, those of the replaced ones included
+   * @param unconfirmed the items whose row stays although the catalogue does not state its value
    * @param <R> the row type
    */
   private record Plan<R>(
       int stored,
       @NotNull List<UUID> removed,
       @NotNull List<UUID> replaced,
-      @NotNull List<R> written) {}
+      @NotNull List<R> written,
+      @NotNull List<UUID> unconfirmed) {}
 
   /**
    * Compares the stored rows with the readings.
@@ -149,7 +154,12 @@ abstract class P4kItemRowReconciler<R, V> {
     P4kRowIds items = P4kRowIds.load(entityManager, P4kKind.ITEM, context);
     Map<UUID, R> stored = storedRows();
     Plan<R> plan =
-        new Plan<>(stored.size(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+        new Plan<>(
+            stored.size(),
+            new ArrayList<>(),
+            new ArrayList<>(),
+            new ArrayList<>(),
+            new ArrayList<>());
     Set<UUID> listed = new HashSet<>();
     for (int index = 0; index < readings.size(); index++) {
       UUID itemId = items.id(catalogue.items().get(index).guid());
@@ -171,14 +181,17 @@ abstract class P4kItemRowReconciler<R, V> {
             plan.removed().add(itemId);
           }
         }
-        case P4kItemReading.Unknown<V> _ -> {}
+        case P4kItemReading.Unknown<V> _ -> {
+          if (current != null) {
+            plan.unconfirmed().add(itemId);
+          }
+        }
       }
     }
-    if (catalogue.head().isComplete(P4kKind.ITEM) && !catalogue.items().isEmpty()) {
-      stored.keySet().stream()
-          .filter(itemId -> !listed.contains(itemId))
-          .forEach(plan.removed()::add);
-    }
+    boolean itemsListed = catalogue.head().isComplete(P4kKind.ITEM) && !catalogue.items().isEmpty();
+    stored.keySet().stream()
+        .filter(itemId -> !listed.contains(itemId))
+        .forEach(itemsListed ? plan.removed()::add : plan.unconfirmed()::add);
     return plan;
   }
 
@@ -186,11 +199,11 @@ abstract class P4kItemRowReconciler<R, V> {
    * Writes the changes of an APPLY.
    *
    * @param plan the changes
-   * @param held whether the mass guard keeps the rows the catalogue no longer supports
+   * @param removes whether the run removes the rows the catalogue no longer supports
    */
-  private void write(@NotNull Plan<R> plan, boolean held) {
+  private void write(@NotNull Plan<R> plan, boolean removes) {
     List<UUID> deleted = new ArrayList<>(plan.replaced());
-    if (!held) {
+    if (removes) {
       deleted.addAll(plan.removed());
     }
     P4kLinkDiff.inChunks(deleted, repository::deleteAllByIdInBatch);

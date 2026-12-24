@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{kernel/fragments/layout :: page(pagePickers=false, pageDates=false, pageFocus=false, pageStarmap=true, pageTitle=~{::title}, pageLinks=~{::extraLinks}, pageContent=~{::pageContent}, pageTail=~{::pageTail})}">
+<head>
+    <title th:text="#{starmap.page.title} + ' - ' + ${appTitle}">Sternenkarte - Profit Basetool</title>
+    <th:block th:fragment="extraLinks">
+        <link rel="stylesheet" th:href="@{/css/pages/starmap/starmap-page.css}">
+    </th:block>
+</head>
+<body>
+<th:block th:fragment="pageContent">
+<main class="starmap-main" data-testid="starmap-page">
+    <div class="map-page" id="starmap">
+        <div class="map-page__bar">
+            <h1 class="map-page__title" th:text="#{starmap.page.title}">Sternenkarte</h1>
+            <nav class="map-crumbs" th:aria-label="#{starmap.page.crumbs}">
+                <ol id="starmap-crumbs"></ol>
+            </nav>
+        </div>
+        <div class="map-page__grid">
+            <section class="map-page__stage" id="starmap-stage" th:aria-label="#{starmap.page.map}">
+                <canvas class="map-page__canvas map-page__canvas--globe" id="starmap-globe" aria-hidden="true" hidden></canvas>
+                <svg class="map-page__canvas" id="starmap-canvas" tabindex="0" role="application" th:aria-label="#{starmap.page.map}"><defs data-map-surfaces></defs><g class="map-starfield" aria-hidden="true"></g><g data-map-scene></g></svg>
+                <div class="map-top">
+                    <div class="map-top__row">
+                        <div class="map-menu" id="starmap-menu">
+                            <button type="button" class="btn btn-ghost" aria-expanded="false" aria-controls="starmap-menu-panel"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-layers"/></svg> <span data-map-view-name th:text="#{starmap.page.view.top}">Aufsicht</span> <svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-down"/></svg></button>
+                            <div class="map-menu__panel" id="starmap-menu-panel" hidden>
+                                <h3 class="map-menu__title" id="starmap-views-title" th:text="#{starmap.page.views}">Darstellung</h3>
+                                <div class="krt-segmented krt-segmented--sm" role="group" aria-labelledby="starmap-views-title" data-map-views></div>
+                                <h3 class="map-menu__title" data-map-layers-title hidden th:text="#{starmap.page.layers}">Ebenen</h3>
+                                <div data-map-layers></div>
+                                <h3 class="map-menu__title" th:text="#{starmap.page.background}">Hintergrund</h3>
+                                <label class="krt-switch"><input type="checkbox" role="switch" checked data-map-stars><span th:text="#{starmap.page.stars}">Sternenfeld</span></label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="map-bottom">
+                    <div id="starmap-status" role="status"></div>
+                    <div id="starmap-alerts" role="alert"></div>
+                </div>
+                <div class="map-controls" id="starmap-controls">
+                    <button type="button" class="btn btn-ghost btn-icon" id="starmap-up" data-map-control="up" th:aria-label="#{starmap.page.up}" th:title="#{starmap.page.up}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-up"/></svg></button>
+                    <button type="button" class="btn btn-ghost btn-icon" data-map-control="in" th:aria-label="#{starmap.page.zoomIn}" th:title="#{starmap.page.zoomIn}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-plus"/></svg></button>
+                    <button type="button" class="btn btn-ghost btn-icon" data-map-control="out" th:aria-label="#{starmap.page.zoomOut}" th:title="#{starmap.page.zoomOut}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-minus"/></svg></button>
+                    <button type="button" class="btn btn-ghost btn-icon" data-map-control="reset" th:aria-label="#{starmap.page.reset}" th:title="#{starmap.page.reset}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-reset"/></svg></button>
+                </div>
+                <p class="visually-hidden" id="starmap-voice" role="status"></p>
+            </section>
+            <aside class="map-page__panel map-page__panel--list" id="starmap-places" data-sheet="half" aria-labelledby="starmap-list-heading">
+                <h2 class="visually-hidden" id="starmap-list-heading" th:text="#{starmap.page.overview}">Übersicht</h2>
+                <button type="button" class="map-page__grip"><span id="starmap-list-grip"></span><span class="visually-hidden" th:text="#{starmap.page.grip}">Höhe der Liste ändern</span></button>
+                <div class="map-page__head"><div th:replace="~{kernel/fragments/components :: toolbarSearch('starmap-search', 'q', '', 'starmap.page.search')}"></div></div>
+                <div class="map-page__body map-page__body--flush" id="starmap-list" aria-busy="true"></div>
+            </aside>
+            <aside class="map-page__panel map-page__panel--detail" id="starmap-details" data-sheet="half" aria-labelledby="starmap-details-title" hidden>
+                <button type="button" class="map-page__grip"><span class="visually-hidden" th:text="#{starmap.page.details.grip}">Höhe der Details ändern</span></button>
+                <header class="map-page__head place-head" id="starmap-details-head"></header>
+                <nav class="tab-nav" id="starmap-details-tabs" th:aria-label="#{starmap.page.details.tabs}"></nav>
+                <div class="map-page__body map-page__body--flush" id="starmap-details-body" tabindex="-1"></div>
+            </aside>
+        </div>
+    </div>
+</main>
+</th:block>
+<th:block th:fragment="pageTail">
+<script th:inline="javascript" th:attr="nonce=${cspNonce}">
+    window.krtMapI18n = {
+        'overview': /*[[#{starmap.page.overview}]]*/ 'Übersicht',
+        'canvas': /*[[#{starmap.page.canvas}]]*/ 'Karte: {0}',
+        'menu': /*[[#{starmap.page.menu}]]*/ 'Ansicht und Ebenen: {0}',
+        'view.top': /*[[#{starmap.page.view.top}]]*/ 'Aufsicht',
+        'view.schema': /*[[#{starmap.page.view.schema}]]*/ 'Schema',
+        'view.globe': /*[[#{starmap.page.view.globe}]]*/ '3D',
+        'globe': /*[[#{starmap.page.globe}]]*/ 'Die 3D-Ansicht',
+        'behind': /*[[#{starmap.page.behind}]]*/ 'auf der Rückseite',
+        'systems': /*[[#{starmap.page.systems}]]*/ 'Systeme',
+        'free': /*[[#{starmap.page.free}]]*/ 'Frei im System',
+        'hit': /*[[#{starmap.page.hit}]]*/ '1 Treffer',
+        'hits': /*[[#{starmap.page.hits}]]*/ '{0} Treffer',
+        'noHits': /*[[#{starmap.page.noHits}]]*/ 'Keine Treffer',
+        'found': /*[[#{starmap.page.found}]]*/ 'Gefunden',
+        'elsewhere': /*[[#{starmap.page.elsewhere}]]*/ 'Anderswo',
+        'by.terminal': /*[[#{starmap.page.by.terminal}]]*/ 'Terminal: {0}',
+        'by.shop': /*[[#{starmap.page.by.shop}]]*/ 'Laden: {0}',
+        'empty': /*[[#{starmap.page.empty}]]*/ 'Hier liegen keine Orte.',
+        'place': /*[[#{starmap.page.place}]]*/ '1 Ort',
+        'places': /*[[#{starmap.page.places}]]*/ '{0} Orte',
+        'selected': /*[[#{starmap.page.selected}]]*/ '{0} ausgewählt',
+        'listed': /*[[#{starmap.page.listed}]]*/ '{0} Orte in der Liste',
+        'cleared': /*[[#{starmap.page.cleared}]]*/ 'Auswahl aufgehoben',
+        'nearer': /*[[#{starmap.page.nearer}]]*/ 'Gruppe vergrößert',
+        'loading': /*[[#{starmap.page.loading}]]*/ '{0} wird noch geladen',
+        'loadingAll': /*[[#{starmap.page.loadingAll}]]*/ 'Die Sternenkarte wird geladen',
+        'failed': /*[[#{starmap.page.failed}]]*/ '{0} konnte nicht geladen werden.',
+        'failedAll': /*[[#{starmap.page.failedAll}]]*/ 'Die Sternenkarte konnte nicht geladen werden.',
+        'retry': /*[[#{starmap.page.retry}]]*/ 'Erneut versuchen',
+        'kind.LANDING_ZONE': /*[[#{starmap.page.kind.LANDING_ZONE}]]*/ 'Landezone',
+        'kind.GATEWAY': /*[[#{starmap.page.kind.GATEWAY}]]*/ 'Gateway',
+        'kind.STATION': /*[[#{starmap.page.kind.STATION}]]*/ 'Station',
+        'kind.OUTPOST': /*[[#{starmap.page.kind.OUTPOST}]]*/ 'Außenposten',
+        'kind.LAGRANGE_POINT': /*[[#{starmap.page.kind.LAGRANGE_POINT}]]*/ 'Lagrange-Punkt',
+        'kind.ASTEROID_BASE': /*[[#{starmap.page.kind.ASTEROID_BASE}]]*/ 'Asteroidenbasis',
+        'kind.INSTALLATION': /*[[#{starmap.page.kind.INSTALLATION}]]*/ 'Anlage',
+        'kind.SPECIAL_SITE': /*[[#{starmap.page.kind.SPECIAL_SITE}]]*/ 'Besonderer Ort',
+        'body.SYSTEM': /*[[#{starmap.page.body.SYSTEM}]]*/ 'Sternensystem',
+        'body.STAR': /*[[#{starmap.page.body.STAR}]]*/ 'Stern',
+        'body.PLANET': /*[[#{starmap.page.body.PLANET}]]*/ 'Planet',
+        'body.MOON': /*[[#{starmap.page.body.MOON}]]*/ 'Mond',
+        'mark.HIDDEN_IN_GAME': /*[[#{starmap.page.mark.HIDDEN_IN_GAME}]]*/ 'Im Spiel ausgeblendet',
+        'mark.POSITION_UNKNOWN': /*[[#{starmap.page.mark.POSITION_UNKNOWN}]]*/ 'Position unbekannt',
+        'mark.HIDDEN_BY_ADMIN': /*[[#{starmap.page.mark.HIDDEN_BY_ADMIN}]]*/ 'Auf der Karte ausgeblendet',
+        'mark.NOT_IN_GAME': /*[[#{starmap.page.mark.NOT_IN_GAME}]]*/ 'Nicht mehr im Spiel',
+        'details.close': /*[[#{starmap.page.details.close}]]*/ 'Details schließen',
+        'details.loading': /*[[#{starmap.page.details.loading}]]*/ 'Die Details werden geladen',
+        'details.failed': /*[[#{starmap.page.details.failed}]]*/ 'Die Details konnten nicht geladen werden.',
+        'tab.overview': /*[[#{starmap.page.tab.overview}]]*/ 'Überblick',
+        'auec': /*[[#{starmap.page.auec}]]*/ '{0} aUEC',
+        'age.unknown': /*[[#{starmap.page.age.unknown}]]*/ 'Zeitpunkt unbekannt',
+        'age.STALE': /*[[#{starmap.page.age.STALE}]]*/ 'veraltet, {0}',
+        'age.EXPIRED': /*[[#{starmap.page.age.EXPIRED}]]*/ 'abgelaufen, {0}',
+        'tab.trade': /*[[#{starmap.page.tab.trade}]]*/ 'Handel',
+        'trade.buy': /*[[#{starmap.page.trade.buy}]]*/ 'Einkauf {0}',
+        'trade.sell': /*[[#{starmap.page.trade.sell}]]*/ 'Verkauf {0}',
+        'trade.stock': /*[[#{starmap.page.trade.stock}]]*/ 'Angebot {0} SCU',
+        'trade.stock.unknown': /*[[#{starmap.page.trade.stock.unknown}]]*/ 'Angebot unbekannt',
+        'trade.demand': /*[[#{starmap.page.trade.demand}]]*/ 'Nachfrage {0} SCU',
+        'trade.demand.unknown': /*[[#{starmap.page.trade.demand.unknown}]]*/ 'Nachfrage unbekannt',
+        'trade.autoLoad': /*[[#{starmap.page.trade.autoLoad}]]*/ 'Auto-Load',
+        'trade.largestBox': /*[[#{starmap.page.trade.largestBox}]]*/ 'Kisten bis {0} SCU',
+        'trade.none': /*[[#{starmap.page.trade.none}]]*/ 'Für dieses Terminal ist kein Preis gemeldet.',
+        'tab.shops': /*[[#{starmap.page.tab.shops}]]*/ 'Läden',
+        'shop.unpriced': /*[[#{starmap.page.shop.unpriced}]]*/ 'Preis unbekannt',
+        'shop.old': /*[[#{starmap.page.shop.old}]]*/ 'alt, {0}',
+        'more': /*[[#{starmap.page.more}]]*/ 'Weitere anzeigen ({0})',
+        'shop.noHits': /*[[#{starmap.page.shop.noHits}]]*/ 'Kein Artikel passt zu „{0}“.',
+        'shop.search': /*[[#{starmap.page.shop.search}]]*/ 'Artikel suchen',
+        'shop.back': /*[[#{starmap.page.shop.back}]]*/ 'Alle Läden',
+        'shop.item': /*[[#{starmap.page.shop.item}]]*/ '1 Artikel',
+        'shop.items': /*[[#{starmap.page.shop.items}]]*/ '{0} Artikel',
+        'tab.stock': /*[[#{starmap.page.tab.stock}]]*/ 'Bestand',
+        'stock.mine': /*[[#{starmap.page.stock.mine}]]*/ 'Meins',
+        'stock.allUnits': /*[[#{starmap.page.stock.allUnits}]]*/ 'Alle meine Org-Einheiten',
+        'stock.oneUnit': /*[[#{starmap.page.stock.oneUnit}]]*/ 'Einheit: {0}',
+        'stock.OWN_LAGER': /*[[#{starmap.page.stock.OWN_LAGER}]]*/ 'Mein Lager',
+        'stock.OWN_INVENTORY': /*[[#{starmap.page.stock.OWN_INVENTORY}]]*/ 'Inventar',
+        'stock.OWN_SHIPS': /*[[#{starmap.page.stock.OWN_SHIPS}]]*/ 'Schiffe',
+        'stock.OWN_REFINERY_ORDERS': /*[[#{starmap.page.stock.OWN_REFINERY_ORDERS}]]*/ 'Raffinerieaufträge',
+        'stock.UNIT_LAGER': /*[[#{starmap.page.stock.UNIT_LAGER}]]*/ 'Einheitslager',
+        'stock.UNIT_REFINERY_ORDERS': /*[[#{starmap.page.stock.UNIT_REFINERY_ORDERS}]]*/ 'Raffinerieaufträge der Einheit',
+        'stock.unit.SCU': /*[[#{starmap.page.stock.unit.SCU}]]*/ '{0} SCU',
+        'stock.unit.PIECE': /*[[#{starmap.page.stock.unit.PIECE}]]*/ '{0} Stück',
+        'stock.own': /*[[#{starmap.page.stock.own}]]*/ 'davon {0} von dir',
+        'stock.running': /*[[#{starmap.page.stock.running}]]*/ 'läuft, fertig {0}',
+        'stock.ready': /*[[#{starmap.page.stock.ready}]]*/ 'abholbereit',
+        'stock.order': /*[[#{starmap.page.stock.order}]]*/ 'Raffinerieauftrag',
+        'shopKind.ADMIN': /*[[#{starmap.page.shopKind.ADMIN}]]*/ 'Verwaltung',
+        'shopKind.ARMOR': /*[[#{starmap.page.shopKind.ARMOR}]]*/ 'Rüstungen',
+        'shopKind.BAR': /*[[#{starmap.page.shopKind.BAR}]]*/ 'Bar',
+        'shopKind.CARGO_ADMIN': /*[[#{starmap.page.shopKind.CARGO_ADMIN}]]*/ 'Frachtverwaltung',
+        'shopKind.CLOTHING': /*[[#{starmap.page.shopKind.CLOTHING}]]*/ 'Bekleidung',
+        'shopKind.COMMEX': /*[[#{starmap.page.shopKind.COMMEX}]]*/ 'Warenbörse',
+        'shopKind.CONVENIENCE_STORE': /*[[#{starmap.page.shopKind.CONVENIENCE_STORE}]]*/ 'Gemischtwaren',
+        'shopKind.COURIER': /*[[#{starmap.page.shopKind.COURIER}]]*/ 'Kurierdienst',
+        'shopKind.DEALERSHIP': /*[[#{starmap.page.shopKind.DEALERSHIP}]]*/ 'Fahrzeughändler',
+        'shopKind.ELECTRONICS': /*[[#{starmap.page.shopKind.ELECTRONICS}]]*/ 'Elektronik',
+        'shopKind.FOOD': /*[[#{starmap.page.shopKind.FOOD}]]*/ 'Imbiss',
+        'shopKind.MARKET_STALLS': /*[[#{starmap.page.shopKind.MARKET_STALLS}]]*/ 'Marktstand',
+        'shopKind.MEDICAL': /*[[#{starmap.page.shopKind.MEDICAL}]]*/ 'Medizin',
+        'shopKind.PERSONAL_WEAPON': /*[[#{starmap.page.shopKind.PERSONAL_WEAPON}]]*/ 'Waffen',
+        'shopKind.REFINERY': /*[[#{starmap.page.shopKind.REFINERY}]]*/ 'Raffinerieschalter',
+        'shopKind.SERVICE': /*[[#{starmap.page.shopKind.SERVICE}]]*/ 'Service',
+        'shopKind.SHIP_PART': /*[[#{starmap.page.shopKind.SHIP_PART}]]*/ 'Schiffsteile',
+        'shopKind.SHIP_WEAPON': /*[[#{starmap.page.shopKind.SHIP_WEAPON}]]*/ 'Schiffswaffen',
+        'shopKind.SHOP_COMM': /*[[#{starmap.page.shopKind.SHOP_COMM}]]*/ 'Laden',
+        'shopKind.SHOP_FOOD': /*[[#{starmap.page.shopKind.SHOP_FOOD}]]*/ 'Imbiss',
+        'shopKind.ITEM': /*[[#{starmap.page.shopKind.ITEM}]]*/ 'Laden',
+        'shopKind.FUEL': /*[[#{starmap.page.shopKind.FUEL}]]*/ 'Tankstelle',
+        'shopKind.VEHICLE_DEALER': /*[[#{starmap.page.shopKind.VEHICLE_DEALER}]]*/ 'Fahrzeughändler',
+        'shopKind.VEHICLE_RENTAL': /*[[#{starmap.page.shopKind.VEHICLE_RENTAL}]]*/ 'Fahrzeugverleih',
+        'armistice': /*[[#{starmap.page.armistice}]]*/ 'Waffenruhe',
+        'monitored': /*[[#{starmap.page.monitored}]]*/ 'Überwacht',
+        'unlinked': /*[[#{starmap.page.unlinked}]]*/ 'Keine Handelsdaten verknüpft',
+        'equipment': /*[[#{starmap.page.equipment}]]*/ 'Ausrüstung',
+        'origins': /*[[#{starmap.page.origins}]]*/ 'Herkunft der Angaben',
+        'origin.GAME': /*[[#{starmap.page.origin.GAME}]]*/ 'aus dem Spielarchiv',
+        'origin.UEX': /*[[#{starmap.page.origin.UEX}]]*/ 'von UEX',
+        'origin.ADMIN': /*[[#{starmap.page.origin.ADMIN}]]*/ 'von einem Admin festgelegt',
+        'yields': /*[[#{starmap.page.yields}]]*/ 'Raffinerieausbeute',
+        'yields.week': /*[[#{starmap.page.yields.week}]]*/ 'Ø 7 Tage: {0}',
+        'yields.month': /*[[#{starmap.page.yields.month}]]*/ 'Ø 30 Tage: {0}',
+        'description': /*[[#{starmap.page.description}]]*/ 'Beschreibung',
+        'equipment.REFINERY': /*[[#{starmap.page.equipment.REFINERY}]]*/ 'Raffinerie',
+        'equipment.HOSPITAL': /*[[#{starmap.page.equipment.HOSPITAL}]]*/ 'Krankenhaus',
+        'equipment.CLINIC': /*[[#{starmap.page.equipment.CLINIC}]]*/ 'Klinik',
+        'equipment.REFUEL': /*[[#{starmap.page.equipment.REFUEL}]]*/ 'Tanken',
+        'equipment.REPAIR': /*[[#{starmap.page.equipment.REPAIR}]]*/ 'Reparatur',
+        'equipment.VEHICLE_SERVICES': /*[[#{starmap.page.equipment.VEHICLE_SERVICES}]]*/ 'Fahrzeugservice',
+        'equipment.FREIGHT_ELEVATOR': /*[[#{starmap.page.equipment.FREIGHT_ELEVATOR}]]*/ 'Frachtaufzug',
+        'equipment.LOADING_DOCK': /*[[#{starmap.page.equipment.LOADING_DOCK}]]*/ 'Ladedock',
+        'equipment.HANGAR_S': /*[[#{starmap.page.equipment.HANGAR_S}]]*/ 'Hangar S',
+        'equipment.HANGAR_M': /*[[#{starmap.page.equipment.HANGAR_M}]]*/ 'Hangar M',
+        'equipment.HANGAR_L': /*[[#{starmap.page.equipment.HANGAR_L}]]*/ 'Hangar L',
+        'equipment.HANGAR_XL': /*[[#{starmap.page.equipment.HANGAR_XL}]]*/ 'Hangar XL',
+        'equipment.LANDING_PAD_S': /*[[#{starmap.page.equipment.LANDING_PAD_S}]]*/ 'Landeplatz S',
+        'equipment.LANDING_PAD_M': /*[[#{starmap.page.equipment.LANDING_PAD_M}]]*/ 'Landeplatz M',
+        'equipment.LANDING_PAD_L': /*[[#{starmap.page.equipment.LANDING_PAD_L}]]*/ 'Landeplatz L',
+        'equipment.LANDING_PAD_XL': /*[[#{starmap.page.equipment.LANDING_PAD_XL}]]*/ 'Landeplatz XL',
+        'equipment.DOCKING': /*[[#{starmap.page.equipment.DOCKING}]]*/ 'Andockstelle',
+        'equipment.GARAGE': /*[[#{starmap.page.equipment.GARAGE}]]*/ 'Garage',
+        'equipment.VEHICLE_DEALER': /*[[#{starmap.page.equipment.VEHICLE_DEALER}]]*/ 'Fahrzeughändler',
+        'equipment.VEHICLE_RENTAL': /*[[#{starmap.page.equipment.VEHICLE_RENTAL}]]*/ 'Fahrzeugverleih',
+        'equipment.SHIP_ITEMS': /*[[#{starmap.page.equipment.SHIP_ITEMS}]]*/ 'Schiffskomponenten',
+        'equipment.WEAPONS': /*[[#{starmap.page.equipment.WEAPONS}]]*/ 'Waffenladen',
+        'equipment.ARMOR': /*[[#{starmap.page.equipment.ARMOR}]]*/ 'Rüstungsladen',
+        'equipment.CLOTHING': /*[[#{starmap.page.equipment.CLOTHING}]]*/ 'Bekleidung',
+        'equipment.FOOD_COURT': /*[[#{starmap.page.equipment.FOOD_COURT}]]*/ 'Gastronomie',
+        'equipment.ACADEMY_OF_SCIENCES': /*[[#{starmap.page.equipment.ACADEMY_OF_SCIENCES}]]*/ 'Academy of Sciences',
+        'equipment.INTERSTELLAR_TRANSPORT_GUILD': /*[[#{starmap.page.equipment.INTERSTELLAR_TRANSPORT_GUILD}]]*/ 'Interstellar Transport Guild',
+        'equipment.MERCENARY_GUILD': /*[[#{starmap.page.equipment.MERCENARY_GUILD}]]*/ 'Mercenary Guild',
+        'equipment.UNITED_RESOURCE_WORKERS': /*[[#{starmap.page.equipment.UNITED_RESOURCE_WORKERS}]]*/ 'United Resource Workers',
+        'equipment.NOTICE_BOARD': /*[[#{starmap.page.equipment.NOTICE_BOARD}]]*/ 'Schwarzes Brett',
+        'equipment.SPECIAL_EVENT': /*[[#{starmap.page.equipment.SPECIAL_EVENT}]]*/ 'Sonderveranstaltung'
+    };
+</script>
+<script type="module" th:src="@{/js/starmap/starmap.js}" th:attr="nonce=${cspNonce}"></script>
+</th:block>
+</body>
+</html>

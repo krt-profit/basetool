@@ -31,6 +31,7 @@
       "notification::api",
       "orgunit::api",
       "platform::api",
+      "starmap::api",
       "travel::api"
     })
 package de.greluc.krt.profit.basetool.backend.scope;

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -37,6 +38,14 @@ public interface GameItemFactValueRepository extends JpaRepository<GameItemFactV
    * @return the items' fact rows, empty when none is stored
    */
   List<GameItemFactValue> findByGameItemIdIn(Collection<UUID> gameItemIds);
+
+  /**
+   * Counts the stored values of some facts.
+   *
+   * @param facts the facts
+   * @return the number of {@code game_item_fact} rows
+   */
+  long countByFactIn(Collection<GameItemFact> facts);
 
   /**
    * Counts the game items that carry at least one stored fact.
