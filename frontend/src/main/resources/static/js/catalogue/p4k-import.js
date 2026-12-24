@@ -56,11 +56,16 @@ let pollTimer = null;
 
 let gated = false;
 
-/** Until when, in epoch ms, the poll waits for an APPLY whose creation nobody confirmed. */
-let watchApplyUntil = 0;
+/**
+ * The APPLY whose creation nobody confirmed: the preview it applies, the APPLY jobs listed before
+ * it and until when, in epoch ms, the poll waits for it.
+ *
+ * @type {{ previewId: string, listed: Set<string>, until: number } | null}
+ */
+let unconfirmedApply = null;
 
 /**
- * The ids of the finished APPLY jobs the last poll saw, null before the first one.
+ * The ids of the finished APPLY jobs any poll saw, null before the first one.
  *
  * @type {Set<string> | null}
  */
@@ -272,14 +277,16 @@ function loadJobs() {
     readJobs(jobsUrl())
         .then((jobs) => {
             if (!Array.isArray(jobs)) {
-                stopPolling();
+                if (!gated) keepPolling(false);
                 return;
             }
             lastJobs = jobs;
             renderJobs(jobs);
             pollControl(jobs);
         })
-        .catch(() => {});
+        .catch(() => {
+            if (awaitsApply()) keepPolling(false);
+        });
 }
 
 /**
@@ -293,27 +300,58 @@ function isActive(job) {
 }
 
 /**
- * Arms the poll while any job is active or an unconfirmed APPLY may still appear and disarms it
- * otherwise, and refreshes the run list, the review list and the due banner once an APPLY has
+ * Tells whether an APPLY nobody confirmed may still appear in the job list.
+ *
+ * @returns {boolean} true until its time is up
+ */
+function awaitsApply() {
+    return !!unconfirmedApply && Date.now() < unconfirmedApply.until;
+}
+
+/**
+ * Tells whether a job is the APPLY nobody confirmed.
+ *
+ * @param {P4kJob} job an APPLY job of the list
+ * @returns {boolean} true for a job of its preview the list did not hold before
+ */
+function isUnconfirmedApply(job) {
+    return (
+        !!unconfirmedApply &&
+        job.previewJobId === unconfirmedApply.previewId &&
+        !unconfirmedApply.listed.has(job.id || '')
+    );
+}
+
+/**
+ * Arms the poll while there is something to wait for and disarms it otherwise.
+ *
+ * @param {boolean} anyActive whether a job is queued or running
+ */
+function keepPolling(anyActive) {
+    if (!anyActive && !awaitsApply()) {
+        stopPolling();
+    } else if (!pollTimer) {
+        pollTimer = window.setInterval(loadJobs, 3000);
+    }
+}
+
+/**
+ * Keeps the poll armed while any job is active or an unconfirmed APPLY may still appear, and
+ * refreshes the run list, the review list and the due banner once an APPLY has
  * finished since the last poll, also one no poll saw active; a finished PREVIEW changes none of them.
+ * Only the unconfirmed APPLY itself ends the wait for it.
  *
  * @param {P4kJob[]} jobs the current jobs
  */
 function pollControl(jobs) {
-    const anyActive = jobs.some(isActive);
     const applies = jobs.filter((j) => j.kind === 'APPLY');
-    const finished = new Set(applies.filter((j) => !isActive(j)).map((j) => j.id || ''));
-    const known = finishedApplyIds || finished;
-    const newlyFinished = [...finished].some((id) => !known.has(id));
-    finishedApplyIds = finished;
+    const finished = applies.filter((j) => !isActive(j)).map((j) => j.id || '');
+    const known = finishedApplyIds || new Set(finished);
+    const newlyFinished = finished.some((id) => !known.has(id));
+    finishedApplyIds = new Set([...known, ...finished]);
     if (newlyFinished) refreshAfterApply();
-    if (newlyFinished || applies.some(isActive)) watchApplyUntil = 0;
-    const polling = anyActive || Date.now() < watchApplyUntil;
-    if (polling && !pollTimer) {
-        pollTimer = window.setInterval(loadJobs, 3000);
-    } else if (!polling) {
-        stopPolling();
-    }
+    if (applies.some(isUnconfirmedApply)) unconfirmedApply = null;
+    keepPolling(jobs.some(isActive));
 }
 
 /**
@@ -1044,7 +1082,11 @@ function applyRefused(status) {
     if (running) {
         showFrontendErrorToast(krtI18nText(i18n().applyActive, 'krtP4kImportI18n.applyActive'));
     } else if (unconfirmed) {
-        watchApplyUntil = Date.now() + UNCONFIRMED_WATCH_MS;
+        unconfirmedApply = {
+            previewId: applyTargetId || '',
+            listed: new Set(lastJobs.filter((j) => j.kind === 'APPLY').map((j) => j.id || '')),
+            until: Date.now() + UNCONFIRMED_WATCH_MS,
+        };
         showFrontendErrorToast(
             krtI18nText(i18n().applyUnconfirmed, 'krtP4kImportI18n.applyUnconfirmed'),
         );

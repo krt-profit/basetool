@@ -96,7 +96,9 @@ class P4kShipVariants {
         (unlistedKept == null && !unread.contains(guid) ? unlisted : kept).add(row);
       }
     }
-    boolean removes = sweep.removesListed(TABLE, unlistedKept, rows.size(), unlisted.size());
+    boolean removes =
+        sweep.removesListed(
+            TABLE, unlistedKept, new P4kTableSweep.Rows(rows.size(), unlisted.size(), kept.size()));
     if (!context.isApply()) {
       return;
     }

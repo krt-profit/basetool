@@ -110,7 +110,11 @@ class P4kPaintReconciler {
       }
     });
     int known = stored.values().stream().mapToInt(Map::size).sum();
-    boolean removes = sweep.removesListed(P4kCatalogue.PAINTS, unlistedKept, known, gone.size());
+    boolean removes =
+        sweep.removesListed(
+            P4kCatalogue.PAINTS,
+            unlistedKept,
+            new P4kTableSweep.Rows(known, gone.size(), kept.size()));
     if (!context.isApply()) {
       return;
     }

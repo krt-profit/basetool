@@ -103,6 +103,7 @@ public class P4kSweeper {
     }
     P4kMassGuard.Base base = guard.base(kind);
     boolean guarded = base.isExceededBy(unlisted.size());
+    guard.settle(kind, null);
     if (guarded && !context.isOverrideMassGuard()) {
       report.sweep(kind, P4kSweepOutcome.SKIPPED_MASS_GUARD, base, unlisted.size());
       keep(target, unlisted, context);

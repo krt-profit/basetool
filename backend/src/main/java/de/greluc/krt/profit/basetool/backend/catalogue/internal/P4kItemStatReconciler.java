@@ -43,6 +43,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -104,8 +105,11 @@ public class P4kItemStatReconciler {
         sweep.removes(
             STATS,
             P4kKind.ITEM.getCatalogueField(),
-            Math.toIntExact(statRepository.countBySource(GameItemStatSource.P4K)),
-            changes.stream().mapToInt(change -> change.vanishedStats().size()).sum());
+            rows(
+                Math.toIntExact(statRepository.countBySource(GameItemStatSource.P4K)),
+                changes,
+                change -> change.vanishedStats().size(),
+                P4kItemStatChange::judgedStats));
     Set<GameItemFactGroup> removedFacts = removedFactGroups(changes, catalogue.head(), sweep);
     if (!context.isApply()) {
       return;
@@ -205,26 +209,48 @@ public class P4kItemStatReconciler {
     EnumSet<GameItemFactGroup> others = EnumSet.complementOf(armor);
     String items = P4kKind.ITEM.getCatalogueField();
     Set<GameItemFactGroup> removed = EnumSet.noneOf(GameItemFactGroup.class);
-    if (sweep.removes(FACTS, items, known(others), vanished(changes, others))) {
+    if (sweep.removes(FACTS, items, factRows(changes, others))) {
       removed.addAll(others);
     }
     String armorKey = head.isComplete(items) ? P4kCatalogue.VEHICLE_ARMOR : items;
-    if (sweep.removes(
-        P4kCatalogue.VEHICLE_ARMOR, armorKey, known(armor), vanished(changes, armor))) {
+    if (sweep.removes(P4kCatalogue.VEHICLE_ARMOR, armorKey, factRows(changes, armor))) {
       removed.addAll(armor);
     }
     return removed;
   }
 
-  private int known(@NotNull Set<GameItemFactGroup> groups) {
+  @NotNull
+  private P4kTableSweep.Rows factRows(
+      @NotNull List<P4kItemStatChange> changes, @NotNull Set<GameItemFactGroup> groups) {
     Set<GameItemFact> facts =
         groups.stream().flatMap(group -> group.facts().stream()).collect(Collectors.toSet());
-    return Math.toIntExact(factRepository.countByFactIn(facts));
+    return rows(
+        Math.toIntExact(factRepository.countByFactIn(facts)),
+        changes,
+        change -> change.vanishedFacts(groups),
+        change -> change.judgedFacts(groups));
   }
 
-  private static int vanished(
-      @NotNull List<P4kItemStatChange> changes, @NotNull Set<GameItemFactGroup> groups) {
-    return changes.stream().mapToInt(change -> change.vanishedFacts(groups)).sum();
+  /**
+   * Adds up what the run found out about the rows of a table; a row of no item of the run is not
+   * judged.
+   *
+   * @param known the table's rows
+   * @param changes the run's items
+   * @param vanished counts an item's rows the catalogue no longer carries
+   * @param judged counts an item's rows the catalogue tells about
+   * @return the rows
+   */
+  @NotNull
+  private static P4kTableSweep.Rows rows(
+      int known,
+      @NotNull List<P4kItemStatChange> changes,
+      @NotNull ToIntFunction<P4kItemStatChange> vanished,
+      @NotNull ToIntFunction<P4kItemStatChange> judged) {
+    return new P4kTableSweep.Rows(
+        known,
+        changes.stream().mapToInt(vanished).sum(),
+        known - changes.stream().mapToInt(judged).sum());
   }
 
   /**

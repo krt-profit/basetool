@@ -231,7 +231,7 @@ public class P4kImportService {
    * Sweeps the complete kinds, reads the RSI identities and the pledge dataset (REQ-P4K-087),
    * reviews the remaining materials, hands the blueprints' produced-item GUIDs to the modules keyed
    * by them (REQ-P4K-029) and reports the concept-ship overrides that contradict the run's result
-   * (REQ-P4K-081).
+   * (REQ-P4K-081) and the mass guard's holds it leaves standing (REQ-P4K-012).
    *
    * @param catalogue the catalogue
    * @param context the run
@@ -250,6 +250,9 @@ public class P4kImportService {
     reconcilers.reviewMaterials(reconciled, context);
     productKeyReview.follow(context, context.getNow());
     conceptOverrideCheck.report(context.getReport());
+    if (!context.isOverrideMassGuard()) {
+      context.getMassGuard().standing().forEach(context.getReport()::holdStands);
+    }
     return overridden;
   }
 

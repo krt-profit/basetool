@@ -206,6 +206,6 @@ final class P4kReducedBlueprintPools {
    */
   @NotNull
   private static P4kSourced<String> guidOf(@Nullable JsonNode node) {
-    return P4kReducedCells.sourcedText(P4kReducedCells.child(node, "guid"));
+    return P4kReducedCells.sourcedGuid(P4kReducedCells.child(node, "guid"));
   }
 }

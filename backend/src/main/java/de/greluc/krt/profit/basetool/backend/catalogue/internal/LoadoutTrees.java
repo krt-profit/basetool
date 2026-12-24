@@ -394,7 +394,7 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
     } else if (stored.isEmpty() && known > 0) {
       removes = sweep.keeps(dataset, P4kSweepOutcome.SKIPPED_EMPTY, known);
     } else {
-      removes = sweep.removes(dataset, dataset, known, outdated.size());
+      removes = sweep.removes(dataset, dataset, new P4kTableSweep.Rows(known, outdated.size(), 0));
     }
     if (!context.isApply()) {
       return;

@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kManufacturerDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPaintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStoreSlug;
@@ -170,7 +171,7 @@ final class P4kReducedListings {
   }
 
   /**
-   * Reads the ships of a paint row. An entry without a text names a ship nobody can tell.
+   * Reads the ships of a paint row. An entry that is no GUID names a ship nobody can tell.
    *
    * @param row the row
    * @return the GUIDs, each with its origin; a gap when the row states no list or an entry of it
@@ -183,7 +184,7 @@ final class P4kReducedListings {
     if (guids == null) {
       return P4kSourced.missing(P4kReducedCells.gap(list));
     }
-    if (guids.contains(null)) {
+    if (guids.stream().anyMatch(guid -> P4kGuids.parse(guid) == null)) {
       return P4kSourced.missing(P4kGap.UNREADABLE);
     }
     List<P4kSourced<String>> sourced = new ArrayList<>(guids.size());
@@ -205,7 +206,7 @@ final class P4kReducedListings {
     return new P4kShopDto(
         P4kReducedCells.text(row.get("key")),
         P4kReducedCells.origin(row.get("key")),
-        P4kReducedCells.sourcedText(row.get("entityGuid")),
+        P4kReducedCells.sourcedGuid(row.get("entityGuid")),
         P4kReducedCells.sourcedText(row.get("system")),
         P4kReducedCells.sourcedText(row.get("entityName")),
         P4kReducedCells.sourcedText(row.get("registryName")),
@@ -215,7 +216,7 @@ final class P4kReducedListings {
         P4kReducedCells.sourcedText(row.get("brand")),
         P4kReducedCells.sourcedBool(row.get("commodityExchange")),
         P4kReducedCells.sourcedText(row.get("inventory")),
-        P4kReducedCells.sourcedTexts(row.get("itemGuids")),
+        P4kReducedCells.sourcedGuids(row.get("itemGuids")),
         P4kReducedCells.texts(row.get("containers")));
   }
 }

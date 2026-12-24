@@ -275,10 +275,10 @@ final class P4kReducedContracts {
    */
   @Nullable
   static String rowGuid(@NotNull JsonNode row) {
-    P4kSourced<String> sub = P4kReducedCells.sourcedText(row.get("subContractGuid"));
+    P4kSourced<String> sub = P4kReducedCells.sourcedGuid(row.get("subContractGuid"));
     return sub.value() != null || sub.gap() == P4kGap.UNREADABLE
         ? sub.value()
-        : P4kReducedCells.text(row.get(GUID));
+        : P4kReducedCells.guid(row.get(GUID));
   }
 
   /**

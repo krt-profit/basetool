@@ -368,7 +368,7 @@ final class P4kReducedItemStats {
    */
   @Nullable
   static String macroGuid(@NotNull JsonNode row) {
-    return P4kReducedCells.text(P4kReducedCells.value(row.get("source")).get("guid"));
+    return P4kReducedCells.guid(P4kReducedCells.value(row.get("source")).get("guid"));
   }
 
   /**

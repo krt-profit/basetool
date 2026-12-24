@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -377,6 +378,18 @@ final class P4kReducedCells {
   }
 
   /**
+   * Reads a GUID with its origin.
+   *
+   * @param node the node, or {@code null}
+   * @return the GUID as the catalogue writes it and the origin of its cell; {@link
+   *     P4kGap#UNREADABLE} for a text that is no GUID
+   */
+  @NotNull
+  static P4kSourced<String> sourcedGuid(@Nullable JsonNode node) {
+    return sourcedText(node).map(P4kReducedCells::guidText);
+  }
+
+  /**
    * Reads the text id of a localised value, {@code {type: localized, reference: <id>}}, with the
    * origin of its cell.
    *
@@ -438,17 +451,16 @@ final class P4kReducedCells {
   }
 
   /**
-   * Reads an array of texts, each element with the origin of its own cell.
+   * Reads an array of GUIDs, each element with the origin of its own cell.
    *
    * @param node the node, or {@code null}
-   * @return the texts in stored order, a non-text element read as the absent value, as {@link
-   *     #sourcedList} reads a list
+   * @return the GUIDs in stored order, each element as {@link #sourcedGuid} reads it
    */
   @NotNull
-  static P4kSourced<List<P4kSourced<String>>> sourcedTexts(@Nullable JsonNode node) {
+  static P4kSourced<List<P4kSourced<String>>> sourcedGuids(@Nullable JsonNode node) {
     return value(node).isArray()
         ? new P4kSourced<>(
-            elements(node).stream().map(P4kReducedCells::sourcedText).toList(), strictest(node))
+            elements(node).stream().map(P4kReducedCells::sourcedGuid).toList(), strictest(node))
         : P4kSourced.missing(gap(node));
   }
 
@@ -468,13 +480,13 @@ final class P4kReducedCells {
    *
    * @param node the node, or {@code null}
    * @return the GUID and the origin of the cell holding it; the absent value for no link, a
-   *     dangling link and a non-record tag
+   *     dangling link and a non-record tag, {@link P4kGap#UNREADABLE} for a text that is no GUID
    */
   @NotNull
   static P4kSourced<String> sourcedLink(@Nullable JsonNode node) {
     JsonNode guid = linkGuid(node);
     if (guid != null) {
-      return sourced(text(guid), guid);
+      return sourcedGuid(guid);
     }
     return value(node).isObject() ? P4kSourced.absent() : P4kSourced.missing(gap(node));
   }
@@ -541,6 +553,23 @@ final class P4kReducedCells {
   static String text(@Nullable JsonNode node) {
     JsonNode value = value(node);
     return value.isString() ? value.stringValue() : null;
+  }
+
+  /**
+   * Reads a GUID.
+   *
+   * @param node the node, or {@code null}
+   * @return the GUID as the catalogue writes it, or {@code null} when the value is none
+   */
+  @Nullable
+  static String guid(@Nullable JsonNode node) {
+    String text = text(node);
+    return text == null ? null : guidText(text);
+  }
+
+  @Nullable
+  private static String guidText(@NotNull String text) {
+    return P4kGuids.parse(text) == null ? null : text;
   }
 
   /**

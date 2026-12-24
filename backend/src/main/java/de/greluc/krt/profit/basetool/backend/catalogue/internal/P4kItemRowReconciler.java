@@ -81,10 +81,14 @@ abstract class P4kItemRowReconciler<R, V> {
         sweep.keepsUnlisted(P4kKind.ITEM.getCatalogueField(), !catalogue.items().isEmpty());
     Plan<R> plan = plan(catalogue, readings, unlistedKept == null, context);
     boolean listed = listsEveryValue(catalogue.head());
+    int unjudged = plan.unconfirmed().size();
     boolean removes =
         listed
-            ? sweep.removesListed(dataset, unlistedKept, plan.stored(), plan.removed().size())
-            : sweep.removes(dataset, dataset, plan.stored(), 0);
+            ? sweep.removesListed(
+                dataset,
+                unlistedKept,
+                new P4kTableSweep.Rows(plan.stored(), plan.removed().size(), unjudged))
+            : sweep.removes(dataset, dataset, new P4kTableSweep.Rows(plan.stored(), 0, unjudged));
     if (!context.isApply()) {
       return;
     }

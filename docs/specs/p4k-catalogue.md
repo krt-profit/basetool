@@ -177,7 +177,8 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   `unreadable`, in a preview and for a new row too. A text id the text tables do not hold is such a
   cell. A field its row lacks says nothing: the stored value stays, unreported. So do, without a
   row of the report, the cells of a commodity, a manufacturer and a blueprint category and the names
-  and descriptions of an item, a ship and a starmap object.
+  and descriptions of an item, a ship and a starmap object. A record link whose text is no GUID is
+  an unreadable cell as well.
 - **A list is read whole or not at all.** One entry that cannot be read makes its list unreadable, so
   the stored list stays complete instead of losing an entry; a list the source leaves out empties
   the stored one. The ships of a paint are such a list, in which an entry without a GUID cannot be
@@ -195,8 +196,9 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   confirm — an unreadable cell, an unstated value, a dataset that is not complete or the mass guard
   — it loses its attestation (REQ-P4K-085) until an APPLY confirms it again.
 - **A row nobody can place is no missing row.** A row whose key cell — the GUID or ordinal that
-  names its record — holds no value belongs to a record the import cannot tell. Every kind and
-  every table built from its dataset then counts as not fully readable (`partial`, REQ-P4K-006), so
+  names its record — holds no value, or a text that is no GUID, belongs to a record the import cannot
+  tell. Every kind and every table built from its dataset then counts as not fully readable
+  (`partial`, REQ-P4K-006), so
   the run removes nothing the lost row may have stated, and one `UNKNOWN_VALUE` row names the
   dataset, the key field, the number of such rows and `unreadable`, in a preview too. The watched
   datasets are those of the items and their values, ships, loadouts, starmap objects, commodities,
@@ -605,11 +607,12 @@ do next:
   one is still being created, is refused with 409 and creates no job. After the first one has ended,
   the preview can be applied again.
 - **An APPLY request without an answer** may have created its job, since the request copies the stored
-  upload. The page says so, closes the dialog and reads the job list for two more minutes, until the
-  job appears.
+  upload. The page says so, closes the dialog and reads the job list for two more minutes, until a
+  new job of the same preview appears. A read that fails and the APPLY of another preview do not end
+  that wait.
 - **A finished APPLY refreshes the page.** The run list, the review list and the due banner reload
-  once the job list shows an APPLY as finished that it did not show so before, also one that
-  finished before the page ever saw it running.
+  once the job list shows an APPLY as finished that it never showed so before, also one that
+  finished before the page ever saw it running. An older list that arrives late refreshes nothing.
 
 **Acceptance**
 
@@ -622,6 +625,8 @@ do next:
   has ended.
 - [x] After a 504, a 502 or no answer the page reloads the job list and keeps reading it; after any
   other error it reloads the list and keeps the dialog.
+- [x] The page keeps waiting for its APPLY when the first read of the list fails and when the APPLY of
+  another preview starts or finishes meanwhile.
 - [x] An APPLY without an answer that finishes between two reads of the list refreshes the page once;
   one that finished before the page opened refreshes nothing.
 
@@ -906,14 +911,22 @@ sweep is skipped, and the report records it. Each override is an audit event
 **A held run does not make room for what it held back.** Once the guard held a kind back, the share
 is taken of the smaller of two numbers: the live rows, and the rows the last APPLY that was held
 measured against. So the rows a run adds never make room for a removal, neither in that run nor in the
-next APPLY of the same catalogue. The hold ends with the first later APPLY that sweeps the kind, with
-the box or without it because fewer rows vanish; an APPLY that cannot sweep it (partial, empty, a
-repeated GUID) leaves it. An APPLY whose items are not complete keeps the rows of the items it does
-not list and so leaves the hold of a table too, also when that table's own dataset is complete; it
-still removes, within the guard, what the list of a listed item no longer names, and reports both. A
-hold is per kind and per table below. It is read from the
-`SWEEP_SKIPPED` rows of the applied runs, which no pruning removes: it deletes jobs and older
-`UNMATCHED` rows, never a run or its other rows. While the smaller number counts, the preview and the
+next APPLY of the same catalogue. A hold is per kind and per table below, and it ends in two ways only:
+
+- the admin applies with the box, whatever that run can judge;
+- an APPLY without the box judges every stored row and removes no more than 5 % of the smaller number.
+
+An APPLY judges every row of a kind when it can sweep the kind (not partial, not empty, no repeated
+GUID), and every row of a table when it keeps none for another reason than the guard: the rows of an
+owner it does not list, because the owners are partial or empty or because the rows outlive their
+owner, and the rows whose list or value cannot be read. Otherwise the hold and its number stand, and
+the report says so in one `SWEEP_SKIPPED` row of the reason `MASS_GUARD_HOLD_STANDS`. Such an APPLY
+still removes, within the guard, what the list of a listed item no longer names. A value p4kx can
+never read therefore keeps a hold until the admin uses the box.
+
+Every APPLY reports the holds it leaves, so they are read from the `SWEEP_SKIPPED` rows of the newest
+applied run, which no pruning removes: it deletes jobs and older `UNMATCHED` rows, never a run or its
+other rows. While the smaller number counts, the preview and the
 result name it with a note and the stored number beside it, and the row's reason is
 `SKIPPED_MASS_GUARD_HELD_BASE`. A preview measures and reports as the APPLY does.
 
@@ -933,10 +946,13 @@ result name it with a note and the stored number beside it, and the row's reason
   report alike.
 - [x] A second APPLY of a held catalogue is held again and reports the same, also when the first one
   added rows, a partial run came in between or the jobs were pruned.
-- [x] The hold of a table outlives an APPLY whose items are partial while the table's own dataset is
-  complete; that APPLY still removes the rows a listed item's list no longer names.
-- [x] An APPLY with the box, or one that removes at most 5 % of the smaller number, sweeps, and the
-  next run measures against the live rows again.
+- [x] The hold of a table outlives an APPLY with partial items, with an empty item dataset, with an
+  unreadable list or value of a listed item and with rows whose item is not listed; the report names
+  the hold, and the next complete catalogue is held against the same number.
+- [x] An APPLY with partial items still removes the rows a listed item's list no longer names.
+- [x] An APPLY with the box ends the hold also when it cannot judge every row, and so does one that
+  judges every row and removes at most 5 % of the smaller number; the next run measures against the
+  live rows again.
 - [x] A held kind or table does not change what another one is measured against.
 
 **Tables only the import writes.** What a run removes from such a table is guarded like a kind, per
@@ -979,8 +995,8 @@ audit event's subject is the run, its details `kind`, for a table also `dataset`
 **Enforced by:** `P4kImportServiceSweepTest`, `P4kImportReportControllerMvcTest`,
 `P4kTableSweepTest`, `P4kItemValueGuardImportTest`, `P4kDefaultMountImportTest`,
 `P4kItemPortImportTest`, `P4kLoadoutValueImportTest`, `P4kLinkGuardImportTest`,
-`P4kLinkHoldImportTest`,
-`P4kMassGuardImportTest` · **Code:** `P4kMassGuard`, `P4kMassGuardHistory` · **ADR:**
+`P4kMassGuardImportTest`, `P4kTableHoldImportTest` · **Code:**
+`P4kMassGuard`, `P4kMassGuardHistory`, `P4kTableSweep` · **ADR:**
 [ADR-0336](../adr/0336-a-complete-p4k-kind-sweeps-vanished-rows-behind-a-mass-guard-and-every-run-keeps-a-change-report.md) · **Issues:** #2888, #2901
 
 ### REQ-P4K-013 — a row the P4K stamped leaves every picker and keeps its references
@@ -3971,9 +3987,9 @@ because it is most of the file. An item merge moves the default item of a port o
 A paint is a `game_item` like any other item: the same matching, precedence and seeding. The link
 table `ship_type_paint` holds the `shipGuids` assignment. APPLY replaces the links of every paint
 the `paints` kind lists with a readable `shipGuids`; a `partial` kind leaves unlisted paints as they
-are, a `complete` kind also removes the links of paints it no longer lists. Removing more links than the mass guard allows needs
-the admin's box (REQ-P4K-012), and a link that stays unconfirmed loses its attestation
-(REQ-P4K-085).
+are, a `complete` kind also removes the links of paints it no longer lists. Removing more links than
+the mass guard allows needs the admin's box (REQ-P4K-012), and a link that stays unconfirmed loses its
+attestation (REQ-P4K-085).
 
 A link needs both rows: a paint whose item or a ship whose ship type the Basetool lacks links
 nothing. A complete but empty kind removes nothing, and an item merge moves the paint's links onto
@@ -4052,11 +4068,12 @@ terminal link: one the source leaves out is cleared, one that cannot be read kee
 (REQ-P4K-003). A changed column is a `CHANGED` report row. `kind` is a closed
 set read through `P4kShopKind` (the 20 values of LIVE); an unknown one reads as `null` and is an
 `UNKNOWN_VALUE`. `starmapObjectGuid` resolves to `starmap_object_id`, `null` when the tree lacks
-the object. A key the catalogue repeats is read once. A catalogue without shops leaves the shops,
-their lists and their links as they are. The result's `shops` counts the shops (`matched`,
+the object. A key the catalogue repeats is read once. A catalogue without shops removes no shop, no
+row of an item list and no terminal link; the shops and the rows of their lists lose their origins, as
+those of any shop a catalogue does not list (REQ-P4K-044, REQ-P4K-085). The result's `shops` counts the shops (`matched`,
 `enriched`, `created`) and the shops left without a terminal (`unmatched`, `review`).
 
-**Enforced by:** `P4kShopImportTest` · **Code:** `P4kShopReconciler`, `Shop`, `P4kShopDto` ·
+**Enforced by:** `P4kShopImportTest`, `P4kTableHoldImportTest` · **Code:** `P4kShopReconciler`, `Shop`, `P4kShopDto` ·
 **ADR:** [ADR-0347](../adr/0347-p4k-shops-join-uex-terminals-by-place.md) · **Issues:** #3028, #3046
 
 ### REQ-P4K-043 — a shop links to a UEX terminal by place, then by name
