@@ -384,7 +384,8 @@ export async function open({
         },
         loadGlobe,
         goodSources,
-        offerGoods: (select, { remoteSource }) => {
+        offerGoods: (select, { remoteSource, noResultsText }) => {
+            select.noResultsText = noResultsText;
             const held = select.id === 'starmap-good' ? picked : priced;
             select.searchGoods = remoteSource;
             select.krtCombobox = {

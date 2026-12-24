@@ -797,6 +797,7 @@ async function measuring({ view = 'top', stored = {}, ...options } = {}) {
     assert.doesNotMatch(panelOf(page), /measure\.flightOnly|measure\.drive/);
     const field = page.element('starmap-measure-ship');
     assert.equal(field.disabled, false);
+    assert.equal(field.noResultsText, 'measure.ship.none{0}', 'the field finds ships, not users');
     assert.match(field.markup, /value="own:mine">measure\.ship\.own/);
     assert.match(field.markup, /value="type:pisces">Pisces/);
     assert.equal(page.element('starmap-measure-drive-field').hidden, true);
