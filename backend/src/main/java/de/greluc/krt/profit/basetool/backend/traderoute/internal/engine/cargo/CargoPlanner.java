@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -151,6 +152,7 @@ public final class CargoPlanner {
    * @param holds the hold and cash of each ship
    * @param plans the cargo of each ship
    * @param stop the stop to buy at
+   * @param stopped asked for every trade; once it says yes, the rest is left out
    * @return every trade that earns something, each as large as fits on its own, for all ships
    *     together
    */
@@ -160,11 +162,13 @@ public final class CargoPlanner {
       @NotNull List<StopOffers> stops,
       @NotNull List<CargoHold> holds,
       @NotNull List<CargoPlan> plans,
-      int stop) {
+      int stop,
+      @NotNull BooleanSupplier stopped) {
     CargoChoice choice = CargoChoice.beside(stops, holds, plans);
     int room = PooledCargo.pool(holds).scu();
     return IntStream.range(0, choice.paths().size())
         .filter(path -> choice.paths().get(path).buyStop() == stop)
+        .takeWhile(_ -> !stopped.getAsBoolean())
         .mapToObj(
             path -> choice.paths().get(path).lot(new CargoLedger(choice).bookForAll(path, room)))
         .filter(lot -> lot.scu() > 0)

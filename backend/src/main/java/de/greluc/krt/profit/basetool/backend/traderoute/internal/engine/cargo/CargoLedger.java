@@ -152,7 +152,8 @@ final class CargoLedger {
   }
 
   /**
-   * Books a path for all ships together, each as close to its share by capacity as it can.
+   * Books a path for all ships together, each as close to its share by capacity as it can. Without
+   * any hold nothing is booked.
    *
    * @param index the path's index
    * @param scu the most to book
@@ -160,6 +161,9 @@ final class CargoLedger {
    */
   int bookForAll(int index, int scu) {
     long capacity = choice.holds().stream().mapToLong(CargoHold::scu).sum();
+    if (capacity == 0) {
+      return 0;
+    }
     int left = scu;
     for (int ship = 0; ship < booked.length; ship++) {
       left -= book(ship, index, (int) ((long) scu * choice.holds().get(ship).scu() / capacity));

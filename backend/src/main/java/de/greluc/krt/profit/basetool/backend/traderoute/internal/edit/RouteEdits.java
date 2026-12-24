@@ -21,12 +21,10 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.edit;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteAlternativesRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCandidatesRequest;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCargoMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOptimiseRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteReplanRequest;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.ResolvedRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteFingerprint;
@@ -65,11 +63,8 @@ public class RouteEdits {
   public RouteJob replan(@NotNull RouteReplanRequest request, @NotNull JobOwner owner) {
     budget.spend(owner.memberId());
     PreparedEdit edit = preparation.replan(request, owner);
-    if (request.mode() == RouteCargoMode.ADD) {
-      RouteWork.Outcome added = planned(edit);
-      return start(RouteJobKind.REPLAN, edit, owner, (_, _) -> added);
-    }
-    return start(RouteJobKind.REPLAN, edit, owner, (_, _) -> planned(edit));
+    return start(
+        RouteJobKind.REPLAN, edit, owner, (_, stopped) -> computation.replan(edit, stopped));
   }
 
   /**
@@ -124,16 +119,11 @@ public class RouteEdits {
   public RouteJob alternatives(@NotNull RouteAlternativesRequest request, @NotNull JobOwner owner) {
     budget.spend(owner.memberId());
     PreparedEdit edit = preparation.alternatives(request, owner);
-    return start(RouteJobKind.ALTERNATIVES, edit, owner, (_, _) -> computation.alternatives(edit));
-  }
-
-  @NotNull
-  private RouteWork.Outcome planned(@NotNull PreparedEdit edit) {
-    return computation
-        .replan(edit)
-        .orElseThrow(() ->
-            new TradeRouteProblemException(
-                TradeRouteProblemCode.TRADE_ROUTE_PATH_NOT_FITTING, "error.traderoute.edit.path"));
+    return start(
+        RouteJobKind.ALTERNATIVES,
+        edit,
+        owner,
+        (_, stopped) -> computation.alternatives(edit, stopped));
   }
 
   @NotNull

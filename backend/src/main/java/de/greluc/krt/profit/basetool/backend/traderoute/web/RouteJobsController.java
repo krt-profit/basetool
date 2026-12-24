@@ -111,7 +111,7 @@ public class RouteJobsController {
         responseCode = "404",
         description = "Unknown or expired base, or the tool is off."),
     @ApiResponse(responseCode = "409", description = "The base or what was taken does not fit."),
-    @ApiResponse(responseCode = "429", description = "The caller started too many jobs."),
+    @ApiResponse(responseCode = "429", description = "The caller started or runs too many jobs."),
     @ApiResponse(responseCode = "503", description = "Too many routes are being edited right now.")
   })
   public RouteJob startRouteReplan(
@@ -169,7 +169,7 @@ public class RouteJobsController {
         responseCode = "404",
         description = "Unknown or expired base, or the tool is off."),
     @ApiResponse(responseCode = "409", description = "The base or what was taken does not fit."),
-    @ApiResponse(responseCode = "429", description = "The caller started too many jobs."),
+    @ApiResponse(responseCode = "429", description = "The caller started or runs too many jobs."),
     @ApiResponse(responseCode = "503", description = "Too many routes are being edited right now.")
   })
   public RouteJob startRouteCandidates(
@@ -198,7 +198,7 @@ public class RouteJobsController {
         responseCode = "404",
         description = "Unknown or expired base, or the tool is off."),
     @ApiResponse(responseCode = "409", description = "The base or what was taken does not fit."),
-    @ApiResponse(responseCode = "429", description = "The caller started too many jobs."),
+    @ApiResponse(responseCode = "429", description = "The caller started or runs too many jobs."),
     @ApiResponse(responseCode = "503", description = "Too many routes are being edited right now.")
   })
   public RouteJob startRouteAlternatives(

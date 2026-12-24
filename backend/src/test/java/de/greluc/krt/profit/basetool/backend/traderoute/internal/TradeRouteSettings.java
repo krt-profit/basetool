@@ -78,6 +78,7 @@ public final class TradeRouteSettings {
             jobs.shortQueue(),
             jobs.longQueue(),
             jobs.fastQueue(),
+            jobs.kept(),
             jobs.redisEnabled()));
   }
 }

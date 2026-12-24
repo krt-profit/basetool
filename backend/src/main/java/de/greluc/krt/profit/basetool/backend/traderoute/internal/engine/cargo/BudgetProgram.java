@@ -136,18 +136,21 @@ final class BudgetProgram {
 
   /**
    * Divides the best total by the capacity of the ships, each as close to its share as its cash
-   * allows (REQ-TRADE-038).
+   * allows (REQ-TRADE-038). Without any hold there is nothing to divide.
    *
    * @param best the optimum whose total profit is kept
    * @return the amounts, followed by what each ship misses of its share
    */
   private double @NotNull [] fair(double @NotNull [] best) {
+    double capacity = holds.stream().mapToDouble(CargoHold::scu).sum();
+    if (capacity == 0) {
+      return best;
+    }
     double total = 0;
     for (int variable = 0; variable < best.length; variable++) {
       total += best[variable] * choice.worth(paths.get(variable % paths.size())) / MONEY_UNIT;
     }
     LinearProgram program = amounts(0);
-    double capacity = holds.stream().mapToDouble(CargoHold::scu).sum();
     double settled = choice.settled().stream().mapToLong(CargoPlan::profit).sum() / MONEY_UNIT;
     Terms everyone = new Terms(best.length);
     for (int ship = 0; ship < holds.size(); ship++) {

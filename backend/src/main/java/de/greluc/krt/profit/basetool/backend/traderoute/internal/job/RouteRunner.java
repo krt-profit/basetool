@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRoutePrope
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -52,7 +53,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class RouteRunner implements SmartLifecycle {
 
-  /** How often the best result so far is published at most. */
+  /** How often a lease is renewed, and how often the best result so far is published at most. */
   private static final Duration BEAT = Duration.ofSeconds(1);
 
   private final RouteJobStore store;
@@ -61,7 +62,11 @@ class RouteRunner implements SmartLifecycle {
   private final TradeRouteProperties properties;
   private final Clock clock;
   private final ConcurrentMap<UUID, LocalRun> runs = new ConcurrentHashMap<>();
-  private volatile @Nullable Heart heart;
+  private final RunRounds leases = new RunRounds("lease renewal");
+  private final RunRounds reports = new RunRounds("reporting");
+
+  /** Two threads, so that slow reports delay no lease; empty while stopped. */
+  private volatile List<Beat> beats = List.of();
 
   /**
    * Runs a computation once its place comes up.
@@ -89,21 +94,9 @@ class RouteRunner implements SmartLifecycle {
   }
 
   private void publish(@NotNull LocalRun local) {
-    local
-        .takeImprovement()
-        .ifPresent(result -> {
-          boolean published =
-              local.change(
-                  run -> {
-                    RouteRun improved = run.withResult(result.get());
-                    store.save(improved);
-                    return improved;
-                  },
-                  false);
-          if (published) {
-            announce(local);
-          }
-        });
+    if (local.publish(store::save)) {
+      announce(local);
+    }
   }
 
   /**
@@ -129,21 +122,36 @@ class RouteRunner implements SmartLifecycle {
     }
   }
 
-  /** Gives every computation's sign of life, publishes its best result and reviews it. */
-  void beat() {
-    for (LocalRun local : runs.values()) {
-      try {
-        if (store.renewLease(local.id())) {
-          publish(local);
-          review(local);
-        } else if (!local.isOver()) {
-          log.warn("Route computation {} lost its lease and ends.", local.id());
-          abandon(local);
-        }
-      } catch (RuntimeException e) {
-        log.warn("Could not report on route computation {}.", local.id(), e);
-      }
+  /** Gives every computation's sign of life; nothing else may hold this up. */
+  void renewLeases() {
+    leases.round(
+        runs.values(),
+        local -> {
+          if (!store.renewLease(local.id())) {
+            local.loseLease();
+          }
+        });
+  }
+
+  /** Publishes the best result of every computation and ends those nobody waits for. */
+  void report() {
+    reports.round(
+        runs.values(),
+        local -> {
+          if (local.isLeaseLost()) {
+            giveUp(local);
+          } else {
+            publish(local);
+            review(local);
+          }
+        });
+  }
+
+  private void giveUp(@NotNull LocalRun local) {
+    if (!local.isOver()) {
+      log.warn("Route computation {} lost its lease and ends.", local.id());
     }
+    runs.remove(local.id());
   }
 
   private void abandon(@NotNull LocalRun local) {
@@ -235,23 +243,15 @@ class RouteRunner implements SmartLifecycle {
   @Override
   public void start() {
     lanes.reopen();
-    ScheduledExecutorService thread =
-        Executors.newSingleThreadScheduledExecutor(
-            Thread.ofPlatform().daemon().name("route-heartbeat").factory());
-    heart =
-        new Heart(
-            thread,
-            thread.scheduleWithFixedDelay(
-                this::beat, BEAT.toMillis(), BEAT.toMillis(), TimeUnit.MILLISECONDS));
+    beats =
+        List.of(
+            Beat.start("route-lease", this::renewLeases), Beat.start("route-report", this::report));
   }
 
   @Override
   public void stop() {
-    Heart started = heart;
-    if (started != null) {
-      started.stop();
-      heart = null;
-    }
+    beats.forEach(Beat::stop);
+    beats = List.of();
     for (LocalRun local : runs.values()) {
       local.cancel();
       abort(local);
@@ -261,20 +261,30 @@ class RouteRunner implements SmartLifecycle {
 
   @Override
   public boolean isRunning() {
-    return heart != null;
+    return !beats.isEmpty();
   }
 
   /**
-   * What beats once a second.
+   * What happens once a second on a thread of its own.
    *
-   * @param thread its thread
-   * @param beats the beats to come
+   * @param thread the thread
+   * @param task the repeated work
    */
-  private record Heart(
-      @NotNull ScheduledExecutorService thread, @NotNull ScheduledFuture<?> beats) {
+  private record Beat(@NotNull ScheduledExecutorService thread, @NotNull ScheduledFuture<?> task) {
+
+    @NotNull
+    private static Beat start(@NotNull String name, @NotNull Runnable work) {
+      ScheduledExecutorService thread =
+          Executors.newSingleThreadScheduledExecutor(
+              Thread.ofPlatform().daemon().name(name).factory());
+      return new Beat(
+          thread,
+          thread.scheduleWithFixedDelay(
+              work, BEAT.toMillis(), BEAT.toMillis(), TimeUnit.MILLISECONDS));
+    }
 
     private void stop() {
-      beats.cancel(true);
+      task.cancel(true);
       thread.shutdownNow();
     }
   }

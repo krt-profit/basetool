@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequestLimits;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteChange;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteFigures;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.ComputedRoute;
@@ -72,12 +73,13 @@ class RouteEditComputation {
    * Plans the cargo of given stops.
    *
    * @param edit the edit
-   * @return the route, or nothing when a taken alternative no longer fits
+   * @param stopped asked between the steps; once it says yes, cargo that does not pay may stay
+   * @return the route, or the refusal when a taken alternative does not fit in full
    */
   @NotNull
-  Optional<RouteWork.Outcome> replan(@NotNull PreparedEdit edit) {
+  RouteWork.Outcome replan(@NotNull PreparedEdit edit, @NotNull BooleanSupplier stopped) {
     TravelLegTimes legs = TravelLegTimes.of(edit.request());
-    RouteEditor editor = editorOf(edit, legs, edit.inputs().terminalIds());
+    RouteEditor editor = editorOf(edit, legs, edit.inputs().terminalIds(), stopped);
     List<WantedLot> lots = edit.sequence().place(edit.inputs().planned());
     Optional<RoutePlan> plan =
         switch (edit.inputs().mode()) {
@@ -86,7 +88,15 @@ class RouteEditComputation {
           case HOLD -> Optional.of(editor.holdBefore(new HeldLots(edit.formerLastStop(), lots)));
           case ADD -> editor.add(lots, edit.inputs().taken());
         };
-    return plan.map(route -> outcomeOf(edit, List.of(ComputedRoute.of(route, legs)), true));
+    return plan.map(route ->
+            outcomeOf(edit, List.of(ComputedRoute.of(route, legs)), !stopped.getAsBoolean()))
+        .orElseGet(() ->
+            new RouteWork.Outcome(
+                TradeRouteResult.refused(
+                    edit.request().data().version(),
+                    TradeRouteProblemCode.TRADE_ROUTE_PATH_NOT_FITTING),
+                true,
+                currentUntil(edit)));
   }
 
   /**
@@ -146,6 +156,7 @@ class RouteEditComputation {
             edit.request().data().version(),
             List.of(),
             choices.describe(found, figuresNow(edit, legs), edit, legs),
+            null,
             null),
         !stopped.getAsBoolean(),
         currentUntil(edit));
@@ -155,20 +166,25 @@ class RouteEditComputation {
    * Finds what else a stop can load.
    *
    * @param edit the edit
+   * @param stopped asked again and again; once it says yes, the rest is left out
    * @return the alternatives
    */
   @NotNull
-  RouteWork.Outcome alternatives(@NotNull PreparedEdit edit) {
+  RouteWork.Outcome alternatives(@NotNull PreparedEdit edit, @NotNull BooleanSupplier stopped) {
     StopSequence sequence = edit.sequence();
     List<ExtraTrade> found =
-        editorOf(edit, TravelLegTimes.of(edit.request()), sequence.terminalIds())
+        editorOf(edit, TravelLegTimes.of(edit.request()), sequence.terminalIds(), stopped)
             .alternatives(
                 sequence.place(edit.inputs().planned()),
                 Objects.requireNonNull(edit.inputs().position()));
     return new RouteWork.Outcome(
         new TradeRouteResult(
-            edit.request().data().version(), List.of(), null, choices.describe(found, sequence)),
-        true,
+            edit.request().data().version(),
+            List.of(),
+            null,
+            choices.describe(found, sequence),
+            null),
+        !stopped.getAsBoolean(),
         currentUntil(edit));
   }
 
@@ -209,13 +225,11 @@ class RouteEditComputation {
   @NotNull
   private TradeRouteResult resultOf(
       @NotNull PreparedEdit edit, @NotNull List<ComputedRoute> routes) {
-    return new TradeRouteResult(
+    return TradeRouteResult.ofRoutes(
         edit.request().data().version(),
         describer.describe(routes, edit.request()).stream()
             .map(route -> withEdits(route, edit))
-            .toList(),
-        null,
-        null);
+            .toList());
   }
 
   /** Marks what the member did to the stops and compares the cargo with the one before. */
@@ -241,6 +255,7 @@ class RouteEditComputation {
         .withStops(stops)
         .withMarks(
             inputs.marks().stream().filter(mark -> present.contains(mark.terminalId())).toList())
+        .withRemovedTerminalIds(inputs.removed())
         .withChange(changeOf(route, edit));
   }
 
@@ -271,6 +286,15 @@ class RouteEditComputation {
   @NotNull
   private static RouteEditor editorOf(
       @NotNull PreparedEdit edit, @NotNull TravelLegTimes legs, @NotNull List<UUID> stops) {
-    return new RouteEditor(edit.request().query(), edit.request().snapshot(), legs, stops);
+    return editorOf(edit, legs, stops, () -> false);
+  }
+
+  @NotNull
+  private static RouteEditor editorOf(
+      @NotNull PreparedEdit edit,
+      @NotNull TravelLegTimes legs,
+      @NotNull List<UUID> stops,
+      @NotNull BooleanSupplier stopped) {
+    return new RouteEditor(edit.request().query(), edit.request().snapshot(), legs, stops, stopped);
   }
 }

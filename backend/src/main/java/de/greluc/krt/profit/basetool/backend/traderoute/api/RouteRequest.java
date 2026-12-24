@@ -31,10 +31,12 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import lombok.With;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -76,7 +78,7 @@ public record RouteRequest(
         Set<@NotNull UUID> excludedTerminalIds,
     @With @Valid RouteCommodityFilters commodities,
     @Valid RouteOfferFilters offers,
-    @Valid RouteAvoidances avoided,
+    @With @Valid RouteAvoidances avoided,
     @Min(1) @Max(RouteRequestLimits.MAX_RUNS) Integer plannedRuns) {
 
   /** Copies the lists and fills in what the request leaves out. */
@@ -102,6 +104,25 @@ public record RouteRequest(
     return ships == null
         || ships.stream().filter(Objects::nonNull).mapToInt(RouteShipEntry::ships).sum()
             <= RouteRequestLimits.MAX_SHIPS;
+  }
+
+  /**
+   * Whether each hangar ship flies once.
+   *
+   * @return {@code true} when no two entries name the same hangar ship
+   */
+  @JsonIgnore
+  @Schema(hidden = true)
+  @AssertTrue(message = "A hangar ship flies only once")
+  public boolean isEachHangarShipOnce() {
+    if (ships == null) {
+      return true;
+    }
+    Set<UUID> named = new HashSet<>();
+    return ships.stream()
+        .filter(Objects::nonNull)
+        .flatMap(ship -> Stream.ofNullable(ship.hangarShipId()))
+        .allMatch(named::add);
   }
 
   /**

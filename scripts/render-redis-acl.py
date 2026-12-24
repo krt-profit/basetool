@@ -93,7 +93,9 @@ def grants_outside(rendered: str, keys: tuple[str, ...], channels: tuple[str, ..
         tokens = line.split()
         if tokens[1] in OPERATOR_USERS:
             continue
-        for token in tokens[2:]:
+        for part in tokens[2:]:
+            # A selector is a parenthesised rule list of its own: (~keys:* +get).
+            token = part.removeprefix("(").removesuffix(")")
             selector = KEY_SELECTOR.match(token)
             if (
                 token in ("allkeys", "allchannels")
@@ -344,6 +346,15 @@ def selftest() -> int:
         check(
             f"{label} is found",
             grants_outside(rule, *session_prefixes) == [f"svc: {rule.split()[4]}"],
+        )
+    for rule, found in (
+        ("user svc on #0 -@all (~ingest:* +get)", "~ingest:*"),
+        ("user svc on #0 -@all (+get allkeys)", "allkeys"),
+        ("user svc on #0 -@all (+get ~*)", "~*"),
+    ):
+        check(
+            f"{found} inside a selector is found",
+            grants_outside(rule, *session_prefixes) == [f"svc: {found}"],
         )
     check(
         "the operator's users are exempt",

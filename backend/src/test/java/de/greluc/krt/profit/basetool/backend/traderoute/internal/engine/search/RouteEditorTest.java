@@ -217,13 +217,18 @@ class RouteEditorTest {
         query.withForcedTerminalIds(Set.copyOf(ids)),
         market.snapshot(),
         HandMadeMarket.legs(),
-        ids);
+        ids,
+        () -> false);
   }
 
   private static RouteEditor editor(
       RouteInstances.Market market, RouteQuery query, List<UUID> stops) {
     return new RouteEditor(
-        query.withForcedTerminalIds(Set.copyOf(stops)), market.snapshot(), market.legs(), stops);
+        query.withForcedTerminalIds(Set.copyOf(stops)),
+        market.snapshot(),
+        market.legs(),
+        stops,
+        () -> false);
   }
 
   private static List<RoutePlan> search(RouteInstances.Market market, RouteQuery query) {

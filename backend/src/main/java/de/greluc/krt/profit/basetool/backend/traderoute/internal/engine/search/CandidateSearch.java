@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.Ca
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.HeldCargo;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -43,7 +44,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * the objective fastest they are compared by the profit per hour. Serves one thread.
  *
  * <p>The ships of a convoy are first compared with one common hold and purse; only the best of
- * those are planned ship by ship.
+ * those are planned ship by ship, and a few of them even when the comparison is stopped.
  */
 public final class CandidateSearch {
 
@@ -52,6 +53,9 @@ public final class CandidateSearch {
 
   /** How many terminals of each ranking a convoy plans ship by ship. */
   private static final int FINALISTS = 20;
+
+  /** How many terminals of each ranking a convoy plans ship by ship even after a stop. */
+  private static final int PLANNED_AFTER_STOP = 3;
 
   private final CandidateQuestion question;
   private final Set<UUID> always;
@@ -86,7 +90,7 @@ public final class CandidateSearch {
     this.always = Set.copyOf(always);
     this.stopped = stopped;
     this.ground = RouteGround.of(query, snapshot, legTimes);
-    this.orders = new GivenOrders(ground);
+    this.orders = new GivenOrders(ground, () -> false);
     this.flights = new OnwardFlights(ground);
     this.order = ground.market().orderOf(question.stops());
     this.convoy = query.ships().size() > 1;
@@ -107,19 +111,21 @@ public final class CandidateSearch {
       }
       rate(stop, !convoy).ifPresent(candidates::add);
     }
-    if (convoy) {
-      candidates =
-          Stream.of(
-                  bestHere(candidates, FINALISTS),
-                  bestWithOnward(candidates, FINALISTS),
-                  candidates.stream().filter(this::isAlwaysShown).toList())
-              .flatMap(List::stream)
-              .distinct()
-              .takeWhile(_ -> !stopped.getAsBoolean())
-              .flatMap(candidate -> rate(candidate.stop(), true).stream())
-              .toList();
-    }
-    return shown(candidates);
+    return shown(convoy ? plannedShipByShip(candidates) : candidates);
+  }
+
+  /** Plans the best terminals of both rankings and those always shown for every ship. */
+  @NotNull
+  private List<Candidate> plannedShipByShip(@NotNull List<Candidate> candidates) {
+    Set<Candidate> best = new LinkedHashSet<>(bestHere(candidates, PLANNED_AFTER_STOP));
+    best.addAll(bestWithOnward(candidates, PLANNED_AFTER_STOP));
+    Set<Candidate> others = new LinkedHashSet<>(bestHere(candidates, FINALISTS));
+    others.addAll(bestWithOnward(candidates, FINALISTS));
+    candidates.stream().filter(this::isAlwaysShown).forEach(others::add);
+    others.removeAll(best);
+    return Stream.concat(best.stream(), others.stream().takeWhile(_ -> !stopped.getAsBoolean()))
+        .flatMap(finalist -> rate(finalist.stop(), true).stream())
+        .toList();
   }
 
   /** Lists the terminals that are not on the route yet and trade what is asked for. */

@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
-import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import java.time.Instant;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
@@ -37,7 +36,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param currentUntil when the first price of its data changes its age band
  * @param request the working request
  * @param ships what the route counts with for each of the member's ships
- * @param vanished what the request avoids and nobody knows any more
+ * @param vanished how many avoided connections and systems there are no more; the request leaves
+ *     them out
  * @param work the computation
  */
 public record RouteTask(
@@ -47,7 +47,7 @@ public record RouteTask(
     @NotNull Instant currentUntil,
     @NotNull RouteRequest request,
     @NotNull @Unmodifiable List<RouteJobShip> ships,
-    @NotNull RouteAvoidances vanished,
+    int vanished,
     @NotNull RouteWork work) {
 
   /** Copies the ships. */

@@ -55,6 +55,9 @@ public enum TradeRouteProblemCode implements ProblemCode {
   /** The queue of the edit steps is full. */
   TRADE_ROUTE_FAST_LANE_BUSY(HttpStatus.SERVICE_UNAVAILABLE),
 
+  /** Two edit steps of the member wait or run already (REQ-TRADE-042). */
+  TRADE_ROUTE_EDIT_LIMIT_REACHED(HttpStatus.TOO_MANY_REQUESTS),
+
   /** An edit names a result that holds no route (REQ-TRADE-050). */
   TRADE_ROUTE_BASE_NOT_USABLE(HttpStatus.CONFLICT),
 

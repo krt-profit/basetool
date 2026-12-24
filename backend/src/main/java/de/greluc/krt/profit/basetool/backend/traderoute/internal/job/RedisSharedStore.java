@@ -31,70 +31,84 @@ import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
-/** Keeps the values in Redis, where every replica sees them. */
+/**
+ * Keeps the values in Redis, where every replica of the same version sees them. An update finds
+ * nothing an earlier version wrote.
+ */
 @RequiredArgsConstructor
 class RedisSharedStore implements SharedStore {
 
+  private static final String ROOT = "traderoute:";
+
   private final StringRedisTemplate redis;
+
+  /** The application's version. */
+  private final String version;
+
+  @NotNull
+  private String full(@NotNull String key) {
+    return ROOT + version + ":" + key;
+  }
 
   @NotNull
   @Override
   public Optional<String> read(@NotNull String key) {
-    return ask(() -> Optional.ofNullable(redis.opsForValue().get(key)));
+    return ask(() -> Optional.ofNullable(redis.opsForValue().get(full(key))));
   }
 
   @Override
   public void write(@NotNull String key, @NotNull String value, @NotNull Duration lifetime) {
-    tell(() -> redis.opsForValue().set(key, value, lifetime));
+    tell(() -> redis.opsForValue().set(full(key), value, lifetime));
   }
 
   @Override
   public boolean claim(@NotNull String key, @NotNull String value, @NotNull Duration lifetime) {
-    return ask(() -> Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(key, value, lifetime)));
+    return ask(
+        () -> Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(full(key), value, lifetime)));
   }
 
   @NotNull
   @Override
   public Optional<String> swap(
       @NotNull String key, @NotNull String value, @NotNull Duration lifetime) {
-    return ask(() -> Optional.ofNullable(redis.opsForValue().setGet(key, value, lifetime)));
+    return ask(() -> Optional.ofNullable(redis.opsForValue().setGet(full(key), value, lifetime)));
   }
 
   @Override
   public boolean prolong(@NotNull String key, @NotNull Duration lifetime) {
-    return ask(() -> Boolean.TRUE.equals(redis.expire(key, lifetime)));
+    return ask(() -> Boolean.TRUE.equals(redis.expire(full(key), lifetime)));
   }
 
   @Override
   public void remove(@NotNull String key) {
-    tell(() -> redis.delete(key));
+    tell(() -> redis.delete(full(key)));
   }
 
   @Override
   public void add(@NotNull String key, @NotNull String member, @NotNull Duration lifetime) {
     tell(() -> {
-      redis.opsForSet().add(key, member);
-      redis.expire(key, lifetime);
+      redis.opsForSet().add(full(key), member);
+      redis.expire(full(key), lifetime);
     });
   }
 
   @Override
   public void take(@NotNull String key, @NotNull String member) {
-    tell(() -> redis.opsForSet().remove(key, member));
+    tell(() -> redis.opsForSet().remove(full(key), member));
   }
 
   @NotNull
   @Unmodifiable
   @Override
   public Set<String> members(@NotNull String key) {
-    Set<String> members = ask(() -> redis.opsForSet().members(key));
+    Set<String> members = ask(() -> redis.opsForSet().members(full(key)));
     return members == null ? Set.of() : Set.copyOf(members);
   }
 
   @Override
   public long count(@NotNull String key, @NotNull Duration lifetime) {
     claim(key, "0", lifetime);
-    return Objects.requireNonNull(ask(() -> redis.opsForValue().increment(key)));
+    return Objects.requireNonNull(ask(() -> redis.opsForValue().increment(full(key))));
   }
 
   private static <T> T ask(@NotNull Supplier<T> question) {

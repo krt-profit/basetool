@@ -24,12 +24,16 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Base64;
+import java.util.Optional;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
+import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Writes a value as compressed JSON text and reads it back. */
+@Slf4j
 final class CompactJson {
 
   private CompactJson() {}
@@ -59,15 +63,17 @@ final class CompactJson {
    * @param text what {@link #write} returned
    * @param type the value's type
    * @param <T> the value's type
-   * @return the value
+   * @return the value, or nothing when the text holds none
    */
   @NotNull
-  static <T> T read(@NotNull JsonMapper json, @NotNull String text, @NotNull Class<T> type) {
+  static <T> Optional<T> read(
+      @NotNull JsonMapper json, @NotNull String text, @NotNull Class<T> type) {
     try (GZIPInputStream compressed =
         new GZIPInputStream(new ByteArrayInputStream(Base64.getDecoder().decode(text)))) {
-      return json.readValue(compressed, type);
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
+      return Optional.of(json.readValue(compressed, type));
+    } catch (IOException | IllegalArgumentException | JacksonException e) {
+      log.warn("A stored {} cannot be read and counts as gone.", type.getSimpleName(), e);
+      return Optional.empty();
     }
   }
 }

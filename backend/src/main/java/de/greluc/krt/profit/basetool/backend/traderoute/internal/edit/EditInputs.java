@@ -36,6 +36,7 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param stops the stops of the route
  * @param marks what the member found sold out or unwanted
+ * @param removed the terminals the member took off the route
  * @param mode what happens to the cargo planned so far
  * @param planned the cargo so far, which stays or is compared with
  * @param before the figures of the route with that cargo, or {@code null} without a base
@@ -48,6 +49,7 @@ import org.jetbrains.annotations.Unmodifiable;
 public record EditInputs(
     @NotNull @Unmodifiable List<EditedStop> stops,
     @NotNull @Unmodifiable List<RouteMark> marks,
+    @NotNull @Unmodifiable Set<UUID> removed,
     @NotNull RouteCargoMode mode,
     @NotNull @Unmodifiable List<PlannedTrade> planned,
     @Nullable TradeRouteFigures before,
@@ -61,6 +63,7 @@ public record EditInputs(
   public EditInputs {
     stops = List.copyOf(stops);
     marks = List.copyOf(marks);
+    removed = Set.copyOf(removed);
     planned = List.copyOf(planned);
     taken = List.copyOf(taken);
   }

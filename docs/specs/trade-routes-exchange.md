@@ -520,6 +520,7 @@ Besides the exchange's gate contract (`404 NOT_FOUND`, `403 SCOPE_MISSING`, `403
 | `TRADE_ROUTE_SEARCH_BUSY` | 503 | the exchange's search slot is taken |
 | `TRADE_ROUTE_LONG_SLOT_FULL` | 503 | the long slot's queue is full |
 | `TRADE_ROUTE_FAST_LANE_BUSY` | 503 | the fast lane's queue is full |
+| `TRADE_ROUTE_EDIT_LIMIT_REACHED` | 429 | two edit steps of the member wait or run already, web and exchange together |
 | `TRADE_ROUTE_JOB_EXPIRED` | 404 | a job or base job unknown, expired or of another member or channel |
 | `TRADE_ROUTE_BASE_NOT_USABLE` | 409 | a list result named as base or saved, or a flight base whose counter moved |
 | `TRADE_ROUTE_UNKNOWN_REFERENCE` | 400 | an id that names no terminal, system, commodity, category, ship type, drive or hangar ship |
@@ -528,7 +529,7 @@ Besides the exchange's gate contract (`404 NOT_FOUND`, `403 SCOPE_MISSING`, `403
 | `TRADE_ROUTE_SYSTEM_UNREACHABLE` | 400 | start, end and forced terminals that cannot all reach each other; `starSystems` names the systems out of reach (REQ-TRADE-029) |
 | `TRADE_ROUTE_POSITION_INVALID` | 400 | a position outside the route |
 | `TRADE_ROUTE_MARK_INVALID` | 400 | a mark for a terminal not on the route |
-| `TRADE_ROUTE_PATH_NOT_FITTING` | 409 | a taken buy-sell path that no longer fits current data, hold or cash |
+| `TRADE_ROUTE_PATH_NOT_FITTING` | 409 | a taken buy-sell path without an offer on both sides in the current data; one that does not fit hold or cash ends the job with this code as its result's `refusal` |
 | `TRADE_ROUTE_BUILD_START_INVALID` | 400 | a build start without a start terminal |
 | `TRADE_ROUTE_HOLD_NOT_ALLOWED` | 400 | `priorCargo: HOLD` on a step that does more than append one stop |
 | `TRADE_ROUTE_NOT_FOUND` | 404 | an unknown or foreign saved route |

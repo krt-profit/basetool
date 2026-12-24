@@ -167,7 +167,7 @@ class JobLaneTest {
   }
 
   private static JobLane lane(int slots, int queue, int share, boolean webFirst, boolean oneEach) {
-    return new JobLane("test-lane", new JobLane.Rules(slots, queue, share, webFirst, oneEach));
+    return new JobLane("test-lane", new JobLane.Rules(slots, queue, share, webFirst, oneEach, ALL));
   }
 
   private static JobOwner web() {

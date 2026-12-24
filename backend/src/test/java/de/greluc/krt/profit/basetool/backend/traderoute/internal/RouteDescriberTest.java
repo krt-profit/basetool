@@ -60,7 +60,6 @@ import de.greluc.krt.profit.basetool.backend.travel.api.ClosureReason;
 import de.greluc.krt.profit.basetool.backend.travel.api.Detour;
 import de.greluc.krt.profit.basetool.backend.travel.api.PathPoint;
 import de.greluc.krt.profit.basetool.backend.travel.api.PathSection;
-import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGap;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
@@ -197,7 +196,7 @@ class RouteDescriberTest {
   @Test
   void whatAMemberGetsSurvivesTheStore() {
     JsonMapper json = JsonMapper.builder().build();
-    TradeRouteResult result = new TradeRouteResult("v1", List.of(describe(3_600.0)), null, null);
+    TradeRouteResult result = TradeRouteResult.ofRoutes("v1", List.of(describe(3_600.0)));
 
     assertThat(json.readValue(json.writeValueAsBytes(result), TradeRouteResult.class))
         .isEqualTo(result);
@@ -279,7 +278,7 @@ class RouteDescriberTest {
         snapshot,
         TravelConditions.WITHOUT_SHIP,
         List.of(),
-        RouteAvoidances.DEFAULT);
+        0);
   }
 
   private static RouteTerminal terminal(UUID id) {

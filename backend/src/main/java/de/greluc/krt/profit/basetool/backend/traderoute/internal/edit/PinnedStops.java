@@ -42,6 +42,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param endTerminalId the last stop, or {@code null} for the engine's choice
  * @param required the terminals that must be stops
  * @param positions the pinned stops with their position counted from zero
+ * @param removed the terminals the member took off the route
  * @param marks what the member found sold out or unwanted
  */
 record PinnedStops(
@@ -49,6 +50,7 @@ record PinnedStops(
     @Nullable UUID endTerminalId,
     @NotNull @Unmodifiable Set<UUID> required,
     @NotNull @Unmodifiable Map<UUID, Integer> positions,
+    @NotNull @Unmodifiable Set<UUID> removed,
     @NotNull @Unmodifiable List<RouteMark> marks) {
 
   /**
@@ -78,6 +80,7 @@ record PinnedStops(
             .filter(Objects::nonNull)
             .collect(Collectors.toSet()),
         positions,
+        draft.removed(),
         draft.marks());
   }
 
@@ -102,6 +105,7 @@ record PinnedStops(
         positions,
         positions.keySet(),
         Set.of(),
+        removed,
         marks);
   }
 }

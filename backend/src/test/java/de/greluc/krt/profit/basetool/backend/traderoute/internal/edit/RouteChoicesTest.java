@@ -41,6 +41,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteFigures;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteOnwardHop;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
@@ -49,9 +50,12 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteSetti
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.IntStream;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * What a member can choose from while editing: terminals for a further stop, better stops and more
@@ -147,8 +151,9 @@ class RouteChoicesTest {
 
   @Test
   void aRouteIsBuiltFromItsStartTerminal() {
-    RouteEdit nothing = new RouteEdit(null, three.withStartTerminalId(id("A")), List.of(), null);
-    RouteEdit nowhere = new RouteEdit(null, three, List.of(), null);
+    RouteEdit nothing =
+        new RouteEdit(null, three.withStartTerminalId(id("A")), List.of(), null, null);
+    RouteEdit nowhere = new RouteEdit(null, three, List.of(), null, null);
 
     TradeRouteCandidates found = choices(nothing, 1, false, null);
 
@@ -232,6 +237,7 @@ class RouteChoicesTest {
                 new RouteEditStop(id("A"), null),
                 new RouteEditStop(id("B"), true),
                 new RouteEditStop(id("C"), null)),
+            null,
             null);
 
     TradeRoute free = routeOf(desk.optimise(EditDesk.onto(base)));
@@ -257,12 +263,42 @@ class RouteChoicesTest {
   }
 
   @Test
+  void aRemovedStopStaysOffTheSearchForBetterStopsUntilItIsWantedAgain() {
+    RouteJob base = desk.plan(three, "A", "B", "D");
+    RouteJob without = desk.replan(base, "A", "B");
+
+    TradeRoute better = routeOf(desk.optimise(EditDesk.onto(without)));
+
+    assertThat(terminals(routeOf(desk.optimise(EditDesk.onto(base))))).contains("D");
+    assertThat(terminals(better)).doesNotContain("D");
+    assertThat(better.removedTerminalIds()).containsExactly(id("D"));
+    assertThat(terminals(routeOf(desk.optimise(allowing(without))))).contains("D");
+    RouteJob again = desk.replan(without, "A", "B", "D");
+    assertThat(routeOf(again).removedTerminalIds()).isEmpty();
+  }
+
+  @Test
+  void whatWasRemovedStaysOffWithoutABaseAndAsLongAsTheRequestDoesNotNameIt() {
+    RouteEdit expired = new RouteEdit(null, three, EditDesk.stops("A", "B"), null, Set.of(id("D")));
+    RouteJob without = desk.replan(expired, RouteCargoMode.REPLAN);
+    RouteRequest naming = three.withForcedTerminalIds(Set.of(id("D")));
+    RouteEdit named = new RouteEdit(new RouteBase(without.id(), 0), naming, null, null, null);
+
+    assertThat(terminals(routeOf(desk.optimise(EditDesk.onto(without))))).doesNotContain("D");
+    assertThat(terminals(routeOf(desk.optimise(named)))).contains("D");
+  }
+
+  private static RouteEdit allowing(RouteJob base) {
+    return new RouteEdit(new RouteBase(base.id(), 0), null, null, null, Set.of());
+  }
+
+  @Test
   void freedRoomTakesWhatElseSells() {
     world.sells("A", "wax", 10).buys("B", "wax", 40).sells("A", "salt", 10).buys("B", "salt", 30);
     EditDesk full = new EditDesk(world);
     RouteJob base = full.plan(three, "A", "B");
     RouteMark mark = new RouteMark(id("A"), id("ore"), TradeSide.PURCHASE, 60);
-    RouteEdit marked = new RouteEdit(new RouteBase(base.id(), 0), null, null, List.of(mark));
+    RouteEdit marked = new RouteEdit(new RouteBase(base.id(), 0), null, null, List.of(mark), null);
 
     List<TradeRouteAlternative> found =
         Objects.requireNonNull(full.alternatives(marked, 0).result()).alternatives();
@@ -274,12 +310,47 @@ class RouteChoicesTest {
     assertThat(routeOf(full.take(cut, taken("wax", 25), taken("salt", 15))).lots())
         .extracting(lot -> lot.scuPerShip().getFirst())
         .containsExactlyInAnyOrder(60, 25, 15);
-    refuses(
-        () -> full.take(cut, taken("wax", 25), taken("salt", 16)),
-        TradeRouteProblemCode.TRADE_ROUTE_PATH_NOT_FITTING);
+    TradeRouteResult tooMuch =
+        Objects.requireNonNull(full.take(cut, taken("wax", 25), taken("salt", 16)).result());
+    assertThat(tooMuch.refusal()).isEqualTo(TradeRouteProblemCode.TRADE_ROUTE_PATH_NOT_FITTING);
+    assertThat(tooMuch.routes()).isEmpty();
     refuses(
         () -> full.take(cut, new RouteTakenTrade(id("wax"), 0, 99, 1)),
         TradeRouteProblemCode.TRADE_ROUTE_PATH_NOT_FITTING);
+    refuses(
+        () -> full.take(cut, new RouteTakenTrade(id("gas"), 0, 1, 1)),
+        TradeRouteProblemCode.TRADE_ROUTE_PATH_NOT_FITTING);
+  }
+
+  @Test
+  void aRemovedTerminalNobodyKnowsIsNotKept() {
+    RouteJob base = desk.plan(three, "A", "B");
+    RouteEdit edit =
+        new RouteEdit(
+            new RouteBase(base.id(), 0), null, null, null, Set.of(id("C"), id("nowhere")));
+
+    assertThat(routeOf(desk.replan(edit, RouteCargoMode.REPLAN)).removedTerminalIds())
+        .containsExactly(id("C"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {1, 3})
+  void shipsThatKeepTheirWholeHoldFreeTradeNothing(int ships) {
+    RouteWorld reserved =
+        new RouteWorld().terminals("A", "B", "C").sells("A", "ore", 100).buys("B", "ore", 150);
+    IntStream.range(0, ships).forEach(_ -> reserved.ship(0, 1_000L));
+    EditDesk idle = new EditDesk(reserved);
+    RouteJob base = idle.plan(three, "A", "B");
+
+    assertThat(routeOf(base).lots()).isEmpty();
+    assertThat(routeOf(idle.keep(base)).lots()).isEmpty();
+    assertThat(
+            Objects.requireNonNull(idle.alternatives(EditDesk.onto(base), 0).result())
+                .alternatives())
+        .isEmpty();
+    assertThat(Objects.requireNonNull(idle.take(base, taken("ore", 1)).result()).refusal())
+        .isEqualTo(TradeRouteProblemCode.TRADE_ROUTE_PATH_NOT_FITTING);
+    assertThat(routeOf(idle.optimise(EditDesk.onto(base))).lots()).isEmpty();
   }
 
   private static RouteTakenTrade taken(String commodity, int scu) {

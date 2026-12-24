@@ -127,7 +127,7 @@ final class EditDesk {
 
   /** Plans the cargo of stops without a base. */
   RouteJob plan(RouteRequest request, String... stops) {
-    return replan(new RouteEdit(null, request, stops(stops), null), RouteCargoMode.REPLAN);
+    return replan(new RouteEdit(null, request, stops(stops), null, null), RouteCargoMode.REPLAN);
   }
 
   /** Plans the cargo anew on other stops. */
@@ -175,7 +175,7 @@ final class EditDesk {
   /** Edits a job's route, with its stops unless others are named. */
   static RouteEdit onto(RouteJob base, String... stops) {
     return new RouteEdit(
-        new RouteBase(base.id(), 0), null, stops.length == 0 ? null : stops(stops), null);
+        new RouteBase(base.id(), 0), null, stops.length == 0 ? null : stops(stops), null, null);
   }
 
   static List<RouteEditStop> stops(String... names) {

@@ -125,6 +125,7 @@ public class RouteDescriber {
         plan.lots().stream().map(RouteDescriber::describe).toList(),
         shares(plan, request.query().ships(), seconds),
         List.of(),
+        Set.of(),
         missing(request.forced(), stops),
         null);
   }

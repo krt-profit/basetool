@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.CargoAboard.Cut;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -58,9 +59,10 @@ final class CargoTrim {
    *
    * @param ceiling tells whether what is left aboard may reach a value
    * @param needed the value below which the route is of no use
+   * @param stopped asked before every cut; once it says yes, the rest stays aboard
    * @return whether the route may have that value; if not, cargo that does not pay is still aboard
    */
-  boolean run(@NotNull CargoCeiling ceiling, double needed) {
+  boolean run(@NotNull CargoCeiling ceiling, double needed, @NotNull BooleanSupplier stopped) {
     do {
       if (!ceiling.allows(cargo.plans(), needed)) {
         return false;
@@ -69,7 +71,7 @@ final class CargoTrim {
       if (best != null) {
         cargo.keep(best);
       }
-    } while (best != null);
+    } while (best != null && !stopped.getAsBoolean());
     return true;
   }
 

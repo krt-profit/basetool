@@ -40,6 +40,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param pinnedPositions the stops that keep their place, with their position counted from zero
  * @param standing the stops of an edited route that stay, whatever the request excludes or avoids
  * @param offered the terminals that may be stops whatever the place filters
+ * @param removed the terminals that are no stop, although the request does not exclude them
  * @param marks what the member found sold out or unwanted
  */
 public record RouteScope(
@@ -50,6 +51,7 @@ public record RouteScope(
     @NotNull @Unmodifiable Map<UUID, Integer> pinnedPositions,
     @NotNull @Unmodifiable Set<UUID> standing,
     @NotNull @Unmodifiable Set<UUID> offered,
+    @NotNull @Unmodifiable Set<UUID> removed,
     @NotNull @Unmodifiable List<RouteMark> marks) {
 
   /** Copies the collections. */
@@ -58,6 +60,7 @@ public record RouteScope(
     pinnedPositions = Map.copyOf(pinnedPositions);
     standing = Set.copyOf(standing);
     offered = Set.copyOf(offered);
+    removed = Set.copyOf(removed);
     marks = List.copyOf(marks);
   }
 
@@ -76,6 +79,7 @@ public record RouteScope(
         request.endTerminalId(),
         request.forcedTerminalIds(),
         Map.of(),
+        Set.of(),
         Set.of(),
         Set.of(),
         List.of());
@@ -98,6 +102,7 @@ public record RouteScope(
         Map.of(),
         stops,
         Set.of(),
+        Set.of(),
         marks);
   }
 
@@ -117,6 +122,7 @@ public record RouteScope(
         pinnedPositions,
         standing,
         offered,
+        removed,
         marks);
   }
 }

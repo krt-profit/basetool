@@ -1298,6 +1298,12 @@ member out):
   so Redis manages the boundary itself instead of ceding it to the kernel OOM-killer. Raised from
   `192mb` / 256 MB by ADR-0085 for the 5000-account session index; this requirement kept quoting the
   pre-ADR-0085 pair until 2026-09-08, so its acceptance list contradicted the shipped compose file.
+  The route jobs (REQ-TRADE-039) share `redis-shared`: a stored result with five routes of 10 stops,
+  20 commodity lots and 10 ships takes 93 KB (measured with random ids, which compress worst;
+  `StoredRouteTest` keeps it below 128 KB), an edit's single route about a fifth of that, a job's request
+  a few KB. A member keeps at most 40 jobs (`traderoute.jobs.kept`) for 30 minutes after they end, so
+  4 MB at the very most and well below 1 MB with ordinary editing; 100 members at that maximum at the
+  same time take about 400 MB.
 - **Session-safe eviction — `noeviction`.** `--maxmemory-policy noeviction` is **mandatory**:
   evicting a session key is a silent logout, so at the ceiling Redis refuses **new** writes (a failed
   login) while every live session survives. An evicting policy (`allkeys-*` / `volatile-*`) is a

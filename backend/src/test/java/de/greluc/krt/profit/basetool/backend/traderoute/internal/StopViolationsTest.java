@@ -31,7 +31,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.StopViolation;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
-import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import java.util.List;
@@ -72,7 +71,7 @@ class StopViolationsTest {
                 List.of()),
             TravelConditions.WITHOUT_SHIP,
             List.of(),
-            RouteAvoidances.DEFAULT);
+            0);
 
     assertThat(new StopViolations(request).of(List.of(MINE, CITY)))
         .containsExactly(

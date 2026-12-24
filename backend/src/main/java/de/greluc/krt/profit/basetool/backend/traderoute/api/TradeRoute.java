@@ -50,6 +50,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param lots which cargo is bought where and sold where
  * @param ships what each ship does, in the order of the request
  * @param marks what the member found sold out or unwanted
+ * @param removedTerminalIds the terminals the member took off the route, which a search for better
+ *     stops leaves out (REQ-TRADE-063)
  * @param missingForcedTerminalIds the forced terminals not on the route (REQ-TRADE-061)
  * @param change how the route differs from the one it was edited from, or {@code null} without one
  */
@@ -69,6 +71,7 @@ public record TradeRoute(
     @NotNull @Unmodifiable List<TradeRouteLot> lots,
     @NotNull @Unmodifiable List<TradeRouteShare> ships,
     @With @NotNull @Unmodifiable List<RouteMark> marks,
+    @With @NotNull @Unmodifiable Set<UUID> removedTerminalIds,
     @NotNull @Unmodifiable Set<UUID> missingForcedTerminalIds,
     @With @Nullable TradeRouteChange change) {
 
@@ -79,6 +82,7 @@ public record TradeRoute(
     lots = List.copyOf(lots);
     ships = List.copyOf(ships);
     marks = List.copyOf(marks);
+    removedTerminalIds = Set.copyOf(removedTerminalIds);
     missingForcedTerminalIds = Set.copyOf(missingForcedTerminalIds);
   }
 

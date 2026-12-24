@@ -122,7 +122,10 @@ final class OnwardFlights {
                 travel,
                 List.of(purse)));
     if (ground.goal().trims()) {
-      cargo.run(new CargoCeiling(ground.clock(), ground.goal(), hop, travel), RouteGoal.NO_ANSWER);
+      cargo.run(
+          new CargoCeiling(ground.clock(), ground.goal(), hop, travel),
+          RouteGoal.NO_ANSWER,
+          () -> false);
     }
     return cargo.route(false);
   }

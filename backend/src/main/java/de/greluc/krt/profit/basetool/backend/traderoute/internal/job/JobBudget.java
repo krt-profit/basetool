@@ -37,7 +37,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class JobBudget {
 
-  private static final String KEY = "traderoute:budget:";
+  private static final String KEY = "budget:";
   private static final int SECONDS = 60;
 
   private final SharedStore store;

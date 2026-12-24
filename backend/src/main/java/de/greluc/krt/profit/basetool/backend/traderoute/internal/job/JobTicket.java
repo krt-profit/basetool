@@ -23,7 +23,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
-import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -41,9 +40,11 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param kind what it computes
  * @param createdAt when it was asked for
  * @param runId the computation
+ * @param fingerprint the effective input it was asked with
  * @param request the working request
  * @param ships what the route counts with for each of the member's ships
- * @param vanished what the request avoids and nobody knows any more
+ * @param vanished how many avoided connections and systems there are no more; the request leaves
+ *     them out
  */
 public record JobTicket(
     @NotNull UUID id,
@@ -51,9 +52,10 @@ public record JobTicket(
     @NotNull RouteJobKind kind,
     @NotNull Instant createdAt,
     @With @NotNull UUID runId,
+    @NotNull String fingerprint,
     @NotNull RouteRequest request,
     @NotNull @Unmodifiable List<RouteJobShip> ships,
-    @NotNull RouteAvoidances vanished) {
+    int vanished) {
 
   /** Copies the ships. */
   public JobTicket {

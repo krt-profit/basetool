@@ -166,12 +166,15 @@ class RouteRequestResolverTest {
   }
 
   @Test
-  @DisplayName("an avoided system nobody knows any more is named, a live one is not")
-  void aVanishedAvoidanceIsNamed() {
+  @DisplayName("an avoided system that does not exist is left out and counted")
+  void aVanishedAvoidanceIsCounted() {
     RouteAvoidances avoided = new RouteAvoidances(Set.of(), Set.of(SYSTEM, UNKNOWN));
 
-    assertThat(resolver(10).resolve(new Draft().avoided(avoided).build(), MEMBER).vanished())
-        .isEqualTo(new RouteAvoidances(Set.of(), Set.of(UNKNOWN)));
+    ResolvedRequest resolved = resolver(10).resolve(new Draft().avoided(avoided).build(), MEMBER);
+
+    assertThat(resolved.vanished()).isEqualTo(1);
+    assertThat(resolved.request().avoided())
+        .isEqualTo(new RouteAvoidances(Set.of(), Set.of(SYSTEM)));
   }
 
   @Test
@@ -439,6 +442,7 @@ class RouteRequestResolverTest {
         new RouteShip(CATEGORY, 100, null, driveKnown, List.of()),
         null,
         driveKnown ? TestDrives.known(TestDrives.TS_2) : null,
+        null,
         null);
   }
 
@@ -516,7 +520,7 @@ class RouteRequestResolverTest {
 
     RouteRequest build() {
       return new RouteRequest(
-          List.of(new RouteShipEntry(UUID.randomUUID(), null, null, null, 0, null)),
+          List.of(new RouteShipEntry(UUID.randomUUID(), null, null, null, 0, null, null)),
           maxStops,
           false,
           start,

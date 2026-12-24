@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveSupport;
@@ -29,6 +30,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.OutfitCargo;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfit;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
@@ -36,15 +40,15 @@ import de.greluc.krt.profit.basetool.backend.travel.api.DriveRefusal;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDriveQuery;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrives;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -61,10 +65,15 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 class RouteShipResolver {
 
+  /** The slots whose part changes the drive or the hold. */
+  private static final Set<LoadoutSlotKind> ROUTE_SLOTS =
+      Set.of(LoadoutSlotKind.QUANTUM_DRIVE, LoadoutSlotKind.MODULE);
+
   private final ShipTypeRepository shipTypes;
   private final ShipRepository hangarShips;
   private final QuantumDriveCatalogue quantumDrives;
   private final ShipDrives shipDrives;
+  private final RouteShipOutfits shipOutfits;
 
   /**
    * Resolves the ship list.
@@ -87,27 +96,46 @@ class RouteShipResolver {
           supportByType.computeIfAbsent(type.getId(), _ -> quantumDrives.supportOf(type)));
       types.add(type);
     }
-    List<ShipDrive> drives = effectiveDrives(entries, types);
+    Map<UUID, ShipOutfit> outfits = shipOutfits.read(entries);
+    List<ShipDrive> drives = effectiveDrives(entries, types, outfits);
     List<FlyingShip> ships = new ArrayList<>();
     for (int index = 0; index < entries.size(); index++) {
       RouteShipEntry entry = entries.get(index);
       ShipDrive.Known drive = knownDrive(drives.get(index), entry, pointerTo(index));
-      ships.addAll(Collections.nCopies(entry.ships(), ship(entry, types.get(index), drive)));
+      UUID shipId = entry.hangarShipId();
+      ShipOutfit outfit = shipId == null ? null : outfits.get(shipId);
+      FlyingShip ship = ship(entry, types.get(index), drive, outfit);
+      ships.addAll(Collections.nCopies(entry.ships(), ship));
     }
     return List.copyOf(ships);
   }
 
+  /** Finds the drives; a hangar ship without a chosen one flies with its loadout's. */
   @NotNull
   private List<ShipDrive> effectiveDrives(
-      @NotNull List<RouteShipEntry> entries, @NotNull List<ShipType> types) {
+      @NotNull List<RouteShipEntry> entries,
+      @NotNull List<ShipType> types,
+      @NotNull Map<UUID, ShipOutfit> outfits) {
     List<ShipDriveQuery> queries = new ArrayList<>();
     for (int index = 0; index < entries.size(); index++) {
       RouteShipEntry entry = entries.get(index);
-      queries.add(
-          new ShipDriveQuery(
-              types.get(index).getId(), entry.hangarShipId(), entry.quantumDriveId()));
+      if (!fliesWithLoadoutDrive(entry)) {
+        queries.add(
+            new ShipDriveQuery(
+                types.get(index).getId(), entry.hangarShipId(), entry.quantumDriveId()));
+      }
     }
-    return shipDrives.effectiveOf(queries);
+    Iterator<ShipDrive> answers = shipDrives.effectiveOf(queries).iterator();
+    return entries.stream()
+        .map(entry ->
+            fliesWithLoadoutDrive(entry)
+                ? Objects.requireNonNull(outfits.get(entry.hangarShipId())).drive()
+                : answers.next())
+        .toList();
+  }
+
+  private static boolean fliesWithLoadoutDrive(@NotNull RouteShipEntry entry) {
+    return entry.hangarShipId() != null && entry.quantumDriveId() == null;
   }
 
   @Nullable
@@ -153,23 +181,49 @@ class RouteShipResolver {
 
   @NotNull
   private static FlyingShip ship(
-      @NotNull RouteShipEntry entry, @NotNull ShipType type, ShipDrive.@Nullable Known drive) {
-    int capacity = capacityOf(type);
-    if (capacity == 0) {
-      throw new BadRequestException("error.traderoute.ship.noCargo");
+      @NotNull RouteShipEntry entry,
+      @NotNull ShipType type,
+      ShipDrive.@Nullable Known drive,
+      @Nullable ShipOutfit outfit) {
+    ShipHold hold = outfit == null ? ShipHold.ofType(type) : ShipHold.of(type, outfit.cargo());
+    if (hold.scu() == 0) {
+      throw new BadRequestException(
+          outfit != null && outfit.cargo() instanceof OutfitCargo.Amount
+              ? "error.traderoute.ship.noCargoInLoadout"
+              : "error.traderoute.ship.noCargo");
     }
-    if (entry.reservedScu() > capacity) {
+    if (entry.reservedScu() > hold.scu()) {
       throw new BadRequestException("error.traderoute.ship.reserveAboveCapacity");
     }
     RouteShip ship =
         new RouteShip(
             type.getId(),
-            capacity - entry.reservedScu(),
+            hold.scu() - entry.reservedScu(),
             entry.startingCapital(),
             drive != null,
-            type.getContainerSizes() == null ? List.of() : type.getContainerSizes());
+            hold.containerSizes());
     return new FlyingShip(
-        ship, entry.hangarShipId(), drive, LandingPadSize.parse(type.getPadType()));
+        ship,
+        entry.hangarShipId(),
+        drive,
+        LandingPadSize.parse(type.getPadType()),
+        outfit == null ? null : described(outfit, hold, entry.quantumDriveId() != null));
+  }
+
+  @NotNull
+  private static RouteJobLoadout described(
+      @NotNull ShipOutfit outfit, @NotNull ShipHold hold, boolean driveChosen) {
+    return new RouteJobLoadout(
+        outfit.loadoutId(),
+        outfit.chosenGone(),
+        hold.estimated(),
+        outfit.standIns().stream().filter(part -> matters(part.kind(), driveChosen)).toList());
+  }
+
+  /** Whether a slot changes the route; one that is no equipment any more may have held cargo. */
+  private static boolean matters(@Nullable LoadoutSlotKind kind, boolean driveChosen) {
+    return kind == null
+        || (ROUTE_SLOTS.contains(kind) && !(driveChosen && kind == LoadoutSlotKind.QUANTUM_DRIVE));
   }
 
   @NotNull
@@ -202,11 +256,5 @@ class RouteShipResolver {
     if (type.getVehicleKind() != ShipVehicleKind.SPACESHIP) {
       throw new BadRequestException("error.traderoute.ship.noSpaceship");
     }
-  }
-
-  /** Returns the whole SCU of trade goods a ship type carries. */
-  private static int capacityOf(@NotNull ShipType type) {
-    BigDecimal scu = type.tradeCapacityScu();
-    return scu == null ? 0 : scu.setScale(0, RoundingMode.DOWN).intValueExact();
   }
 }

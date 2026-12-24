@@ -21,7 +21,9 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
 
 import java.time.Clock;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -33,17 +35,26 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 @Configuration
 class SharedStoreConfig {
 
+  /** What a build without a version counts as. */
+  private static final String UNVERSIONED = "dev";
+
   /**
    * The store every replica shares.
    *
    * @param redis the string template
+   * @param build the version and its build time, absent in a build without them
    * @return the store
    */
   @NotNull
   @Bean
   @ConditionalOnProperty(prefix = "traderoute.jobs", name = "redis-enabled", havingValue = "true")
-  SharedStore redisSharedStore(StringRedisTemplate redis) {
-    return new RedisSharedStore(redis);
+  SharedStore redisSharedStore(StringRedisTemplate redis, ObjectProvider<BuildProperties> build) {
+    return new RedisSharedStore(
+        redis,
+        build.stream()
+            .findFirst()
+            .map(known -> known.getVersion() + "@" + known.getTime())
+            .orElse(UNVERSIONED));
   }
 
   /**

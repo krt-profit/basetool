@@ -159,7 +159,7 @@ class EditedCargoTest {
                   holds,
                   plans.stream().map(plan -> withoutPurchasesAt(plan, stop)).toList());
 
-          for (CargoLot more : planner.alternatives(stops, holds, freed, stop)) {
+          for (CargoLot more : planner.alternatives(stops, holds, freed, stop, () -> false)) {
             List<CargoPlan> with = planner.add(stops, holds, freed, List.of(more)).orElseThrow();
 
             CargoInstances.assertPossible(with, stops, holds);

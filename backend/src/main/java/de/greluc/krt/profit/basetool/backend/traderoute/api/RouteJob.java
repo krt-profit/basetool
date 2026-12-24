@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
-import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -39,7 +38,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param deadlineSeconds how long the computation may take
  * @param request the working request, with what an edit changed in it (REQ-TRADE-063)
  * @param ships the member's ships, in the order of the result's ships
- * @param vanished what the request avoids and nobody knows any more, so that it has no effect
+ * @param vanished how many avoided connections and systems there are no more; the request leaves
+ *     them out
  * @param result what it found, the best so far while it runs; {@code null} before the first find
  */
 public record RouteJob(
@@ -52,7 +52,7 @@ public record RouteJob(
     long deadlineSeconds,
     @NotNull RouteRequest request,
     @NotNull @Unmodifiable List<RouteJobShip> ships,
-    @NotNull RouteAvoidances vanished,
+    int vanished,
     @Nullable TradeRouteResult result) {
 
   /** Copies the ships. */
