@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -56,11 +57,6 @@ class P4kCargoRoleImportTest {
 
   /** The fixture's Titan. */
   private static final UUID SHIP = P4kTestCatalogues.PLAYER_SHIP;
-
-  /** The ship type's columns that hold its cargo. */
-  private static final List<String> CARGO_COLUMNS =
-      List.of(
-          "scu", "freight_scu", "freight_complete", "installed_scu", "crafting_scu", "mining_scu");
 
   /** The place of the Titan's nose port in its loadout. */
   private static final int NOSE = 2;
@@ -125,9 +121,17 @@ class P4kCargoRoleImportTest {
     assertThat(ship.getCraftingScu()).isEqualByComparingTo("2");
     assertThat(ship.getMiningScu()).isEqualByComparingTo("0");
     List<String> encrypted = List.of(encryptedColumns.split(";"));
-    assertThat(CARGO_COLUMNS)
-        .allSatisfy(column ->
-            assertThat(origins.originOf(column, 1))
+    Map<String, Object> stored =
+        Map.of(
+            "scu", ship.getScu(),
+            "freight_scu", ship.getFreightScu(),
+            "freight_complete", ship.getFreightComplete(),
+            "installed_scu", ship.getInstalledScu(),
+            "crafting_scu", ship.getCraftingScu(),
+            "mining_scu", ship.getMiningScu());
+    assertThat(stored)
+        .allSatisfy((column, value) ->
+            assertThat(origins.originOf(column, value))
                 .as(column)
                 .isEqualTo(
                     encrypted.contains(column)

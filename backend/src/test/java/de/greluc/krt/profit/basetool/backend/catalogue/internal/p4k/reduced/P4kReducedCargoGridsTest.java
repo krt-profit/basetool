@@ -100,7 +100,7 @@ class P4kReducedCargoGridsTest {
   }
 
   @Test
-  void anotherFacility_andAMiningOnlyGrid_takeNoContainer() {
+  void aMiningOnlyGrid_takesNoContainer_andAPortWithoutAGridLeavesTheSizesUnknown() {
     grids.accept(
         P4kReducedCargoGrids.FACILITIES,
         json(
@@ -114,7 +114,8 @@ class P4kReducedCargoGridsTest {
         grid(2, SMALLEST, vector(2.5, 2.5, 2.5, false), vector(5, 5, 5, false), "true"));
     mount(grids, 1, 2);
 
-    assertThat(sizes(1, 2)).isEqualTo(new P4kSourced<>(List.of(), P4kValueOrigin.UNENCRYPTED));
+    assertThat(sizes(2)).isEqualTo(new P4kSourced<>(List.of(), P4kValueOrigin.UNENCRYPTED));
+    assertThat(sizes(1, 2)).isEqualTo(P4kSourced.absent());
   }
 
   @Test
