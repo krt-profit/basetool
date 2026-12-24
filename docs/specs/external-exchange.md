@@ -1018,8 +1018,12 @@ The feeds are `ExchangeFeedResource`, whose constants are the `exchange_change.r
 `ck_exchange_change_resource` allows: `BLUEPRINT`, `STOCK`, `SHIP`, `ORG_STOCK`, `REFINERY_ORDER`
 (REQ-XCH-051) and the read-only `BANK_REQUEST` (REQ-BXCH-003) and `JOB_ORDER` (REQ-OXCH-003). The
 resources a client writes are the separate `ExchangeResource` (REQ-XCH-022), each of which names its
-feed, so a switch over either type covers only the values it applies to. Loadouts will add the feed
-`LOADOUT` (REQ-LXCH-003) (specified, not implemented).
+feed, so a switch over either type covers only the values it applies to. Loadouts add the feed
+`LOADOUT` and, for the clients that may read the private notes, `LOADOUT_NOTE`, both keyed by
+loadout id (REQ-LXCH-003); their rows are sequenced, the route that reads them is specified and not
+implemented. The feed names each loadout once, whichever of the two changed last. A loadout that
+goes with its ship is announced by a `BEFORE DELETE` trigger on `ship`, because the cascade has
+removed it before an `AFTER` trigger could read it.
 
 `ORG_STOCK` entries name a unit (`exchange_change.org_unit_id`) instead of a member, and a
 `JOB_ORDER` entry names a unit or a member: a changed job-order fingerprint is logged for the
@@ -1041,7 +1045,9 @@ own entries and resolves every key against the member's current set (ADR-0406, R
   and `exchange_job_order_fingerprint` and `job_order_assignees` (a changed job-order fingerprint
   per unit and member, and an assignee's own note; `org_unit_membership` with `DELETE`, `org_unit`
   with its activation, `app_user` and `exchange_name_withholding` announce job orders too,
-  REQ-OXCH-003) — to their
+  REQ-OXCH-003), and `ship_loadout`, `ship_active_loadout`, `ship_loadout_note` and `share_code`
+  (a member's loadouts, which a ship's deletion, new owner or new type announces too,
+  REQ-LXCH-003) — to their
   triggers and runs bulk deletes,
   owner reassignment, a move to another place, a rebooking between personal and shared or between
   pools that keeps the lot's key and changes its split (`V304`), and user deletion through them.

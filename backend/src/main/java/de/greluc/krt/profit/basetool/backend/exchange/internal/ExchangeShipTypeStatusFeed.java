@@ -32,10 +32,10 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Keeps the {@code typeStatus} of the exchange ship feed fresh (REQ-XCH-017): when a catalogue
- * trigger changes the status of ship types, every ship of each type, of every member, comes into
- * the feed again in the trigger's transaction, attributed to whoever made the change. It changes no
- * hangar ship.
+ * Keeps the {@code typeStatus} of the exchange ship feed and the dormancy of the loadout feed fresh
+ * (REQ-XCH-017, REQ-LXCH-003): when a catalogue trigger changes the status of ship types, every
+ * ship and every loadout of each type, of every member, comes into its feed again in the trigger's
+ * transaction, attributed to whoever made the change. It changes no hangar ship.
  */
 @Component
 @RequiredArgsConstructor
@@ -47,7 +47,10 @@ public class ExchangeShipTypeStatusFeed implements ShipTypeStatusObserver {
   @Transactional(propagation = Propagation.MANDATORY)
   public @NotNull Map<UUID, ConceptMarkShipCounts> typeStatusesChanged(
       @NotNull List<ShipTypeStatusChange> changes) {
-    changes.forEach(change -> changeRepository.announceShipsOfType(change.shipTypeId()));
+    for (ShipTypeStatusChange change : changes) {
+      changeRepository.announceShipsOfType(change.shipTypeId());
+      changeRepository.announceLoadoutsOfType(change.shipTypeId());
+    }
     return Map.of();
   }
 }

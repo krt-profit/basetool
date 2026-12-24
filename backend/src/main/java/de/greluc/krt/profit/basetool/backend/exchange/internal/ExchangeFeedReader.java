@@ -27,10 +27,12 @@ import de.greluc.krt.profit.basetool.backend.patchchange.api.PatchChangeLabels;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -168,6 +170,24 @@ public class ExchangeFeedReader {
       @NotNull ExchangeFeedResource resource,
       @NotNull ExchangeFeedPosition after,
       int size) {
+    return changes(member, EnumSet.of(resource), after, size);
+  }
+
+  /**
+   * Returns the keys of some resources that changed after a position, each once in the order of its
+   * latest change, only from finished transactions.
+   *
+   * @param member the member
+   * @param resources the resources, whose keys name the same entities; never empty
+   * @param after the position
+   * @param size the page size
+   * @return the keys, how each was last changed, and where the next page starts
+   */
+  public @NotNull Changes changes(
+      @NotNull UUID member,
+      @NotNull Set<ExchangeFeedResource> resources,
+      @NotNull ExchangeFeedPosition after,
+      int size) {
     long watermark = changeRepository.watermark();
     return page(
         member,
@@ -175,7 +195,12 @@ public class ExchangeFeedReader {
         size,
         watermark,
         changeRepository.findChangedKeys(
-            member, resource.name(), after.tx(), after.seq(), watermark, size + 1));
+            member,
+            resources.stream().map(Enum::name).toList(),
+            after.tx(),
+            after.seq(),
+            watermark,
+            size + 1));
   }
 
   /**

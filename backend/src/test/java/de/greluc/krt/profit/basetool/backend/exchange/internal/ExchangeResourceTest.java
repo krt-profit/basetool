@@ -83,7 +83,9 @@ class ExchangeResourceTest {
             "BANK_REQUEST",
             "REFINERY_ORDER",
             "JOB_ORDER",
-            "LOANER");
+            "LOANER",
+            "LOADOUT",
+            "LOADOUT_NOTE");
   }
 
   @Test

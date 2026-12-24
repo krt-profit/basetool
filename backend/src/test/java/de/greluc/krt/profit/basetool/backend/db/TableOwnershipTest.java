@@ -298,6 +298,37 @@ class TableOwnershipTest {
                   Set.of("exchange_change", "app_user"),
                   "V469 loaner feed: a hide mark that comes, goes or moves announces the member's"
                       + " loaner of its type, read from ship (REQ-XCH-058).")),
+          Map.entry(
+              "trg_ship_loadout_exchange_change",
+              new Crossing(
+                  Set.of("exchange_change", "app_user", "ship"),
+                  "V791 loadout feed: every write of a loadout is sequenced for its ship's owner,"
+                      + " read from ship (REQ-LXCH-003).")),
+          Map.entry(
+              "trg_ship_loadouts_exchange_change",
+              new Crossing(
+                  Set.of("exchange_change", "app_user", "ship_loadout"),
+                  "V791 loadout feed: a ship that goes, changes its owner or changes its type"
+                      + " announces its loadouts, read from ship_loadout before the cascade takes"
+                      + " them (REQ-LXCH-003).")),
+          Map.entry(
+              "trg_ship_active_loadout_exchange_change",
+              new Crossing(
+                  Set.of("exchange_change", "app_user", "ship"),
+                  "V791 loadout feed: a changed active mark announces every loadout of the ship to"
+                      + " its owner, read from ship (REQ-LXCH-003).")),
+          Map.entry(
+              "trg_ship_loadout_note_exchange_change",
+              new Crossing(
+                  Set.of("exchange_change", "app_user", "ship"),
+                  "V791 loadout feed: a note write is sequenced as LOADOUT_NOTE for the owner of"
+                      + " the loadout's ship, read from ship (REQ-LXCH-003).")),
+          Map.entry(
+              "trg_share_code_exchange_change",
+              new Crossing(
+                  Set.of("exchange_change", "app_user", "ship", "ship_loadout"),
+                  "V791 loadout feed: a share that starts or ends announces its loadout to the"
+                      + " owner of the ship, read from ship_loadout and ship (REQ-LXCH-003).")),
           Map.entry("trg_location_exchange_change", locationReannouncement("place")),
           Map.entry("trg_city_exchange_change", locationReannouncement("city")),
           Map.entry("trg_space_station_exchange_change", locationReannouncement("space station")),
