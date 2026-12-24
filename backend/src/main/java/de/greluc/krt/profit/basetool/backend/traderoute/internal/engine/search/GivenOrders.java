@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.Po
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.StopOffers;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -39,6 +40,10 @@ import org.jetbrains.annotations.Nullable;
 final class GivenOrders {
 
   private final RouteGround ground;
+
+  /** Once it says yes, cargo that does not pay may stay aboard. */
+  private final BooleanSupplier stopped;
+
   private final CargoPlanner planner = new CargoPlanner();
 
   /** Plans the cargo of an order anew. */
@@ -125,7 +130,8 @@ final class GivenOrders {
     if (goal.trims()) {
       cargo.run(
           new CargoCeiling(ground.clock(), goal, order, ground.clock().travelSeconds(order)),
-          RouteGoal.NO_ANSWER);
+          RouteGoal.NO_ANSWER,
+          stopped);
     }
     return cargo.route(purses.size() == plans.size());
   }

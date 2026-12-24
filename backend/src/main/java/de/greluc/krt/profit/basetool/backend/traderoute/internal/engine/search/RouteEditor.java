@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -43,6 +44,7 @@ public final class RouteEditor {
   private final RouteGround ground;
   private final StopOrder order;
   private final GivenOrders orders;
+  private final BooleanSupplier stopped;
   private final CargoPlanner planner = new CargoPlanner();
 
   /**
@@ -52,15 +54,18 @@ public final class RouteEditor {
    * @param snapshot the data
    * @param legTimes the flight times of the request's ships
    * @param stops the terminals in flying order, without a round trip's return
+   * @param stopped asked again and again; once it says yes, an answer may be cut short
    */
   public RouteEditor(
       @NotNull RouteQuery query,
       @NotNull RouteSnapshot snapshot,
       @NotNull LegTimes legTimes,
-      @NotNull List<UUID> stops) {
+      @NotNull List<UUID> stops,
+      @NotNull BooleanSupplier stopped) {
+    this.stopped = stopped;
     this.ground = RouteGround.of(query.onStops(stops), snapshot, legTimes);
     this.order = ground.market().orderOf(stops);
-    this.orders = new GivenOrders(ground);
+    this.orders = new GivenOrders(ground, stopped);
   }
 
   /**
@@ -124,7 +129,8 @@ public final class RouteEditor {
             ground.evaluator().offersAlong(order),
             ground.evaluator().holds(),
             kept(lots).plans(),
-            stop)
+            stop,
+            stopped)
         .stream()
         .map(lot ->
             new ExtraTrade(

@@ -272,6 +272,32 @@ class CandidateSearchTest {
     assertThat(asked).hasValue(6);
   }
 
+  @Test
+  void aConvoyStoppedWhileItComparesShowsTheBestSoFarPlannedShipByShip() {
+    RouteInstances.Market market = RouteInstances.market(3, 40, 30);
+    List<UUID> route = market.terminalIds().subList(3, 6);
+    RouteQuery query =
+        named(RouteInstances.query(fleet(3, 3, true), 4, false, RouteObjective.MAX_PROFIT), route);
+    AtomicInteger asked = new AtomicInteger();
+
+    List<StopSuggestion> found =
+        new CandidateSearch(
+                query,
+                market.snapshot(),
+                market.legs(),
+                new CandidateQuestion(route, 3, null, null, false),
+                Set.of(),
+                () -> asked.incrementAndGet() > 20)
+            .run();
+
+    assertThat(found)
+        .hasSize(3)
+        .allSatisfy(suggestion ->
+            assertThat(suggestion.route())
+                .isEqualTo(
+                    editor(market, query, with(route, 3, terminalOf(suggestion, 3))).replan()));
+  }
+
   private static Map<List<Object>, List<Integer>> bought(List<RouteLot> lots) {
     return lots.stream()
         .collect(
@@ -322,7 +348,8 @@ class CandidateSearchTest {
 
   private static RouteEditor editor(
       RouteInstances.Market market, RouteQuery query, List<UUID> stops) {
-    return new RouteEditor(named(query, stops), market.snapshot(), market.legs(), stops);
+    return new RouteEditor(
+        named(query, stops), market.snapshot(), market.legs(), stops, () -> false);
   }
 
   private static List<StopSuggestion> candidates(

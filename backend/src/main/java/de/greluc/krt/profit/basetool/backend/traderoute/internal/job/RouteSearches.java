@@ -98,7 +98,6 @@ public class RouteSearches {
   @NotNull
   private TradeRouteResult describe(
       @NotNull List<ComputedRoute> routes, @NotNull ResolvedRequest request) {
-    return new TradeRouteResult(
-        request.data().version(), describer.describe(routes, request), null, null);
+    return TradeRouteResult.ofRoutes(request.data().version(), describer.describe(routes, request));
   }
 }

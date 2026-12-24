@@ -196,7 +196,8 @@ final class RouteEvaluator {
             goal,
             order,
             new CargoAboard(clock, order, plans, travel, payable ? holds : List.of(pool)));
-    return !goal.trims() || cargo.run(new CargoCeiling(clock, goal, order, travel), needed)
+    return !goal.trims()
+            || cargo.run(new CargoCeiling(clock, goal, order, travel), needed, () -> false)
         ? Optional.of(cargo.route(payable))
         : Optional.empty();
   }

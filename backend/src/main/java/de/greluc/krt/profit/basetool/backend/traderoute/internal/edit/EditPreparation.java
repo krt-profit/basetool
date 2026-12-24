@@ -35,10 +35,12 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteFigures;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.ResolvedRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteRequestResolver;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteScope;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import java.util.ArrayList;
@@ -48,6 +50,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -79,8 +82,13 @@ class EditPreparation {
       requireBase(draft);
     }
     Integer appended = mode == RouteCargoMode.HOLD ? appendedPosition(draft) : null;
-    return prepared(
-        draft, owner, mode, asked.taken(), new StopAsked(appended), UnaryOperator.identity());
+    PreparedEdit edit =
+        prepared(
+            draft, owner, mode, asked.taken(), new StopAsked(appended), UnaryOperator.identity());
+    if (mode == RouteCargoMode.ADD) {
+      requireOffered(edit);
+    }
+    return edit;
   }
 
   /**
@@ -169,6 +177,30 @@ class EditPreparation {
         UnaryOperator.identity());
   }
 
+  /** Refuses a taken trade that today's offers no longer hold; whether it fits shows the job. */
+  private static void requireOffered(@NotNull PreparedEdit edit) {
+    ResolvedRequest request = edit.request();
+    List<UUID> landings = new ArrayList<>(edit.inputs().terminalIds());
+    if (request.query().roundTrip()) {
+      landings.add(landings.getFirst());
+    }
+    Set<Offered> offered =
+        request.snapshot().offers().stream()
+            .map(offer -> new Offered(offer.terminalId(), offer.commodityId(), offer.side()))
+            .collect(Collectors.toSet());
+    for (RouteTakenTrade trade : edit.inputs().taken()) {
+      if (trade.buyStop() >= trade.sellStop()
+          || trade.sellStop() >= landings.size()
+          || !offered.contains(
+              new Offered(landings.get(trade.buyStop()), trade.commodityId(), TradeSide.PURCHASE))
+          || !offered.contains(
+              new Offered(landings.get(trade.sellStop()), trade.commodityId(), TradeSide.SALE))) {
+        throw new TradeRouteProblemException(
+            TradeRouteProblemCode.TRADE_ROUTE_PATH_NOT_FITTING, "error.traderoute.edit.path");
+      }
+    }
+  }
+
   @NotNull
   private EditDraft draft(@NotNull RouteEdit edit, @NotNull JobOwner owner) {
     if (edit.base() == null) {
@@ -241,7 +273,7 @@ class EditPreparation {
         new EditInputs(
             draft.stops(),
             draft.marks(),
-            draft.removed(),
+            known(draft.removed(), resolved.snapshot()),
             mode,
             plannedBefore(base, kept),
             figuresBefore(base, kept),
@@ -250,6 +282,14 @@ class EditPreparation {
             stop.soldCommodityId(),
             stop.onward(),
             EditInputs.AskedStops.of(resolved.request())));
+  }
+
+  /** Leaves out the terminals the data does not hold. */
+  @NotNull
+  private static Set<UUID> known(@NotNull Set<UUID> removed, @NotNull RouteSnapshot snapshot) {
+    return removed.stream()
+        .filter(snapshot.terminals()::containsKey)
+        .collect(Collectors.toUnmodifiableSet());
   }
 
   @NotNull
@@ -335,6 +375,16 @@ class EditPreparation {
     return new TradeRouteProblemException(
         TradeRouteProblemCode.TRADE_ROUTE_POSITION_INVALID, "error.traderoute.edit.position");
   }
+
+  /**
+   * One side of a commodity at a terminal.
+   *
+   * @param terminalId the terminal
+   * @param commodityId the commodity
+   * @param side what the route does with it there
+   */
+  private record Offered(
+      @NotNull UUID terminalId, @NotNull UUID commodityId, @NotNull TradeSide side) {}
 
   /**
    * The stop an edit asks about.

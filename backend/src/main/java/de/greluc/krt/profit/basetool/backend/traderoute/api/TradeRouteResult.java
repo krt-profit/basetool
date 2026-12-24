@@ -32,16 +32,44 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param routes the routes, the best first; one for an edit, none for a list
  * @param candidates the terminals for a further stop, or {@code null} for any other job
  * @param alternatives what else a stop can load, or {@code null} for any other job
+ * @param refusal why the edit could not be made, or {@code null} when it was
  */
 public record TradeRouteResult(
     @NotNull String dataVersion,
     @NotNull @Unmodifiable List<TradeRoute> routes,
     @Nullable TradeRouteCandidates candidates,
-    @Nullable @Unmodifiable List<TradeRouteAlternative> alternatives) {
+    @Nullable @Unmodifiable List<TradeRouteAlternative> alternatives,
+    @Nullable TradeRouteProblemCode refusal) {
 
   /** Copies the lists. */
   public TradeRouteResult {
     routes = List.copyOf(routes);
     alternatives = alternatives == null ? null : List.copyOf(alternatives);
+  }
+
+  /**
+   * Holds routes.
+   *
+   * @param dataVersion the data they were computed on
+   * @param routes the routes, the best first
+   * @return the result
+   */
+  @NotNull
+  public static TradeRouteResult ofRoutes(
+      @NotNull String dataVersion, @NotNull List<TradeRoute> routes) {
+    return new TradeRouteResult(dataVersion, routes, null, null, null);
+  }
+
+  /**
+   * Says why an edit could not be made.
+   *
+   * @param dataVersion the data it was tried on
+   * @param refusal the reason
+   * @return the result
+   */
+  @NotNull
+  public static TradeRouteResult refused(
+      @NotNull String dataVersion, @NotNull TradeRouteProblemCode refusal) {
+    return new TradeRouteResult(dataVersion, List.of(), null, null, refusal);
   }
 }

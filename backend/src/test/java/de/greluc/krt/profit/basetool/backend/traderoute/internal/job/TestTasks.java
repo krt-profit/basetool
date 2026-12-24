@@ -83,7 +83,7 @@ final class TestTasks {
   }
 
   static TradeRouteResult result(String dataVersion) {
-    return new TradeRouteResult(dataVersion, List.of(), null, null);
+    return TradeRouteResult.ofRoutes(dataVersion, List.of());
   }
 
   /** A computation that ends at once. */
