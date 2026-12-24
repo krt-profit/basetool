@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobsUnavailableException;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;

@@ -93,6 +93,7 @@ public final class NoStoreApiScopes {
           "/api/v1/starmap/measurements",
           "/api/v1/supply/**",
           "/api/v1/terms/**",
+          "/api/v1/trade-routes/**",
           "/api/v1/users/**");
 
   /** The families whose GET bodies are shared or reference data and only need revalidation. */

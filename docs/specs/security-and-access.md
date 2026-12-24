@@ -2485,6 +2485,7 @@ family decides, so a sub-family can differ from its parent.
 | `/api/v1/special-commands/*/members/**`, `/api/v1/squadrons/*/members/**` | **new** — member rosters |
 | `/api/v1/terms/**` | **new** — `/terms/status` is the caller's own acceptance |
 | `/api/v1/starmap/measurements` | what a member measures and the ship they fly |
+| `/api/v1/trade-routes/**` | a member's own route jobs, ships and stop overheads (REQ-TRADE-014, REQ-TRADE-039) |
 
 Revalidatable: `announcements/current` (the public banner), `app`, `blueprints`, `cities`, `frequency-types`, `game-items`,
 `job-types`, `kommando-groups`, `locations`, `manufacturers`, `material-categories`,

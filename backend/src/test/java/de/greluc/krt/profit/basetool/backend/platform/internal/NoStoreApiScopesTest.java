@@ -91,6 +91,7 @@ class NoStoreApiScopesTest {
         "/api/v1/orders/00000000-0000-4000-8000-000000000000/item-blueprint-owners",
         "/api/v1/special-commands/00000000-0000-4000-8000-000000000000/members",
         "/api/v1/terms/status",
+        "/api/v1/trade-routes/jobs/00000000-0000-4000-8000-000000000000",
         "/api/v1/supply/needs",
         "/api/v1/purchasing/deals",
         "/api/v1/navigation/preferences",
