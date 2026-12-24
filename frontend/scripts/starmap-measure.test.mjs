@@ -500,11 +500,15 @@ for (const view of ['top', 'schema', 'globe']) {
     field.value = 'twin';
     page.element('starmap').fire('keydown', { key: 'Escape', target: field });
     assert.equal(page.element('starmap-measure').hidden, false, 'Escape empties the search first');
+    field.value = '';
+    page.element('starmap').fire('keydown', { key: 'Escape', target: field });
+    assert.equal(page.element('starmap-measure').hidden, true, 'and ends the measurement then');
 }
 
 for (const id of ['starmap-measure-avoid', 'starmap-measure-ship']) {
     const page = await open({ measure: flown });
     page.element('starmap-measure-toggle').fire('click');
+    page.element('starmap-search').value = 'twin';
     const field = page.element(id);
     field.value = 'on';
     page.element('starmap').fire('keydown', { key: 'Escape', target: field });
