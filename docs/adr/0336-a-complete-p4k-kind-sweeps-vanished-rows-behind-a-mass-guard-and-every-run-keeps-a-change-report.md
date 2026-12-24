@@ -147,7 +147,9 @@ number of them unseen.
 **Decision.** Each of them is guarded and reported like a table of item values, under the kind it
 belongs to. A loadout counts as one tree, however many ports it has. A tree the run keeps
 unconfirmed loses the origins of its ports and its digest: the digest covers the origins, so
-without it the next APPLY that lists the loadout writes the tree and its origins again.
+without it the next APPLY that lists the loadout writes the tree and its origins again. What
+Amendment 3 says of items that are not complete holds for the owner of each table: the paints, the
+shops and the ships.
 
 **Consequences.** An export that covers only some loadouts (selection `shipAndVehicleRoots`) hides
 the item trees from the public exchange until one that covers all of them is applied.

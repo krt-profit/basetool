@@ -249,7 +249,11 @@ final class P4kReducedRowKeys {
                 guid,
                 className),
             Keys.of(P4kKind.RESOURCE_TYPE, Set.of(P4kReducedResources.TYPES), guid, className),
-            Keys.of(P4kKind.SHOP, Set.of(P4kReducedListings.SHOPS), Key.text("key")))
+            Keys.of(P4kKind.SHOP, Set.of(P4kReducedListings.SHOPS), Key.text("key")),
+            Keys.of(
+                P4kKind.ITEM,
+                Set.of(P4kReducedListings.PAINTS),
+                Key.text(P4kReducedListings.PAINT_ITEM)))
         .forEach(keys -> keys.paths().forEach(path -> byPath.put(path, keys)));
     return Map.copyOf(byPath);
   }

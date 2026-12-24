@@ -180,7 +180,8 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   and descriptions of an item, a ship and a starmap object.
 - **A list is read whole or not at all.** One entry that cannot be read makes its list unreadable, so
   the stored list stays complete instead of losing an entry; a list the source leaves out empties
-  the stored one.
+  the stored one. The ships of a paint are such a list, in which an entry without a GUID cannot be
+  read.
 - **An item's list is written as a whole or not at all.** The fire modes, default mounts and
   declared ports of an item are lists. An APPLY writes such a list when the catalogue gives every
   row, key and value of it and the list's dataset is complete. Otherwise the stored list stays as it
@@ -199,7 +200,7 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   the run removes nothing the lost row may have stated, and one `UNKNOWN_VALUE` row names the
   dataset, the key field, the number of such rows and `unreadable`, in a preview too. The watched
   datasets are those of the items and their values, ships, loadouts, starmap objects, commodities,
-  resource groups, resource types, manufacturers, shops, blueprint pools, contracts, contract
+  resource groups, resource types, manufacturers, shops, paints, blueprint pools, contracts, contract
   scenarios, factions, faction reputations, standings, scopes, contexts and perk lists
   (`P4kReducedRowKeys`).
 - **The old formats are gone:** the flat format of the KRT P4K Reader and the version-2 catalogue
@@ -978,6 +979,7 @@ audit event's subject is the run, its details `kind`, for a table also `dataset`
 **Enforced by:** `P4kImportServiceSweepTest`, `P4kImportReportControllerMvcTest`,
 `P4kTableSweepTest`, `P4kItemValueGuardImportTest`, `P4kDefaultMountImportTest`,
 `P4kItemPortImportTest`, `P4kLoadoutValueImportTest`, `P4kLinkGuardImportTest`,
+`P4kLinkHoldImportTest`,
 `P4kMassGuardImportTest` · **Code:** `P4kMassGuard`, `P4kMassGuardHistory` · **ADR:**
 [ADR-0336](../adr/0336-a-complete-p4k-kind-sweeps-vanished-rows-behind-a-mass-guard-and-every-run-keeps-a-change-report.md) · **Issues:** #2888, #2901
 
@@ -2626,8 +2628,8 @@ A target two ship types would take moves neither, and a ship type an admin queue
 hid or retired through a case is left to that. The move must pass every check of a confirmed
 repair: a player base with a known vehicle kind and a class name no other record repeats; GUID,
 class name and name held by no other live ship type; every same-name record a variant of the base
-that no other live ship type holds; resolvable paints; a ship loadout with a port tree; base data
-that replaces every stored fact.
+that no other live ship type holds; resolvable paints, one whose ship list cannot be read included;
+a ship loadout with a port tree; base data that replaces every stored fact.
 
 A stored description stays where it differs from the target's: it describes the same ship,
 usually comes from the SC Wiki, and the P4K only fills a description that is empty. Only a
@@ -3968,8 +3970,8 @@ because it is most of the file. An item merge moves the default item of a port o
 
 A paint is a `game_item` like any other item: the same matching, precedence and seeding. The link
 table `ship_type_paint` holds the `shipGuids` assignment. APPLY replaces the links of every paint
-the `paints` kind lists; a `partial` kind leaves unlisted paints as they are, a `complete` kind also
-removes the links of paints it no longer lists. Removing more links than the mass guard allows needs
+the `paints` kind lists with a readable `shipGuids`; a `partial` kind leaves unlisted paints as they
+are, a `complete` kind also removes the links of paints it no longer lists. Removing more links than the mass guard allows needs
 the admin's box (REQ-P4K-012), and a link that stays unconfirmed loses its attestation
 (REQ-P4K-085).
 
@@ -3980,6 +3982,9 @@ the survivor.
 **Acceptance**
 
 - [x] A paint fitting three ship types yields three link rows; one fitting none yields none.
+- [x] A paint whose ship list or one entry of it cannot be read keeps its links without their
+  attestation, and preview and APPLY report `shipGuids`; a list the source leaves out removes them.
+- [x] A paint row without a readable item GUID leaves the links of every unlisted paint in place.
 
 **Enforced by:** `P4kPaintImportTest` · **Issues:** #3027, #3045
 

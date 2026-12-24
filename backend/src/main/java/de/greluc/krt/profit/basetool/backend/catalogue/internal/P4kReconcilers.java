@@ -112,7 +112,7 @@ class P4kReconcilers {
     blueprintCategoryReconciler.reconcile(catalogue.blueprintCategories(), context);
     final int ingredientsResolved = blueprintReconciler.reconcile(catalogue, types, context);
     blueprintPoolReconciler.reconcile(catalogue.blueprintPools(), context);
-    paintReconciler.reconcile(catalogue.paints(), catalogue.head(), context);
+    paintReconciler.reconcile(catalogue, context);
     loadoutReconciler.reconcile(loadouts, catalogue, context);
     if (context.isApply()) {
       shipRepairs.forEach(repair -> repair.finish(context.getNow()));

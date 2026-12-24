@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPaintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipPlayability;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
@@ -296,7 +297,7 @@ class P4kShipBaseRepairs {
   }
 
   /**
-   * Ensures every paint that names the base can resolve the item it links.
+   * Ensures every paint that may fit the base can resolve the item it links.
    *
    * @param catalogue the incoming paints
    * @param base the verified base
@@ -310,13 +311,25 @@ class P4kShipBaseRepairs {
     UUID baseGuid = base.parsedGuid();
     P4kRowIds items = P4kRowIds.load(entityManager, P4kKind.ITEM, context);
     return catalogue.paints().stream()
-        .filter(paint ->
-            paint.shipGuids() != null
-                && paint.shipGuids().stream()
-                    .map(P4kSourced::value)
-                    .map(P4kGuids::parse)
-                    .anyMatch(guid -> guid != null && guid.equals(baseGuid)))
+        .filter(paint -> mayFit(paint, baseGuid))
         .allMatch(paint -> items.id(paint.itemGuid()) != null);
+  }
+
+  /**
+   * Tells whether a paint fits a ship, or does not let one tell.
+   *
+   * @param paint the paint
+   * @param ship the ship's P4K GUID
+   * @return {@code true} when its list names the ship or cannot be read
+   */
+  private static boolean mayFit(@NotNull P4kPaintDto paint, @Nullable UUID ship) {
+    List<P4kSourced<String>> guids = paint.shipGuids().value();
+    return guids == null
+        ? paint.shipGuids().keepsStored()
+        : guids.stream()
+            .map(P4kSourced::value)
+            .map(P4kGuids::parse)
+            .anyMatch(guid -> guid != null && guid.equals(ship));
   }
 
   /**

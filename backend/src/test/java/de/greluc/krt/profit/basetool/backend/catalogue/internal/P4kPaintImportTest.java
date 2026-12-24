@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
@@ -27,12 +28,17 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.UUID;
+import org.assertj.core.groups.Tuple;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +62,7 @@ class P4kPaintImportTest {
 
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
+  @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private GameItemRepository gameItemRepository;
   @Autowired private ShipTypePaintRepository paintRepository;
@@ -185,6 +192,87 @@ class P4kPaintImportTest {
     runs.apply(P4kTestCatalogues.fixtureBytes(), false, true);
 
     assertThat(shipsOf(lone)).isEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"cell", "text", "entry"})
+  void aShipListThatCannotBeRead_keepsTheLinksWithoutTheirOrigin_andIsReported(
+      @NotNull String unreadable) {
+    GameItem avenger = paint(PAINT, "Avenger Copernicus Paint");
+    runs.apply(P4kTestCatalogues.bytes(threeShipsAndALonePaint()), false);
+    ObjectNode root = threeShipsAndALonePaint();
+    ObjectNode row = paintRow(root);
+    switch (unreadable) {
+      case "cell" -> row.set("shipGuids", P4kCells.withState("unreadable"));
+      case "text" -> row.put("shipGuids", "no list");
+      default -> ((ArrayNode) row.get("shipGuids")).setNull(1);
+    }
+    byte[] file = P4kTestCatalogues.bytes(root);
+
+    List<P4kImportChange> preview = runs.previewWithReport(file).changes();
+    UUID runId = runs.apply(file, false, true).runId();
+
+    assertThat(shipsOf(avenger))
+        .containsExactlyInAnyOrder(titan.getId(), hornet.getId(), javelin.getId());
+    assertThat(paintRepository.findAll())
+        .extracting(ShipTypePaint::getP4kValueOrigin)
+        .containsOnlyNulls();
+    assertThat(unreadable(preview)).containsExactly(tuple(PAINT, "shipGuids"));
+    assertThat(unreadable(P4kImportRuns.report(changeRepository, runId)))
+        .containsExactly(tuple(PAINT, "shipGuids"));
+  }
+
+  @Test
+  void aShipListTheRowLacks_keepsTheLinks_andOneTheSourceLeavesOut_removesThem() {
+    GameItem avenger = paint(PAINT, "Avenger Copernicus Paint");
+    runs.apply(P4kTestCatalogues.bytes(threeShipsAndALonePaint()), false);
+    ObjectNode lacking = threeShipsAndALonePaint();
+    paintRow(lacking).remove("shipGuids");
+    ObjectNode leftOut = threeShipsAndALonePaint();
+    paintRow(leftOut).putNull("shipGuids");
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(lacking), false, true).runId();
+
+    assertThat(shipsOf(avenger)).hasSize(3);
+    assertThat(unreadable(P4kImportRuns.report(changeRepository, runId))).isEmpty();
+
+    runs.apply(P4kTestCatalogues.bytes(leftOut), false, true);
+
+    assertThat(shipsOf(avenger)).isEmpty();
+  }
+
+  @Test
+  void aPaintWhoseItemCannotBeRead_keepsTheLinks_andLeavesThePaintsPartial() {
+    GameItem avenger = paint(PAINT, "Avenger Copernicus Paint");
+    runs.apply(P4kTestCatalogues.bytes(threeShipsAndALonePaint()), false);
+    ObjectNode root = threeShipsAndALonePaint();
+    paintRow(root).putNull("itemGuid");
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), false, true).runId();
+
+    assertThat(shipsOf(avenger)).hasSize(3);
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .filteredOn(change -> change.getChangeType() == P4kChangeType.UNKNOWN_VALUE)
+        .extracting(
+            P4kImportChange::getKind,
+            P4kImportChange::getClassName,
+            P4kImportChange::getFieldName,
+            P4kImportChange::getNewValue)
+        .contains(tuple(P4kKind.ITEM, "paints", "itemGuid", "unreadable"));
+  }
+
+  @NotNull
+  private static ObjectNode paintRow(@NotNull ObjectNode root) {
+    return P4kReducedRecords.row(root, P4kReducedRecords.PAINTS, "itemGuid", PAINT.toString());
+  }
+
+  @NotNull
+  private static List<Tuple> unreadable(@NotNull List<P4kImportChange> changes) {
+    return changes.stream()
+        .filter(change -> change.getChangeType() == P4kChangeType.UNKNOWN_VALUE)
+        .filter(change -> "unreadable".equals(change.getNewValue()))
+        .map(change -> tuple(change.getGuid(), change.getFieldName()))
+        .toList();
   }
 
   @Test

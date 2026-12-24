@@ -79,6 +79,7 @@ class P4kReducedRowKeysTest {
     "placements.starmapPlacements,objectGuid,starmapObjects",
     "definitions.resourceTypes,guid,resourceTypes",
     "shops,key,shops",
+    "paints,itemGuid,paints",
     "definitions.blueprintPools,guid,blueprintPools",
     "projections.blueprintPoolWeights,pool.guid,blueprintPools",
     "declarations.blueprintRewardSources,pool.guid,blueprintPools",
