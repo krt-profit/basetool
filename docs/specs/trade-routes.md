@@ -391,7 +391,10 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
   capacity).
 - For a hangar ship, a loadout that changes a part with a cargo grid replaces the type's value by the
   **effective cargo capacity** (REQ-LOADOUT-044); its container sizes replace the type's as well. When
-  a grid has no readable capacity, the type's value counts, marked estimated.
+  a grid has no readable capacity, the type's value counts, marked estimated. Grids known to take no
+  container of 1 SCU or more are no cargo space.
+- A hangar ship whose capacity nothing states, neither its type nor its loadout, is refused as
+  unknown, not as a ship without cargo space.
 - Box sizes exclude nothing; they only shape the loading time (REQ-TRADE-015). `ship_type.container_sizes`
   is parsed into a list like `material_price.container_sizes`.
 - Neither the loading dock nor the landing-pad size is derived from the ship.
@@ -402,6 +405,7 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
 - [x] The reserve lowers the planned capacity and cannot exceed it. A ship whose whole hold is
   reserved trades nothing.
 - [x] A loadout that changes no cargo grid leaves the type's value, its fallback included.
+- [x] An unknown capacity and a missing cargo space are refused with different reasons.
 
 #### REQ-TRADE-019 — The effective drive is the request's, else the loadout's, else the default
 

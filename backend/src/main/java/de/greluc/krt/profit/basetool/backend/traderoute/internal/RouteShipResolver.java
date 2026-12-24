@@ -187,10 +187,7 @@ class RouteShipResolver {
       @Nullable ShipOutfit outfit) {
     ShipHold hold = outfit == null ? ShipHold.ofType(type) : ShipHold.of(type, outfit.cargo());
     if (hold.scu() == 0) {
-      throw new BadRequestException(
-          outfit != null && outfit.cargo() instanceof OutfitCargo.Amount
-              ? "error.traderoute.ship.noCargoInLoadout"
-              : "error.traderoute.ship.noCargo");
+      throw new BadRequestException(reasonOfNoHold(hold, outfit));
     }
     if (entry.reservedScu() > hold.scu()) {
       throw new BadRequestException("error.traderoute.ship.reserveAboveCapacity");
@@ -211,12 +208,22 @@ class RouteShipResolver {
   }
 
   @NotNull
+  private static String reasonOfNoHold(@NotNull ShipHold hold, @Nullable ShipOutfit outfit) {
+    if (hold.certainty() == ShipHold.Certainty.UNKNOWN) {
+      return "error.traderoute.ship.cargoUnknown";
+    }
+    return outfit != null && outfit.cargo() instanceof OutfitCargo.Amount
+        ? "error.traderoute.ship.noCargoInLoadout"
+        : "error.traderoute.ship.noCargo";
+  }
+
+  @NotNull
   private static RouteJobLoadout described(
       @NotNull ShipOutfit outfit, @NotNull ShipHold hold, boolean driveChosen) {
     return new RouteJobLoadout(
         outfit.loadoutId(),
         outfit.chosenGone(),
-        hold.estimated(),
+        hold.certainty() == ShipHold.Certainty.ESTIMATED,
         outfit.standIns().stream().filter(part -> matters(part.kind(), driveChosen)).toList());
   }
 

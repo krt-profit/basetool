@@ -231,10 +231,34 @@ class RouteShipResolverTest {
   }
 
   @Test
+  @DisplayName("a capacity nothing states is refused as unknown, not as missing")
+  void anUnknownCapacityIsRefusedAsUnknown() {
+    type.setScu(null);
+    refuses("error.traderoute.ship.cargoUnknown");
+
+    UUID shipId = hangarShip(MEMBER);
+    outfit(shipId, carrying(new OutfitCargo.Unknown()));
+    assertThatThrownBy(() -> resolver.resolve(List.of(fromHangar(shipId)), MEMBER))
+        .hasMessage("error.traderoute.ship.cargoUnknown");
+  }
+
+  @Test
+  @DisplayName("a hold that takes no container is none, one whose containers are not known is one")
+  void aHoldThatTakesNoContainerIsNone() {
+    UUID shipId = hangarShip(MEMBER);
+    outfit(shipId, carrying(new OutfitCargo.Amount(20, List.of(0.125))));
+    assertThatThrownBy(() -> resolver.resolve(List.of(fromHangar(shipId)), MEMBER))
+        .hasMessage("error.traderoute.ship.noCargoInLoadout");
+
+    outfit(shipId, carrying(new OutfitCargo.Amount(20, null)));
+    assertThat(ships(fromHangar(shipId)).getFirst().plannedScu()).isEqualTo(20);
+  }
+
+  @Test
   @DisplayName("the reserve is held against the loadout's hold")
   void theReserveIsHeldAgainstTheLoadoutsHold() {
     UUID shipId = hangarShip(MEMBER);
-    outfit(shipId, carrying(new OutfitCargo.Amount(20, List.of())));
+    outfit(shipId, carrying(new OutfitCargo.Amount(20, null)));
 
     assertThat(ships(reserving(shipId, 20)).getFirst().plannedScu()).isZero();
     assertThatThrownBy(() -> resolver.resolve(List.of(reserving(shipId, 21)), MEMBER))
@@ -380,7 +404,7 @@ class RouteShipResolverTest {
   @Test
   @DisplayName("a type without cargo space, or with an ore hold only, is refused")
   void aTypeWithoutCargoSpaceIsRefused() {
-    type.setScu(null);
+    type.setScu(BigDecimal.ZERO);
     refuses("error.traderoute.ship.noCargo");
 
     type.setScu(new BigDecimal("32"));
