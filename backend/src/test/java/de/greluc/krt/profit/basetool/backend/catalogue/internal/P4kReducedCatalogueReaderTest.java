@@ -587,6 +587,7 @@ class P4kReducedCatalogueReaderTest {
         .findFirst()
         .orElseThrow()
         .perks()
+        .value()
         .getFirst();
   }
 
