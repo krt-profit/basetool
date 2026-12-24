@@ -177,6 +177,7 @@ class P4kImportJobServiceTest {
     preview.setSourceFilename("p4k.json");
     preview.setFileSizeBytes(4096L);
     when(jobRepository.findById(previewId)).thenReturn(Optional.of(preview));
+    when(jobRepository.claim(previewId)).thenReturn(Optional.of(previewId));
     when(payloadRepository.copyPayload(any(UUID.class), eq(previewId))).thenReturn(1);
 
     P4kImportJob apply =
@@ -227,6 +228,7 @@ class P4kImportJobServiceTest {
     UUID previewId = UUID.randomUUID();
     when(jobRepository.findById(previewId))
         .thenReturn(Optional.of(jobWithId(previewId, P4kImportJobStatus.SUCCEEDED)));
+    when(jobRepository.claim(previewId)).thenReturn(Optional.of(previewId));
     when(payloadRepository.copyPayload(any(UUID.class), eq(previewId))).thenReturn(0);
     assertThrows(
         BadRequestException.class,

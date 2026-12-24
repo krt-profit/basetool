@@ -14,6 +14,12 @@ import { formatTimestamp } from '/js/catalogue/catalogue-time.js';
 
 const APPLY_MODAL = 'krt-p4k-apply-modal';
 
+/** The statuses that leave open whether the APPLY job was created: the answer came too late. */
+const UNCONFIRMED_STATUSES = [502, 504];
+
+/** How long the page keeps reading the job list for an APPLY whose answer it did not get, in ms. */
+const UNCONFIRMED_WATCH_MS = 120_000;
+
 /** @type {HTMLInputElement | null} */
 let fileInput = null;
 /** @type {HTMLElement | null} */
@@ -49,6 +55,9 @@ let applyTargetId = null;
 let pollTimer = null;
 
 let gated = false;
+
+/** Until when, in epoch ms, the poll waits for an APPLY whose creation nobody confirmed. */
+let watchApplyUntil = 0;
 
 /**
  * The ids of the APPLY jobs the last poll saw queued or running; one that leaves the set finished.
@@ -284,9 +293,9 @@ function isActive(job) {
 }
 
 /**
- * Arms the poll while any job is active and disarms it otherwise, and refreshes the run list, the
- * review list and the due banner once an APPLY the poll saw active has finished; a finished PREVIEW
- * changes none of them.
+ * Arms the poll while any job is active or an unconfirmed APPLY may still appear and disarms it
+ * otherwise, and refreshes the run list, the review list and the due banner once an APPLY the poll saw
+ * active has finished; a finished PREVIEW changes none of them.
  *
  * @param {P4kJob[]} jobs the current jobs
  */
@@ -297,9 +306,11 @@ function pollControl(jobs) {
     );
     if ([...activeApplyIds].some((id) => !applying.has(id))) refreshAfterApply();
     activeApplyIds = applying;
-    if (anyActive && !pollTimer) {
+    if (applying.size > 0) watchApplyUntil = 0;
+    const polling = anyActive || Date.now() < watchApplyUntil;
+    if (polling && !pollTimer) {
         pollTimer = window.setInterval(loadJobs, 3000);
-    } else if (!anyActive) {
+    } else if (!polling) {
         stopPolling();
     }
 }
@@ -1018,6 +1029,30 @@ function cancelApply() {
     krtModal.close(APPLY_MODAL);
 }
 
+/**
+ * Reports an APPLY request that brought no job, and reads the job list again. An APPLY of the
+ * preview that already waits or runs, or an answer that did not arrive, closes the dialog; for the
+ * latter the page watches the list for the job that may still appear.
+ *
+ * @param {number | null} status the HTTP status, null without an answer
+ */
+function applyRefused(status) {
+    const running = status === 409;
+    const unconfirmed = status === null || UNCONFIRMED_STATUSES.includes(status);
+    if (running) {
+        showFrontendErrorToast(krtI18nText(i18n().applyActive, 'krtP4kImportI18n.applyActive'));
+    } else if (unconfirmed) {
+        watchApplyUntil = Date.now() + UNCONFIRMED_WATCH_MS;
+        showFrontendErrorToast(
+            krtI18nText(i18n().applyUnconfirmed, 'krtP4kImportI18n.applyUnconfirmed'),
+        );
+    } else {
+        toastError();
+    }
+    if (running || unconfirmed) cancelApply();
+    loadJobs();
+}
+
 function confirmApply() {
     if (!applyTargetId) return;
     const createNew = !!(createNewEl && createNewEl.checked);
@@ -1037,14 +1072,14 @@ function confirmApply() {
             url,
             submitter: applyConfirmBtn,
             toast: false,
-            onError() {
+            onError(status) {
                 reported = true;
-                toastError();
+                applyRefused(status);
                 return true;
             },
             onNetworkError() {
                 reported = true;
-                toastError();
+                applyRefused(null);
                 return true;
             },
         })

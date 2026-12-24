@@ -587,6 +587,12 @@ do next:
   `applied`. The page then shows it as applied with open follow-up work: the data are committed, and
   at most the settlement of concept ship marks and loaners after the commit is missing, which the
   daily loaner check makes up (REQ-HANGAR-036). Every other failed job wrote nothing.
+- **One APPLY per preview.** An APPLY of a preview that has one waiting or running, or whose first
+  one is still being created, is refused with 409 and creates no job. After the first one has ended,
+  the preview can be applied again.
+- **An APPLY request without an answer** may have created its job, since the request copies the stored
+  upload. The page says so, closes the dialog and reads the job list for two more minutes, until the
+  job appears.
 
 **Acceptance**
 
@@ -595,6 +601,10 @@ do next:
 - [x] Every reason has a German and an English text on the page.
 - [x] A failed APPLY whose run was committed is `applied`; one without a run and a running one are not,
   and a list reads the runs once.
+- [x] A second APPLY is refused while the first is being created, waits or runs, and admitted once it
+  has ended.
+- [x] After a 504, a 502 or no answer the page reloads the job list and keeps reading it; after any
+  other error it reloads the list and keeps the dialog.
 
 **Enforced by:** `P4kImportJobServiceTest`, `P4kImportJobRunnerTest`, `P4kImportJobMapperTest`,
 `P4kApplyJobClaimIntegrationTest`, `P4kImportServiceBuildOrderTest`, `P4kEnumCheckConstraintTest`,

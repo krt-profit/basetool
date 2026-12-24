@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepositor
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobStatus;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBuild;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.livesync.api.AdminDashboardLiveSync;
@@ -129,6 +130,7 @@ public class P4kImportJobService {
    * @throws NotFoundException if no job has the given id
    * @throws BadRequestException if the referenced job is not a finished preview, or its uploaded
    *     catalog is no longer available
+   * @throws BusinessConflictException if an APPLY of this preview is being created, waits or runs
    */
   @Transactional
   @NotNull
@@ -143,6 +145,10 @@ public class P4kImportJobService {
     }
     if (preview.getStatus() != P4kImportJobStatus.SUCCEEDED) {
       throw new BadRequestException("The preview has not finished successfully yet.");
+    }
+    if (jobRepository.claim(previewJobId).isEmpty()
+        || jobRepository.existsByPreviewJobIdAndStatusIn(previewJobId, ACTIVE)) {
+      throw new BusinessConflictException("An APPLY of this preview already waits or runs.");
     }
 
     P4kImportJob job = new P4kImportJob();

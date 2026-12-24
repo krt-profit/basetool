@@ -1217,6 +1217,56 @@ await test('a failed job shows the text of its reason, and one that committed sa
     );
 });
 
+/**
+ * Confirms the APPLY dialog against a transport that fails, and returns the page afterwards.
+ *
+ * @param {number | null} status the HTTP status, null for no answer at all
+ */
+async function applyAnswered(status) {
+    const page = p4kImport(
+        [
+            'const krtFetch = {',
+            `  write(opts) { const s = ${status};`,
+            '    if (s === null) opts.onNetworkError(new Error("gone")); else opts.onError(s, null);',
+            '    return Promise.resolve({ ok: false }); },',
+            '  get(url) { __ui.reads = (__ui.reads || 0) + 1;',
+            '    return Promise.resolve({ ok: true, json: () => Promise.resolve([]) }); },',
+            '};',
+        ].join('\n'),
+    );
+    page.fn('applyTargetId = "p-1"');
+    page.fn('confirmApply')();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return page;
+}
+
+await test('an APPLY without an answer closes the dialog, says so and keeps reading the list', async () => {
+    for (const status of [504, null]) {
+        const page = await applyAnswered(status);
+        assert.deepEqual(page.ui.errors, ['krtP4kImportI18n.applyUnconfirmed']);
+        assert.equal(page.ui.closed.length, 1);
+        assert.equal(page.ui.reads, 1, 'the list is read at once');
+        assert.ok(page.fn('pollTimer'), 'the poll waits for the job that may still appear');
+
+        page.fn('pollControl')([{ id: 'a-1', kind: 'APPLY', status: 'RUNNING' }]);
+        page.fn('pollControl')([{ id: 'a-1', kind: 'APPLY', status: 'SUCCEEDED' }]);
+        assert.equal(page.fn('pollTimer'), null, 'the poll ends with the job it waited for');
+    }
+});
+
+await test('an APPLY refused beside a running one says so and reads the list; another error keeps the dialog', async () => {
+    const refused = await applyAnswered(409);
+    assert.deepEqual(refused.ui.errors, ['krtP4kImportI18n.applyActive']);
+    assert.equal(refused.ui.closed.length, 1);
+    assert.equal(refused.ui.reads, 1);
+
+    const failed = await applyAnswered(400);
+    assert.deepEqual(failed.ui.errors, ['krtP4kImportI18n.error']);
+    assert.equal(failed.ui.closed.length, 0);
+    assert.equal(failed.ui.reads, 1);
+    assert.equal(failed.fn('pollTimer'), null);
+});
+
 await test('an upload above the multipart limit names the size limit', async () => {
     const page = p4kImport(
         [
