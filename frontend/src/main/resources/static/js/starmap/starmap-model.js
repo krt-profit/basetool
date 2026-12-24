@@ -25,6 +25,8 @@
 
 import { BODY_KIND } from '/js/starmap/starmap-kinds.js';
 
+/** @import { LayerView } from '/js/starmap/starmap-layers.js' */
+
 /** @typedef {[number, number, number]} MapVector */
 
 /** @typedef {'overview' | 'system' | 'planet' | 'moon'} MapLevel */
@@ -197,6 +199,20 @@ export class StarmapModel {
          * @type {string | null}
          */
         this.chosen = null;
+        /** The objects a layer keeps shown whatever would hide them. */
+        this.kept = /** @type {Set<string>} */ (new Set());
+        /** The objects the ways of the layers pass, which need a place even without a marker. */
+        this.passed = /** @type {Set<string>} */ (new Set());
+    }
+
+    /**
+     * Keeps what the layers need on the map.
+     *
+     * @param {Pick<LayerView, 'single' | 'paths'>} layers the data of the layers
+     */
+    bringForward({ single, paths }) {
+        this.kept = single;
+        this.passed = new Set(paths.flatMap(({ points }) => points));
     }
 
     /**
@@ -320,13 +336,14 @@ export class StarmapModel {
     }
 
     /**
-     * Whether the map and the list show an object: its kind is on, or it is the chosen one.
+     * Whether the map and the list show an object: its kind is on, it is the chosen one, or a layer
+     * keeps it.
      *
      * @param {MapObject} object the object
      * @returns {boolean} true for a shown one
      */
     shows({ id, shownAtFirst }) {
-        return shownAtFirst || id === this.chosen;
+        return shownAtFirst || id === this.chosen || this.kept.has(id);
     }
 
     /**

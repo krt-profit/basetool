@@ -456,12 +456,17 @@ accepted this.
   paths over map objects, badges and signs, a list, the objects that must stay single and what steps
   back. It draws nothing itself.
 - A point of a layer sits at a map object or on a path. Free coordinates are not supported.
+- A path names every map object it passes. One without a marker of its own is a dot on the line; a view
+  that leaves waypoints out (*Schema*) joins the ends instead. A way there and a way back run beside
+  each other, and an arc bends over its body.
+- Where a path leaves the level, a mark names the next level and leads there by tap, click or key.
+- A layer can keep objects shown whose kind is off, and say which places keep their names.
 - The first layers are the two of REQ-MAP-021; the measurement and the trade route follow.
 - View, layers and star field share one menu on the map, whose button names the current view.
 
 **Acceptance**
 
-- [ ] A test layer with a path, a badge and a sign appears in all three views without a change in
+- [x] A test layer with a path, a badge and a sign appears in all three views without a change in
   them.
 
 #### REQ-MAP-032 — The page has three arrangements

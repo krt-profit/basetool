@@ -1,0 +1,361 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * Tests of the ways the layers of the starmap draw (REQ-MAP-031): waypoints and arcs, the two lines of
+ * a way there and back, the mark where a way leaves the level, the part behind the globe, and lines
+ * and texts that keep clear of the names, in all three views.
+ */
+
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { flattenModule } from './flatten-module.mjs';
+
+const source = flattenModule([
+    'starmap/starmap-view-top.js',
+    'starmap/starmap-view-schema.js',
+    'starmap/starmap-view-globe.js',
+    'starmap/starmap-scene.js',
+    'starmap/starmap-svg.js',
+    'starmap/starmap-layers.js',
+]);
+globalThis.window = {
+    krtMapI18n: new Proxy({}, { get: (_target, key) => `${String(key)} {0}` }),
+    krtI18nText: (value) => value,
+};
+const {
+    StarmapModel,
+    TopView,
+    SchemaView,
+    GlobeView,
+    composeScene,
+    sceneMarkup,
+    LayerRegistry,
+    exitAt,
+} = vm.runInThisContext(`(() => { ${source}
+return { StarmapModel, TopView, SchemaView, GlobeView, composeScene, sceneMarkup, LayerRegistry, exitAt }; })()`);
+
+const SIZE = { width: 1000, height: 800, touch: false };
+const PHONE = { width: 360, height: 640, touch: true };
+const VIEWS = { top: TopView, schema: SchemaView, globe: GlobeView };
+const HURSTON_AT = 12_850_457;
+
+/** One object of an answer at a position in kilometres. */
+function object(id, kind, [x, y, z], extra = {}) {
+    return {
+        id,
+        name: id,
+        kind,
+        position: { x: x * 1000, y: y * 1000, z: z * 1000 },
+        drawn: true,
+        shownAtFirst: true,
+        ...extra,
+    };
+}
+
+/** Places something at an offset from Hurston, in kilometres. */
+const onHurston = (id, kind, [x, y, z], extra = {}) =>
+    object(id, kind, [HURSTON_AT + x, y, z], { bodyId: 'hurston', ...extra });
+
+/** Two systems: one with a planet, a waypoint that shows nowhere and a gateway; one behind it. */
+function twoSystems() {
+    const model = new StarmapModel();
+    model.setOverview({
+        systems: ['pyro', 'stanton'].map((id) => ({ id, name: id, counts: [] })),
+        connections: [{ firstSystemId: 'pyro', secondSystemId: 'stanton' }],
+    });
+    model.setSystem({
+        id: 'stanton',
+        checksum: 'a',
+        tones: {},
+        objects: [
+            object('sun', 'CELESTIAL_BODY', [0, 0, 0], { body: 'STAR' }),
+            object('hurston', 'CELESTIAL_BODY', [HURSTON_AT, 0, 0], {
+                body: 'PLANET',
+                radius: 1_000_000,
+                surfaceType: 'DESERT',
+            }),
+            onHurston('lorville', 'LANDING_ZONE', [0, -1000, 0]),
+            onHurston('edmond', 'OUTPOST', [1000, 0, 0]),
+            onHurston('rear', 'OUTPOST', [0, 1000, 0]),
+            onHurston('everus', 'STATION', [0, -2500, 0]),
+            object('west', 'STATION', [-20_000_000, 0, 0]),
+            object('point', 'LAGRANGE_POINT', [0, 18_000_000, 0], { shownAtFirst: false }),
+            object('to-pyro', 'GATEWAY', [0, -30_000_000, 0]),
+        ],
+    });
+    model.setSystem({
+        id: 'pyro',
+        checksum: 'b',
+        tones: {},
+        objects: [
+            object('to-stanton', 'GATEWAY', [5_000_000, 0, 0]),
+            object('ruin', 'STATION', [-9_000_000, 0, 0]),
+        ],
+    });
+    return model;
+}
+
+/** A way of a route over the given objects. */
+const way = (points, extra = {}) => ({ points, state: 'planned', look: 'route', ...extra });
+
+/** Draws a level with the given data of one layer. */
+function draw(model, focus, data, { view = new TopView(), size = SIZE } = {}) {
+    const layers = new LayerRegistry();
+    layers.register({ id: 'test', name: 'Test', order: 1, on: true, supply: () => data });
+    const over = layers.collect(model);
+    model.bringForward(over);
+    const scene = composeScene(
+        view.frame(model, focus, size),
+        size,
+        { selected: null, cursor: null },
+        { layers: over, model },
+    );
+    return { scene, overlay: scene.overlay, markup: String(sceneMarkup(scene)) };
+}
+
+/** The spot of a node. */
+const spotOf = (scene, id) => {
+    const { x, y } = scene.nodes.find((node) => node.id === id);
+    return [x, y];
+};
+
+/** Whether two points are the same but for rounding. */
+const same = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6;
+
+/** Whether two boxes overlap by more than their edges. */
+const covers = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+
+for (const [name, View] of Object.entries(VIEWS)) {
+    const { scene, overlay, markup } = draw(
+        twoSystems(),
+        'hurston',
+        {
+            paths: [way(['lorville', 'everus'], { label: '4 min' })],
+            badges: [{ on: 'lorville', text: '1', state: 'planned', look: 'route' }],
+            signs: [
+                { on: 'everus', sign: 'stock-own' },
+                { on: { from: 'lorville', to: 'everus' }, sign: 'ship' },
+            ],
+        },
+        { view: new View() },
+    );
+    const [run] = overlay.paths[0].runs;
+    assert.ok(same(run.points[0], spotOf(scene, 'lorville')), `${name}: the way begins there`);
+    assert.ok(same(run.points.at(-1), spotOf(scene, 'everus')), `${name}: and ends there`);
+    assert.match(markup, /class="map-path__line"/, name);
+    assert.match(markup, /class="map-path__label"[^>]*>4 min</, name);
+    assert.match(markup, /class="map-badge"/, name);
+    assert.match(markup, /class="map-stock" href="#krt-map-stock-own"/, name);
+    assert.match(markup, /class="map-ship" href="#krt-map-ship"[^>]*rotate/, name);
+    assert.doesNotMatch(markup, /NaN|undefined|null|style=/, name);
+}
+
+{
+    const data = { paths: [way(['west', 'point', 'everus'], { label: '9 min' })] };
+    const { scene, overlay, markup } = draw(twoSystems(), 'stanton', data);
+    assert.ok(!scene.nodes.some(({ id }) => id === 'point'), 'a waypoint shows no marker');
+    assert.equal(overlay.points.length, 1, 'but a dot');
+    assert.match(markup, /<circle class="map-path__point"/);
+    const { points } = overlay.paths[0].runs[0];
+    assert.equal(points.length, 3, 'the line bends at the waypoint');
+    assert.ok(same(points[1], overlay.points[0].at));
+    assert.ok(same(points[2], spotOf(scene, 'hurston')), 'the planet stands for what lies on it');
+    assert.equal((markup.match(/map-path__label/g) || []).length, 1, 'one text for the whole way');
+
+    const schema = draw(twoSystems(), 'stanton', data, { view: new SchemaView() });
+    assert.equal(schema.overlay.points.length, 0, 'Schema leaves the waypoints out');
+    assert.equal(schema.overlay.paths[0].runs.length, 1);
+    const told = {
+        paths: [way(['west', 'point', 'everus'], { label: '9 min', direct: '2 jumps' })],
+    };
+    const direct = draw(twoSystems(), 'stanton', told, { view: new SchemaView() });
+    assert.match(direct.markup, />2 jumps</, 'and may say something else instead');
+    assert.match(draw(twoSystems(), 'stanton', told).markup, />9 min</);
+}
+
+{
+    const data = { paths: [way(['west', 'to-pyro']), way(['to-pyro', 'west'])] };
+    for (const View of Object.values(VIEWS)) {
+        const { overlay } = draw(twoSystems(), 'stanton', data, { view: new View() });
+        const [there, back] = overlay.paths.map(({ runs }) => runs[0].points);
+        const gap = Math.hypot(there[0][0] - back.at(-1)[0], there[0][1] - back.at(-1)[1]);
+        assert.ok(Math.abs(gap - 8) < 1e-6, `the way back runs beside the way there: ${gap}`);
+    }
+    const { scene, overlay } = draw(twoSystems(), 'stanton', data);
+    const [from, to] = ['west', 'to-pyro'].map((id) => spotOf(scene, id));
+    const start = overlay.paths[0].runs[0].points[0];
+    const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+    const side = dx * (start[1] - from[1]) - dy * (start[0] - from[0]);
+    assert.ok(side > 0, 'each on the right in flight direction');
+}
+
+{
+    const data = {
+        paths: [
+            way(['lorville', 'to-pyro', 'to-stanton', 'ruin'], {
+                ways: ['line', 'tunnel', 'line'],
+                next: 'B',
+                label: '20 min',
+            }),
+        ],
+        badges: [
+            { on: 'lorville', text: 'A', state: 'planned', look: 'route' },
+            { on: 'ruin', text: 'B', state: 'planned', look: 'route' },
+        ],
+    };
+    for (const [name, View] of Object.entries(VIEWS)) {
+        const view = new View();
+        const { overlay, markup } = draw(twoSystems(), 'stanton', data, { view });
+        assert.equal(overlay.exits.length, 1, `${name}: the way leaves the system at its gateway`);
+        const [exit] = overlay.exits;
+        assert.equal(exit.to, 'pyro');
+        assert.match(markup, /class="map-exit" role="button" tabindex="0" data-map-exit="pyro"/);
+        assert.match(markup, /exit pyro · B ›/);
+        assert.equal(exitAt(overlay.exits, exit.at[0], exit.at[1] + 20), exit, 'within 44 pixels');
+        assert.equal(exitAt(overlay.exits, exit.at[0], exit.at[1] + 23), null);
+
+        const beyond = draw(twoSystems(), 'pyro', data, { view }).overlay;
+        assert.equal(beyond.exits.length, 0, `${name}: it goes on at the other gateway`);
+        assert.equal(beyond.paths[0].runs.length, 1);
+        assert.deepEqual(
+            beyond.badges.map(({ text }) => text),
+            ['B'],
+        );
+        const whole = draw(twoSystems(), null, data, { view }).overlay;
+        assert.equal(whole.paths[0].runs.length, 1, `${name}: the overview shows the chain`);
+        assert.equal(whole.exits.length, 0);
+    }
+    const near = draw(twoSystems(), 'hurston', data).overlay.exits;
+    assert.deepEqual(
+        near.map(({ to }) => to),
+        ['stanton'],
+        'a way that leaves a planet goes on in its system',
+    );
+    const again = { paths: [data.paths[0], { ...data.paths[0], next: 'D' }] };
+    const { exits } = draw(twoSystems(), 'stanton', again).overlay;
+    assert.deepEqual(
+        exits.map(({ text }) => text),
+        ['exit pyro · B · D ›'],
+        'two ways through one gateway share its mark',
+    );
+}
+
+{
+    const arc = { paths: [way(['lorville', 'edmond'], { ways: ['arc'] })] };
+    const { overlay } = draw(twoSystems(), 'hurston', arc);
+    assert.ok(overlay.paths[0].runs[0].points.length > 8, 'an arc bends over the body');
+    const far = { paths: [way(['lorville', 'rear'], { ways: ['arc'], label: '3 min' })] };
+    const globe = draw(twoSystems(), 'hurston', far, { view: new GlobeView() });
+    const runs = globe.overlay.paths[0].runs.map(({ through }) => through);
+    assert.deepEqual(runs, [false, true], 'the part behind the globe shines through');
+    assert.match(globe.markup, /map-path__line is-through/);
+    const hidden = draw(
+        twoSystems(),
+        'hurston',
+        { badges: [{ on: 'rear', text: '2', state: 'planned', look: 'route' }] },
+        { view: new GlobeView() },
+    );
+    assert.deepEqual(
+        hidden.overlay.badges.map(({ text, state }) => [text, state]),
+        [['2', 'through']],
+    );
+    assert.match(hidden.markup, /map-badge is-through/);
+}
+
+for (const size of [SIZE, PHONE]) {
+    const paths = [
+        way(['west', 'to-pyro'], { label: '4:10 min · 28,4 Gm' }),
+        way(['to-pyro', 'hurston'], { label: '5:41 min · 38,4 Gm' }),
+        way(['hurston', 'west'], { label: '3:22 min · 22,8 Gm' }),
+    ];
+    const { scene, overlay } = draw(
+        twoSystems(),
+        'stanton',
+        { paths },
+        { view: new SchemaView(), size },
+    );
+    const names = scene.labels.map(({ box }) => box);
+    const spots = overlay.paths.flatMap(({ runs }) => runs.flatMap(({ points }) => points));
+    for (const [x, y] of spots) {
+        assert.ok(!names.some((box) => covers(box, [x, y, x, y])), 'no line crosses a name');
+        assert.ok(x > 0, 'and none leaves the map');
+    }
+    const texts = overlay.paths.map(({ label }) => label.box);
+    texts.forEach((box, index) => {
+        assert.ok(!names.some((name) => covers(name, box)), 'no text covers a name');
+        assert.ok(!texts.slice(index + 1).some((other) => covers(other, box)), 'nor another text');
+        assert.ok(box[0] >= 0);
+    });
+}
+
+{
+    const model = twoSystems();
+    const view = new SchemaView();
+    const many = Array.from({ length: 60 }, (_, index) =>
+        object(`outpost-${index}`, 'OUTPOST', [0, 1_000_000 * (index + 1), 0]),
+    );
+    model.setSystem({ id: 'stanton', checksum: 'c', tones: {}, objects: many });
+    const { scene, overlay } = draw(
+        model,
+        'stanton',
+        { paths: [way(['outpost-0', 'outpost-59'], { label: '1 min' })] },
+        { view },
+    );
+    const [first, last] = ['outpost-0', 'outpost-59'].map((id) => spotOf(scene, id));
+    assert.notEqual(first[0], last[0], 'the places stand in two columns');
+    const { points } = overlay.paths[0].runs[0];
+    points.slice(1).forEach((to, index) => {
+        const from = points[index];
+        for (let step = 0; step <= 40; step++) {
+            const [x, y] = from.map((value, axis) => value + ((to[axis] - value) * step) / 40);
+            assert.ok(!scene.labels.some(({ box }) => covers(box, [x, y, x, y])));
+        }
+    });
+}
+
+{
+    const model = twoSystems();
+    const data = { single: ['point'], named: ['point'] };
+    const { scene } = draw(model, 'stanton', data);
+    assert.ok(
+        scene.nodes.some(({ id }) => id === 'point'),
+        'what a layer keeps shows whatever its kind says',
+    );
+    assert.deepEqual(
+        scene.labels.map(({ id }) => id).sort(),
+        ['hurston', 'point', 'sun'],
+        'a layer may leave only its places and the bodies a name',
+    );
+    assert.equal(
+        draw(model, 'stanton', {}).scene.nodes.some(({ id }) => id === 'point'),
+        false,
+    );
+}
+
+{
+    const view = new TopView();
+    const model = twoSystems();
+    const data = { paths: [way(['west', 'to-pyro'])] };
+    view.frame(model, 'stanton', SIZE);
+    view.zoom(8, spotOf(draw(model, 'stanton', data).scene, 'west'), SIZE, 'stanton');
+    const { scene, overlay } = draw(model, 'stanton', data, { view });
+    assert.ok(!scene.nodes.some(({ id }) => id === 'to-pyro'), 'the gateway is off the screen');
+    assert.equal(overlay.paths[0].runs.length, 1, 'the line still runs towards it');
+}

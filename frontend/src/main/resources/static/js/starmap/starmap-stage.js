@@ -28,8 +28,9 @@ import { composeScene, shownIn } from '/js/starmap/starmap-scene.js';
 import { starfieldMarkup } from '/js/starmap/starmap-starfield.js';
 import { sceneMarkup } from '/js/starmap/starmap-svg.js';
 import { applyTones } from '/js/starmap/starmap-tones.js';
+import { exitAt } from '/js/starmap/starmap-ways.js';
 
-/** @import { MapNode, MapSize, MapView } from '/js/starmap/starmap-frame.js' */
+/** @import { MapNode, MapSize, MapView, ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { GlobeDrawing } from '/js/starmap/starmap-globe.js' */
 /** @import { LayerView } from '/js/starmap/starmap-layers.js' */
 /** @import { MapScene } from '/js/starmap/starmap-scene.js' */
@@ -168,6 +169,37 @@ export class MapStage {
         return this.scene?.nodes ?? [];
     }
 
+    /**
+     * Finds the exit mark at a point, after a drawing that still waits.
+     *
+     * @param {ScreenPoint} at the point
+     * @returns {string | null} the level it leads to, or null for none
+     */
+    exitAt([x, y]) {
+        if (this.queued) this.draw();
+        return exitAt(this.scene?.overlay.exits ?? [], x, y)?.to ?? null;
+    }
+
+    /**
+     * Writes the scene. An exit mark that holds the focus keeps it, or hands it to the map area.
+     *
+     * @param {MapScene} scene the scene
+     */
+    write(scene) {
+        const active = document.activeElement;
+        const held =
+            active !== null && this.drawing.contains(active)
+                ? active.getAttribute('data-map-exit')
+                : null;
+        krtHtml.set(this.drawing, sceneMarkup(scene));
+        if (held === null) return;
+        const marks = /** @type {NodeListOf<SVGElement>} */ (
+            this.drawing.querySelectorAll('[data-map-exit]')
+        );
+        const same = [...marks].find((mark) => mark.dataset.mapExit === held);
+        (same ?? this.canvas).focus({ preventScroll: true });
+    }
+
     /** Draws the current level. A map area without room keeps what it showed. */
     draw() {
         this.queued = false;
@@ -180,7 +212,7 @@ export class MapStage {
             { selected, cursor },
             { layers, model },
         );
-        krtHtml.set(this.drawing, sceneMarkup(this.scene));
+        this.write(this.scene);
         applyTones(this.drawing);
         this.painter.provide(this.scene.nodes);
         this.drawBackdrop(size);

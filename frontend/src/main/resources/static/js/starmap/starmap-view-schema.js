@@ -22,6 +22,7 @@
  * to 2 times. It places the nodes and draws nothing.
  */
 
+import { WAY_PIECES } from '/js/starmap/starmap-courses.js';
 import { MARKER_RADIUS, objectNode, overviewFrame } from '/js/starmap/starmap-frame.js';
 import { isPlace } from '/js/starmap/starmap-model.js';
 import { comparePlaces, fromCentreOutwards } from '/js/starmap/starmap-place-groups.js';
@@ -41,6 +42,12 @@ const COLUMN_WIDTH = 226;
 
 /** Where the root stands and how the rows follow it, in pixels at zoom 1. */
 const TREE = { left: 28, top: 84, trunk: 18, firstRow: 36, branch: 26 };
+
+/** The room left of a column for the ways and their texts, in pixels. */
+const WAY_ROOM = 120;
+
+/** How far a way bends to the left of its column: at least, at most, and per pixel between its ends. */
+const WAY_BEND = { least: 14, most: 38, share: 0.12 };
 
 /** The room below the last row, so the buttons of the map never hide it, in pixels. */
 const ROOM_BELOW = 72;
@@ -74,6 +81,40 @@ function treeOf(model, focus) {
             ...others.filter(isPlace).sort(comparePlaces),
         ],
     };
+}
+
+/**
+ * Leads a way beside the names: a bend to the left within one column, else over the line that joins the
+ * columns.
+ *
+ * @param {ScreenPoint} from where it begins
+ * @param {ScreenPoint} to where it ends
+ * @param {{ bus: number, scale: number, joined: boolean }} tree the height of the line that joins the
+ *     columns, the zoom, and whether both ends belong to one column
+ * @returns {ScreenPoint[]} its points
+ */
+function besideNames(from, to, { bus, scale, joined }) {
+    const [least, most] = [WAY_BEND.least * scale, WAY_BEND.most * scale];
+    if (!joined) {
+        const lane = (/** @type {ScreenPoint} */ [x]) => x - most;
+        return [
+            from,
+            [lane(from), from[1]],
+            [lane(from), bus],
+            [lane(to), bus],
+            [lane(to), to[1]],
+            to,
+        ];
+    }
+    const bend = Math.min(most, least + Math.abs(to[1] - from[1]) * WAY_BEND.share);
+    const left = Math.min(from[0], to[0]) - bend;
+    return Array.from({ length: WAY_PIECES + 1 }, (_, index) => {
+        const share = index / WAY_PIECES;
+        const [out, back] = [(1 - share) ** 2 * (1 + 2 * share), share ** 2 * (3 - 2 * share)];
+        const aside = (4 * share * (1 - share)) ** 0.5;
+        const x = from[0] * out + to[0] * back;
+        return [x + (left - Math.min(from[0], to[0])) * aside, from[1] * out + to[1] * back];
+    });
 }
 
 /** Places a level as a tree. */
@@ -145,7 +186,8 @@ export class SchemaView {
         const rowHeight = size.touch ? ROW_HEIGHT.touch : ROW_HEIGHT.mouse;
         const above = TREE.top + TREE.firstRow;
         const fitting = Math.max(1, Math.floor((size.height - above - ROOM_BELOW) / rowHeight));
-        const room = Math.max(1, Math.floor((size.width - TREE.left) / COLUMN_WIDTH));
+        const gutter = model.passed.size > 0 ? WAY_ROOM : 0;
+        const room = Math.max(1, Math.floor((size.width - TREE.left) / (COLUMN_WIDTH + gutter)));
         const columns = Math.max(1, Math.min(room, Math.ceil(rows.length / fitting)));
         const perColumn = Math.ceil(rows.length / columns);
         const columnWidth = (size.width - TREE.left) / columns;
@@ -154,7 +196,8 @@ export class SchemaView {
             height: Math.max(size.height, above + perColumn * rowHeight + ROOM_BELOW),
         };
 
-        const trunkAt = (/** @type {number} */ column) => TREE.left + column * columnWidth;
+        const left = TREE.left + gutter;
+        const trunkAt = (/** @type {number} */ column) => left + column * columnWidth;
         const rowAt = (/** @type {number} */ row) => above + row * rowHeight;
         const bus = TREE.top + TREE.trunk;
         /** @type {MapLine[]} */
@@ -164,13 +207,13 @@ export class SchemaView {
             if (root) {
                 lines.push({
                     type: 'trunk',
-                    from: place(TREE.left, TREE.top),
-                    to: place(TREE.left, bus),
+                    from: place(left, TREE.top),
+                    to: place(left, bus),
                 });
             }
             lines.push({
                 type: 'trunk',
-                from: place(TREE.left, bus),
+                from: place(left, bus),
                 to: place(trunkAt(last), bus),
             });
             for (let column = 0; column <= last; column++) {
@@ -191,15 +234,27 @@ export class SchemaView {
         });
         if (root) {
             const look = { own: root.id === focus };
-            nodes.unshift(objectNode(model, root, place(TREE.left, TREE.top), look));
+            nodes.unshift(objectNode(model, root, place(left, TREE.top), look));
         }
+        const columnOf = new Map(rows.map(({ id }, index) => [id, Math.floor(index / perColumn)]));
+        const spotOf = new Map(
+            nodes.map(({ id, x, y }) => [id, /** @type {ScreenPoint} */ ([x, y])]),
+        );
         return {
+            focus,
             nodes,
+            direct: true,
+            course: (from, to) => {
+                const [start, end] = [spotOf.get(from), spotOf.get(to)];
+                if (!start || !end) return null;
+                const joined = (columnOf.get(from) ?? 0) === (columnOf.get(to) ?? 0);
+                const tree = { bus: place(0, bus)[1], scale: this.scale, joined };
+                return [{ points: besideNames(start, end, tree), through: false }];
+            },
             lines,
             orbits: [],
             equator: null,
-            nameWidth:
-                columnWidth * this.scale - TREE.branch * this.scale - MARKER_RADIUS - NAME_GAP,
+            nameWidth: (columnWidth - gutter - TREE.branch) * this.scale - MARKER_RADIUS - NAME_GAP,
             globe: null,
         };
     }

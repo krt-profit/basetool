@@ -28,14 +28,24 @@
 /** @typedef {'planned' | 'current' | 'done' | 'unknown'} LayerState */
 
 /**
+ * How a way goes from one point to the next: straight, over the body both stand on, or through a jump
+ * tunnel.
+ *
+ * @typedef {'line' | 'arc' | 'tunnel'} WayKind
+ */
+
+/**
  * A way over map objects.
  *
  * @typedef {object} LayerPath
- * @property {string} from the object where it begins
- * @property {string} to the object where it ends
+ * @property {string[]} points the objects it passes in flying order, at least two; a point the map has
+ *     no object for is left out
+ * @property {WayKind[]} [ways] how it goes from each point to the next, straight unless it says else
  * @property {LayerState} state how it is drawn
  * @property {'route' | 'measure'} look the colour and stroke
  * @property {string} [label] a short text at its middle
+ * @property {string} [direct] what it says instead where the view leaves the waypoints out
+ * @property {string} [next] what the mark that leads to the next level names as its goal
  */
 
 /**
@@ -52,8 +62,8 @@
  * A sign at an object or on a way.
  *
  * @typedef {object} LayerSign
- * @property {string | { from: string, to: string }} on the object, or the way in whose middle it
- *     stands
+ * @property {string | { from: string, to: string }} on the object, or the ends of the way in whose
+ *     middle it stands
  * @property {'stock-own' | 'stock-unit' | 'ship' | 'warning'} sign the sign
  */
 
@@ -66,7 +76,9 @@
  * @property {LayerSign[]} [signs] the signs
  * @property {{ title: string, rows: { id: string, name: string, detail: string }[] }} [list] the same
  *     in words, shown above the places
- * @property {string[]} [single] the objects that keep a marker of their own
+ * @property {string[]} [single] the objects that show with a marker of their own, whatever would hide
+ *     them
+ * @property {string[]} [named] the only places that keep a name
  * @property {string[]} [front] the only places that stay in front; every other one steps back
  */
 
@@ -90,6 +102,7 @@
  * @property {LayerSign[]} signs the signs
  * @property {NonNullable<LayerData['list']>[]} lists the lists
  * @property {Set<string>} single the objects that keep a marker of their own
+ * @property {Set<string> | null} named the only places that keep a name, or null when all may
  * @property {Set<string> | null} front the only places in front, or null when none steps back
  */
 
@@ -145,12 +158,14 @@ export class LayerRegistry {
             .filter((layer) => this.isOn(layer))
             .map((layer) => layer.supply(model));
         const fronts = data.flatMap(({ front }) => (front ? [front] : []));
+        const names = data.flatMap(({ named }) => (named ? [named] : []));
         return {
             paths: data.flatMap(({ paths = [] }) => paths),
             badges: data.flatMap(({ badges = [] }) => badges),
             signs: data.flatMap(({ signs = [] }) => signs),
             lists: data.flatMap(({ list }) => (list ? [list] : [])),
             single: new Set(data.flatMap(({ single = [] }) => single)),
+            named: names.length > 0 ? new Set(names.flat()) : null,
             front: fronts.length > 0 ? new Set(fronts.flat()) : null,
         };
     }

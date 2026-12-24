@@ -23,6 +23,7 @@
  */
 
 import { groupPlaces, pushApart } from '/js/starmap/starmap-crowding.js';
+import { liesOnScreen } from '/js/starmap/starmap-frame.js';
 import { placeLabels, placeRowLabels } from '/js/starmap/starmap-labels.js';
 import { placeOverlay } from '/js/starmap/starmap-overlay.js';
 
@@ -39,6 +40,7 @@ import { placeOverlay } from '/js/starmap/starmap-overlay.js';
  * @property {string | null} selected the chosen object
  * @property {string | null} cursor the node the keyboard stands on
  * @property {Set<string> | null} front the only places in front, or null when none steps back
+ * @property {Set<string> | null} named the only places that keep a name, or null when all may
  */
 
 /**
@@ -56,9 +58,6 @@ import { placeOverlay } from '/js/starmap/starmap-overlay.js';
  * @property {SceneState} state what the member chose
  */
 
-/** How far outside the map area a node still counts as on screen, in pixels. */
-const MARGIN = 20;
-
 /**
  * Whether a node lies on screen.
  *
@@ -66,8 +65,8 @@ const MARGIN = 20;
  * @param {MapSize} size the map area
  * @returns {boolean} true within the map area and its margin; always true for the own body
  */
-function onScreen({ own, x, y }, { width, height }) {
-    return own || (x > -MARGIN && y > -MARGIN && x < width + MARGIN && y < height + MARGIN);
+function onScreen({ own, x, y }, size) {
+    return own || liesOnScreen([x, y], size);
 }
 
 /**
@@ -81,24 +80,26 @@ function onScreen({ own, x, y }, { width, height }) {
  * @returns {MapScene} the scene
  */
 export function composeScene(frame, size, { selected, cursor }, { layers, model }) {
-    const { front } = layers;
+    const { front, named } = layers;
     const single = new Set([...layers.single, ...(selected === null ? [] : [selected])]);
     const seen = frame.nodes.filter((node) => onScreen(node, size));
     const nodes =
         frame.nameWidth !== null ? seen : pushApart(groupPlaces(seen, size, single), size);
+    const state = { selected, cursor, front, named };
+    const labels =
+        frame.nameWidth === null
+            ? placeLabels(nodes, size, { ...state, single })
+            : placeRowLabels(nodes, frame.nameWidth, state);
     return {
         nodes,
-        labels:
-            frame.nameWidth === null
-                ? placeLabels(nodes, size, { selected, cursor, single, front })
-                : placeRowLabels(nodes, frame.nameWidth, { selected, cursor, front }),
+        labels,
         lines: frame.lines,
         orbits: frame.orbits,
         equator: frame.equator,
         behind: frame.behind ?? new Set(),
         globe: frame.globe,
-        overlay: placeOverlay(layers, nodes, model),
-        state: { selected, cursor, front },
+        overlay: placeOverlay(layers, { frame, nodes, labels, model, size }),
+        state,
     };
 }
 

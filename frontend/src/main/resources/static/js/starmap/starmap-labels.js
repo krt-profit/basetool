@@ -40,6 +40,7 @@ import { outerRadius } from '/js/starmap/starmap-rings.js';
  * @property {number | null} count how many places the body holds, shown after the name
  * @property {boolean} body whether it names a star, planet or moon
  * @property {boolean} selected whether it names the chosen object
+ * @property {LabelBox} box the room it takes
  */
 
 /** @typedef {[number, number, number, number]} LabelBox left, top, right and bottom in pixels */
@@ -93,6 +94,50 @@ function overlap(a, b) {
 }
 
 /**
+ * Measures what a text costs at a spot.
+ *
+ * @param {LabelBox} box the spot
+ * @param {LabelBox[]} taken what it should not cover
+ * @param {MapSize} size the map area
+ * @returns {number} the covered area in square pixels, and far more outside the map area
+ */
+function costOf(box, taken, { width, height }) {
+    return (
+        taken.reduce((sum, other) => sum + overlap(box, other), 0) +
+        (box[0] < EDGE || box[1] < EDGE || box[2] > width - EDGE || box[3] > height - EDGE
+            ? OUTSIDE
+            : 0)
+    );
+}
+
+/**
+ * Finds the spot that covers the least.
+ *
+ * @template {{ box: LabelBox }} T
+ * @param {T[]} spots the spots, the best place first
+ * @param {LabelBox[]} taken what should not be covered
+ * @param {MapSize} size the map area
+ * @returns {T} the first of the cheapest spots
+ */
+export function leastCovered(spots, taken, size) {
+    return spots
+        .map((spot) => ({ spot, cost: costOf(spot.box, taken, size) }))
+        .reduce((a, b) => (b.cost < a.cost ? b : a)).spot;
+}
+
+/**
+ * Whether a layer takes the name of a place away.
+ *
+ * @param {MapNode} node the node
+ * @param {Pick<SceneState, 'named' | 'selected'>} state the only places that keep a name, and the
+ *     chosen object, which keeps its own
+ * @returns {boolean} true for a place without a name
+ */
+function isUnnamed(node, { named, selected }) {
+    return named !== null && isMarker(node) && node.id !== selected && !named.has(node.id);
+}
+
+/**
  * Lists the four spots of a name around its node.
  *
  * @param {MapNode} node the node
@@ -131,22 +176,27 @@ function spotsAround(node, text, fontSize, outer) {
  *     that show a name
  * @returns {MapLabel[]} the names
  */
-export function placeRowLabels(nodes, width, { selected, cursor, front }) {
+export function placeRowLabels(nodes, width, { selected, cursor, front, named }) {
     return nodes
-        .filter((node) => !stepsBack(node, front, selected))
+        .filter(
+            (node) => !stepsBack(node, front, selected) && !isUnnamed(node, { named, selected }),
+        )
         .map((node) => {
             const body = !isMarker(node);
             const fontSize = body ? FONT_SIZE.body : FONT_SIZE.place;
             const outer = outerRadius(node, { selected, cursor });
             const room = width - (outer - MARKER_RADIUS) - (node.count === null ? 0 : COUNT_WIDTH);
             const most = Math.max(1, Math.floor(room / (fontSize * CHARACTER)));
+            const text =
+                node.name.length > most ? `${node.name.slice(0, most - 1).trim()}…` : node.name;
+            const { x, y, box } = spotsAround(node, text, fontSize, outer)[0];
             return {
                 id: node.id,
-                x: node.x + outer + LABEL_GAP,
-                y: node.y,
+                x,
+                y,
                 anchor: 'start',
-                text:
-                    node.name.length > most ? `${node.name.slice(0, most - 1).trim()}…` : node.name,
+                text,
+                box,
                 count: node.count,
                 body,
                 selected: node.id === selected,
@@ -165,7 +215,7 @@ export function placeRowLabels(nodes, width, { selected, cursor, front }) {
  *     on, the only places that show a name, and the objects that must stay single
  * @returns {MapLabel[]} the names
  */
-export function placeLabels(nodes, size, { selected, cursor, single, front }) {
+export function placeLabels(nodes, size, { selected, cursor, single, front, named = null }) {
     /** @type {LabelBox[]} */
     const taken = nodes
         .filter((node) => !node.own)
@@ -178,43 +228,42 @@ export function placeLabels(nodes, size, { selected, cursor, single, front }) {
         if (!isMarker(node)) return ORDER.body;
         return staysSingle(node, single) ? ORDER.single : ORDER.other;
     };
-    const cost = (/** @type {{ box: LabelBox }} */ { box }) =>
-        taken.reduce((sum, other) => sum + overlap(box, other), 0) +
-        (box[0] < EDGE || box[1] < EDGE || box[2] > size.width - EDGE || box[3] > size.height - EDGE
-            ? OUTSIDE
-            : 0);
     /** @type {MapLabel[]} */
     const labels = [];
-    const named = nodes.filter(
+    const shown = nodes.filter(
         (node) =>
             !node.own &&
             node.type !== 'group' &&
             node.type !== 'system' &&
-            !stepsBack(node, front, selected),
+            !stepsBack(node, front, selected) &&
+            !isUnnamed(node, { named, selected }),
     );
-    for (const node of named.sort((a, b) => orderOf(a) - orderOf(b))) {
+    for (const node of shown.sort((a, b) => orderOf(a) - orderOf(b))) {
         const body = !isMarker(node);
         const fontSize = body ? FONT_SIZE.body : FONT_SIZE.place;
         const outer = outerRadius(node, { selected, cursor });
         const free = [node.name, shortName(node.name)]
             .flatMap((text) => spotsAround(node, text, fontSize, outer))
-            .find((spot) => cost(spot) < 1);
+            .find((spot) => costOf(spot.box, taken, size) < 1);
         const spot =
             free ||
             (orderOf(node) < ORDER.other
-                ? spotsAround(node, shortName(node.name), fontSize, outer).reduce((a, b) =>
-                      cost(b) < cost(a) ? b : a,
+                ? leastCovered(
+                      spotsAround(node, shortName(node.name), fontSize, outer),
+                      taken,
+                      size,
                   )
                 : null);
         if (!spot) continue;
         taken.push(spot.box);
-        const { x, y, anchor, text } = spot;
+        const { x, y, anchor, text, box } = spot;
         labels.push({
             id: node.id,
             x,
             y,
             anchor,
             text,
+            box,
             count: node.count,
             body,
             selected: node.id === selected,

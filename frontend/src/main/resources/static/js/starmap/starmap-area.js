@@ -206,6 +206,16 @@ export class MapArea {
         this.act(() => this.navigator.open(id, this.stage.size()));
     }
 
+    /**
+     * Follows a way to the level where it goes on. The focus stays on the map.
+     *
+     * @param {string} level the level its exit mark names
+     */
+    leave(level) {
+        this.parts.canvas.focus({ preventScroll: true });
+        this.go(level);
+    }
+
     /** Forgets the chosen object. */
     deselect() {
         this.act(() => this.navigator.deselect());
@@ -291,6 +301,14 @@ export class MapArea {
     bind() {
         const { canvas, controls } = this.parts;
         canvas.addEventListener('keydown', (event) => {
+            const exit = /** @type {Element} */ (event.target)
+                .closest('[data-map-exit]')
+                ?.getAttribute('data-map-exit');
+            if (exit && (event.key === 'Enter' || event.key === ' ')) {
+                event.preventDefault();
+                this.leave(exit);
+                return;
+            }
             const action = keyAction(event);
             if (!action) return;
             event.preventDefault();
@@ -298,6 +316,11 @@ export class MapArea {
         });
         bindGestures(canvas, {
             onTap: ([x, y]) => {
+                const exit = this.stage.exitAt([x, y]);
+                if (exit !== null) {
+                    this.leave(exit);
+                    return;
+                }
                 const node = nodeAt(this.stage.nodes(), x, y);
                 this.act(() => this.navigator.activate(node, this.stage.size()));
             },

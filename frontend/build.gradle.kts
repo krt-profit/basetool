@@ -1604,6 +1604,17 @@ val testStarmapGlobeJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/vendor"))
   }
 
+val testStarmapWaysJs =
+  registerNodeScriptTest(
+    "testStarmapWaysJs",
+    "Tests of the ways the starmap's layers draw: waypoints, arcs, exit marks and lines clear of the names.",
+    "scripts/starmap-ways.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testStarmapSearchJs =
   registerNodeScriptTest(
     "testStarmapSearchJs",
@@ -2047,6 +2058,7 @@ tasks.named("check").configure {
     testStarmapStockJs,
     testStarmapSurfaceJs,
     testStarmapStepsJs,
+    testStarmapWaysJs,
     testLoanerMatrixJs,
     testLoanerPairsJs,
     testLoanerTextsJs,

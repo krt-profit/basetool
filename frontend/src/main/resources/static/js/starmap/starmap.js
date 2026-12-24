@@ -206,6 +206,7 @@ function initStarmap() {
 
     /** Renders everything that follows the level, the selection and the loading states. */
     function render() {
+        model.bringForward(layers.collect(model));
         map.render(levelHeading({ model, focus: map.place.focus }));
         const state = listState();
         renderCrumbs(crumbs, model, state.focus);

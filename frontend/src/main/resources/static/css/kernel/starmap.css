@@ -224,11 +224,14 @@
     }
 
     .map-path,
-    .map-badge {
+    .map-badge,
+    .map-exit,
+    .route-badge {
         --path-tone: var(--color-info-text);
     }
     .map-path--measure,
-    .map-badge--measure {
+    .map-badge--measure,
+    .route-badge--measure {
         --path-tone: var(--color-text-strong);
     }
     .map-path.is-behind,
@@ -328,6 +331,35 @@
         height: 20px;
         color: var(--color-warning-text);
     }
+    .map-exit {
+        cursor: pointer;
+    }
+    .map-exit__hit {
+        fill: transparent;
+    }
+    .map-exit__box {
+        fill: var(--surface-bar);
+        stroke: var(--path-tone);
+        stroke-width: 1.2px;
+    }
+    .map-exit__text {
+        fill: var(--color-text-strong);
+        font-family: var(--font-body);
+        font-size: var(--fs-2xs);
+        font-weight: var(--fw-bold);
+        text-anchor: middle;
+        dominant-baseline: central;
+    }
+    .map-exit:hover > .map-exit__box {
+        fill: var(--control-bg-hover);
+    }
+    .map-exit:focus-visible {
+        outline: none;
+    }
+    .map-exit:focus-visible > .map-exit__box {
+        stroke: var(--color-primary);
+        stroke-width: 2.4px;
+    }
     .map-marker.is-aside {
         opacity: 0.45;
     }
@@ -339,7 +371,8 @@
     }
     @media (forced-colors: active) {
         .map-path,
-        .map-badge {
+        .map-badge,
+        .map-exit {
             --path-tone: CanvasText;
         }
 
@@ -354,7 +387,8 @@
         }
 
         .map-path__point,
-        .map-badge.is-unknown > .map-badge__box {
+        .map-badge.is-unknown > .map-badge__box,
+        .map-exit__box {
             fill: Canvas;
         }
 
@@ -363,7 +397,8 @@
         }
 
         .map-path__label,
-        .map-badge.is-unknown > .map-badge__text {
+        .map-badge.is-unknown > .map-badge__text,
+        .map-exit__text {
             fill: CanvasText;
         }
 

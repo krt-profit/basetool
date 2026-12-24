@@ -82,6 +82,12 @@ class PagePart extends FakeElement {
 
     toggleAttribute() {}
 
+    closest() {
+        return null;
+    }
+
+    focus() {}
+
     setPointerCapture() {}
 
     getBoundingClientRect() {

@@ -26,6 +26,7 @@ import { layOutOverview } from '/js/starmap/starmap-layout.js';
 import { symbolOf } from '/js/starmap/starmap-kinds.js';
 import { isEnterable, isPlace } from '/js/starmap/starmap-model.js';
 
+/** @import { WayRun } from '/js/starmap/starmap-courses.js' */
 /** @import { GlobeScene } from '/js/starmap/starmap-globe-space.js' */
 /** @import { ViewPoint } from '/js/starmap/starmap-glide.js' */
 /** @import { MapObject, StarmapModel } from '/js/starmap/starmap-model.js' */
@@ -74,9 +75,19 @@ import { isEnterable, isPlace } from '/js/starmap/starmap-model.js';
  */
 
 /**
+ * Where an object without a node lies on the level.
+ *
+ * @typedef {object} MapSpot
+ * @property {ScreenPoint} at its place
+ * @property {boolean} through whether the globe hides it
+ * @property {boolean} dot whether only a way passes it
+ */
+
+/**
  * What a view shows of a level.
  *
  * @typedef {object} MapFrame
+ * @property {string | null} focus the level, or null for the overview
  * @property {MapNode[]} nodes the nodes
  * @property {MapLine[]} lines the lines
  * @property {{ x: number, y: number, r: number }[]} orbits the rings of planets and moons
@@ -84,6 +95,10 @@ import { isEnterable, isPlace } from '/js/starmap/starmap-model.js';
  * @property {number | null} nameWidth the room of a name right of its node when the view arranges the
  *     nodes itself; null when crowded markers are grouped and names look for room
  * @property {Set<string>} [behind] the objects the level's own body hides
+ * @property {Map<string, MapSpot>} [spots] the objects that have a place but no node
+ * @property {(from: string, to: string, arc: boolean) => WayRun[] | null} [course] leads a way from one
+ *     object of the level to another; null, or no such function, for a straight line
+ * @property {boolean} [direct] whether ways leave their waypoints out
  * @property {GlobeScene | null} globe what the 3D drawing shows behind the nodes, or null in a flat view
  */
 
@@ -126,8 +141,22 @@ const SYSTEM_ORBITS = { first: 0.34, span: 0.58 };
 /** The least radius of a planet drawn in a system of the overview, in pixels. */
 const LEAST_PLANET = 3.5;
 
+/** How far outside the map area something still counts as on screen, in pixels. */
+const MARGIN = 20;
+
 /** The gap between a system and its jump connection, in pixels. */
 const JUMP_GAP = 8;
+
+/**
+ * Whether a point lies on screen.
+ *
+ * @param {ScreenPoint} at the point
+ * @param {MapSize} size the map area
+ * @returns {boolean} true within the map area and its margin
+ */
+export function liesOnScreen([x, y], { width, height }) {
+    return x > -MARGIN && y > -MARGIN && x < width + MARGIN && y < height + MARGIN;
+}
 
 /**
  * Whether a node is a body shown large.
@@ -252,7 +281,7 @@ export function overviewFrame(model, place, size, zoom = 1) {
         const to = spots.get(secondSystemId || '');
         return from && to ? [jumpLine(from, to, r + JUMP_GAP)] : [];
     });
-    return { nodes, lines, orbits: [], equator: null, nameWidth: null, globe: null };
+    return { focus: null, nodes, lines, orbits: [], equator: null, nameWidth: null, globe: null };
 }
 
 /**

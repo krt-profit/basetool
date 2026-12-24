@@ -221,7 +221,7 @@ export function sceneMarkup(scene) {
             line(type === 'trunk' ? 'map-branch map-branch--trunk' : `map-${type}`, from, to),
     )}${bodies.map((node) => nodeMark(node, scene.state))}${
         equator ? circle('map-equator', equator.r, equator.x, equator.y) : ''
-    }${pathsMarkup(scene.overlay.paths)}${markers.map((node) =>
+    }${pathsMarkup(scene.overlay)}${markers.map((node) =>
         nodeMark(node, scene.state),
     )}${scene.labels.map(labelMark)}${marksMarkup(scene.overlay)}`;
 }

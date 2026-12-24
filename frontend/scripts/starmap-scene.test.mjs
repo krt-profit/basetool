@@ -443,7 +443,12 @@ const TEST_LAYER = {
     on: true,
     supply: () => ({
         paths: [
-            { from: 'lorville', to: 'everus', state: 'current', look: 'route', label: '4 min' },
+            {
+                points: ['lorville', 'everus'],
+                state: 'current',
+                look: 'route',
+                label: '4 min',
+            },
         ],
         badges: [
             { on: 'lorville', text: '1', state: 'done', look: 'route' },
@@ -493,8 +498,9 @@ const LAYERED = [
     const scene = draw('hurston');
     const node = (id) => scene.nodes.find((one) => one.id === id);
     const { paths, badges, signs } = scene.overlay;
-    assert.deepEqual(paths[0].from, [node('lorville').x, node('lorville').y]);
-    assert.deepEqual(paths[0].to, [node('everus').x, node('everus').y]);
+    const { points } = paths[0].runs[0];
+    assert.deepEqual(points[0], [node('lorville').x, node('lorville').y]);
+    assert.deepEqual(points.at(-1), [node('everus').x, node('everus').y]);
     assert.deepEqual(
         badges.map(({ text, state }) => [text, state]),
         [
@@ -672,7 +678,7 @@ for (const size of [PHONE, MOUSE]) {
         shown: [...shownIn(scene)].sort(),
         badges: scene.overlay.badges.map(({ text, state }) => [text, state]),
         signs: scene.overlay.signs.map(({ sign }) => sign),
-        paths: scene.overlay.paths.map(({ state, label }) => [state, label]),
+        paths: scene.overlay.paths.map(({ state, label }) => [state, label?.text]),
         chosen: /map-marker is-selected/.test(String(sceneMarkup(scene))),
         cursor: /map-marker is-cursor/.test(String(sceneMarkup(scene))),
     }));
