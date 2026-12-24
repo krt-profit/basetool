@@ -538,6 +538,12 @@ const LOW_PHONE = {
     ],
 };
 
+/** How far a text stands off its line at most, in pixels, with a pixel for rounding. */
+const MOST_GAP = 31;
+
+/** How many of two texts find a free spot in Stanton on that part. */
+const LOW_PHONE_TEXTS = { top: 1, schema: 2, globe: 0 };
+
 /** Stanton with four planets and Hurston with four moons, two stations and a crowd of outposts. */
 function crowded() {
     const model = twoSystems();
@@ -606,6 +612,12 @@ for (const [name, View] of Object.entries(VIEWS)) {
         ];
         const badges = points.map((on, index) => badge(on, 'ABC'[index]));
         const drawn = draw(crowded(), 'stanton', { paths, badges }, { view: new View(), size });
+        const written = drawn.overlay.paths.filter(({ label }) => label !== null);
+        assert.equal(
+            written.length,
+            size === SIZE ? paths.length : LOW_PHONE_TEXTS[name],
+            `${name}, ${size.width}: texts with a free spot`,
+        );
         for (const { label, runs } of drawn.overlay.paths) {
             if (label === null) continue;
             for (const [what, box] of obstacles(drawn, size)) {
@@ -615,16 +627,9 @@ for (const [name, View] of Object.entries(VIEWS)) {
                 );
             }
             const gap = Math.min(...runs.map((run) => gapTo(label.box, run.points)));
-            const most = name === 'schema' ? 40 : 31;
             assert.ok(
-                gap <= most,
+                gap <= MOST_GAP,
                 `${name}, ${size.width}: ${label.text} lies ${gap} px off its line`,
-            );
-        }
-        if (size === SIZE) {
-            assert.ok(
-                drawn.overlay.paths.some(({ label }) => label !== null),
-                `${name} writes a text where there is room`,
             );
         }
 
@@ -639,6 +644,47 @@ for (const [name, View] of Object.entries(VIEWS)) {
             assert.ok(!covers(mark, box), `${name}, ${size.width}: the exit mark lies on ${what}`);
         }
     }
+}
+
+{
+    const rows = ['Aberdeen', 'Arial', 'Ita', 'Magda', 'everus', 'lorville'];
+    const label = '\u2248 31,9 Mm · 3:44 min · 2 Umwege';
+    const paths = rows
+        .slice(1)
+        .map((id, index) => way([rows[index], id], { label, look: 'measure' }));
+    const badges = rows.map((on, index) => badge(on, 'ABCDEF'[index]));
+    for (const size of [SIZE, LOW_PHONE, PHONE]) {
+        const { overlay } = draw(
+            crowded(),
+            'hurston',
+            { paths, badges },
+            { view: new SchemaView(), size },
+        );
+        for (const { label: text, runs } of overlay.paths) {
+            if (text === null) continue;
+            const gap = Math.min(...runs.map((run) => gapTo(text.box, run.points)));
+            assert.ok(gap <= MOST_GAP, `${size.width}: a long text lies ${gap} px off its line`);
+        }
+    }
+}
+
+{
+    const far = object('to-pyro', 'GATEWAY', [-30_000_000, 0, 0]);
+    const model = twoSystems();
+    model.setSystem({
+        id: 'stanton',
+        checksum: 'edge',
+        tones: {},
+        objects: [model.objects.get('sun'), model.objects.get('hurston'), far],
+    });
+    const next = 'B · C · D · E · F · G · H';
+    const paths = [way(['hurston', 'to-pyro', 'to-stanton', 'ruin'], { next })];
+    const { scene, overlay } = draw(model, 'stanton', { paths }, { size: PHONE });
+    const [{ at, width }] = overlay.exits;
+    const [x, y] = spotOf(scene, 'to-pyro');
+    assert.ok(x < width / 2, 'the mark is wider than its place allows');
+    assert.equal(at[0], width / 2 + 2, 'it moves in from the edge of the map');
+    assert.ok(at[1] > y && at[1] - y < 50, 'and stays right below its place');
 }
 
 {

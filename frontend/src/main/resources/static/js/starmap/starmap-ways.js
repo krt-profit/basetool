@@ -25,7 +25,7 @@
 
 import { lengthOf, movedRight, partedRuns, pointAlong } from '/js/starmap/starmap-courses.js';
 import { SIGN_SIZE } from '/js/starmap/starmap-node-signs.js';
-import { leastCovered, overlap, roomCost } from '/js/starmap/starmap-room.js';
+import { EDGE, leastCovered, overlap, roomCost } from '/js/starmap/starmap-room.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 
 /** @import { WayRun } from '/js/starmap/starmap-courses.js' */
@@ -241,8 +241,7 @@ function beyond(near, line, taken) {
 
 /**
  * Places the text of a way beside its longest line, where nothing else lies. It may stand
- * beyond a sign or badge, but only so far that it still seems to belong to its line. In a view that
- * draws its ways straight down rows, any distance does.
+ * beyond a sign or badge, but only so far that it still seems to belong to its line.
  *
  * @param {ScreenPoint[]} line the line
  * @param {string} text the text
@@ -250,7 +249,7 @@ function beyond(near, line, taken) {
  * @returns {{ at: ScreenPoint, text: string, box: ScreenBox } | null} the placed text, or null
  *     without a free spot
  */
-function placeText(line, text, { frame, size, taken }) {
+function placeText(line, text, { size, taken }) {
     const width = text.length * WAY_TEXT.character;
     const [beside, above] = [width / 2 + WAY_TEXT.gap, WAY_TEXT.height / 2 + WAY_TEXT.gap];
     const spot = (/** @type {number} */ x, /** @type {number} */ y) => ({
@@ -265,7 +264,7 @@ function placeText(line, text, { frame, size, taken }) {
         spot(x - beside, y),
         spot(x + beside, y),
     ]);
-    const most = width / 2 + (frame.direct ? Infinity : WAY_TEXT.reach);
+    const most = width / 2 + WAY_TEXT.reach;
     const far = places.flatMap(([x, y]) =>
         [spot(x - beside, y), spot(x + beside, y)]
             .map(({ box }) => beyond(box, x, taken))
@@ -356,7 +355,7 @@ function placeExits(crossings, { model, size, taken }) {
             [start.x + beside, start.y],
             ...around,
         ].map(([x, y]) => {
-            const half = width / 2;
+            const half = width / 2 + EDGE;
             const cx = Math.max(half, Math.min(Math.max(half, size.width - half), x));
             return {
                 at: /** @type {ScreenPoint} */ ([cx, y]),

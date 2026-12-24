@@ -119,9 +119,11 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   its own. In *Schema* the badges stand left of the marker, or right of it where the left is cut, and
   the signs between marker and name. Only where nothing is free do they take the spot that covers
   least.
-- The text of a way stands beside its line and on no name, marker, badge, sign, button or other text.
-  Without such a spot it is left out; the panel has the number. The mark where a way leaves the level
-  stands at the nearest free spot around its place.
+- The text of a way stands beside its line and on no name, marker, badge, sign, button or other text:
+  above or below a point of the line, or left or right of it, at most 30 px away, in all three views.
+  On a steep line a text above or below a point may lie across the line. Without such a spot it is
+  left out; the panel has the number. The mark where a way leaves the level stands whole on the map,
+  at the nearest free spot around its place.
 
 **Acceptance**
 

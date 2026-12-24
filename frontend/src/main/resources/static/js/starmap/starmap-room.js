@@ -51,7 +51,7 @@ export function overlap(a, b) {
 }
 
 /** The gap between what is drawn and the edge of the map area, in pixels. */
-const EDGE = 2;
+export const EDGE = 2;
 
 /**
  * The least room a level needs, in pixels: the root of the *Schema* and two rows. Chips that leave
