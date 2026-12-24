@@ -62,6 +62,7 @@ public class LoadoutService {
   private final LoadoutShips ships;
   private final ActiveLoadoutService activeLoadouts;
   private final LoadoutEquipmentStore equipment;
+  private final LoadoutItemHold itemHold;
   private final LoadoutNoteStore notes;
   private final LoadoutConditions conditions;
   private final AuditRecorder auditRecorder;
@@ -122,6 +123,8 @@ public class LoadoutService {
    * @throws NotFoundException when no ship of the member has such a loadout
    * @throws LoadoutRefusedException when the loadout is dormant, the ship holds ten or the name is
    *     taken
+   * @throws ObjectOptimisticLockingFailureException when a merge retired an item of the loadout
+   *     while it was copied
    */
   @Transactional
   public @NotNull LoadoutDto copy(
@@ -215,14 +218,14 @@ public class LoadoutService {
     loadout.setPlace(place);
     loadout.setName(name);
     loadout.setErkulUrl(erkulUrl);
+    LoadoutEquipment sets = source == null ? LoadoutEquipment.NONE : held(source);
     if (source != null) {
-      loadout.setPaintItemId(source.getPaintItemId());
+      loadout.setPaintItemId(sets.paintItemId());
       loadout.setBuildVersion(source.getBuildVersion());
     }
     Loadout saved = loadouts.saveAndFlush(loadout);
-    int entries = 0;
     if (source != null) {
-      entries = equipment.copy(source.getId(), saved.getId());
+      equipment.write(saved.getId(), LoadoutEquipmentChange.between(LoadoutEquipment.NONE, sets));
       notes.copy(source.getId(), saved.getId());
     }
     auditRecorder.record(
@@ -230,8 +233,22 @@ public class LoadoutService {
         saved.getId(),
         ship.getShipType().getName(),
         ship.getOwner().getId(),
-        (source == null ? LoadoutOrigin.CREATED : LoadoutOrigin.COPIED).details(entries));
+        (source == null ? LoadoutOrigin.CREATED : LoadoutOrigin.COPIED)
+            .details(sets.entries().size()));
     return LoadoutDto.of(saved);
+  }
+
+  /**
+   * Reads what a loadout sets and holds its items against a merge.
+   *
+   * @param source the loadout
+   * @return its entries, its weapon assignments and its paint
+   * @throws ObjectOptimisticLockingFailureException when a merge retired one of its items since
+   */
+  private @NotNull LoadoutEquipment held(@NotNull Loadout source) {
+    LoadoutEquipment sets = equipment.of(source);
+    itemHold.holdAll(sets.itemIds(), source.getId());
+    return sets;
   }
 
   /**

@@ -22,8 +22,6 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.LoadoutAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogue;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
@@ -50,7 +48,7 @@ class LoadoutMementos {
   private final LoadoutRepository loadouts;
   private final ActiveLoadoutRepository marks;
   private final LoadoutEquipmentStore equipment;
-  private final LoadoutCatalogueReader catalogueReader;
+  private final LoadoutItemHold itemHold;
   private final ShipRepository ships;
   private final AuditRecorder auditRecorder;
   private final ObjectMapper objectMapper;
@@ -83,28 +81,25 @@ class LoadoutMementos {
   public void restore(@NotNull UUID shipId, @NotNull JsonNode captured) {
     LoadoutMemento memento = objectMapper.treeToValue(captured, LoadoutMemento.class);
     Ship ship = Entities.require(ships.findById(shipId), "Ship not found");
-    LoadoutCatalogue catalogue = catalogueReader.read(Set.of(), itemIds(memento));
+    Set<UUID> held = itemHold.hold(itemIds(memento));
     int place = 1;
     for (LoadoutMemento.Kept kept : memento.loadouts()) {
-      add(ship, place, kept, catalogue);
+      add(ship, place, kept, held);
       place++;
     }
   }
 
   private void add(
-      @NotNull Ship ship,
-      int place,
-      @NotNull LoadoutMemento.Kept kept,
-      @NotNull LoadoutCatalogue catalogue) {
+      @NotNull Ship ship, int place, @NotNull LoadoutMemento.Kept kept, @NotNull Set<UUID> held) {
     UUID paint = kept.paintItemId();
     LoadoutEquipment wanted =
         LoadoutEquipment.of(
             kept.entries().stream()
-                .filter(entry -> entry.itemId() == null || catalogue.item(entry.itemId()) != null)
+                .filter(entry -> entry.itemId() == null || held.contains(entry.itemId()))
                 .map(SlotEntryRequest::entry)
                 .toList(),
             kept.assignments().stream().map(SlotAssignmentDto::toAssignment).toList(),
-            paint != null && catalogue.item(paint) != null ? paint : null);
+            paint != null && held.contains(paint) ? paint : null);
     Loadout loadout = new Loadout();
     loadout.setShipId(ship.getId());
     loadout.setPlace(place);
@@ -113,9 +108,7 @@ class LoadoutMementos {
     loadout.setPaintItemId(wanted.paintItemId());
     loadout.setBuildVersion(kept.buildVersion());
     UUID id = loadouts.saveAndFlush(loadout).getId();
-    equipment.write(
-        id,
-        LoadoutEquipmentChange.between(LoadoutEquipment.of(List.of(), List.of(), null), wanted));
+    equipment.write(id, LoadoutEquipmentChange.between(LoadoutEquipment.NONE, wanted));
     if (kept.activeSince() != null && !ConceptShips.isConceptShip(ship.getShipType())) {
       ActiveLoadout mark = new ActiveLoadout(ship.getId());
       mark.mark(id, kept.activeSince());

@@ -419,8 +419,11 @@ ship-type merge follows REQ-LOADOUT-019.
 - [x] After an item merge every entry of the retired item names the survivor.
 - [x] A save that meets a merge waits for it, the merge finishes, and a save that names the retired item
   answers `409`.
+- [x] A copy of a loadout that names the retired item answers `409` in the same case, and an undo leaves
+  the item out.
 
-A save holds the items it names before it locks its loadout, in the order in which a merge locks both.
+A save, a copy and an undo hold the items they name before they write a loadout, in the order in which
+a merge locks both.
 
 **Tests:** `LoadoutItemReassignmentTest`, `LoadoutItemMergeRaceTest`
 

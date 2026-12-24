@@ -23,11 +23,9 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.LoadoutAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueFreshness;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueFreshnessReader;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import java.time.Instant;
-import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -45,7 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
 class LoadoutEquipmentWriter {
 
   private final LoadoutRepository loadouts;
-  private final GameItemRepository items;
+  private final LoadoutItemHold itemHold;
   private final LoadoutEquipmentStore store;
   private final CatalogueFreshnessReader catalogueFreshness;
   private final AuditRecorder auditRecorder;
@@ -69,13 +67,13 @@ class LoadoutEquipmentWriter {
       @NotNull UUID loadoutId,
       long seen,
       @NotNull LoadoutEquipmentChange change) {
+    itemHold.holdAll(change.writtenItems(), loadoutId);
     String shipTypeName = ship.getShipType().getName();
     String build =
         catalogueFreshness.latestApplied().map(CatalogueFreshness::buildVersion).orElse(null);
-    if (!holdItems(change.writtenItems())
-        || loadouts.changeEquipmentIfVersionMatches(
-                loadoutId, change.paintItemId(), build, seen, Instant.now())
-            == 0) {
+    if (loadouts.changeEquipmentIfVersionMatches(
+            loadoutId, change.paintItemId(), build, seen, Instant.now())
+        == 0) {
       throw new ObjectOptimisticLockingFailureException(Loadout.class, loadoutId);
     }
     store.write(loadoutId, change);
@@ -88,15 +86,5 @@ class LoadoutEquipmentWriter {
         userId,
         change.auditDetails(saved.getEquipmentVersion()));
     return LoadoutEquipmentDto.of(saved, store.of(saved));
-  }
-
-  /**
-   * Holds the items a change names against a merge, before the loadout's row is locked.
-   *
-   * @param named the items
-   * @return {@code false} when a merge retired one of them since the change was judged
-   */
-  private boolean holdItems(@NotNull Set<UUID> named) {
-    return named.isEmpty() || items.holdAgainstMerge(named).size() == named.size();
   }
 }
