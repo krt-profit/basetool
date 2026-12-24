@@ -534,7 +534,7 @@ shell/sc-links.html head-own <title>Star-Citizen-Links - Profit Basetool</title>
 shell/sc-links.html body <body data-nav-mode="drawer">
 shell/sc-links.html parts chrome:45f5f586d7a1cc21 x-content x-tail
 starmap/starmap.html html <html lang="de">
-starmap/starmap.html head-fixed 290f112660e02b32
+starmap/starmap.html head-fixed b49b3dec4c568b46
 starmap/starmap.html head-own <title>Sternenkarte - Profit Basetool</title><link rel="stylesheet" href="/css/pages/starmap/starmap-page.css">
 starmap/starmap.html body <body data-nav-mode="drawer">
 starmap/starmap.html parts chrome:d51398bad5b768a7 x-content x-tail
