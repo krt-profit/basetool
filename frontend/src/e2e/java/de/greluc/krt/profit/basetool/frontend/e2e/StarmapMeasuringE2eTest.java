@@ -65,6 +65,8 @@ class StarmapMeasuringE2eTest {
   private static final int NARROW_PHONE_WIDTH = 320;
   private static final int PHONE_HEIGHT = 812;
   private static final int LOW_PHONE_HEIGHT = 667;
+  private static final int TABLET_WIDTH = 1024;
+  private static final int TABLET_HEIGHT = 768;
 
   private static Playwright playwright;
   private static Browser browser;
@@ -81,13 +83,7 @@ class StarmapMeasuringE2eTest {
     BackendSeeder seeder = new BackendSeeder();
     seeder.ensureIridiumMembership(USERNAME, PASSWORD);
     seeder.seedSql("/starmap-measuring-e2e-seed.sql");
-    Assertions.assertEquals(
-        200,
-        seeder.putForStatus(
-            USERNAME,
-            PASSWORD,
-            "/api/v1/catalog/admin/starmap/objects/" + WEST + "/visibility",
-            "{\"override\":\"VISIBLE\",\"version\":0}"));
+    seeder.showSeededMapObject(USERNAME, PASSWORD, WEST);
   }
 
   /** Releases the browser and the Playwright driver process. */
@@ -223,6 +219,25 @@ class StarmapMeasuringE2eTest {
     });
   }
 
+  /** On a tablet the measurement and its buttons end above the fixed footer. */
+  @Test
+  void theMeasurementEndsAboveTheFooter() {
+    onTheMap(page -> {
+      page.setViewportSize(TABLET_WIDTH, TABLET_HEIGHT);
+      row(page, SYSTEM).click();
+      page.locator("#starmap-measure-toggle").click();
+      for (String place : List.of(WEST, EAST, NORTH)) {
+        row(page, place).click();
+      }
+      assertThat(page.locator(".measure__total")).containsText(Pattern.compile("\\d"));
+      BoundingBox footer = page.locator(".krt-footer").boundingBox();
+      BoundingBox places = page.locator("#starmap-places").boundingBox();
+      Assertions.assertTrue(places.y + places.height <= footer.y + 1, "the panel");
+      page.locator("[data-measure-do='end']").click();
+      assertThat(page.locator("#starmap-measure")).isHidden();
+    });
+  }
+
   /** The search raises the lowest sheet and keeps its field until a hit became a point. */
   @Test
   void onAPhoneTheSearchKeepsItsFieldWhileMeasuring() {
@@ -268,6 +283,7 @@ class StarmapMeasuringE2eTest {
       row(page, place).click();
     }
     assertThat(page.locator("#starmap-measure-body [data-measure-point]")).hasCount(3);
+    assertThat(page.locator(".measure__total")).containsText(Pattern.compile("\\d"));
     assertThat(page.locator("#starmap-places")).hasAttribute("data-sheet", "half");
   }
 

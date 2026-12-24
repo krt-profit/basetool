@@ -140,6 +140,26 @@ public final class BackendSeeder {
   }
 
   /**
+   * Shows a freshly seeded object of the starmap over the API, which lets the backend read the
+   * starmap again. A seed over JDBC alone does not reach a starmap that a page asked for before.
+   *
+   * @param username the administrator
+   * @param password their password
+   * @param objectId the id of the seeded object, still at version 0
+   */
+  void showSeededMapObject(String username, String password, String objectId) {
+    int status =
+        putForStatus(
+            username,
+            password,
+            "/api/v1/catalog/admin/starmap/objects/" + objectId + "/visibility",
+            "{\"override\":\"VISIBLE\",\"version\":0}");
+    if (status != 200) {
+      throw new IllegalStateException("Showing a map object answered " + status);
+    }
+  }
+
+  /**
    * Runs an idempotent SQL fixture from the e2e classpath against the backend Postgres over JDBC as
    * the database superuser, in autocommit, one statement of {@link E2eSeedScript#statements} after
    * another; {@code E2eSeedSchemaTest} runs every fixture the same way on the migrated schema
