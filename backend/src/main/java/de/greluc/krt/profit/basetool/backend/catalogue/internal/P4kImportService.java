@@ -49,6 +49,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -205,7 +206,7 @@ public class P4kImportService {
     if (admission.reapplied()) {
       auditReapplied(run);
     }
-    auditOverrides(run, overridden, context.getReport());
+    auditOverrides(run, overridden, context);
     syncReportService.logP4kRunSummary(run.getId(), summary(result, context.getReport()));
     int pendingMarks = conceptMarks.notePending(guids, run.getId(), now);
     auditRecorder.record(
@@ -483,7 +484,8 @@ public class P4kImportService {
                 Arrays.stream(P4kKind.values()).map(report::sweepResult),
                 report.tableSweeps().stream())
             .toList(),
-        P4kMassGuard.PERCENT);
+        P4kMassGuard.PERCENT,
+        report.standingHolds());
   }
 
   /**
@@ -502,20 +504,25 @@ public class P4kImportService {
   }
 
   /**
-   * Records an audit event for every kind and table swept on the admin's mass-guard override.
+   * Records an audit event for every kind and table swept on the admin's mass-guard override, and
+   * for every earlier hold it ended beside them.
    *
    * @param run the run
    * @param kinds the kinds swept only because of the override
-   * @param report the run's report, which holds the sweeps of the tables
+   * @param context the run's context, whose report holds the sweeps of the tables
    */
   private void auditOverrides(
-      @NotNull P4kImportRun run, @NotNull List<P4kKind> kinds, @NotNull P4kImportReport report) {
+      @NotNull P4kImportRun run, @NotNull List<P4kKind> kinds, @NotNull P4kImportContext context) {
+    P4kImportReport report = context.getReport();
     kinds.forEach(kind -> auditOverride(run, report.sweepResult(kind)));
     report.tableSweeps().stream()
         .filter(sweep ->
             sweep.outcome() == P4kSweepOutcome.SWEPT
                 && P4kMassGuard.exceeds(sweep.known(), sweep.toStamp()))
         .forEach(sweep -> auditOverride(run, sweep));
+    if (context.isOverrideMassGuard()) {
+      context.getMassGuard().standing().forEach(hold -> auditEndedHold(run, hold));
+    }
   }
 
   /**
@@ -527,18 +534,43 @@ public class P4kImportService {
    */
   private void auditOverride(@NotNull P4kImportRun run, @NotNull P4kImportResultDto.Sweep sweep) {
     double share = sweep.known() == 0 ? 0 : 100.0 * sweep.toStamp() / sweep.known();
-    AuditDetails details = AuditDetails.of("kind", sweep.kind().name());
-    if (sweep.dataset() != null) {
-      details = details.with("dataset", sweep.dataset());
+    auditMassGuard(
+        run,
+        sweep.kind(),
+        sweep.dataset(),
+        details ->
+            details
+                .with("count", sweep.toStamp())
+                .with("sharePercent", String.format(Locale.ROOT, "%.1f", share)));
+  }
+
+  /**
+   * Records the audit event of an earlier run's hold the admin's mass-guard override ended although
+   * the run did not judge every row of the kind or table (REQ-P4K-012).
+   *
+   * @param run the run
+   * @param hold the hold
+   */
+  private void auditEndedHold(@NotNull P4kImportRun run, P4kImportResultDto.@NotNull Hold hold) {
+    auditMassGuard(
+        run, hold.kind(), hold.dataset(), details -> details.with("endedHoldOf", hold.known()));
+  }
+
+  private void auditMassGuard(
+      @NotNull P4kImportRun run,
+      @NotNull P4kKind kind,
+      @Nullable String dataset,
+      @NotNull UnaryOperator<AuditDetails> counts) {
+    AuditDetails details = AuditDetails.of("kind", kind.name());
+    if (dataset != null) {
+      details = details.with("dataset", dataset);
     }
     auditRecorder.record(
         CatalogueAuditEventType.CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN,
         run.getId(),
-        sweep.kind().name(),
+        kind.name(),
         null,
-        details
-            .with("count", sweep.toStamp())
-            .with("sharePercent", String.format(Locale.ROOT, "%.1f", share)));
+        counts.apply(details));
   }
 
   /**

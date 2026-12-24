@@ -95,7 +95,12 @@ public class P4kSweeper {
     Set<UUID> listed = new HashSet<>();
     for (P4kRecord record : records) {
       UUID guid = record.parsedGuid();
-      if (guid != null && !listed.add(guid)) {
+      if (guid == null) {
+        log.warn("P4K sweep of {} skipped: a record has no readable GUID.", kind);
+        report.sweep(kind, P4kSweepOutcome.SKIPPED_PARTIAL, live, 0);
+        return false;
+      }
+      if (!listed.add(guid)) {
         log.warn("P4K sweep of {} skipped: GUID {} occurs twice in the catalogue.", kind, guid);
         report.sweep(kind, P4kSweepOutcome.SKIPPED_DUPLICATE_GUID, live, 0);
         return false;

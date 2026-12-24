@@ -22,12 +22,17 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditDomain;
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventDto;
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobStatus;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
@@ -41,6 +46,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -72,6 +78,9 @@ class P4kMassGuardImportTest {
   /** The table of the default mounts. */
   private static final String MOUNTS = "defaultMounts";
 
+  /** The dataset of the blueprint categories. */
+  private static final String CATEGORIES = "definitions.blueprintCategories";
+
   /** The cell of an item's default mounts. */
   private static final String MOUNTS_CELL = "defaultMountEditability";
 
@@ -84,6 +93,7 @@ class P4kMassGuardImportTest {
   @Autowired private GameItemRepository gameItemRepository;
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private EntityManager entityManager;
+  @Autowired private AuditService auditService;
 
   private final List<UUID> kept = P4kSweepFixtures.guids(KNOWN - GONE);
   private final List<UUID> gone = P4kSweepFixtures.guids(GONE);
@@ -183,6 +193,59 @@ class P4kMassGuardImportTest {
   }
 
   @Test
+  void theOverride_auditsTheHoldItEnds_ofAKindTheRunCannotSweep() {
+    assertHeld(itemsListing(listed), HELD);
+
+    UUID runId = runs.apply(partialItems(itemsListing(listed)), true, true).runId();
+
+    assertThat(overrides(runId)).containsExactly("kind=ITEM endedHoldOf=" + KNOWN);
+  }
+
+  @Test
+  void theOverride_auditsTheHoldItEnds_ofATableNoSweepNames() {
+    runs.apply(withMounts(0, KNOWN), true, true);
+    runs.apply(withMounts(GONE, KNOWN + ADDED), true);
+    ObjectNode root = (ObjectNode) MAPPER.readTree(withMounts(0, KNOWN + ADDED));
+    P4kReducedRecords.item(root, kept.getFirst())
+        .set(MOUNTS_CELL, P4kCells.withState("unreadable"));
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), true, true).runId();
+
+    assertThat(overrides(runId)).contains("kind=ITEM dataset=" + MOUNTS + " endedHoldOf=" + KNOWN);
+  }
+
+  @Test
+  void anUnreadableGuid_ofAKindWhoseKeysNobodyWatches_sweepsNothing_andLeavesTheHold() {
+    runs.apply(P4kTestCatalogues.bytes(P4kTestCatalogues.tree()), true, true);
+    ObjectNode shorter = P4kTestCatalogues.tree();
+    P4kReducedRecords.rows(shorter, CATEGORIES).remove(0);
+    P4kImportResultDto held = runs.apply(P4kTestCatalogues.bytes(shorter), true);
+    P4kImportResultDto.Sweep before = sweep(held, P4kKind.BLUEPRINT_CATEGORY, null);
+    assertThat(before.outcome()).isEqualTo(P4kSweepOutcome.SKIPPED_MASS_GUARD);
+    ObjectNode unreadable = P4kTestCatalogues.tree();
+    ((ObjectNode) P4kReducedRecords.rows(unreadable, CATEGORIES).get(0)).put("guid", "no-guid");
+    byte[] file = P4kTestCatalogues.bytes(unreadable);
+
+    P4kImportResultDto skipped = runs.apply(file, true);
+
+    assertThat(sweep(skipped, P4kKind.BLUEPRINT_CATEGORY, null).outcome())
+        .isEqualTo(P4kSweepOutcome.SKIPPED_PARTIAL);
+    assertThat(P4kImportRuns.report(changeRepository, skipped.runId()))
+        .filteredOn(change ->
+            change.getKind() == P4kKind.BLUEPRINT_CATEGORY
+                && change.getChangeType() == P4kChangeType.SWEEP_SKIPPED)
+        .extracting(P4kImportChange::getFieldName, P4kImportChange::getOldValue)
+        .containsExactlyInAnyOrder(
+            tuple("SKIPPED_PARTIAL", String.valueOf(before.known())),
+            tuple("MASS_GUARD_HOLD_STANDS", String.valueOf(before.known())));
+    assertThat(skipped.standingHolds())
+        .containsExactly(
+            new P4kImportResultDto.Hold(P4kKind.BLUEPRINT_CATEGORY, null, before.known()));
+    assertThat(sweep(runs.apply(file, true, true), P4kKind.BLUEPRINT_CATEGORY, null).vanished())
+        .isZero();
+  }
+
+  @Test
   void theHoldOfOneKind_leavesAnotherKindAlone() {
     List<UUID> ships = P4kSweepFixtures.guids(KNOWN + 10);
     fixtures.knownShips(ships);
@@ -254,6 +317,24 @@ class P4kMassGuardImportTest {
     assertThat(skips(preview.changes(), null)).containsExactly(row);
     assertThat(skips(P4kImportRuns.report(changeRepository, applied.runId()), null))
         .containsExactly(row);
+  }
+
+  @NotNull
+  private List<String> overrides(@Nullable UUID runId) {
+    return auditService
+        .getEvents(
+            AuditDomain.CATALOGUE,
+            null,
+            null,
+            null,
+            CatalogueAuditEventType.CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN,
+            null,
+            PageRequest.of(0, 50))
+        .getContent()
+        .stream()
+        .filter(event -> Objects.equals(runId, event.subjectId()))
+        .map(AuditEventDto::details)
+        .toList();
   }
 
   @NotNull
