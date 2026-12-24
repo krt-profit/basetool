@@ -432,7 +432,20 @@ public final class ExchangeRoutes {
           route(
               HttpMethod.POST,
               TRADE_ROUTES_PATH + "/jobs/alternatives",
-              "exchange.traderoutes.plan"));
+              "exchange.traderoutes.plan"),
+          route(HttpMethod.GET, TRADE_ROUTES_PATH + "/stop-ratings", "exchange.stopratings.read"),
+          route(
+              HttpMethod.GET,
+              TRADE_ROUTES_PATH + "/stop-ratings/mine",
+              "exchange.stopratings.read"),
+          write(
+              HttpMethod.POST,
+              TRADE_ROUTES_PATH + "/stop-ratings/reports",
+              "exchange.stopratings.write"),
+          write(
+              HttpMethod.POST,
+              TRADE_ROUTES_PATH + "/stop-ratings/reports/{id}/delete",
+              "exchange.stopratings.write"));
 
   /** The bank route family as a pattern, matched against the decoded path segments. */
   private static final PathPattern BANK_FAMILY =

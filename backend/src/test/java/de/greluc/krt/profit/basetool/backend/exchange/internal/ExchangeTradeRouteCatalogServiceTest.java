@@ -74,7 +74,7 @@ class ExchangeTradeRouteCatalogServiceTest {
       new ExchangeTradeRouteCatalogService(
           catalogues,
           references,
-          new TradePlaces(references, mock(CatalogueDisplayNameReader.class)));
+          new TradeRoutePlaces(references, mock(CatalogueDisplayNameReader.class)));
 
   @BeforeEach
   void setUp() {

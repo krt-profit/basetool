@@ -122,8 +122,8 @@ public record ExchangeTradeRouteRequestDto(
   public record ExchangeTradePlaceFiltersDto(
       @Nullable @Size(max = DtoConstraints.MAX_LISTED)
           List<@NotNull @Valid ExchangeTradeRefDto> starSystems,
-      @Nullable @NotEmpty List<@NotNull LocationKind> locationKinds,
-      @Nullable @NotEmpty List<@NotNull LoadingMode> loadingModes,
+      @Nullable @Size(min = 1) List<@NotNull LocationKind> locationKinds,
+      @Nullable @Size(min = 1) List<@NotNull LoadingMode> loadingModes,
       @Nullable Boolean refuellingOnly,
       @Nullable Boolean armisticeOnly,
       @Nullable MonitoringFilter monitoring) {}

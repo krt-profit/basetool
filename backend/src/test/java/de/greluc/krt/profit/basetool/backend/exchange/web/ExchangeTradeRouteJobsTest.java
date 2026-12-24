@@ -91,9 +91,9 @@ class ExchangeTradeRouteJobsTest {
     JsonNode ended = ended(job.path("id").asString());
 
     assertThat(ended.path("status").asString()).isEqualTo("COMPLETED");
-    assertThat(ended.at("/request/maxStops").asInt()).isEqualTo(10);
+    assertThat(ended.path("request").has("maxStops")).isFalse();
     assertThat(ended.at("/request/roundTrip").asBoolean()).isFalse();
-    assertThat(ended.at("/request/objective").asString()).isEqualTo("PROFIT_PER_HOUR");
+    assertThat(ended.path("request").has("objective")).isFalse();
     assertThat(ended.at("/request/places/locationKinds").size()).isEqualTo(4);
     assertThat(ended.at("/ships/0/shipTypeBt").asString()).isEqualTo(hauler.toString());
     assertThat(ended.path("defaultLoadouts").asBoolean()).isTrue();
@@ -190,6 +190,7 @@ class ExchangeTradeRouteJobsTest {
           "startTerminal":{"uexId":2000000001}               | /startTerminal
           "forcedTerminals":[{"bt":"%s"}]                    | /forcedTerminals/0
           "places":{"starSystems":[{"uexId":2000000001}]}    | /places/starSystems/0
+          "avoided":{"starSystems":[{"uexId":2000000001}]}   | /avoided/starSystems/0
           "commodities":{"excluded":[{"uexId":2000000001}]}  | /commodities/excluded/0
           "commodities":{"categories":[{"bt":"%s"}]}         | /commodities/categories/0
           """)
@@ -256,7 +257,7 @@ class ExchangeTradeRouteJobsTest {
         assertAnswers(
             search(
                 ("{\"ships\":[%s],\"maxStops\":3,\"roundTrip\":true,\"objective\":\"MAX_PROFIT\","
-                        + "\"timeLimitMinutes\":60,\"offers\":{\"maxDanger\":3.5}}")
+                        + "\"offers\":{\"maxDanger\":3.5}}")
                     .formatted(ship())),
             202);
 

@@ -170,7 +170,11 @@ class ExchangeContractTest {
           "/exchange/v1/trade-routes/jobs/replan",
           "/exchange/v1/trade-routes/jobs/optimise",
           "/exchange/v1/trade-routes/jobs/candidates",
-          "/exchange/v1/trade-routes/jobs/alternatives");
+          "/exchange/v1/trade-routes/jobs/alternatives",
+          "/exchange/v1/trade-routes/stop-ratings",
+          "/exchange/v1/trade-routes/stop-ratings/mine",
+          "/exchange/v1/trade-routes/stop-ratings/reports",
+          "/exchange/v1/trade-routes/stop-ratings/reports/{id}/delete");
 
   /**
    * Narrowings within v1 the owner accepted as corrections, each with the reason: the schema now

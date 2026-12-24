@@ -45,7 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
 class TradeRouteNameReader {
 
   private final CatalogueTradeReferenceReader references;
-  private final TradePlaces places;
+  private final TradeRoutePlaces places;
 
   /**
    * Maps an answer.
@@ -63,16 +63,16 @@ class TradeRouteNameReader {
     Map<UUID, CatalogueTradeName> commodities =
         references.names(CatalogueTradeKind.COMMODITY, asked.commodities);
     Map<UUID, CatalogueTradePlace> objects = references.placesAt(asked.objects);
-    Map<Object, TradePlaces.Site> sites = new HashMap<>();
+    Map<Object, TradeRoutePlaces.Site> sites = new HashMap<>();
     asked.stops.forEach(stop -> sites.put(stop, siteOf(stop, terminals.get(stop.terminalId()))));
-    asked.objects.forEach(id -> sites.put(id, new TradePlaces.Site(objects.get(id), id)));
+    asked.objects.forEach(id -> sites.put(id, new TradeRoutePlaces.Site(objects.get(id), id)));
     return mapping.apply(new Known(terminals, commodities, places.of(sites)));
   }
 
   @NotNull
-  private static TradePlaces.Site siteOf(
+  private static TradeRoutePlaces.Site siteOf(
       @NotNull Stop stop, @Nullable CatalogueTradeTerminal terminal) {
-    return new TradePlaces.Site(
+    return new TradeRoutePlaces.Site(
         terminal == null ? new CatalogueTradePlace(stop.name(), null, null) : terminal.place(),
         stop.starmapObjectId());
   }
@@ -102,11 +102,25 @@ class TradeRouteNameReader {
       return new ExchangeTradeNamedDto(id, null, name);
     }
 
+    @Nullable
+    @Override
+    public ExchangeTradeNamedDto terminal(@NotNull UUID id) {
+      terminals.add(id);
+      return null;
+    }
+
     @NotNull
     @Override
     public ExchangeTradeNamedDto commodity(@NotNull UUID id, @NotNull String name) {
       commodities.add(id);
       return new ExchangeTradeNamedDto(id, null, name);
+    }
+
+    @Nullable
+    @Override
+    public ExchangeTradeNamedDto commodity(@NotNull UUID id) {
+      commodities.add(id);
+      return null;
     }
 
     @NotNull
@@ -147,12 +161,30 @@ class TradeRouteNameReader {
           id, known == null ? null : known.uexId(), ExchangeNames.cut(name));
     }
 
+    @Nullable
+    @Override
+    public ExchangeTradeNamedDto terminal(@NotNull UUID id) {
+      CatalogueTradeTerminal known = terminals.get(id);
+      return known == null
+          ? null
+          : new ExchangeTradeNamedDto(id, known.uexId(), ExchangeNames.cut(known.name()));
+    }
+
     @NotNull
     @Override
     public ExchangeTradeNamedDto commodity(@NotNull UUID id, @NotNull String name) {
       CatalogueTradeName known = commodities.get(id);
       return new ExchangeTradeNamedDto(
           id, known == null ? null : known.uexId(), ExchangeNames.cut(name));
+    }
+
+    @Nullable
+    @Override
+    public ExchangeTradeNamedDto commodity(@NotNull UUID id) {
+      CatalogueTradeName known = commodities.get(id);
+      return known == null
+          ? null
+          : new ExchangeTradeNamedDto(id, known.uexId(), ExchangeNames.cut(known.name()));
     }
 
     @NotNull

@@ -287,6 +287,10 @@ POST /api/v1/exchange/trade-routes/saved-routes/{id}/content | ExchangeSavedTrad
 POST /api/v1/exchange/trade-routes/saved-routes/{id}/delete | ExchangeSavedTradeRouteController#delete | pre=@exchangeGate.allows('exchange.traderoutes.write', authentication) | url=anyRequest -> authenticated
 POST /api/v1/exchange/trade-routes/saved-routes/{id}/label | ExchangeSavedTradeRouteController#changeLabel | pre=@exchangeGate.allows('exchange.traderoutes.write', authentication) | url=anyRequest -> authenticated
 GET /api/v1/exchange/trade-routes/settings | ExchangeTradeRouteController#settings | pre=@exchangeGate.allows('exchange.traderoutes.plan', authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/trade-routes/stop-ratings | ExchangeStopRatingController#aggregates | pre=@exchangeGate.allows('exchange.stopratings.read', authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/trade-routes/stop-ratings/mine | ExchangeStopRatingController#own | pre=@exchangeGate.allows('exchange.stopratings.read', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/stop-ratings/reports | ExchangeStopRatingController#report | pre=@exchangeGate.allows('exchange.stopratings.write', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/stop-ratings/reports/{id}/delete | ExchangeStopRatingController#delete | pre=@exchangeGate.allows('exchange.stopratings.write', authentication) | url=anyRequest -> authenticated
 GET /api/v1/frequency-types | FrequencyTypeController#getAllFrequencyTypes | pre=isAuthenticated() | url=anyRequest -> authenticated
 POST /api/v1/frequency-types | FrequencyTypeController#createFrequencyType | pre=hasRole('ADMIN') | url=anyRequest -> authenticated
 POST /api/v1/frequency-types/reorder | FrequencyTypeController#reorderFrequencyTypes | pre=hasRole('ADMIN') | url=anyRequest -> authenticated

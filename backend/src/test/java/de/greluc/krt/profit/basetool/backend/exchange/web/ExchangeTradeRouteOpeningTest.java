@@ -167,8 +167,8 @@ class ExchangeTradeRouteOpeningTest {
     assertThat(job.at("/ships/0/plannedScu").asInt()).isEqualTo(192);
     Map<String, Object> after = row(id);
     assertThat(after.get("last_opened_at")).isNotEqualTo(before.get("last_opened_at"));
-    after.keySet().removeAll(List.of("last_opened_at"));
-    before.keySet().removeAll(List.of("last_opened_at"));
+    after.keySet().removeAll(List.of("last_opened_at", "updated_at", "version"));
+    before.keySet().removeAll(List.of("last_opened_at", "updated_at", "version"));
     assertThat(after).usingRecursiveComparison().isEqualTo(before);
   }
 

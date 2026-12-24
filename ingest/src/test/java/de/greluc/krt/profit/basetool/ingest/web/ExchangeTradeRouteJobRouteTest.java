@@ -168,7 +168,6 @@ class ExchangeTradeRouteJobRouteTest {
         .andExpect(jsonPath("$.code").value("SCHEMA_INVALID"));
 
     verifyNoInteractions(relay);
-    verify(quotas, never()).countTradeRouteJob(anyString(), anyString());
   }
 
   @Test

@@ -6838,6 +6838,218 @@
         }
       }
     },
+    "/exchange/v1/trade-routes/stop-ratings": {
+      "get": {
+        "operationId": "stop_rating_list",
+        "summary": "Read the stop ratings.",
+        "description": "The aggregates per place and terminal, the same the web shows. None names who reported.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.stopratings.read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/stop-ratings.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/stop-ratings/mine": {
+      "get": {
+        "operationId": "stop_rating_own",
+        "summary": "List the member's own stop reports.",
+        "description": "The reports that still count, the newest first.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.stopratings.read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/stop-rating-reports.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/stop-ratings/reports": {
+      "post": {
+        "operationId": "stop_rating_report",
+        "summary": "Report a stop.",
+        "description": "One observation of the member. A second report on the same object on the same UTC day replaces the first. Beyond the member's hourly budget, which the web shares, 429 RATE_LIMITED.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.stopratings.write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/stop-rating-write.schema.json#/$defs/report"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/stop-rating-write.schema.json#/$defs/reported"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/stop-ratings/reports/{id}/delete": {
+      "post": {
+        "operationId": "stop_rating_delete",
+        "summary": "Delete one of the member's stop reports.",
+        "description": "Unknown or foreign is 404 NOT_FOUND.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.stopratings.write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The report's id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/stop-rating-write.schema.json#/$defs/delete"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/stop-rating-write.schema.json#/$defs/deleted"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/catalog/v1/public/manufacturers": {
       "get": {
         "operationId": "public_catalog_manufacturers_entry",

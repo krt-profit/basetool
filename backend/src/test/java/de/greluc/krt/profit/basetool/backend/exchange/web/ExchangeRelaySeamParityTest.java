@@ -250,7 +250,7 @@ class ExchangeRelaySeamParityTest {
     Map<String, String> expected = new TreeMap<>();
     ExchangeSeam.OPERATIONS.forEach(
         operation -> expected.put(operation.relayed(), operation.capability()));
-    assertThat(expected).as("the seam lists 83 relay operations").hasSize(83);
+    assertThat(expected).as("the seam lists 87 relay operations").hasSize(87);
     return expected;
   }
 
@@ -300,7 +300,7 @@ class ExchangeRelaySeamParityTest {
         }
       }
     }
-    assertThat(owners).as("the exchange controllers").hasSize(26);
+    assertThat(owners).as("the exchange controllers").hasSize(27);
     assertThat(served).isEqualTo(expected);
   }
 
@@ -396,7 +396,7 @@ class ExchangeRelaySeamParityTest {
   private static void assertActingMemberPaths(@NotNull Set<String> expected) {
     List<?> patterns = (List<?>) staticField(ActingMemberFilter.class, "EXCHANGE_PATHS");
     List<String> listed = patterns.stream().map(p -> ((PathPattern) p).getPatternString()).toList();
-    assertThat(listed).as("79 paths").hasSize(79).doesNotHaveDuplicates();
+    assertThat(listed).as("83 paths").hasSize(83).doesNotHaveDuplicates();
     assertThat(listed)
         .allSatisfy(path ->
             assertThat(path.replaceAll("/\\{[a-z]+}(?=/|$)", "/")).doesNotContain("*", "{"));
@@ -488,7 +488,8 @@ class ExchangeRelaySeamParityTest {
                 GlobalExceptionHandler.CODE_VALIDATION_FAILED,
                 GlobalExceptionHandler.CODE_BAD_REQUEST,
                 GlobalExceptionHandler.CODE_CONSTRAINT_VIOLATION,
-                GlobalExceptionHandler.CODE_OPTIMISTIC_LOCK))
+                GlobalExceptionHandler.CODE_OPTIMISTIC_LOCK,
+                CoreProblemCode.RATE_LIMIT_EXCEEDED.code()))
         .isEqualTo(translated);
   }
 

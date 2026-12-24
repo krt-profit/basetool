@@ -42,7 +42,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** Names the places of trade routes the way the exchange names places (REQ-TXCH-006). */
 @Component
 @RequiredArgsConstructor
-class TradePlaces {
+class TradeRoutePlaces {
 
   private final CatalogueTradeReferenceReader references;
   private final CatalogueDisplayNameReader displayNames;

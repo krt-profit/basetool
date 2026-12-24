@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.exchange.api;
 
 import de.greluc.krt.profit.basetool.backend.kernel.DomainProblem;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import java.util.Map;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
@@ -99,17 +100,11 @@ public final class ExchangeProblemException extends DomainProblem {
    */
   public static final String JOB_ORDER_TARGET_TOO_LOW = "JOB_ORDER_TARGET_TOO_LOW";
 
-  /** The route tool is switched off (REQ-TXCH-001). */
-  public static final String TRADE_ROUTES_DISABLED = "TRADE_ROUTES_DISABLED";
-
   /** A share code opens no trade route. */
   public static final String TRADE_ROUTE_SHARE_NOT_FOUND = "TRADE_ROUTE_SHARE_NOT_FOUND";
 
   /** The member has no saved trade route with the id. */
   public static final String TRADE_ROUTE_NOT_FOUND = "TRADE_ROUTE_NOT_FOUND";
-
-  /** {@code code} of a trade-route request that names a row that does not exist (400). */
-  public static final String TRADE_ROUTE_UNKNOWN_REFERENCE = "TRADE_ROUTE_UNKNOWN_REFERENCE";
 
   /** The problem member that points at the refused reference. */
   public static final String POINTER = "pointer";
@@ -258,7 +253,9 @@ public final class ExchangeProblemException extends DomainProblem {
    */
   public static @NotNull ExchangeProblemException tradeRoutesDisabled() {
     return new ExchangeProblemException(
-        HttpStatus.NOT_FOUND, TRADE_ROUTES_DISABLED, "The route tool is switched off.");
+        HttpStatus.NOT_FOUND,
+        TradeRouteProblemCode.TRADE_ROUTES_DISABLED.code(),
+        "The route tool is switched off.");
   }
 
   /**
@@ -516,7 +513,7 @@ public final class ExchangeProblemException extends DomainProblem {
       @NotNull String pointer) {
     return new ExchangeProblemException(
         HttpStatus.BAD_REQUEST,
-        TRADE_ROUTE_UNKNOWN_REFERENCE,
+        TradeRouteProblemCode.TRADE_ROUTE_UNKNOWN_REFERENCE.code(),
         "A reference of the request names no known row.",
         Map.of(),
         Map.of(POINTER, pointer));

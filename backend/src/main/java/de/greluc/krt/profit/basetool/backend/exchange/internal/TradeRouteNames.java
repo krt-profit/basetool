@@ -39,6 +39,15 @@ interface TradeRouteNames {
   ExchangeTradeNamedDto terminal(@NotNull UUID id, @NotNull String name);
 
   /**
+   * Names a terminal by its row.
+   *
+   * @param id its id
+   * @return the terminal, or {@code null} when it is gone
+   */
+  @Nullable
+  ExchangeTradeNamedDto terminal(@NotNull UUID id);
+
+  /**
    * Names a commodity.
    *
    * @param id its id
@@ -47,6 +56,15 @@ interface TradeRouteNames {
    */
   @NotNull
   ExchangeTradeNamedDto commodity(@NotNull UUID id, @NotNull String name);
+
+  /**
+   * Names a commodity by its row.
+   *
+   * @param id its id
+   * @return the commodity, or {@code null} when it is gone
+   */
+  @Nullable
+  ExchangeTradeNamedDto commodity(@NotNull UUID id);
 
   /**
    * Names the place of a stop.

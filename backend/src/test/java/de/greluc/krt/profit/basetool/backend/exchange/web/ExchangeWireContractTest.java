@@ -102,6 +102,11 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSaved
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteWrittenDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStockPageDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStopRatingReportsDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStopRatingReportsDto.ExchangeStopRatingReportDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStopRatingWriteDto.ExchangeStopRatingDeletedDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStopRatingWriteDto.ExchangeStopRatingNewDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStopRatingsDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStoreChoiceJobOrdersDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStoreChoiceReceiversDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteCatalogDto;
@@ -293,6 +298,11 @@ class ExchangeWireContractTest {
           Map.entry("saved-trade-route-write--delete", ExchangeSavedTradeRouteDeleteDto.class),
           Map.entry("saved-trade-route-write--written", ExchangeSavedTradeRouteWrittenDto.class),
           Map.entry("saved-trade-route-write--deleted", ExchangeSavedTradeRouteDeletedDto.class),
+          Map.entry("stop-ratings", ExchangeStopRatingsDto.class),
+          Map.entry("stop-rating-reports", ExchangeStopRatingReportsDto.class),
+          Map.entry("stop-rating-write--reported", ExchangeStopRatingReportDto.class),
+          Map.entry("stop-rating-write--report", ExchangeStopRatingNewDto.class),
+          Map.entry("stop-rating-write--deleted", ExchangeStopRatingDeletedDto.class),
           Map.entry("change-result", ExchangeChangeResultDto.class),
           Map.entry("org-demand", ExchangeOrgDemandDto.class),
           Map.entry("org-stock-members", ExchangeOrgStockMembersDto.class),

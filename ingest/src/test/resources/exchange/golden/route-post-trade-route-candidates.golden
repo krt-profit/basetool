@@ -1,0 +1,44 @@
+=== request
+POST /exchange/v1/trade-routes/jobs/candidates
+{
+  "base": {
+    "jobId": "7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+    "routeIndex": 0
+  },
+  "position": 2,
+  "priorCargo": "HOLD",
+  "soldCommodity": {
+    "uexId": 41
+  }
+}
+=== relayed
+POST /api/v1/exchange/trade-routes/jobs/candidates
+accept: application/json, application/problem+json
+accept-encoding: gzip, deflate
+authorization: Bearer gateway-service-token
+content-length: 134
+content-type: application/json
+x-correlation-id: <correlation-id>
+x-exchange-capabilities: exchange.bank.queue,exchange.bank.read,exchange.bank.request,exchange.blueprints.read,exchange.blueprints.write,exchange.catalog.blueprints.read,exchange.catalog.commodities.read,exchange.catalog.contracts.read,exchange.catalog.factions.read,exchange.catalog.items.read,exchange.catalog.loadouts.read,exchange.catalog.manufacturers.read,exchange.catalog.ships.read,exchange.catalog.shops.read,exchange.catalog.starmap.read,exchange.connect,exchange.demand.details,exchange.demand.read,exchange.drafts.blueprints,exchange.drafts.refinery,exchange.hangar.read,exchange.hangar.write,exchange.joborders.read,exchange.joborders.write,exchange.orgstock.details,exchange.orgstock.read,exchange.orgstock.write,exchange.orgunits.read,exchange.patch.read,exchange.patch.write,exchange.refinery.read,exchange.refinery.store,exchange.refinery.write,exchange.stock.read,exchange.stock.write,exchange.stopratings.read,exchange.stopratings.write,exchange.traderoutes.plan,exchange.traderoutes.read,exchange.traderoutes.write
+x-exchange-client: versekit
+x-exchange-connected-at: <connected-at>
+x-exchange-installation: <thumbprint>
+x-ingest-on-behalf-of: 6f1c2e7a-3b4d-4c5e-8f60-718293a4b5c6
+{"base":{"jobId":"7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d","routeIndex":0},"position":2,"priorCargo":"HOLD","soldCommodity":{"uexId":41}}
+=== response
+202
+cache-control: no-cache, no-store, max-age=0, must-revalidate
+content-security-policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+content-type: application/json
+dpop-nonce: <dpop-nonce>
+expires: 0
+location: /exchange/v1/trade-routes/jobs/7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
+pragma: no-cache
+ratelimit: limit=1000, remaining=<remaining>, reset=<reset>
+ratelimit-policy: 1000;w=60
+vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+x-content-type-options: nosniff
+x-correlation-id: <correlation-id>
+x-frame-options: DENY
+x-xss-protection: 0
+{"id":"7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d","kind":"CANDIDATES","status":"COMPLETED","createdAt":"2026-12-20T19:00:00Z","startedAt":"2026-12-20T19:00:01Z","endedAt":"2026-12-20T19:00:09Z","deadlineSeconds":60,"request":{"ships":[{"shipType":{"bt":"4d9fd150-6e72-4f81-a093-0e1f2a3b4c05"},"count":2,"quantumDrive":{"bt":"5ea0e261-7f83-4092-b1a4-1f2a3b4c5d06"},"reservedScu":10,"startingCapital":500000}],"maxStops":5,"roundTrip":false,"startTerminal":{"bt":"1a6cae2d-3b4f-4c5e-9d60-7b8c9d0e1f02"},"endTerminal":{"bt":"1a6cae2d-3b4f-4c5e-9d60-7b8c9d0e1f03"},"objective":"MAX_PROFIT","timeLimitMinutes":90,"places":{"starSystems":[{"bt":"0f5b9d1c-2a3e-4b4d-8c5f-6a7b8c9d0e01"}],"locationKinds":["SPACE_STATION","CITY"],"loadingModes":["AUTO_LOAD"],"refuellingOnly":false,"armisticeOnly":false,"monitoring":"ANY"},"forcedTerminals":[],"excludedTerminals":[],"commodities":{"categories":[{"bt":"2b7dbf3e-4c50-4d6f-8e71-8c9d0e1f2a03"}],"included":[],"excluded":[],"illegalAllowed":false,"warningAllowed":true},"offers":{"probablyAvailableOnly":true,"maxDanger":3.5,"maxBugs":4,"minAvailabilityPercent":50},"avoided":{"connections":[{"systems":[{"bt":"0f5b9d1c-2a3e-4b4d-8c5f-6a7b8c9d0e01"},{"bt":"0f5b9d1c-2a3e-4b4d-8c5f-6a7b8c9d0e02"}]}],"starSystems":[]},"plannedRuns":3},"ships":[{"shipTypeBt":"4d9fd150-6e72-4f81-a093-0e1f2a3b4c05","plannedScu":110,"quantumDriveBt":"5ea0e261-7f83-4092-b1a4-1f2a3b4c5d06"},{"shipTypeBt":"4d9fd150-6e72-4f81-a093-0e1f2a3b4c05","plannedScu":110,"quantumDriveBt":"5ea0e261-7f83-4092-b1a4-1f2a3b4c5d06"}],"defaultLoadouts":true,"droppedAvoidances":0,"result":{"dataVersion":"9f2c41d07be35a68","routes":[],"refusal":null,"candidates":{"now":{"profit":88000,"seconds":2460,"profitPerHour":128780,"profitPerShip":[44000,44000]},"upToHere":[{"stop":{"terminal":{"bt":"1a6cae2d-3b4f-4c5e-9d60-7b8c9d0e1f03","uexId":90,"name":"TDD - Area 18"},"place":{"name":"Area 18","uex":{"kind":"CITY","id":1},"starmapName":null},"starSystemName":"Stanton","locationKind":"CITY","danger":{"value":2,"members":4,"conclusive":true,"ageDays":2,"distribution":[{"value":2,"percent":100}]},"bugs":null,"markers":[],"violations":[],"trades":[{"commodity":{"bt":"3c8ec04f-5d61-4e70-9f82-9d0e1f2a3b04","uexId":41,"name":"Iron"},"side":"SALE","scu":220,"scuPerShip":[110,110],"price":2400,"offeredScu":null,"priceAge":"FRESH","priceReportedAt":"2026-12-20T18:00:00Z","likely":true,"availability":null}],"overheadSeconds":600,"surchargeSeconds":120,"loadingSeconds":300,"estimates":[]},"rank":1,"figures":{"profit":88000,"seconds":2460,"profitPerHour":128780,"profitPerShip":[44000,44000]},"overTimeLimit":false,"reachesMinimumProfit":true,"onward":{"terminal":{"bt":"1a6cae2d-3b4f-4c5e-9d60-7b8c9d0e1f02","uexId":89,"name":"Admin - Baijini Point"},"cargo":[{"commodity":{"bt":"3c8ec04f-5d61-4e70-9f82-9d0e1f2a3b04","uexId":41,"name":"Iron"},"scu":220}],"profit":12000,"seconds":900,"estimated":true},"movedSales":[],"addedPurchases":[{"status":"CHANGED","commodity":{"bt":"3c8ec04f-5d61-4e70-9f82-9d0e1f2a3b04","uexId":41,"name":"Iron"},"buyTerminal":{"bt":"1a6cae2d-3b4f-4c5e-9d60-7b8c9d0e1f02","uexId":89,"name":"Admin - Baijini Point"},"sellTerminal":{"bt":"1a6cae2d-3b4f-4c5e-9d60-7b8c9d0e1f03","uexId":90,"name":"TDD - Area 18"},"scuBefore":200,"scuAfter":220,"scuPerShipBefore":[100,100],"scuPerShipAfter":[110,110]}],"changedLines":1}],"withOnwardFlight":[{"stop":{"terminal":{"bt":"1a6cae2d-3b4f-4c5e-9d60-7b8c9d0e1f03","uexId":90,"name":"TDD - Area 18"},"place":{"name":"Area 18","uex":{"kind":"CITY","id":1},"starmapName":null},"starSystemName":"Stanton","locationKind":"CITY","danger":{"value":2,"members":4,"conclusive":true,"ageDays":2,"distribution":[{"value":2,"percent":100}]},"bugs":null,"markers":[],"violations":[],"trades":[{"commodity":{"bt":"3c8ec04f-5d61-4e70-9f82-9d0e1f2a3b04","uexId":41,"name":"Iron"},"side":"SALE","scu":220,"scuPerShip":[110,110],"price":2400,"offeredScu":null,"priceAge":"FRESH","priceReportedAt":"2026-12-20T18:00:00Z","likely":true,"availability":null}],"overheadSeconds":600,"surchargeSeconds":120,"loadingSeconds":300,"estimates":[]},"rank":1,"figures":{"profit":88000,"seconds":2460,"profitPerHour":128780,"profitPerShip":[44000,44000]},"overTimeLimit":false,"reachesMinimumProfit":true,"onward":{"terminal":{"bt":"1a6cae2d-3b4f-4c5e-9d60-7b8c9d0e1f02","uexId":89,"name":"Admin - Baijini Point"},"cargo":[{"commodity":{"bt":"3c8ec04f-5d61-4e70-9f82-9d0e1f2a3b04","uexId":41,"name":"Iron"},"scu":220}],"profit":12000,"seconds":900,"estimated":true},"movedSales":[],"addedPurchases":[{"status":"CHANGED","commodity":{"bt":"3c8ec04f-5d61-4e70-9f82-9d0e1f2a3b04","uexId":41,"name":"Iron"},"buyTerminal":{"bt":"1a6cae2d-3b4f-4c5e-9d60-7b8c9d0e1f02","uexId":89,"name":"Admin - Baijini Point"},"sellTerminal":{"bt":"1a6cae2d-3b4f-4c5e-9d60-7b8c9d0e1f03","uexId":90,"name":"TDD - Area 18"},"scuBefore":200,"scuAfter":220,"scuPerShipBefore":[100,100],"scuPerShipAfter":[110,110]}],"changedLines":1}],"forced":[]},"alternatives":null,"deviations":null}}

@@ -21,9 +21,12 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.rating;
 
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LatestPatchChange;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.OwnStopRating;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingScale;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.StopRatingAggregates;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.StopRatingRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteData;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDataSource;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
@@ -38,6 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -89,10 +93,39 @@ public class StopRatingService {
     return new StopRatings(
         current.version(),
         newest(memberId, availabilityAt),
-        current.ratings().byObject().values().stream()
-            .filter(rating -> isShown(rating.object(), availabilityAt))
-            .sorted(FIXED_ORDER)
-            .toList());
+        ordered(current, rating -> isShown(rating.object(), availabilityAt)));
+  }
+
+  /**
+   * Shows every aggregate, availability included.
+   *
+   * @return the aggregates of the current data version
+   */
+  @NotNull
+  public StopRatingAggregates aggregates() {
+    RouteData current = data.current();
+    return new StopRatingAggregates(current.version(), ordered(current, _ -> true));
+  }
+
+  @NotNull
+  @Unmodifiable
+  private static List<RatingAggregate> ordered(
+      @NotNull RouteData current, @NotNull Predicate<RatingAggregate> shown) {
+    return current.ratings().byObject().values().stream()
+        .filter(shown)
+        .sorted(FIXED_ORDER)
+        .toList();
+  }
+
+  /**
+   * Stores a member's report of the web.
+   *
+   * @param memberId the member
+   * @param request what the member observed
+   */
+  @Transactional
+  public void report(@NotNull UUID memberId, @NotNull StopRatingRequest request) {
+    report(memberId, request, WEB);
   }
 
   /**
@@ -100,9 +133,11 @@ public class StopRatingService {
    *
    * @param memberId the member
    * @param request what the member observed
+   * @param origin through which client it came
    */
   @Transactional
-  public void report(@NotNull UUID memberId, @NotNull StopRatingRequest request) {
+  public void report(
+      @NotNull UUID memberId, @NotNull StopRatingRequest request, @NotNull String origin) {
     budget.spend(memberId);
     RatingObject object = request.object();
     new StopRatingRules(data.current().catalogue()).require(object);
@@ -118,7 +153,7 @@ public class StopRatingService {
         request.value(),
         now,
         LocalDate.ofInstant(now, ZoneOffset.UTC),
-        WEB);
+        origin);
     liveSync.reportsChanged(memberId);
   }
 

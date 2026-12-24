@@ -37,7 +37,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /** The leaves a trade place carries (REQ-TXCH-006). */
-class TradePlacesTest {
+class TradeRoutePlacesTest {
 
   private static final UUID OBJECT = new UUID(1, 1);
   private static final UUID GUID = new UUID(2, 2);
@@ -45,7 +45,7 @@ class TradePlacesTest {
   private final CatalogueTradeReferenceReader references =
       mock(CatalogueTradeReferenceReader.class);
   private final CatalogueDisplayNameReader displayNames = mock(CatalogueDisplayNameReader.class);
-  private final TradePlaces places = new TradePlaces(references, displayNames);
+  private final TradeRoutePlaces places = new TradeRoutePlaces(references, displayNames);
 
   @BeforeEach
   void setUp() {
@@ -75,7 +75,7 @@ class TradePlacesTest {
 
   @Test
   void aPlaceWithoutAnyNameIsLeftOut() {
-    assertThat(places.of(Map.of("key", new TradePlaces.Site(null, null)))).isEmpty();
+    assertThat(places.of(Map.of("key", new TradeRoutePlaces.Site(null, null)))).isEmpty();
   }
 
   @Test
@@ -101,6 +101,6 @@ class TradePlacesTest {
   }
 
   private ExchangeTradePlaceDto named(CatalogueTradePlace place, UUID object) {
-    return places.of(Map.of("key", new TradePlaces.Site(place, object))).get("key");
+    return places.of(Map.of("key", new TradeRoutePlaces.Site(place, object))).get("key");
   }
 }

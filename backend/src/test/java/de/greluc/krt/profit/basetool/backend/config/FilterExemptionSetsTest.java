@@ -145,7 +145,11 @@ class FilterExemptionSetsTest {
           "/api/v1/exchange/trade-routes/jobs/replan",
           "/api/v1/exchange/trade-routes/jobs/optimise",
           "/api/v1/exchange/trade-routes/jobs/candidates",
-          "/api/v1/exchange/trade-routes/jobs/alternatives");
+          "/api/v1/exchange/trade-routes/jobs/alternatives",
+          "/api/v1/exchange/trade-routes/stop-ratings",
+          "/api/v1/exchange/trade-routes/stop-ratings/mine",
+          "/api/v1/exchange/trade-routes/stop-ratings/reports",
+          "/api/v1/exchange/trade-routes/stop-ratings/reports/{id}/delete");
 
   @Autowired private WebApplicationContext context;
 

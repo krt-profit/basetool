@@ -63,8 +63,9 @@ The three exclude each other. Without a `base`, `request` and `stops` are requir
 has no `change`.
 
 `change` compares the route with its base: `before` holds the former figures, `lines` each purchase
-with its sale, `UNCHANGED`, `CHANGED`, `DROPPED`, `NOT_SELLABLE_AS_PLANNED` or `NEW`. After a kept
-plan `keptPlan` is `true` and the lines read `KEPT`, `REDUCED`, `NOT_SELLABLE_AS_PLANNED` or `NEW`.
+with its sale, `UNCHANGED`, `CHANGED`, `DROPPED`, `NOT_SELLABLE_AS_PLANNED` or `NEW`. After
+`mode: "KEEP"` `keptPlan` is `true` and the lines read `KEPT`, `REDUCED` or
+`NOT_SELLABLE_AS_PLANNED`.
 `stops[].markers` holds `INSERTED`, `PINNED` and `FAILS_FILTER`.
 
 ## Optimising

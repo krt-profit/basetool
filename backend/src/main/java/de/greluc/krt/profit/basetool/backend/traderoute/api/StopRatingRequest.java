@@ -17,10 +17,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.traderoute.internal.rating;
+package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;

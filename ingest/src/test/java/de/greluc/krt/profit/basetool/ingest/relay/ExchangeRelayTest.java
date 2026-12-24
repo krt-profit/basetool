@@ -704,6 +704,20 @@ class ExchangeRelayTest {
   }
 
   @Test
+  void aSpentBudgetOfTheBackendIsARateLimitWithItsWait() {
+    ExchangeRelay.Result spent =
+        relay.interpret(
+            new ExchangeRelay.Raw(
+                429, "{\"code\":\"RATE_LIMIT_EXCEEDED\"}".getBytes(StandardCharsets.UTF_8), "41"),
+            "/api/v1/exchange/x",
+            "versekit");
+
+    assertThat(spent.status()).isEqualTo(429);
+    assertThat(spent.code()).isEqualTo("RATE_LIMITED");
+    assertThat(spent.hints().retryAfter()).isEqualTo("41");
+  }
+
+  @Test
   void aBusySearchSlotKeepsItsWaitAndCountsOnceUnderItsReasonAndClient() {
     ExchangeRelay.Result busy =
         relay.interpret(

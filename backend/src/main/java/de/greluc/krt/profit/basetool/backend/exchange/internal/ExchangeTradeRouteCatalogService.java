@@ -65,7 +65,7 @@ public class ExchangeTradeRouteCatalogService {
 
   private final TradeRouteCatalogueReader catalogues;
   private final CatalogueTradeReferenceReader references;
-  private final TradePlaces places;
+  private final TradeRoutePlaces places;
   private final AtomicReference<ExchangeTradeRouteCatalogDto> latest = new AtomicReference<>();
 
   /**
@@ -115,9 +115,9 @@ public class ExchangeTradeRouteCatalogService {
             connections.stream()
                 .flatMap(connection -> ends(connection).map(JumpGateway::orbitId))
                 .collect(Collectors.toUnmodifiableSet()));
-    Map<UUID, TradePlaces.Site> sites = new HashMap<>();
+    Map<UUID, TradeRoutePlaces.Site> sites = new HashMap<>();
     gateways.forEach((orbitId, gateway) ->
-        sites.put(orbitId, new TradePlaces.Site(gateway.place(), gateway.starmapObjectId())));
+        sites.put(orbitId, new TradeRoutePlaces.Site(gateway.place(), gateway.starmapObjectId())));
     Map<UUID, ExchangeTradePlaceDto> named = places.of(sites);
     return connections.stream()
         .filter(connection -> ends(connection).allMatch(end -> named.containsKey(end.orbitId())))

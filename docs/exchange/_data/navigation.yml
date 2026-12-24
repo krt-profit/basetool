@@ -64,6 +64,8 @@
       path: resources/trade-route-editing.md
     - title: Saved trade routes
       path: resources/saved-trade-routes.md
+    - title: Stop ratings
+      path: resources/stop-ratings.md
 - section: Reference
   items:
     - title: OpenAPI reference

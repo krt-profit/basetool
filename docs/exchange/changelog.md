@@ -20,6 +20,9 @@ the one narrowing on a transition named in [versioning](versioning.md).
   - `GET …/saved-routes`, `GET …/{id}`, `POST …/saved-routes` and `POST …/{id}/label`,
     `…/content` and `…/delete`: the member's saved routes
     ([saved trade routes](resources/saved-trade-routes.md)).
+  - `GET …/stop-ratings`, `GET …/stop-ratings/mine`, `POST …/stop-ratings/reports` and
+    `POST …/reports/{id}/delete`: what members report about stops
+    ([stop ratings](resources/stop-ratings.md)).
   - A problem may carry `starSystems`, and `errors` also with `TRADE_ROUTE_UNKNOWN_REFERENCE`.
 
 ## 2026-12-23

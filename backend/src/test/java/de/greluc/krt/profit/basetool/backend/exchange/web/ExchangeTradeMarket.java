@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.exchange.web;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TradeCatalogueChangedEvent;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
+import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -42,6 +43,7 @@ final class ExchangeTradeMarket {
   private final JdbcTemplate jdbc;
   private final CommittedRows committed;
   private final String system = "Trade exchange system " + UUID.randomUUID();
+  final String stationName = "Trade exchange station " + UUID.randomUUID();
 
   final UUID a;
   final UUID b;
@@ -49,6 +51,9 @@ final class ExchangeTradeMarket {
   final UUID d;
   final UUID ore;
   final UUID gas;
+
+  /** The starmap object of the station terminal A stands at. */
+  final UUID station;
 
   ExchangeTradeMarket(@NotNull ApplicationContext context, @NotNull CommittedRows committed) {
     this.context = context;
@@ -58,12 +63,14 @@ final class ExchangeTradeMarket {
         "INSERT INTO star_system (id, version, name, is_available_live) VALUES (?, 0, ?, true)",
         committed.starSystem(UUID.randomUUID()),
         system);
+    station = station();
     a = terminal();
     b = terminal();
     c = terminal();
     d = terminal();
     ore = commodity();
     gas = commodity();
+    jdbc.update("UPDATE terminal SET space_station_name = ? WHERE id = ?", stationName, a);
     price(a, ore, "100", null);
     price(b, ore, null, "150");
     price(c, ore, null, "170");
@@ -78,6 +85,19 @@ final class ExchangeTradeMarket {
   /** Lets the route tool read the catalogue again. */
   void publish() {
     context.publishEvent(new TradeCatalogueChangedEvent());
+  }
+
+  @NotNull
+  private UUID station() {
+    UUID object = committed.place(TestPlaces.visibleNode(jdbc));
+    jdbc.update(
+        "INSERT INTO space_station (id, version, name, star_system_name, starmap_object_id)"
+            + " VALUES (?, 0, ?, ?, ?)",
+        committed.spaceStation(UUID.randomUUID()),
+        stationName,
+        system,
+        object);
+    return object;
   }
 
   @NotNull

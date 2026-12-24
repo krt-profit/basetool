@@ -158,6 +158,10 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipC
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStockChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStockPageDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStopRatingReportsDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStopRatingWriteDto.ExchangeStopRatingDeletedDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStopRatingWriteDto.ExchangeStopRatingNewDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStopRatingsDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStoreChoiceJobOrdersDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStoreChoiceReceiversDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteCatalogDto;
@@ -308,6 +312,11 @@ class ExchangeFieldRatchetTest {
           Map.entry(
               ExchangeTradeRouteAlternativesDto.class,
               "trade-route-step.schema.json#/$defs/alternatives"),
+          Map.entry(ExchangeStopRatingsDto.class, "stop-ratings.schema.json"),
+          Map.entry(ExchangeStopRatingReportsDto.class, "stop-rating-reports.schema.json"),
+          Map.entry(ExchangeStopRatingNewDto.class, "stop-rating-write.schema.json#/$defs/report"),
+          Map.entry(
+              ExchangeStopRatingDeletedDto.class, "stop-rating-write.schema.json#/$defs/deleted"),
           Map.entry(ExchangeChangeResultDto.class, "change-result.schema.json"),
           Map.entry(
               ExchangeBlueprintChangeSet.class, "change-set.schema.json#/$defs/blueprintChangeSet"),

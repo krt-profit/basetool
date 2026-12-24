@@ -147,8 +147,8 @@ final class TradeRouteMapper {
         placeOf(stop),
         nameOrNull(stop.starSystemName()),
         stop.locationKind(),
-        rating(stop.danger()),
-        rating(stop.bugs()),
+        ratingOrNull(stop.danger()),
+        ratingOrNull(stop.bugs()),
         markers(stop),
         stop.violations().stream().sorted().toList(),
         stop.trades().stream().map(this::deal).toList(),
@@ -211,7 +211,7 @@ final class TradeRouteMapper {
         trade.age(),
         trade.reportedAt(),
         trade.likely(),
-        rating(trade.availability()));
+        ratingOrNull(trade.availability()));
   }
 
   @NotNull
@@ -335,19 +335,28 @@ final class TradeRouteMapper {
    * @return the rating for a client, or {@code null}
    */
   @Nullable
-  static ExchangeTradeRatingDto rating(@Nullable RatingAggregate rating) {
-    return rating == null
-        ? null
-        : new ExchangeTradeRatingDto(
-            rating.value(),
-            rating.members(),
-            rating.conclusive(),
-            rating.ageDays(),
-            rating.distribution().stream()
-                .map(share ->
-                    new ExchangeTradeRatingDto.ExchangeTradeRatingShareDto(
-                        share.value(), share.percent()))
-                .toList());
+  static ExchangeTradeRatingDto ratingOrNull(@Nullable RatingAggregate rating) {
+    return rating == null ? null : rating(rating);
+  }
+
+  /**
+   * Maps a rating without the object it rates.
+   *
+   * @param rating the rating
+   * @return the rating for a client
+   */
+  @NotNull
+  static ExchangeTradeRatingDto rating(@NotNull RatingAggregate rating) {
+    return new ExchangeTradeRatingDto(
+        rating.value(),
+        rating.members(),
+        rating.conclusive(),
+        rating.ageDays(),
+        rating.distribution().stream()
+            .map(share ->
+                new ExchangeTradeRatingDto.ExchangeTradeRatingShareDto(
+                    share.value(), share.percent()))
+            .toList());
   }
 
   @NotNull

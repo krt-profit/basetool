@@ -151,12 +151,12 @@ class ExchangeTradeRouteEditTest {
 
   @Test
   void candidatesCarryBothKeysAndAreNoBase() throws Exception {
-    JsonNode planned = planned(market.a, market.c);
+    JsonNode planned = planned(market.a, market.b);
 
     JsonNode offered = step("candidates", base(planned) + ",\"position\":2");
 
     JsonNode candidates = offered.at("/result/candidates");
-    assertThat(candidates.at("/now/profit").asLong()).isEqualTo(7_000);
+    assertThat(candidates.at("/now/profit").asLong()).isEqualTo(5_000);
     assertThat(candidates.path("upToHere").size()).isPositive();
     assertThat(candidates.path("withOnwardFlight").isArray()).isTrue();
     assertThat(candidates.path("forced").size()).isZero();
@@ -211,7 +211,7 @@ class ExchangeTradeRouteEditTest {
             base(reduced)
                 + ",\"taken\":[{\"commodity\":{\"bt\":\"%s\"},\"buyStop\":0,\"sellStop\":1,\"scu\":60}]"
                     .formatted(market.gas));
-    assertThat(statuses(route(taken))).containsExactlyInAnyOrder("KEPT", "NEW");
+    assertThat(statuses(route(taken))).containsExactlyInAnyOrder("UNCHANGED", "NEW");
     assertThat(route(taken).path("profit").asLong()).isEqualTo(4_600);
     assertRefused(
         start(
@@ -288,6 +288,14 @@ class ExchangeTradeRouteEditTest {
         "TRADE_ROUTE_POSITION_INVALID");
     assertRefused(
         start("alternatives", base(planned) + ",\"stop\":9"), 400, "TRADE_ROUTE_POSITION_INVALID");
+    assertRefused(
+        start(
+            "replan",
+            base(planned)
+                + ",\"marks\":[{\"terminal\":{\"bt\":\"%s\"},\"commodity\":{\"bt\":\"%s\"},\"side\":\"SALE\",\"remainingScu\":0}]"
+                    .formatted(market.d, market.ore)),
+        400,
+        "TRADE_ROUTE_MARK_INVALID");
     assertThat(
             assertRefused(
                     start(

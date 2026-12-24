@@ -10512,7 +10512,7 @@
     },
     "/api/v1/blueprints/admin/defaults" : {
       "get" : {
-        "operationId" : "list_7",
+        "operationId" : "list_8",
         "responses" : {
           "200" : {
             "content" : {
@@ -11077,7 +11077,7 @@
     "/api/v1/blueprints/products/search" : {
       "get" : {
         "description" : "Returns de-duplicated SC Wiki blueprint products matching the name filter, each marked with whether the calling user already owns it. Capped at a small result count for type-ahead use.",
-        "operationId" : "search_1",
+        "operationId" : "search_2",
         "parameters" : [ {
           "in" : "query",
           "name" : "q",
@@ -19995,7 +19995,7 @@
     },
     "/api/v1/connected-apps" : {
       "get" : {
-        "operationId" : "list_10",
+        "operationId" : "list_11",
         "responses" : {
           "200" : {
             "content" : {
@@ -54103,7 +54103,7 @@
     },
     "/api/v1/notifications" : {
       "get" : {
-        "operationId" : "list_9",
+        "operationId" : "list_10",
         "parameters" : [ {
           "in" : "query",
           "name" : "page",
@@ -55654,7 +55654,7 @@
     },
     "/api/v1/notifications/{id}" : {
       "delete" : {
-        "operationId" : "delete_4",
+        "operationId" : "delete_6",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -80892,7 +80892,7 @@
     },
     "/api/v1/purchasing/report" : {
       "get" : {
-        "operationId" : "report",
+        "operationId" : "report_1",
         "parameters" : [ {
           "in" : "query",
           "name" : "from",
@@ -100656,7 +100656,7 @@
     "/api/v1/users/admin/person-search" : {
       "get" : {
         "description" : "Case-insensitive substring search over every registered free-text column - external mission participants, party leads, handover recipients, notes, booking reasons and the audit trails. Bounded: 25 hits per column, 300 in total, and the response says when it was capped. Run it for EVERY Art. 16 or Art. 17 request: a rectification that fixes one of four occurrences is not one.",
-        "operationId" : "search",
+        "operationId" : "search_1",
         "parameters" : [ {
           "in" : "query",
           "name" : "q",
@@ -100776,7 +100776,7 @@
     },
     "/api/v1/users/admin/registrations" : {
       "get" : {
-        "operationId" : "list_8",
+        "operationId" : "list_9",
         "parameters" : [ {
           "in" : "query",
           "name" : "status",

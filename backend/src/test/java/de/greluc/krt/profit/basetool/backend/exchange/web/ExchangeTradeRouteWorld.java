@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TradeCatalogueChangedEvent;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapability;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClient;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientRepository;
@@ -45,10 +46,12 @@ import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import java.math.BigDecimal;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.test.web.servlet.MockMvc;
@@ -78,6 +81,7 @@ final class ExchangeTradeRouteWorld implements AutoCloseable {
   private final CommittedRows committed;
   private final MockMvc mockMvc;
   private final boolean exchangeWasOn;
+  private final Long toolVersion;
   private final String client;
   private final UUID member;
 
@@ -92,6 +96,7 @@ final class ExchangeTradeRouteWorld implements AutoCloseable {
     client = client("tr-" + UUID.randomUUID().toString().substring(0, 8));
     member = member(Roles.KRT_MEMBER);
     exchangeWasOn = switchExchange(true);
+    toolVersion = toolVersion();
     switchTool(true);
   }
 
@@ -99,7 +104,19 @@ final class ExchangeTradeRouteWorld implements AutoCloseable {
   @Override
   public void close() {
     switchTool(false);
+    context
+        .getBean(JdbcTemplate.class)
+        .update("UPDATE system_setting SET version = ? WHERE setting_key = ?", toolVersion, TOOL);
     switchExchange(exchangeWasOn);
+  }
+
+  @NotNull
+  private Long toolVersion() {
+    return Objects.requireNonNull(
+        context
+            .getBean(JdbcTemplate.class)
+            .queryForObject(
+                "SELECT version FROM system_setting WHERE setting_key = ?", Long.class, TOOL));
   }
 
   @NotNull
@@ -165,7 +182,10 @@ final class ExchangeTradeRouteWorld implements AutoCloseable {
     type.setVehicleKind(ShipVehicleKind.SPACESHIP);
     type.setScu(BigDecimal.valueOf(scu));
     type.setIsQuantumCapable(true);
-    return committed.shipType(context.getBean(ShipTypeRepository.class).saveAndFlush(type).getId());
+    UUID id =
+        committed.shipType(context.getBean(ShipTypeRepository.class).saveAndFlush(type).getId());
+    context.publishEvent(new TradeCatalogueChangedEvent());
+    return id;
   }
 
   @NotNull

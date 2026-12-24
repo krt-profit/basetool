@@ -93,7 +93,7 @@ public final class ExchangeSeam {
   public static final String CONNECT = "exchange.connect";
 
   /**
-   * The 83 relay operations on 79 backend paths, each with the gateway route that relays it, the
+   * The 87 relay operations on 83 backend paths, each with the gateway route that relays it, the
    * capability both sides demand and the published schemas of its body and answer.
    */
   public static final @Unmodifiable List<RelayOperation> OPERATIONS =
@@ -762,7 +762,39 @@ public final class ExchangeSeam {
               "exchange.traderoutes.plan",
               false,
               "trade-route-step.schema.json#/$defs/alternatives",
-              "trade-route-job.schema.json"));
+              "trade-route-job.schema.json"),
+          new RelayOperation(
+              "GET",
+              "/trade-routes/stop-ratings",
+              "/trade-routes/stop-ratings",
+              "exchange.stopratings.read",
+              false,
+              null,
+              "stop-ratings.schema.json"),
+          new RelayOperation(
+              "GET",
+              "/trade-routes/stop-ratings/mine",
+              "/trade-routes/stop-ratings/mine",
+              "exchange.stopratings.read",
+              false,
+              null,
+              "stop-rating-reports.schema.json"),
+          new RelayOperation(
+              "POST",
+              "/trade-routes/stop-ratings/reports",
+              "/trade-routes/stop-ratings/reports",
+              "exchange.stopratings.write",
+              false,
+              "stop-rating-write.schema.json#/$defs/report",
+              "stop-rating-write.schema.json#/$defs/reported"),
+          new RelayOperation(
+              "POST",
+              "/trade-routes/stop-ratings/reports/{id}/delete",
+              "/trade-routes/stop-ratings/reports/{id}/delete",
+              "exchange.stopratings.write",
+              false,
+              "stop-rating-write.schema.json#/$defs/delete",
+              "stop-rating-write.schema.json#/$defs/deleted"));
 
   /** The query parameters a paged relay operation passes on. */
   public static final @Unmodifiable List<String> PAGE_PARAMETERS = List.of("cursor", "limit");
@@ -851,7 +883,7 @@ public final class ExchangeSeam {
 
   /** The capability scopes no route demands (REQ-TXCH-002). */
   public static final @Unmodifiable Set<String> UNROUTED_SCOPES =
-      Set.of("exchange.traderoutes.fly", "exchange.stopratings.read", "exchange.stopratings.write");
+      Set.of("exchange.traderoutes.fly");
 
   /**
    * The registry gate's codes, each with the only status either side answers it with (REQ-XCH-025).

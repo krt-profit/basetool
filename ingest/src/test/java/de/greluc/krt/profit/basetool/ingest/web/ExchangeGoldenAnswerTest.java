@@ -723,6 +723,18 @@ class ExchangeGoldenAnswerTest {
         post(
             "/trade-routes/jobs/alternatives",
             fixture("trade-route-step--alternatives/valid/first-stop.json")));
+    routes.put("route-get-stop-ratings", get("/trade-routes/stop-ratings"));
+    routes.put("route-get-own-stop-ratings", get("/trade-routes/stop-ratings/mine"));
+    routes.put(
+        "route-post-stop-rating",
+        post(
+            "/trade-routes/stop-ratings/reports",
+            fixture("stop-rating-write--report/valid/stock.json")));
+    routes.put(
+        "route-post-stop-rating-delete",
+        post(
+            "/trade-routes/stop-ratings/reports/7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/delete",
+            fixture("stop-rating-write--delete/valid/empty.json")));
     routes.put("route-get-openapi", get("/openapi.json"));
     routes.put("route-get-schema", get("/schemas/page.schema.json"));
     return routes;
@@ -882,6 +894,14 @@ class ExchangeGoldenAnswerTest {
             fixture("trade-route-job/valid/candidates.json");
         case "POST /api/v1/exchange/trade-routes/jobs/alternatives" ->
             fixture("trade-route-job/valid/alternatives.json");
+        case "GET /api/v1/exchange/trade-routes/stop-ratings" ->
+            fixture("stop-ratings/valid/rated.json");
+        case "GET /api/v1/exchange/trade-routes/stop-ratings/mine" ->
+            fixture("stop-rating-reports/valid/two.json");
+        case "POST /api/v1/exchange/trade-routes/stop-ratings/reports" ->
+            fixture("stop-rating-write--reported/valid/stock.json");
+        case "POST /api/v1/exchange/trade-routes/stop-ratings/reports/{id}/delete" ->
+            fixture("stop-rating-write--deleted/valid/deleted.json");
         case "GET /api/v1/exchange/job-orders/create-options" ->
             fixture("job-order-create-options/valid/logistician.json");
         case "POST /api/v1/exchange/job-orders" ->
