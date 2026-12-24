@@ -36,7 +36,7 @@ class LocalRunTest {
   private final LocalRun run =
       new LocalRun(
           RouteRun.queued(TestTasks.NEVER),
-          "any",
+          mock(JobTicket.class),
           mock(RouteWork.class),
           mock(JobLane.Place.class));
   private final List<RouteRun> stored = new ArrayList<>();

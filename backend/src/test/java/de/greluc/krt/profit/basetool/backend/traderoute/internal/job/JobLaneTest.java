@@ -66,9 +66,9 @@ class JobLaneTest {
     start(web(), "running", gate);
     JobLane.Place waiting = start(web(), "waiting", gate);
 
-    assertThat(lane.take(web())).isEmpty();
+    assertThat(lane.take(web())).isEqualTo(JobLane.Refusal.FULL);
     assertThat(waiting.giveUp()).isTrue();
-    assertThat(lane.take(web())).isPresent();
+    assertThat(lane.take(web())).isInstanceOf(JobLane.Place.class);
   }
 
   @Test
@@ -94,10 +94,20 @@ class JobLaneTest {
     lane = lane(2, 4, 1, false, true);
     start(exchange(), "exchange", gate);
 
-    assertThat(lane.take(exchange())).isEmpty();
+    assertThat(lane.take(exchange())).isEqualTo(JobLane.Refusal.EXCHANGE_SHARE_USED);
     start(web(), "web", gate);
 
     await().untilAsserted(() -> assertThat(begun).containsExactlyInAnyOrder("exchange", "web"));
+  }
+
+  @Test
+  void aFullLaneTellsAnExchangeJobThatItIsFull_andAClosedOneThatItIsClosed() {
+    lane = lane(1, 0, 1, false, true);
+    start(exchange(), "exchange", gate);
+
+    assertThat(lane.take(exchange())).isEqualTo(JobLane.Refusal.FULL);
+    lane.close();
+    assertThat(lane.take(web())).isEqualTo(JobLane.Refusal.CLOSED);
   }
 
   @Test
@@ -120,7 +130,7 @@ class JobLaneTest {
     JobOwner owner = web();
     start(owner, "only", gate);
 
-    assertThat(lane.take(owner)).isEmpty();
+    assertThat(lane.take(owner)).isEqualTo(JobLane.Refusal.FULL);
   }
 
   @Test
@@ -141,8 +151,7 @@ class JobLaneTest {
   @Test
   void aJobThatFailsFreesItsSlot() {
     lane = lane(1, 1, ALL, false, false);
-    lane.take(web())
-        .orElseThrow()
+    place(web())
         .start(() -> {
           throw new IllegalStateException("on purpose");
         });
@@ -154,7 +163,7 @@ class JobLaneTest {
   }
 
   private JobLane.Place start(JobOwner owner, String name, CountDownLatch until) {
-    JobLane.Place place = lane.take(owner).orElseThrow();
+    JobLane.Place place = place(owner);
     place.start(() -> {
       begun.add(name);
       try {
@@ -164,6 +173,10 @@ class JobLaneTest {
       }
     });
     return place;
+  }
+
+  private JobLane.Place place(JobOwner owner) {
+    return (JobLane.Place) lane.take(owner);
   }
 
   private static JobLane lane(int slots, int queue, int share, boolean webFirst, boolean oneEach) {

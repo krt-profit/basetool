@@ -885,7 +885,9 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   take; the leases of the others run out.
 - A pause of Redis costs no result: the worker repeats the storing of a start and of an end for as
   long as a lease lives. Only a computation that fails itself ends as aborted at once. Every storing
-  renews the lease first and is left out once it has expired, so nothing follows a stored end.
+  renews the lease first and is left out once it has expired, so nothing follows a stored end. When
+  several backends end one computation, one end takes effect, and each backend knows whether it was
+  its own.
 - **Every** computation is a job, a taken alternative included. Before a job starts, only checks
   without a computation refuse a request.
 - A member keeps the 40 newest jobs (`traderoute.jobs.kept`), web and exchange together; a further
@@ -903,12 +905,13 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 - [x] An expired lease ends the job as aborted.
 - [x] A computation that ends while Redis pauses is stored once it answers again.
 - [x] A backend that shuts down without Redis asks it once, not once per job.
+- [x] Of two ends of a computation the first takes effect, also when its backend repeats it.
 - [x] A result that takes longer than the lease to describe ends no job.
 - [x] A Redis that accepts connections and never answers gives `503` within the limit.
 - [x] A job beyond the limit ends the member's oldest one and no other member's.
 - [x] An unreadable entry reads as an expired job, and the next equal request computes anew.
 
-**Enforced by:** `RouteJobsTest`, `RouteJobsOutageTest`, `RouteJobsControllerTest`,
+**Enforced by:** `RouteJobsTest`, `RouteJobStoreTest`, `RouteJobsOutageTest`, `RouteJobsControllerTest`,
 `RedisSharedStoreIntegrationTest`, `SharedStoreConfigTest`, `SilentRedisTest`, `StoredRouteTest`
 
 #### REQ-TRADE-040 — Finished jobs are a result cache shared across members

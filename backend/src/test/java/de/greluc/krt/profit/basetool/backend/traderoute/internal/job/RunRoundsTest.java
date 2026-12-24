@@ -113,6 +113,9 @@ class RunRoundsTest {
 
   private static LocalRun run() {
     return new LocalRun(
-        RouteRun.queued(TestTasks.NEVER), "any", mock(RouteWork.class), mock(JobLane.Place.class));
+        RouteRun.queued(TestTasks.NEVER),
+        mock(JobTicket.class),
+        mock(RouteWork.class),
+        mock(JobLane.Place.class));
   }
 }

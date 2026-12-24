@@ -34,7 +34,7 @@ import org.jetbrains.annotations.Nullable;
 final class LocalRun {
 
   private final UUID id;
-  private final @Getter String fingerprint;
+  private final @Getter JobTicket starter;
   private final @Getter RouteWork work;
   private final JobLane.Place place;
   private final AtomicReference<@Nullable Supplier<TradeRouteResult>> improvement =
@@ -53,18 +53,18 @@ final class LocalRun {
    * Creates a computation that waits.
    *
    * @param state what every replica sees of it
-   * @param fingerprint the fingerprint of its request
+   * @param starter the job that started it; others may have joined or replaced it since
    * @param work the computation
    * @param place its place in its lane
    */
   LocalRun(
       @NotNull RouteRun state,
-      @NotNull String fingerprint,
+      @NotNull JobTicket starter,
       @NotNull RouteWork work,
       @NotNull JobLane.Place place) {
     this.id = state.id();
     this.state = state;
-    this.fingerprint = fingerprint;
+    this.starter = starter;
     this.work = work;
     this.place = place;
   }
@@ -113,8 +113,9 @@ final class LocalRun {
    * nothing else follows.
    *
    * @param end makes the last state
-   * @param store stores it and tells whether the computation still counts as alive
-   * @return whether it is stored by this call
+   * @param store stores it and tells whether it took effect; it does not once another replica
+   *     counted the computation as aborted
+   * @return whether this call's end took effect, which is told once at most
    */
   synchronized boolean end(
       @NotNull UnaryOperator<RouteRun> end, @NotNull Predicate<RouteRun> store) {

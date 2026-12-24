@@ -38,6 +38,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param id the job's id
  * @param owner who asked for it
  * @param kind what it computes
+ * @param stops the most stops it plans, so that every replica tells a short job from a long one
  * @param createdAt when it was asked for
  * @param runId the computation
  * @param fingerprint the effective input it was asked with
@@ -50,6 +51,7 @@ public record JobTicket(
     @NotNull UUID id,
     @NotNull JobOwner owner,
     @NotNull RouteJobKind kind,
+    int stops,
     @NotNull Instant createdAt,
     @With @NotNull UUID runId,
     @NotNull String fingerprint,

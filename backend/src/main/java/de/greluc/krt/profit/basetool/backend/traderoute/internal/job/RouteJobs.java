@@ -202,7 +202,7 @@ public class RouteJobs {
         }
         store.replace(task.fingerprint(), run.id());
       }
-      runner.launch(place, run, task);
+      runner.launch(place, run, ticket, task.work());
       return new Started(ticket, run);
     } catch (RuntimeException e) {
       place.giveUp();
@@ -248,6 +248,7 @@ public class RouteJobs {
         UUID.randomUUID(),
         owner,
         task.kind(),
+        task.stops(),
         clock.instant(),
         run.id(),
         task.fingerprint(),

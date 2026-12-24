@@ -30,12 +30,13 @@ import tools.jackson.databind.json.JsonMapper;
 final class JobReplica {
 
   final TradeRouteProperties properties;
+  final RouteJobStore store;
   final RouteRunner runner;
   final RouteJobs jobs;
 
   JobReplica(SharedStore shared, Clock clock, TradeRouteLiveSync liveSync, Duration deadline) {
     properties = TradeRouteSettings.withDeadline(deadline);
-    RouteJobStore store = new RouteJobStore(shared, JsonMapper.builder().build(), clock);
+    store = new RouteJobStore(shared, JsonMapper.builder().build(), clock);
     JobLanes lanes = new JobLanes(properties);
     runner = new RouteRunner(store, lanes, liveSync, properties, clock);
     jobs = new RouteJobs(store, lanes, runner, liveSync, properties, clock);

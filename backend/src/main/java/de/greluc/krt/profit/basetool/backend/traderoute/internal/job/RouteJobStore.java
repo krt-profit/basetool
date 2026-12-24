@@ -53,6 +53,7 @@ class RouteJobStore {
   private static final String RUN = "run:";
   private static final String HOLDERS = "holders:";
   private static final String LEASED = "lease:";
+  private static final String ENDED_BY = "end:";
   private static final String FINGERPRINT = "fingerprint:";
   private static final String SEARCH = "search:";
   private static final String KEPT = "kept:";
@@ -93,6 +94,29 @@ class RouteJobStore {
       save(run);
     }
     return alive;
+  }
+
+  /**
+   * Gives a computation's sign of life and stores its end, unless it counts as aborted already.
+   * However many replicas end a computation, one end takes effect.
+   *
+   * @param run the ended computation
+   * @param writer who ends it; the same one may repeat the call
+   * @return whether this end took effect
+   */
+  boolean saveEnd(@NotNull RouteRun run, @NotNull UUID writer) {
+    if (!renewLease(run.id()) || !takesEffect(run.id(), writer)) {
+      return false;
+    }
+    save(run);
+    return true;
+  }
+
+  /** Decides between replicas that end a computation at the same time. */
+  private boolean takesEffect(@NotNull UUID runId, @NotNull UUID writer) {
+    String key = ENDED_BY + runId;
+    return store.claim(key, writer.toString(), LEASE)
+        || store.read(key).filter(writer.toString()::equals).isPresent();
   }
 
   /**
@@ -138,7 +162,9 @@ class RouteJobStore {
           }
           RouteRun aborted =
               run.ended(RouteJobStatus.ABORTED, clock.instant(), null, run.currentUntil());
-          save(aborted);
+          if (takesEffect(runId, UUID.randomUUID())) {
+            save(aborted);
+          }
           return aborted;
         });
   }

@@ -78,10 +78,15 @@ class RouteRunner implements SmartLifecycle {
    *
    * @param place the place
    * @param run the stored computation
-   * @param task what it computes
+   * @param starter the job that starts it
+   * @param work what it computes
    */
-  void launch(@NotNull JobLane.Place place, @NotNull RouteRun run, @NotNull RouteTask task) {
-    LocalRun local = new LocalRun(run, task.fingerprint(), task.work(), place);
+  void launch(
+      @NotNull JobLane.Place place,
+      @NotNull RouteRun run,
+      @NotNull JobTicket starter,
+      @NotNull RouteWork work) {
+    LocalRun local = new LocalRun(run, starter, work, place);
     runs.put(run.id(), local);
     place.start(() -> execute(local));
   }
@@ -119,7 +124,7 @@ class RouteRunner implements SmartLifecycle {
   /** A request that joins meanwhile sees the withdrawn fingerprint and computes on its own. */
   private void review(@NotNull LocalRun local) {
     if (store.holders(local.id()).isEmpty()) {
-      store.withdraw(local.getFingerprint(), local.id());
+      store.withdraw(local.getStarter().fingerprint(), local.id());
       if (store.holders(local.id()).isEmpty()) {
         local.abandon();
         runs.remove(local.id());
@@ -207,12 +212,17 @@ class RouteRunner implements SmartLifecycle {
       return;
     }
     UnaryOperator<RouteRun> end = outcome == null ? this::aborted : run -> ended(run, outcome);
-    AtomicBoolean stored = new AtomicBoolean();
-    persist(local, () -> stored.set(local.end(end, store::saveAlive)));
-    if (stored.get()) {
+    AtomicBoolean effective = new AtomicBoolean();
+    persist(local, () -> effective.set(end(local, end)));
+    if (effective.get()) {
       insist(local, () -> tellEnd(local));
       runs.remove(local.id());
     }
+  }
+
+  /** Stores the end and tells whether this replica's end is the one that took effect. */
+  private boolean end(@NotNull LocalRun local, @NotNull UnaryOperator<RouteRun> end) {
+    return local.end(end, run -> store.saveEnd(run, local.getStarter().id()));
   }
 
   @NotNull
@@ -305,7 +315,7 @@ class RouteRunner implements SmartLifecycle {
   private void abortAll() {
     try {
       for (LocalRun local : runs.values()) {
-        if (local.end(this::aborted, store::saveAlive)) {
+        if (end(local, this::aborted)) {
           tellEnd(local);
         }
       }

@@ -73,22 +73,28 @@ final class JobLane {
    * Takes a job on.
    *
    * @param owner whose job it is
-   * @return the job's place, or nothing when the lane is closed or full for this owner
+   * @return the job's place, or why it gets none
    */
   @NotNull
-  synchronized Optional<Place> take(@NotNull JobOwner owner) {
+  synchronized Answer take(@NotNull JobOwner owner) {
     boolean replaces =
         rules.oneEach() && present.stream().anyMatch(place -> place.owner.equals(owner));
     boolean full = present.size() >= rules.slots() + rules.queue();
     boolean shareUsed =
         owner.channel().isExchange()
             && present.stream().filter(Place::isOfExchange).count() >= rules.ofExchange();
-    if (threads.isShutdown() || (!replaces && (full || shareUsed))) {
-      return Optional.empty();
+    if (threads.isShutdown()) {
+      return Refusal.CLOSED;
+    }
+    if (!replaces && full) {
+      return Refusal.FULL;
+    }
+    if (!replaces && shareUsed) {
+      return Refusal.EXCHANGE_SHARE_USED;
     }
     Place place = new Place(owner);
     present.add(place);
-    return Optional.of(place);
+    return place;
   }
 
   /**
@@ -162,8 +168,21 @@ final class JobLane {
     dispatch();
   }
 
+  /** What a lane answers to a new job. */
+  sealed interface Answer {}
+
+  /** Why a lane takes a job not on. */
+  enum Refusal implements Answer {
+    /** Every slot and every place to wait is taken. */
+    FULL,
+    /** The exchange holds as many jobs as it may, although the lane has room for the web. */
+    EXCHANGE_SHARE_USED,
+    /** The replica shuts down. */
+    CLOSED
+  }
+
   /** A job's place in the lane. Its state is guarded by the lane. */
-  final class Place {
+  final class Place implements Answer {
 
     private final JobOwner owner;
     private Runnable job = () -> {};
