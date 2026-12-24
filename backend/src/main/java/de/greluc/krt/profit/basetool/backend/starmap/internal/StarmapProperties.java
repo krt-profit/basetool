@@ -94,7 +94,7 @@ public record StarmapProperties(
      *
      * @return the distance in metres
      */
-    double maxDistanceMetres() {
+    public double maxDistanceMetres() {
       return maxDistance * METRES;
     }
   }

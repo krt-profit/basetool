@@ -54,9 +54,10 @@ function warning(text) {
  * Lists what else a known section says.
  *
  * @param {MeasuredSection} section the section
- * @returns {string[]} the straight line, the gateways and why a value is an estimate
+ * @returns {string[]} the straight line, the gateways, why there is no time and why a value is an
+ *     estimate
  */
-function factsOf({ straightMetres, steps = [], estimates = [] }) {
+function factsOf({ straightMetres, untimed, steps = [], estimates = [] }) {
     const gateways = steps
         .filter(({ kind }) => kind === 'TUNNEL')
         .flatMap(({ entryGateway, exitGateway }) => [entryGateway, exitGateway])
@@ -66,6 +67,7 @@ function factsOf({ straightMetres, steps = [], estimates = [] }) {
             ? [mapText('measure.straight', wayText(straightMetres))]
             : []),
         ...(gateways.length > 0 ? [mapText('measure.via', gateways.join(THEN))] : []),
+        ...(untimed ? [mapText(`measure.untimed.${untimed}`)] : []),
         ...estimates.map((estimate) => mapText(`measure.estimate.${estimate}`)),
     ];
 }

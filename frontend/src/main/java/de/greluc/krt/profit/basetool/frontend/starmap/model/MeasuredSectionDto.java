@@ -32,6 +32,8 @@ import java.util.Set;
  * @param metres the flown distance in metres, or {@code null} without a known way
  * @param straightMetres the straight line in metres where it differs from the flown path
  * @param seconds the flight time in seconds, or {@code null} when none is known
+ * @param untimed why the section never has a flight time: {@code HEIGHT}, {@code STAR} or {@code
+ *     null}
  * @param estimates why the values are an estimate
  * @param path the points of the way in flying order
  * @param steps the way between each two points of the path
@@ -45,6 +47,7 @@ public record MeasuredSectionDto(
     Double metres,
     Double straightMetres,
     Double seconds,
+    @BackendEnumAsString String untimed,
     Set<String> estimates,
     List<MeasuredPathPointDto> path,
     List<MeasuredStepDto> steps,

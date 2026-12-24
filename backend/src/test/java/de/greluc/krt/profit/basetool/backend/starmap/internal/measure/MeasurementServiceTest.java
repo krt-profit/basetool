@@ -103,6 +103,12 @@ class MeasurementServiceTest {
               .terminal("west desk", null, "west")
               .terminal("outpost desk", null, List.of("outpost"), List.of("moon"))
               .orbitDistance("near orbit", "far orbit", 3)
+              .moon("rock", new StarmapPosition(0, 0, 500 * MM), 0.4 * MM, 0.3 * MM)
+              .surface("rock", 0.25 * MM)
+              .station("orbiter", new StarmapPosition(0, 0, 501 * MM))
+              .station("distant", new StarmapPosition(0, 0, 700 * MM))
+              .outpost("hut", null, new StarmapPosition(0, 0, 500.25 * MM))
+              .object(unplacedOutpost("tent", "rock"))
               .object(kind("sun", TravelObjectKind.STAR))
               .object(kind("moon", TravelObjectKind.MOON))
               .object(kind("system", TravelObjectKind.STAR_SYSTEM))
@@ -237,18 +243,71 @@ class MeasurementServiceTest {
 
   @ParameterizedTest
   @CsvSource({
-    "sun, celestialBody",
-    "planet, celestialBody",
-    "moon, celestialBody",
     "system, starSystem",
     "nowhere, unknown",
     "hidden station, unknown",
     "hidden sun, unknown"
   })
-  @DisplayName("a body, a star system, an unknown and a hidden object are no measuring points")
+  @DisplayName("a star system, an unknown and a hidden object are no measuring points")
   void onlyPlacesAreMeasuringPoints(String point, String reason) {
     assertRefused("error.starmap.measure.points." + reason, "west", point);
     assertThat(measured()).isZero();
+  }
+
+  @Test
+  @DisplayName("a station in orbit measures its height over the surface, without a time")
+  void aStationInOrbitMeasuresItsHeight() {
+    fliesWith(known(Set.of()), null);
+
+    MeasurementResponse answer =
+        service.measure(new MeasurementRequest(ids("orbiter", "rock", "distant"), SHIP, null));
+
+    MeasuredSectionDto height = answer.sections().getFirst();
+    assertThat(height.metres()).isEqualTo(0.75 * MM);
+    assertThat(height.seconds()).isNull();
+    assertThat(height.untimed()).isEqualTo(UntimedReason.HEIGHT);
+    assertThat(height.estimates()).isEmpty();
+    MeasuredSectionDto away = answer.sections().getLast();
+    assertThat(away.metres()).isEqualTo(199.75 * MM);
+    assertThat(away.seconds()).isPositive();
+    assertThat(away.untimed()).isNull();
+    assertThat(count("complete")).isOne();
+  }
+
+  @ParameterizedTest
+  @CsvSource({"hut, rock", "rock, hut", "tent, rock"})
+  @DisplayName("a place on the surface is not measured to its own body, placed or not")
+  void aSurfacePlaceIsNotMeasuredToItsBody(String from, String to) {
+    assertRefused("error.starmap.measure.points.ownBody", from, to);
+    assertThat(measure(from, "west").sections()).hasSize(1);
+  }
+
+  @Test
+  @DisplayName("a star gives a distance and never a time")
+  void aStarGivesADistanceOnly() {
+    fliesWith(known(Set.of()), null);
+
+    MeasuredSectionDto section =
+        service
+            .measure(new MeasurementRequest(ids("west", "sun"), SHIP, null))
+            .sections()
+            .getFirst();
+
+    assertThat(section.metres()).isPositive();
+    assertThat(section.seconds()).isNull();
+    assertThat(section.untimed()).isEqualTo(UntimedReason.STAR);
+    assertThat(section.estimates()).containsExactly(TravelEstimate.BODY_CENTRE);
+  }
+
+  @Test
+  @DisplayName("a body without a known radius is measured to its centre, estimated")
+  void aBodyWithoutARadiusIsMeasuredToItsCentre() {
+    MeasurementResponse answer = measure("west", "planet");
+
+    assertThat(answer.metres()).isEqualTo(10 * MM);
+    assertThat(answer.distanceEstimated()).isTrue();
+    assertThat(answer.sections().getFirst().estimates())
+        .containsExactly(TravelEstimate.BODY_CENTRE);
   }
 
   @Test
@@ -290,7 +349,7 @@ class MeasurementServiceTest {
             new TravelPlace.Terminal(id(from + " desk")),
             new TravelPlace.Terminal(id(to + " desk")),
             TravelConditions.with(List.of(TestDrives.BEACON)));
-    assertThat(answer.sections()).containsExactly(MeasuredSectionDto.of(leg, objectsOf(leg)));
+    assertThat(answer.sections()).containsExactly(MeasuredSectionDto.of(leg, null, objectsOf(leg)));
     assertThat(leg)
         .isInstanceOfSatisfying(
             TravelLeg.Known.class,
@@ -319,7 +378,7 @@ class MeasurementServiceTest {
             new TravelPlace.Terminal(id("ruin desk")),
             TravelConditions.with(List.of(TestDrives.BEACON))
                 .withAvoided(avoidances.in(geometry.systemGraph())));
-    assertThat(answer.sections()).containsExactly(MeasuredSectionDto.of(leg, objectsOf(leg)));
+    assertThat(answer.sections()).containsExactly(MeasuredSectionDto.of(leg, null, objectsOf(leg)));
     assertThat(answer.sections().getFirst().detour()).isNotNull();
   }
 
@@ -491,6 +550,24 @@ class MeasurementServiceTest {
     return Arrays.stream(names).map(TravelFactsBuilder::id).toList();
   }
 
+  private static TravelObjectFacts unplacedOutpost(String name, String around) {
+    return new TravelObjectFacts(
+        id(name),
+        null,
+        TravelObjectKind.GROUND_PLACE,
+        TravelFactsBuilder.STANTON,
+        null,
+        List.of(),
+        List.of(id(around)),
+        null,
+        null,
+        null,
+        null,
+        true,
+        false,
+        null);
+  }
+
   private static TravelObjectFacts kind(String name, TravelObjectKind kind) {
     return new TravelObjectFacts(
         id(name),
@@ -501,6 +578,7 @@ class MeasurementServiceTest {
         List.of(),
         List.of(),
         new StarmapPosition(0, 0, 900 * MM),
+        null,
         null,
         null,
         true,

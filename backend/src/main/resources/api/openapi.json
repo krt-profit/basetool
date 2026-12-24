@@ -110224,7 +110224,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "ORBIT_DISTANCE", "SURROUNDING_POSITION", "SURFACE_ARC" ]
+              "enum" : [ "ORBIT_DISTANCE", "SURROUNDING_POSITION", "BODY_CENTRE", "SURFACE_ARC" ]
             },
             "uniqueItems" : true
           },
@@ -110259,6 +110259,10 @@
           "straightMetres" : {
             "type" : "number",
             "format" : "double"
+          },
+          "untimed" : {
+            "type" : "string",
+            "enum" : [ "HEIGHT", "STAR" ]
           }
         }
       },

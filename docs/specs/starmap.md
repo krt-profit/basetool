@@ -618,13 +618,16 @@ accepted this.
   place in its orbit this is the height, without a time.
 - A body without a known radius is measured to its centre, marked estimated. The obstruction radius
   is never used as the body radius.
+- A place is in the orbit of the body it belongs to (REQ-MAP-011); to any other body there is a time.
 - A star gives a distance only.
 - A place on a body's surface cannot be measured to that body.
 
 **Acceptance**
 
-- [ ] A station in orbit measured to its planet shows the height and no time.
-- [ ] An outpost measured to its own moon is refused with the reason.
+- [x] A station in orbit measured to its planet shows the height and no time
+  (`MeasurementServiceTest`, `starmap-measure.test.mjs`).
+- [x] An outpost measured to its own moon is refused with the reason (`MeasurementServiceTest`,
+  `starmap-measure.test.mjs`).
 
 #### REQ-MAP-004 — The flight time needs a ship and leaves out start and landing
 

@@ -33,6 +33,11 @@ public enum TravelEstimate {
   /** The position of the body around an end stands in for the end's own missing one. */
   SURROUNDING_POSITION(true),
 
+  /**
+   * The way to a celestial body ends at its centre, because the radius of its surface is unknown.
+   */
+  BODY_CENTRE(true),
+
   /** The jumps around the body both ends stand on are not modelled, only the arc between them. */
   SURFACE_ARC(false);
 

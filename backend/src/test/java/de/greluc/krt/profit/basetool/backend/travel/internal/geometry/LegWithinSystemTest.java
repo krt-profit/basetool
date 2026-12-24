@@ -82,6 +82,28 @@ class LegWithinSystemTest {
   }
 
   @Test
+  @DisplayName("a way to a body ends at its surface, the straight line as well")
+  void aWayToABodyEndsAtItsSurface() {
+    TravelFactsBuilder map =
+        new TravelFactsBuilder()
+            .planet("near", 0, 5.0)
+            .surface("near", 4)
+            .planet("far", 200, 5.0)
+            .surface("far", 3)
+            .planet("between", 100, 10.0)
+            .station("beside", 100, 100);
+
+    TravelLeg.Known leg = known(map, object("near"), object("far"));
+
+    assertThat(leg.path()).containsExactly(point("near"), point("beside"), point("far"));
+    assertThat(leg.metres()).isCloseTo(2 * Math.hypot(100, 100) - 7, within(1e-9));
+    assertThat(leg.straightMetres()).isEqualTo(193);
+    assertThat(leg.estimates()).isEmpty();
+    assertThat(known(map, object("between"), object("beside")).estimates())
+        .containsExactly(TravelEstimate.BODY_CENTRE);
+  }
+
+  @Test
   @DisplayName("the moon around a place without a position stands in for it, estimated")
   void theMoonStandsInForAnUnplacedOutpost() {
     TravelFactsBuilder map =

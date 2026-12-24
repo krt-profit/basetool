@@ -424,6 +424,42 @@ const panelOf = (page) => page.element('starmap-measure-body').markup;
 }
 
 {
+    const height = ({ points }) =>
+        Promise.resolve({
+            ok: true,
+            status: 200,
+            body: {
+                sections: points.slice(1).map(() =>
+                    known(750_000, {
+                        seconds: null,
+                        untimed: 'HEIGHT',
+                        estimates: ['BODY_CENTRE'],
+                    }),
+                ),
+            },
+        });
+    const page = await open({ measure: height });
+    await page.click('starmap-list', { mapId: 'stanton' });
+    page.element('starmap-measure-toggle').fire('click');
+    await page.click('starmap-list', { mapId: 'twin-a' });
+    await page.click('starmap-list', { mapId: 'twin-b' });
+    assert.match(panelOf(page), /about750 km/);
+    assert.match(panelOf(page), /measure\.untimed\.HEIGHT/, 'a height says why it has no time');
+    assert.match(panelOf(page), /measure\.estimate\.BODY_CENTRE/);
+}
+
+{
+    const ownBody = () =>
+        Promise.resolve({ ok: false, status: 400, body: { detail: 'not to its own body' } });
+    const page = await open({ measure: ownBody });
+    await page.click('starmap-list', { mapId: 'stanton' });
+    page.element('starmap-measure-toggle').fire('click');
+    await page.click('starmap-list', { mapId: 'twin-a' });
+    await page.click('starmap-list', { mapId: 'twin-b' });
+    assert.match(panelOf(page), /role="alert"><p>not to its own body</, 'a refusal says why');
+}
+
+{
     const page = await open({ measure: flown });
     assert.doesNotMatch(page.element('starmap-menu').parts['[data-map-layers]'].markup, /measure/);
     page.element('starmap-measure-toggle').fire('click');

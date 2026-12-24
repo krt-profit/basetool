@@ -130,6 +130,18 @@ public final class StarmapGeometry implements TravelGeometry {
     return ends.kindOf(starmapObjectId);
   }
 
+  @Nullable
+  @Override
+  public UUID groundOf(@NotNull UUID starmapObjectId) {
+    return ends.groundOf(starmapObjectId);
+  }
+
+  @Nullable
+  @Override
+  public UUID bodyNear(@NotNull UUID starmapObjectId, double within) {
+    return ends.bodyNear(starmapObjectId, within);
+  }
+
   @NotNull
   @Override
   public TravelLeg leg(
@@ -280,7 +292,9 @@ public final class StarmapGeometry implements TravelGeometry {
             || from.sharesStandInWith(to)
             || areInDifferentSystems(from, to)
         ? null
-        : from.position().distanceTo(to.position());
+        : Math.max(
+            0,
+            from.position().distanceTo(to.position()) - from.surfaceRadius() - to.surfaceRadius());
   }
 
   private static boolean areInDifferentSystems(@NotNull LegEnd from, @NotNull LegEnd to) {

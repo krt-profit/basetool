@@ -120,6 +120,7 @@ class StoredTravelCatalogueIntegrationTest {
           object.setType("Moon");
           object.setObstructionRadius(275_000.0);
           object.setArrivalRadius(330_000.0);
+          object.setBodyRadius(260_000.0);
         });
 
     assertThat(read(moon))
@@ -135,6 +136,7 @@ class StoredTravelCatalogueIntegrationTest {
                 new StarmapPosition(1, 2, 3),
                 275_000.0,
                 330_000.0,
+                260_000.0,
                 true,
                 true,
                 null));
