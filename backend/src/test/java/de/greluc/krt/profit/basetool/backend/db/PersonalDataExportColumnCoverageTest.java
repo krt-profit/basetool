@@ -277,6 +277,10 @@ class PersonalDataExportColumnCoverageTest {
               "trade_route_shared.route",
               "The computed stops and cargo; the section exports the request and the figures."),
           Map.entry(
+              "trade_route_stop_rating.rated_object",
+              "Derived from the scale, the ids and the side the section exports."),
+          Map.entry("trade_route_stop_rating.report_day", "The day of the exported report time."),
+          Map.entry(
               "trade_route_shared.updated_at",
               "Always the exported creation time; a share never changes."),
           Map.entry(

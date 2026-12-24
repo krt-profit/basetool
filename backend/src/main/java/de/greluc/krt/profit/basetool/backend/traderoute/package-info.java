@@ -18,6 +18,7 @@
       "mission::api",
       "notification::api",
       "orgunit::api",
+      "patchchange::api",
       "platform::api",
       "reputation::api",
       "scope::api",

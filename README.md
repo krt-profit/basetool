@@ -477,6 +477,10 @@ value outside its contract:
 | `traderoute.availability.min-buy-grade` | `3` | Lowest UEX stock grade at which goods are probably there (`1`–`7`). |
 | `traderoute.availability.max-sell-grade` | `5` | Highest UEX stock grade at which goods are probably taken (`1`–`7`). |
 | `traderoute.deviation.price-change-percent` | `10` | From which change in percent a price is highlighted beside the one a route was stored with (`1`–`100`; [REQ-TRADE-085](docs/specs/trade-routes.md#req-trade-085--deviations-stand-old-beside-new-and-mark-hard-ones-per-stop)). |
+| `traderoute.ratings.half-life.danger`, `.bugs`, `.availability` | `P14D`, `P30D`, `P7D` | After which time a report about a place, a terminal or a commodity weighs half; at least one hour ([REQ-TRADE-121](docs/specs/trade-routes.md#req-trade-121--a-report-weighs-less-with-age-by-its-scales-half-life)). |
+| `traderoute.ratings.lifetime-half-lives` | `4` | After how many half-lives a report stops counting (`1`–`20`). |
+| `traderoute.ratings.min-members.danger`, `.bugs`, `.availability` | `3`, `3`, `2` | From how many members on a rating threshold applies; at least 1 ([REQ-TRADE-125](docs/specs/trade-routes.md#req-trade-125--below-the-minimum-count-an-aggregate-is-shown-marked-and-filters-nothing)). |
+| `traderoute.ratings.report-budget` | `60` | How many reports a member may make within an hour; at least 1. |
 | `traderoute.snapshot.max-age` | `PT15M` | How long a replica computes on its data before it reads them again without an announced change; at least one second. |
 | `traderoute.snapshot.check-interval` | `PT1M` | Pause between two checks whether the data in memory is current and the switch is on. |
 | `traderoute.time.stop-overhead.space-station`, `.outpost`, `.city`, `.other` | `4`, `5`, `10`, `5` | Minutes a stop costs beside the loading, per kind of place, unless the member sets their own (`0`–`120`). |

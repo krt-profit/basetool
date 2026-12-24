@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalFacts;
 import de.greluc.krt.profit.basetool.backend.service.RecordingTransactionManager;
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -122,6 +123,7 @@ class RouteDataVersionTest {
     when(tool.isEnabled()).thenReturn(true);
     return new RouteDataKeeper(
             new RouteCatalogueReader(catalogue, new CatalogueLoadingRules(properties)),
+            _ -> RouteRatings.NONE,
             () -> geometry,
             tool,
             mock(TradeRouteLiveSync.class),

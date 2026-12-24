@@ -38,6 +38,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param commodities the tradable commodities by id
  * @param loading the values loading jobs are computed with
  * @param offers what the terminals buy and sell, by terminal, commodity and side
+ * @param ratings what the members report about places, terminals and offers
  */
 public record RouteSnapshot(
     @NotNull @Unmodifiable Set<UUID> starSystemIds,
@@ -45,7 +46,8 @@ public record RouteSnapshot(
     @NotNull @Unmodifiable Set<UUID> categoryIds,
     @NotNull @Unmodifiable Map<UUID, RouteCommodity> commodities,
     @NotNull LoadingRules loading,
-    @With @NotNull @Unmodifiable List<RouteOffer> offers) {
+    @With @NotNull @Unmodifiable List<RouteOffer> offers,
+    @With @NotNull RouteRatings ratings) {
 
   /** Copies every collection. */
   public RouteSnapshot {

@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.CommodityAdmission;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RatingAdmission;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
@@ -169,7 +170,7 @@ public record RouteMarket(
   @NotNull
   private static List<RouteTerminal> admittedTerminals(
       @NotNull RouteQuery query, @NotNull RouteSnapshot snapshot) {
-    TerminalAdmission admission = new TerminalAdmission(query);
+    TerminalAdmission admission = new TerminalAdmission(query, snapshot.ratings());
     return snapshot.terminals().values().stream()
         .filter(terminal -> admission.judge(terminal).isAdmitted())
         .sorted(Comparator.comparing(RouteTerminal::id))
@@ -188,6 +189,7 @@ public record RouteMarket(
             .map(RouteTerminal::id)
             .collect(Collectors.toSet());
     CommodityAdmission admission = new CommodityAdmission(query.commodities());
+    RatingAdmission thresholds = new RatingAdmission(query.offers());
     Set<UUID> commodities =
         snapshot.commodities().values().stream()
             .filter(commodity -> admission.judge(commodity).isAdmitted())
@@ -197,6 +199,7 @@ public record RouteMarket(
         .filter(row -> commodities.contains(row.commodityId()))
         .filter(row -> trading.contains(row.terminalId()))
         .filter(row -> row.likely() || !query.offers().probablyAvailableOnly())
+        .filter(row -> thresholds.admitsAvailability(snapshot.ratings().availabilityOf(row)))
         .filter(row -> StopCandidate.perRun(row, query.plannedRuns()) > 0)
         .toList();
   }

@@ -21,15 +21,17 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
 import java.math.BigDecimal;
+import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /** The rating thresholds of a request (REQ-TRADE-026, REQ-TRADE-128). */
 class RatingAdmissionTest {
-
-  private static final int MINIMUM = 3;
 
   private final RatingAdmission limited =
       new RatingAdmission(
@@ -49,7 +51,7 @@ class RatingAdmissionTest {
   @Test
   @DisplayName("a threshold leaves an object with too few ratings, or none, alone")
   void aThresholdNeedsEnoughMembers() {
-    RatingAggregate thin = new RatingAggregate(new BigDecimal("5"), MINIMUM - 1, MINIMUM);
+    RatingAggregate thin = rated("5", false);
 
     assertThat(limited.admitsDanger(thin)).isTrue();
     assertThat(limited.admitsBugs(thin)).isTrue();
@@ -70,6 +72,11 @@ class RatingAdmissionTest {
   }
 
   private static RatingAggregate rated(String value) {
-    return new RatingAggregate(new BigDecimal(value), MINIMUM, MINIMUM);
+    return rated(value, true);
+  }
+
+  private static RatingAggregate rated(String value, boolean conclusive) {
+    return new RatingAggregate(
+        RatingObject.bugs(new UUID(0, 1)), new BigDecimal(value), 2, conclusive, 0, List.of());
   }
 }

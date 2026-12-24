@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCod
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteRequestResolverTest.Draft;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.StopOverheads;
@@ -96,7 +97,11 @@ class AvoidingRouteRequestTest {
 
   private static final RouteData DATA =
       new RouteData(
-          CATALOGUE, GEOMETRY, new PriceRules(new TradePriceLimits(7, 15), 3, 5), "version");
+          CATALOGUE,
+          GEOMETRY,
+          new PriceRules(new TradePriceLimits(7, 15), 3, 5),
+          RouteRatings.NONE,
+          "version");
 
   private final RouteShipResolver ships = mock(RouteShipResolver.class);
   private final TradeCatalogueReader catalogue = mock(TradeCatalogueReader.class);

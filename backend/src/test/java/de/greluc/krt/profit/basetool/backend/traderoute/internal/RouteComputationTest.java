@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import de.greluc.krt.profit.basetool.backend.travel.api.ClosedTunnel;
@@ -137,7 +138,7 @@ class RouteComputationTest {
         mock(RouteRequest.class),
         RouteQueries.with(RouteObjective.MAX_PROFIT),
         Set.of(),
-        new RouteData(NO_CATALOGUE, geometry, PRICE_RULES, "v1"),
+        new RouteData(NO_CATALOGUE, geometry, PRICE_RULES, RouteRatings.NONE, "v1"),
         snapshot(),
         TravelConditions.WITHOUT_SHIP,
         List.of(),
@@ -151,7 +152,8 @@ class RouteComputationTest {
         Set.of(),
         Map.of(ORE, new RouteCommodity(ORE, Set.of(), false, Set.of())),
         RouteQueries.LOADING,
-        List.of(offer(MINE, TradeSide.PURCHASE, 100), offer(CITY, TradeSide.SALE, 200)));
+        List.of(offer(MINE, TradeSide.PURCHASE, 100), offer(CITY, TradeSide.SALE, 200)),
+        RouteRatings.NONE);
   }
 
   private static RouteTerminal terminal(UUID id) {

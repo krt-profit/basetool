@@ -41,6 +41,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param age the age band of the price
  * @param reportedAt when the price was reported
  * @param likely whether the stock or the demand is probably there (REQ-TRADE-005)
+ * @param availability how reliable the members found the shown stock or demand, or {@code null}
+ *     without a report
  */
 public record TradeRouteTrade(
     @NotNull UUID commodityId,
@@ -52,7 +54,8 @@ public record TradeRouteTrade(
     @Nullable Integer offeredScu,
     @NotNull TradePriceAge age,
     @NotNull Instant reportedAt,
-    boolean likely) {
+    boolean likely,
+    @Nullable RatingAggregate availability) {
 
   /** Copies the list. */
   public TradeRouteTrade {

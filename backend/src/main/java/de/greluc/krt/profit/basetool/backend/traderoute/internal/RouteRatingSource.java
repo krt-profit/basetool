@@ -17,26 +17,22 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine;
+package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
-import java.math.BigDecimal;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
+import java.time.Instant;
 import org.jetbrains.annotations.NotNull;
 
-/**
- * What the members' reports say about one object on one scale.
- *
- * @param value the mean of a danger or bug scale, or the availability in percent
- * @param members how many members' reports count
- * @param minimumMembers from how many members on a threshold applies (REQ-TRADE-125)
- */
-public record RatingAggregate(@NotNull BigDecimal value, int members, int minimumMembers) {
+/** Gives the ratings a data version carries (REQ-TRADE-127). */
+@FunctionalInterface
+public interface RouteRatingSource {
 
   /**
-   * Whether enough members reported for a threshold to apply.
+   * Aggregates the counting reports as of the last full hour, so that every replica gets the same.
    *
-   * @return {@code true} from the minimum count on
+   * @param now the time to aggregate at
+   * @return the aggregates
    */
-  public boolean isConclusive() {
-    return members >= minimumMembers;
-  }
+  @NotNull
+  RouteRatings at(@NotNull Instant now);
 }

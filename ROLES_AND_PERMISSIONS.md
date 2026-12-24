@@ -1254,9 +1254,9 @@ of the selection (ADR-0329, REQ-PUR-023).
 
 ### 3.15 Handelsrouten (trade routes, REQ-TRADE-\*)
 
-> **Specified, not implemented** apart from the own stop overheads, the switch with its state read
-> and the data jobs
-> ([`trade-routes.md`](docs/specs/trade-routes.md), REQ-TRADE-165…168). The other rows below are the target the implementing slices pin in the authorization golden
+> **Partly implemented** ([`trade-routes.md`](docs/specs/trade-routes.md), REQ-TRADE-165…168). Built so
+> far, without pages of their own: the switch with its state read, the data jobs, route jobs, the own
+> stop overheads, saved routes, shares and stop ratings. The other rows below are the target the implementing slices pin in the authorization golden
 > (`authorization-matrix.txt`, REQ-SEC-074).
 
 The route tool (`/trade-routes/...`, group „Handel", and the exchange family

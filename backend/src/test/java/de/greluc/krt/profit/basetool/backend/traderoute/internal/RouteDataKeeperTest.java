@@ -31,7 +31,10 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.service.RecordingTransactionManager;
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometrySource;
 import java.math.BigDecimal;
@@ -53,6 +56,8 @@ class RouteDataKeeperTest {
   private static final RouteCatalogue AFTER = catalogue("200");
 
   private final RouteCatalogueReader reader = mock(RouteCatalogueReader.class);
+  private RouteRatings rated = RouteRatings.NONE;
+  private final RouteRatingSource ratings = _ -> rated;
   private final TravelGeometrySource geometries = mock(TravelGeometrySource.class);
   private final TradeRouteSwitch tool = mock(TradeRouteSwitch.class);
   private final TradeRouteLiveSync liveSync = mock(TradeRouteLiveSync.class);
@@ -62,6 +67,7 @@ class RouteDataKeeperTest {
   private final RouteDataKeeper keeper =
       new RouteDataKeeper(
           reader,
+          ratings,
           geometries,
           tool,
           liveSync,
@@ -103,6 +109,21 @@ class RouteDataKeeperTest {
   }
 
   @Test
+  void ratingsBelongToTheDataVersion() {
+    final String unrated = keeper.current().version();
+    RatingObject place = RatingObject.danger(new UUID(1, 1));
+    rated =
+        new RouteRatings(
+            Map.of(place, new RatingAggregate(place, BigDecimal.ONE, 1, false, 0, List.of())));
+
+    assertThat(keeper.current().ratings()).isEqualTo(RouteRatings.NONE);
+    keeper.onDataChanged();
+
+    assertThat(keeper.current().ratings()).isEqualTo(rated);
+    assertThat(keeper.current().version()).isNotEqualTo(unrated);
+  }
+
+  @Test
   void unchangedDataKeepsItsVersionAndIsNotAnnounced() {
     RouteData first = keeper.current();
     when(reader.read()).thenReturn(catalogue("100"));
@@ -118,6 +139,7 @@ class RouteDataKeeperTest {
     RouteDataKeeper other =
         new RouteDataKeeper(
             reader,
+            ratings,
             geometries,
             tool,
             liveSync,

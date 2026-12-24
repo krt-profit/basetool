@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import java.nio.file.Path;
@@ -68,7 +69,13 @@ final class UexMarketFiles {
     rows("commodities_prices_all.json").forEach(this::prices);
     return new RouteInstances.Market(
         new RouteSnapshot(
-            Set.of(), terminals, Set.of(), commodities, RouteInstances.LOADING, offers),
+            Set.of(),
+            terminals,
+            Set.of(),
+            commodities,
+            RouteInstances.LOADING,
+            offers,
+            RouteRatings.NONE),
         (from, to) -> RouteInstances.flight(positions.get(from), positions.get(to)));
   }
 

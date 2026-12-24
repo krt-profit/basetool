@@ -45,6 +45,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCom
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.StopOverheads;
@@ -120,6 +121,7 @@ class RouteRequestResolverTest {
           CATALOGUE,
           StarmapGeometry.of(new TravelFactsBuilder().build(), new TravelTimes(10, 300)),
           PRICE_RULES,
+          RouteRatings.NONE,
           "version");
 
   private final RouteShipResolver ships = mock(RouteShipResolver.class);

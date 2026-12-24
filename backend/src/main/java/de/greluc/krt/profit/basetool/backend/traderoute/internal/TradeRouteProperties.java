@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingScale;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequestLimits;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
@@ -43,6 +44,7 @@ import org.springframework.validation.annotation.Validated;
  * @param search what a search returns
  * @param jobs how route jobs run
  * @param deviation when a stored route's change is highlighted
+ * @param ratings how the members' reports count
  */
 @Validated
 @ConfigurationProperties(prefix = "traderoute")
@@ -53,7 +55,8 @@ public record TradeRouteProperties(
     @DefaultValue @NotNull @Valid RouteTimeSettings time,
     @DefaultValue @NotNull @Valid Search search,
     @DefaultValue @NotNull @Valid Jobs jobs,
-    @DefaultValue @NotNull @Valid Deviation deviation) {
+    @DefaultValue @NotNull @Valid Deviation deviation,
+    @DefaultValue @NotNull @Valid Ratings ratings) {
 
   /** The lowest inventory grade UEX reports, an empty terminal. */
   private static final int LOWEST_GRADE = 1;
@@ -66,6 +69,9 @@ public record TradeRouteProperties(
 
   /** The largest share a price can fall by. */
   private static final int HIGHEST_PERCENT = 100;
+
+  /** The most half-lives a report counts for; its weight is negligible long before. */
+  private static final int MOST_HALF_LIVES = 20;
 
   /** The highest inventory grade UEX reports, a full terminal. */
   private static final int HIGHEST_GRADE = 7;
@@ -138,6 +144,75 @@ public record TradeRouteProperties(
    */
   public record Deviation(
       @DefaultValue("10") @Min(1) @Max(HIGHEST_PERCENT) int priceChangePercent) {}
+
+  /**
+   * How the members' reports about stops count (REQ-TRADE-117, REQ-TRADE-121, REQ-TRADE-125).
+   *
+   * @param halfLife after which time a report weighs half
+   * @param lifetimeHalfLives after how many half-lives a report stops counting
+   * @param minMembers from how many members on a threshold applies
+   * @param reportBudget how many reports a member may make within an hour on the web
+   */
+  public record Ratings(
+      @DefaultValue @NotNull @Valid HalfLife halfLife,
+      @DefaultValue("4") @Min(1) @Max(MOST_HALF_LIVES) int lifetimeHalfLives,
+      @DefaultValue @NotNull @Valid MinMembers minMembers,
+      @DefaultValue("60") @Min(1) int reportBudget) {}
+
+  /**
+   * After which time a report of each scale weighs half.
+   *
+   * @param danger for the danger of a place
+   * @param bugs for the bugs of a terminal
+   * @param availability for the availability of a commodity
+   */
+  public record HalfLife(
+      @DefaultValue("P14D") @NotNull @DurationMin(hours = 1) Duration danger,
+      @DefaultValue("P30D") @NotNull @DurationMin(hours = 1) Duration bugs,
+      @DefaultValue("P7D") @NotNull @DurationMin(hours = 1) Duration availability) {
+
+    /**
+     * Picks the half-life of a scale.
+     *
+     * @param scale the scale
+     * @return its half-life
+     */
+    @NotNull
+    public Duration of(@NotNull RatingScale scale) {
+      return switch (scale) {
+        case DANGER -> danger;
+        case BUGS -> bugs;
+        case AVAILABILITY -> availability;
+      };
+    }
+  }
+
+  /**
+   * From how many members on an aggregate of each scale moves a threshold.
+   *
+   * @param danger for the danger of a place
+   * @param bugs for the bugs of a terminal
+   * @param availability for the availability of a commodity
+   */
+  public record MinMembers(
+      @DefaultValue("3") @Min(1) int danger,
+      @DefaultValue("3") @Min(1) int bugs,
+      @DefaultValue("2") @Min(1) int availability) {
+
+    /**
+     * Picks the count of a scale.
+     *
+     * @param scale the scale
+     * @return its least number of members
+     */
+    public int of(@NotNull RatingScale scale) {
+      return switch (scale) {
+        case DANGER -> danger;
+        case BUGS -> bugs;
+        case AVAILABILITY -> availability;
+      };
+    }
+  }
 
   /**
    * The data a replica computes on (REQ-TRADE-043).

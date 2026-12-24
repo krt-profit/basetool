@@ -583,9 +583,9 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 
 **Acceptance**
 
-- [ ] A threshold leaves an object with too few ratings in the route.
+- [x] A threshold leaves an object with too few ratings in the route.
 
-**Enforced by (the threshold):** `RatingAdmissionTest`, `RouteRequestValidationTest`
+**Enforced by (the threshold):** `RatingAdmissionTest`, `StopRulesTest`, `RouteRequestValidationTest`
 
 #### REQ-TRADE-027 — Stop overheads are stored per member; the form is kept per browser
 
@@ -2487,9 +2487,11 @@ spec).
 
 **Acceptance**
 
-- [ ] A report outside its scale's values, or availability on an untraded side, is refused with
+- [x] A report outside its scale's values, or availability on an untraded side, is refused with
   `400`.
 - [ ] The `is_buggy` reason and the bug scale carry different labels in both bundles.
+
+**Enforced by:** `StopRatingsControllerTest`, `StopRatingServiceTest`
 
 #### REQ-TRADE-116 — A place is the starmap object of a terminal's station, city, outpost or POI
 
@@ -2504,11 +2506,11 @@ spec).
 
 **Acceptance**
 
-- [ ] Two terminals of one station show one danger aggregate.
+- [x] Two terminals of one station show one danger aggregate.
 - [ ] A terminal whose station is unlinked shows "Ort nicht verknüpft" and stays in a route with a
   danger threshold.
 
-**Enforced by (the place):** `StoredTradeCatalogueIntegrationTest` · **Code:**
+**Enforced by:** `StoredTradeCatalogueIntegrationTest`, `StopRulesTest` · **Code:**
 `TerminalPlaceObjects.placeByTerminal`
 
 #### REQ-TRADE-117 — A rating report is one member's observation on one visit
@@ -2527,9 +2529,11 @@ spec).
 
 **Acceptance**
 
-- [ ] A second report on the same UTC day replaces the first; one on the next UTC day adds a row.
-- [ ] The 61st report within an hour answers `429`.
-- [ ] Deleting a member deletes their reports.
+- [x] A second report on the same UTC day replaces the first; one on the next UTC day adds a row.
+- [x] The 61st report within an hour answers `429`.
+- [x] Deleting a member deletes their reports.
+
+**Enforced by:** `StopRatingServiceTest`
 
 #### REQ-TRADE-118 — Ratings are one organisation-wide pool, anonymous to everyone
 
@@ -2542,9 +2546,11 @@ spec).
 
 **Acceptance**
 
-- [ ] No response of the rating reads, the stop ratings page or the route result holds a member id
+- [x] No response of the rating reads, the stop ratings page or the route result holds a member id
   or a single foreign report.
 - [ ] Two members of different org units see the same aggregate.
+
+**Enforced by:** `StopRatingsControllerTest`, `StopRatingServiceTest`
 
 #### REQ-TRADE-119 — A member lists their counting reports and deletes single ones
 
@@ -2555,8 +2561,10 @@ spec).
 
 **Acceptance**
 
-- [ ] A member cannot read or delete another member's report; a foreign id answers `404`.
-- [ ] A report that stopped counting is gone from the list.
+- [x] A member cannot read or delete another member's report; a foreign id answers `404`.
+- [x] A report that stopped counting is gone from the list.
+
+**Enforced by:** `StopRatingServiceTest`, `StopRatingsControllerTest`
 
 #### REQ-TRADE-120 — An admin resets all reports of one object on one scale
 
@@ -2583,7 +2591,9 @@ spec).
 
 **Acceptance**
 
-- [ ] A danger report 14 days old weighs half of a new one; one 57 days old does not count.
+- [x] A danger report 14 days old weighs half of a new one; one 57 days old does not count.
+
+**Enforced by:** `RatingLifeTest`
 
 #### REQ-TRADE-122 — A patch change ends bug and availability reports, not danger
 
@@ -2593,8 +2603,10 @@ spec).
 
 **Acceptance**
 
-- [ ] After a patch change goes live, a bug report from before it no longer counts; a danger report
+- [x] After a patch change goes live, a bug report from before it no longer counts; a danger report
   from before it still does.
+
+**Enforced by:** `RatingLifeTest`, `StopRatingServiceTest`
 
 #### REQ-TRADE-123 — A daily job deletes the reports that stopped counting
 
@@ -2619,9 +2631,11 @@ spec).
 
 **Acceptance**
 
-- [ ] Ten reports of one member and one report of another weigh alike when their newest reports are
+- [x] Ten reports of one member and one report of another weigh alike when their newest reports are
   equally old.
-- [ ] A member's shares in the distribution sum to the member's weight.
+- [x] A member's shares in the distribution sum to the member's weight.
+
+**Enforced by:** `RatingAggregationTest`
 
 #### REQ-TRADE-125 — Below the minimum count an aggregate is shown, marked, and filters nothing
 
@@ -2634,6 +2648,8 @@ spec).
 
 - [ ] Two members' danger reports show the mean marked "wenige Meldungen" and exclude nothing.
 
+**Enforced by:** `RatingAggregationTest`, `StopRulesTest`
+
 #### REQ-TRADE-126 — Danger and bugs show a mean; availability a reliability
 
 - Danger and bugs: the mean with one decimal, the member count and the age of the newest report
@@ -2643,18 +2659,24 @@ spec).
 
 **Acceptance**
 
-- [ ] The shown mean, count and age match the aggregate of the data version.
+- [x] The shown mean, count and age match the aggregate of the data version.
+
+**Enforced by:** `RatingAggregationTest`, `RouteDescriberTest`
 
 #### REQ-TRADE-127 — Aggregates are built hourly into the data version
 
-- The aggregates are computed hourly with the snapshot build and belong to the data version
+- The aggregates stand for the last full hour, so every replica gets the same ones, and belong to
+  the data version
   (REQ-TRADE-043), so routes, the stop ratings page and the result cache see the same values.
 - A member's own new report shows at once beside the aggregate as "deine Meldung"; it enters the
-  aggregate with the next build.
+  aggregate with the next build. A route result carries the aggregates of its data version at every
+  stop and trade.
 
 **Acceptance**
 
-- [ ] A new report changes no aggregate before the next build and shows at once as "deine Meldung".
+- [x] A new report changes no aggregate before the next build and shows at once as "deine Meldung".
+
+**Enforced by:** `StopRatingServiceTest`, `RouteDataKeeperTest`
 
 #### REQ-TRADE-128 — Rating thresholds exclude by place, terminal or commodity side
 
@@ -2666,8 +2688,10 @@ spec).
 
 **Acceptance**
 
-- [ ] A danger threshold of 3 excludes both terminals of a place with danger 3.5 from 3 members.
-- [ ] An availability threshold removes only the one commodity side, not the terminal.
+- [x] A danger threshold of 3 excludes both terminals of a place with danger 3.5 from 3 members.
+- [x] An availability threshold removes only the one commodity side, not the terminal.
+
+**Enforced by:** `StopRulesTest`, `RouteMarketTest`
 
 ### Rating surfaces
 

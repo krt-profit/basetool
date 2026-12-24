@@ -53,7 +53,8 @@ public final class TradeRouteSettings {
         defaults.time(),
         defaults.search(),
         defaults.jobs(),
-        defaults.deviation());
+        defaults.deviation(),
+        defaults.ratings());
   }
 
   /**
@@ -79,6 +80,7 @@ public final class TradeRouteSettings {
             jobs.fastQueue(),
             jobs.kept(),
             jobs.redisEnabled()),
-        defaults.deviation());
+        defaults.deviation(),
+        defaults.ratings());
   }
 }

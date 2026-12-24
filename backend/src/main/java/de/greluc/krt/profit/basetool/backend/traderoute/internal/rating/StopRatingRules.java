@@ -1,0 +1,104 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.internal.rating;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
+import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.PriceRules;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteCatalogue;
+import java.math.BigDecimal;
+import java.util.Objects;
+import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Checks what a report rates against the terminals of the route tool (REQ-TRADE-115,
+ * REQ-TRADE-116).
+ *
+ * @param catalogue the terminals and prices
+ */
+record StopRatingRules(@NotNull RouteCatalogue catalogue) {
+
+  /**
+   * Requires that a member can rate an object.
+   *
+   * @param object the object
+   * @throws TradeRouteProblemException when the place, terminal or commodity is unknown
+   * @throws BadRequestException when the terminal does not trade the commodity on that side
+   */
+  void require(@NotNull RatingObject object) {
+    switch (object.scale()) {
+      case DANGER -> requirePlace(Objects.requireNonNull(object.placeId()));
+      case BUGS -> requireTerminal(Objects.requireNonNull(object.terminalId()));
+      case AVAILABILITY -> {
+        requireTerminal(Objects.requireNonNull(object.terminalId()));
+        requireCommodity(Objects.requireNonNull(object.commodityId()));
+        requireTraded(object);
+      }
+      case null -> throw new IllegalArgumentException("A rated object has a scale");
+    }
+  }
+
+  private void requirePlace(@NotNull UUID placeId) {
+    if (catalogue.terminals().values().stream()
+        .noneMatch(terminal -> placeId.equals(terminal.placeId()))) {
+      throw TradeRouteProblemException.unknownReference(
+          "error.traderoute.unknown.place", "/object/placeId", placeId);
+    }
+  }
+
+  private void requireTerminal(@NotNull UUID terminalId) {
+    if (!catalogue.terminals().containsKey(terminalId)) {
+      throw TradeRouteProblemException.unknownReference(
+          "error.traderoute.unknown.terminal", "/object/terminalId", terminalId);
+    }
+  }
+
+  private void requireCommodity(@NotNull UUID commodityId) {
+    if (!catalogue.commodities().containsKey(commodityId)) {
+      throw TradeRouteProblemException.unknownReference(
+          "error.traderoute.unknown.commodity", "/object/commodityId", commodityId);
+    }
+  }
+
+  private void requireTraded(@NotNull RatingObject object) {
+    if (catalogue.prices().stream()
+        .filter(row -> row.terminalId().equals(object.terminalId()))
+        .filter(row -> row.commodityId().equals(object.commodityId()))
+        .noneMatch(row -> trades(row, Objects.requireNonNull(object.side())))) {
+      throw new BadRequestException("error.traderoute.rating.notTraded");
+    }
+  }
+
+  private static boolean trades(@NotNull TradeOfferFacts row, @NotNull TradeSide side) {
+    return switch (side) {
+      case PURCHASE -> isTraded(row.purchasePrice(), row.stockGrade());
+      case SALE -> isTraded(row.salePrice(), row.saleGrade());
+    };
+  }
+
+  private static boolean isTraded(@Nullable BigDecimal price, @Nullable Integer grade) {
+    return price != null && price.signum() > 0 && (grade == null || grade != PriceRules.NOT_TRADED);
+  }
+}

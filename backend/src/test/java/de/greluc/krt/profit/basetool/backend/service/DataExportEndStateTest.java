@@ -355,6 +355,8 @@ class DataExportEndStateTest {
     jdbc.update(
         "INSERT INTO trade_route_stop_overheads (user_id, city_overhead_minutes) VALUES (?, 9)",
         other.getId());
+    UUID ratedTerminal = UUID.randomUUID();
+    jdbc.update("INSERT INTO terminal (id, name) VALUES (?, 'Rated Terminal')", ratedTerminal);
     for (UUID keeper : List.of(s, other.getId())) {
       jdbc.update(
           "INSERT INTO trade_route_saved (id, user_id, name, note, last_opened_at, request, ships,"
@@ -368,6 +370,13 @@ class DataExportEndStateTest {
               + " 'Shared run', '{}', '[]', '{}', 'v1', 'A → B', 2, 1, 1500)",
           UUID.randomUUID(),
           keeper);
+      jdbc.update(
+          "INSERT INTO trade_route_stop_rating (id, user_id, scale, terminal_id, rating,"
+              + " reported_at, report_day, origin) VALUES (?, ?, 'BUGS', ?, 2,"
+              + " TIMESTAMP '2954-03-01 12:00:00', DATE '2954-03-01', 'web')",
+          UUID.randomUUID(),
+          keeper,
+          ratedTerminal);
     }
 
     Role role = new Role();

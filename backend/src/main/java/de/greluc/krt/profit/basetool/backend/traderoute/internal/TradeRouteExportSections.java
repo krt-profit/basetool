@@ -36,6 +36,7 @@ class TradeRouteExportSections implements PersonalDataExportSection {
   private static final int OVERHEADS_POSITION = 510;
   private static final int SAVED_POSITION = 520;
   private static final int SHARED_POSITION = 530;
+  private static final int RATINGS_POSITION = 540;
   private static final String STOP_SEQUENCE =
       "The stop sequence: terminal names of the synced catalogue.";
 
@@ -88,6 +89,19 @@ class TradeRouteExportSections implements PersonalDataExportSection {
                 """)
             .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER)
             .scrubbing("name")
-            .keeping("title", STOP_SEQUENCE));
+            .keeping("title", STOP_SEQUENCE),
+        new Section(
+                RATINGS_POSITION,
+                "tradeRouteStopRatings",
+                ART_15_20,
+                "Reported by the member: what a stop was like, by catalogue ids.",
+                """
+                SELECT r.scale, r.place_id, r.terminal_id, r.commodity_id, r.side, r.rating,
+                       r.reported_at, r.origin
+                FROM trade_route_stop_rating r
+                WHERE r.user_id = :userId
+                ORDER BY r.reported_at, r.id
+                """)
+            .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER));
   }
 }

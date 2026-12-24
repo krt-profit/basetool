@@ -97997,6 +97997,474 @@
         "x-domain" : "traderoute"
       }
     },
+    "/api/v1/trade-routes/ratings" : {
+      "get" : {
+        "description" : "With terminalId also the availability of those terminals' commodities. The aggregates belong to the data version and follow the reports at most an hour later.",
+        "operationId" : "showStopRatings",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "terminalId",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "default" : [ ],
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 100,
+            "minItems" : 0,
+            "uniqueItems" : true
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StopRatings"
+                }
+              }
+            },
+            "description" : "The aggregates.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Show the danger of all rated places and the bugs of all rated terminals.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      },
+      "post" : {
+        "description" : "A second report on the same object on the same UTC day replaces the first.",
+        "operationId" : "reportStop",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StopRatingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "The report is stored."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Report the danger of a place, the bugs of a terminal or an availability.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/ratings/mine" : {
+      "get" : {
+        "operationId" : "listOwnStopRatings",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/OwnStopRating"
+                  }
+                }
+              }
+            },
+            "description" : "The reports.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "List the caller's own reports that still count, newest first.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/ratings/mine/{reportId}" : {
+      "delete" : {
+        "operationId" : "deleteOwnStopRating",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "reportId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "The report is gone."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Delete one of the caller's own reports.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
     "/api/v1/trade-routes/saved" : {
       "get" : {
         "operationId" : "listSavedRoutes",
@@ -119312,6 +119780,22 @@
           }
         }
       },
+      "OwnLatestRating" : {
+        "type" : "object",
+        "properties" : {
+          "object" : {
+            "$ref" : "#/components/schemas/RatingObject"
+          },
+          "reportedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "value" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "OwnShip" : {
         "type" : "object",
         "properties" : {
@@ -119331,6 +119815,41 @@
           },
           "typeNameDe" : {
             "type" : "string"
+          }
+        }
+      },
+      "OwnStopRating" : {
+        "type" : "object",
+        "properties" : {
+          "commodityName" : {
+            "type" : "string"
+          },
+          "countsUntil" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "object" : {
+            "$ref" : "#/components/schemas/RatingObject"
+          },
+          "objectName" : {
+            "type" : "string"
+          },
+          "reportedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "value" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "weightPercent" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "100 for a new report, 50 after one half-life."
           }
         }
       },
@@ -123872,6 +124391,73 @@
           "stageTwoAcceleration" : {
             "type" : "number",
             "format" : "double"
+          }
+        }
+      },
+      "RatingAggregate" : {
+        "type" : "object",
+        "properties" : {
+          "ageDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "conclusive" : {
+            "type" : "boolean"
+          },
+          "distribution" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RatingShare"
+            }
+          },
+          "members" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "object" : {
+            "$ref" : "#/components/schemas/RatingObject"
+          },
+          "value" : {
+            "type" : "number",
+            "description" : "The mean with one decimal, or the reliability in whole percent."
+          }
+        }
+      },
+      "RatingObject" : {
+        "type" : "object",
+        "properties" : {
+          "commodityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "placeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "scale" : {
+            "type" : "string",
+            "enum" : [ "DANGER", "BUGS", "AVAILABILITY" ]
+          },
+          "side" : {
+            "type" : "string",
+            "enum" : [ "PURCHASE", "SALE" ]
+          },
+          "terminalId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "scale" ]
+      },
+      "RatingShare" : {
+        "type" : "object",
+        "properties" : {
+          "percent" : {
+            "type" : "number"
+          },
+          "value" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -128525,6 +129111,40 @@
         },
         "required" : [ "convoySurcharges", "stopOverheads", "version" ]
       },
+      "StopRatingRequest" : {
+        "type" : "object",
+        "properties" : {
+          "object" : {
+            "$ref" : "#/components/schemas/RatingObject"
+          },
+          "value" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "1 to 5 for danger and bugs; for availability 100 as shown or more, 50 less, 0 nothing there."
+          }
+        },
+        "required" : [ "object", "value" ]
+      },
+      "StopRatings" : {
+        "type" : "object",
+        "properties" : {
+          "dataVersion" : {
+            "type" : "string"
+          },
+          "own" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OwnLatestRating"
+            }
+          },
+          "ratings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RatingAggregate"
+            }
+          }
+        }
+      },
       "StoragePlaceCreateRequest" : {
         "type" : "object",
         "properties" : {
@@ -129757,6 +130377,12 @@
           "bodyName" : {
             "type" : "string"
           },
+          "bugs" : {
+            "$ref" : "#/components/schemas/RatingAggregate"
+          },
+          "danger" : {
+            "$ref" : "#/components/schemas/RatingAggregate"
+          },
           "estimates" : {
             "type" : "array",
             "items" : {
@@ -129782,6 +130408,10 @@
           },
           "pinned" : {
             "type" : "boolean"
+          },
+          "placeId" : {
+            "type" : "string",
+            "format" : "uuid"
           },
           "placeName" : {
             "type" : "string"
@@ -129810,7 +130440,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "STAR_SYSTEM", "LOCATION_KIND", "LOADING_MODE", "REFUELLING", "ARMISTICE", "MONITORING", "EXCLUDED", "AVOIDED", "START", "END", "STOP_COUNT" ]
+              "enum" : [ "STAR_SYSTEM", "LOCATION_KIND", "LOADING_MODE", "REFUELLING", "ARMISTICE", "MONITORING", "DANGER", "BUGS", "EXCLUDED", "AVOIDED", "START", "END", "STOP_COUNT" ]
             },
             "uniqueItems" : true
           }
@@ -129841,6 +130471,9 @@
           "age" : {
             "type" : "string",
             "enum" : [ "FRESH", "STALE", "EXPIRED" ]
+          },
+          "availability" : {
+            "$ref" : "#/components/schemas/RatingAggregate"
           },
           "commodityId" : {
             "type" : "string",

@@ -201,6 +201,7 @@ public final class ApiDomains {
           Map.entry("RefiningMethodController", "catalogue"),
           Map.entry("SavedRoutesController", "traderoute"),
           Map.entry("SharedRoutesController", "traderoute"),
+          Map.entry("StopRatingsController", "traderoute"),
           Map.entry("ShareCodeController", "sharing"),
           Map.entry("ShipLoadoutController", "catalogue"),
           Map.entry("ShipTypeController", "catalogue"),

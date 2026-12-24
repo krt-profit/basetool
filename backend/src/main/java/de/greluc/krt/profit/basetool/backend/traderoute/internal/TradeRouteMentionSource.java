@@ -38,6 +38,8 @@ public class TradeRouteMentionSource implements PersonMentionSource {
   /** The table of the shared routes. */
   public static final String SHARED_TABLE = "trade_route_shared";
 
+  private static final String RATING_TABLE = "trade_route_stop_rating";
+
   private static final String AREA = "TRADE_ROUTE";
 
   @Override
@@ -49,7 +51,8 @@ public class TradeRouteMentionSource implements PersonMentionSource {
   }
 
   /**
-   * Exempts the stop sequence, which holds terminal names of the catalogue, and the data version.
+   * Exempts the stop sequence, which holds terminal names of the catalogue, the data version, and
+   * the ids and the client of a stop report.
    *
    * @return the columns
    */
@@ -60,6 +63,10 @@ public class TradeRouteMentionSource implements PersonMentionSource {
         SAVED_TABLE + ".data_version",
         SAVED_TABLE + ".last_open",
         SHARED_TABLE + ".title",
-        SHARED_TABLE + ".data_version");
+        SHARED_TABLE + ".data_version",
+        RATING_TABLE + ".rated_object",
+        RATING_TABLE + ".origin",
+        RATING_TABLE + ".scale",
+        RATING_TABLE + ".side");
   }
 }

@@ -349,6 +349,10 @@ exempt-column|trade_route_saved.last_open
 exempt-column|trade_route_saved.title
 exempt-column|trade_route_shared.data_version
 exempt-column|trade_route_shared.title
+exempt-column|trade_route_stop_rating.origin
+exempt-column|trade_route_stop_rating.rated_object
+exempt-column|trade_route_stop_rating.scale
+exempt-column|trade_route_stop_rating.side
 exempt-column|user_approval_event.decision
 exempt-name-holder|p4k_import_job.error_message
 exempt-name-holder|p4k_import_job.result_json

@@ -1697,6 +1697,23 @@
     } ],
     "truncated" : false
   }, {
+    "key" : "tradeRouteStopRatings",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "scale" : "BUGS",
+      "place_id" : null,
+      "terminal_id" : "<uuid>",
+      "commodity_id" : null,
+      "side" : null,
+      "rating" : 2,
+      "reported_at" : "<instant>",
+      "origin" : "web"
+    } ],
+    "truncated" : false
+  }, {
     "key" : "registrationDecisionsMade",
     "right" : "ART_15",
     "activity" : "ACCOUNT",

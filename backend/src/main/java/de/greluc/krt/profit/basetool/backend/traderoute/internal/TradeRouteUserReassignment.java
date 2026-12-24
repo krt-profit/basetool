@@ -47,7 +47,8 @@ class TradeRouteUserReassignment extends OwnedRowsReassignment {
         POSITION,
         List.of(
             OwnedRows.of("trade_route_saved", "user_id"),
-            OwnedRows.of("trade_route_shared", "user_id")),
+            OwnedRows.of("trade_route_shared", "user_id"),
+            OwnedRows.deduped("trade_route_stop_rating", "user_id", "rated_object", "report_day")),
         List.of("trade_route_stop_overheads.user_id"));
   }
 }

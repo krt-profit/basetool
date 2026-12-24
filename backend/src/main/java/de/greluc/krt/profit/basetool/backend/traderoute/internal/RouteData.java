@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import java.time.Instant;
@@ -37,12 +38,14 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param catalogue the terminals, commodities and prices as stored
  * @param geometry the distances between the terminals
  * @param priceRules by which a price's age and grade are judged
+ * @param ratings what the members report, as of the last full hour
  * @param version a digest that is equal exactly for equal data, on every replica
  */
 public record RouteData(
     @NotNull RouteCatalogue catalogue,
     @NotNull TravelGeometry geometry,
     @NotNull PriceRules priceRules,
+    @NotNull RouteRatings ratings,
     @NotNull String version) {
 
   /**
@@ -74,7 +77,8 @@ public record RouteData(
         catalogue.categoryIds(),
         catalogue.commodities(),
         catalogue.loading(),
-        new RouteOffers(priceRules, now).of(catalogue.prices()));
+        new RouteOffers(priceRules, now).of(catalogue.prices()),
+        ratings);
   }
 
   /**

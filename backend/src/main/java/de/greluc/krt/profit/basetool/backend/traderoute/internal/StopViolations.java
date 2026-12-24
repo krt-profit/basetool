@@ -21,8 +21,8 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopViolation;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PlaceRules;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.StopRules;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -39,7 +39,7 @@ final class StopViolations {
   private final RouteRequest request;
   private final Map<UUID, RouteTerminal> terminals;
   private final Set<UUID> avoided;
-  private final PlaceRules places;
+  private final StopRules rules;
 
   /**
    * Reads the rules.
@@ -50,7 +50,8 @@ final class StopViolations {
     this.request = request.request();
     this.terminals = request.snapshot().terminals();
     this.avoided = request.data().geometry().avoidedTerminals(request.travel().avoided());
-    this.places = new PlaceRules(this.request.places());
+    this.rules =
+        new StopRules(this.request.places(), this.request.offers(), request.snapshot().ratings());
   }
 
   /**
@@ -71,7 +72,7 @@ final class StopViolations {
   private Set<StopViolation> brokenAt(int position, @NotNull List<UUID> stops) {
     UUID terminal = stops.get(position);
     Set<StopViolation> broken =
-        places.brokenBy(Objects.requireNonNull(terminals.get(terminal), "a stop is a terminal"));
+        rules.brokenBy(Objects.requireNonNull(terminals.get(terminal), "a stop is a terminal"));
     if (request.excludedTerminalIds().contains(terminal)) {
       broken.add(StopViolation.EXCLUDED);
     }

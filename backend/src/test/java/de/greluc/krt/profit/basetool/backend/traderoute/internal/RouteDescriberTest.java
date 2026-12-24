@@ -32,6 +32,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalLabel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopViolation;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
@@ -48,6 +50,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteTunnel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.PlannedStop;
@@ -79,6 +82,7 @@ import tools.jackson.databind.json.JsonMapper;
 class RouteDescriberTest {
 
   private static final UUID MINE = new UUID(0, 1);
+  private static final UUID PLACE = new UUID(6, 1);
   private static final UUID CITY = new UUID(0, 2);
   private static final UUID ORE = new UUID(0, 9);
   private static final UUID GATEWAY = new UUID(1, 2);
@@ -133,11 +137,48 @@ class RouteDescriberTest {
                 500,
                 TradePriceAge.FRESH,
                 REPORTED,
-                true));
+                true,
+                null));
     assertThat(route.lots())
         .containsExactly(
             new TradeRouteLot(
                 ORE, 0, 1, List.of(100), new BigDecimal("0.10"), new BigDecimal("100.00")));
+  }
+
+  @Test
+  void aStopAndItsTradesCarryTheirRatings() {
+    RatingAggregate danger = rated(RatingObject.danger(PLACE));
+    RatingAggregate bugs = rated(RatingObject.bugs(CITY));
+    RatingAggregate demand = rated(RatingObject.availability(CITY, ORE, TradeSide.SALE));
+
+    TradeRoute route =
+        describer
+            .describe(
+                List.of(route(1.0)),
+                request(
+                    Set.of(),
+                    new RouteRatings(
+                        Map.of(
+                            danger.object(),
+                            danger,
+                            bugs.object(),
+                            bugs,
+                            demand.object(),
+                            demand))))
+            .getFirst();
+
+    TradeRouteStop first = route.stops().getFirst();
+    TradeRouteStop last = route.stops().getLast();
+    assertThat(List.of(first.placeId(), last.placeId())).containsOnly(PLACE);
+    assertThat(List.of(first.danger(), last.danger())).containsOnly(danger);
+    assertThat(first.bugs()).isNull();
+    assertThat(last.bugs()).isEqualTo(bugs);
+    assertThat(first.trades().getFirst().availability()).isNull();
+    assertThat(last.trades().getFirst().availability()).isEqualTo(demand);
+  }
+
+  private static RatingAggregate rated(RatingObject object) {
+    return new RatingAggregate(object, BigDecimal.TWO, 3, true, 0, List.of());
   }
 
   @Test
@@ -260,6 +301,10 @@ class RouteDescriberTest {
   }
 
   private static ResolvedRequest request(Set<UUID> forced) {
+    return request(forced, RouteRatings.NONE);
+  }
+
+  private static ResolvedRequest request(Set<UUID> forced, RouteRatings ratings) {
     RouteSnapshot snapshot =
         new RouteSnapshot(
             Set.of(),
@@ -267,7 +312,8 @@ class RouteDescriberTest {
             Set.of(),
             Map.of(),
             RouteQueries.LOADING,
-            List.of());
+            List.of(),
+            ratings);
     RouteData data = mock(RouteData.class);
     when(data.geometry()).thenReturn(mock(TravelGeometry.class));
     return new ResolvedRequest(
@@ -283,7 +329,15 @@ class RouteDescriberTest {
 
   private static RouteTerminal terminal(UUID id) {
     return new RouteTerminal(
-        id, null, null, LocationKind.CITY, Set.of(LoadingMode.LOADING_DOCK), 32, false, null, null);
+        id,
+        null,
+        PLACE,
+        LocationKind.CITY,
+        Set.of(LoadingMode.LOADING_DOCK),
+        32,
+        false,
+        null,
+        null);
   }
 
   private static RouteOffer offer(UUID terminal, TradeSide side, long price) {

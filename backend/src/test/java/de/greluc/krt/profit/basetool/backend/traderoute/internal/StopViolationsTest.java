@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopViolation;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
@@ -68,7 +69,8 @@ class StopViolationsTest {
                 Set.of(),
                 Map.of(),
                 RouteQueries.LOADING,
-                List.of()),
+                List.of(),
+                RouteRatings.NONE),
             TravelConditions.WITHOUT_SHIP,
             List.of(),
             0);

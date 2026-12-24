@@ -32,10 +32,13 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param terminalId the terminal
  * @param terminalName its name
+ * @param placeId the starmap object of its place, or {@code null} when none is linked
  * @param placeName the name of its place, or {@code null} when nothing states one
  * @param bodyName the planet or moon it belongs to, or {@code null} when nothing states one
  * @param starSystemName its star system, or {@code null} when nothing states one
  * @param locationKind the kind of its place
+ * @param danger how the members rate the danger of its place, or {@code null} without a report
+ * @param bugs how the members rate its bugs, or {@code null} without a report
  * @param violations what it breaks of the request (REQ-TRADE-062)
  * @param pinned whether it keeps its position when the rest is optimised (REQ-TRADE-058)
  * @param inserted whether an edit brought it into the route (REQ-TRADE-053)
@@ -48,10 +51,13 @@ import org.jetbrains.annotations.Unmodifiable;
 public record TradeRouteStop(
     @NotNull UUID terminalId,
     @NotNull String terminalName,
+    @Nullable UUID placeId,
     @Nullable String placeName,
     @Nullable String bodyName,
     @Nullable String starSystemName,
     @NotNull LocationKind locationKind,
+    @Nullable RatingAggregate danger,
+    @Nullable RatingAggregate bugs,
     @NotNull @Unmodifiable Set<StopViolation> violations,
     @With boolean pinned,
     @With boolean inserted,

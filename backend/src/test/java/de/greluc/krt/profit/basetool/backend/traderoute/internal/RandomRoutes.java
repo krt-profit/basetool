@@ -21,6 +21,9 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingShare;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopEstimate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopViolation;
@@ -87,10 +90,13 @@ public final class RandomRoutes {
     return new TradeRouteStop(
         UUID.randomUUID(),
         name(),
+        UUID.randomUUID(),
         name(),
         name(),
         "Stanton",
         LocationKind.CITY,
+        rating(RatingObject.danger(UUID.randomUUID())),
+        rating(RatingObject.bugs(UUID.randomUUID())),
         Set.of(StopViolation.values()[0]),
         true,
         true,
@@ -112,7 +118,20 @@ public final class RandomRoutes {
         random.nextInt(9_000),
         TradePriceAge.FRESH,
         time(),
-        true);
+        true,
+        rating(RatingObject.availability(UUID.randomUUID(), UUID.randomUUID(), TradeSide.SALE)));
+  }
+
+  private static RatingAggregate rating(RatingObject object) {
+    return new RatingAggregate(
+        object,
+        new BigDecimal("2.5"),
+        4,
+        true,
+        3,
+        object.scale().steps().stream()
+            .map(step -> new RatingShare(step, new BigDecimal("20.0")))
+            .toList());
   }
 
   private TradeRouteLeg leg() {

@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.loading.BoxRate;
@@ -116,7 +117,8 @@ final class HandMadeMarket {
   }
 
   RouteSnapshot snapshot() {
-    return new RouteSnapshot(Set.of(), terminals, Set.of(), commodities, LOADING, offers);
+    return new RouteSnapshot(
+        Set.of(), terminals, Set.of(), commodities, LOADING, offers, RouteRatings.NONE);
   }
 
   static LegTimes legs() {

@@ -42,6 +42,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
@@ -239,6 +240,7 @@ public final class RouteWorld implements TradeCatalogueLabels {
             Set.of(), terminals, Set.of(), commodities, RouteQueries.LOADING, prices),
         StarmapGeometry.of(places.build(), new TravelTimes(10, 300)),
         PRICE_RULES,
+        RouteRatings.NONE,
         "v" + prices.size());
   }
 
