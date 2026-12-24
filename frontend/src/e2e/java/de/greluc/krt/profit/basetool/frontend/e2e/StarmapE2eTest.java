@@ -37,6 +37,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * The starmap page {@code /starmap} draws the seeded star system, goes into it and into its planet,
@@ -69,6 +71,18 @@ class StarmapE2eTest {
       "window.refusedByPolicy = [];"
           + "document.addEventListener('securitypolicyviolation', event =>"
           + " window.refusedByPolicy.push(event.effectiveDirective + ' ' + event.blockedURI));";
+
+  /** Fills the tiles of the filter with their widest state and names those that do not hold it. */
+  private static final String OVERFULL_TILES =
+      "() => [...document.querySelectorAll('#starmap-filter-panel .count-tile')].filter(tile => {"
+          + " tile.setAttribute('aria-pressed', 'true');"
+          + " const count = tile.querySelector('.count-tile__count');"
+          + " count.textContent = '888';"
+          + " const inner = tile.getBoundingClientRect().right"
+          + " - parseFloat(getComputedStyle(tile).paddingRight);"
+          + " return tile.scrollWidth > tile.clientWidth"
+          + " || count.getBoundingClientRect().right > inner + 0.5;"
+          + "}).map(tile => tile.textContent)";
 
   private static Playwright playwright;
   private static Browser browser;
@@ -260,6 +274,33 @@ class StarmapE2eTest {
         assertThat(row(page, OUTPOST)).isVisible();
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "starmap-filter");
+        throw failure;
+      }
+    }
+  }
+
+  /** Every tile of the filter holds its name beside a number of three digits in both languages. */
+  @ParameterizedTest
+  @CsvSource({"de, 1280, 800", "de, 375, 812", "en, 1280, 800", "en, 375, 812"})
+  void theTilesOfTheFilterHoldTheirNames(String language, int width, int height) {
+    String baseUrl = STACK.baseUrl();
+    Path storageState = E2eSupport.authenticatedStorageState(browser, baseUrl, USERNAME, PASSWORD);
+    try (BrowserContext context =
+        browser.newContext(
+            new Browser.NewContextOptions()
+                .setIgnoreHTTPSErrors(true)
+                .setViewportSize(width, height)
+                .setStorageStatePath(storageState))) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, baseUrl + "/starmap?lang=" + language);
+        assertThat(page.locator("html")).hasAttribute("lang", language);
+        assertThat(row(page, SYSTEM)).isAttached();
+        page.locator("#starmap-filter > [aria-controls]").click();
+        assertThat(page.locator("[data-map-kinds] .count-tile")).hasCount(9);
+        Assertions.assertEquals(List.of(), page.evaluate(OVERFULL_TILES));
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "starmap-tiles");
         throw failure;
       }
     }

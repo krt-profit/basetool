@@ -1416,7 +1416,11 @@ const loadGlobe = () =>
     );
     assert.equal(heading.textContent, 'good.places.SELL4');
     assert.equal(page.voice(), 'good.places.SELL4', 'a new answer is said');
-    assert.match(page.list(), /good\.hint\.SELL/);
+    assert.match(
+        page.list(),
+        /class="place-facts form-hint">good\.hint\.SELL/,
+        'as small as any hint',
+    );
     assert.match(page.row('lorville'), /auec55[^]*age\.STALE/);
     assert.doesNotMatch(page.row('twin-b'), /text-muted/);
     assert.match(page.row('twin-a'), /text-muted[^]*auec90[^]*age\.EXPIRED/);

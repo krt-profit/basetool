@@ -161,7 +161,7 @@ export class AreaDetails {
         body.setAttribute('aria-busy', 'false');
         updateRegion(
             body,
-            krtHtml`${this.priceSection(places)}<p class="place-facts text-muted">${mapText(
+            krtHtml`${this.priceSection(places)}<p class="place-facts form-hint">${mapText(
                 'area.hint',
             )}</p>${countSections(places)}${this.stockSection(places)}`,
         );

@@ -373,7 +373,8 @@ accepted this.
   nothing. A search that failed says so in the list. Escape closes the open list first and the panel
   then.
 - The filter panel offers the equipment that at least one loaded place has. Its numbers are those of
-  the star system on screen, in the overview those of all systems, whatever the filters are.
+  the star system on screen, in the overview those of all systems, whatever the filters are. A tile
+  holds its longest name and a number of three digits, on two lines where it is narrow.
 - A match whose kind is off stays off, and the list says „5 weitere Treffer in ausgeschalteten Arten:
   einblenden".
 - Active filters show as removable chips and are counted on the filter button. *Zurücksetzen* restores
@@ -385,6 +386,8 @@ accepted this.
 
 - [x] Two equipment values leave only places that have both; two kinds leave places of either.
 - [x] A failed stock filter shows the failure and keeps the last state.
+- [x] With a stock filter the list names no moon without a match.
+- [x] Every tile of the panel holds its name and a three-digit number, on a phone and a desktop.
 - [x] An emptied commodity field and „Keine Ware" after typing end the filter.
 
 #### REQ-MAP-024 — A commodity filter lists its places by price

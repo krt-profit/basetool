@@ -103,7 +103,7 @@ export function renderOffers(offers, state) {
     }${
         rows.length === 0
             ? ''
-            : krtHtml`<p class="place-facts text-muted">${mapText(hint)}</p><ul class="place-list">${rows.map(
+            : krtHtml`<p class="place-facts form-hint">${mapText(hint)}</p><ul class="place-list">${rows.map(
                   ({ object, offer }) => {
                       const row = objectRow(state, object);
                       const sub = [row.sub, ...pathOf(state.model, object)].join(' · ');
