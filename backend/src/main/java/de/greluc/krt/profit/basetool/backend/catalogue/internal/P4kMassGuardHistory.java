@@ -1,0 +1,76 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import jakarta.persistence.EntityManager;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.springframework.stereotype.Component;
+
+/**
+ * Reads from the reports of the applied runs what the mass guard still holds back (REQ-P4K-012). A
+ * hold ends with the first later APPLY that sweeps the kind or table, with or without the override;
+ * a run that cannot sweep it, because it is partial, empty or repeats a GUID, leaves the hold.
+ */
+@Component
+@RequiredArgsConstructor
+class P4kMassGuardHistory {
+
+  /** The report's reasons of a removal the guard held back. */
+  private static final List<String> HELD =
+      List.of(P4kSweepOutcome.SKIPPED_MASS_GUARD.name(), P4kMassGuard.HELD_BASE);
+
+  private final P4kImportChangeRepository changeRepository;
+  private final EntityManager entityManager;
+
+  /**
+   * Returns the guard of the next run; call it before that run is stored or writes a row.
+   *
+   * @return the guard with the holds that stand
+   */
+  @NotNull
+  P4kMassGuard guard() {
+    Map<P4kMassGuard.Guarded, Integer> bases = new HashMap<>();
+    for (P4kImportChange hold :
+        changeRepository.findStandingHolds(P4kChangeType.SWEEP_SKIPPED, HELD)) {
+      bases.put(
+          new P4kMassGuard.Guarded(hold.getKind(), hold.getClassName()),
+          Integer.valueOf(Objects.requireNonNull(hold.getOldValue())));
+    }
+    return new P4kMassGuard(liveRows(), bases);
+  }
+
+  @NotNull
+  private Map<P4kKind, Integer> liveRows() {
+    Map<P4kKind, Integer> live = new EnumMap<>(P4kKind.class);
+    for (P4kSweepTarget target : P4kSweepTarget.values()) {
+      Long rows =
+          entityManager.createQuery(target.liveRowsCountQuery(), Long.class).getSingleResult();
+      live.put(target.getKind(), Math.toIntExact(rows));
+    }
+    return live;
+  }
+}

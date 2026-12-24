@@ -45,6 +45,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 import org.jetbrains.annotations.NotNull;
@@ -72,6 +73,11 @@ public final class P4kImportContext {
 
   /** Whether the admin lets the run remove more than the mass guard allows (REQ-P4K-012). */
   @Getter private final boolean overrideMassGuard;
+
+  /** What the mass guard measures the run's removals against. */
+  @Getter(AccessLevel.PACKAGE)
+  @Setter(AccessLevel.PACKAGE)
+  private P4kMassGuard massGuard = P4kMassGuard.IDLE;
 
   /** The admin categories the APPLY deleted once no material referenced them (REQ-P4K-025). */
   @Getter @Setter private int adminCategoriesRetired;

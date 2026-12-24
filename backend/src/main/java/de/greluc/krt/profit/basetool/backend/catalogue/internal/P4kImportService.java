@@ -89,6 +89,7 @@ public class P4kImportService {
   private final P4kProductKeyReview productKeyReview;
   private final P4kConceptOverrideCheck conceptOverrideCheck;
   private final P4kConceptMarks conceptMarks;
+  private final P4kMassGuardHistory massGuardHistory;
   private final P4kImportRunRepository runRepository;
   private final P4kImportRecorder recorder;
   private final P4kReviewCaseRepository reviewCaseRepository;
@@ -136,6 +137,7 @@ public class P4kImportService {
     P4kImportContext context =
         P4kImportContext.forPreview(
             catalogue, Instant.now(), reviewCaseRepository.findAdminClosedKeys());
+    context.setMassGuard(massGuardHistory.guard());
     context.indexCorrections(corrections.applied());
     corrections.reportInto(context.getReport());
     P4kReconcilers.Outcome reconciled = reconcile(payload, catalogue, context);
@@ -176,6 +178,7 @@ public class P4kImportService {
         correctionOverlay.overlay(raw).withFindings(scmdbFindings);
     P4kCatalogue catalogue = corrections.catalogue();
     final P4kConceptMarks.MarkHolders guids = conceptMarks.holders();
+    final P4kMassGuard massGuard = massGuardHistory.guard();
     Instant now = Instant.now();
     P4kImportRun run =
         runRepository.save(
@@ -189,6 +192,7 @@ public class P4kImportService {
             run.getId(),
             request.choices(),
             reviewCaseRepository.findAdminClosedKeys());
+    context.setMassGuard(massGuard);
     context.indexCorrections(corrections.applied());
     corrections.reportInto(context.getReport());
     P4kReconcilers.Outcome reconciled = reconcile(payload, catalogue, context);
@@ -473,7 +477,7 @@ public class P4kImportService {
                 Arrays.stream(P4kKind.values()).map(report::sweepResult),
                 report.tableSweeps().stream())
             .toList(),
-        P4kSweeper.MASS_GUARD_PERCENT);
+        P4kMassGuard.PERCENT);
   }
 
   /**
@@ -504,7 +508,7 @@ public class P4kImportService {
     report.tableSweeps().stream()
         .filter(sweep ->
             sweep.outcome() == P4kSweepOutcome.SWEPT
-                && P4kSweeper.exceedsMassGuard(sweep.known(), sweep.toStamp()))
+                && P4kMassGuard.exceeds(sweep.known(), sweep.toStamp()))
         .forEach(sweep -> auditOverride(run, sweep));
   }
 

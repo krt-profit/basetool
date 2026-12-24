@@ -118153,6 +118153,10 @@
           "vanished" : {
             "type" : "integer",
             "format" : "int32"
+          "stored" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           }
         }
       },

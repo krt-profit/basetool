@@ -1029,7 +1029,7 @@ class P4kPledgeReconcilerIntegrationTest {
   @NotNull
   private static Sweep sweep(
       @NotNull P4kSweepOutcome outcome, int known, int toStamp, int vanished) {
-    return new Sweep(P4kKind.SHIP_PLEDGE, null, outcome, known, toStamp, vanished, 0);
+    return new Sweep(P4kKind.SHIP_PLEDGE, null, outcome, known, toStamp, vanished, 0, null);
   }
 
   @NotNull

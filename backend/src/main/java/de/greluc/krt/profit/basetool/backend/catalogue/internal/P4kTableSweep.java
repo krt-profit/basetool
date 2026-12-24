@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -61,7 +62,7 @@ final class P4kTableSweep {
           head.isEmpty(completeness)
               ? P4kSweepOutcome.SKIPPED_EMPTY
               : P4kSweepOutcome.SKIPPED_PARTIAL;
-      context.getReport().sweepTable(table, reason, known, 0);
+      context.getReport().sweepTable(table, reason, P4kMassGuard.Base.of(known), 0);
       return false;
     }
     return removes(table, known, toRemove);
@@ -76,13 +77,14 @@ final class P4kTableSweep {
    * @return {@code true} when the run removes them
    */
   boolean removes(@NotNull String table, int known, int toRemove) {
-    boolean held = P4kSweeper.exceedsMassGuard(known, toRemove) && !context.isOverrideMassGuard();
+    P4kMassGuard.Base base = context.getMassGuard().base(P4kKind.ITEM, table, known);
+    boolean held = base.isExceededBy(toRemove) && !context.isOverrideMassGuard();
     context
         .getReport()
         .sweepTable(
             table,
             held ? P4kSweepOutcome.SKIPPED_MASS_GUARD : P4kSweepOutcome.SWEPT,
-            known,
+            base,
             toRemove);
     return !held;
   }

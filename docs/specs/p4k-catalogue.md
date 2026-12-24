@@ -837,10 +837,21 @@ shop by its entity name, and no other source lists them.
 
 The preview shows per kind how many rows the sweep would stamp. When that exceeds **5 %** (a code
 constant, not a property) of the kind's live P4K-known rows, those with a `p4k_uuid` that no earlier
-sweep stamped, APPLY stamps that kind only when the admin
+sweep stamped, counted before the run writes a row, APPLY stamps that kind only when the admin
 ticks a separate "apply marking anyway" box. Without it the import runs normally, only that kind's
 sweep is skipped, and the report records it. Each override is an audit event
 (`CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN`, REQ-P4K-046).
+
+**A held run does not make room for what it held back.** Once the guard held a kind back, the share
+is taken of the smaller of two numbers: the live rows, and the rows the last APPLY that was held
+measured against. So the rows a run adds never make room for a removal, neither in that run nor in the
+next APPLY of the same catalogue. The hold ends with the first later APPLY that sweeps the kind, with
+the box or without it because fewer rows vanish; an APPLY that cannot sweep it (partial, empty, a
+repeated GUID) leaves it. A hold is per kind and per table of item values. It is read from the
+`SWEEP_SKIPPED` rows of the applied runs, which no pruning removes: it deletes jobs and older
+`UNMATCHED` rows, never a run or its other rows. While the smaller number counts, the preview and the
+result name it with a note and the stored number beside it, and the row's reason is
+`SKIPPED_MASS_GUARD_HELD_BASE`. A preview measures and reports as the APPLY does.
 
 **Acceptance**
 
@@ -852,6 +863,13 @@ sweep is skipped, and the report records it. Each override is an audit event
   stamped rows it keeps.
 - [x] The same guard and the same box hold for each table of item values below; a table whose rows
   were kept is one `SWEEP_SKIPPED` row in the preview and in the APPLY's report.
+- [x] The rows a run adds itself do not count: a preview and the APPLY of the same file decide and
+  report alike.
+- [x] A second APPLY of a held catalogue is held again and reports the same, also when the first one
+  added rows, a partial run came in between or the jobs were pruned.
+- [x] An APPLY with the box, or one that removes at most 5 % of the smaller number, sweeps, and the
+  next run measures against the live rows again.
+- [x] A held kind or table does not change what another one is measured against.
 
 **Tables of item values.** What a run removes from a table of its own is guarded like a kind, per
 table with the share of that table's rows, and the result lists each table beside the kinds:
@@ -880,7 +898,8 @@ audit event's subject is the run, its details `kind`, for a table also `dataset`
 
 **Enforced by:** `P4kImportServiceSweepTest`, `P4kImportReportControllerMvcTest`,
 `P4kTableSweepTest`, `P4kItemValueGuardImportTest`, `P4kDefaultMountImportTest`,
-`P4kItemPortImportTest`, `P4kLoadoutValueImportTest` · **ADR:**
+`P4kItemPortImportTest`, `P4kLoadoutValueImportTest`, `P4kMassGuardImportTest` ·
+**Code:** `P4kMassGuard`, `P4kMassGuardHistory` · **ADR:**
 [ADR-0336](../adr/0336-a-complete-p4k-kind-sweeps-vanished-rows-behind-a-mass-guard-and-every-run-keeps-a-change-report.md) · **Issues:** #2888, #2901
 
 ### REQ-P4K-013 — a row the P4K stamped leaves every picker and keeps its references

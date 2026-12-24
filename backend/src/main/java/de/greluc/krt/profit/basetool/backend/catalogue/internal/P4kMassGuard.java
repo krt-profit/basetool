@@ -1,0 +1,159 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import java.util.Map;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The mass guard of one P4K run (REQ-P4K-012): a run stamps or removes more than {@value #PERCENT}
+ * % of a kind's or a table's rows only when the admin overrides it. While the guard holds rows
+ * back, the share is taken of the rows there were before, so the rows a held run adds never make
+ * room for the removal it held back.
+ */
+final class P4kMassGuard {
+
+  /** The share of the rows above which a removal needs the admin's override. */
+  static final int PERCENT = 5;
+
+  /** The report's reason of a held removal whose share is taken of fewer rows than are stored. */
+  static final String HELD_BASE = "SKIPPED_MASS_GUARD_HELD_BASE";
+
+  /** A guard that holds nothing back yet. */
+  static final P4kMassGuard IDLE = new P4kMassGuard(Map.of(), Map.of());
+
+  /** The live P4K-known rows of each swept kind when the run started. */
+  private final Map<P4kKind, Integer> live;
+
+  /** The rows before the held run, by what the guard holds back. */
+  private final Map<Guarded, Integer> heldBases;
+
+  /**
+   * Creates the guard of a run.
+   *
+   * @param live the live P4K-known rows of each kind, those no sweep stamped, before the run writes
+   * @param heldBases the rows there were before the held run, by what the guard still holds back
+   */
+  P4kMassGuard(@NotNull Map<P4kKind, Integer> live, @NotNull Map<Guarded, Integer> heldBases) {
+    this.live = Map.copyOf(live);
+    this.heldBases = Map.copyOf(heldBases);
+  }
+
+  /**
+   * What the guard decides on: a kind, or a table of one.
+   *
+   * @param kind the kind
+   * @param table the table's name in the report, {@code null} for the kind itself
+   */
+  record Guarded(@NotNull P4kKind kind, @Nullable String table) {}
+
+  /**
+   * The rows a removal is measured against.
+   *
+   * @param rows their number
+   * @param stored the rows stored when the run started, never fewer
+   */
+  record Base(int rows, int stored) {
+
+    /**
+     * Takes the stored rows as the base.
+     *
+     * @param stored their number
+     * @return the base
+     */
+    @NotNull
+    static Base of(int stored) {
+      return new Base(stored, stored);
+    }
+
+    /**
+     * Whether a held run added rows the base leaves out.
+     *
+     * @return {@code true} when more rows are stored than the base counts
+     */
+    boolean isHeld() {
+      return rows < stored;
+    }
+
+    /**
+     * Whether a removal needs the override.
+     *
+     * @param toRemove the rows the run would stamp or remove
+     * @return {@code true} when that is more than {@value #PERCENT} % of the base
+     */
+    boolean isExceededBy(int toRemove) {
+      return exceeds(rows, toRemove);
+    }
+  }
+
+  /**
+   * Returns the live rows of a kind when the run started, without those the run itself adds.
+   *
+   * @param kind the kind
+   * @return their number
+   */
+  int live(@NotNull P4kKind kind) {
+    return live.getOrDefault(kind, 0);
+  }
+
+  /**
+   * Returns the base of a kind.
+   *
+   * @param kind the kind
+   * @return its live rows when the run started, or those there were before the run whose removal
+   *     the guard still holds
+   */
+  @NotNull
+  Base base(@NotNull P4kKind kind) {
+    return smaller(kind, null, live(kind));
+  }
+
+  /**
+   * Returns the base of a table.
+   *
+   * @param kind the kind the table belongs to
+   * @param table the table's name in the report
+   * @param stored the table's rows when the run started
+   * @return the stored rows, or those there were before the run whose removal the guard still holds
+   */
+  @NotNull
+  Base base(@NotNull P4kKind kind, @NotNull String table, int stored) {
+    return smaller(kind, table, stored);
+  }
+
+  @NotNull
+  private Base smaller(@NotNull P4kKind kind, @Nullable String table, int stored) {
+    return new Base(
+        Math.min(stored, heldBases.getOrDefault(new Guarded(kind, table), stored)), stored);
+  }
+
+  /**
+   * Whether removing a number of rows passes the guard.
+   *
+   * @param base the rows the share is taken of
+   * @param toRemove the rows the run would stamp or remove
+   * @return {@code true} when that is more than {@value #PERCENT} % of the base
+   */
+  static boolean exceeds(int base, int toRemove) {
+    return (long) toRemove * 100 > (long) base * PERCENT;
+  }
+}

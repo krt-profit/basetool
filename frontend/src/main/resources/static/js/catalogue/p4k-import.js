@@ -830,6 +830,22 @@ function sweepText(outcome) {
 }
 
 /**
+ * Says that a sweep was measured against the rows before an import the mass guard held back, and
+ * how many are stored (REQ-P4K-012).
+ *
+ * @param {P4kSweep} sweep the sweep result
+ * @returns {string} the note, empty for a sweep measured against the stored rows
+ */
+function heldBaseText(sweep) {
+    return sweep.stored == null
+        ? ''
+        : krtI18nText(i18n()['sweep.heldBase'], 'krtP4kImportI18n[sweep.heldBase]').replace(
+              '{0}',
+              String(sweep.stored),
+          );
+}
+
+/**
  * Renders what the sweep did, or would do, per kind and per table of item values (REQ-P4K-011,
  * REQ-P4K-012, REQ-P4K-119).
  *
@@ -844,7 +860,9 @@ function renderSweeps(sweeps) {
             (s) =>
                 krtHtml`<tr><th scope="row">${sweepName(s)}</th><td>${sweepText(
                     s.outcome,
-                )}</td><td>${s.known}</td><td>${s.toStamp}</td><td>${s.vanished}</td><td>${
+                )}</td><td>${s.known}<span class="cell-sub">${heldBaseText(
+                    s,
+                )}</span></td><td>${s.toStamp}</td><td>${s.vanished}</td><td>${
                     s.reappeared
                 }</td></tr>`,
         ),
@@ -874,7 +892,7 @@ function renderMassGuard(result) {
         list,
         held.map(
             (s) =>
-                krtHtml`<li>${sweepName(s)}: <span class="data-value">${s.toStamp}</span> / ${s.known}</li>`,
+                krtHtml`<li>${sweepName(s)}: <span class="data-value">${s.toStamp}</span> / ${s.known} <span class="cell-sub">${heldBaseText(s)}</span></li>`,
         ),
     );
 }

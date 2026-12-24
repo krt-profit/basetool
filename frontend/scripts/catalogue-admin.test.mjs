@@ -1134,8 +1134,9 @@ await test('a slower earlier read of the due signal never overwrites the newer b
  * Loads the P4K import module with the report module replaced by a recorder.
  *
  * @param {string} [fetchStub] the transport stand-in
+ * @param {Record<string, FakeElement>} [elements] the elements by id
  */
-function p4kImport(fetchStub) {
+function p4kImport(fetchStub, elements = {}) {
     const extra = {
         '/js/catalogue/p4k-report.js': [
             'function openReport() {}',
@@ -1143,7 +1144,7 @@ function p4kImport(fetchStub) {
         ].join('\n'),
     };
     if (fetchStub) extra['/js/kernel/krt-fetch.js'] = fetchStub;
-    return load('catalogue/p4k-import.js', {}, undefined, extra);
+    return load('catalogue/p4k-import.js', elements, undefined, extra);
 }
 
 await test('a finished PREVIEW leaves the runs and cases alone; a finished APPLY refreshes them', () => {
@@ -1177,6 +1178,23 @@ await test('the pledge dataset counts towards the created rows and the would-be 
     assert.equal(page.fn('createdTotal')(result), 11);
     assert.equal(page.fn('wouldCreate')(result), 6, 'the box also creates the concept ships');
     assert.equal(page.fn('wouldCreate')({ ...result, shipPledges: null }), 3);
+});
+
+await test('a sweep measured against the rows before a held import says so beside the number', () => {
+    const rows = new FakeElement('krt-p4k-sweeps');
+    const list = new FakeElement('krt-p4k-mass-guard');
+    const page = p4kImport(undefined, { [rows.id]: rows, [list.id]: list });
+    page.fn('window.krtP4kImportI18n')['sweep.heldBase'] = 'before the held import; {0} stored';
+    const held = { kind: 'ITEM', outcome: 'SKIPPED_MASS_GUARD', known: 50, toStamp: 3 };
+    const sweeps = [held, { ...held, stored: 80 }];
+
+    page.fn('renderSweeps')(sweeps);
+    page.fn('renderMassGuard')({ sweeps });
+
+    [rows, list].forEach(({ markup }) => {
+        assert.doesNotMatch(JSON.stringify(markup[0]), /before the held import/);
+        assert.match(JSON.stringify(markup[1]), /before the held import; 80 stored/);
+    });
 });
 
 await test('an upload above the multipart limit names the size limit', async () => {
