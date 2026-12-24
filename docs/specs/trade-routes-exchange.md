@@ -1,11 +1,12 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-21.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-24.
 > **Owner area:** TXCH · **Related ADRs:** [ADR-0475](../adr/0475-trade-routes-on-the-exchange.md),
 > [ADR-0216](../adr/0216-the-exchange-api-is-a-separate-contract-on-the-ingest-gateway.md),
 > [ADR-0219](../adr/0219-the-exchange-contract-grows-additively-under-a-path-major-version.md),
 > [ADR-0354](../adr/0354-bank-resources-on-the-exchange.md) (the precedent of a route family of its
 > own), [ADR-0468](../adr/0468-members-get-the-english-display-names-of-contracts-and-factions.md),
 > [ADR-0473](../adr/0473-route-computations-are-redis-held-jobs-with-a-shared-result-cache.md)
-> **Status:** Specified, not implemented. The decisions come from the wayfinder map
+> **Status:** Built except the flight: REQ-TXCH-018 with the flight as an edit base is specified,
+> not implemented. The decisions come from the wayfinder map
 > [#3450](https://github.com/krt-profit/basetool/issues/3450); building them is the implementation
 > epic [#4175](https://github.com/krt-profit/basetool/issues/4175).
 
@@ -126,7 +127,8 @@ The guiding rules:
 
 **Acceptance**
 
-- [ ] A job started through one client is `404` through another client and in the web.
+- [x] A job started through one client is `404` through another client and in the web.
+  *`ExchangeTradeRouteJobsTest`.*
 - [ ] A flight started in the web is read and continued through a client.
 
 ### Payload
@@ -144,7 +146,9 @@ The guiding rules:
 
 **Acceptance**
 
-- [ ] Each reference kind resolves by `bt` and by UEX id; a name in its place is `400`.
+- [x] Each reference kind resolves by `bt` and by UEX id; a name in its place is `400`.
+  *`TradeRouteReferenceReaderTest`, `CatalogueTradeReferenceReaderIntegrationTest`,
+  `ExchangeTradeRouteJobsTest`, `ExchangeTradeRouteJobRouteTest`.*
 
 #### REQ-TXCH-005 — An answer carries codes and numbers, no localised text and no member data
 
@@ -161,7 +165,8 @@ The guiding rules:
 
 **Acceptance**
 
-- [ ] Every family schema passes the field ratchet; an answer with an undeclared property is `502`.
+- [x] Every family schema passes the field ratchet; an answer with an undeclared property is `502`.
+  *`ExchangeFieldRatchetTest`, `ExchangeTradeRouteRouteTest`.*
 
 #### REQ-TXCH-006 — A place carries its English starmap name
 
@@ -180,8 +185,9 @@ A place travels as a **trade place**: the `location-ref` leaves (curated name, `
 
 **Acceptance**
 
-- [ ] A linked place carries the English name, an unlinked one `null`; no other game-text getter is
+- [x] A linked place carries the English name, an unlinked one `null`; no other game-text getter is
   reachable from the family (ArchUnit).
+  *`TradeRoutePlacesTest`, `ArchitectureTest`.*
 
 ### Catalogue and stored settings
 
@@ -203,8 +209,10 @@ with it answers `304`. The read counts against the per-minute buckets (REQ-XCH-0
 
 **Acceptance**
 
-- [ ] The document holds exactly the listed fields; a matching `If-None-Match` answers `304`.
-- [ ] A client holding only another trade-route scope gets `403 SCOPE_MISSING`.
+- [x] The document holds exactly the listed fields; a matching `If-None-Match` answers `304`.
+  *`ExchangeTradeRouteCatalogServiceTest`, `ExchangeTradeRouteRouteTest`.*
+- [x] A client holding only another trade-route scope gets `403 SCOPE_MISSING`.
+  *`ExchangeTradeRouteReadsTest`, `ExchangeTradeRouteRouteTest`.*
 
 #### REQ-TXCH-008 — A client reads the member's stored stop overheads and convoy surcharges
 
@@ -215,7 +223,8 @@ those, otherwise the stored ones.
 
 **Acceptance**
 
-- [ ] The answer equals what the web's form shows; no route writes the settings.
+- [x] The answer equals what the web's form shows; no route writes the settings.
+  *`ExchangeTradeRouteReadsTest`.*
 
 ### Route jobs
 
@@ -237,9 +246,11 @@ those, otherwise the stored ones.
 
 **Acceptance**
 
-- [ ] The 301st job start of a client and member in one UTC day is `429 TRADE_ROUTE_DAILY_CAP`;
+- [x] The 301st job start of a client and member in one UTC day is `429 TRADE_ROUTE_DAILY_CAP`;
   another client of the same member still starts jobs.
-- [ ] A retried start joins the running job and counts once more against the cap only.
+  *`ExchangeTradeRouteJobRouteTest`, `ExchangeLimitFilterTest`, `ExchangeQuotasTest`.*
+- [x] A retried start joins the running job and counts once more against the cap only.
+  *`RouteJobsTest`, `ExchangeTradeRouteJobRouteTest`.*
 
 #### REQ-TXCH-010 — Exchange searches hold at most one search slot; one search per member and channel
 
@@ -253,9 +264,11 @@ those, otherwise the stored ones.
 
 **Acceptance**
 
-- [ ] With one exchange search running, a second client's search is `503 TRADE_ROUTE_SEARCH_BUSY`
+- [x] With one exchange search running, a second client's search is `503 TRADE_ROUTE_SEARCH_BUSY`
   while a web search still starts.
-- [ ] A client's new search discards its own older search and leaves the web's running.
+  *`JobLaneTest`, `RouteJobsTest`.*
+- [x] A client's new search discards its own older search and leaves the web's running.
+  *`RouteJobsTest`.*
 
 #### REQ-TXCH-011 — A client polls a job, stops it and reads it for 30 minutes
 
@@ -269,9 +282,11 @@ those, otherwise the stored ones.
 
 **Acceptance**
 
-- [ ] A running search answers intermediate results with `Retry-After: 2`; a stopped one keeps its
+- [x] A running search answers intermediate results with `Retry-After: 2`; a stopped one keeps its
   best route.
-- [ ] A job 31 minutes after its end is `404 TRADE_ROUTE_JOB_EXPIRED`, as is another member's.
+  *`RouteJobsTest`, `ExchangeTradeRouteJobRouteTest`, `ExchangeTradeRouteJobsTest`.*
+- [x] A job 31 minutes after its end is `404 TRADE_ROUTE_JOB_EXPIRED`, as is another member's.
+  *`RouteJobsTest`, `ExchangeTradeRouteJobsTest`.*
 
 #### REQ-TXCH-012 — A search request matches the web's form and validation
 
@@ -287,8 +302,9 @@ available, the rating thresholds and planned runs. A field left out takes the va
 
 **Acceptance**
 
-- [ ] Each validation of the web refuses the same request on the exchange with `400 SCHEMA_INVALID`
+- [x] Each validation of the web refuses the same request on the exchange with `400 SCHEMA_INVALID`
   or the named refusal of REQ-TXCH-021; a request of only a ship list plans as a fresh form does.
+  *`ExchangeTradeRouteJobsTest`, `ExchangeTradeRouteJobRouteTest`.*
 
 #### REQ-TXCH-013 — A result carries what the web shows
 
@@ -303,7 +319,8 @@ marks that come from a loadout; for one without, that hangar ships count with th
 
 **Acceptance**
 
-- [ ] For one request the exchange result and the web's result carry the same routes and figures.
+- [x] For one request the exchange result and the web's result carry the same routes and figures.
+  *`ExchangeTradeRouteJobsTest`.*
 
 ### Opening and editing
 
@@ -322,8 +339,9 @@ marks that come from a loadout; for one without, that hangar ships count with th
 
 **Acceptance**
 
-- [ ] Opening a saved route re-plans on current data and sets "last opened"; opening a shared route
+- [x] Opening a saved route re-plans on current data and sets "last opened"; opening a shared route
   writes nothing; a revoked code is `404`.
+  *`ExchangeTradeRouteOpeningTest`, `SharedRouteOpeningTest`.*
 
 #### REQ-TXCH-015 — Edit steps are route jobs that name a base and send only what changes
 
@@ -349,9 +367,11 @@ one search), `…/jobs/candidates` (candidates for a position, optionally for on
 
 **Acceptance**
 
-- [ ] A step on a base of another channel, an expired base and a list result as base are refused
+- [x] A step on a base of another channel, an expired base and a list result as base are refused
   with the codes of REQ-TXCH-021.
-- [ ] A step's result serves as the next step's base and keeps its own last full cargo plan.
+  *`ExchangeTradeRouteEditTest`.*
+- [x] A step's result serves as the next step's base and keeps its own last full cargo plan.
+  *`ExchangeTradeRouteEditTest`, `RouteReplanTest`.*
 
 #### REQ-TXCH-016 — A step sends the whole stop sequence, the marks as a list and the hold switch
 
@@ -378,9 +398,11 @@ one search), `…/jobs/candidates` (candidates for a position, optionally for on
 
 **Acceptance**
 
-- [ ] A reordered sequence yields the moved stops and the web's derived changes; a mark list
+- [x] A reordered sequence yields the moved stops and the web's derived changes; a mark list
   replaces the base's marks; `HOLD` on a step that inserts mid-route is refused.
-- [ ] Every diff and kept-plan code reaches the client; an unknown one reads `UNKNOWN`.
+  *`ExchangeTradeRouteEditTest`.*
+- [x] Every diff and kept-plan code reaches the client; an unknown one reads `UNKNOWN`.
+  *`ExchangeTradeRouteEditTest`, `RouteReplanTest`.*
 
 ### Stored state
 
@@ -424,12 +446,15 @@ can delete saved routes with no undo), and the live update of the member's web p
 
 **Acceptance**
 
-- [ ] A save from a readable job stores the job's route; a save naming an expired job is
+- [x] A save from a readable job stores the job's route; a save naming an expired job is
   `404 TRADE_ROUTE_JOB_EXPIRED`; a body carrying stops or a plan is `400 SCHEMA_INVALID`.
-- [ ] The 51st saved route is `409 TRADE_ROUTE_SAVED_LIMIT`; a stale version is `409
+  *`ExchangeSavedTradeRoutesTest`, `ExchangeSavedTradeRouteRouteTest`.*
+- [x] The 51st saved route is `409 TRADE_ROUTE_SAVED_LIMIT`; a stale version is `409
   VERSION_CONFLICT`; a saved-route write is audited with the client id, a report is not.
-- [ ] A report stores the client id as its origin; a second report on the same day replaces the
+  *`ExchangeSavedTradeRoutesTest`, `ExchangeStopRatingsTest`.*
+- [x] A report stores the client id as its origin; a second report on the same day replaces the
   first.
+  *`ExchangeStopRatingsTest`.*
 
 #### REQ-TXCH-018 — The member's personal flight and flight history at parity with the web
 
@@ -509,7 +534,8 @@ Under `exchange.traderoutes.fly`, for the member's personal flight
 
 **Acceptance**
 
-- [ ] A daily-cap refusal and a busy-slot refusal each count once, under their reason and client.
+- [x] A daily-cap refusal and a busy-slot refusal each count once, under their reason and client.
+  *`ExchangeLimitFilterTest`, `ExchangeRelayTest`.*
 
 #### REQ-TXCH-021 — The family's refusal codes
 

@@ -367,6 +367,17 @@ and a granted erasure request clears matching names (REQ-SEC-062).
   Basetool. The client keeps job-order data of every kind at most 7 days, outside cloud-synced
   folders, never in a backup or diagnostics and never forwarded, as its approval requires
   (REQ-OXCH-010).
+  For trade routes (ADR-0475, REQ-TXCH-001…021), a client approved for `exchange.traderoutes.plan`
+  computes and edits routes for the member and reads the member's own stop times and convoy
+  surcharges; with `exchange.traderoutes.read` it receives the member's saved routes with name and
+  note and opens a route by a share code, which names nobody; with `exchange.traderoutes.write` it
+  saves, renames, replaces and deletes the member's saved routes, audited with the client's id
+  and without name or note. With `exchange.stopratings.read` it receives the stop ratings as
+  aggregates that name nobody and the member's own reports; with `exchange.stopratings.write` it
+  makes and deletes the member's own reports. A report stores the client it came through; no answer
+  shows it. A counter per client, member and day of the started route jobs is kept beside the
+  write-quota counter. Of another member only the content of a route shared by code leaves the
+  Basetool.
 - **Legal basis:** Art. 6(1)(b) for the transfer the member asked for and the connection records;
   Art. 6(1)(f) for the journal and the audit attribution (detecting misuse, undoing it), and for
   other people's bank data on a client (coordinating the bank's work; the name withholding is
