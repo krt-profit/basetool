@@ -392,7 +392,8 @@ accepted this.
   map opens in *Aufsicht*; the browser remembers the last choice.
 - A view keeps the direction and compresses the distance from the centre as `(d / dmax)^0.6`. *Schema*
   shows the tree of bodies and places without position or distance. Numbers are always real.
-- Switching the view keeps level, selection, filters, layers and measurement.
+- Switching the view keeps level, selection, filters, layers and measurement. All views stand on the
+  canvas colour.
 
 **Acceptance**
 

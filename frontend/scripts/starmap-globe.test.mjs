@@ -177,6 +177,7 @@ const nodeOf = (view, id, focus = 'hurston') =>
     const renderer = {
         setPixelRatio: (ratio) => calls.push(['ratio', ratio]),
         setSize: (...size) => calls.push(['size', ...size]),
+        setClearAlpha: (alpha) => calls.push(['clearAlpha', alpha]),
         clear: () => calls.push(['clear']),
         clearDepth: () => calls.push(['clearDepth']),
         render: (scene, camera) => {
@@ -187,17 +188,19 @@ const nodeOf = (view, id, focus = 'hurston') =>
     };
     const drawing = new GlobeDrawing({}, renderer);
     const view = new GlobeView();
-    view.pan(120, -60, SIZE, 'hurston');
-    view.zoom(3, [620, 300], SIZE, 'hurston');
-    const frame = view.frame(model, 'hurston', SIZE);
-    drawing.draw(frame.globe, SIZE, true);
+    const COVERED = { ...SIZE, covered: [[920, 500, 988, 788]] };
+    view.pan(120, -60, COVERED, 'hurston');
+    view.zoom(3, [620, 300], COVERED, 'hurston');
+    const frame = view.frame(model, 'hurston', COVERED);
+    drawing.draw(frame.globe, COVERED, true);
     assert.deepEqual(
         calls.map(([name]) => name),
-        ['ratio', 'size', 'clear', 'render', 'clearDepth', 'render'],
+        ['ratio', 'size', 'clearAlpha', 'clear', 'render', 'clearDepth', 'render'],
         'the star field first, then the bodies over it',
     );
     assert.deepEqual(calls[0], ['ratio', 2], 'a very fine screen is drawn at two pixels per pixel');
     assert.deepEqual(calls[1], ['size', 1000, 800, false]);
+    assert.deepEqual(calls[2], ['clearAlpha', 0], 'the canvas colour of the page shows through');
 
     const [, space, camera] = calls.at(-1);
     const onScreen = (point) => {
@@ -219,7 +222,7 @@ const nodeOf = (view, id, focus = 'hurston') =>
         near(value, axis === 0 ? moon.x : moon.y, 'the ring runs through its moon', 1e-3),
     );
 
-    const [, sky, skyCamera] = calls[3];
+    const [, sky, skyCamera] = calls[4];
     const stars = sky.children[0].geometry.getAttribute('position').count;
     assert.equal(stars, starsInView(SIZE, Math.PI / 3));
     let seen = 0;
