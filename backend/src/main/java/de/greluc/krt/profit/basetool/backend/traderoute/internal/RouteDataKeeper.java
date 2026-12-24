@@ -30,6 +30,7 @@ import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
@@ -114,6 +115,16 @@ class RouteDataKeeper implements RouteDataSource {
     }
     Kept latest = kept;
     return latest != null && isCurrent(latest, geometry) ? latest.data() : rebuild(geometry);
+  }
+
+  /**
+   * Tells when the data in use was read or last found unchanged.
+   *
+   * @return the time, or nothing while none is kept
+   */
+  @NotNull
+  Optional<Instant> readAt() {
+    return Optional.ofNullable(kept).map(Kept::readAt);
   }
 
   /** Replaces the data after a committed change to it. */

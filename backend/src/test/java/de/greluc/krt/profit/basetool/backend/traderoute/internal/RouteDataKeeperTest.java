@@ -201,6 +201,33 @@ class RouteDataKeeperTest {
   }
 
   @Test
+  void theReadTimeIsThatOfTheLastReadAndGoesWithTheData() {
+    assertThat(keeper.readAt()).isEmpty();
+    keeper.current();
+    assertThat(keeper.readAt()).contains(START);
+
+    Instant later = START.plus(Duration.ofMinutes(15));
+    when(clock.instant()).thenReturn(later);
+    keeper.current();
+    assertThat(keeper.readAt()).contains(later);
+
+    when(tool.isEnabled()).thenReturn(false);
+    keeper.check();
+    assertThat(keeper.readAt()).isEmpty();
+  }
+
+  @Test
+  void aFailedReadLeavesTheReadTimeOfTheDataInUse() {
+    keeper.current();
+    when(clock.instant()).thenReturn(START.plus(Duration.ofHours(3)));
+    when(reader.read()).thenThrow(new IllegalStateException("down"));
+
+    keeper.check();
+
+    assertThat(keeper.readAt()).contains(START);
+  }
+
+  @Test
   void aCallWhileTheToolIsOffKeepsNothing() {
     when(tool.isEnabled()).thenReturn(false);
 

@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialPrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.PriceRowAges;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
@@ -357,6 +358,38 @@ class StoredTradeCatalogueIntegrationTest {
                 70L,
                 2,
                 reportedAt));
+  }
+
+  @Test
+  @DisplayName("price rows count by their report time, a limit belonging to the younger band")
+  void priceRowsCountByTheirReportTime() {
+    Instant freshSince = Instant.parse("2954-06-15T12:00:00Z");
+    Instant staleSince = freshSince.minusSeconds(3600);
+    PriceRowAges before = reader.priceRowAges(freshSince, staleSince);
+    priceReportedAt(freshSince);
+    priceReportedAt(freshSince.minusSeconds(1));
+    priceReportedAt(staleSince);
+    priceReportedAt(staleSince.minusSeconds(1));
+    priceReportedAt(null);
+    price(
+        terminal(_ -> {}),
+        commodity("Trade-Test-Unpriced", _ -> {}),
+        row -> row.setDateModified(freshSince));
+
+    PriceRowAges after = reader.priceRowAges(freshSince, staleSince);
+
+    assertThat(after)
+        .isEqualTo(new PriceRowAges(before.fresh() + 1, before.stale() + 2, before.expired() + 2));
+  }
+
+  private void priceReportedAt(@Nullable Instant reportedAt) {
+    price(
+        terminal(_ -> {}),
+        commodity("Trade-Test-" + UUID.randomUUID(), _ -> {}),
+        row -> {
+          row.setPriceBuy(BigDecimal.TEN);
+          row.setDateModified(reportedAt);
+        });
   }
 
   private void price(UUID terminal, UUID commodity, Consumer<MaterialPrice> attributes) {

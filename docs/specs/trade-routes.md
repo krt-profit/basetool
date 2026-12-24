@@ -3098,7 +3098,10 @@ golden `authorization-matrix.txt` (REQ-SEC-074).
 **Acceptance**
 
 - [ ] An account with bank roles only is refused every route-tool endpoint, web and exchange.
-- [ ] The authorization golden lists every route-tool endpoint with this gate or a narrower one.
+- [x] The authorization golden lists every route-tool endpoint with this gate or a narrower one.
+
+**Enforced by:** `TradeRouteGateTest`, `AuthorizationMatrixTest`; the exchange family joins with its
+slice.
 
 #### REQ-TRADE-166 — Unit routes, mission routes, flights and the rating reset narrow the member gate
 
@@ -3397,11 +3400,13 @@ Each reports executions, duration, last success, items, step failures and `enabl
     the long-job constant of REQ-TRADE-042;
   - `channel` = `web`, `exchange`;
   - `outcome` = `completed`, `deadline`, `stopped`, `discarded` (replaced by a newer job of the
-    member, channel or tab), `lease_expired`, `failed`, `cache_hit`, `joined`.
+    member, channel or tab), `not_fitting` (the edit was refused with a reason instead of a route,
+    REQ-TRADE-044), `lease_expired`, `failed`, `cache_hit`, `joined`.
 - `basetool_traderoute_job_duration_seconds{lane,type,length}`, a timer with bounded histogram
   buckets up to the deadline.
 - `basetool_traderoute_job_refusals_total{reason}`, `reason` = `search_lane_full`,
-  `long_slot_full`, `exchange_slot_busy`, `budget`, `daily_cap`; every reason registered at zero.
+  `long_slot_full`, `exchange_slot_busy`, `fast_lane_full`, `edit_limit` (a member's third edit step
+  at a time), `budget`, `daily_cap`; every reason registered at zero.
 - Exchange clients count here with `channel="exchange"` and in the generic per-client counters of
   REQ-XCH-028 (REQ-TXCH-020); the family has no per-route meter of its own.
 
@@ -3409,6 +3414,12 @@ Each reports executions, duration, last success, items, step failures and `enabl
 
 - [ ] A web search cut by the deadline counts once with `outcome="deadline"` and `length` by its n.
 - [ ] Each refusal of REQ-TRADE-042 counts once under its reason; every reason exists at zero.
+
+> [!note] Partly implemented: `RouteJobMetrics` holds every series at zero; the route jobs do not
+> report to it yet. Only the write that ends a job in the shared store counts it, so a stop that
+> meets the end counts once.
+
+**Enforced by (the series):** `RouteJobMetricsTest`
 
 #### REQ-TRADE-179 — Gauges show the switch, the snapshot's age and the prices' freshness
 
@@ -3421,7 +3432,9 @@ Each reports executions, duration, last success, items, step failures and `enabl
 
 **Acceptance**
 
-- [ ] With the switch off the enabled gauge reads `0` and no snapshot age is published.
+- [x] With the switch off the enabled gauge reads `0` and no snapshot age is published.
+
+**Enforced by:** `TradeRouteGaugesTest`, `RouteDataKeeperTest`, `StoredTradeCatalogueIntegrationTest`
 
 #### REQ-TRADE-180 — Flights are counted by kind and outcome, their conflicts by part
 
@@ -3446,7 +3459,8 @@ All `warning`, each with a promtool rule test that fires and stays silent.
   - `uex_distance_sync`, `uex_jump_point_sync`, `stop_rating_cleanup` and
     `traderoute_flight_cleanup` join `ScheduledJobStale`.
 - **Engine**, only while `basetool_traderoute_enabled == 1`:
-  - `TradeRouteSnapshotStale`: a replica's snapshot older than 2 hours, for 10 minutes.
+  - `TradeRouteSnapshotStale`: a replica's snapshot older than 2 hours, or a replica without one,
+    for 10 minutes.
   - `TradeRouteJobFailures`: `failed` plus `lease_expired` above 5 % of all route jobs over
     30 minutes.
   - `TradeRouteSearchLaneSaturated`: more than 20 `search_lane_full` refusals in 15 minutes,
@@ -3457,11 +3471,13 @@ All `warning`, each with a promtool rule test that fires and stays silent.
 
 **Acceptance**
 
-- [ ] Every engine alert stays silent while the switch is off, whatever its metrics.
+- [x] Every engine alert stays silent while the switch is off, whatever its metrics.
 - [x] `TradeRoutePriceSyncStale` stays silent while the price job is disabled.
 
 **Enforced by:** `trade_route_price_sync_stale_test.yml`,
-`scheduled_job_stale_trade_route_cleanups_test.yml` (the data jobs)
+`scheduled_job_stale_trade_route_cleanups_test.yml` (the data jobs),
+`trade_route_snapshot_stale_test.yml`, `trade_route_job_failures_test.yml`,
+`trade_route_search_lane_saturated_test.yml`, `trade_route_deadline_hits_test.yml` (the engine)
 
 #### REQ-TRADE-182 — The dashboard `16-trade-routes` shows jobs, route jobs and data age
 
@@ -3476,7 +3492,9 @@ All `warning`, each with a promtool rule test that fires and stays silent.
 
 **Acceptance**
 
-- [ ] Every panel queries a metric of REQ-TRADE-177…180.
+- [x] Every panel queries a metric of REQ-TRADE-177…180.
+
+**Enforced by:** `TradeRouteMonitoringTest`
 
 ### Live update
 

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -104,6 +105,16 @@ public interface TradeCatalogueReader {
   @NotNull
   @Unmodifiable
   List<TradeOfferFacts> offers();
+
+  /**
+   * Counts the rows of {@link #offers()} by the time UEX reported them.
+   *
+   * @param freshSince from when on a row is fresh
+   * @param staleSince from when on an older row is stale, not after {@code freshSince}
+   * @return the counts
+   */
+  @NotNull
+  PriceRowAges priceRowAges(@NotNull Instant freshSince, @NotNull Instant staleSince);
 
   /**
    * Reads the game's values of automatic cargo loading.
