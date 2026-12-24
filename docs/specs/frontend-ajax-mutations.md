@@ -1927,6 +1927,15 @@ the rows again when the typed term's answer followed, so a press that began on t
 ended on new ones and the pick was lost. `SupplyItemPickerE2eTest` holds both answers and checks
 the order.
 
+**The selection is settled before `change` fires (binding).** A listener that asks
+`krtCombobox.selection()` inside `change` finds the new choice. Emptying an optional field clears the
+selection, and its row for none is heard after typing as well. Any other typed text empties the hidden
+value and keeps the selection, which leaving the field or Escape brings back.
+`krt-searchable-select.test.mjs` runs the shipped component.
+
+**A search that failed says so (binding).** The remote sources reject, and the listbox
+shows `krtComboboxI18n.failed` instead of the text for no matches.
+
 **Free-text terms cross the frontend→backend hop as URI-template variables, encoded exactly once
 (binding).** A page-controller relay that forwards a free-text search term (`q` / `query` /
 `search`) to a backend endpoint must pass it as a WebClient URI-template variable — `…?q={q}` plus
