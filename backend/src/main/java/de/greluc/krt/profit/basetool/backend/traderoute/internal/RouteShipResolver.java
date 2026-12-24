@@ -102,7 +102,9 @@ class RouteShipResolver {
     for (int index = 0; index < entries.size(); index++) {
       RouteShipEntry entry = entries.get(index);
       ShipDrive.Known drive = knownDrive(drives.get(index), entry, pointerTo(index));
-      FlyingShip ship = ship(entry, types.get(index), drive, outfits.get(entry.hangarShipId()));
+      UUID shipId = entry.hangarShipId();
+      ShipOutfit outfit = shipId == null ? null : outfits.get(shipId);
+      FlyingShip ship = ship(entry, types.get(index), drive, outfit);
       ships.addAll(Collections.nCopies(entry.ships(), ship));
     }
     return List.copyOf(ships);
