@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ItemShopAvailabilityDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopKind;
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -187,6 +188,34 @@ class P4kShopImportTest {
 
     assertThat(shop(dumpers).getP4kDeletedAt()).isNotNull();
     assertThat(availableAt(shield)).isEmpty();
+  }
+
+  @Test
+  void aCatalogueWithoutShops_keepsTheShopsAndTheirLists_andWithdrawsTheirOrigins() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+    final UUID dumpers = P4kShopFixtures.guid(root, P4kShopFixtures.DUMPERS_DEPOT);
+    final int shops = shopRepository.findAll().size();
+    assertThat(availableAt(shield)).containsExactly(P4kShopFixtures.DUMPERS_DEPOT);
+    assertThat(shop(dumpers).getP4kValueOrigins()).isNotEqualTo(P4kValueOrigins.NONE);
+    assertThat(shopItemRepository.findAll())
+        .isNotEmpty()
+        .allSatisfy(link -> assertThat(link.getP4kValueOrigin()).isNotNull());
+    final int links = shopItemRepository.findAll().size();
+    P4kShopFixtures.shops(root).removeAll();
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(availableAt(shield)).containsExactly(P4kShopFixtures.DUMPERS_DEPOT);
+    assertThat(shopRepository.findAll())
+        .hasSize(shops)
+        .allSatisfy(shop -> {
+          assertThat(shop.getP4kDeletedAt()).isNull();
+          assertThat(shop.getP4kValueOrigins()).isEqualTo(P4kValueOrigins.NONE);
+        });
+    assertThat(shopItemRepository.findAll())
+        .hasSize(links)
+        .allSatisfy(link -> assertThat(link.getP4kValueOrigin()).isNull());
   }
 
   @Test
