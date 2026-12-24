@@ -108,6 +108,10 @@ class P4kShipBaseRepairImportTest {
 
     runs.apply(P4kTestCatalogues.bytes(catalogueWithMalformedBase()), false);
 
+    ObjectNode unreadableBase = catalogue();
+    P4kReducedRecords.ship(unreadableBase, BASE).put("variantOf", "no-guid");
+    runs.apply(P4kTestCatalogues.bytes(unreadableBase), false);
+
     assertThat(ships.findByExternalUuid(BASE))
         .hasValueSatisfying(ship -> {
           assertThat(ship.getP4kUuid()).isEqualTo(VARIANT);

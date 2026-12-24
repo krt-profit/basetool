@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatGap;
@@ -165,6 +166,7 @@ final class P4kReducedItemStats {
   private final Map<String, Modifier> modifiers = new HashMap<>();
   private final Map<String, Double> health = new HashMap<>();
   private final P4kReducedWeaponModes weaponModes = new P4kReducedWeaponModes();
+  private final P4kReducedWeaponPlaces weaponPlaces = new P4kReducedWeaponPlaces();
   private final P4kReducedItemFacts itemFacts = new P4kReducedItemFacts();
 
   private final P4kReducedStatEvidence evidence = new P4kReducedStatEvidence();
@@ -315,11 +317,16 @@ final class P4kReducedItemStats {
       case AMMO_SELECTIONS -> {
         acceptAmmoSelection(owner, row);
         weaponModes.acceptSelection(owner, row);
+        weaponPlaces.acceptSelection(owner, row);
       }
-      case COMBAT_BASES -> weaponModes.acceptBase(owner, row);
+      case COMBAT_BASES -> {
+        weaponModes.acceptBase(owner, row);
+        weaponPlaces.acceptBase(owner, row);
+      }
       case WEAPON_ACTIONS -> {
         weapons.computeIfAbsent(owner, _ -> P4kReducedWeaponActions.read(row));
         weaponModes.acceptActions(owner, row);
+        weaponPlaces.acceptActions(owner, row);
       }
       case SHIELD -> {
         shields.computeIfAbsent(
@@ -361,7 +368,7 @@ final class P4kReducedItemStats {
    */
   @Nullable
   static String macroGuid(@NotNull JsonNode row) {
-    return P4kReducedCells.text(P4kReducedCells.value(row.get("source")).get("guid"));
+    return P4kReducedCells.guid(P4kReducedCells.value(row.get("source")).get("guid"));
   }
 
   /**
@@ -394,7 +401,8 @@ final class P4kReducedItemStats {
   /**
    * Builds the stat blocks of one item; health counts only for an item with another stat block. The
    * stats keep the origin of each stat source the item owns rows in, and of the ammunition record
-   * and the resistance macro they link.
+   * and the resistance macro they link. A weapon whose fire modes have no certain place states
+   * none.
    *
    * @param guid the item's GUID
    * @param itemType the item's type, or {@code null}
@@ -418,11 +426,20 @@ final class P4kReducedItemStats {
       for (Long index : weaponModes.ammunition(guid)) {
         sources.merge(P4kStatSource.AMMUNITION, evidence.ammunition(index), Evidence::and);
       }
+      Set<String> lackingKeys = weaponPlaces.lackingKeys(guid);
+      if (!lackingKeys.isEmpty()) {
+        sources.merge(
+            P4kStatSource.COMBAT_BASES,
+            new Evidence(P4kValueOrigin.UNENCRYPTED, lackingKeys),
+            Evidence::and);
+      }
       weapon =
           new P4kItemStats.Weapon(
               actions.fireActions(),
               ammo,
-              weaponModes.build(guid, actions.modeKinds(), actions.modeTools()));
+              weaponPlaces.isPlaced(guid)
+                  ? weaponModes.build(guid, actions.modeKinds(), actions.modeTools())
+                  : null);
       if (ammo == null
           && !MINING_LASER.equalsIgnoreCase(itemType)
           && mayFireAmmunition(selection)) {

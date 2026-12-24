@@ -210,9 +210,7 @@ final class P4kShipIdentityMoves {
    * @return whether it is a player base
    */
   private static boolean isPlayerBase(@NotNull P4kShipDto record) {
-    return !StringUtils.hasText(record.variantOf().value())
-        && StringUtils.hasText(record.className())
-        && isPlayer(record);
+    return record.headsGroup() && StringUtils.hasText(record.className()) && isPlayer(record);
   }
 
   /**

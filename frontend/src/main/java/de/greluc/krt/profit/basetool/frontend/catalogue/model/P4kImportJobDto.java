@@ -25,7 +25,8 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 
 /**
  * Frontend mirror of the backend {@code P4kImportJobDto}, polled by the P4K import page: {@link
- * #result} is set once {@code SUCCEEDED}, {@link #errorMessage} once {@code FAILED}.
+ * #result} is set once {@code SUCCEEDED}, {@link #failureReason} or {@link #errorMessage} once
+ * {@code FAILED}.
  *
  * <p>Ids, enums and timestamps are carried as strings; unknown fields are ignored.
  *
@@ -43,7 +44,12 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
  * @param result the per-type reconciliation result once {@code SUCCEEDED}, else {@code null}
  * @param buildCheck for a {@code SUCCEEDED} preview, where its Build stands against the newest
  *     applied run (REQ-P4K-107); else {@code null}
- * @param errorMessage the failure reason once {@code FAILED}, else {@code null}
+ * @param outdated for a {@code SUCCEEDED} preview, whether a run was applied since it was computed,
+ *     so that the mass-guard box would release nothing (REQ-P4K-012)
+ * @param failureReason the known reason of a {@code FAILED} run, whose text the page has
+ *     (REQ-P4K-122), else {@code null}
+ * @param errorMessage the message of a {@code FAILED} run without a known reason, else {@code null}
+ * @param applied for a {@code FAILED} APPLY run, whether its data were committed
  * @param createdAt ISO-8601 instant the run was enqueued
  * @param startedAt ISO-8601 instant the worker began, or {@code null}
  * @param finishedAt ISO-8601 instant the worker finished, or {@code null}
@@ -62,7 +68,10 @@ public record P4kImportJobDto(
     String previewJobId,
     P4kImportResultDto result,
     BuildCheck buildCheck,
+    boolean outdated,
+    @BackendEnumAsString String failureReason,
     String errorMessage,
+    boolean applied,
     String createdAt,
     String startedAt,
     String finishedAt) {

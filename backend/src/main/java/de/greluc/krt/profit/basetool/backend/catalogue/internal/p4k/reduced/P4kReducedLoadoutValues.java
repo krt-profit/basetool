@@ -61,9 +61,6 @@ final class P4kReducedLoadoutValues {
   /** The damage payload that states one amount per damage type. */
   private static final String DAMAGE_INFO = "info";
 
-  /** The field of a resource component holding its states. */
-  private static final String STATES = "states";
-
   /** The field of a state's signature holding the electromagnetic one. */
   private static final String ELECTROMAGNETIC = "EMSignature";
 
@@ -176,11 +173,12 @@ final class P4kReducedLoadoutValues {
    * Reads what a resource component generates.
    *
    * @param row the {@code configurations.resourceComponents} row
-   * @return the first power and the first coolant flow with their units
+   * @return the first power and the first coolant flow with their units; unreadable when a cell
+   *     that tells which flow is the first one is
    */
   @NotNull
   private static P4kComponentValue<ResourceOutputValues> output(@NotNull JsonNode row) {
-    Set<String> unreadable = new HashSet<>();
+    Set<String> unreadable = new HashSet<>(P4kReducedFlowFacts.unreadGeneration(row));
     Flow power = flow(row, "Power", unreadable);
     Flow coolant = flow(row, "Coolant", unreadable);
     return new P4kComponentValue<>(
@@ -204,12 +202,17 @@ final class P4kReducedLoadoutValues {
    * Reads the signature of a resource component; of several states of one name the first counts.
    *
    * @param row the {@code configurations.resourceComponents} row
-   * @return the nominal signatures while online and while travelling
+   * @return the nominal signatures while online and while travelling; unreadable when the states
+   *     cannot be told apart
    */
   @NotNull
   private static P4kComponentValue<SignatureValues> signature(@NotNull JsonNode row) {
+    Set<String> unreadStates = P4kReducedFlowFacts.unreadStates(row);
+    if (!unreadStates.isEmpty()) {
+      return new P4kComponentValue<>(null, P4kValueOrigin.ENCRYPTED, unreadStates);
+    }
     P4kReducedFields fields = new P4kReducedFields(row);
-    List<JsonNode> states = P4kReducedCells.list(row.get(STATES));
+    List<JsonNode> states = P4kReducedCells.list(row.get(P4kReducedFlowFacts.STATES));
     Integer online = place(states, P4kReducedFlowFacts.ONLINE);
     Integer travelling = place(states, P4kReducedFlowFacts.TRAVELLING);
     Double onlineEm = nominal(fields, online, ELECTROMAGNETIC);
@@ -279,7 +282,9 @@ final class P4kReducedLoadoutValues {
     return state == null
         ? null
         : fields.number(
-            P4kFieldPath.of(STATES).at(state).then("signatureParams", kind, "nominalSignature"));
+            P4kFieldPath.of(P4kReducedFlowFacts.STATES)
+                .at(state)
+                .then("signatureParams", kind, "nominalSignature"));
   }
 
   /**

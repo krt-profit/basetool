@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import java.util.List;
 import java.util.Map;
@@ -75,6 +76,26 @@ class P4kShipGoldStandardTest {
                     ship(OLD, "RSI_Constellation_Phoenix", "player", null),
                     ship(GS, "RSI_Constellation_Phoenix_GS", "ai", null))))
         .isEmpty();
+  }
+
+  @Test
+  void aRecordWhoseBaseCannotBeReadIsNeitherSupersededNorSuperseding() {
+    P4kShipDto old = ship(OLD, "RSI_Constellation_Phoenix", "player", null);
+    P4kShipDto successor = ship(GS, "RSI_Constellation_Phoenix_GS", "player", null);
+
+    assertThat(P4kShipGoldStandard.supersededBy(List.of(withUnreadableBase(old), successor)))
+        .isEmpty();
+    assertThat(P4kShipGoldStandard.supersededBy(List.of(old, withUnreadableBase(successor))))
+        .isEmpty();
+  }
+
+  private static P4kShipDto withUnreadableBase(P4kShipDto ship) {
+    ObjectNode node = MAPPER.valueToTree(ship);
+    node.putObject("variantOf")
+        .putNull("value")
+        .put("origin", P4kValueOrigin.ENCRYPTED.name())
+        .put("gap", P4kGap.UNREADABLE.name());
+    return MAPPER.treeToValue(node, P4kShipDto.class);
   }
 
   private static P4kShipDto ship(UUID guid, String className, String playability, String base) {

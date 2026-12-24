@@ -188,12 +188,11 @@ so does an entry that a migration claims after all or that lies above the tip.
 - **V268** — second number of #2370; given up when #2439 took V269.
 - **V270** — third number of #2370; given up when V271–V281 had landed and the PR merged
   as V282.
-- **V555** — kept free for the import of the P4K catalogue 0.5.6, which ended below it; the
+- **V556** — kept free for the import of the P4K catalogue 0.5.6, which ended below it; the
   storage-place migrations of #4375 already started at V560.
-- **V556** — kept free and given up with V555.
-- **V557** — kept free and given up with V555.
-- **V558** — kept free and given up with V555.
-- **V559** — kept free and given up with V555.
+- **V557** — kept free and given up with V556.
+- **V558** — kept free and given up with V556.
+- **V559** — kept free and given up with V556.
 
 A pull request that gives up a number after a higher one has merged adds the number here,
 with its reason, in the same change.

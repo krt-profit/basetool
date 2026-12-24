@@ -32,9 +32,10 @@ import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Watches the keys the parts join the rows of their datasets by (REQ-P4K-003). A row whose key
- * cannot be read belongs to a record nobody can name, so its dataset does not tell of every record
- * any more: what is built from it is partial, and the run reports the rows.
+ * Watches the keys that name the records of the datasets and the keys their parts join by
+ * (REQ-P4K-003). A row whose key cannot be read belongs to a record nobody can name, so its dataset
+ * does not tell of every record any more: what is built from it is partial, and the run reports the
+ * rows.
  */
 final class P4kReducedRowKeys {
 
@@ -75,6 +76,17 @@ final class P4kReducedRowKeys {
     @NotNull
     private static Key text(@NotNull String field) {
       return new Key(field, row -> P4kReducedCells.text(row.get(field)));
+    }
+
+    /**
+     * A key that is a GUID.
+     *
+     * @param field the field
+     * @return the key
+     */
+    @NotNull
+    private static Key guid(@NotNull String field) {
+      return new Key(field, row -> P4kReducedCells.guid(row.get(field)));
     }
 
     /**
@@ -145,8 +157,8 @@ final class P4kReducedRowKeys {
    */
   @NotNull
   private static Map<String, Keys> watched() {
-    Key guid = Key.text(GUID);
-    Key owner = Key.text(OWNER_GUID);
+    Key guid = Key.guid(GUID);
+    Key owner = Key.guid(OWNER_GUID);
     Map<String, Keys> byPath = new HashMap<>();
     List.of(
             Keys.of(P4kKind.MANUFACTURER, Set.of(P4kReducedListings.MANUFACTURERS), guid),
@@ -180,13 +192,13 @@ final class P4kReducedRowKeys {
             Keys.of(
                 P4kKind.SHIP,
                 Set.of(P4kReducedShips.BASE_FACTS, P4kReducedCargoGrids.MOUNTS),
-                Key.text("shipGuid")),
+                Key.guid("shipGuid")),
             Keys.of(P4kKind.SHIP, Set.of(P4kReducedPowerPools.NETWORKS), owner),
             Keys.of(P4kKind.COMMODITY, Set.of(P4kReducedResources.COMMODITIES), guid),
             Keys.of(
                 P4kKind.COMMODITY,
                 Set.of(P4kReducedResources.PRESENTATION),
-                Key.text("commodityGuid")),
+                Key.guid("commodityGuid")),
             Keys.of(
                 P4kKind.RESOURCE_GROUP,
                 Set.of(P4kReducedResources.GROUPS, P4kReducedResources.PARENTS),
@@ -201,17 +213,34 @@ final class P4kReducedRowKeys {
             Keys.of(
                 P4kKind.STARMAP_OBJECT,
                 Set.of(P4kReducedStarmap.PLACEMENTS),
-                Key.text("objectGuid")),
+                Key.guid("objectGuid")),
             Keys.of(
                 P4kKind.STARMAP_OBJECT,
                 Set.of(P4kReducedJumpPoints.ENDPOINTS),
-                Key.text("starmapRecordGuid")),
+                Key.guid("starmapRecordGuid")),
             Keys.of(
                 P4kKind.STARMAP_OBJECT,
                 Set.of(P4kReducedJumpPoints.CONFIGURATIONS),
                 owner,
                 Key.whole(OWNER_RECORD_INDEX),
-                Key.whole(COMPONENT_ORDINAL)))
+                Key.whole(COMPONENT_ORDINAL)),
+            Keys.of(P4kKind.BLUEPRINT, Set.of(P4kReducedBlueprints.BLUEPRINTS), guid),
+            Keys.of(P4kKind.BLUEPRINT_CATEGORY, Set.of(P4kReducedBlueprints.CATEGORIES), guid),
+            Keys.of(P4kKind.CARGO_LOADING_RULE, P4kReducedCargoLoading.PATHS, guid),
+            Keys.of(P4kKind.BLUEPRINT_POOL, Set.of(P4kReducedBlueprintPools.POOLS), guid),
+            Keys.of(
+                P4kKind.CONTRACT,
+                Set.of(P4kReducedContracts.CONTRACTS),
+                new Key(GUID, P4kReducedContracts::rowGuid)),
+            Keys.of(P4kKind.CONTRACT_SCENARIO, P4kReducedContractScenarios.PATHS, guid),
+            Keys.of(P4kKind.GAME_FACTION, Set.of(P4kReducedGameFactions.FACTIONS), guid),
+            Keys.of(P4kKind.REPUTATION_STANDING, Set.of(P4kReducedReputation.STANDINGS), guid),
+            Keys.of(P4kKind.REPUTATION_SCOPE, Set.of(P4kReducedReputation.SCOPES), guid),
+            Keys.of(P4kKind.REPUTATION_CONTEXT, Set.of(P4kReducedReputation.CONTEXTS), guid),
+            Keys.of(P4kKind.FACTION_REPUTATION, Set.of(P4kReducedReputation.FACTIONS), guid),
+            Keys.of(P4kKind.REPUTATION_PERK_LIST, Set.of(P4kReducedPerkLists.PERK_LISTS), guid),
+            Keys.of(P4kKind.RESOURCE_TYPE, Set.of(P4kReducedResources.TYPES), guid),
+            Keys.of(P4kKind.SHOP, Set.of(P4kReducedListings.SHOPS), Key.text("key")))
         .forEach(keys -> keys.paths().forEach(path -> byPath.put(path, keys)));
     return Map.copyOf(byPath);
   }

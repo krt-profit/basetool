@@ -20,7 +20,6 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kRecordCorrections;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDefaultMounts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
@@ -34,6 +33,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.ToLongFunction;
+import java.util.stream.Collectors;
 import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -42,15 +43,21 @@ import org.springframework.stereotype.Component;
 /**
  * Keeps {@code game_item_default_mount} in step with the catalogue's {@code
  * items[].defaultMountEditability} (REQ-P4K-084): one row per item and vehicle with an editable or
- * a fixed mount. An item without a value loses its rows, one with an unreadable value keeps them
- * but for the vehicles a correction changes. Every run reports the count fields the import does not
- * know and the values it cannot read.
+ * a fixed mount. An item without a value loses its rows, one with an unreadable value keeps them.
+ * Every run reports the count fields the import does not know and the values it cannot read.
  */
 @Component
-class P4kDefaultMountReconciler extends P4kItemListReconciler<P4kDefaultMountReconciler.Mounts> {
+class P4kDefaultMountReconciler
+    extends P4kItemListReconciler<P4kVehicleMounts, P4kDefaultMountReconciler.Mounts> {
 
-  /** The place a correction of an item's mounts reaches. */
-  static final String VEHICLES = "defaultMounts.vehicles";
+  /** The mounts of an item. */
+  private static final Table<P4kVehicleMounts> TABLE =
+      new Table<>(
+          P4kCatalogue.DEFAULT_MOUNTS,
+          P4kCatalogue.DEFAULT_MOUNTS,
+          "defaultMounts.vehicles",
+          P4kVehicleMounts.class,
+          false);
 
   private final GameItemDefaultMountRepository mountRepository;
 
@@ -63,7 +70,7 @@ class P4kDefaultMountReconciler extends P4kItemListReconciler<P4kDefaultMountRec
   P4kDefaultMountReconciler(
       @NotNull GameItemDefaultMountRepository mountRepository,
       @NotNull EntityManager entityManager) {
-    super(entityManager, P4kCatalogue.DEFAULT_MOUNTS);
+    super(entityManager, TABLE);
     this.mountRepository = mountRepository;
   }
 
@@ -83,27 +90,65 @@ class P4kDefaultMountReconciler extends P4kItemListReconciler<P4kDefaultMountRec
   }
 
   @Override
-  @NotNull
-  Listing<Mounts> listing(
-      @NotNull P4kItemDto item,
-      @NotNull List<Mounts> stored,
-      @NotNull P4kRecordCorrections corrections) {
+  @Nullable
+  List<Mounts> rows(@NotNull P4kItemDto item) {
     P4kDefaultMounts mounts = item.defaultMounts();
-    boolean corrected = corrections.reach(VEHICLES);
     if (mounts == null) {
-      return new Listing<>(List.of(), true, corrected);
+      return List.of();
     }
-    if (!mounts.unreadable()) {
-      return new Listing<>(byVehicle(mounts.vehicles(), mounts.origin()), true, corrected);
-    }
-    List<P4kVehicleMounts> vehicles =
-        corrections.settle(
-            VEHICLES,
-            mounts.vehicles(),
-            stored.stream().map(Mounts::stated).toList(),
-            P4kVehicleMounts.class,
-            vehicle -> P4kGuids.parse(vehicle.vehicleGuid()));
-    return new Listing<>(byVehicle(vehicles, null), false, corrected);
+    return mounts.unreadable() ? null : byVehicle(mounts.vehicles(), mounts.origin());
+  }
+
+  @Override
+  @NotNull
+  P4kVehicleMounts entry(@NotNull Mounts row) {
+    return new P4kVehicleMounts(row.vehicle().toString(), row.editable(), row.fixed());
+  }
+
+  @Override
+  @NotNull
+  List<Mounts> unattestedRows(@NotNull List<P4kVehicleMounts> entries) {
+    return byVehicle(entries, null);
+  }
+
+  /**
+   * Whether a vehicle has a row: it needs an editable or a fixed mount.
+   *
+   * @param entry the mounts of a vehicle
+   * @return {@code false} for a vehicle with neither
+   */
+  @Override
+  boolean isStored(@NotNull P4kVehicleMounts entry) {
+    return entry.editable() > 0 || entry.fixed() > 0;
+  }
+
+  /**
+   * Counts the vehicles whose summed mounts exceed what a row holds.
+   *
+   * @param entries the mounts per breakdown row
+   * @return the vehicles
+   */
+  @Override
+  int conflicts(@NotNull List<P4kVehicleMounts> entries) {
+    return exceeding(entries, P4kVehicleMounts::editable)
+        + exceeding(entries, P4kVehicleMounts::fixed);
+  }
+
+  private int exceeding(
+      @NotNull List<P4kVehicleMounts> entries, @NotNull ToLongFunction<P4kVehicleMounts> count) {
+    return (int)
+        entries.stream()
+            .collect(Collectors.groupingBy(this::key, Collectors.summingLong(count)))
+            .values()
+            .stream()
+            .filter(sum -> sum > Integer.MAX_VALUE)
+            .count();
+  }
+
+  @Override
+  @NotNull
+  Object key(@NotNull P4kVehicleMounts entry) {
+    return String.valueOf(P4kGuids.parse(entry.vehicleGuid()));
   }
 
   /**
@@ -111,7 +156,7 @@ class P4kDefaultMountReconciler extends P4kItemListReconciler<P4kDefaultMountRec
    * mount.
    *
    * @param vehicles the mounts per breakdown row
-   * @param origin the origin of the item's mounts value, or {@code null} for unattested mounts
+   * @param origin the origin of the item's mounts value, {@code null} for unattested rows
    * @return the mounts per vehicle, ordered
    */
   @NotNull
@@ -120,7 +165,7 @@ class P4kDefaultMountReconciler extends P4kItemListReconciler<P4kDefaultMountRec
     Map<UUID, Mounts> byVehicle = new HashMap<>();
     for (P4kVehicleMounts vehicle : vehicles) {
       UUID guid = P4kGuids.parse(vehicle.vehicleGuid());
-      if (guid != null && (vehicle.editable() > 0 || vehicle.fixed() > 0)) {
+      if (guid != null && isStored(vehicle)) {
         byVehicle.merge(
             guid, new Mounts(guid, vehicle.editable(), vehicle.fixed(), origin), Mounts::plus);
       }
@@ -133,17 +178,26 @@ class P4kDefaultMountReconciler extends P4kItemListReconciler<P4kDefaultMountRec
   Map<UUID, List<Mounts>> storedRows() {
     Map<UUID, List<Mounts>> stored = new HashMap<>();
     for (GameItemDefaultMountRepository.StoredMount row : mountRepository.findAllMounts()) {
-      stored
-          .computeIfAbsent(row.getGameItemId(), _ -> new ArrayList<>())
-          .add(
-              new Mounts(
-                  row.getVehicleGuid(),
-                  row.getEditableMounts(),
-                  row.getFixedMounts(),
-                  row.getP4kValueOrigin()));
+      stored.computeIfAbsent(row.getGameItemId(), _ -> new ArrayList<>()).add(read(row));
     }
     stored.replaceAll((_, mounts) -> ordered(mounts));
     return stored;
+  }
+
+  @Override
+  @NotNull
+  List<Mounts> storedRows(@NotNull UUID itemId) {
+    return ordered(
+        mountRepository.findMounts(itemId).stream().map(P4kDefaultMountReconciler::read).toList());
+  }
+
+  @NotNull
+  private static Mounts read(@NotNull GameItemDefaultMountRepository.StoredMount row) {
+    return new Mounts(
+        row.getVehicleGuid(),
+        row.getEditableMounts(),
+        row.getFixedMounts(),
+        row.getP4kValueOrigin());
   }
 
   @Override
@@ -154,19 +208,13 @@ class P4kDefaultMountReconciler extends P4kItemListReconciler<P4kDefaultMountRec
 
   @Override
   @NotNull
-  Object key(@NotNull Mounts row) {
-    return row.vehicle();
-  }
-
-  @Override
-  @NotNull
   Mounts unattested(@NotNull Mounts row) {
     return row.withOrigin(null);
   }
 
   @Override
   @NotNull
-  Object entity(@NotNull UUID itemId, @NotNull Mounts row) {
+  Object entity(@NotNull UUID itemId, int position, @NotNull Mounts row) {
     return new GameItemDefaultMount(
         itemId, row.vehicle(), row.editable(), row.fixed(), row.origin());
   }
@@ -187,16 +235,6 @@ class P4kDefaultMountReconciler extends P4kItemListReconciler<P4kDefaultMountRec
    */
   record Mounts(
       @NotNull UUID vehicle, int editable, int fixed, @With @Nullable P4kValueOrigin origin) {
-
-    /**
-     * Returns the mounts as the catalogue states them.
-     *
-     * @return the breakdown row
-     */
-    @NotNull
-    private P4kVehicleMounts stated() {
-      return new P4kVehicleMounts(vehicle.toString(), editable, fixed);
-    }
 
     /**
      * Adds the mounts of another breakdown row of the same vehicle GUID, which comes from the same

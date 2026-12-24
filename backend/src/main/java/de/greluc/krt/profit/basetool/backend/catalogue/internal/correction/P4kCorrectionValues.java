@@ -21,7 +21,12 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.correction;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
 import java.lang.reflect.Type;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -39,6 +44,7 @@ import tools.jackson.databind.ObjectMapper;
 public class P4kCorrectionValues {
 
   private final ObjectMapper objectMapper;
+  private final Validator validator;
 
   /**
    * Resolves what an address reaches in its kind's record class.
@@ -79,15 +85,17 @@ public class P4kCorrectionValues {
   }
 
   /**
-   * Brings a value into the canonical JSON of the field an address reaches.
+   * Brings a value into the canonical JSON of the field an address reaches. A list entry is removed
+   * by its index alone, so a path that ends at an entry takes no {@code null}.
    *
    * @param kind a correctable kind
    * @param path the path
    * @param index the list entry, or {@code null}
    * @param json the value as JSON
    * @return the canonical JSON text
-   * @throws IllegalArgumentException when the address reaches no correctable value or the text is
-   *     no JSON value of the field's type
+   * @throws IllegalArgumentException when the address reaches no correctable value, the text is no
+   *     JSON value of the field's type, it is {@code null} at the end of a path to a list entry, or
+   *     the import could not store the value, with the field named
    */
   @NotNull
   public String canonicalAt(
@@ -95,7 +103,37 @@ public class P4kCorrectionValues {
       @NotNull P4kCorrectionPath path,
       @Nullable Integer index,
       @NotNull String json) {
-    return canonical(json, target(kind, path, index).type());
+    P4kRecordPaths.Target target = target(kind, path, index);
+    Object value = read(json, target.type());
+    if (value == null && index == null && path.endsAtEntry()) {
+      throw new IllegalArgumentException("A list entry is removed by its index: " + path.text());
+    }
+    requireStorable(target, value);
+    return write(value);
+  }
+
+  /**
+   * Checks a value against the constraints of its field and, for a record, of its own fields.
+   *
+   * @param target what the address reaches
+   * @param value the value, or {@code null}
+   * @throws IllegalArgumentException when it breaks one, with the field named
+   */
+  private void requireStorable(P4kRecordPaths.@NotNull Target target, @Nullable Object value) {
+    Set<ConstraintViolation<?>> broken = new HashSet<>();
+    if (!target.entry()) {
+      broken.addAll(validator.validateValue(target.holder(), target.component(), value));
+    }
+    if (value instanceof Record) {
+      broken.addAll(validator.validate(value));
+    }
+    if (!broken.isEmpty()) {
+      throw new IllegalArgumentException(
+          broken.stream()
+              .map(violation -> violation.getPropertyPath() + ": " + violation.getMessage())
+              .sorted()
+              .collect(Collectors.joining("; ")));
+    }
   }
 
   /**
@@ -124,18 +162,5 @@ public class P4kCorrectionValues {
     } catch (JacksonException e) {
       throw new IllegalArgumentException("The value is no JSON value of the field's type.", e);
     }
-  }
-
-  /**
-   * Brings a JSON value into the canonical form of its type.
-   *
-   * @param json the JSON text
-   * @param type the type
-   * @return the canonical JSON text
-   * @throws IllegalArgumentException when the text is no JSON value of the type
-   */
-  @NotNull
-  String canonical(@NotNull String json, @NotNull Type type) {
-    return write(read(json, type));
   }
 }

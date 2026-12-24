@@ -40,6 +40,7 @@ class P4kReconcilers {
   private final P4kManufacturerReconciler manufacturerReconciler;
   private final P4kItemReconciler itemReconciler;
   private final P4kItemStatReconciler itemStatReconciler;
+  private final P4kFireModeReconciler fireModeReconciler;
   private final P4kDefaultMountReconciler defaultMountReconciler;
   private final P4kFuelCapacityReconciler fuelCapacityReconciler;
   private final P4kMiningLaserReconciler miningLaserReconciler;
@@ -70,17 +71,17 @@ class P4kReconcilers {
   private final P4kContractScenarioReconciler contractScenarioReconciler;
 
   /**
-   * Reconciles every kind of a catalogue: the base kinds with the items' default mounts
-   * (REQ-P4K-084), fuel tank capacities (REQ-P4K-100), mining lasers (REQ-P4K-105), loadout values
-   * (REQ-P4K-119) and tags (REQ-P4K-102), the ships with the fuel capacity their default loadouts
-   * sum to (REQ-P4K-031), the resource groups and resource types (REQ-P4K-113), the cargo loading
-   * records (REQ-P4K-120), the commodities, the blueprint categories, the blueprints and their
-   * pools (REQ-P4K-106), then the paints and the ship loadouts (REQ-P4K-040, REQ-P4K-041), the
-   * starmap tree and its UEX links when the catalogue lists starmap objects (REQ-P4K-034,
-   * REQ-P4K-035), then the storage places, which follow their station to a new GUID (REQ-P4K-116)
-   * or go up for review (REQ-P4K-088), the shops with their item lists and terminal links when it
-   * lists shops (REQ-P4K-042…044), and the reputation records (REQ-P4K-089, REQ-P4K-090), then the
-   * contracts and contract scenarios (REQ-P4K-109).
+   * Reconciles every kind of a catalogue: the base kinds with the items' fire modes (REQ-P4K-030),
+   * default mounts (REQ-P4K-084), fuel tank capacities (REQ-P4K-100), mining lasers (REQ-P4K-105),
+   * loadout values (REQ-P4K-119) and tags (REQ-P4K-102), the ships with the fuel capacity their
+   * default loadouts sum to (REQ-P4K-031), the resource groups and resource types (REQ-P4K-113),
+   * the cargo loading records (REQ-P4K-120), the commodities, the blueprint categories, the
+   * blueprints and their pools (REQ-P4K-106), then the paints and the ship loadouts (REQ-P4K-040,
+   * REQ-P4K-041), the starmap tree and its UEX links when the catalogue lists starmap objects
+   * (REQ-P4K-034, REQ-P4K-035), then the storage places, which follow their station to a new GUID
+   * (REQ-P4K-116) or go up for review (REQ-P4K-088), the shops with their item lists and terminal
+   * links when it lists shops (REQ-P4K-042…044), and the reputation records (REQ-P4K-089,
+   * REQ-P4K-090), then the contracts and contract scenarios (REQ-P4K-109).
    *
    * @param catalogue the catalogue
    * @param loadouts streams the catalogue's loadouts, which it does not hold in memory
@@ -94,6 +95,7 @@ class P4kReconcilers {
     manufacturerReconciler.reconcile(catalogue.manufacturers(), context);
     itemReconciler.reconcile(catalogue, context);
     itemStatReconciler.reconcile(catalogue, context);
+    fireModeReconciler.reconcile(catalogue, context);
     defaultMountReconciler.reconcile(catalogue, context);
     fuelCapacityReconciler.reconcile(catalogue, context);
     miningLaserReconciler.reconcile(catalogue, context);
@@ -124,7 +126,7 @@ class P4kReconcilers {
           starmapReconciler.reconcile(catalogue.starmapObjects(), storageStated, context);
       P4kStarmapAbsence absence =
           P4kStarmapAbsence.of(
-              catalogue, tree, sweeper.plan(catalogue, P4kKind.STARMAP_OBJECT, context).marks());
+              catalogue, tree, sweeper.plan(catalogue, P4kKind.STARMAP_OBJECT, context));
       P4kStarmapLinker.StoragePlaces places = starmapLinker.link(tree, absence, context);
       storagePlaceFollower.follow(places, tree, context);
       storagePlaceReview.review(tree, catalogue, absence, places, context);

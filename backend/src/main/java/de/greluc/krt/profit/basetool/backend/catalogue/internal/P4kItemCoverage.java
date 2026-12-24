@@ -159,6 +159,27 @@ final class P4kItemCoverage implements P4kMatchRules<GameItem> {
   }
 
   /**
+   * Finds the stored item of each listed record: the one that holds the record's GUID or moves to
+   * it in this run.
+   *
+   * @param rows the stored items
+   * @return the row ids by record GUID, without a record several rows belong to
+   */
+  @NotNull
+  Map<UUID, UUID> rowsByRecord(@NotNull Collection<GameItem> rows) {
+    Map<UUID, UUID> found = new HashMap<>();
+    Set<UUID> repeated = new HashSet<>();
+    for (GameItem row : rows) {
+      UUID owner = owner(row);
+      if (owner != null && found.putIfAbsent(owner, row.getId()) != null) {
+        repeated.add(owner);
+      }
+    }
+    found.keySet().removeAll(repeated);
+    return found;
+  }
+
+  /**
    * Returns the listed item a row belongs to.
    *
    * @param row a stored item

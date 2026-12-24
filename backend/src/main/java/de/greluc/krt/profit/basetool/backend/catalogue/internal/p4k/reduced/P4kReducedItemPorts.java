@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemPort;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemPorts;
@@ -57,6 +58,9 @@ final class P4kReducedItemPorts {
 
   /** The port name. */
   private static final String NAME = "name";
+
+  /** The text id of the port's display name. */
+  private static final String DISPLAY_NAME = "displayName";
 
   /** The item types the port takes. */
   private static final String TYPES = "types";
@@ -321,6 +325,10 @@ final class P4kReducedItemPorts {
         List<String> flags = tags(restrictions.get(FLAGS), FLAGS);
         List<String> portTags = tags(restrictions.get(PORT_TAGS), PORT_TAGS);
         List<String> requiredTags = tags(restrictions.get(REQUIRED_PORT_TAGS), REQUIRED_PORT_TAGS);
+        P4kSourced<String> displayName = P4kReducedCells.sourcedText(port.get(DISPLAY_NAME));
+        if (displayName.gap() == P4kGap.UNREADABLE) {
+          fail(DISPLAY_NAME);
+        }
         if (ordinal == null || name == null) {
           unplaced = true;
           return null;
@@ -329,7 +337,7 @@ final class P4kReducedItemPorts {
             container,
             ordinal,
             name,
-            P4kReducedCells.sourcedText(port.get("displayName")),
+            displayName,
             minSize,
             maxSize,
             types,
