@@ -374,6 +374,7 @@
       "starmap/starmap-filter-note.js",
       "starmap/starmap-filter-panel.js",
       "starmap/starmap-filter.js",
+      "starmap/starmap-filtering.js",
       "starmap/starmap-frame.js",
       "starmap/starmap-gestures.js",
       "starmap/starmap-glide.js",

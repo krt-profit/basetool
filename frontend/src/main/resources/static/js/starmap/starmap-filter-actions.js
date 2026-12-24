@@ -43,6 +43,10 @@ const FILTER_STEPS = {
         filter.toggleEquipment(part),
     /** Filters by no commodity or item any more. */
     good: (/** @type {MapFilter} */ filter) => filter.setGood(null),
+    /** Shows places without stock again. */
+    stock: (/** @type {MapFilter} */ filter) => filter.setWithStock(false),
+    /** Counts the stock of every source again. */
+    source: (/** @type {MapFilter} */ filter) => filter.setWithStock(true),
     /** Brings the kinds back to their starting state. */
     kinds: (/** @type {MapFilter} */ filter) => filter.resetKinds(),
     /** Clears every filter besides the kinds. */

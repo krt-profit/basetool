@@ -76,6 +76,16 @@ export function blockOf(layer) {
 }
 
 /**
+ * Finds the layer that shows a block.
+ *
+ * @param {StockBlock} wanted the block
+ * @returns {string} the layer
+ */
+export function layerOf(wanted) {
+    return STOCK_LAYERS.filter(({ block }) => block === wanted)[0].id;
+}
+
+/**
  * Lists the blocks whose layer is on.
  *
  * @param {LayerRegistry} layers the registry

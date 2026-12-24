@@ -282,8 +282,7 @@ accepted this.
 
 - [x] For each source, the map shows a caller exactly the entries its page shows them at the place,
   for a member, a Logistician, an officer and an admin.
-- [ ] Another member's ship at a place changes no row, count, sign or filter result for an officer.
-  The tab is built; signs and filters are not.
+- [x] Another member's ship at a place changes no row, count, sign or filter result for an officer.
 - [x] A place where only entries outside the caller's reach lie looks the same as an empty one.
 
 #### REQ-MAP-021 — Two layers mark the places with stock
@@ -336,6 +335,9 @@ accepted this.
   object stays whatever would hide it.
 - The list leaves out a gateway that does not match. With the celestial bodies switched off, a planet
   or moon that still holds a shown place stays, because the way to that place leads through it.
+- *Nur Orte mit Bestand* is not remembered and switches off with the last stock layer. It reads the same
+  places as the layers, so a place it leaves out lies outside the caller's stock or outside their
+  rights, and the page does not tell which.
 - The filter panel offers the equipment that at least one loaded place has. Its numbers are those of
   the star system on screen, in the overview those of all systems, whatever the filters are.
 - A match whose kind is off stays off, and the list says „5 weitere Treffer in ausgeschalteten Arten:
@@ -348,7 +350,7 @@ accepted this.
 **Acceptance**
 
 - [x] Two equipment values leave only places that have both; two kinds leave places of either.
-- [ ] A failed stock filter shows the failure and keeps the last state.
+- [x] A failed stock filter shows the failure and keeps the last state.
 
 #### REQ-MAP-024 — A commodity filter lists its places by price
 

@@ -26,6 +26,14 @@ import { MapRead } from '/js/starmap/starmap-read.js';
 
 /** @typedef {'OWN' | 'UNIT'} StockBlock */
 
+/**
+ * One source of stock.
+ *
+ * @typedef {object} StockSource
+ * @property {StockBlock} block whose stock it is
+ * @property {string} section the backend's name of the source, such as `OWN_LAGER`
+ */
+
 /** Holds the places with stock by block. */
 export class StockPlaces {
     /**
@@ -37,6 +45,12 @@ export class StockPlaces {
             OWN: new MapRead(() => read('OWN'), onState),
             UNIT: new MapRead(() => read('UNIT'), onState),
         };
+        /**
+         * The only source its block shows, or null for all of them.
+         *
+         * @type {StockSource | null}
+         */
+        this.source = null;
     }
 
     /**
@@ -56,9 +70,22 @@ export class StockPlaces {
      * @returns {string[]} the places, each once
      */
     placesOf(block) {
-        const places = (this.of(block).answer?.sections ?? []).flatMap(({ places = [] }) =>
-            places.flatMap(({ placeId }) => placeId ?? []),
-        );
+        const only = this.source?.block === block ? this.source.section : null;
+        const places = (this.of(block).answer?.sections ?? [])
+            .filter(({ section }) => only === null || section === only)
+            .flatMap(({ places = [] }) => places.flatMap(({ placeId }) => placeId ?? []));
         return [...new Set(places)];
+    }
+
+    /**
+     * Lists the places a filter by stock leaves.
+     *
+     * @param {StockBlock[]} shown the blocks the map shows
+     * @returns {Set<string> | null} the places, or null while one of the blocks was never read
+     */
+    matches(shown) {
+        const blocks = this.source === null ? shown : [this.source.block];
+        if (blocks.some((block) => this.of(block).answer === null)) return null;
+        return new Set(blocks.flatMap((block) => this.placesOf(block)));
     }
 }

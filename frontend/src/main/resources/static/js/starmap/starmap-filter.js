@@ -19,13 +19,15 @@
 
 /**
  * What the member filters the map by (REQ-MAP-010, REQ-MAP-023): the kinds they switched, the
- * equipment a place must have, and the commodity or item it must trade. It knows nothing of the page.
+ * equipment a place must have, the commodity or item it must trade, and whether stock must lie there.
+ * It knows nothing of the page.
  */
 
 import { startsOn } from '/js/starmap/starmap-kinds.js';
 
 /** @import { Good } from '/js/starmap/starmap-good.js' */
 /** @import { MapObject } from '/js/starmap/starmap-model.js' */
+/** @import { StockSource } from '/js/starmap/starmap-stock-places.js' */
 
 /**
  * The filters a browser remembers.
@@ -49,6 +51,16 @@ export class MapFilter {
          * @type {ReadonlySet<string> | null}
          */
         this.goodPlaces = null;
+        /** Whether only places with stock match. */
+        this.withStock = false;
+        /** @type {StockSource | null} */
+        this.source = null;
+        /**
+         * The places with the wanted stock, null while the backend has not answered.
+         *
+         * @type {ReadonlySet<string> | null}
+         */
+        this.stockPlaces = null;
     }
 
     /** @returns {FilterChoices} what the browser remembers */
@@ -58,12 +70,12 @@ export class MapFilter {
 
     /** @returns {boolean} whether a filter besides the kinds is set */
     get narrows() {
-        return this.equipment.size > 0 || this.goodPlaces !== null;
+        return this.equipment.size > 0 || this.goodPlaces !== null || this.stockPlaces !== null;
     }
 
     /** @returns {boolean} whether anything differs from the starting state */
     get changed() {
-        return this.narrows || this.good !== null || this.kinds.size > 0;
+        return this.narrows || this.good !== null || this.withStock || this.kinds.size > 0;
     }
 
     /**
@@ -96,6 +108,7 @@ export class MapFilter {
     matches({ id, equipment }) {
         return (
             (this.goodPlaces?.has(id) ?? true) &&
+            (this.stockPlaces?.has(id) ?? true) &&
             [...this.equipment].every((part) => equipment.has(part))
         );
     }
@@ -135,10 +148,23 @@ export class MapFilter {
         if (good === null) this.goodPlaces = null;
     }
 
+    /**
+     * Leaves only places with stock, or all again.
+     *
+     * @param {boolean} on whether stock must lie at a place
+     * @param {StockSource | null} [source] the only source that counts, or null for every shown one
+     */
+    setWithStock(on, source = null) {
+        this.withStock = on;
+        this.source = on ? source : null;
+        if (!on) this.stockPlaces = null;
+    }
+
     /** Clears every filter besides the kinds. */
     clearMatches() {
         this.equipment.clear();
         this.setGood(null);
+        this.setWithStock(false);
     }
 
     /** Brings everything back to the starting state. */

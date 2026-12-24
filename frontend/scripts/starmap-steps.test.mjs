@@ -177,7 +177,12 @@ async function open({
             '[data-map-filter-count]',
             '[data-map-equipment]',
             '[data-map-kinds]',
+            '[data-map-with-stock]',
+            '[data-map-stock-hint]',
         ].map((selector) => [selector, new PagePart(selector)]),
+    );
+    const stockSwitches = ['stock-own', 'stock-unit'].map((mapLayer) =>
+        Object.assign(new PagePart(mapLayer), { dataset: { mapLayer } }),
     );
     const sides = ['BUY', 'SELL'].map((value) =>
         Object.assign(new PagePart(value), { value, checked: value === 'BUY', disabled: false }),
@@ -187,7 +192,9 @@ async function open({
     const observers = [];
     const elements = {
         'starmap-menu': new PagePart('starmap-menu', menu),
-        'starmap-filter': new PagePart('starmap-filter', filter),
+        'starmap-filter': Object.assign(new PagePart('starmap-filter', filter), {
+            querySelectorAll: () => stockSwitches,
+        }),
         'starmap-sides': Object.assign(new PagePart('starmap-sides'), {
             querySelectorAll: () => sides,
         }),
@@ -409,6 +416,14 @@ async function open({
         /** Presses a button of the filter panel. */
         step: (mapFilter) => clickOn(filter['.map-menu__panel'], { mapFilter }),
         done: () => clickOn(filter['.map-menu__panel'], { mapFilterDone: '' }),
+        stockSwitches,
+        /** Switches one of the switches for stock in the filter panel. */
+        stock: async (dataset, checked) => {
+            const target = Object.assign(new PagePart(), { dataset, checked });
+            target.hasAttribute = (name) => name === 'data-map-with-stock' && !dataset.mapLayer;
+            filter['.map-menu__panel'].fire('change', { target });
+            await rest();
+        },
         view: () => menu['[data-map-view-name]'].textContent,
         views: () => menu['[data-map-views]'].markup,
         voice: () => element('starmap-voice').textContent,
@@ -1309,4 +1324,73 @@ const loadGlobe = () =>
     assert.match(page.list(), /noHits/);
     await page.pick('');
     assert.doesNotMatch(page.list(), /noHits/);
+}
+{
+    const at = (section, ...places) => ({
+        sections: [{ section, places: places.map((placeId) => ({ placeId, entries: 1 })) }],
+    });
+    let own = () => Promise.resolve(at('OWN_LAGER', 'lorville'));
+    let unit = () => Promise.reject(new Error('down'));
+    const page = await open({
+        readMatches: (what) => (what.endsWith('OWN') ? own() : unit()),
+    });
+    const withStock = page.filter['[data-map-with-stock]'];
+    const hint = page.filter['[data-map-stock-hint]'];
+    const chips = page.element('starmap-chips');
+    const alerts = page.element('starmap-alerts');
+    const listed = () => [...page.list().matchAll(/data-map-id="([^"]+)"/g)].map(([, id]) => id);
+    await page.click('starmap-list', { mapId: 'stanton' });
+    const everything = listed();
+    assert.deepEqual([withStock.disabled, hint.hidden], [true, false], 'without a stock it rests');
+
+    own = () => Promise.reject(new Error('down'));
+    await page.stock({ mapLayer: 'stock-own' }, true);
+    assert.deepEqual([withStock.disabled, hint.hidden], [false, true]);
+    assert.deepEqual(
+        page.stockSwitches.map(({ checked }) => checked),
+        [true, false],
+        'the switches follow the layers',
+    );
+    await page.stock({}, true);
+    assert.equal(withStock.checked, true);
+    assert.match(chips.markup, /filter\.withStock\{0\} <button[^>]*data-map-filter="stock"/);
+    assert.match(alerts.markup, /data-map-retry="stock-own"/, 'a failed stock filter says so');
+    assert.deepEqual(listed(), everything, 'and leaves the map as it was');
+    assert.doesNotMatch(page.list(), /filter\.none|noHits/);
+
+    own = () => Promise.resolve(at('OWN_LAGER', 'lorville'));
+    await page.click('starmap-alerts', { mapRetry: 'stock-own' });
+    assert.deepEqual(listed(), ['sun', 'hurston', 'lorville']);
+    await page.stock({ mapLayer: 'stock-unit' }, true);
+    assert.deepEqual(
+        listed(),
+        ['sun', 'hurston', 'lorville'],
+        'a block that was never read leaves the filter as it was',
+    );
+    unit = () => Promise.resolve(at('UNIT_LAGER', 'twin-a'));
+    await page.click('starmap-alerts', { mapRetry: 'stock-unit' });
+    assert.deepEqual(
+        listed()
+            .filter((id) => id !== 'sun' && id !== 'hurston')
+            .sort(),
+        ['lorville', 'twin-a'],
+        'either of the blocks that are on',
+    );
+    own = () => Promise.reject(new Error('down'));
+    page.windowFocused();
+    await page.rest();
+    assert.ok(listed().includes('lorville'), 'a failed read keeps the last state');
+
+    await page.layer('stock-own', false);
+    assert.ok(!listed().includes('lorville'), 'the menu switches the same layer');
+    await page.layer('stock-unit', false);
+    assert.deepEqual(listed(), everything);
+    assert.deepEqual([withStock.checked, withStock.disabled], [false, true]);
+    assert.equal(chips.markup, '');
+
+    await page.layer('stock-unit', true);
+    await page.stock({}, true);
+    await page.step('reset');
+    assert.deepEqual(listed(), everything);
+    assert.equal(page.stockSwitches[1].checked, true, 'a reset leaves the layers');
 }

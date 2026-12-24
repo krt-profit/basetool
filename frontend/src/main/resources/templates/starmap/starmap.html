@@ -50,6 +50,11 @@
                                 <h3 class="map-menu__title" id="starmap-equipment-title" th:text="#{starmap.page.equipment}">Ausrüstung</h3>
                                 <p class="form-hint" th:text="#{starmap.page.filter.all}">Ein Ort muss alles Gewählte haben.</p>
                                 <ul class="count-tiles" aria-labelledby="starmap-equipment-title" data-map-equipment></ul>
+                                <h3 class="map-menu__title" th:text="#{starmap.page.tab.stock}">Bestand</h3>
+                                <label class="krt-switch"><input type="checkbox" role="switch" data-map-layer="stock-own"><span th:text="#{starmap.page.layer.stock-own}">Mein Bestand</span></label>
+                                <label class="krt-switch"><input type="checkbox" role="switch" data-map-layer="stock-unit"><span th:text="#{starmap.page.layer.stock-unit}">Bestand der Einheit</span></label>
+                                <label class="krt-switch"><input type="checkbox" role="switch" data-map-with-stock aria-describedby="starmap-stock-hint"><span th:text="#{starmap.page.filter.withStock.switch}">Nur Orte mit Bestand</span></label>
+                                <p class="form-hint" id="starmap-stock-hint" data-map-stock-hint th:text="#{starmap.page.filter.withStock.hint}">Schalte zuerst einen Bestand ein.</p>
                                 <h3 class="map-menu__title" id="starmap-kinds-title" th:text="#{starmap.page.filter.kindsTitle}">Arten</h3>
                                 <ul class="count-tiles" aria-labelledby="starmap-kinds-title" data-map-kinds></ul>
                                 <div class="map-filter__foot">
@@ -135,6 +140,8 @@
         'filter.reset': /*[[#{starmap.page.filter.reset}]]*/ 'Zurücksetzen',
         'filter.only': /*[[#{starmap.page.filter.only}]]*/ 'Nur {0}',
         'filter.kinds': /*[[#{starmap.page.filter.kinds}]]*/ '{0} von 9 Arten',
+        'filter.withStock': /*[[#{starmap.page.filter.withStock}]]*/ 'Nur mit Bestand',
+        'filter.source': /*[[#{starmap.page.filter.source}]]*/ 'Quelle: {0}',
         'filter.none': /*[[#{starmap.page.filter.none}]]*/ 'Kein Signal: hier passt kein Ort zu allen Filtern.',
         'filter.offKind': /*[[#{starmap.page.filter.offKind}]]*/ '1 weiterer Treffer in ausgeschalteten Arten:',
         'filter.offKinds': /*[[#{starmap.page.filter.offKinds}]]*/ '{0} weitere Treffer in ausgeschalteten Arten:',

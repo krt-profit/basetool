@@ -57,7 +57,7 @@ function kindsInWords(filter) {
  * Lists the filters that are set.
  *
  * @param {MapFilter} filter the filters
- * @returns {FilterChip[]} one chip for the good, one per equipment and one for the kinds
+ * @returns {FilterChip[]} the chips in the order of the panel
  */
 function chipsOf(filter) {
     return [
@@ -66,6 +66,17 @@ function chipsOf(filter) {
             text: mapText(`equipment.${part}`),
             step: filterStep('equipment', part),
         })),
+        ...(filter.source
+            ? [
+                  {
+                      text: mapText('filter.source', mapText(`stock.${filter.source.section}`)),
+                      step: filterStep('source'),
+                  },
+              ]
+            : []),
+        ...(filter.withStock
+            ? [{ text: mapText('filter.withStock'), step: filterStep('stock') }]
+            : []),
         ...(filter.kinds.size > 0
             ? [{ text: kindsInWords(filter), step: filterStep('kinds') }]
             : []),
@@ -117,8 +128,9 @@ const countOf = (objects, accept) => objects.filter(accept).length;
  * @param {MapFilter} filter the filters
  * @param {StarmapModel} model the loaded objects
  * @param {string | null} system the star system on screen, or null for the overview
+ * @param {string[]} stockLayers the layers with stock that are on
  */
-export function renderFilter({ menu, chips: row }, filter, model, system) {
+export function renderFilter({ menu, chips: row }, filter, model, system, stockLayers) {
     const find = (/** @type {string} */ selector) =>
         /** @type {HTMLElement} */ (menu.querySelector(selector));
     const chips = chipsOf(filter);
@@ -132,6 +144,15 @@ export function renderFilter({ menu, chips: row }, filter, model, system) {
     badge.hidden = chips.length === 0;
     badge.textContent = String(chips.length);
     updateRegion(row, chipRow(chips));
+    for (const input of /** @type {NodeListOf<HTMLInputElement>} */ (
+        menu.querySelectorAll('[data-map-layer]')
+    )) {
+        input.checked = stockLayers.includes(input.dataset.mapLayer ?? '');
+    }
+    const withStock = /** @type {HTMLInputElement} */ (find('[data-map-with-stock]'));
+    withStock.checked = filter.withStock;
+    withStock.disabled = stockLayers.length === 0;
+    find('[data-map-stock-hint]').hidden = stockLayers.length > 0;
 
     const loaded = [...model.objects.values()];
     const here = system === null ? loaded : loaded.filter(({ systemId }) => systemId === system);

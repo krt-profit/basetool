@@ -1,0 +1,250 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * Runs the filters of the page (REQ-MAP-023, REQ-MAP-035): takes the steps of panel and chips, asks
+ * the backend for the places of a good and for those with stock, and remembers the choices.
+ */
+
+import { MapFilter } from '/js/starmap/starmap-filter.js';
+import { takeFilterStep } from '/js/starmap/starmap-filter-actions.js';
+import { renderFilter } from '/js/starmap/starmap-filter-panel.js';
+import { GoodPicker } from '/js/starmap/starmap-good-picker.js';
+import { GoodOffers, RETRY_GOOD } from '/js/starmap/starmap-good.js';
+import { bindPopover } from '/js/starmap/starmap-popover.js';
+import {
+    blockOf,
+    blocksOn,
+    layerOf,
+    registerStockLayers,
+    stockNotes,
+} from '/js/starmap/starmap-stock-layers.js';
+import { StockPlaces } from '/js/starmap/starmap-stock-places.js';
+
+/** @import { MapChoices } from '/js/starmap/starmap-choices.js' */
+/** @import { Good, GoodAnswer } from '/js/starmap/starmap-good.js' */
+/** @import { LayerRegistry } from '/js/starmap/starmap-layers.js' */
+/** @import { ReadNote } from '/js/starmap/starmap-notes.js' */
+/** @import { StockBlock } from '/js/starmap/starmap-stock-places.js' */
+/** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
+
+/**
+ * The elements of the filters.
+ *
+ * @typedef {object} FilterParts
+ * @property {HTMLElement} menu the button with its panel
+ * @property {HTMLElement} chips the row of the chips
+ * @property {HTMLSelectElement} good the field for a commodity or item
+ * @property {HTMLElement} sides the switch between buying and selling
+ */
+
+/**
+ * What the filters work on.
+ *
+ * @typedef {object} FilterSubject
+ * @property {StarmapModel} model the loaded objects, which take the filter over
+ * @property {LayerRegistry} layers the layers, which get those with stock
+ * @property {MapChoices} choices what the browser remembers
+ */
+
+/**
+ * Asks the backend.
+ *
+ * @typedef {object} FilterReads
+ * @property {(good: Good) => Promise<GoodAnswer>} offers reads the places of a good
+ * @property {(block: StockBlock) => Promise<ApiDto<'StarmapStockPlacesDto'>>} stock reads the places
+ *     of a stock block
+ */
+
+/**
+ * Hears of the filters.
+ *
+ * @typedef {object} FilterHandlers
+ * @property {() => void} onChange hears that other places show
+ * @property {() => void} onChoice hears that a choice has to be remembered
+ * @property {() => void} onResult hears that a member has to be told what the filters leave
+ */
+
+/** Holds the filters with everything they read. */
+export class MapFiltering {
+    /**
+     * @param {FilterParts} parts the elements
+     * @param {FilterSubject} subject what the filters work on
+     * @param {FilterReads} reads asks the backend
+     * @param {FilterHandlers} handlers hears of the filters
+     */
+    constructor(parts, subject, reads, handlers) {
+        this.parts = parts;
+        this.subject = subject;
+        this.handlers = handlers;
+        this.filter = new MapFilter(subject.choices.filter);
+        subject.model.filter = this.filter;
+        this.stock = new StockPlaces(reads.stock, () => this.followStock());
+        registerStockLayers(subject.layers, this.stock);
+        this.goods = new GoodOffers(reads.offers, () => this.followGood());
+        /**
+         * The good whose places were told last.
+         *
+         * @type {Good | null}
+         */
+        this.told = null;
+        this.picker = new GoodPicker(parts.good, parts.sides, (good) => {
+            this.filter.setGood(good);
+            this.apply();
+        });
+        this.button = /** @type {HTMLElement} */ (parts.menu.querySelector('[aria-controls]'));
+        this.bind();
+    }
+
+    /** @returns {{ good: Good, answer: GoodAnswer } | null} the good on screen with its offers */
+    get offers() {
+        return this.goods.shown;
+    }
+
+    /** @returns {ReadNote[]} what the map says about the running reads */
+    get notes() {
+        return [...stockNotes(this.subject.layers, this.stock), ...this.goods.notes];
+    }
+
+    /** @returns {string} how many filters are set */
+    get summary() {
+        return this.button.getAttribute('aria-label') ?? '';
+    }
+
+    /**
+     * Renders button, chips and panel.
+     *
+     * @param {string | null} system the star system on screen, or null for the overview
+     */
+    render(system) {
+        const { model, layers } = this.subject;
+        renderFilter(this.parts, this.filter, model, system, blocksOn(layers).map(layerOf));
+    }
+
+    /** Reads again what has no other way to stay current: the shown stock and the prices. */
+    refresh() {
+        this.readStock();
+        this.goods.again();
+    }
+
+    /** Reads where the stock of the layers that are on lies. */
+    readStock() {
+        blocksOn(this.subject.layers).forEach((block) => this.stock.of(block).load());
+    }
+
+    /**
+     * Reads something again that failed.
+     *
+     * @param {string} what the `retry` of its note
+     * @returns {boolean} whether the filters read it
+     */
+    retry(what) {
+        const block = blockOf(what);
+        if (block) this.stock.of(block).load();
+        else if (what === RETRY_GOOD) this.goods.again();
+        return block !== null || what === RETRY_GOOD;
+    }
+
+    /**
+     * Takes the step of a clicked button.
+     *
+     * @param {Event} event the click
+     * @returns {boolean} whether it was a step of the filters
+     */
+    step(event) {
+        if (!takeFilterStep(this.filter, event)) return false;
+        this.apply();
+        return true;
+    }
+
+    /** Remembers the filters, asks for the good they name, and shows and tells what they leave. */
+    apply() {
+        this.subject.choices.filter = this.filter.choices;
+        this.handlers.onChoice();
+        this.goods.want(this.filter.good);
+        this.followStock();
+        this.followGood();
+        this.handlers.onResult();
+    }
+
+    /**
+     * Shows or hides a layer and remembers it. The stock of a layer is read once it is on.
+     *
+     * @param {string} id the layer
+     * @param {boolean} on whether it shows
+     */
+    switchLayer(id, on) {
+        const { choices, layers } = this.subject;
+        choices.layers[id] = on;
+        layers.switchTo(id, on);
+        const block = blockOf(id);
+        if (block && on) {
+            this.stock.of(block).load();
+        } else if (block) {
+            this.stock.of(block).rest();
+            this.followStock();
+        }
+        this.handlers.onChoice();
+    }
+
+    /**
+     * Shows where the stock of the layers that are on lies, and filters by it. While a block was never
+     * read the last filter stays.
+     */
+    followStock() {
+        const { filter, stock } = this;
+        const shown = blocksOn(this.subject.layers);
+        if (shown.length === 0) filter.setWithStock(false);
+        stock.source = filter.source;
+        if (filter.withStock) filter.stockPlaces = stock.matches(shown) ?? filter.stockPlaces;
+        this.handlers.onChange();
+    }
+
+    /** Shows the places of the good, and tells them once when a new one is answered. */
+    followGood() {
+        this.filter.goodPlaces = this.goods.places;
+        this.picker.show(this.filter.good);
+        this.handlers.onChange();
+        const answered = this.goods.shown?.good ?? null;
+        if (answered !== null && answered !== this.told) this.handlers.onResult();
+        this.told = answered;
+    }
+
+    /** Binds panel and chips. */
+    bind() {
+        const { panel, close } = bindPopover(this.parts.menu);
+        panel.addEventListener('click', (event) => {
+            const done = /** @type {Element} */ (event.target).closest('[data-map-filter-done]');
+            if (done) close();
+            else this.step(event);
+        });
+        panel.addEventListener('change', (event) => {
+            const input = /** @type {HTMLInputElement} */ (event.target);
+            if (input.dataset.mapLayer) {
+                this.switchLayer(input.dataset.mapLayer, input.checked);
+            } else if (input.hasAttribute('data-map-with-stock')) {
+                this.filter.setWithStock(input.checked);
+                this.apply();
+            }
+        });
+        this.parts.chips.addEventListener('click', (event) => {
+            if (this.step(event) && !this.filter.changed) this.button.focus();
+        });
+    }
+}

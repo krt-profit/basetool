@@ -27,11 +27,7 @@ import { GLOBE_VIEW, MapArea } from '/js/starmap/starmap-area.js';
 import { readChoices, storeChoices } from '/js/starmap/starmap-choices.js';
 import { renderCrumbs } from '/js/starmap/starmap-crumbs.js';
 import { PlaceDetails } from '/js/starmap/starmap-details.js';
-import { MapFilter } from '/js/starmap/starmap-filter.js';
-import { takeFilterStep } from '/js/starmap/starmap-filter-actions.js';
-import { renderFilter } from '/js/starmap/starmap-filter-panel.js';
-import { GoodOffers, RETRY_GOOD } from '/js/starmap/starmap-good.js';
-import { GoodPicker } from '/js/starmap/starmap-good-picker.js';
+import { MapFiltering } from '/js/starmap/starmap-filtering.js';
 import { LayerRegistry } from '/js/starmap/starmap-layers.js';
 import { levelHeading, listHeading, renderPlaceList } from '/js/starmap/starmap-list.js';
 import { StarmapLoader } from '/js/starmap/starmap-loader.js';
@@ -40,18 +36,10 @@ import { isPlace, StarmapModel } from '/js/starmap/starmap-model.js';
 import { renderNotes, RETRY_ALL, RETRY_GLOBE } from '/js/starmap/starmap-notes.js';
 import { overviewTab } from '/js/starmap/starmap-overview-tab.js';
 import { SidePanels } from '/js/starmap/starmap-panels.js';
-import { bindPopover } from '/js/starmap/starmap-popover.js';
 import { findPlaces } from '/js/starmap/starmap-search.js';
 import { lowerFullSheet, raiseSheet } from '/js/starmap/starmap-sheet.js';
 import { ShopsTab } from '/js/starmap/starmap-shops-tab.js';
 import { stockSigns } from '/js/starmap/starmap-signs.js';
-import {
-    blockOf,
-    blocksOn,
-    registerStockLayers,
-    stockNotes,
-} from '/js/starmap/starmap-stock-layers.js';
-import { StockPlaces } from '/js/starmap/starmap-stock-places.js';
 import { StockTab } from '/js/starmap/starmap-stock-tab.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 import { tradeTab } from '/js/starmap/starmap-trade-tab.js';
@@ -86,10 +74,6 @@ function pageElement(id) {
 function initStarmap() {
     const crumbs = pageElement('starmap-crumbs');
     const menu = pageElement('starmap-menu');
-    const filterParts = {
-        menu: pageElement('starmap-filter'),
-        chips: pageElement('starmap-chips'),
-    };
     const panel = pageElement('starmap-places');
     const detailsPanel = pageElement('starmap-details');
     const heading = pageElement('starmap-list-heading');
@@ -101,38 +85,42 @@ function initStarmap() {
         alerts: pageElement('starmap-alerts'),
     };
 
-    const filterButton = /** @type {HTMLElement} */ (
-        filterParts.menu.querySelector('[aria-controls]')
-    );
-
     const storage = () => window.localStorage;
     const choices = readChoices(storage);
     const layers = new LayerRegistry();
     Object.entries(choices.layers).forEach(([id, on]) => layers.switchTo(id, on));
 
     const model = new StarmapModel();
-    const filter = new MapFilter(choices.filter);
-    model.filter = filter;
-    const stock = new StockPlaces(
-        (block) => krtFetch.getJson(`${PAGE_URL}/matches/stock?block=${block}`),
-        render,
-    );
-    registerStockLayers(layers, stock);
-    const goods = new GoodOffers(({ type, id, side }) => {
-        const query = type === 'commodity' ? { id, side } : { id };
-        return krtFetch.getJson(`${PAGE_URL}/matches/${type}?${new URLSearchParams(query)}`);
-    }, followGood);
-    /** The good whose places were said last. */
-    let told = goods.wanted;
-    const goodPicker = new GoodPicker(
-        /** @type {HTMLSelectElement} */ (pageElement('starmap-good')),
-        pageElement('starmap-sides'),
-        (good) => {
-            filter.setGood(good);
-            applyFilter();
+    const filtering = new MapFiltering(
+        {
+            menu: pageElement('starmap-filter'),
+            chips: pageElement('starmap-chips'),
+            good: /** @type {HTMLSelectElement} */ (pageElement('starmap-good')),
+            sides: pageElement('starmap-sides'),
+        },
+        { model, layers, choices },
+        {
+            offers: ({ type, id, side }) => {
+                const query = type === 'commodity' ? { id, side } : { id };
+                return krtFetch.getJson(
+                    `${PAGE_URL}/matches/${type}?${new URLSearchParams(query)}`,
+                );
+            },
+            stock: (block) => krtFetch.getJson(`${PAGE_URL}/matches/stock?block=${block}`),
+        },
+        {
+            onChange: () => {
+                map.stage.forget();
+                render();
+            },
+            onChoice: applyChoices,
+            onResult: () => {
+                const state = listState();
+                const named = state.focus !== null || state.offers !== null;
+                map.say(named ? listHeading(state) : filtering.summary);
+            },
         },
     );
-
     let listTimer = 0;
     let sayTimer = 0;
     /** What is searched, and the area that was on screen when it was typed. */
@@ -196,15 +184,8 @@ function initStarmap() {
     /** Reads stock and prices on screen again, which have no other way to stay current. */
     function refresh() {
         details.refresh();
-        readStock();
-        goods.again();
+        filtering.refresh();
     }
-
-    /** Reads where the stock of the layers that are on lies. */
-    function readStock() {
-        blocksOn(layers).forEach((block) => stock.of(block).load());
-    }
-
     /**
      * Finds the star system of a level.
      *
@@ -224,7 +205,7 @@ function initStarmap() {
         const { term, area } = search;
         if (term === '') return null;
         const found = findPlaces(model, term, area);
-        const hits = found.filter(({ object }) => !isPlace(object) || filter.matches(object));
+        const hits = found.filter(({ object }) => !isPlace(object) || model.filter.matches(object));
         return {
             hits,
             outside: found.length - hits.length,
@@ -273,7 +254,7 @@ function initStarmap() {
                       onScreen.behind.has(id),
             behind: onScreen?.behind,
             search: searchState(),
-            offers: goods.shown && { ...goods.shown, ...pending() },
+            offers: filtering.offers && { ...filtering.offers, ...pending() },
         };
     }
 
@@ -282,7 +263,7 @@ function initStarmap() {
         map.render(levelHeading({ model, focus: map.place.focus }));
         const state = listState();
         renderCrumbs(crumbs, model, state.focus);
-        renderFilter(filterParts, filter, model, systemOf(state.focus));
+        filtering.render(systemOf(state.focus));
         heading.textContent = listHeading(state);
         grip.textContent = heading.textContent;
         renderPlaceList(list, state);
@@ -290,8 +271,7 @@ function initStarmap() {
         panels.follow(state.selected);
         renderNotes(regions, loader, model, [
             { name: mapText('globe'), retry: RETRY_GLOBE, state: map.globe },
-            ...stockNotes(layers, stock),
-            ...goods.notes,
+            ...filtering.notes,
         ]);
     }
 
@@ -359,46 +339,6 @@ function initStarmap() {
         render();
     }
 
-    /**
-     * Takes a step of the filter, remembers it and shows what it leaves. The step changes neither
-     * level nor choice.
-     *
-     * @param {Event} event the click
-     * @returns {boolean} whether it was a step of the filter
-     */
-    function stepFilter(event) {
-        if (!takeFilterStep(filter, event)) return false;
-        applyFilter();
-        return true;
-    }
-
-    /** Remembers the filters, asks for the good they name, and shows and says what they leave. */
-    function applyFilter() {
-        choices.filter = filter.choices;
-        storeChoices(storage, choices);
-        goods.want(filter.good);
-        followGood();
-        sayFilter();
-    }
-
-    /** Says what the filters leave. */
-    function sayFilter() {
-        const state = listState();
-        const named = state.focus !== null || state.offers;
-        map.say(named ? listHeading(state) : filterButton.getAttribute('aria-label') || '');
-    }
-
-    /** Shows the places of the good, and says them once when a new one is answered. */
-    function followGood() {
-        filter.goodPlaces = goods.places;
-        goodPicker.show(filter.good);
-        map.stage.forget();
-        render();
-        const answered = goods.shown?.good ?? null;
-        if (answered !== null && answered !== told) sayFilter();
-        told = answered;
-    }
-
     /** Loads the 3D drawing when the member chose the view that needs it. */
     function wantGlobe() {
         if (choices.view === GLOBE_VIEW) map.loadGlobe();
@@ -409,17 +349,8 @@ function initStarmap() {
         const step = /** @type {Element} */ (event.target).closest('[data-map-level]');
         if (step instanceof HTMLElement) map.go(step.dataset.mapLevel || null);
     });
-    const { panel: filterPanel, close: closeFilter } = bindPopover(filterParts.menu);
-    filterPanel.addEventListener('click', (event) => {
-        const done = /** @type {Element} */ (event.target).closest('[data-map-filter-done]');
-        if (done) closeFilter();
-        else stepFilter(event);
-    });
-    filterParts.chips.addEventListener('click', (event) => {
-        if (stepFilter(event) && !filter.changed) filterButton.focus();
-    });
     list.addEventListener('click', (event) => {
-        if (stepFilter(event)) return;
+        if (filtering.step(event)) return;
         const row = /** @type {Element} */ (event.target).closest('[data-map-id]');
         const id = row instanceof HTMLElement ? row.dataset.mapId : undefined;
         if (id) map.open(id);
@@ -428,12 +359,9 @@ function initStarmap() {
         const action = /** @type {Element} */ (event.target).closest('[data-map-retry]');
         const what = action instanceof HTMLElement ? action.dataset.mapRetry : undefined;
         if (!what) return;
-        const block = blockOf(what);
         if (what === RETRY_ALL) loader.start();
         else if (what === RETRY_GLOBE) map.loadGlobe();
-        else if (what === RETRY_GOOD) goods.again();
-        else if (block) stock.of(block).load();
-        else loader.retry(what);
+        else if (!filtering.retry(what)) loader.retry(what);
         /** @type {HTMLElement | null} */ (crumbs.querySelector('[aria-current]'))?.focus();
     });
     bindMenu(menu, {
@@ -442,14 +370,7 @@ function initStarmap() {
             applyChoices();
             wantGlobe();
         },
-        onLayer: (id, on) => {
-            choices.layers[id] = on;
-            layers.switchTo(id, on);
-            const block = blockOf(id);
-            if (block && on) stock.of(block).load();
-            else if (block) stock.of(block).rest();
-            applyChoices();
-        },
+        onLayer: (id, on) => filtering.switchLayer(id, on),
         onStars: (on) => {
             choices.stars = on;
             applyChoices();
@@ -457,7 +378,7 @@ function initStarmap() {
     });
     applyChoices();
     wantGlobe();
-    readStock();
+    filtering.readStock();
     loader.start();
 }
 

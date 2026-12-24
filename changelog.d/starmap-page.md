@@ -17,6 +17,8 @@
   Systeme, stehen als Chips auf der Karte und werden je Browser gemerkt.
 - Die Sternenkarte findet alle Orte, die eine Ware kaufen oder verkaufen oder einen Gegenstand führen,
   den besten Preis zuerst und mit dem Alter des Preises.
+- *Nur Orte mit Bestand* zeigt auf der Sternenkarte allein die Orte, an denen eigener Bestand oder
+  Bestand der Einheit liegt.
 - Der Reiter *Handel* eines Ortes nennt je Warenterminal Verladung, größte Kiste und die Preise mit
   Angebot, Nachfrage und Alter. Ein abgelaufener Preis bleibt gedämpft stehen.
 - Der Reiter *Läden* zeigt die Läden eines Ortes und ihre Artikel mit Preis und Alter, durchsuchbar und
