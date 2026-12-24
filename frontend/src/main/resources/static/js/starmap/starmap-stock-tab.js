@@ -166,15 +166,17 @@ export class StockTab {
     }
 
     /**
-     * Reads the stock at a place, as many pages of each section as were shown before. The rows of an
+     * Reads the stock at a place, as many pages of each section as are shown by then. The rows of an
      * answer a later question overtook are dropped.
      *
      * @param {string} place the place
-     * @returns {Promise<ApiDto<'StarmapStockDto'>>} the stock
+     * @returns {Promise<ApiDto<'StarmapStockDto'>>} the stock; rejects when a page failed, which leaves
+     *     the rows on screen as they are
      */
     async read(place) {
         const question = ++this.asked;
         const url = `/starmap/places/${encodeURIComponent(place)}/stock`;
+        /** @type {Map<string, PagedRows<StockRow>>} */
         const shown = place === this.place ? this.lists : new Map();
         /** @type {ApiDto<'StarmapStockDto'>} */
         const stock = await krtFetch.getJson(url);
@@ -192,7 +194,13 @@ export class StockTab {
             );
             lists.set(id, list);
         }
-        await Promise.all([...lists].map(([id, list]) => list.readUpTo(shown.get(id)?.pages ?? 1)));
+        const behind = () => [...lists].filter(([id, list]) => list.isBehind(shown.get(id)));
+        for (let late = behind(); late.length > 0; late = behind()) {
+            await Promise.all(late.map(([id, list]) => list.catchUp(shown.get(id))));
+        }
+        if ([...lists.values()].some(({ state }) => state === 'failed')) {
+            throw new Error('A page of the stock was not read again');
+        }
         if (question === this.asked) {
             this.place = place;
             this.lists = lists;

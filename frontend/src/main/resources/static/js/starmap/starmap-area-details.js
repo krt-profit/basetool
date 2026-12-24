@@ -92,7 +92,7 @@ export class AreaDetails {
      * @param {AreaParts} parts the elements
      * @param {StarmapModel} model the loaded objects
      * @param {StockPlaces} stock the places with stock
-     * @param {(good: Good) => Promise<GoodAnswer>} readOffers reads the places of a good
+     * @param {(good: Good) => Promise<GoodAnswer | null>} readOffers reads the places of a good
      * @param {AreaHandlers} handlers hears what a member does
      */
     constructor(parts, model, stock, readOffers, handlers) {
@@ -168,7 +168,8 @@ export class AreaDetails {
     }
 
     /**
-     * Renders the best price of each side. An expired or unknown one is never the best.
+     * Renders the best price of each side for the wanted commodity, never one of the commodity before.
+     * An expired or unknown one is never the best.
      *
      * @param {MapObject[]} places the places of the area
      * @returns {KrtHtml} the section, empty without a commodity
@@ -178,7 +179,7 @@ export class AreaDetails {
         if (wanted === null) return krtHtml``;
         const here = new Map(places.map((place) => [place.id, place]));
         const rows = TRADE_SIDES.flatMap((side) => {
-            const shown = this.prices[side].shown;
+            const shown = this.prices[side].current;
             const best = shown?.answer.offers?.find(
                 ({ placeId, price, age }) =>
                     here.has(placeId ?? '') && price != null && age !== 'EXPIRED',
@@ -189,7 +190,7 @@ export class AreaDetails {
         });
         const news = TRADE_SIDES.map((side) => this.prices[side].reading?.news ?? null);
         const quiet = news.every((state) => state === null);
-        const name = this.prices.BUY.shown?.good.name || wanted.name || mapText('good.unnamed');
+        const name = wanted.name || this.prices.SELL.wanted?.name || mapText('good.unnamed');
         return krtHtml`<h3 class="place-list__title">${mapText('area.prices', name)}</h3>${
             rows.length > 0 ? krtHtml`<ul class="place-list">${rows}</ul>` : ''
         }${newsNote(news)}${

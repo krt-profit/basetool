@@ -88,6 +88,31 @@ function elapse() {
     reads[2].resolve('new');
     await rest();
     assert.equal(reads.length, 3, 'what nobody needs is not read again');
+
+    const refusal = Object.assign(new Error('slow down'), { status: 429, retryAfter: 7 });
+    read.load();
+    reads[3].reject(refusal);
+    await rest();
+    read.load();
+    assert.equal(reads.length, 4, 'nobody goes around a refusal');
+    elapse();
+    assert.equal(reads.length, 5, 'it is read when the refusal ends');
+
+    read.rest();
+    reads[4].reject(refusal);
+    await rest();
+    elapse();
+    assert.equal(reads.length, 5, 'a refusal nobody waits for is not tried again');
+    read.load();
+    assert.equal(reads.length, 6);
+
+    reads[5].reject(refusal);
+    await rest();
+    read.rest();
+    read.load();
+    assert.equal(reads.length, 6, 'who comes back waits for the end of the refusal');
+    elapse();
+    assert.equal(reads.length, 7);
 }
 
 {

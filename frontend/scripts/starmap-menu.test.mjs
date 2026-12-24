@@ -25,6 +25,7 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { flattenModule } from './flatten-module.mjs';
+import { TEXTS } from './starmap-dictionary.mjs';
 
 /** An element that knows the parts a test gives it and keeps what is set on it. */
 class FakeElement {
@@ -74,7 +75,7 @@ class FakeElement {
 const page = new FakeElement();
 const context = vm.createContext({
     window: {
-        krtMapI18n: new Proxy({}, { get: (_target, key) => `${String(key)}{0}` }),
+        krtMapI18n: TEXTS,
         krtI18nText: (value) => value,
     },
     document: page,

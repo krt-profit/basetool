@@ -256,10 +256,11 @@ accepted this.
 - Counts per kind and per equipment („Raffinerie 3"), and per stock source the entries and places
   („Mein Lager: 14 Einträge an 3 Orten"). The counts ignore the filters. Amounts are never summed.
 - Choosing a count sets the map's filter (REQ-MAP-022); the filter's chip flashes, and a message
-  offers *Rückgängig*. Choosing a stock source switches on its block and *Nur Orte mit Bestand* and
-  narrows both to that source.
+  offers *Rückgängig*, which hands the keyboard focus to the filter button. Choosing a stock source
+  switches on its block and *Nur Orte mit Bestand* and narrows both to that source.
 - A search for one commodity sets the commodity filter and names the area's best buy and sell price
-  with place and age. An expired or unknown price is never the best.
+  with place and age. An expired or unknown price is never the best, and neither price nor name of the
+  commodity before stands there while the next one loads or fails.
 - The details read both stock blocks while they are open, whatever stock layers are on.
 
 **Acceptance**
@@ -285,7 +286,10 @@ accepted this.
   dir"). A section's count is the number of entries its rows stand for; the tab's count adds them up,
   an entry that stands in both blocks counted once.
 - The tab is read again each time it opens and when the window returns to the front, and keeps the
-  pages of a section that were loaded. A tab that failed to load stays and offers to be read again.
+  pages of a section that were loaded, one asked for meanwhile included.
+- A tab of the details that never loaded says so and offers to be read again. Once it has loaded, a
+  failed read keeps its content with an open shop, its page and the typed text, and a note above it
+  („Nicht aktualisiert. Du siehst den letzten Stand.") offers *Erneut versuchen*.
 
 **Nothing leaks.** These rules bind every read of stock on the map:
 
@@ -303,6 +307,7 @@ accepted this.
   for a member, a Logistician, an officer and an admin.
 - [x] Another member's ship at a place changes no row, count, sign or filter result for an officer.
 - [x] A place where only entries outside the caller's reach lie looks the same as an empty one.
+- [x] A failed read of an open tab leaves what it shows and adds the note.
 
 #### REQ-MAP-021 — Two layers mark the places with stock
 
@@ -357,6 +362,10 @@ accepted this.
 - *Nur Orte mit Bestand* is not remembered and switches off with the last stock layer. It reads the same
   places as the layers, so a place it leaves out lies outside the caller's stock or outside their
   rights, and the page does not tell which.
+- Switching a stock block off takes the filter by one of its sources (REQ-MAP-019) with it.
+- Emptying the field for the commodity or choosing „Keine Ware" ends its filter; typing alone changes
+  nothing. A search that failed says so in the list. Escape closes the open list first and the panel
+  then.
 - The filter panel offers the equipment that at least one loaded place has. Its numbers are those of
   the star system on screen, in the overview those of all systems, whatever the filters are.
 - A match whose kind is off stays off, and the list says „5 weitere Treffer in ausgeschalteten Arten:
@@ -370,6 +379,7 @@ accepted this.
 
 - [x] Two equipment values leave only places that have both; two kinds leave places of either.
 - [x] A failed stock filter shows the failure and keeps the last state.
+- [x] An emptied commodity field and „Keine Ware" after typing end the filter.
 
 #### REQ-MAP-024 — A commodity filter lists its places by price
 
@@ -522,8 +532,9 @@ accepted this.
   Bestand*, a stock source and a measurement.
 - Filters in a link replace the remembered ones (REQ-UI-017); a commodity is applied but not
   remembered. A link without filters leaves the remembered ones alone.
-- An unknown id opens the map with „Ort nicht gefunden". The id of an object that was merged or moved
-  opens the object it redirects to (REQ-P4K-115, REQ-P4K-116).
+- An unknown id opens the map with „Ort nicht gefunden". An unknown commodity or item is dropped
+  with „Ware oder Gegenstand nicht gefunden", without an offer to try again. The id of an object
+  that was merged or moved opens the object it redirects to (REQ-P4K-115, REQ-P4K-116).
 - Choosing an object adds a step to the browser history, a filter change does not. A link opens in the
   same tab.
 
@@ -531,6 +542,7 @@ accepted this.
 
 - [x] A copied address opens the same object, tab and filters for another member.
 - [x] A link to a moved id opens the place it redirects to.
+- [x] A link with an unknown commodity opens the map without a filter and says so.
 
 #### REQ-MAP-034 — A map symbol leads from a place name to the map, and the map leads back
 
@@ -561,7 +573,7 @@ accepted this.
   verwalten" (REQ-UI-026). The quick access finds places (REQ-UI-033).
 - Reads of commodity and stock filters share a budget of 120 per minute and member
   (`starmap.filter.budget`, REQ-SEC-033). Beyond it the last state stays with a note, and the page
-  tries again after `Retry-After`.
+  tries again after `Retry-After`, never before, whatever the member switches meanwhile.
 - Stock is cached nowhere (`no-store`, REQ-SEC-031). Place and commodity ids travel in the query
   string. No log line and no metric label names a member, place, search text, commodity, ship or
   stock.

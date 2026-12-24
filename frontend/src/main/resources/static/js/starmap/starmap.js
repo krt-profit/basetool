@@ -135,6 +135,10 @@ function initStarmap() {
                 const named = state.focus !== null || state.offers !== null;
                 map.say(named ? listHeading(state) : filtering.summary);
             },
+            onUnknown: () => {
+                openArea();
+                message.show(mapText('good.notFound'));
+            },
         },
     );
     const chosenRow = new ChosenRow(list, panel);
@@ -207,6 +211,7 @@ function initStarmap() {
         panel: detailsPanel,
         head: pageElement('starmap-details-head'),
         tabs: pageElement('starmap-details-tabs'),
+        note: pageElement('starmap-details-note'),
         body: pageElement('starmap-details-body'),
     };
     const area = new AreaDetails(

@@ -22,6 +22,7 @@
 import '/js/kernel/krt-catalog-search.js';
 import { krtComboboxRemoteSources } from '/js/kernel/krt-combobox-sources.js';
 import { krtSearchableSelect } from '/js/kernel/krt-searchable-select.js';
+import { mapText } from '/js/starmap/starmap-text.js';
 
 /** @import { Good } from '/js/starmap/starmap-good.js' */
 
@@ -46,7 +47,10 @@ export class GoodField {
      */
     constructor(select, types, onChange) {
         const { id } = select;
+        /** The value of the good the page knows of; the combobox also tells of typing alone. */
+        this.known = '';
         krtSearchableSelect(select, {
+            noResultsText: mapText('noHits'),
             remoteSource: async (query) => {
                 const found = await Promise.all(
                     types.map(async (type) =>
@@ -59,7 +63,12 @@ export class GoodField {
             },
         });
         this.input = /** @type {HTMLInputElement} */ (document.getElementById(id));
-        this.input.addEventListener('change', onChange);
+        this.input.addEventListener('change', () => {
+            const { value } = this.selection;
+            if (value === this.known) return;
+            this.known = value;
+            onChange();
+        });
     }
 
     /** @returns {FoundGood | null} what the member chose, or null without a good */
@@ -79,6 +88,7 @@ export class GoodField {
         const value = good === null ? '' : `${good.type}${TYPE_END}${good.id}`;
         const label = good?.name ?? '';
         const shown = this.selection;
+        this.known = value;
         if (shown.value !== value || shown.label !== label) {
             this.input.krtCombobox?.setValue(value, label);
         }

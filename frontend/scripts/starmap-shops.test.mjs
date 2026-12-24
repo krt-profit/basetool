@@ -22,6 +22,7 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { flattenModule } from './flatten-module.mjs';
+import { TEXTS } from './starmap-dictionary.mjs';
 
 /** The reads that wait for their answer. */
 const reads = [];
@@ -32,7 +33,7 @@ const context = vm.createContext({
     HTMLElement: class {},
     document: { activeElement: null, documentElement: { lang: 'de' } },
     window: {
-        krtMapI18n: new Proxy({}, { get: (_target, key) => `${String(key)}{0}` }),
+        krtMapI18n: TEXTS,
         krtI18nText: (value) => value,
         setTimeout: (run) => timers.push(run),
         clearTimeout: () => timers.splice(0),
@@ -318,4 +319,29 @@ const items = (count, from = 0) =>
     assert.equal(page.region.markup.match(/is-updated/g).length, 1);
     assert.equal(page.tab.opened, 'arms', 'the shop stays open');
     assert.equal(page.said.length, said);
+}
+
+{
+    const page = await openTab();
+    page.click({ shopId: 'arms' });
+    await page.answer({ content: items(50), totalElements: 160 });
+    const again = page.tab.read('lorville', true);
+    await page.answer(SHOPS);
+    page.click({ more: 'items' });
+    const pressed = page.answer({ content: items(50, 50), totalElements: 160 }, 1);
+    assert.match(await pressed, /page=1$/);
+    assert.match(await page.answer({ content: items(50), totalElements: 160 }), /page=0$/);
+    assert.match(await page.answer({ content: items(50, 50), totalElements: 160 }), /page=1$/);
+    await again;
+    page.render();
+    assert.match(page.region.markup, /Item 99</, 'a page asked for meanwhile stays');
+
+    const failing = page.tab.read('lorville', true);
+    await page.answer(SHOPS);
+    const failed = assert.rejects(failing, 'the tab hears that the items are the old ones');
+    await page.answer(null);
+    await failed;
+    page.render();
+    assert.equal(page.tab.opened, 'arms');
+    assert.match(page.region.markup, /Item 99</, 'and they stay');
 }

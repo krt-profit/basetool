@@ -181,16 +181,21 @@ export class ShopsTab {
         return shops;
     }
 
-    /** Reads the items of the open shop again, as many as are on screen. A failure leaves them. */
+    /**
+     * Reads the items of the open shop again, as many as are on screen by then.
+     *
+     * @returns {Promise<void>} settles when they are shown; rejects when a page failed, which leaves
+     *     the items as they are
+     */
     async reread() {
         const { items, opened } = this;
-        if (items === null || opened === null) return;
+        if (items === null || opened === null || items.pages === 0) return;
         const next = this.itemsOf(opened);
         next.query = items.query;
-        await next.readUpTo(items.pages);
-        if (this.items === items && next.state === 'ready' && next.query === items.query) {
-            this.items = next;
-        }
+        await next.catchUp(items);
+        if (this.items !== items || next.query !== items.query) return;
+        if (next.state === 'failed') throw new Error('The items of the shop were not read again');
+        this.items = next;
     }
 
     /**

@@ -29,8 +29,24 @@ import { krtFetch } from '/js/kernel/krt-fetch.js';
 /** The page's path, also the base of its reads. */
 const PAGE_URL = '/starmap';
 
-/** The HTTP status of an object the map does not have. */
-const NOT_FOUND = 404;
+/** The HTTP statuses of an id that is malformed or that nothing has. */
+const UNKNOWN = [400, 404];
+
+/**
+ * Lets a read of something unknown answer with nothing.
+ *
+ * @template T
+ * @param {Promise<T>} read the read
+ * @returns {Promise<T | null>} its answer, or null for an unknown id
+ */
+async function known(read) {
+    try {
+        return await read;
+    } catch (error) {
+        if (UNKNOWN.includes(/** @type {KrtReadError} */ (error).status ?? 0)) return null;
+        throw error;
+    }
+}
 
 /** @returns {Promise<MapOverview>} the overview */
 export function readOverview() {
@@ -53,25 +69,20 @@ export function readSystem(id) {
  * @param {string} id its present or a former id
  * @returns {Promise<ObjectAddress | null>} where it lies, or null when the map does not have it
  */
-export async function readObject(id) {
-    try {
-        return await krtFetch.getJson(`${PAGE_URL}/objects/${encodeURIComponent(id)}`);
-    } catch (error) {
-        if (/** @type {KrtReadError} */ (error).status === NOT_FOUND) return null;
-        throw error;
-    }
+export function readObject(id) {
+    return known(krtFetch.getJson(`${PAGE_URL}/objects/${encodeURIComponent(id)}`));
 }
 
 /**
  * Reads the places of a commodity or item.
  *
  * @param {Good} good the good
- * @returns {Promise<GoodAnswer>} its places
+ * @returns {Promise<GoodAnswer | null>} its places, or null for an unknown good
  */
 export function readOffers({ type, id, side }) {
     const query = new URLSearchParams({ id });
     if (type === 'commodity') query.set('side', side);
-    return krtFetch.getJson(`${PAGE_URL}/matches/${type}?${query}`);
+    return known(krtFetch.getJson(`${PAGE_URL}/matches/${type}?${query}`));
 }
 
 /**

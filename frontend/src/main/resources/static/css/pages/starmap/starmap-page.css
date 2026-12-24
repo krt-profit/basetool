@@ -38,6 +38,9 @@
     .map-page__panel > .tab-nav .tab {
         padding-inline: var(--space-2);
     }
+    .place-note:not(:empty) {
+        padding: var(--space-2) var(--space-3);
+    }
     .place-facts {
         margin: 0;
         padding: var(--space-1) var(--space-3) var(--space-3);

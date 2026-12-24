@@ -26,6 +26,7 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { flattenModule } from './flatten-module.mjs';
+import { TEXTS } from './starmap-dictionary.mjs';
 
 const source = flattenModule([
     'starmap/starmap-navigator.js',
@@ -39,7 +40,7 @@ const source = flattenModule([
     'starmap/starmap-voice.js',
 ]);
 globalThis.window = {
-    krtMapI18n: new Proxy({}, { get: (_target, key) => `${String(key)}{0}` }),
+    krtMapI18n: TEXTS,
     krtI18nText: (value) => value,
 };
 const {

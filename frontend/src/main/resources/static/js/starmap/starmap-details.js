@@ -24,7 +24,7 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { renderHead } from '/js/starmap/starmap-details-head.js';
-import { retryNote, waitNote } from '/js/starmap/starmap-load-notes.js';
+import { retryNote, staleNote, waitNote } from '/js/starmap/starmap-load-notes.js';
 import { updateRegion } from '/js/starmap/starmap-region.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 import { applyTones } from '/js/starmap/starmap-tones.js';
@@ -70,6 +70,7 @@ import { applyTones } from '/js/starmap/starmap-tones.js';
  * @property {HTMLElement} panel the panel
  * @property {HTMLElement} head its head
  * @property {HTMLElement} tabs the row of tabs
+ * @property {HTMLElement} note says that the open tab could not be read again
  * @property {HTMLElement} body the part below the tabs
  */
 
@@ -126,12 +127,14 @@ export class PlaceDetails {
             const id = button instanceof HTMLElement ? button.dataset.detailsTab : undefined;
             if (id) this.open(id);
         });
-        parts.body.addEventListener('click', (event) => {
-            const target = /** @type {Element} */ (event.target);
-            const current = this.current();
-            if (!current || !target.closest('[data-details-retry]')) return;
-            if (this.loadOf(current.id).state === 'failed') this.load(current.id, true);
-        });
+        for (const region of [parts.note, parts.body]) {
+            region.addEventListener('click', (event) => {
+                const target = /** @type {Element} */ (event.target);
+                const current = this.current();
+                if (!current || !target.closest('[data-details-retry]')) return;
+                if (this.loadOf(current.id).state === 'failed') this.load(current.id, true);
+            });
+        }
         tabs.forEach((tab) => tab.bind?.(parts.body, () => this.render()));
     }
 
@@ -215,7 +218,8 @@ export class PlaceDetails {
     }
 
     /**
-     * Reads what a tab shows. An answer for a place that is no longer on screen is dropped.
+     * Reads what a tab shows. An answer for a place that is no longer on screen is dropped; a failure
+     * keeps what was read before.
      *
      * @param {string} id the tab
      * @param {boolean} [pressed] whether a button asked for it
@@ -235,7 +239,7 @@ export class PlaceDetails {
         try {
             done = { state: 'ready', data: await tab.read(place, data !== null), pressed: false };
         } catch (_e) {
-            done = { state: 'failed', data: null, pressed: false };
+            done = { state: 'failed', data, pressed: false };
         }
         if (loads !== this.loads || loads.get(id) !== running) return;
         if (done.state === 'ready' || !running.due) loads.set(id, done);
@@ -254,7 +258,8 @@ export class PlaceDetails {
     }
 
     /**
-     * Lists the tabs the place has. One that failed to load stays, so it can be read again.
+     * Lists the tabs the place has. One that never loaded because it failed stays, so it can be read
+     * again.
      *
      * @param {MapObject} object the place
      * @returns {{ tab: DetailsTab, count: number | null }[]} the tabs with their counts
@@ -265,7 +270,8 @@ export class PlaceDetails {
             .map((tab) => {
                 const { state, data } = this.loadOf(tab.id);
                 const count = tab.count(object, data);
-                return { tab, count: count === 0 && state === 'failed' ? null : count };
+                const unread = state === 'failed' && data === null;
+                return { tab, count: count === 0 && unread ? null : count };
             })
             .filter(({ count }) => count !== 0);
     }
@@ -273,6 +279,7 @@ export class PlaceDetails {
     /** Renders the place on screen. */
     render() {
         const object = this.id === null ? undefined : this.model.objects.get(this.id);
+        this.renderNote(object && this.current());
         if (!object) return;
         const { head, tabs, body } = this.parts;
         const shown = this.tabsOf(object);
@@ -293,6 +300,21 @@ export class PlaceDetails {
         if (tab === this.shown) return;
         this.shown = tab;
         this.onTab();
+    }
+
+    /**
+     * Says above the open tab that what it shows could not be read again. The keyboard focus goes from
+     * the button to the tab when that worked.
+     *
+     * @param {DetailsTab | undefined} tab the open tab, or undefined without one
+     */
+    renderNote(tab) {
+        const { note, body } = this.parts;
+        const { state, data, pressed } = this.loadOf(tab?.id ?? '');
+        const stale = data !== null && (state === 'failed' || pressed);
+        const held = note.contains(document.activeElement);
+        updateRegion(note, stale ? staleNote(RETRY, pressed) : krtHtml``);
+        if (held && !stale) body.focus({ preventScroll: true });
     }
 
     /**

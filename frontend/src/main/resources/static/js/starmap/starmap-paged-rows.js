@@ -63,6 +63,11 @@ export class PagedRows {
         this.firstNew = -1;
     }
 
+    /** @returns {number} how many pages there are once the running read is done */
+    get coming() {
+        return this.pages + (this.state === 'loading' ? 1 : 0);
+    }
+
     /** @returns {number} how many rows are still to be read */
     get rest() {
         return Math.max(0, this.total - this.rows.length);
@@ -89,19 +94,27 @@ export class PagedRows {
     }
 
     /**
-     * Reads as many pages as another list has, so one that is read again shows as much.
+     * Whether another list has more pages, or is reading one, that this one can still read.
      *
-     * @param {number} pages how many
-     * @returns {Promise<void>} settles when they are read, or one of them failed
+     * @param {PagedRows<T> | undefined} other the other list, if there is one
+     * @returns {boolean} false as well once a page failed
      */
-    async readUpTo(pages) {
-        while (
-            this.pages < pages &&
+    isBehind(other) {
+        return (
+            this.pages < (other?.coming ?? 0) &&
             this.state !== 'failed' &&
             (this.pages === 0 || this.rest > 0)
-        ) {
-            await this.more();
-        }
+        );
+    }
+
+    /**
+     * Reads as many pages as another list has by then, so one that is read again shows as much.
+     *
+     * @param {PagedRows<T> | undefined} other the other list, if there is one
+     * @returns {Promise<void>} settles when they are read, or one of them failed
+     */
+    async catchUp(other) {
+        while (this.isBehind(other)) await this.more();
     }
 
     /**

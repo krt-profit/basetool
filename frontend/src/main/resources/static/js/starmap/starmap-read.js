@@ -46,15 +46,16 @@ export class MapRead {
         this.state = 'waiting';
         /** @type {T | null} */
         this.answer = null;
-        this.timer = 0;
         /** Whether it has to be read once more after the running read. */
         this.due = false;
+        /** Whether nobody needs the answer any more. */
+        this.resting = false;
     }
 
-    /** Reads it, also again. A second call joins the running one. */
+    /** Reads it, also again. A second call joins the running one, and a refusal is waited for. */
     async load() {
-        if (this.state === 'loading') return;
-        window.clearTimeout(this.timer);
+        this.resting = false;
+        if (this.state === 'loading' || this.state === 'limited') return;
         this.state = 'loading';
         this.onState();
         try {
@@ -65,7 +66,7 @@ export class MapRead {
             this.state = status === TOO_MANY_REQUESTS ? 'limited' : 'failed';
             if (this.state === 'limited') {
                 const wait = (retryAfter ?? DEFAULT_WAIT) * 1_000;
-                this.timer = window.setTimeout(() => this.load(), wait);
+                window.setTimeout(() => this.resume(), wait);
             }
         }
         this.onState();
@@ -74,15 +75,21 @@ export class MapRead {
         if (due) this.again();
     }
 
+    /** Ends a refusal and tries again, unless nobody needs the answer any more. */
+    resume() {
+        this.state = 'waiting';
+        if (!this.resting) this.load();
+    }
+
     /** Reads it again because it changed: after the running read, or when a refusal ends. */
     again() {
-        if (this.state === 'loading') this.due = true;
-        else if (this.state !== 'limited') this.load();
+        this.due = this.state === 'loading';
+        this.load();
     }
 
     /** Gives up the next try, because nobody needs the answer any more. */
     rest() {
-        window.clearTimeout(this.timer);
+        this.resting = true;
         this.due = false;
     }
 

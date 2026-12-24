@@ -80,7 +80,8 @@ export function goodText({ side, name }) {
 /** Holds the wanted good and the last answer. */
 export class GoodOffers {
     /**
-     * @param {(good: Good) => Promise<GoodAnswer>} ask asks for the places of a good
+     * @param {(good: Good) => Promise<GoodAnswer | null>} ask asks for the places of a good, null
+     *     for an unknown one
      * @param {() => void} onState hears of every change
      */
     constructor(ask, onState) {
@@ -88,7 +89,7 @@ export class GoodOffers {
         this.onState = onState;
         /** @type {Good | null} */
         this.wanted = null;
-        /** @type {MapRead<GoodAnswer> | null} */
+        /** @type {MapRead<GoodAnswer | null> | null} */
         this.reading = null;
         /** @type {ShownGood | null} */
         this.shown = null;
@@ -132,6 +133,16 @@ export class GoodOffers {
         );
         this.reading = reading;
         reading.load();
+    }
+
+    /** @returns {ShownGood | null} the last answer when it is one for the wanted good, else null */
+    get current() {
+        return sameGood(this.wanted, this.shown?.good ?? null) ? this.shown : null;
+    }
+
+    /** @returns {boolean} whether the wanted good does not exist */
+    get unknown() {
+        return this.reading?.state === 'ready' && this.reading.answer === null;
     }
 
     /** Asks for the wanted good again. */

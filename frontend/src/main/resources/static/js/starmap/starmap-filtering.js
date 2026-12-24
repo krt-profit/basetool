@@ -68,7 +68,8 @@ import { STOCK_BLOCKS, StockPlaces } from '/js/starmap/starmap-stock-places.js';
  * Asks the backend.
  *
  * @typedef {object} FilterReads
- * @property {(good: Good) => Promise<GoodAnswer>} offers reads the places of a good
+ * @property {(good: Good) => Promise<GoodAnswer | null>} offers reads the places of a good, null for
+ *     an unknown one
  * @property {(block: StockBlock) => Promise<ApiDto<'StarmapStockPlacesDto'>>} stock reads the places
  *     of a stock block
  */
@@ -80,6 +81,7 @@ import { STOCK_BLOCKS, StockPlaces } from '/js/starmap/starmap-stock-places.js';
  * @property {() => void} onChange hears that other places show
  * @property {() => void} onChoice hears that a choice has to be remembered
  * @property {() => void} onResult hears that a member has to be told what the filters leave
+ * @property {() => void} onUnknown hears that the good of an address does not exist and was dropped
  */
 
 /**
@@ -87,7 +89,7 @@ import { STOCK_BLOCKS, StockPlaces } from '/js/starmap/starmap-stock-places.js';
  *
  * @typedef {object} PickedFilter
  * @property {string[]} names the filters that were set
- * @property {() => void} undo sets everything as it was before
+ * @property {() => void} undo sets everything as it was before and leads the focus to the filters
  */
 
 /** How long a chip stands out that a count set, in milliseconds. */
@@ -120,6 +122,8 @@ export class MapFiltering {
         this.watched = false;
         /** The names of the filters a count just set. */
         this.added = new Set();
+        /** What lets the chips of the last count calm down. */
+        this.calm = 0;
         this.picker = new GoodPicker(parts.good, parts.sides, (good) => this.setGood(good));
         this.button = /** @type {HTMLElement} */ (parts.menu.querySelector('[aria-controls]'));
         this.bind();
@@ -267,7 +271,8 @@ export class MapFiltering {
         if (filter.source) this.showBlocks([...shown, filter.source.block]);
         this.added = new Set(names);
         this.apply();
-        window.setTimeout(() => {
+        window.clearTimeout(this.calm);
+        this.calm = window.setTimeout(() => {
             this.added = new Set();
             this.handlers.onChange();
         }, ADDED_FOR);
@@ -277,6 +282,7 @@ export class MapFiltering {
                 this.showBlocks(shown);
                 filter.restore(state);
                 this.apply();
+                this.button.focus();
             },
         };
     }
@@ -292,20 +298,22 @@ export class MapFiltering {
     }
 
     /**
-     * Shows or hides a layer and remembers it. The stock of a layer is read once it is on.
+     * Shows or hides a layer and remembers it. The stock of a layer is read once it is on; one that
+     * goes off takes a filter by one of its sources with it.
      *
      * @param {string} id the layer
      * @param {boolean} on whether it shows
      */
     switchLayer(id, on) {
+        const { filter } = this;
         const { choices, layers } = this.subject;
         choices.layers[id] = on;
         layers.switchTo(id, on);
         const block = blockOf(id);
-        if (block && on) {
-            this.stock.of(block).load();
-        } else if (block) {
-            this.stock.of(block).rest();
+        if (block) {
+            if (on) this.stock.of(block).load();
+            else this.stock.of(block).rest();
+            if (!on && filter.source?.block === block) filter.setWithStock(filter.withStock);
             this.followStock();
         }
         this.handlers.onChoice();
@@ -336,8 +344,16 @@ export class MapFiltering {
         this.handlers.onChange();
     }
 
-    /** Shows the places of the good, and tells them once when a new one is answered. */
+    /**
+     * Shows the places of the good, and tells them once when a new one is answered. An unknown good is
+     * dropped.
+     */
     followGood() {
+        if (this.goods.unknown) {
+            this.filter.setGood(null);
+            this.goods.want(null);
+            this.handlers.onUnknown();
+        }
         this.filter.goodPlaces = this.goods.places;
         this.picker.show(this.filter.good);
         this.handlers.onChange();

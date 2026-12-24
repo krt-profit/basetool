@@ -26,6 +26,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { FakeElement, fakePage } from './fake-page.mjs';
 import { flattenModule } from './flatten-module.mjs';
+import { TEXTS } from './starmap-dictionary.mjs';
 
 const source = flattenModule('starmap/starmap.js', {
     '/js/kernel/krt-fetch.js': 'const krtFetch = window.krtFetch;',
@@ -256,7 +257,7 @@ async function open({
     /** @type {string[]} */
     const asked = [];
     Object.assign(globals.window, {
-        krtMapI18n: new Proxy({}, { get: (_target, key) => `${String(key)}{0}` }),
+        krtMapI18n: TEXTS,
         krtI18nText: (value) => value,
         krtFetch: {
             getJson: (url) => {
@@ -428,6 +429,9 @@ async function open({
         drawing,
         asked,
         rest,
+        /** Counts the timers that wait for some milliseconds. */
+        timersOf: (wanted) =>
+            [...waiting.timers.values()].filter(({ delay }) => delay === wanted).length,
         /** Lets some seconds pass. */
         pass: async (seconds) => {
             elapse(seconds * 1000);
@@ -463,6 +467,9 @@ async function open({
             await rest();
         },
         priced,
+        /** Presses a key in the filter panel, which another part may have taken before. */
+        key: (key, defaultPrevented) =>
+            element('starmap-filter').fire('keydown', { key, defaultPrevented }),
         /** Chooses to buy or to sell. */
         turn: async (side) => {
             for (const radio of sides) radio.checked = radio.value === side;
@@ -877,6 +884,7 @@ async function open({
         page.element('starmap-details-tabs'),
         page.element('starmap-details-body'),
     ];
+    const stale = page.element('starmap-details-note');
     await page.click('starmap-list', { mapId: 'twin-a' });
     assert.doesNotMatch(tabs.markup, /stock/, 'nothing hints at stock before it is known');
     answers.shift().resolve(gold(5));
@@ -897,9 +905,16 @@ async function open({
     assert.equal(answers.length, 1, 'one read, whatever tells of the return');
     answers.shift().reject(new Error('down'));
     await page.rest();
-    assert.match(body.markup, /details\.failed[^]*data-details-retry/);
-    assert.match(tabs.markup, /data-details-tab="stock"/, 'a failed tab stays');
-    await page.click('starmap-details-body', { detailsRetry: '' });
+    assert.match(body.markup, /unit\.SCU6/, 'what was read stays');
+    assert.match(stale.markup, /details\.stale[^]*data-details-retry/, 'with a note beside it');
+    await page.click('starmap-details-note', { detailsRetry: '' });
+    assert.match(stale.markup, /aria-disabled="true" data-details-retry/);
+    await page.click('starmap-details-note', { detailsRetry: '' });
+    assert.equal(answers.length, 1, 'the button does nothing while it waits');
+    answers.shift().resolve(gold(6));
+    await page.rest();
+    assert.equal(stale.markup, '');
+    page.windowFocused();
     answers.shift().resolve({ entries: 0, sections: [] });
     await page.rest();
     assert.doesNotMatch(tabs.markup, /stock/, 'an empty tab is left out');
@@ -921,11 +936,19 @@ async function open({
     );
     answers.shift().reject(new Error('down'));
     await page.rest();
-    assert.match(body.markup, /details\.failed/);
-    await page.click('starmap-details-body', { detailsRetry: '' });
+    assert.match(stale.markup, /details\.stale/);
+    await page.click('starmap-list', { mapId: 'ruin' });
+    assert.match(body.markup, /unit\.SCU7/);
+    await page.click('starmap-details-note', { detailsRetry: '' });
     answers.shift().resolve(gold(8));
     await page.rest();
     assert.match(body.markup, /unit\.SCU8/);
+    page.windowFocused();
+    answers.shift().reject(new Error('down'));
+    await page.rest();
+    assert.match(stale.markup, /details\.stale/);
+    await page.click('starmap-crumbs', { mapLevel: 'stanton' });
+    assert.equal(stale.markup, '', 'closed details say nothing');
 }
 
 /** A drawing that keeps nothing, in place of the one that needs WebGL. */
@@ -1223,6 +1246,15 @@ const loadGlobe = () =>
     reads.length = 0;
     await page.pass(600);
     assert.deepEqual(reads, [], 'a layer that was switched off asks no more');
+
+    await page.layer('stock-own', true);
+    assert.equal(reads.length, 1);
+    await page.layer('stock-own', false);
+    await page.layer('stock-own', true);
+    page.windowFocused();
+    await page.rest();
+    assert.equal(reads.length, 1, 'neither a switch nor a return goes around the refusal');
+    assert.match(alerts.markup, /limited/);
 }
 
 {
@@ -1369,6 +1401,12 @@ const loadGlobe = () =>
 
     await page.turn('SELL');
     assert.deepEqual(reads, [], 'a direction without a commodity asks for nothing');
+    const panel = page.filter['.map-menu__panel'];
+    panel.hidden = false;
+    page.key('Escape', true);
+    assert.equal(panel.hidden, false, 'a key the list of goods took leaves the panel open');
+    page.key('Escape', false);
+    assert.equal(panel.hidden, true);
     await page.pick('commodity:g1', 'Gold');
     assert.deepEqual(reads, ['commodity?id=g1&side=SELL']);
     assert.deepEqual(
@@ -1594,8 +1632,20 @@ const loadGlobe = () =>
     await page.pass(3);
     assert.match(chips.markup, /filter-chip">equipment\.REFINERY/, 'the chip calms down');
     assert.notEqual(note.markup, '', 'the note stays');
+    const button = page.filter['[aria-controls]'];
+    const { focused } = button;
     await page.click('starmap-message', { mapUndo: '' });
     assert.deepEqual([listed(), chips.markup, note.markup], [before, '', '']);
+    assert.equal(button.focused, focused + 1, 'the focus goes where a removed chip leaves it');
+
+    await page.click('starmap-list', { mapId: 'hurston' });
+    await page.click('starmap-details-body', { mapFilter: 'want:REFINERY' });
+    await page.click('starmap-list', { mapId: 'hurston' });
+    await page.click('starmap-details-body', { mapFilter: 'only:INSTALLATION' });
+    assert.equal(page.timersOf(3_000), 1, 'the chip of the last count stands out its full time');
+    await page.pass(3);
+    assert.doesNotMatch(chips.markup, /is-added/);
+    await page.step('reset');
 
     await page.click('starmap-list', { mapId: 'hurston' });
     await page.click('starmap-details-body', { mapFilter: 'only:INSTALLATION' });
@@ -1618,6 +1668,15 @@ const loadGlobe = () =>
     await page.layer('stock-unit', false);
 
     await page.layer('stock-own', true);
+    await page.click('starmap-list', { mapId: 'hurston' });
+    await page.click('starmap-details-body', { mapFilter: 'from:UNIT,UNIT_LAGER' });
+    assert.match(chips.markup, /filter\.source/);
+    await page.layer('stock-unit', false);
+    assert.doesNotMatch(chips.markup, /filter\.source/, 'a source goes with its block');
+    assert.match(chips.markup, /filter\.withStock/, 'the other block still filters');
+    assert.ok(listed().includes('lorville'));
+    await page.step('reset');
+
     await page.click('starmap-list', { mapId: 'stanton' });
     await page.click('starmap-list', { mapId: 'stanton' });
     await page.click('starmap-details-body', { mapFilter: 'from:OWN,OWN_SHIPS' });
@@ -1651,6 +1710,14 @@ const loadGlobe = () =>
     await page.changed('catalogue', ['catalogue']);
     assert.equal(prices(), askedPrices + 1, 'a price sync reads them again');
     assert.match(body.markup, /data-map-id="derelict"/, 'a failed read keeps the last prices');
+    assert.match(body.markup, /details\.failed[^]*data-area-retry/);
+    await page.price('commodity:s1', 'Silver');
+    assert.match(body.markup, /area\.pricesSilver/);
+    assert.doesNotMatch(
+        body.markup,
+        /data-map-id="derelict"/,
+        'the price of the commodity before is not the one of the new',
+    );
     assert.match(body.markup, /details\.failed[^]*data-area-retry/);
     const asked = reads();
     await page.click('starmap-details-body', { areaRetry: '' });
@@ -1727,6 +1794,24 @@ const loadGlobe = () =>
     const good = await opened('?commodity=g1');
     assert.doesNotMatch(chips(good), /REFINERY|filter\.kinds/, 'every member sees the same places');
     assert.deepEqual(stores.at(-1), remembered.filter, 'a commodity is not remembered');
+
+    for (const status of [404, 400]) {
+        const unknown = await open({
+            address: '?object=hurston&tab=overview&commodity=nonsense',
+            stored: remembered,
+            onStore: (choices) => stores.push(choices.filter),
+            readMatches: (what) =>
+                what.startsWith('stock')
+                    ? Promise.resolve({ sections: [] })
+                    : Promise.reject(Object.assign(new Error('unknown'), { status })),
+        });
+        assert.match(unknown.element('starmap-message').markup, /good\.notFound/);
+        assert.doesNotMatch(unknown.element('starmap-alerts').markup, /data-map-retry/);
+        assert.doesNotMatch(chips(unknown), /good/, 'an unknown commodity filters nothing');
+        assert.doesNotMatch(unknown.element('starmap-details-body').markup, /area\.prices/);
+        assert.doesNotMatch(unknown.visited.at(-1), /commodity/);
+        assert.deepEqual(stores.at(-1), remembered.filter);
+    }
 }
 
 {
