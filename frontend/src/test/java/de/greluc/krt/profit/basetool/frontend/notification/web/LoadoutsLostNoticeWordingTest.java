@@ -63,7 +63,7 @@ class LoadoutsLostNoticeWordingTest {
     assertThat(controller().render(TYPE, params, Locale.GERMAN))
         .isEqualTo("Aus deinem Hangar entfernt: Gladius. Damit wurde 1 Loadout gelöscht.");
     assertThat(controller().render(TYPE, params, Locale.ENGLISH))
-        .isEqualTo("Removed from your hangar: Gladius. 1 loadout was deleted with it.");
+        .isEqualTo("Removed from your hangar: Gladius. This also deleted 1 loadout.");
   }
 
   @Test
@@ -74,6 +74,6 @@ class LoadoutsLostNoticeWordingTest {
     assertThat(controller().render(TYPE, params, Locale.GERMAN))
         .isEqualTo("Aus deinem Hangar entfernt: Arrow, Gladius. Damit wurden 3 Loadouts gelöscht.");
     assertThat(controller().render(TYPE, params, Locale.ENGLISH))
-        .isEqualTo("Removed from your hangar: Arrow, Gladius. 3 loadouts were deleted with it.");
+        .isEqualTo("Removed from your hangar: Arrow, Gladius. This also deleted 3 loadouts.");
   }
 }

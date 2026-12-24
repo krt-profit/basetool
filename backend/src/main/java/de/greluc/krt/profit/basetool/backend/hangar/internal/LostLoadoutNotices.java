@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.events.HangarNotices;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
+import de.greluc.krt.profit.basetool.backend.kernel.TransactionMemo;
 import java.util.NavigableSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -75,12 +76,10 @@ class LostLoadoutNotices {
   }
 
   private @NotNull Batch batch() {
-    for (TransactionSynchronization synchronization :
-        TransactionSynchronizationManager.getSynchronizations()) {
-      if (synchronization instanceof Batch batch) {
-        return batch;
-      }
-    }
+    return TransactionMemo.bound(this, Batch.class, this::registeredBatch);
+  }
+
+  private @NotNull Batch registeredBatch() {
     Batch batch = new Batch();
     TransactionSynchronizationManager.registerSynchronization(batch);
     return batch;
