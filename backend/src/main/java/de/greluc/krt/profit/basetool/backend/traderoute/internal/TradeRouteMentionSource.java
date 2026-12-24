@@ -40,6 +40,8 @@ public class TradeRouteMentionSource implements PersonMentionSource {
 
   private static final String RATING_TABLE = "trade_route_stop_rating";
 
+  private static final String JOB_TABLE = "trade_route_data_job";
+
   private static final String AREA = "TRADE_ROUTE";
 
   @Override
@@ -51,8 +53,8 @@ public class TradeRouteMentionSource implements PersonMentionSource {
   }
 
   /**
-   * Exempts the stop sequence, which holds terminal names of the catalogue, the data version, and
-   * the ids and the client of a stop report.
+   * Exempts the stop sequence, which holds terminal names of the catalogue, the data version, the
+   * ids and the client of a stop report, and the name of a data job.
    *
    * @return the columns
    */
@@ -67,6 +69,7 @@ public class TradeRouteMentionSource implements PersonMentionSource {
         RATING_TABLE + ".rated_object",
         RATING_TABLE + ".origin",
         RATING_TABLE + ".scale",
-        RATING_TABLE + ".side");
+        RATING_TABLE + ".side",
+        JOB_TABLE + ".job");
   }
 }
