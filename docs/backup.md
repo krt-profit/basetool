@@ -293,13 +293,12 @@ backend ran on a half-restored database.
 - **Step 4** discards the silences and Grafana changes made since. A reboot has started both: stop
   `alertmanager.service` and `grafana.service` before their files are replaced.
 - **Step 6** drops both databases with everything written since, the ids loaded in step 7 included, so
-  step 7 always follows it. It never overwrites the saved erasure register. Do not repeat it once
+  step 7 always follows it. It adds to the saved erasure register and removes nothing from it. Do not repeat it once
   members have signed in after step 7 without taking a backup first.
 - **Step 7** can be repeated.
 - **Step 8** deletes the saved erasure register: only after step 7 is complete.
 
-**Giving the restore up** after step 5: [`deployment.md` → *Troubleshooting*](deployment.md#troubleshooting),
-the row of `--install-only has run on this host`.
+To stop halfway and run a release again: [*Giving the restore up*](#giving-the-restore-up).
 
 1. **Fetch the snapshot** (by id when restoring a specific night; `latest` otherwise) from the
    repository of its month. After a suspected compromise take a night from before it: whoever held the
@@ -465,23 +464,31 @@ the row of `--install-only has run on this host`.
    ${SYSTEMCTL} start db-backend.service db-keycloak.service
    reg() { ${PODMAN} exec db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -X -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 -d "$POSTGRES_DB" -Atc "$1"' sh "$1"; }
    ERASED=/var/lib/basetool/backup/erased-accounts.current.txt
-   if [ -e "${ERASED}" ]; then
-     echo "KEPT: ${ERASED} is from the first run, go on"
-   elif (umask 077; reg 'SELECT id, erased_at FROM erased_account' > "${ERASED}.new") \
+   if (umask 077; reg 'SELECT id, erased_at FROM erased_account' > "${ERASED}.new") \
      && [ "$(reg 'SELECT count(*) FROM erased_account')" = "$(wc -l < "${ERASED}.new")" ]; then
-     mv "${ERASED}.new" "${ERASED}" && echo "SAVED: $(wc -l < "${ERASED}") deletions, go on"
+     (umask 077; [ -e "${ERASED}" ] || : > "${ERASED}"
+       sort -t'|' -k1,1 -u "${ERASED}" "${ERASED}.new" > "${ERASED}.all") && mv "${ERASED}.all" "${ERASED}" \
+       && echo "SAVED: $(wc -l < "${ERASED}") deletions, go on"
+   elif [ -e "${ERASED}" ]; then
+     echo "KEPT: the register was not read; the file is from $(date -r "${ERASED}" '+%F %T'). Go on only if this is a repeat of THIS restore"
    else
-     rm -f "${ERASED}.new"; echo "NOT SAVED: the register was not read, stop here"
+     echo "NOT SAVED: the register was not read, stop here"
    fi
+   rm -f "${ERASED}.new"
    ```
 
-   **Go on only after `SAVED`, or after `KEPT` when you repeat this step.** A repeat keeps the first file and
-   must not replace it: by then the database holds the snapshot's register, without the deletions made
-   after it. `KEPT` on the first run means that an earlier restore left its file behind (step 8 removes
-   it): move that file away and run the block again. After
-   `NOT SAVED`, as on a new host, where the table does not exist, collect the deletions from the other
-   sources of step 7 first and write them to `${ERASED}`, one `id|time` per line, or create it empty when
-   there are none. Then run the block again.
+   **Go on after `SAVED`.** The block adds the database's register to the file and removes nothing from it.
+   A repeat therefore keeps the deletions saved first, although the database then holds the snapshot's
+   register without them, and a file that an earlier restore left behind cannot hide a newer deletion: the
+   accounts it names are deleted ones too.
+
+   **After `KEPT`** the register cannot be read, as after a restore that stopped between `dropdb` and
+   `pg_restore`. Go on only when the time shown lies within this restore. An older file is an earlier
+   restore's: move it away and treat the answer as `NOT SAVED`.
+
+   **After `NOT SAVED`**, as on a new host, where the table does not exist, collect the deletions from the
+   other sources of step 7 first and write them to `${ERASED}`, one `id|time` per line, or create it empty
+   when there are none. The block then says `KEPT` with the time of that file.
 
    ```bash
    # --force ends the sessions of the postgres exporters, which keep running
@@ -515,7 +522,8 @@ the row of `--install-only has run on this host`.
    after the snapshot. Collect the ids of those deletions from the newest source you have:
    - `/var/lib/basetool/backup/erased-accounts.current.txt` from step 6;
    - when you restored an older snapshot than the newest, the newest snapshot's register: set
-     `RESTIC_REPOSITORY="${REPOSITORIES}-YYYY-MM"` to the newest month,
+     `RESTIC_REPOSITORY="${REPOSITORIES}-YYYY-MM"` to the newest month, empty the folder with
+     `rm -rf /var/lib/basetool/backup/newest`, since a repeat would find two snapshots in it,
      `restic restore latest --target /var/lib/basetool/backup/newest`, then
      `pg_restore -a -t erased_account -f - <newest>/krt_basetool.dump` prints its rows;
    - for the hours after the newest snapshot, the backend log in Loki (31 days):
@@ -561,6 +569,27 @@ the row of `--install-only has run on this host`.
    The next tick deploys what `:stable` names. To stay on the restored release, promote it first.
 
 Sessions are not restored, so every member logs in again; that is expected.
+
+### Giving the restore up
+
+Nothing starts by itself while the hold exists, so take the time for the order. In a new shell set the
+variables from above, `R` (step 1) and `ERASED` and `reg` (step 6) again.
+
+1. **Finish step 6 if it has dropped a database.** The data from before is gone, so every release from
+   here on runs on the snapshot's.
+2. **Check that `basetool.env`, the secrets and the ACLs fit the release that is to run.** Step 2 put the
+   snapshot's in place.
+3. **Install the release that is to run**, unless it is the one the host records: after a *failed*
+   `--install-only` that is still the release from before the restore, after a *successful* one the
+   installed one. Add `--force` where a refusal asks for it:
+   `sudo -u deploy /opt/basetool/scripts/deploy.sh --tag <version> --install-only`.
+4. **If step 6 has begun, do the whole of step 7 now, before anything else starts.** The databases hold
+   every account deleted after the snapshot again, and `--reapply` puts the frontend online. Step 7 ends
+   with that `--reapply`. The backend may migrate the databases first when the release is newer than the
+   snapshot.
+   If step 6 has *not* begun, only `sudo -u deploy /opt/basetool/scripts/deploy.sh --reapply` is left.
+5. **Do step 8**: delete `restore`, `newest` and `erased-accounts.current.txt`, which hold secrets and
+   personal data, and enable the timers.
 
 ### Rotate secrets after a compromise-driven restore
 
