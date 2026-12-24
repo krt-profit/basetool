@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -29,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeMapLabel;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalLabel;
+import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
@@ -141,6 +143,17 @@ public final class RouteWorld implements TradeCatalogueLabels {
     return offer(terminal, commodity, null, BigDecimal.valueOf(price));
   }
 
+  /**
+   * Adds a price row as reported.
+   *
+   * @param row the row
+   * @return this world
+   */
+  public RouteWorld reports(TradeOfferFacts row) {
+    prices.add(row);
+    return this;
+  }
+
   private RouteWorld offer(
       String terminal,
       String commodity,
@@ -209,21 +222,63 @@ public final class RouteWorld implements TradeCatalogueLabels {
   }
 
   /**
+   * Returns this world as route data.
+   *
+   * @return the data
+   */
+  public RouteData data() {
+    return new RouteData(
+        new RouteCatalogue(
+            Set.of(), terminals, Set.of(), commodities, RouteQueries.LOADING, prices),
+        StarmapGeometry.of(places.build(), new TravelTimes(10, 300)),
+        PRICE_RULES,
+        "v" + prices.size());
+  }
+
+  /**
    * Builds the resolver of requests in this world.
    *
    * @param properties the settings
    * @return the resolver
    */
   public RouteRequestResolver resolver(TradeRouteProperties properties) {
-    RouteData data =
-        new RouteData(
-            new RouteCatalogue(
-                Set.of(), terminals, Set.of(), commodities, RouteQueries.LOADING, prices),
-            StarmapGeometry.of(places.build(), new TravelTimes(10, 300)),
-            PRICE_RULES,
-            "v" + prices.size());
+    return resolver(properties, fleet());
+  }
+
+  /**
+   * Makes a resolver of ship lists that always answers with this world's ships.
+   *
+   * @return the resolver, a mock
+   */
+  public RouteShipResolver fleet() {
     RouteShipResolver fleet = mock(RouteShipResolver.class);
-    when(fleet.resolve(any(), any())).thenAnswer(_ -> List.copyOf(ships));
+    lenient().when(fleet.resolve(any(), any())).thenAnswer(_ -> List.copyOf(ships));
+    return fleet;
+  }
+
+  /**
+   * Makes a resolver of ship lists that refuses every list for a ship without room for cargo.
+   *
+   * @param ship the hangar ship, the member's own
+   * @return the resolver, a mock
+   */
+  public static RouteShipResolver fleetWithoutRoom(UUID ship) {
+    RouteShipResolver fleet = mock(RouteShipResolver.class);
+    when(fleet.resolve(any(), any())).thenThrow(new BadRequestException("no room"));
+    when(fleet.ownedShips(any(), any())).thenReturn(Set.of(ship));
+    when(fleet.shipsWithoutRoom(any(), any())).thenReturn(Set.of(ship));
+    return fleet;
+  }
+
+  /**
+   * Builds the resolver of requests in this world with ships of the test's own.
+   *
+   * @param properties the settings
+   * @param fleet resolves the ship lists
+   * @return the resolver
+   */
+  public RouteRequestResolver resolver(TradeRouteProperties properties, RouteShipResolver fleet) {
+    RouteData data = data();
     MemberStopOverheadsService overheads = mock(MemberStopOverheadsService.class);
     when(overheads.effective(any())).thenReturn(RouteQueries.OVERHEADS);
     TradeCatalogueReader catalogue = mock(TradeCatalogueReader.class);

@@ -42,6 +42,7 @@ import org.springframework.validation.annotation.Validated;
  * @param time what a stop costs in time
  * @param search what a search returns
  * @param jobs how route jobs run
+ * @param deviation when a stored route's change is highlighted
  */
 @Validated
 @ConfigurationProperties(prefix = "traderoute")
@@ -51,7 +52,8 @@ public record TradeRouteProperties(
     @DefaultValue @NotNull @Valid Snapshot snapshot,
     @DefaultValue @NotNull @Valid RouteTimeSettings time,
     @DefaultValue @NotNull @Valid Search search,
-    @DefaultValue @NotNull @Valid Jobs jobs) {
+    @DefaultValue @NotNull @Valid Jobs jobs,
+    @DefaultValue @NotNull @Valid Deviation deviation) {
 
   /** The lowest inventory grade UEX reports, an empty terminal. */
   private static final int LOWEST_GRADE = 1;
@@ -61,6 +63,9 @@ public record TradeRouteProperties(
 
   /** Room for a search and the edit steps a member may have at a time. */
   private static final int FEWEST_KEPT = 5;
+
+  /** The largest share a price can fall by. */
+  private static final int HIGHEST_PERCENT = 100;
 
   /** The highest inventory grade UEX reports, a full terminal. */
   private static final int HIGHEST_GRADE = 7;
@@ -125,6 +130,14 @@ public record TradeRouteProperties(
       @DefaultValue("16") @Min(0) int fastQueue,
       @DefaultValue("40") @Min(FEWEST_KEPT) int kept,
       @DefaultValue("false") boolean redisEnabled) {}
+
+  /**
+   * When a stored route's change is highlighted (REQ-TRADE-085).
+   *
+   * @param priceChangePercent from which change of a price on, in percent of the stored one
+   */
+  public record Deviation(
+      @DefaultValue("10") @Min(1) @Max(HIGHEST_PERCENT) int priceChangePercent) {}
 
   /**
    * The data a replica computes on (REQ-TRADE-043).

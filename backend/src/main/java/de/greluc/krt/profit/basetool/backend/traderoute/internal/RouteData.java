@@ -19,13 +19,16 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.List;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * One data version: everything a computation reads (REQ-TRADE-043). It never changes, so a job that
@@ -72,5 +75,18 @@ public record RouteData(
         catalogue.commodities(),
         catalogue.loading(),
         new RouteOffers(priceRules, now).of(catalogue.prices()));
+  }
+
+  /**
+   * Lists what the terminals offer, too old prices included, less what a member found missing.
+   *
+   * @param now the time to judge the prices by
+   * @param marks what the member found sold out or unwanted
+   * @return the offers something is left of
+   */
+  @NotNull
+  @Unmodifiable
+  public List<RouteOffer> everyOfferAt(@NotNull Instant now, @NotNull List<RouteMark> marks) {
+    return MarkedOffers.of(new RouteOffers(priceRules, now).withExpired(catalogue.prices()), marks);
   }
 }
