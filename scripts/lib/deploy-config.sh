@@ -63,7 +63,8 @@ assert_keycloak_image_resolved() {
   [[ "${ref}" == "${KEYCLOAK_IMAGE}:"* || "${ref}" == "${KEYCLOAK_IMAGE}@"* ]] || return 0
   problem="the keycloak unit runs ${KEYCLOAK_IMAGE}, but ${KEYCLOAK_IMAGE}:${TARGET_TAG} is not resolvable"
   if [[ "${INSTALL_ONLY}" != "true" && "${REAPPLY_REQUESTED}" != "true" ]]; then
-    waited="$(target_waited_seconds "${KEYCLOAK_UNRESOLVED_FILE}")"
+    waited="$(target_waited_seconds "${KEYCLOAK_UNRESOLVED_FILE}")" \
+      || refuse_unrecorded_wait "${KEYCLOAK_UNRESOLVED_FILE}"
     if ((waited < MIXED_RELEASE_GRACE)); then
       log "${problem} — waiting for it (${waited}s/${MIXED_RELEASE_GRACE}s), nothing applied, the next tick looks it up again"
       rm -f "${KEYCLOAK_SPI_STAGE_JAR}"

@@ -4841,6 +4841,69 @@ scenario_keycloak_lookup_that_fails_once_is_waited_out() {
   rm -rf "${tmp}"
 }
 
+scenario_failure_of_an_incompletely_resolved_target_ends_with_the_next_good_tick() {
+  echo "Scenario: a failure whose target lacks the config or the provider JAR belongs to the deployed release and ends once everything resolves; one with another app image does not"
+  local tmp rc=0 missing
+  tmp="$(mktmp)"
+  keycloak_lookup_host "${tmp}"
+  T_LOOKUP_FAKE+=("BASETOOL_COSIGN_VERIFY_ATTEMPTS=1")
+  for missing in CONFIG KCSPI; do
+    rc=0
+    run_deploy -- "${T_LOOKUP_FAKE[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_A}" "FAKE_REMOTE_${missing}=" "FAKE_COSIGN_RC=1" || rc=$?
+    assert_exit 1 "$rc" "${missing} and signature lookup fail: the run fails"
+    assert_failure_metric "${missing} and signature lookup fail: the failure is stamped"
+    run_deploy -- "${T_LOOKUP_FAKE[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_A}" || true
+    assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "${missing} and signature lookup fail: the next good tick ends the report"
+  done
+
+  local without_config="${PMARKER%|*|*}||${PMARKER##*|}"
+  printf '%d %s\n' "$(($(date +%s) - 1000))" "${without_config}" >"${T_STATE_DIR}/keycloak-unresolved.since"
+  rc=0
+  run_deploy -- "${T_LOOKUP_FAKE[@]}" "FAKE_REMOTE_CONFIG=" || rc=$?
+  assert_exit 1 "$rc" "config and Keycloak lookups keep failing: the run fails"
+  assert_failure_metric "config and Keycloak lookups keep failing: the failure is stamped"
+  run_deploy -- "${T_LOOKUP_FAKE[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_A}" || true
+  assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "config and Keycloak lookups keep failing: the next good tick ends the report"
+
+  run_deploy -- "${T_LOOKUP_FAKE[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_A}" "FAKE_REMOTE_CONFIG=" \
+    "FAKE_REMOTE_INGEST=$(hexdig 1ce9)" "FAKE_COSIGN_RC=1" || true
+  run_deploy -- "${T_LOOKUP_FAKE[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_A}" || true
+  assert_failure_metric "another ingest image, config not resolved: the report stays"
+
+  for missing in CONFIG KCSPI KEYCLOAK; do
+    rm -f "${T_STATE_DIR}/deploy-failure.target" "${T_STATE_DIR}/textfile/deploy.prom" "${T_STATE_DIR}/failed.digests"
+    run_deploy -- "${T_LOOKUP_FAKE[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_A}" "FAKE_REMOTE_${missing}=$(hexdig 07e4)" "FAKE_COSIGN_RC=1" || true
+    run_deploy -- "${T_LOOKUP_FAKE[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_A}" || true
+    assert_failure_metric "another ${missing} digest, resolved: the report stays"
+  done
+  rm -rf "${tmp}"
+}
+
+scenario_wait_that_cannot_be_recorded_fails_the_run() {
+  echo "Scenario: a target that would be waited out fails the run when the start of the wait cannot be recorded"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  keycloak_lookup_host "${tmp}"
+  mkdir "${T_STATE_DIR}/keycloak-unresolved.since"
+  run_deploy -- "${T_LOOKUP_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "Keycloak wait not recorded: the run fails"
+  assert_contains "FATAL: ${T_STATE_DIR}/keycloak-unresolved.since cannot be written" "Keycloak wait not recorded: the message names the file"
+  assert_failure_metric "Keycloak wait not recorded: the failure is stamped"
+  rm -rf "${tmp}"
+
+  tmp="$(mktmp)"
+  setup_host "${tmp}"
+  write_marker "sha256:backend-old|${DIG_FRONTEND}|${DIG_INGEST}|${DIG_CONFIG}|${DIG_KCSPI}"
+  mkdir "${T_STATE_DIR}/mixed-release.since"
+  mapfile -t fake < <(converged_env)
+  rc=0
+  run_deploy -- "${fake[@]}" "FAKE_REV_FRONTEND=rev-two" || rc=$?
+  assert_exit 1 "$rc" "mixed set, wait not recorded: the run fails"
+  assert_contains "FATAL: ${T_STATE_DIR}/mixed-release.since cannot be written" "mixed set, wait not recorded: the message names the file"
+  assert_failure_metric "mixed set, wait not recorded: the failure is stamped"
+  rm -rf "${tmp}"
+}
+
 scenario_keycloak_lookup_fails_for_a_new_config_bundle() {
   echo "Scenario: the Keycloak image of a release with a new config bundle does not resolve: waited out, then refused; --install-only is refused at once and reports nothing"
   local tmp rc=0
@@ -5514,6 +5577,8 @@ scenario_install_only_check_changes_nothing() {
 scenario_keycloak_image_is_verified_pinned_and_pulled
 scenario_keycloak_line_change_waits_for_force
 scenario_keycloak_lookup_that_fails_once_is_waited_out
+scenario_failure_of_an_incompletely_resolved_target_ends_with_the_next_good_tick
+scenario_wait_that_cannot_be_recorded_fails_the_run
 scenario_keycloak_lookup_fails_for_a_new_config_bundle
 scenario_keycloak_rollback_drops_a_pin_the_previous_release_lacked
 scenario_keycloak_reapply_reads_the_sixth_field

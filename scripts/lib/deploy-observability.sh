@@ -200,12 +200,20 @@ write_token_expiry_metric() {
   } | write_textfile "$(basename "${TOKEN_METRIC_FILE}")" || true
 }
 
-# Whether target $1 is the release last-deployed.digests names, or that release with its sixth
-# field, the Keycloak image, not resolved.
+# Whether target $1 is the release last-deployed.digests names. The three app images must be present
+# and equal; an empty config, provider-JAR or Keycloak field was not resolved and matches any.
 is_recorded_release() {
-  local recorded
+  local recorded i
+  local -a noted deployed
   recorded="$(cat "${LAST_DEPLOYED_FILE}" 2>/dev/null)" || return 1
-  [[ -n "$1" ]] && [[ "$1" == "${recorded}" || "$1" == "$(cut -d'|' -f1-5 <<<"${recorded}")" ]]
+  IFS='|' read -ra noted <<<"$1"
+  IFS='|' read -ra deployed <<<"${recorded}"
+  for i in 0 1 2; do
+    [[ -n "${noted[i]:-}" && "${noted[i]}" == "${deployed[i]:-}" ]] || return 1
+  done
+  for i in 3 4 5; do
+    [[ -z "${noted[i]:-}" || "${noted[i]}" == "${deployed[i]:-}" ]] || return 1
+  done
 }
 
 # Whether the failure noted in DEPLOY_FAILURE_FILE belongs to the recorded release ($1 = release) or

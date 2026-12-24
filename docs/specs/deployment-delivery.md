@@ -201,9 +201,13 @@ heartbeat, not `basetool_deploy_last_success_timestamp`, which would clear a `De
 `DeployFailed` raised by a different release that has still not shipped. `deploy-failure.target` in the
 state directory names the target of the reported failure. A failure of the deployed release itself, such
 as a signature that could not be verified, ends (`basetool_deploy_last_failure_timestamp 0`) with the next
-completed re-apply or the next tick that finds the release in place. One of another release ends only
-when a release ships, and a failure of the deployed release in between does not take its place.
-`DeployRolledBack`
+completed re-apply or the next tick that finds the release in place. A failed target is the deployed
+release when its three app images and every other digest that was resolved are the deployed ones; a
+config, provider JAR or Keycloak image that was not resolved does not make it another release. The failure
+of another release ends only when a release ships, and a failure of the deployed release in between does
+not take its place; for a withdrawn release
+[`incident-response.md`](../../monitoring/incident-response.md#deployrolledback--deployfailed) has the
+steps that end it by hand. `DeployRolledBack`
 therefore means a rollback to a different release, always.
 
 **An operator re-applies the deployed release with `deploy.sh --reapply`** (since 2026-09-26). The
@@ -3048,7 +3052,8 @@ together with the set. Only the **same** mixed set outlasting `BASETOOL_MIXED_RE
 (default 900 s) fails the deploy, because then a promotion was interrupted; a record taken for any
 other set restarts the clock, so a sighting left over from an earlier mix — one that ended on a
 tick that never reached the gate — never counts against a later promotion. A **missing** label is
-never waited out. One release removes the record.
+never waited out. One release removes the record. A record that cannot be written fails the deploy at
+once, because the wait would never end.
 
 **Acceptance**
 
