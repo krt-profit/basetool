@@ -32,11 +32,14 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCo
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,6 +56,11 @@ class P4kCargoRoleImportTest {
 
   /** The fixture's Titan. */
   private static final UUID SHIP = P4kTestCatalogues.PLAYER_SHIP;
+
+  /** The ship type's columns that hold its cargo. */
+  private static final List<String> CARGO_COLUMNS =
+      List.of(
+          "scu", "freight_scu", "freight_complete", "installed_scu", "crafting_scu", "mining_scu");
 
   /** The place of the Titan's nose port in its loadout. */
   private static final int NOSE = 2;
@@ -94,19 +102,28 @@ class P4kCargoRoleImportTest {
     assertThat(ship.tradeCapacityScu()).isEqualByComparingTo("12");
   }
 
-  @Test
-  void eachRole_takesItsOwnOrigin() {
+  @ParameterizedTest
+  @CsvSource({
+    "freight,scu;freight_scu;freight_complete",
+    "crafting,crafting_scu",
+    "mining,mining_scu"
+  })
+  void eachRole_marksItsOwnColumnsAlone(@NotNull String role, @NotNull String encryptedColumns) {
     ObjectNode root = cargo(12.0, 2.0, 0.0, 14.0);
-    ObjectNode crafting = (ObjectNode) P4kReducedRecords.cargo(root, SHIP).get("crafting");
-    crafting.putNull("containsEncryptedSource");
+    ((ObjectNode) P4kReducedRecords.cargo(root, SHIP).get(role))
+        .put("containsEncryptedSource", true);
 
     P4kValueOrigins origins = apply(root).getP4kValueOrigins();
 
-    assertThat(origins.originOf("scu", 1)).isEqualTo(P4kValueOrigin.UNENCRYPTED);
-    assertThat(origins.originOf("freight_scu", 1)).isEqualTo(P4kValueOrigin.UNENCRYPTED);
-    assertThat(origins.originOf("installed_scu", 1)).isEqualTo(P4kValueOrigin.UNENCRYPTED);
-    assertThat(origins.originOf("mining_scu", 1)).isEqualTo(P4kValueOrigin.UNENCRYPTED);
-    assertThat(origins.originOf("crafting_scu", 1)).isEqualTo(P4kValueOrigin.ENCRYPTED);
+    List<String> encrypted = List.of(encryptedColumns.split(";"));
+    assertThat(CARGO_COLUMNS)
+        .allSatisfy(column ->
+            assertThat(origins.originOf(column, 1))
+                .as(column)
+                .isEqualTo(
+                    encrypted.contains(column)
+                        ? P4kValueOrigin.ENCRYPTED
+                        : P4kValueOrigin.UNENCRYPTED));
   }
 
   @Test
@@ -192,6 +209,51 @@ class P4kCargoRoleImportTest {
     assertThat(ship.getFreightScu()).isEqualByComparingTo("12");
     assertThat(ship.getFreightComplete()).isTrue();
     assertThat(ship.getCraftingScu()).isEqualByComparingTo("2");
+  }
+
+  @Test
+  void theThreeKindsOfExport_leadFromUnknownToTheFreight() {
+    stored("14");
+
+    assertThat(apply(withoutRoles(null, 14.0)).tradeCapacityScu()).isNull();
+    assertThat(apply(cargo(null, null, null, 14.0)).tradeCapacityScu()).isNull();
+    ShipType ship = apply(cargo(12.0, 2.0, 0.0, 14.0));
+
+    assertThat(ship.getScu()).isEqualByComparingTo("12");
+    assertThat(ship.tradeCapacityScu()).isEqualByComparingTo("12");
+    assertThat(ship.getCraftingScu()).isEqualByComparingTo("2");
+  }
+
+  @Test
+  void aCorrectedCargo_standsThroughTheThreeKindsOfExport() {
+    stored("14");
+    correct("cargoScu", "10");
+
+    assertThat(apply(withoutRoles(null, 14.0)).tradeCapacityScu()).isEqualByComparingTo("10");
+    assertThat(apply(cargo(null, null, null, 14.0)).tradeCapacityScu()).isEqualByComparingTo("10");
+    assertThat(apply(cargo(12.0, 2.0, 0.0, 14.0)).tradeCapacityScu()).isEqualByComparingTo("10");
+  }
+
+  @Test
+  void aShipWithoutAWorkbench_takesTheFreightOfAnExportWithoutRoles() {
+    ShipType ship = apply(withoutRoles(8.0, 8.0));
+
+    assertThat(ship.getScu()).isEqualByComparingTo("8");
+    assertThat(ship.getFreightComplete()).isTrue();
+    assertThat(ship.getCraftingScu()).isNull();
+    assertThat(ship.getMiningScu()).isNull();
+  }
+
+  @Test
+  void aWorkbenchMountWithoutAPlacement_leavesTheStatedRolesAsTheyAre() {
+    ObjectNode root = cargo(12.0, 2.0, 0.0, 14.0);
+    P4kReducedRecords.cargoMount(root, SHIP, "crafting", NOSE);
+
+    ShipType ship = apply(root);
+
+    assertThat(ship.getScu()).isEqualByComparingTo("12");
+    assertThat(ship.getCraftingScu()).isEqualByComparingTo("2");
+    assertThat(port(NOSE_NAME).getCargoPurpose()).isEqualTo(CargoPurpose.CRAFTING);
   }
 
   @Test
@@ -304,6 +366,21 @@ class P4kCargoRoleImportTest {
       double installed) {
     ObjectNode root = P4kTestCatalogues.tree();
     P4kReducedRecords.cargoByPurpose(root, SHIP, freight, crafting, mining, installed);
+    return root;
+  }
+
+  /**
+   * Builds the fixture catalogue whose Titan states its freight and installed total alone, as p4kx
+   * 0.5.6 writes them.
+   *
+   * @param freight the freight, or {@code null} for an incomplete one
+   * @param installed the installed total
+   * @return the catalogue
+   */
+  @NotNull
+  private static ObjectNode withoutRoles(@Nullable Double freight, double installed) {
+    ObjectNode root = cargo(freight, null, null, installed);
+    P4kReducedRecords.cargo(root, SHIP).remove(List.of("crafting", "mining"));
     return root;
   }
 

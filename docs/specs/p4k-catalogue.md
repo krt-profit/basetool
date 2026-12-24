@@ -2471,7 +2471,17 @@ REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-
     (`freight_complete` `false`) is that total, not a capacity: every reader gets an unknown
     capacity, UEX may replace the value, and it is cleared once the installed total changes.
   - Each default grid's purpose is stored on its loadout port (REQ-P4K-040). Capacities are never
-    added up from the mounts.
+    added up from the mounts: a complete role is taken as stated, also when a workbench's mount leads
+    to no placement.
+  - **Older exports** are told apart by these fields, not by a version:
+
+    | Export | A ship with a workbench | Any other ship |
+    | --- | --- | --- |
+    | no `crafting`, `mining` and `purpose` (0.5.6) | `freight` is incomplete: only `installed_scu` is written, the capacity is the confirmed one, else unknown | the complete `freight` is taken; container sizes and purposes stay as stored |
+    | roles present, all three `null` for ships with a workbench | the same, while container sizes and purposes are taken | every value is taken |
+    | roles complete | every value is taken; a stored installed total becomes the freight | every value is taken |
+
+    A corrected cargo stands in all three.
 - **Fuel:** the catalogue states no fuel total, so the import sums it: `fuel_hydrogen` is the
   capacity (REQ-P4K-100) of every item of type `FuelTank` the ship's default loadout mounts, nested
   ports included, and `fuel_quantum` that of every `QuantumFuelTank`, both in SCU rounded to three
@@ -2493,6 +2503,10 @@ REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-
 - [x] A ship whose freight is incomplete keeps the stored value and reports a difference; a stored
   value that is only the installed total is no capacity for any reader, and UEX may replace it.
 - [x] An export without roles writes the installed total alone; a confirmed 0 stays 0.
+- [x] The three kinds of export one after another turn a stored 14 into unknown, unknown and 12, and a
+  corrected cargo stands through all of them.
+- [x] A complete role counts although a workbench's mount leads to no placement.
+- [x] An encrypted role is left out of the public Exchange row alone; the other roles stay in it.
 - [x] A corrected cargo or workbench storage replaces the catalogue's value on every import.
 - [x] A UEX sync leaves the P4K crew and role of a P4K-known ship.
 - [x] A store slug that maps to another ship than the UEX URL is reported, nothing is written.

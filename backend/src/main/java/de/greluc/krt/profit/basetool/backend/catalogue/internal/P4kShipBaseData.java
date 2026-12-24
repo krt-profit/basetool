@@ -454,7 +454,6 @@ class P4kShipBaseData {
   private static void cargoFacts(
       @NotNull ShipType row, @NotNull P4kShipDto ship, @NotNull Sink sink) {
     P4kSourced<Double> freight = ship.cargoScu();
-    P4kShipCargo cargo = ship.cargo();
     putScu(sink, "scu", row.getScu(), freight, row::setScu);
     putScu(sink, "freight_scu", row.getFreightScu(), freight, row::setFreightScu);
     boolean confirmed = Boolean.TRUE.equals(row.getFreightComplete());
@@ -465,6 +464,7 @@ class P4kShipBaseData {
         freight.origin(),
         row::setFreightComplete,
         String::valueOf);
+    P4kShipCargo cargo = ship.cargo();
     putScu(
         sink, "installed_scu", row.getInstalledScu(), cargo.installedScu(), row::setInstalledScu);
     putScu(sink, "crafting_scu", row.getCraftingScu(), cargo.craftingScu(), row::setCraftingScu);
