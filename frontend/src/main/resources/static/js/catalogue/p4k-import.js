@@ -7,6 +7,8 @@ import { openReport, refreshAfterApply } from '/js/catalogue/p4k-report.js';
 import { formatTimestamp } from '/js/catalogue/catalogue-time.js';
 import { createJobPoll } from '/js/catalogue/p4k-job-poll.js';
 
+/** @import { ApplyAttempt, JobPollEnd } from '/js/catalogue/p4k-job-poll.js' */
+
 /** @typedef {ApiDto<'P4kImportJobDto'>} P4kJob */
 /** @typedef {ApiDto<'P4kImportResultDto'>} P4kResult */
 /** @typedef {ApiDto<'Build'>} P4kBuild */
@@ -269,7 +271,7 @@ function upload() {
 /**
  * Says above the job list why the page no longer follows it, or takes the note away.
  *
- * @param {import('/js/catalogue/p4k-job-poll.js').JobPollEnd | null} end why, or null for no note
+ * @param {JobPollEnd | null} end why, or null for no note
  */
 function showPollEnd(end) {
     const note = $('krt-p4k-poll-note');
@@ -1031,7 +1033,7 @@ function cancelApply() {
  * latter the page watches the list for the job that may still appear.
  *
  * @param {number | null} status the HTTP status, null without an answer
- * @param {import('/js/catalogue/p4k-job-poll.js').ApplyAttempt} attempt the refused attempt
+ * @param {ApplyAttempt} attempt the refused attempt
  */
 function applyRefused(status, attempt) {
     const running = status === 409;
