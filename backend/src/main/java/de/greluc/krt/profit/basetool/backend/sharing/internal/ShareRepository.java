@@ -20,10 +20,12 @@
 package de.greluc.krt.profit.basetool.backend.sharing.internal;
 
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareKind;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -48,6 +50,16 @@ public interface ShareRepository extends JpaRepository<Share, UUID> {
    * @return the share
    */
   Optional<Share> findByKindAndTargetId(ShareKind kind, UUID targetId);
+
+  /**
+   * Finds everything of one kind a member shares.
+   *
+   * @param kind the targets' kind
+   * @param ownerId the member
+   * @return the shares
+   */
+  @NativeQuery("SELECT * FROM share_code WHERE kind = :#{#kind.name()} AND owner_id = :ownerId")
+  List<Share> findOwn(@Param("kind") ShareKind kind, @Param("ownerId") UUID ownerId);
 
   /**
    * Takes a code out of the space of unused ones, for good.

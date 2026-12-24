@@ -19,9 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.sharing.api;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * Starts and ends shares for the modules that own the shared things. The caller has checked that
@@ -47,6 +49,17 @@ public interface ShareCodes {
    */
   @NotNull
   Optional<ShareCode> codeOf(@NotNull ShareTarget target);
+
+  /**
+   * Finds the codes of everything of one kind a member shares.
+   *
+   * @param kind the kind
+   * @param ownerId the member, an {@code app_user.id}
+   * @return the code of each shared target, by the target's id
+   */
+  @NotNull
+  @Unmodifiable
+  Map<UUID, ShareCode> codesOf(@NotNull ShareKind kind, @NotNull UUID ownerId);
 
   /**
    * Ends the share of a target. Its code opens nothing from then on and is never used again.

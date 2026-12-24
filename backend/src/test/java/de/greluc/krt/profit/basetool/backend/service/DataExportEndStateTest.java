@@ -362,6 +362,12 @@ class DataExportEndStateTest {
               + " 'Saved run', 'Saved note', now(), '{}', '[]', '{}', 'v1', 'A → B', 2, 1, 1500)",
           UUID.randomUUID(),
           keeper);
+      jdbc.update(
+          "INSERT INTO trade_route_shared (id, user_id, name, request, ships, route,"
+              + " data_version, title, stop_count, ship_count, profit) VALUES (?, ?,"
+              + " 'Shared run', '{}', '[]', '{}', 'v1', 'A → B', 2, 1, 1500)",
+          UUID.randomUUID(),
+          keeper);
     }
 
     Role role = new Role();

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.saved;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteLabel;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -33,13 +34,13 @@ import org.jetbrains.annotations.Nullable;
  * @param labelVersion the counter of both the caller last saw; a stale one is a 409
  */
 public record SavedRouteLabelRequest(
-    @NotBlank @Size(max = SavedRouteLabel.MAX_NAME) String name,
-    @Nullable @Size(max = SavedRouteLabel.MAX_NOTE) String note,
+    @NotBlank @Size(max = RouteLabel.MAX_NAME) String name,
+    @Nullable @Size(max = RouteLabel.MAX_NOTE) String note,
     @NotNull @Min(0) Long labelVersion) {
 
   /** Strips both texts. */
   public SavedRouteLabelRequest {
-    name = SavedRouteLabel.name(name);
-    note = SavedRouteLabel.note(note);
+    name = RouteLabel.name(name);
+    note = RouteLabel.note(note);
   }
 }

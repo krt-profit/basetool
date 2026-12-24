@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.saved;
 
 import de.greluc.krt.profit.basetool.backend.kernel.AbstractEntity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteLabel;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.ReopenedRoute;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
@@ -60,11 +61,11 @@ public class SavedRoute extends AbstractEntity<UUID> {
   private UUID userId;
 
   /** What the member calls it. */
-  @Column(nullable = false, length = SavedRouteLabel.MAX_NAME)
+  @Column(nullable = false, length = RouteLabel.MAX_NAME)
   private String name;
 
   /** The member's note, or {@code null}. */
-  @Column(length = SavedRouteLabel.MAX_NOTE)
+  @Column(length = RouteLabel.MAX_NOTE)
   @Nullable
   private String note;
 

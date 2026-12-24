@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.MemberRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.ReopenedRoute;
@@ -52,7 +53,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @RequiredArgsConstructor
-public class SavedRouteService {
+public class SavedRouteService implements MemberRoutes {
 
   /** How many routes a member keeps. */
   static final int MAX_PER_MEMBER = 50;
@@ -64,6 +65,17 @@ public class SavedRouteService {
   private final AuditRecorder auditRecorder;
   private final TradeRouteLiveSync liveSync;
   private final Clock clock;
+
+  @Override
+  public @NotNull String summaryKey() {
+    return "savedRoutes";
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public long countOf(@NotNull UUID memberId) {
+    return routes.countByUserId(memberId);
+  }
 
   /**
    * Lists a member's saved routes.
@@ -166,7 +178,7 @@ public class SavedRouteService {
    */
   @NotNull
   @Transactional(readOnly = true)
-  StoredRoute read(@NotNull UUID memberId, @NotNull UUID routeId) {
+  public StoredRoute read(@NotNull UUID memberId, @NotNull UUID routeId) {
     SavedRoute route = Entities.require(routes.findByIdAndUserId(routeId, memberId), NOT_FOUND);
     return new StoredRoute(routeId, route.getContentVersion(), route.getContent());
   }

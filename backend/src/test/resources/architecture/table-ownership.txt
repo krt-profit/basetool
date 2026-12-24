@@ -273,6 +273,7 @@ system_setting admin
 terminal catalogue
 terms_acceptance identity
 trade_route_saved traderoute
+trade_route_shared traderoute
 trade_route_stop_overheads traderoute
 uex_category catalogue
 user_approval_event identity

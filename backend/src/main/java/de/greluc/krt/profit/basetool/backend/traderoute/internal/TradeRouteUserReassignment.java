@@ -27,8 +27,9 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /**
- * The trade-route module's part of the account merge: the saved routes follow the member; the stop
- * overheads stay with the source account, so the surviving account keeps its own (REQ-SEC-046).
+ * The trade-route module's part of the account merge: the saved and the shared routes follow the
+ * member; the stop overheads stay with the source account, so the surviving account keeps its own
+ * (REQ-SEC-046).
  */
 @Component
 class TradeRouteUserReassignment extends OwnedRowsReassignment {
@@ -44,7 +45,9 @@ class TradeRouteUserReassignment extends OwnedRowsReassignment {
     super(
         mover,
         POSITION,
-        List.of(OwnedRows.of("trade_route_saved", "user_id")),
+        List.of(
+            OwnedRows.of("trade_route_saved", "user_id"),
+            OwnedRows.of("trade_route_shared", "user_id")),
         List.of("trade_route_stop_overheads.user_id"));
   }
 }

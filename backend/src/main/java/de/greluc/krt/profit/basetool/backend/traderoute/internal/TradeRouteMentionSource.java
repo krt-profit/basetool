@@ -26,8 +26,8 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /**
- * The trade routes' part of the person search: the name of a saved route, and its private note,
- * whose text no hit shows (REQ-SEC-060, REQ-TRADE-081).
+ * The trade routes' part of the person search: the names of saved and shared routes, and the
+ * private note of a saved one, whose text no hit shows (REQ-SEC-060, REQ-TRADE-081).
  */
 @Component
 public class TradeRouteMentionSource implements PersonMentionSource {
@@ -35,23 +35,31 @@ public class TradeRouteMentionSource implements PersonMentionSource {
   /** The table of the saved routes. */
   public static final String SAVED_TABLE = "trade_route_saved";
 
+  /** The table of the shared routes. */
+  public static final String SHARED_TABLE = "trade_route_shared";
+
   private static final String AREA = "TRADE_ROUTE";
 
   @Override
   public @NotNull List<Target> targets() {
     return List.of(
         new Target(AREA, SAVED_TABLE, "name", "id", null),
-        Target.withheld(AREA, SAVED_TABLE, "note", "id"));
+        Target.withheld(AREA, SAVED_TABLE, "note", "id"),
+        new Target(AREA, SHARED_TABLE, "name", "id", null));
   }
 
   /**
    * Exempts the stop sequence, which holds terminal names of the catalogue, and the data version.
    *
-   * @return the two columns
+   * @return the columns
    */
   @Override
   public @NotNull Set<String> exemptColumns() {
     return Set.of(
-        SAVED_TABLE + ".title", SAVED_TABLE + ".data_version", SAVED_TABLE + ".last_open");
+        SAVED_TABLE + ".title",
+        SAVED_TABLE + ".data_version",
+        SAVED_TABLE + ".last_open",
+        SHARED_TABLE + ".title",
+        SHARED_TABLE + ".data_version");
   }
 }

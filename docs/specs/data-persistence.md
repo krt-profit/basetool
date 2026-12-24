@@ -594,7 +594,7 @@ erasure register (REQ-DATA-048), writes the deletion's audit rows from the count
 return and removes the account row. Each module that holds
 member data owns its participant: `MaterialExchangeOfferErasure`, `InventoryUserErasure`,
 `HangarUserErasure`, `PersonalInventoryErasureService`, `PersonalBlueprintUserErasure`
-and `NotificationUserErasure` purge; `TradeRouteUserErasure` records how many saved routes go with the account and `LoadoutUserErasure`
+and `NotificationUserErasure` purge; `TradeRouteUserErasure` records how many saved and shared routes go with the account and `LoadoutUserErasure`
 how many loadouts go with the
 member's ships (`ship_loadout` cascades with `ship`, REQ-LOADOUT-045);
 `MissionOwnerReassignment` and `RefineryOwnerReassignment` hand shared aggregates to the
@@ -1342,7 +1342,7 @@ once the transitional `privacy` module dissolves (plan §7.6).
 | `purchasing` | 11 | `purchasing_deal`, `purchasing_deal_delivery`, `purchasing_deal_settlement`, `purchasing_deal_tranche`, `purchasing_delegate`, `purchasing_partner`, `purchasing_risk_class`, `purchasing_setting`, `purchasing_setting_allowed_tier`, `purchasing_setting_governing_area`, `purchasing_unit_pause` |
 | `exchange` | 17 | `exchange_bulk_undo_run`, `exchange_bulk_undo_skip`, `exchange_catalog_page`, `exchange_catalog_version`, `exchange_change`, `exchange_client`, `exchange_client_capability`, `exchange_client_revocation`, `exchange_feed_horizon`, `exchange_installation`, `exchange_job_order_dirty`, `exchange_job_order_fingerprint`, `exchange_journal`, `exchange_name_withholding`, `exchange_refinery_order_link`, `exchange_settings`, `exchange_ship_link` |
 | `patchchange` | 5 | `patch_change`, `patch_change_effect_count`, `patch_change_relocation`, `patch_change_wipe_exception`, `patch_change_wipe_group` |
-| `traderoute` | 2 | `trade_route_saved`, `trade_route_stop_overheads` |
+| `traderoute` | 3 | `trade_route_saved`, `trade_route_shared`, `trade_route_stop_overheads` |
 
 The listed crossings:
 

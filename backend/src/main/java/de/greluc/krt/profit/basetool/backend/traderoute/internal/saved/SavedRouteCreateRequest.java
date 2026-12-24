@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.saved;
 
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteLabel;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -40,13 +41,13 @@ import org.jetbrains.annotations.Nullable;
  */
 public record SavedRouteCreateRequest(
     @NotNull @Valid RouteBase source,
-    @NotBlank @Size(max = SavedRouteLabel.MAX_NAME) String name,
-    @Nullable @Size(max = SavedRouteLabel.MAX_NOTE) String note,
+    @NotBlank @Size(max = RouteLabel.MAX_NAME) String name,
+    @Nullable @Size(max = RouteLabel.MAX_NOTE) String note,
     @JsonAnySetter @Schema(hidden = true) @Nullable @Size(max = 0) Map<String, Object> unknown) {
 
   /** Strips both texts. */
   public SavedRouteCreateRequest {
-    name = SavedRouteLabel.name(name);
-    note = SavedRouteLabel.note(note);
+    name = RouteLabel.name(name);
+    note = RouteLabel.note(note);
   }
 }

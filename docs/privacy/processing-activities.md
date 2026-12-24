@@ -102,6 +102,9 @@ requires it and duplicating it into further files spreads personal data for no g
   `trade_route_saved` (a member's saved trade routes with name and note, both free text; exported,
   erased with the account; the admin name search names the member of a hit in a note and never shows
   its text, REQ-TRADE-080, REQ-TRADE-081),
+  `trade_route_shared` (frozen copies of trade routes the member shares by code, with a name in free
+  text that recipients read, without a hangar ship or a loadout; exported, deleted when the member
+  ends the share or with the account, REQ-TRADE-087, REQ-TRADE-092),
   `material_exchange_*`, `material_claim`,
   `announcement`.
 - **Transient only:** while a member has a mission open, the frontend shares their handle and the

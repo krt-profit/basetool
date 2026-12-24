@@ -1955,9 +1955,16 @@ Recorded in [ADR-0476](../adr/0476-shared-routes-are-frozen-copies-behind-a-memb
 
 **Acceptance**
 
-- [ ] A share made from a convoy with a hangar ship holds only types with their effective values.
-- [ ] Updating or deleting the source leaves the share unchanged.
-- [ ] A recipient's response carries no sharer, note or hangar ship.
+- [x] A share made from a convoy with a hangar ship holds only types with their effective values.
+- [x] Updating or deleting the source leaves the share unchanged.
+- [x] A recipient's response carries no sharer, note or hangar ship.
+
+The backend shares a job result or a saved route (`POST /api/v1/trade-routes/shared`); unit and
+mission routes join with their sections. The refusal of a member under a sharing ban comes with the ban
+itself (REQ-LOADOUT-042).
+
+**Enforced by:** `RouteContentTest`, `SharedRouteServiceTest`, `SharedRoutesControllerTest`,
+`RouteShipResolverTest`
 
 #### REQ-TRADE-088 — A share code of ten Crockford Base32 characters opens a shared route
 
@@ -2042,8 +2049,14 @@ calls the same `sharing.api.ShareLookup`. A malformed code spends a call and ans
 
 **Acceptance**
 
-- [ ] Opening a shared route changes nothing stored.
-- [ ] A recipient's saved copy stays after the share is revoked.
+- [x] Opening a shared route changes nothing stored.
+- [x] A recipient's saved copy stays after the share is revoked.
+
+`POST /api/v1/trade-routes/shared/open` takes the code in its body, spends one lookup
+(REQ-TRADE-090) and answers with the route's name and a job. A loadout's code answers there like an
+unknown one.
+
+**Enforced by:** `SharedRoutesControllerTest`, `SharedRouteServiceTest`, `SharedRouteOpeningTest`
 
 #### REQ-TRADE-092 — Shares never expire, and their member revokes them at once
 
@@ -2055,9 +2068,12 @@ calls the same `sharing.api.ShareLookup`. A malformed code spends a call and ans
 
 **Acceptance**
 
-- [ ] A revoked code answers `404` at once, and so does every code of a banned member.
-- [ ] Deleting an account deletes its shares; the recipients' saved copies stay.
-- [ ] Another member's share id answers `404` to a revoke.
+- [x] A revoked code answers `404` at once.
+- [ ] Every code of a banned member answers `404` at once.
+- [x] Deleting an account deletes its shares; the recipients' saved copies stay.
+- [x] Another member's share id answers `404` to a revoke.
+
+**Enforced by:** `SharedRouteServiceTest`, `SharedRoutesControllerTest`
 
 ### Unit routes
 
@@ -3322,7 +3338,7 @@ A new `AuditDomain` `TRADE_ROUTE` ("Handelsrouten"), `ADMIN` only like every are
 - [ ] Each write of the table records exactly one event of its type, in the transaction of the write.
 - [ ] A saved-route write from a client records its event with the client id.
 - [ ] A cleanup run that deleted nothing records no event.
-- [ ] Deleting an account with saved routes and shares records one purge summary with both counts.
+- [x] Deleting an account with saved routes and shares records one purge summary with both counts.
 - [x] The Handelsrouten tab offers every type of the area with a label in both languages.
 
 **Enforced by:** `AuditEventTypeTest`, `AuditReportServiceTest`, `AdminAuditLogPageControllerTest`,

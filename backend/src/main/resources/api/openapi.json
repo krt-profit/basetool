@@ -98749,6 +98749,487 @@
         "x-domain" : "traderoute"
       }
     },
+    "/api/v1/trade-routes/shared" : {
+      "get" : {
+        "operationId" : "listSharedRoutes",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SharedRouteSummary"
+                  }
+                }
+              }
+            },
+            "description" : "The shares.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "List the routes the caller shares with their codes, newest first.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      },
+      "post" : {
+        "description" : "Ships travel as types with their effective values, no member data does. Every call makes a new copy with a new code; a body with more than the route and its name is a 400.",
+        "operationId" : "shareRoute",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SharedRouteCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SharedRouteSummary"
+                }
+              }
+            },
+            "description" : "The share and its code."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SharedRouteSummary"
+                }
+              }
+            },
+            "description" : "The jobs cannot be read right now."
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Share a frozen copy of a route.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/shared/open" : {
+      "post" : {
+        "description" : "Counts with the caller's stop overheads; the job's result names the deviations. Nothing stored changes. Every call costs one of the member's lookups.",
+        "operationId" : "openSharedRoute",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SharedRouteOpenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SharedRouteOpened"
+                }
+              }
+            },
+            "description" : "The route's name and its job."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SharedRouteOpened"
+                }
+              }
+            },
+            "description" : "TRADE_ROUTE_FAST_LANE_BUSY, or the jobs cannot be stored right now."
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Open a shared route by its code: plan its cargo on today's data.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/shared/{routeId}" : {
+      "delete" : {
+        "operationId" : "revokeSharedRoute",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "routeId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "The share is gone."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "End a share for good.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
     "/api/v1/trade-routes/state" : {
       "get" : {
         "operationId" : "readTradeRouteState",
@@ -123365,6 +123846,35 @@
         },
         "required" : [ "active", "code", "labelDe", "labelEn", "minQuality", "sortOrder" ]
       },
+      "QuantumDrive" : {
+        "type" : "object",
+        "properties" : {
+          "cooldownSeconds" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "driveSpeed" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "engageSpeed" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "spoolUpSeconds" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "stageOneAcceleration" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "stageTwoAcceleration" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
       "ReassignJobOrderMoneyDto" : {
         "type" : "object",
         "properties" : {
@@ -125202,9 +125712,6 @@
       "RouteJobLoadout" : {
         "type" : "object",
         "properties" : {
-          "capacityEstimated" : {
-            "type" : "boolean"
-          },
           "chosenGone" : {
             "type" : "boolean"
           },
@@ -125223,22 +125730,6 @@
       "RouteJobShip" : {
         "type" : "object",
         "properties" : {
-          "driveEstimates" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string",
-              "enum" : [ "SUBSTITUTE_VALUES", "STALE_LOADOUT_ENTRY", "EMPTY_LOADOUT_SLOT" ]
-            },
-            "uniqueItems" : true
-          },
-          "driveItemId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "driveSource" : {
-            "type" : "string",
-            "enum" : [ "CHOSEN", "LOADOUT", "FACTORY" ]
-          },
           "hangarShipId" : {
             "type" : "string",
             "format" : "uuid"
@@ -125253,6 +125744,9 @@
           "shipTypeId" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "values" : {
+            "$ref" : "#/components/schemas/RouteShipValues"
           }
         }
       },
@@ -125460,6 +125954,34 @@
         },
         "required" : [ "ships" ]
       },
+      "RouteShipDrive" : {
+        "type" : "object",
+        "properties" : {
+          "crafted" : {
+            "type" : "boolean"
+          },
+          "estimates" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "SUBSTITUTE_VALUES", "STALE_LOADOUT_ENTRY", "EMPTY_LOADOUT_SLOT" ]
+            },
+            "uniqueItems" : true
+          },
+          "itemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "CHOSEN", "LOADOUT", "FACTORY" ]
+          },
+          "values" : {
+            "$ref" : "#/components/schemas/QuantumDrive"
+          }
+        },
+        "required" : [ "estimates", "source", "values" ]
+      },
       "RouteShipEntry" : {
         "type" : "object",
         "properties" : {
@@ -125494,6 +126016,9 @@
             "format" : "int64",
             "maximum" : 1000000000000,
             "minimum" : 0
+          },
+          "values" : {
+            "$ref" : "#/components/schemas/RouteShipValues"
           }
         }
       },
@@ -125510,6 +126035,35 @@
           }
         },
         "required" : [ "kind" ]
+      },
+      "RouteShipValues" : {
+        "type" : "object",
+        "properties" : {
+          "containerSizes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32",
+              "maximum" : 32,
+              "minimum" : 1
+            },
+            "maxItems" : 7,
+            "minItems" : 0
+          },
+          "drive" : {
+            "$ref" : "#/components/schemas/RouteShipDrive"
+          },
+          "scu" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 200000,
+            "minimum" : 0
+          },
+          "scuEstimated" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "containerSizes" ]
       },
       "RouteTakenTrade" : {
         "type" : "object",
@@ -126027,6 +126581,90 @@
             "type" : "string",
             "description" : "The code; case, hyphens and spaces do not count, I and L read as 1, O as 0.",
             "example" : "R7KQ-2M9X-PD"
+          }
+        }
+      },
+      "SharedRouteCreateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 80,
+            "minLength" : 0
+          },
+          "savedRouteId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/RouteBase"
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "SharedRouteOpenRequest" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "description" : "The code; case, hyphens and spaces do not count, I and L read as 1, O as 0.",
+            "example" : "R7KQ-2M9X-PD"
+          }
+        }
+      },
+      "SharedRouteOpened" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "description" : "The code without hyphens, as a link to the share carries it."
+          },
+          "job" : {
+            "$ref" : "#/components/schemas/RouteJob"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SharedRouteSummary" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "description" : "The code without hyphens, as a link to the share carries it."
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "profit" : {
+            "type" : "number"
+          },
+          "profitPerHour" : {
+            "type" : "number"
+          },
+          "seconds" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "sharedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "ships" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stops" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
           }
         }
       },

@@ -1679,6 +1679,24 @@
     } ],
     "truncated" : false
   }, {
+    "key" : "tradeRoutesShared",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "name" : "Shared run",
+      "title" : "A → B",
+      "request" : "{}",
+      "stop_count" : 2,
+      "ship_count" : 1,
+      "profit" : 1500,
+      "seconds" : null,
+      "profit_per_hour" : null,
+      "created_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
     "key" : "registrationDecisionsMade",
     "right" : "ART_15",
     "activity" : "ACCOUNT",

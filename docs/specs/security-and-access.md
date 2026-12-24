@@ -2486,7 +2486,7 @@ family decides, so a sub-family can differ from its parent.
 | `/api/v1/starmap/places/**` | the caller's own and unit stock at a place, beside its details, trade and shops |
 | `/api/v1/terms/**` | **new** — `/terms/status` is the caller's own acceptance |
 | `/api/v1/starmap/measurements/**` | what a member measures, the ship they fly and their own ships |
-| `/api/v1/trade-routes/**` | a member's own route jobs, ships, stop overheads and saved routes (REQ-TRADE-014, REQ-TRADE-039, REQ-TRADE-080) |
+| `/api/v1/trade-routes/**` | a member's own route jobs, ships, stop overheads, saved and shared routes (REQ-TRADE-014, REQ-TRADE-039, REQ-TRADE-080, REQ-TRADE-087); a share code opens the frozen copy behind it (REQ-TRADE-091) |
 
 Revalidatable: `announcements/current` (the public banner), `app`, `blueprints`, `cities`, `frequency-types`, `game-items`,
 `job-types`, `kommando-groups`, `locations`, `manufacturers`, `material-categories`,
@@ -3876,7 +3876,8 @@ account keeps its own choice, because a choice is not a belonging that can be he
 The member's stop overheads for trade routes (`trade_route_stop_overheads.user_id`,
 `TradeRouteUserReassignment`, position 240) stay with the source account for the same reason. Its
 saved routes (`trade_route_saved.user_id`) follow the member, also beyond the limit of 50, which
-only refuses a further save.
+only refuses a further save. Its shared routes (`trade_route_shared.user_id`) follow as well, with
+their codes (`share_code.owner_id`).
 
 #### Amendment (ADR-0298)
 

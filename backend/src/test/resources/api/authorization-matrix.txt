@@ -869,6 +869,10 @@ DELETE /api/v1/trade-routes/saved/{routeId} | SavedRoutesController#deleteSavedR
 PUT /api/v1/trade-routes/saved/{routeId}/content | SavedRoutesController#replaceSavedRouteContent | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 PUT /api/v1/trade-routes/saved/{routeId}/label | SavedRoutesController#changeSavedRouteLabel | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 POST /api/v1/trade-routes/saved/{routeId}/open | SavedRoutesController#openSavedRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/trade-routes/shared | SharedRoutesController#listSharedRoutes | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/shared | SharedRoutesController#shareRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/shared/open | SharedRoutesController#openSharedRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+DELETE /api/v1/trade-routes/shared/{routeId} | SharedRoutesController#revokeSharedRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/trade-routes/state | TradeRouteStateController#readTradeRouteState | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/trade-routes/stop-overheads | StopOverheadsController#readStopOverheads | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 PUT /api/v1/trade-routes/stop-overheads | StopOverheadsController#replaceStopOverheads | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated

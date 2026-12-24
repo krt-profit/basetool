@@ -1,0 +1,65 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.internal.shared;
+
+import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import de.greluc.krt.profit.basetool.backend.sharing.api.OpenedShare;
+import de.greluc.krt.profit.basetool.backend.sharing.api.ShareKind;
+import de.greluc.krt.profit.basetool.backend.sharing.api.ShareLookup;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteReopening;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.springframework.stereotype.Service;
+
+/** Opens shared routes for any member and stores nothing (REQ-TRADE-091). */
+@Service
+@RequiredArgsConstructor
+public class SharedRouteOpening {
+
+  private final ShareLookup lookup;
+  private final SharedRouteService routes;
+  private final RouteReopening reopening;
+
+  /**
+   * Computes a shared route anew on its stops with the recipient's own stop times.
+   *
+   * @param recipient the member who opens it and the channel the job is started through
+   * @param code the code as typed; every call costs one lookup
+   * @return the route's name and the job
+   * @throws NotFoundException when the code opens no route
+   * @throws TradeRouteProblemException when the recipient's budget is used up or the fast lane has
+   *     no room
+   */
+  @NotNull
+  public SharedRouteOpened open(@NotNull JobOwner recipient, @Nullable String code) {
+    OpenedShare share = lookup.open(code, recipient.memberId());
+    if (share.target().kind() != ShareKind.ROUTE) {
+      throw SharedRouteService.missing();
+    }
+    SharedRouteService.Shared route = routes.read(share.target().id());
+    return new SharedRouteOpened(
+        route.name(),
+        share.code().value(),
+        reopening.reopen(route.stored(), recipient, _ -> {}).job());
+  }
+}

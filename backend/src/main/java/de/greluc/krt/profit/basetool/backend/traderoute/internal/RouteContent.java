@@ -21,12 +21,14 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopSequenceText;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -102,6 +104,31 @@ public class RouteContent {
     this.profit = route.profit();
     this.seconds = route.seconds();
     this.profitPerHour = route.profitPerHour();
+  }
+
+  /**
+   * Copies the content for others than its member: every ship travels as its type with the values
+   * the snapshot counts with, and nothing leads to a hangar ship or a loadout (REQ-TRADE-087).
+   *
+   * @return the copy
+   */
+  @NotNull
+  public RouteContent withoutMemberShips() {
+    List<RouteShipEntry> entries = new ArrayList<>();
+    int position = 0;
+    for (RouteShipEntry entry : request.ships()) {
+      RouteJobShip ship = ships.get(position);
+      entries.add(entry.frozen(ship.shipTypeId(), ship.values()));
+      position += entry.ships();
+    }
+    return new RouteContent(
+        request.withShips(List.copyOf(entries)),
+        ships.stream()
+            .map(ship ->
+                new RouteJobShip(ship.shipTypeId(), null, ship.plannedScu(), ship.values(), null))
+            .toList(),
+        route,
+        dataVersion);
   }
 
   /**
