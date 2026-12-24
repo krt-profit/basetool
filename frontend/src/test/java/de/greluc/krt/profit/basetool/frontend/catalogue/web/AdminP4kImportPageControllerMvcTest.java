@@ -143,6 +143,7 @@ class AdminP4kImportPageControllerMvcTest {
             "id=\"krt-p4k-mass-guard-ignored\"",
             "id=\"krt-p4k-result-holds\"",
             "'massGuardIgnored.PREVIEW_OUTDATED': ",
+            "'massGuardIgnored.REMOVAL_GREW': ",
             "'massGuardIgnored.PREVIEW_UNREADABLE': ",
             "/js/catalogue/p4k-report.js",
             "Trotzdem markieren und entfernen",

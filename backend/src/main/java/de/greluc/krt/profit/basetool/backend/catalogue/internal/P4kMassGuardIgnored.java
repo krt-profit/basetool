@@ -19,12 +19,15 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-/** Why the admin's mass-guard box released nothing in an APPLY (REQ-P4K-012). */
+/** Why the admin's mass-guard box did not count in an APPLY, or not everywhere (REQ-P4K-012). */
 public enum P4kMassGuardIgnored {
 
   /** A run was applied after the preview was computed, so its numbers no longer hold. */
   PREVIEW_OUTDATED,
 
   /** The result of the applied preview is gone or cannot be read. */
-  PREVIEW_UNREADABLE
+  PREVIEW_UNREADABLE,
+
+  /** A named kind or table would lose more rows than the preview showed, so it stays held. */
+  REMOVAL_GREW
 }

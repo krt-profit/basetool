@@ -100,7 +100,7 @@
                     </p>
                     <p class="form-hint" th:text="#{admin.p4kImport.createNew.hint}">Angelegt werden nur spielbare Datensätze.</p>
                 </div>
-                <p id="krt-p4k-mass-guard-outdated" class="alert alert-warning m-0" role="status" data-testid="p4k-preview-outdated" th:text="#{admin.p4kImport.massGuard.outdated}" hidden>Seit dieser Vorschau wurde ein anderer Import angewendet.</p>
+                <p id="krt-p4k-mass-guard-outdated" class="alert alert-warning m-0" role="status" data-testid="p4k-preview-outdated" th:text="#{admin.p4kImport.massGuard.outdated}" hidden>Seit dieser Vorschau wurde ein Import angewendet.</p>
                 <div id="krt-p4k-mass-guard-wrap" class="form-group" hidden>
                     <p id="krt-p4k-mass-guard-hint" class="form-hint" th:data-template="#{admin.p4kImport.massGuard.hint('{0}')}"></p>
                     <ul id="krt-p4k-mass-guard"></ul>
@@ -603,6 +603,7 @@
         'sweep.heldBase': /*[[#{admin.p4kImport.sweep.heldBase}]]*/ '{0}',
         'massGuard.before': /*[[#{admin.p4kImport.massGuard.before}]]*/ '{0}',
         'massGuardIgnored.PREVIEW_OUTDATED': /*[[#{admin.p4kImport.massGuardIgnored.PREVIEW_OUTDATED}]]*/ 'PREVIEW_OUTDATED',
+        'massGuardIgnored.REMOVAL_GREW': /*[[#{admin.p4kImport.massGuardIgnored.REMOVAL_GREW}]]*/ 'REMOVAL_GREW',
         'massGuardIgnored.PREVIEW_UNREADABLE': /*[[#{admin.p4kImport.massGuardIgnored.PREVIEW_UNREADABLE}]]*/ 'PREVIEW_UNREADABLE',
         'poll.UNCONFIRMED': /*[[#{admin.p4kImport.poll.UNCONFIRMED}]]*/ 'UNCONFIRMED',
         'poll.UNREADABLE': /*[[#{admin.p4kImport.poll.UNREADABLE}]]*/ 'UNREADABLE',

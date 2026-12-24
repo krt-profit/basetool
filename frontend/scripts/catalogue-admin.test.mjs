@@ -1287,7 +1287,7 @@ await test('the result panel lists the holds that stand and says why the box had
     const i18n = page.fn('window.krtP4kImportI18n');
     i18n['kind.ITEM'] = 'Items';
     i18n['massGuard.before'] = '{0} rows before';
-    i18n['massGuardIgnored.PREVIEW_OUTDATED'] = 'another import was applied';
+    i18n['massGuardIgnored.PREVIEW_OUTDATED'] = 'an import was applied';
     const hidden = () => Object.values(elements).map((element) => element.hidden);
 
     page.fn('renderResult')({
@@ -1296,7 +1296,7 @@ await test('the result panel lists the holds that stand and says why the box had
     });
     assert.deepEqual(hidden(), [false, false, false]);
     assert.match(JSON.stringify(elements['krt-p4k-result-holds'].markup), /Items.*50 rows before/);
-    assert.equal(elements['krt-p4k-mass-guard-ignored'].textContent, 'another import was applied');
+    assert.equal(elements['krt-p4k-mass-guard-ignored'].textContent, 'an import was applied');
 
     page.fn('renderResult')({});
     assert.deepEqual(hidden(), [true, true, true]);
