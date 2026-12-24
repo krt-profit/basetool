@@ -89,11 +89,7 @@ public class LoadoutCalculationService {
           false,
           standIns(resolved),
           parts.stream().filter(CountedPart::blueprintUnknown).map(CountedPart::named).toList(),
-          new LoadoutValuesDto(
-              DamageValues.of(parts),
-              DefenceValues.of(parts, type.getHealth()),
-              ResourceValues.of(parts, type.getPowerPools()),
-              TravelValues.of(parts)));
+          LoadoutValuesDto.of(parts, type.getHealth(), type.getPowerPools()));
     });
   }
 

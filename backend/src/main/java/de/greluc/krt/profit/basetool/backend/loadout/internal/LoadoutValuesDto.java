@@ -19,7 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipPowerPools;
+import java.util.List;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The values of a loadout (REQ-LCALC-003). A value no rule is evidenced for has no field.
@@ -33,4 +36,24 @@ public record LoadoutValuesDto(
     @NotNull LoadoutDamageDto damage,
     @NotNull LoadoutDefenceDto defence,
     @NotNull LoadoutResourcesDto resources,
-    @NotNull LoadoutTravelDto travel) {}
+    @NotNull LoadoutTravelDto travel) {
+
+  /**
+   * Computes the values of some mounted parts.
+   *
+   * @param parts the parts in game order of their slots
+   * @param hullHealth the health of the ship type, or {@code null}
+   * @param powerPools the power pools of the ship type, or {@code null}
+   * @return the values
+   */
+  static @NotNull LoadoutValuesDto of(
+      @NotNull List<CountedPart> parts,
+      @Nullable Double hullHealth,
+      @Nullable ShipPowerPools powerPools) {
+    return new LoadoutValuesDto(
+        DamageValues.of(parts),
+        DefenceValues.of(parts, hullHealth),
+        ResourceValues.of(parts, powerPools),
+        TravelValues.of(parts));
+  }
+}

@@ -706,7 +706,10 @@ bar on a phone, icons for copying and sharing) are added to it by the change tha
   (REQ-LOADOUT-018), acquisition with the blueprint hint, quality per recipe position, private note,
   and for a top mount who fires it: „Vorgabe", „Pilot" or „eigene Gruppe".
 - A part is chosen in a dialog with only the parts that fit, a search, sortable value columns, and
-  marks for the factory part, an unverified fit and an owned blueprint.
+  marks for the factory part, an unverified fit and an owned blueprint. `POST
+  /api/v1/loadouts/ships/{shipId}/candidates` lists them for a slot of the state the editor holds, each
+  with its own values (REQ-LCALC-008). A retired part is left out, the slot's own factory part apart; a
+  fixed slot lists its factory part only. `GET …/paints` lists the paints of the ship type.
 - A fixed part with changeable slots below it shows as „Fest" and cannot be changed.
 - The calculator ([`loadout-calculator.md`](loadout-calculator.md)) stays in view beside the table; on
   a phone a bar at the bottom shows damage and shield and opens all values.
@@ -715,7 +718,9 @@ bar on a phone, icons for copying and sharing) are added to it by the change tha
 **Acceptance**
 
 - [ ] Every action of a row works by keyboard and at phone width.
-- [ ] The part dialog offers no part the fit rule refuses.
+- [x] The part dialog offers no part the fit rule refuses.
+
+**Tests:** `LoadoutCandidateServiceTest`
 
 #### REQ-LOADOUT-029 — Only equipment slots are listed
 

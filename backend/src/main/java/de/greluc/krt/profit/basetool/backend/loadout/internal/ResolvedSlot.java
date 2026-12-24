@@ -80,6 +80,18 @@ record ResolvedSlot(
   }
 
   /**
+   * Returns the slot as it is with another part and nothing below it.
+   *
+   * @param part the part
+   * @return the slot, without an entry
+   */
+  @NotNull
+  ResolvedSlot mounting(@NotNull LoadoutItem part) {
+    return new ResolvedSlot(
+        path, port, kind, listed, PartOrigin.ENTRY, part.id(), part, null, null, List.of(), true);
+  }
+
+  /**
    * Tells whether a member can set something on the port.
    *
    * @return {@code true} for a listed slot whose path no other port shares
