@@ -148,8 +148,9 @@ itself changes only through the Ansible role, which never delivers):
    workflow. The deploy is the *consumer* of that decision, never its author.
 
 A restore splits this in two: `deploy.sh --install-only` ends before the start, the databases are put
-back, and `deploy.sh --reapply` starts the stack behind the gate. The timer waits in between
-(`REQ-OPS-075`, ADR-0500).
+back, and `deploy.sh --reapply` starts the stack behind the gate. In between the timer and the weekly
+container cleanup wait, and every other run that would start something is refused (`REQ-OPS-075`,
+ADR-0500).
 
 ## 6.7 Every night a backup, every week the drill that proves it
 

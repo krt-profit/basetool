@@ -144,6 +144,9 @@ assert_one_release_or_die() {
     rm -f "${MIXED_RELEASE_FILE}"
     return 0
   fi
+  if [[ "${INSTALL_ONLY}" == "true" ]]; then
+    fail "--install-only: the ${TARGET_TAG} set is not shown to be one release: ${problem} — nothing was installed. If a promotion is in progress, wait for its end, then: $(repeat_command) (BASETOOL_REQUIRE_ONE_RELEASE=false is the break-glass)"
+  fi
   if [[ "${rc}" -ne 1 ]]; then
     write_deploy_metric failure
     fail "the ${TARGET_TAG} set cannot be shown to be one release: ${problem} — refusing to deploy, the next tick retries (BASETOOL_REQUIRE_ONE_RELEASE=false is the break-glass)"

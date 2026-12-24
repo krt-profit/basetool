@@ -26,6 +26,9 @@ RT_HOST_SYSTEMCTL="${RT_HOST_SYSTEMCTL:-}"
 
 RT_CHANGED_SERVICES="${RT_CHANGED_SERVICES:-}"
 
+# A function called with each service rt_note_changed adds; empty for none.
+RT_CHANGED_HOOK=""
+
 RT_FAILED_SERVICES=""
 
 # Seconds from the restart window's stop until the last stack unit started; empty when no window opened.
@@ -463,6 +466,7 @@ rt_note_changed() {
     *" ${svc} "*) return 0 ;;
   esac
   RT_CHANGED_SERVICES="${RT_CHANGED_SERVICES}${RT_CHANGED_SERVICES:+ }${svc}"
+  [[ -z "${RT_CHANGED_HOOK}" ]] || "${RT_CHANGED_HOOK}" "${svc}"
 }
 
 rt_forget_changed() {

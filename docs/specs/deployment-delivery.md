@@ -4837,15 +4837,25 @@ restarts and rolls back nothing. The only unit it stops is one the release retir
   `backend-migrate` or `keycloak` is not stopped, while another run holds the deploy lock, together with
   `--reapply`, and when the config bundle or the provider JAR of the tag does not resolve.
 - **The gates of a deploy hold**: signatures, one release, the host scripts, the Keycloak line and the
-  stateful-infra pins; the last three yield to `--force`. The bad-digest backoff does not hold it back,
+  stateful-infra pins; the last three yield to `--force`. A set that is not one release is refused with
+  exit 1 at once, without the waiting time of a tick. The bad-digest backoff does not hold it back,
   because nothing is started; its record stays.
 - **`last-deployed.digests` names the installed release** afterwards. Installing the release it already
   names rotates no rollback anchor; any other release rotates them like a deploy.
-- **`install-only.hold` keeps the timer off the host**, from the first change until a run has passed the
-  health gate. While it exists, a run without options contacts and changes nothing and exits 0: it
-  neither brings the stopped services back nor deploys another release.
-- **`deploy.sh --reapply` applies the installed release** behind the health gate and removes the hold, and
-  so does a deploy with `--tag`. A unit that ran on while its definition changed is restarted by it.
+- **`install-only.hold` exists from the first change until `--reapply` has passed the health gate.** An
+  installation that is refused before it changes anything does not create it. While it exists, only
+  `--reapply`, `--install-only` and `--check-only` run:
+  - a run without options, which is the timer's, contacts and changes nothing and exits 0;
+  - every other run, `--force` and a `--tag` without `--install-only` included, is refused with exit 1
+    before anything is contacted. The databases may be empty or half restored, so exactly one command
+    starts the release, and another release is installed first;
+  - `container-cleanup.sh` removes nothing and stamps no success, since no container uses the images and
+    networks of the installed release yet.
+- **`deploy.sh --reapply` applies the installed release** behind the health gate and removes the hold. A
+  unit that ran on while its definition changed is restarted by it. The hold lists such a unit as soon
+  as it is re-defined, so an installation that failed halfway and was repeated loses none.
+- **A refusal or failure names the command that repeats the run**, and promises no automatic retry while
+  the hold exists or for an installation.
 - **No metric of a deploy outcome or of a healthy stack is written** by a successful installation.
 - **A failed installation** puts the files of the release before back like any failure before the gate
   (REQ-OPS-003), starts nothing and leaves the hold.
@@ -4858,12 +4868,18 @@ restarts and rolls back nothing. The only unit it stops is one the release retir
   another one.
 - [x] `--reapply` then starts the stopped services once, restarts a running unit whose definition
   changed, stamps the healthy heartbeat and removes the hold.
+- [x] While the hold exists, `--force` and `--tag <ref>` are refused with exit 1 before the registry is
+  contacted, `--tag <ref> --install-only` installs another release, and the cleanup removes nothing.
+- [x] `--reapply` restarts a running unit whose definition changed in a first installation that failed
+  and was then repeated.
+- [x] An installation refused for other host scripts, a missing mount source, another database image or a
+  mixed release exits 1, changes nothing and leaves no hold.
 - [x] A host without any release gets its units and pins.
 - [x] The installation is refused as listed above, and `--check-only --install-only` verifies the release
   under a running stack.
 
-**Enforced by:** `scripts/deploy.sh` · `scripts/lib/deploy-install-only.sh` · `scripts/deploy.test.sh`
-(`scenario_install_only_*`) · **Decision:**
+**Enforced by:** `scripts/deploy.sh` · `scripts/lib/deploy-install-only.sh` · `scripts/container-cleanup.sh` ·
+`scripts/deploy.test.sh` (`scenario_install_only_*`) · `scripts/container-runtime.test.sh` · **Decision:**
 [ADR-0500](../adr/0500-a-release-can-be-installed-without-starting-it.md) · **Runbook:**
 [`docs/backup.md`](../backup.md) → *Restoring*, `docs/deployment.md` → *Manual deploy, rollback and checks*
 

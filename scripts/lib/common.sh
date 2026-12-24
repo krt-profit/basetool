@@ -5,6 +5,7 @@
 : "${ENV_FILE:=${BASETOOL_ENV_FILE:-${CONFIG_DIR}/basetool.env}}"
 : "${ENV_D_DIR:=${BASETOOL_ENV_D_DIR:-${CONFIG_DIR}/env.d}}"
 : "${CACHE_DIR:=${BASETOOL_CACHE_DIR:-/var/cache/basetool}}"
+: "${STATE_DIR:=${BASETOOL_STATE_DIR:-/var/lib/basetool/deploy}}"
 
 : "${TEXTFILE_DIR:=${BASETOOL_MONITORING_TEXTFILE_DIR:-/var/lib/basetool/textfile}}"
 

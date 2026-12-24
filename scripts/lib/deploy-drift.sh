@@ -131,5 +131,8 @@ assert_host_scripts_current_or_die() {
   PRE_GATE_GUARD=false
   rm -f "${KEYCLOAK_SPI_STAGE_JAR}"
   write_deploy_metric failure
-  fail "HOST SCRIPTS: [${apply}] on this host are not the ones this release was built with, and they are what applies it. Nothing was changed. Install that release's scripts first: run the role from its tag with --tags deploy,scripts (docs/deployment.md, Before a promotion: the host scripts); the next tick then applies the release. Break-glass: deploy.sh --force, or BASETOOL_REQUIRE_CURRENT_SCRIPTS=false"
+  if no_automatic_run_repeats_this; then
+    fail "HOST SCRIPTS: [${apply}] on this host are not the ones this release was built with. Nothing was changed. An older release is applied by this host's newer scripts, since its own may not know --install-only: $(repeat_command --force)"
+  fi
+  fail "HOST SCRIPTS: [${apply}] on this host are not the ones this release was built with, and they are what applies it. Nothing was changed. Install that release's scripts first: run the role from its tag with --tags deploy,scripts (docs/deployment.md, Before a promotion: the host scripts); the next tick then applies the release. Break-glass: $(repeat_command --force), or BASETOOL_REQUIRE_CURRENT_SCRIPTS=false"
 }

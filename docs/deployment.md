@@ -491,7 +491,7 @@ that is when every container of the service user has stopped, at the latest at t
 | `/opt/basetool/scripts/` | the role | `deploy.sh`, `backup.sh`, `restore-drill.sh`, `container-cleanup.sh`, `lib/*.sh`, `render-env-d.py` with `env_file.py`, `host_companions.py` and `host-companions.json`, `render-redis-acl.py` and its two ACL templates, the two collectors and `host-updates-metrics.sh` — `root:root 0755`, so `deploy` cannot rewrite its own deployer |
 | `/etc/containers/systemd/users/<basetool-uid>/` | `deploy.sh` | the 38 units, plus `<svc>.container.d/10-digest-pin.conf` (the release's digest; `backend-migrate` carries the backend's) and the role's host drop-ins |
 | `/etc/basetool/env.d/` | `deploy.sh` via `render-env-d.py` | one rendered environment file per service |
-| `/var/lib/basetool/deploy/` | `deploy.sh` | digest-pin record and its predecessor, `last-deployed.digests`, backoff records (`failed.digests` for a release, `reapply-failed.digests` for a re-apply of the deployed release, `health-restart.digests` for the heal), `config-stage/`, `config-previous/`, `config-blocked.marker`, `config-apply.incomplete` (only while a config apply is unfinished or could not be undone), `install-only.hold` (from `--install-only` until a run passes the health gate), `edge/` and `monitoring-reload/` snapshots |
+| `/var/lib/basetool/deploy/` | `deploy.sh` | digest-pin record and its predecessor, `last-deployed.digests`, backoff records (`failed.digests` for a release, `reapply-failed.digests` for a re-apply of the deployed release, `health-restart.digests` for the heal), `config-stage/`, `config-previous/`, `config-blocked.marker`, `config-apply.incomplete` (only while a config apply is unfinished or could not be undone), `install-only.hold` (from `--install-only` until `--reapply` passes the health gate; it lists the units that still run on an old definition), `edge/` and `monitoring-reload/` snapshots |
 
 The three **rollback anchors** in `/var/lib/basetool/deploy/` name the release *before* the deployed one, and
 only a change of target moves them (REQ-OPS-003):
@@ -1059,16 +1059,19 @@ recording nothing — on a host with no deployed release, together with `--tag`,
 none of this: the drift re-apply of the next tick brings it back the same way.
 
 **To install a release without starting it** — for a restore, see
-[`backup.md`](backup.md#restoring-disaster-recovery) — stop frontend, ingest, backend and keycloak first:
+[`backup.md`](backup.md#restoring-disaster-recovery) — stop frontend, ingest, backend and keycloak first (`backend-migrate`, which only runs while the
+backend starts, must have ended too):
 
 ```bash
 cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --tag <version> --install-only
 ```
 
 It ends with `the release is installed and recorded, nothing was started`. `last-deployed.digests` then
-names that release, and `${UCTL} start <unit>.service` starts its units one by one. The timer does
-nothing until `deploy.sh --reapply` has applied the release behind the health gate (REQ-OPS-075). When
-the host's scripts are not that release's, both commands need `--force`.
+names that release, and `${UCTL} start <unit>.service` starts its units one by one. Until
+`deploy.sh --reapply` has applied the release behind the health gate, the timer does nothing and every
+other run that would start something, `--force` and `--tag` included, is refused (REQ-OPS-075). Another
+release is installed with `--tag <version> --install-only` again. When the host's scripts are not that
+release's, both commands need `--force`.
 
 > [!warning] Deleting the marker turns the deployed release into a new one
 > Without `last-deployed.digests` the run cannot tell that its target is the deployed release, so it
@@ -2546,7 +2549,9 @@ cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --check-only && tail -n 2
 [`scripts/container-cleanup.sh`](../scripts/container-cleanup.sh) as `deploy` through the runtime
 seam: stopped containers older than 24 h, the superseded digest names of an image ([below](#superseded-image-names)),
 unused images older than 14 days (outliving the deploy rollback anchor), unused networks older than
-24 h. Each age is overridable with `BASETOOL_CLEANUP_*` (`--help`).
+24 h. Each age is overridable with `BASETOOL_CLEANUP_*` (`--help`). While `install-only.hold` exists it
+removes nothing and stamps no success, because no container uses the installed release's images and
+networks yet (REQ-OPS-075); `--dry-run` still prints the plan.
 
 **Two steps the Docker job had are gone, deliberately (ADR-0194).** `podman builder prune` is only an
 alias for `image prune`. And **`podman volume prune` is never run**: unlike Docker's, it removes every
@@ -2623,8 +2628,9 @@ goes.
 | `drift: […] unhealthy on the target image — not part of this re-apply` and `stack-health heartbeat NOT stamped` | the deploy log | a tick found a missing container **and** an unhealthy one; the re-apply brought the missing one back and deliberately left the unhealthy one to the next tick's targeted heal (ADR-0083). Nothing to do unless the next tick's heal fails |
 | `health check failed … on a re-apply of the deployed release — not rolling back` (or a `FATAL … step '…' failed` after `re-applying`), then `recorded re-apply failure #N`; `DeployHealthRestartFailing` fires, `DeployRolledBack` does not | the `drift:` and `health gate: did not come up, in start order: […]` lines, `${UPOD} logs --since 10m <first unit named>`, `${UCTL} status <that unit>.service` | the running stack drifted from the deployed release (a missing container, a wrong image) and putting that same release back did not bring it up. Nothing was rolled back and the anchors still name the release before it — correct, since the target *is* the deployed release (ADR-0083, amended 2026-09-25). Treat it as a runtime fault: read the unit's log, fix the cause, then `cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --reapply` to re-apply it now (or `--force`, which skips the backoff the same way). The automatic retry backs off 300 s, doubling, capped at 1 h — the heal's durations, from `reapply-failed.digests` (since 2026-09-26; 600 s doubling to 6 h from `failed.digests` before). If the deployed release itself is at fault, roll back by promotion (`promote.yml -f version=…`) |
 | `FATAL: --reapply: no deployed release on this host`, `… cannot be combined with --tag`, or `… the host disagrees about what is deployed` | the command's output | `--reapply` was refused before anything was contacted or changed, and nothing was recorded. No marker: the host has never finished a deploy — run a normal one. `--tag`: drop one of the two. Disagreement: `current-digest-pin.yml` and `last-deployed.digests` name different app digests — find out which is running (`${UPOD} ps`, the drop-ins), then deploy that release with `--tag` |
-| `--install-only has run on this host and no release has been applied since` at every tick; `DeployHeartbeatStale` fires | the deploy log, `install-only.hold` in `/var/lib/basetool/deploy/` | a restore was not finished: the timer waits by design. Finish it ([`backup.md`](backup.md#restoring-disaster-recovery)), then `cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --reapply` |
+| `--install-only has run on this host and no release has been applied since` at every tick, or as a `FATAL` of `deploy.sh --force` or `--tag`; `DeployHeartbeatStale` fires | the deploy log, `install-only.hold` in `/var/lib/basetool/deploy/` | a restore was not finished: the timer waits by design, and nothing but `--reapply` starts the release. Finish it ([`backup.md`](backup.md#restoring-disaster-recovery)), then `cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --reapply` |
 | `FATAL: --install-only: […] not stopped` | the units it names | nothing was changed; `${UCTL} stop` them and run it again |
+| `FATAL: --install-only: the … set is not shown to be one release` | the images it names | nothing was installed; wait for a running promotion to end, or name a finished release with `--tag`, and run it again |
 | `HOST SCRIPTS: [deploy.sh …] on this host are not the ones this release was built with`; `DeployFailed` fires | the deploy log, `{app="ops-deploy"} \|~ "host scripts:"` | the host's `deploy.sh`, `lib/` or `render-env-d.py` is older (or newer) than the release's — nothing was changed and no backoff recorded; run the role from the release's tag ([Before a promotion](#before-a-promotion-the-host-scripts)), and the next tick applies it |
 | `host scripts: WARN … differs`; `HostScriptDrift` or `HostScriptsCheckStale` fires | the same log, `basetool_host_scripts_drift` | a script the role installs is not the deployed release's, or the host's `deploy.sh` has no such check — run the role from the release's tag |
 | `CARVE-OUT: postgres/Keycloak image pin changed` or `CARVE-OUT: the Keycloak line of … changed` | the deploy log, `config-blocked.marker` | a gated upgrade — see [Stateful-infra upgrades](#stateful-infra-upgrades) |

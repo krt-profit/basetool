@@ -286,7 +286,7 @@ assert_unit_mount_sources_exist() {
     done < <(sed -n -E 's#^Volume=(/[^:]+):.*#\1#p' "${unit}")
   done
   ((${#missing[@]} == 0)) && return 0
-  fail "PRE-FLIGHT: required mount source missing: $(printf '%s, ' "${missing[@]}" | sed 's/, $//') — podman does not create a bind-mount source, so the unit would not start; nothing was changed. Create it on the host, then: deploy.sh --force"
+  fail "PRE-FLIGHT: required mount source missing: $(printf '%s, ' "${missing[@]}" | sed 's/, $//') — podman does not create a bind-mount source, so the unit would not start; nothing was changed. Create it on the host, then: $(repeat_command)"
 }
 
 assert_config_tree_writable() {

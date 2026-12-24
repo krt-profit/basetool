@@ -26,16 +26,20 @@ therefore deployed onto empty databases first and replaced them afterwards. That
    provider JAR on the host are that release's, and `--reapply` and the drift check read the record to
    know which release belongs there.
 3. **A hold, `install-only.hold`, keeps the timer off it.** The record alone would make the next tick
-   either bring the "missing" containers back or deploy whatever `:stable` names. While the hold exists,
-   a run without options does nothing. Only a run that passes the health gate removes it.
-4. **`deploy.sh --reapply` ends the install.** It starts what is not running yet, restarts what ran on
-   under an old definition, and passes the health gate.
+   either bring the "missing" containers back or deploy whatever `:stable` names. It is set directly
+   before the first change, so a refused install leaves the timer as it was.
+4. **While the hold exists, only `deploy.sh --reapply` starts anything, and it ends the install.** It
+   starts what is not running yet, restarts what ran on under an old definition, and passes the health
+   gate. The timer's run does nothing; `--force` and a `--tag` without `--install-only` are refused.
+5. **The weekly container cleanup skips while the hold exists.** The images and networks of an installed,
+   stopped release look unused to it.
 
 ## Consequences
 
 - One way back for every release: stop, install, restore, apply. No release needs steps of its own.
 - A restore can start single units in its own order, and a tick or an enabled timer changes nothing
   meanwhile.
+- Another release during a hold takes two commands: `--tag <ref> --install-only`, then `--reapply`.
 - A hold that is forgotten also stops updates. No tick verifies the stack then, so
   `DeployHeartbeatStale` fires after an hour.
 - A release from before this option is installed by the newer `deploy.sh`. The comparison of the host
@@ -46,5 +50,10 @@ therefore deployed onto empty databases first and replaced them afterwards. That
 - **Deploying onto empty databases** — rejected: it cannot pass the health gate.
 - **Leaving `last-deployed.digests` at the release before, or deleting it** — rejected: the next tick
   would take the installed release for a new one, deploy it, and rotate the rollback anchors.
+- **Letting `--tag <ref>` start a release during a hold** — rejected: `--tag stable` is what `--force`
+  would do, and a failed gate would roll back to, and start, the installed release on databases that
+  may still be empty.
+- **Stopping the cleanup's timer in the runbook** — rejected: the step can be forgotten, and a reboot
+  starts an enabled timer.
 - **Only stopping the timer** — not enough alone: a reboot starts an enabled timer, and an operator's
   `deploy.sh` without options is the same run.

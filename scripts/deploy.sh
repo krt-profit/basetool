@@ -36,7 +36,6 @@ BASETOOL_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd /
 
 COMPOSE_DIR="${BASETOOL_COMPOSE_DIR:-/opt/basetool}"
-STATE_DIR="${BASETOOL_STATE_DIR:-/var/lib/basetool/deploy}"
 LOCKFILE="${BASETOOL_LOCKFILE:-/run/lock/basetool-deploy.lock}"
 TOKEN_FILE="${BASETOOL_GHCR_TOKEN_FILE:-/etc/basetool/deploy/ghcr-pull-token}"
 HEALTH_TIMEOUT="${BASETOOL_HEALTH_TIMEOUT:-180}"
@@ -137,10 +136,11 @@ Options:
                   images, installs its config, units, provider JAR and digest pin
                   and records it in last-deployed.digests. For a restore: the
                   databases can be put back before anything starts on them. Refused
-                  while frontend, ingest, backend or keycloak is not stopped, and
-                  with --reapply. Ignores the bad-digest backoff. Units can then be
-                  started one by one; the timer does nothing until deploy.sh
-                  --reapply (or a deploy with --tag) has applied a release.
+                  while frontend, ingest, backend, backend-migrate or keycloak is
+                  not stopped, and with --reapply. Ignores the bad-digest backoff.
+                  Units can then be started one by one. Until deploy.sh --reapply
+                  has applied the release, the timer does nothing and every other
+                  run that would start something is refused.
   --check-only    Resolve digests + cosign-verify them, but do not apply
                   (dry-run / signature preflight). Exits non-zero if a signature
                   does not verify; writes no deploy metric. With --reapply, the
@@ -297,7 +297,6 @@ KEYCLOAK_SPI_STAGE_JAR="${STATE_DIR}/keycloak-spi-stage.jar"
 KEYCLOAK_SPI_PREVIOUS_JAR="${STATE_DIR}/keycloak-spi-previous.jar"
 HEALTH_RESTART_FILE="${STATE_DIR}/health-restart.digests"
 MIXED_RELEASE_FILE="${STATE_DIR}/mixed-release.since"
-INSTALL_ONLY_HOLD_FILE="${STATE_DIR}/install-only.hold"
 
 TEXTFILE_DIR="${BASETOOL_MONITORING_TEXTFILE_DIR:-/var/lib/basetool/textfile}"
 DEPLOY_METRIC_FILE="${TEXTFILE_DIR}/deploy.prom"
@@ -329,6 +328,23 @@ backoff_seconds() {
   b=$((base * (2 ** (10#${count} - 1))))
   ((b > max)) && b="${max}"
   echo "${b}"
+}
+
+# Prints the command that repeats this run. Only --install-only and --reapply pass a backoff by
+# themselves; $1 = --force adds it to them as well.
+repeat_command() {
+  local cmd="deploy.sh" force="${FORCE}"
+  [[ "${1:-}" != "--force" ]] || force=true
+  [[ "${TAG_GIVEN}" != "true" ]] || cmd+=" --tag ${TARGET_TAG}"
+  if [[ "${INSTALL_ONLY}" == "true" ]]; then
+    cmd+=" --install-only"
+  elif [[ "${REAPPLY_REQUESTED}" == "true" ]]; then
+    cmd+=" --reapply"
+  else
+    force=true
+  fi
+  [[ "${force}" != "true" ]] || cmd+=" --force"
+  printf '%s' "${cmd}"
 }
 
 release_parts() {
@@ -397,7 +413,7 @@ block_stateful_infra_upgrade() {
   PRE_GATE_GUARD=false
   rm -f "${KEYCLOAK_SPI_STAGE_JAR}"
   if [[ "${INSTALL_ONLY}" == "true" ]]; then
-    fail "--install-only: ${what} differs (on this host: ${old} — in the release: ${new}); nothing was changed. Install it on purpose with --force"
+    fail "--install-only: ${what} differs (on this host: ${old} — in the release: ${new}); nothing was changed. Install it on purpose with: $(repeat_command --force)"
   fi
   if [[ -f "${CONFIG_BLOCKED_FILE}" ]] && grep -qFx "${EXPECTED_MARKER}" "${CONFIG_BLOCKED_FILE}"; then
     log "stateful-infra upgrade still operator-gated for this target; skipping tick (run the manual upgrade then --force)"
@@ -407,7 +423,7 @@ block_stateful_infra_upgrade() {
   log "CARVE-OUT: ${what} changed — refusing to auto-apply a stateful-infra upgrade"
   log "  old: ${old}"
   log "  new: ${new}"
-  log "  perform the documented manual upgrade (docs/deployment.md → Stateful-infra upgrades), then: deploy.sh --force"
+  log "  perform the documented manual upgrade (docs/deployment.md → Stateful-infra upgrades), then: $(repeat_command --force)"
   write_deploy_metric blocked
   exit 3
 }
@@ -429,7 +445,11 @@ record_reapply_failure() {
   local what="$1"
   record_target_failure "${REAPPLY_FAILED_FILE}"
   log "${what} — re-apply of the deployed release failed (#${FAIL_COUNT}); nothing is rolled back: the target IS the deployed release, and the rollback anchors keep naming the release before it"
-  log "recorded re-apply failure #${FAIL_COUNT} for the deployed target; the next automatic attempt backs off $(backoff_seconds "${HEALTH_RESTART_BASE}" "${HEALTH_RESTART_MAX}" "${FAIL_COUNT}")s (deploy.sh --reapply or --force retries now)"
+  if no_automatic_run_repeats_this; then
+    log "recorded re-apply failure #${FAIL_COUNT} for the deployed target; no automatic run follows — fix the cause, then repeat it with: $(repeat_command)"
+  else
+    log "recorded re-apply failure #${FAIL_COUNT} for the deployed target; the next automatic attempt backs off $(backoff_seconds "${HEALTH_RESTART_BASE}" "${HEALTH_RESTART_MAX}" "${FAIL_COUNT}")s (deploy.sh --reapply or --force retries now)"
+  fi
   write_stack_health_metric restart_failed
 }
 
@@ -452,7 +472,7 @@ on_pre_gate_exit() {
     case $? in
       0) rm -f "${CONFIG_APPLY_INCOMPLETE_FILE}" ;;
       2) log "no previous definition to go back to — what was applied of the first bundle stays, and the next attempt applies it again" ;;
-      *) log "FATAL: the host config tree under ${COMPOSE_DIR} is INCONSISTENT — part of it is the failed release; ${CONFIG_PREVIOUS_DIR} is kept as the rollback anchor (${CONFIG_APPLY_INCOMPLETE_FILE}). Fix the cause, then: deploy.sh --force" ;;
+      *) log "FATAL: the host config tree under ${COMPOSE_DIR} is INCONSISTENT — part of it is the failed release; ${CONFIG_PREVIOUS_DIR} is kept as the rollback anchor (${CONFIG_APPLY_INCOMPLETE_FILE}). Fix the cause, then: $(repeat_command)" ;;
     esac
   fi
 
@@ -481,7 +501,11 @@ on_pre_gate_exit() {
   fi
 
   record_target_failure
-  log "recorded pre-gate failure #${FAIL_COUNT} for this target; the next attempt backs off (--force retries now)"
+  if no_automatic_run_repeats_this; then
+    log "recorded pre-gate failure #${FAIL_COUNT} for this target; no automatic run follows — fix the cause, then repeat it with: $(repeat_command)"
+  else
+    log "recorded pre-gate failure #${FAIL_COUNT} for this target; the next attempt backs off (--force retries now)"
+  fi
   write_deploy_metric failure
   exit "${rc}"
 }
@@ -495,16 +519,18 @@ if ! flock -n 200; then
   exit 0
 fi
 
-if [[ "${AUTOMATIC_RUN}" == "true" ]]; then
-  skip_run_while_held
-elif [[ "${INSTALL_ONLY}" == "true" && "${CHECK_ONLY}" != "true" ]]; then
-  assert_applications_stopped
+if [[ "${CHECK_ONLY}" != "true" ]]; then
+  if [[ "${INSTALL_ONLY}" == "true" ]]; then
+    assert_applications_stopped
+  elif [[ "${REAPPLY_REQUESTED}" != "true" ]]; then
+    refuse_start_while_held
+  fi
 fi
 
 REAPPLY_BACKEND="" REAPPLY_FRONTEND="" REAPPLY_INGEST="" REAPPLY_CONFIG="" REAPPLY_KCSPI="" REAPPLY_KEYCLOAK=""
 if [[ "${REAPPLY_REQUESTED}" == "true" ]]; then
   if [[ ! -s "${LAST_DEPLOYED_FILE}" ]]; then
-    fail "--reapply: no deployed release on this host — ${LAST_DEPLOYED_FILE} is missing or empty, so there is nothing to re-apply. Deploy a release instead: deploy.sh (or deploy.sh --tag <ref>)"
+    fail "--reapply: no deployed release on this host — ${LAST_DEPLOYED_FILE} is missing or empty, so there is nothing to re-apply. Deploy a release instead: $(another_release_command)"
   fi
   reapply_extra=""
   IFS='|' read -r REAPPLY_BACKEND REAPPLY_FRONTEND REAPPLY_INGEST REAPPLY_CONFIG REAPPLY_KCSPI REAPPLY_KEYCLOAK reapply_extra \
@@ -527,7 +553,7 @@ if [[ "${REAPPLY_REQUESTED}" == "true" ]]; then
       "keycloak=${REAPPLY_KEYCLOAK}"; do
       reapply_pinned="$(grep -oE "/basetool-${reapply_pair%%=*}@sha256:[0-9a-f]{64}" "${PIN_FILE_CURRENT}" | head -n 1 || true)"
       if [[ -n "${reapply_pinned}" && "${reapply_pinned#*@}" != "${reapply_pair#*=}" ]]; then
-        fail "--reapply: ${PIN_FILE_CURRENT} pins ${reapply_pair%%=*} to ${reapply_pinned#*@}, but ${LAST_DEPLOYED_FILE} records ${reapply_pair#*=} — the host disagrees about what is deployed; refusing to guess. Check both, then deploy a release (deploy.sh --tag <ref>)"
+        fail "--reapply: ${PIN_FILE_CURRENT} pins ${reapply_pair%%=*} to ${reapply_pinned#*@}, but ${LAST_DEPLOYED_FILE} records ${reapply_pair#*=} — the host disagrees about what is deployed; refusing to guess. Check both, then deploy a release: $(another_release_command)"
       fi
     done
   fi
@@ -647,9 +673,6 @@ running_stack_drift() {
   if ((${#units[@]} == 0)); then
     echo "structural quadlet: no unit files in ${RT_UNIT_DIR}"
   fi
-  if install_only_hold_active; then
-    echo "structural stack: ${INSTALL_ONLY_PENDING}"
-  fi
   for entry in "${entries[@]}"; do
     IFS='|' read -r svc image digest <<<"${entry}"
     cids="$(rt_service_container_ids "${svc}")" || cids=""
@@ -753,6 +776,8 @@ if [[ "${CHECK_ONLY}" == "true" ]]; then
     log "check-only: would re-apply the deployed release (--reapply; no anchor rotates, no rollback)"
   elif [[ "${INSTALL_ONLY}" == "true" ]]; then
     log "check-only: would install the release and start nothing (--install-only)"
+  elif install_only_hold_active; then
+    log "check-only: would be refused — ${INSTALL_ONLY_PENDING}"
   elif [[ "${NOOP}" == "true" ]]; then
     log "check-only: no change (already at target digests, running stack verified)"
   elif [[ "${HEALTH_DRIFT}" == "true" ]]; then
@@ -919,10 +944,7 @@ export RT_PIN_FILE="${PIN_FILE_CURRENT}"
 export RT_PIN_FILE_PREVIOUS="${PIN_FILE_PREVIOUS}"
 trap on_pre_gate_exit EXIT
 PRE_GATE_GUARD=true
-if [[ "${INSTALL_ONLY}" == "true" ]]; then
-  DEPLOY_STEP="hold the automatic runs"
-  hold_automatic_runs
-fi
+follow_hold
 
 if [[ "${KEYCLOAK_SPI_CHANGED}" == "true" ]]; then
   if [[ "${REAPPLY_REQUESTED}" == "true" ]]; then
@@ -969,6 +991,10 @@ if [[ "${CONFIG_CHANGED}" == "true" ]]; then
   assert_unit_mount_sources_exist "${CONFIG_STAGE_DIR}"
   assert_keycloak_image_resolved "${CONFIG_STAGE_DIR}/quadlet/systemd/keycloak.container"
 
+  if [[ "${INSTALL_ONLY}" == "true" ]]; then
+    DEPLOY_STEP="hold the automatic runs"
+    hold_automatic_runs
+  fi
   if [[ "${REAPPLY}" == "true" ]]; then
     log "re-applying the deployed release's config — ${CONFIG_PREVIOUS_DIR} keeps the previous release as the rollback anchor"
   elif [[ -f "${CONFIG_APPLY_INCOMPLETE_FILE}" && -d "${CONFIG_PREVIOUS_DIR}" ]]; then
@@ -992,7 +1018,6 @@ if [[ "${CONFIG_CHANGED}" == "true" ]]; then
   log "config applied — stack units, from the installed units: [${RT_STACK_SERVICES}]"
 fi
 
-note_units_on_old_definitions
 UNITS_REDEFINED="${RT_CHANGED_SERVICES}"
 UNITS_RETIRED="${RT_RETIRED_SERVICES}"
 RELEASE_IMAGES=(
