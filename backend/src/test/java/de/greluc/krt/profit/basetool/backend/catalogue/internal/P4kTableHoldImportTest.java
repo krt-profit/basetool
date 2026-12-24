@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
@@ -46,21 +47,21 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The hold of a table ends only with the admin's box or with a run that judged every stored row and
- * removed no more than the guard allows of the rows before the held run (REQ-P4K-012). Every table
- * passes the same sequences of files.
+ * removed no more than the guard allows of the rows before the held run (REQ-P4K-012). Each table
+ * of {@link #tables} passes the same sequences of files.
  */
 @SpringBootTest
 @Transactional
 class P4kTableHoldImportTest {
 
   /** The entries before the held run. */
-  private static final int KNOWN = 50;
+  private static final int KNOWN = 15;
 
-  /** The entries the held run would remove: 6 % of {@link #KNOWN}. */
-  private static final int GONE = 3;
+  /** The entries the held run would remove: 7 % of {@link #KNOWN}. */
+  private static final int GONE = 1;
 
   /** The entries after the held run: {@link #GONE} is below 5 % of them. */
-  private static final int ALL = 80;
+  private static final int ALL = 30;
 
   private static final String HELD = "SKIPPED_MASS_GUARD";
   private static final String HELD_BASE = "SKIPPED_MASS_GUARD_HELD_BASE";
@@ -76,6 +77,9 @@ class P4kTableHoldImportTest {
   @Autowired private ShipTypeRepository shipTypeRepository;
 
   private P4kImportRuns runs;
+
+  /** The bases of the holds on the table the last run left standing. */
+  private List<Integer> standing = List.of();
 
   /**
    * A guarded table and its files.
@@ -290,6 +294,7 @@ class P4kTableHoldImportTest {
     List<String> between = rows(table, withGap(table, gap), false);
 
     assertThat(between).contains(HOLD_STANDS + " " + held.base() + " 0");
+    assertThat(standing).containsExactly(held.base());
     assertThat(rows(table, goneFile(table), false))
         .containsExactly(HELD_BASE + " " + held.base() + " " + held.gone());
   }
@@ -301,6 +306,7 @@ class P4kTableHoldImportTest {
 
     assertThat(rows(table, withGap(table, gap), true))
         .noneMatch(row -> row.startsWith(HOLD_STANDS));
+    assertThat(standing).isEmpty();
 
     assertSwept(table);
   }
@@ -367,8 +373,13 @@ class P4kTableHoldImportTest {
   @NotNull
   private List<String> rows(@NotNull Table table, byte @NotNull [] file, boolean box) {
     List<String> preview = rows(table, runs.previewWithReport(file).changes());
-    UUID runId = runs.apply(file, true, box).runId();
-    List<String> applied = rows(table, P4kImportRuns.report(changeRepository, runId));
+    P4kImportResultDto result = runs.apply(file, true, box);
+    standing =
+        Objects.requireNonNull(result.standingHolds()).stream()
+            .filter(hold -> hold.kind() == table.kind() && table.name().equals(hold.dataset()))
+            .map(P4kImportResultDto.Hold::known)
+            .toList();
+    List<String> applied = rows(table, P4kImportRuns.report(changeRepository, result.runId()));
     if (!box) {
       assertThat(applied).isEqualTo(preview);
     }

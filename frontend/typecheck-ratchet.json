@@ -65,6 +65,7 @@
       "catalogue/p4k-corrections.js",
       "catalogue/p4k-due.js",
       "catalogue/p4k-import.js",
+      "catalogue/p4k-job-poll.js",
       "catalogue/p4k-kinds.js",
       "catalogue/p4k-report.js",
       "catalogue/p4k-review-batch.js",

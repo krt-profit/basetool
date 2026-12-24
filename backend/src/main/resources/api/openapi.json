@@ -102535,6 +102535,22 @@
         },
         "required" : [ "keys", "version" ]
       },
+      "Hold" : {
+        "type" : "object",
+        "properties" : {
+          "dataset" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE", "CARGO_LOADING_RULE" ]
+          },
+          "known" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "HomeLocationOptionDto" : {
         "type" : "object",
         "properties" : {
@@ -110980,6 +110996,12 @@
           },
           "shops" : {
             "$ref" : "#/components/schemas/Counts"
+          },
+          "standingHolds" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Hold"
+            }
           },
           "starmapObjects" : {
             "$ref" : "#/components/schemas/Counts"

@@ -45,8 +45,11 @@ import org.junit.jupiter.api.Test;
  */
 class BackgroundReadGateContractTest {
 
-  /** The polled P4K import module. */
+  /** The P4K import page's module. */
   private static final String P4K_MODULE = "/static/js/catalogue/p4k-import.js";
+
+  /** The poll of the P4K import page's job list. */
+  private static final String P4K_POLL_MODULE = "/static/js/catalogue/p4k-job-poll.js";
 
   /** The notification bell + unread-badge module. */
   private static final String NOTIFICATIONS_MODULE = "/static/js/notification/notifications.js";
@@ -270,19 +273,22 @@ class BackgroundReadGateContractTest {
   }
 
   /**
-   * The P4K poll must be able to stop itself. {@code pollControl} is reached only on the success
-   * path, so the "not job data" branch is the single place an armed timer can be disarmed after a
-   * refusal — and a 3 s timer that cannot disarm is what turned one refusal into an endless loop.
+   * The P4K poll must be able to stop itself: on an answer that is not job data, of which it takes
+   * a bounded number, and for good when a gate takes the page over.
    *
    * @throws IOException if the module cannot be read from the classpath
    */
   @Test
   void theP4kPoll_disarmsItsOwnInterval() throws IOException {
-    String module = readResource(P4K_MODULE);
+    assertThat(readResource(P4K_MODULE))
+        .as("a gate that leaves the page must end the poll")
+        .contains("gated = true;\n    jobPoll.leave();")
+        .doesNotContain("setInterval(");
+    String module = readResource(P4K_POLL_MODULE);
 
     Matcher branch = NOT_JOB_DATA_BRANCH.matcher(module);
     assertThat(branch.find())
-        .as("the !Array.isArray(jobs) branch not found in %s (anchor renamed?)", P4K_MODULE)
+        .as("the !Array.isArray(jobs) branch not found in %s (anchor renamed?)", P4K_POLL_MODULE)
         .isTrue();
     assertThat(branch.group(1))
         .as("an answer that is not job data must disarm the poll before bailing out")
@@ -291,7 +297,7 @@ class BackgroundReadGateContractTest {
         .as("clearInterval must live in stopPolling alone, so every bail-out shares one disarm")
         .isEqualTo(1);
     assertThat(count(Pattern.compile("setInterval\\("), module))
-        .as("the poll must be armed in exactly one place (pollControl)")
+        .as("the poll must be armed in exactly one place (startPolling)")
         .isEqualTo(1);
   }
 

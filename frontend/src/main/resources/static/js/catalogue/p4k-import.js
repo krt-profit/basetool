@@ -5,20 +5,19 @@ import { krtI18nText } from '/js/kernel/krt-i18n.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { openReport, refreshAfterApply } from '/js/catalogue/p4k-report.js';
 import { formatTimestamp } from '/js/catalogue/catalogue-time.js';
+import { createJobPoll } from '/js/catalogue/p4k-job-poll.js';
 
 /** @typedef {ApiDto<'P4kImportJobDto'>} P4kJob */
 /** @typedef {ApiDto<'P4kImportResultDto'>} P4kResult */
 /** @typedef {ApiDto<'Build'>} P4kBuild */
 /** @typedef {ApiDto<'BuildCheck'>} P4kBuildCheck */
 /** @typedef {ApiDto<'Sweep'>} P4kSweep */
+/** @typedef {ApiDto<'Hold'>} P4kHold */
 
 const APPLY_MODAL = 'krt-p4k-apply-modal';
 
 /** The statuses that leave open whether the APPLY job was created: the answer came too late. */
 const UNCONFIRMED_STATUSES = [502, 504];
-
-/** How long the page keeps reading the job list for an APPLY whose answer it did not get, in ms. */
-const UNCONFIRMED_WATCH_MS = 120_000;
 
 /** @type {HTMLInputElement | null} */
 let fileInput = null;
@@ -51,25 +50,18 @@ let applyCheck = null;
 let lastJobs = [];
 /** @type {string | null} */
 let applyTargetId = null;
-/** @type {number | null} */
-let pollTimer = null;
 
 let gated = false;
 
-/**
- * The APPLY whose creation nobody confirmed: the preview it applies, the APPLY jobs listed before
- * it and until when, in epoch ms, the poll waits for it.
- *
- * @type {{ previewId: string, listed: Set<string>, until: number } | null}
- */
-let unconfirmedApply = null;
-
-/**
- * The ids of the finished APPLY jobs any poll saw, null before the first one.
- *
- * @type {Set<string> | null}
- */
-let finishedApplyIds = null;
+const jobPoll = createJobPoll({
+    read: () => readJobs(jobsUrl()),
+    onJobs(jobs) {
+        lastJobs = jobs;
+        renderJobs(jobs);
+    },
+    onApplied: refreshAfterApply,
+    onEnd: showPollEnd,
+});
 
 /**
  * Looks up an element by id.
@@ -118,14 +110,14 @@ function readJobs(url) {
 }
 
 /**
- * Records that a gate is navigating the page away and disarms the poll, so the departing page
+ * Records that a gate is navigating the page away and ends the poll, so the departing page
  * cannot keep re-requesting the resource that just refused it.
  *
  * @returns {null} always null, so readJson's callers take their "not job data" path
  */
 function gateTookOver() {
     gated = true;
-    stopPolling();
+    jobPoll.leave();
     return null;
 }
 
@@ -181,7 +173,7 @@ function init() {
     if (applyCancelBtn) applyCancelBtn.addEventListener('click', cancelApply);
     if (!jobsBody) return;
     jobsBody.addEventListener('click', onJobsClick);
-    loadJobs();
+    jobPoll.refresh();
 }
 
 function pickFile() {
@@ -269,100 +261,28 @@ function upload() {
             }
             toastOk(krtI18nText(i18n().toastUploaded, 'krtP4kImportI18n.toastUploaded'));
             resetFile();
-            loadJobs();
-        });
-}
-
-function loadJobs() {
-    readJobs(jobsUrl())
-        .then((jobs) => {
-            if (!Array.isArray(jobs)) {
-                if (awaitsApply() && !gated) keepPolling(false);
-                else stopPolling();
-                return;
-            }
-            lastJobs = jobs;
-            renderJobs(jobs);
-            pollControl(jobs);
-        })
-        .catch(() => {
-            if (awaitsApply()) keepPolling(false);
+            followNewJob();
         });
 }
 
 /**
- * Tells whether a job is still queued or running.
+ * Says above the job list why the page no longer follows it, or takes the note away.
  *
- * @param {P4kJob | null | undefined} job the job
- * @returns {boolean} true while the job is pending or running
+ * @param {import('/js/catalogue/p4k-job-poll.js').JobPollEnd | null} end why, or null for no note
  */
-function isActive(job) {
-    return !!job && (job.status === 'PENDING' || job.status === 'RUNNING');
+function showPollEnd(end) {
+    const note = $('krt-p4k-poll-note');
+    if (!note) return;
+    note.hidden = !end;
+    note.textContent = end
+        ? krtI18nText(i18n()[`poll.${end}`], `krtP4kImportI18n.poll.${end}`)
+        : '';
 }
 
-/**
- * Tells whether an APPLY nobody confirmed may still appear in the job list.
- *
- * @returns {boolean} true until its time is up
- */
-function awaitsApply() {
-    return !!unconfirmedApply && Date.now() < unconfirmedApply.until;
-}
-
-/**
- * Tells whether a job is the APPLY nobody confirmed.
- *
- * @param {P4kJob} job an APPLY job of the list
- * @returns {boolean} true for a job of its preview the list did not hold before
- */
-function isUnconfirmedApply(job) {
-    return (
-        !!unconfirmedApply &&
-        job.previewJobId === unconfirmedApply.previewId &&
-        !unconfirmedApply.listed.has(job.id || '')
-    );
-}
-
-/**
- * Arms the poll while there is something to wait for and disarms it otherwise.
- *
- * @param {boolean} anyActive whether a job is queued or running
- */
-function keepPolling(anyActive) {
-    if (!anyActive && !awaitsApply()) {
-        stopPolling();
-    } else if (!pollTimer) {
-        pollTimer = window.setInterval(loadJobs, 3000);
-    }
-}
-
-/**
- * Keeps the poll armed while any job is active or an unconfirmed APPLY may still appear, and
- * refreshes the run list, the review list and the due banner once an APPLY has
- * finished since the last poll, also one no poll saw active; a finished PREVIEW changes none of them.
- * Only the unconfirmed APPLY itself ends the wait for it.
- *
- * @param {P4kJob[]} jobs the current jobs
- */
-function pollControl(jobs) {
-    const applies = jobs.filter((j) => j.kind === 'APPLY');
-    const finished = applies.filter((j) => !isActive(j)).map((j) => j.id || '');
-    const known = finishedApplyIds || new Set(finished);
-    const newlyFinished = finished.some((id) => !known.has(id));
-    finishedApplyIds = new Set([...known, ...finished]);
-    if (newlyFinished) refreshAfterApply();
-    if (applies.some(isUnconfirmedApply)) unconfirmedApply = null;
-    keepPolling(jobs.some(isActive));
-}
-
-/**
- * Disarms the poll timer; idempotent.
- */
-function stopPolling() {
-    if (pollTimer) {
-        window.clearInterval(pollTimer);
-        pollTimer = null;
-    }
+/** Follows the job the server just created. */
+function followNewJob() {
+    showPollEnd(null);
+    jobPoll.followNew();
 }
 
 /**
@@ -876,7 +796,7 @@ function kindText(kind) {
 /**
  * Localised name of what a sweep covers: a kind, or a kind's table of item values.
  *
- * @param {P4kSweep} sweep the sweep result
+ * @param {P4kSweep | P4kHold} sweep the sweep result or the hold
  * @returns {string} the name
  */
 function sweepName(sweep) {
@@ -940,41 +860,75 @@ function renderSweeps(sweeps) {
 
 /**
  * Lists the kinds and tables whose sweep the mass guard would hold back, with the rows it would
- * stamp or remove.
+ * stamp or remove, and below them the holds of earlier imports this one would leave standing. The
+ * box ends both, so it shows for either.
  *
  * @param {P4kResult | undefined} result the preview result
  */
 function renderMassGuard(result) {
-    const list = $('krt-p4k-mass-guard');
-    const wrap = $('krt-p4k-mass-guard-wrap');
     const held = ((result && result.sweeps) || []).filter(
         (s) => s.outcome === 'SKIPPED_MASS_GUARD',
     );
-    if (wrap) wrap.hidden = held.length === 0;
+    const standing = (result && result.standingHolds) || [];
+    const wrap = $('krt-p4k-mass-guard-wrap');
+    if (wrap) wrap.hidden = held.length === 0 && standing.length === 0;
     const hint = $('krt-p4k-mass-guard-hint');
     if (hint) {
         const percent = result && result.massGuardPercent != null ? result.massGuardPercent : '';
         hint.textContent = (hint.dataset.template || '').replace('{0}', String(percent));
     }
-    if (!list) return;
-    krtHtml.set(
-        list,
+    renderGuarded(
+        'krt-p4k-mass-guard',
         held.map(
             (s) =>
                 krtHtml`<li>${sweepName(s)}: <span class="data-value">${s.toStamp}</span> / ${s.known} <span class="cell-sub">${heldBaseText(s)}</span></li>`,
         ),
     );
+    renderGuarded(
+        'krt-p4k-mass-guard-standing',
+        standing.map((hold) => krtHtml`<li>${sweepName(hold)}: ${standingText(hold)}</li>`),
+    );
+}
+
+/**
+ * Fills one list of the mass guard's box and hides it with its hint when it is empty.
+ *
+ * @param {string} id the list's id, also the start of the id of its hint
+ * @param {KrtHtml[]} entries the entries
+ */
+function renderGuarded(id, entries) {
+    const list = $(id);
+    const hint = $(`${id}-hint`);
+    if (hint) hint.hidden = entries.length === 0;
+    if (!list) return;
+    list.hidden = entries.length === 0;
+    krtHtml.set(list, entries);
+}
+
+/**
+ * Says how many rows there were before the import whose removal is held back.
+ *
+ * @param {P4kHold} hold the hold
+ * @returns {string} the text
+ */
+function standingText(hold) {
+    return krtI18nText(i18n()['massGuard.before'], 'krtP4kImportI18n[massGuard.before]').replace(
+        '{0}',
+        String(hold.known),
+    );
 }
 
 /**
  * Opens the apply dialog for a preview job, with the job read afresh so its Build check reflects
- * the runs applied since the list was last read; the listed job stands in when the read fails.
+ * the runs applied since the list was last read; the listed job stands in when the read fails. The
+ * list is read again as well, so it holds an APPLY of the preview another tab started.
  *
  * @param {string} id the job id
  */
 function openApply(id) {
     const listed = findJob(id);
     if (!listed) return;
+    jobPoll.refresh();
     readJobs(`${jobsUrl()}/${encodeURIComponent(id)}`)
         .then((fresh) => {
             if (gated) return;
@@ -1076,30 +1030,39 @@ function cancelApply() {
  * latter the page watches the list for the job that may still appear.
  *
  * @param {number | null} status the HTTP status, null without an answer
+ * @param {import('/js/catalogue/p4k-job-poll.js').ApplyAttempt} attempt the refused attempt
  */
-function applyRefused(status) {
+function applyRefused(status, attempt) {
     const running = status === 409;
     const unconfirmed = status === null || UNCONFIRMED_STATUSES.includes(status);
     if (running) {
         showFrontendErrorToast(krtI18nText(i18n().applyActive, 'krtP4kImportI18n.applyActive'));
     } else if (unconfirmed) {
-        unconfirmedApply = {
-            previewId: applyTargetId || '',
-            listed: new Set(lastJobs.filter((j) => j.kind === 'APPLY').map((j) => j.id || '')),
-            until: Date.now() + UNCONFIRMED_WATCH_MS,
-        };
+        jobPoll.awaitUnconfirmed(attempt);
         showFrontendErrorToast(
             krtI18nText(i18n().applyUnconfirmed, 'krtP4kImportI18n.applyUnconfirmed'),
         );
     } else {
         toastError();
     }
-    if (running || unconfirmed) cancelApply();
-    loadJobs();
+    if ((running || unconfirmed) && isApplyOpenFor(attempt.previewId)) cancelApply();
+    if (!unconfirmed) jobPoll.refresh();
+}
+
+/**
+ * Tells whether the apply dialog still shows a preview.
+ *
+ * @param {string} previewId the preview
+ * @returns {boolean} false once the dialog was cancelled or opened for another one
+ */
+function isApplyOpenFor(previewId) {
+    return applyTargetId === previewId;
 }
 
 function confirmApply() {
     if (!applyTargetId) return;
+    const attempt = jobPoll.attempt(applyTargetId);
+    showPollEnd(null);
     const createNew = !!(createNewEl && createNewEl.checked);
     const markAnyway = !!(markAnywayEl && markAnywayEl.checked);
     const reapply = !!(reapplyEl && reapplyEl.checked);
@@ -1108,7 +1071,7 @@ function confirmApply() {
         overrideMassGuard: String(markAnyway),
         overrideAppliedBuild: String(reapply),
     });
-    const url = `${jobsUrl()}/${encodeURIComponent(applyTargetId)}/apply?${params.toString()}`;
+    const url = `${jobsUrl()}/${encodeURIComponent(attempt.previewId)}/apply?${params.toString()}`;
 
     let reported = false;
     krtFetch
@@ -1119,12 +1082,12 @@ function confirmApply() {
             toast: false,
             onError(status) {
                 reported = true;
-                applyRefused(status);
+                applyRefused(status, attempt);
                 return true;
             },
             onNetworkError() {
                 reported = true;
-                applyRefused(null);
+                applyRefused(null, attempt);
                 return true;
             },
         })
@@ -1135,9 +1098,8 @@ function confirmApply() {
                 return;
             }
             toastOk(krtI18nText(i18n().toastApplyStarted, 'krtP4kImportI18n.toastApplyStarted'));
-            krtModal.close(APPLY_MODAL);
-            applyTargetId = null;
-            loadJobs();
+            if (isApplyOpenFor(attempt.previewId)) cancelApply();
+            followNewJob();
         });
 }
 

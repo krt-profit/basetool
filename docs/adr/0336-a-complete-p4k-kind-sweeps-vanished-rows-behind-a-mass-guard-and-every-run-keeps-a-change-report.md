@@ -129,8 +129,9 @@ measures against the smaller of the stored rows and the number the last held APP
 per kind and per table (REQ-P4K-012). One rule ends a hold: the admin used the box, or the run judged
 every stored row and its removal was within the guard. A run that keeps a row for another reason than
 the guard, because its owner is not listed or its list or value cannot be read, has not judged it, so
-the hold and its number stand. The reconcilers count those rows; one class decides. Each run reports
-the holds it leaves, so the number is read from the `SWEEP_SKIPPED` rows of the newest applied run,
+the hold and its number stand. The reconcilers count those rows. `P4kSweeper` decides for a kind and
+`P4kTableSweep` for a table; `P4kImportService` ends every hold when the admin used the box and
+records those the run did not judge. Each run reports the holds it leaves, and the dialog lists them, so the number is read from the `SWEEP_SKIPPED` rows of the newest applied run,
 which are kept; it needs no column of its own. The page names the number and why it is smaller than
 the stored rows.
 

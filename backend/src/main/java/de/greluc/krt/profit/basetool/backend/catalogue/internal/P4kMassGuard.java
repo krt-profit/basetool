@@ -20,10 +20,11 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import java.util.Comparator;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -137,14 +138,22 @@ final class P4kMassGuard {
   /**
    * Returns the holds of earlier runs this one did not settle.
    *
-   * @return the rows there were before the held run, by what the guard still holds back
+   * @return the holds, a kind before its tables
    */
   @NotNull
   @Unmodifiable
-  Map<Guarded, Integer> standing() {
+  List<P4kImportResultDto.Hold> standing() {
     return heldBases.entrySet().stream()
         .filter(hold -> !settled.contains(hold.getKey()))
-        .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
+        .map(hold ->
+            new P4kImportResultDto.Hold(
+                hold.getKey().kind(), hold.getKey().table(), hold.getValue()))
+        .sorted(
+            Comparator.comparing(P4kImportResultDto.Hold::kind)
+                .thenComparing(
+                    P4kImportResultDto.Hold::dataset,
+                    Comparator.nullsFirst(Comparator.naturalOrder())))
+        .toList();
   }
 
   /**
