@@ -173,7 +173,7 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - A button for more rows or for another try stays while it waits, and hands the focus to the first new
   row or the new content.
 - **Überblick:** the equipment, the refinery yields with their 7- and 30-day averages
-  (REQ-REFINERY-026) and, at the very bottom, the game's description.
+  (REQ-REFINERY-026) and, at the very bottom, the game's description, marked with its language.
 - A place without a UEX link says „Keine Handelsdaten verknüpft". One no longer in the game shows head
   and stock only.
 
@@ -406,7 +406,7 @@ accepted this.
 - A screen reader hears the level entered, the object the keyboard stands on, a selection, a group
   zoomed into or opened in the list, and a cleared selection.
 - An object stays in view from its choice until the member moves the map, also when its details take
-  room from the map.
+  room from the map. The list shows its row, wherever the choice came from, and the page never scrolls.
 - Arrow keys go to the next object in that direction, Enter selects or enters, Escape clears the
   selection and then goes one level up, plus and minus zoom. Buttons for one level up, zoom and reset
   stand on the map. In the overview the button for one level up stays in place and has no effect, which

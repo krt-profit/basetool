@@ -36,7 +36,7 @@ import { mapText } from '/js/starmap/starmap-text.js';
  * @property {string} name the name
  * @property {string} sub the line below the name
  * @property {string | null} [tone] the planet tone of a body
- * @property {boolean} [body] whether it is a star, planet or moon
+ * @property {string | null} [body] which body it is, such as `STAR`, or null for a place
  * @property {number} [count] how many places it holds
  * @property {KrtHtml} [value] what stands at its end instead of the count
  * @property {Iterable<string>} [signs] the stock signs
@@ -49,7 +49,9 @@ import { mapText } from '/js/starmap/starmap-text.js';
  * @returns {KrtHtml} the symbol
  */
 export function rowSymbol(row) {
-    const classes = row.body ? 'map-symbol map-body' : 'map-symbol';
+    const classes = row.body
+        ? `map-symbol map-body map-body--${row.body.toLowerCase()}`
+        : 'map-symbol';
     return krtHtml`<svg class="${classes}" aria-hidden="true"${
         row.tone ? krtHtml` data-map-tone="${row.tone}"` : ''
     }><use href="#krt-map-${row.symbol}"></use></svg>`;
@@ -149,7 +151,7 @@ export function objectRow({ model, behind, signs }, object) {
             ...(behind?.has(object.id) ? [mapText('behind')] : []),
         ].join(' · '),
         tone: object.tone,
-        body: !isPlace(object),
+        body: object.body,
         count: isEnterable(object) ? model.placesOn(object.id) : undefined,
         signs: signs?.get(object.id),
     };

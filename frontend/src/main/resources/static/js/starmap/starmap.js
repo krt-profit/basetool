@@ -27,6 +27,7 @@ import { GLOBE_VIEW, MapArea } from '/js/starmap/starmap-area.js';
 import { AddressBar } from '/js/starmap/starmap-address-bar.js';
 import { AreaDetails } from '/js/starmap/starmap-area-details.js';
 import { readChoices, storeChoices } from '/js/starmap/starmap-choices.js';
+import { ChosenRow } from '/js/starmap/starmap-chosen-row.js';
 import { renderCrumbs } from '/js/starmap/starmap-crumbs.js';
 import { FIRST_TAB, PlaceDetails } from '/js/starmap/starmap-details.js';
 import { MapFiltering } from '/js/starmap/starmap-filtering.js';
@@ -136,6 +137,7 @@ function initStarmap() {
             },
         },
     );
+    const chosenRow = new ChosenRow(list, panel);
     let listTimer = 0;
     let sayTimer = 0;
     /** What is searched, and the area that was on screen when it was typed. */
@@ -191,7 +193,10 @@ function initStarmap() {
             onStep: follow,
             onShown: () => {
                 window.clearTimeout(listTimer);
-                listTimer = window.setTimeout(() => renderPlaceList(list, listState()), LIST_DELAY);
+                listTimer = window.setTimeout(() => {
+                    renderPlaceList(list, listState());
+                    chosenRow.settle();
+                }, LIST_DELAY);
             },
             onGlobe: applyChoices,
         },
@@ -480,7 +485,7 @@ function initStarmap() {
      * @param {MapPlace} before where the member was
      */
     function follow(before) {
-        const { focus, listed } = map.place;
+        const { focus, selected, listed } = map.place;
         if (!moves) {
             message.clear();
             target.forget();
@@ -502,6 +507,7 @@ function initStarmap() {
             list.scrollTop = 0;
             list.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
         }
+        if (entered || selected !== before.selected) chosenRow.want();
         const step = describeStep(before, map.place, (id) => model.pathTo(id).at(-1)?.name ?? '');
         const said = [entered ? levelHeading(listState()) : '', step].filter(Boolean).join('. ');
         if (said) map.say(said);

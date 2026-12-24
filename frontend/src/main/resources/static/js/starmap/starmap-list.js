@@ -74,8 +74,7 @@ function layerLists({ model, selected, lists = [] }) {
                 ({ id, name, detail }) => {
                     const object = model.objects.get(id);
                     const symbol = object && isPlace(object) ? symbolOf(object.kind) : 'body';
-                    const body = object !== undefined && !isPlace(object);
-                    return rowItem({ id, symbol, name, sub: detail, body }, selected);
+                    return rowItem({ id, symbol, name, sub: detail, body: object?.body }, selected);
                 },
             )}</ul>`,
     )}`;

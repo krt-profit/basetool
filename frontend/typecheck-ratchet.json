@@ -369,6 +369,7 @@
       "starmap/starmap-area-details.js",
       "starmap/starmap-area.js",
       "starmap/starmap-choices.js",
+      "starmap/starmap-chosen-row.js",
       "starmap/starmap-count-tile.js",
       "starmap/starmap-crowding.js",
       "starmap/starmap-crumbs.js",

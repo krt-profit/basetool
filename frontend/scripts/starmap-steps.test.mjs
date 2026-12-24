@@ -40,14 +40,16 @@ const source = flattenModule('starmap/starmap.js', {
 /** The map area of the page, in pixels. */
 const AREA = { width: 1000, height: 800 };
 
-/** An element that finds the parts it is given and remembers what was scrolled into view. */
+/** The height of a row of the place list, in pixels. */
+const ROW_HEIGHT = 48;
+
+/** An element that finds the parts it is given and stacks the rows of its markup. */
 class PagePart extends FakeElement {
     constructor(id = '', parts = {}) {
         super(id);
         this.parts = parts;
         this.markup = '';
         this.scrollTop = 0;
-        this.scrolled = [];
         this.style = { setProperty() {}, removeProperty() {} };
         this.classes = new Set();
         this.classList = {
@@ -72,7 +74,7 @@ class PagePart extends FakeElement {
 
     querySelector(selector) {
         if (selector === '[aria-current]' && /aria-current/.test(this.markup)) {
-            return { scrollIntoView: () => this.scrolled.push(this.scrollTop), focus() {} };
+            return { getBoundingClientRect: () => this.currentRow(), focus() {} };
         }
         return this.parts[selector] ?? null;
     }
@@ -98,7 +100,15 @@ class PagePart extends FakeElement {
     setPointerCapture() {}
 
     getBoundingClientRect() {
-        return { left: 0, top: 0 };
+        return { left: 0, top: 0, right: 0, bottom: this.clientHeight };
+    }
+
+    /** Tells where the row of the chosen object stands on screen. */
+    currentRow() {
+        const [before] = this.markup.split('aria-current');
+        const index = before.match(/data-map-id/g).length - 1;
+        const top = index * ROW_HEIGHT - this.scrollTop;
+        return { top, bottom: top + ROW_HEIGHT };
     }
 }
 
@@ -537,14 +547,31 @@ async function open({
 
     await page.click('starmap-list', { mapId: 'lorville' });
     assert.equal(page.voice(), 'hurston · place{0}. selectedlorville');
-    assert.deepEqual(
-        page.element('starmap-list').scrolled,
-        [0],
-        'the chosen place is brought into view from the top of the list',
-    );
     await page.click('starmap-crumbs', { mapLevel: '' });
     assert.match(page.crumbs(), /aria-current="true">overview/);
     assert.equal(page.voice(), 'overview{0}');
+}
+
+{
+    const page = await open();
+    const list = page.element('starmap-list');
+    list.clientHeight = ROW_HEIGHT;
+    const isShown = () => {
+        const { top, bottom } = list.currentRow();
+        return top >= 0 && bottom <= list.clientHeight;
+    };
+    await page.click('starmap-list', { mapId: 'hurston' });
+    await page.tap(page.markers('station')[0]);
+    assert.equal(page.voice(), 'selectedlorville');
+    assert.ok(list.scrollTop > 0 && isShown(), 'a place chosen on the map shows its row');
+    list.fire('wheel');
+    list.scrollTop = 0;
+    page.element('starmap-places').fire('wheel');
+    await page.wheel(100, [10, 10]);
+    assert.equal(list.scrollTop, 0, 'a member who scrolls the list keeps it where it is');
+    await page.type('twin');
+    await page.click('starmap-list', { mapId: 'twin-c' });
+    assert.ok(isShown(), 'so does a hit of the search');
 }
 
 {
@@ -746,8 +773,8 @@ async function open({
     assert.match(body.markup, /-2 %/);
     assert.match(
         body.markup,
-        /A &lt;b&gt;big&lt;&#x2F;b&gt; city/,
-        'the description comes last and is text',
+        /lang="en">A &lt;b&gt;big&lt;&#x2F;b&gt; city/,
+        'the description comes last, is text and names its language',
     );
     assert.doesNotMatch(body.markup, /unlinked/);
     assert.equal((tabs().match(/data-details-tab/g) || []).length, 1, 'nothing else to show');
