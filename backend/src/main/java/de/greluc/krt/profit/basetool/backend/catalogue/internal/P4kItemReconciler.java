@@ -438,7 +438,8 @@ public class P4kItemReconciler {
 
   /**
    * Creates an unmatched item when the run's checkbox and the seeding rule allow it, else reports
-   * it unmatched; an item without a usable name is only counted.
+   * it unmatched; an item without a usable name is only counted. A preview keeps the unsaved row
+   * for the rest of its run, so it covers the later copies of the item as the saved one does.
    *
    * @param item the record
    * @param guid the record's GUID, or {@code null}
@@ -460,23 +461,34 @@ public class P4kItemReconciler {
     }
     manufacturerReconciler.seed(item.manufacturerGuid().value(), context);
     P4kItemValues values = values(item, context);
-    if (context.isApply()) {
-      GameItem row = new GameItem();
-      row.setClassName(StringNormalization.blankToNull(item.className()));
-      row.setNameDe(P4kFields.germanName(item.name()));
-      values.storeOn(row);
-      values.leadOnto(row);
-      row.setDescriptionEn(
-          StringNormalization.blankToNull(P4kLocalisedText.enOf(item.description())));
-      row.setDescriptionDe(
-          StringNormalization.blankToNull(P4kLocalisedText.deOf(item.description())));
-      row.setKind(GameItemKind.GENERIC);
-      row.setSourceSystems(GameItemSourceSystem.P4K);
-      row.setNameKey(P4kFields.storedNameKey(P4kLocalisedText.keyOf(item.name())));
-      attest(row, item, values);
-      context.stamp(P4kKind.ITEM, item, row, guid);
-      context.itemRows().add(gameItemRepository.save(row));
-    }
+    GameItem row = newRow(item, values);
+    context.stamp(P4kKind.ITEM, item, row, guid);
+    context.itemRows().add(context.isApply() ? gameItemRepository.save(row) : row);
     context.getReport().added(P4kKind.ITEM, item);
+  }
+
+  /**
+   * Builds the row of an item the run creates.
+   *
+   * @param item the record
+   * @param values the P4K's values of the led attributes
+   * @return the row, neither stamped nor saved
+   */
+  @NotNull
+  private static GameItem newRow(@NotNull P4kItemDto item, @NotNull P4kItemValues values) {
+    GameItem row = new GameItem();
+    row.setClassName(StringNormalization.blankToNull(item.className()));
+    row.setNameDe(P4kFields.germanName(item.name()));
+    values.storeOn(row);
+    values.leadOnto(row);
+    row.setDescriptionEn(
+        StringNormalization.blankToNull(P4kLocalisedText.enOf(item.description())));
+    row.setDescriptionDe(
+        StringNormalization.blankToNull(P4kLocalisedText.deOf(item.description())));
+    row.setKind(GameItemKind.GENERIC);
+    row.setSourceSystems(GameItemSourceSystem.P4K);
+    row.setNameKey(P4kFields.storedNameKey(P4kLocalisedText.keyOf(item.name())));
+    attest(row, item, values);
+    return row;
   }
 }

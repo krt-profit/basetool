@@ -1436,6 +1436,8 @@ longer turns every other record of that name into a `GUID_CONFLICT` case.
 - [x] A copy of a stored item with the same name, type, sub-type and size is covered: no row, no
   case, `COVERED` in the report.
 - [x] A namesake of another size opens no case; with the box ticked it is created as its own row.
+- [x] An item the run creates covers the later copies of its record, and the preview counts neither
+  those copies nor their blueprints as created.
 
 **Enforced by:** `P4kItemCaseRulesImportTest` · **Code:** `P4kItemCoverage`, `P4kRowMatcher` ·
 **ADR:** [ADR-0393](../adr/0393-p4k-item-cases-open-only-where-an-admin-can-decide.md)

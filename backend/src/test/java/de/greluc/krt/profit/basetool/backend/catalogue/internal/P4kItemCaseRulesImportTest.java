@@ -133,6 +133,45 @@ class P4kItemCaseRulesImportTest {
   }
 
   @Test
+  void aPreviewCoversTheCopyOfAnItemItWouldCreate_asTheApplyDoes() {
+    ObjectNode root = producedByBlueprint(CUSTODIAN_COPY);
+    P4kReducedRecords.copyItem(
+        root, CUSTODIAN, CUSTODIAN_COPY, "ksar_smg_energy_01_contestedzonereward_tow");
+    byte[] catalogue = P4kTestCatalogues.bytes(root);
+
+    P4kImportService.P4kPreview preview = runs.previewWithReport(catalogue);
+    P4kImportResultDto applied = runs.apply(catalogue, true);
+
+    List<P4kImportChange> written = P4kImportRuns.report(changes, applied.runId());
+    assertThat(written)
+        .anyMatch(change -> is(change, P4kChangeType.ADDED, CUSTODIAN))
+        .anyMatch(change -> is(change, P4kChangeType.COVERED, CUSTODIAN_COPY));
+    assertThat(preview.result().items().created()).isEqualTo(applied.items().created());
+    assertThat(preview.result().blueprints().created()).isEqualTo(applied.blueprints().created());
+    for (P4kKind kind : List.of(P4kKind.ITEM, P4kKind.BLUEPRINT)) {
+      assertThat(P4kImportRuns.lines(preview.changes(), kind))
+          .containsExactlyInAnyOrderElementsOf(P4kImportRuns.lines(written, kind));
+    }
+  }
+
+  @Test
+  void aPreviewCountsARepeatedRecordOfAnItemItWouldCreate_asTheApplyDoes() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.copyItem(root, CUSTODIAN, CUSTODIAN, "ksar_smg_energy_01_repeated");
+    P4kReducedRecords.copyItem(root, SEAT, POSTER, "poster_01");
+    P4kReducedRecords.item(root, POSTER).put("playability", "player");
+    P4kReducedRecords.itemName(root, POSTER, "Poster");
+    P4kReducedRecords.copyItem(root, POSTER, POSTER, "poster_01_repeated");
+    byte[] catalogue = P4kTestCatalogues.bytes(root);
+
+    P4kImportService.P4kPreview preview = runs.previewWithReport(catalogue);
+    P4kImportResultDto applied = runs.apply(catalogue, true);
+
+    assertThat(preview.result().items().created()).isEqualTo(applied.items().created());
+    assertThat(preview.result().items().review()).isEqualTo(applied.items().review());
+  }
+
+  @Test
   void aRowStampedWithACopyFollowsTheItemItsWikiUuidNames_andTheCopyIsCovered() {
     GameItem custodian = item("Custodian SMG", CUSTODIAN_COPY);
     custodian.setExternalUuid(CUSTODIAN);
