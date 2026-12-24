@@ -36,22 +36,20 @@ import {
 
 const VENDOR_FOLDER = new URL('../src/main/resources/static/js/vendor/', import.meta.url);
 
-/** A package of three tiny modules in the shape of three.js. */
+/** A package of two tiny modules in the shape of three.js. */
 const PACKAGE = {
     LICENSE: 'The MIT License\n',
     'build/three.core.js': 'const longName = 1;\nexport { longName as Vector3 };\n',
     'build/three.module.js':
         "/**\n * @license\n * SPDX-License-Identifier: MIT\n */\nimport { Vector3 } from './three.core.js';\nexport { Vector3 } from './three.core.js';\nexport const REVISION = Vector3;\n",
-    'examples/jsm/controls/OrbitControls.js':
-        "import {\n\tVector3,\n\tREVISION\n} from 'three';\nexport const OrbitControls = Vector3 + REVISION;\n",
 };
 
 test('every specifier becomes the asset path of a vendored script', () => {
     assert.equal(
         rewriteSpecifiers(
-            "import {\n\tRay\n} from 'three';\nexport { Ray } from './three.core.js';\nconst from = 'three';\n",
+            "import {\n\tRay\n} from './three.core.js';\nexport { Ray } from './three.core.js';\nconst from = 'three';\n",
         ),
-        "import {\n\tRay\n} from '/js/vendor/three.js';\nexport { Ray } from '/js/vendor/three-core.js';\nconst from = 'three';\n",
+        "import {\n\tRay\n} from '/js/vendor/three-core.js';\nexport { Ray } from '/js/vendor/three-core.js';\nconst from = 'three';\n",
     );
 });
 
@@ -71,10 +69,7 @@ test('the build minifies each script, keeps the licence and is repeatable', asyn
         assert.match(built.get(name) ?? '', /^\/\*\*\n \* @license\n/);
     }
     assert.doesNotMatch(built.get('three-core.js') ?? '', /longName/);
-    assert.match(
-        built.get('three-orbit-controls.js') ?? '',
-        /^import\{.*\}from"\/js\/vendor\/three\.js"/m,
-    );
+    assert.match(built.get('three.js') ?? '', /^import\{.*\}from"\/js\/vendor\/three-core\.js"/m);
     assert.deepEqual(await buildVendoredFiles(read), built);
 });
 
@@ -108,9 +103,7 @@ test('the committed scripts load as one module graph', async () => {
     });
 
     const three = await import('/js/vendor/three.js');
-    const { OrbitControls } = await import('/js/vendor/three-orbit-controls.js');
 
     assert.equal(new three.Vector3(3, 4, 0).length(), 5);
-    assert.ok(OrbitControls.prototype instanceof three.Controls);
     assert.match(readVendored(LICENSE_FILE) ?? '', /Permission is hereby granted/);
 });

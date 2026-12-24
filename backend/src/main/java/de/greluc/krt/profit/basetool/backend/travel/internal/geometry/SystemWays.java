@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.travel.api.PathSection;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelEstimate;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGap;
 import de.greluc.krt.profit.basetool.backend.travel.internal.time.JumpPace;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -75,10 +76,13 @@ final class SystemWays {
               new PathSection.Arc(from.ground().arcMetres(from.position(), to.position())),
               Set.of(TravelEstimate.SURFACE_ARC)));
     }
-    Set<TravelEstimate> estimates =
-        from.positionedBy() == null && to.positionedBy() == null
-            ? Set.of()
-            : Set.of(TravelEstimate.SURROUNDING_POSITION);
+    Set<TravelEstimate> estimates = EnumSet.noneOf(TravelEstimate.class);
+    if (from.positionedBy() != null || to.positionedBy() != null) {
+      estimates.add(TravelEstimate.SURROUNDING_POSITION);
+    }
+    if (from.isBodyCentre() || to.isBodyCentre()) {
+      estimates.add(TravelEstimate.BODY_CENTRE);
+    }
     List<List<Waypoint>> ways =
         JumpRoute.between(
             spaceOf(from.starSystemId()),
@@ -94,7 +98,13 @@ final class SystemWays {
             ways.stream()
                 .map(over ->
                     LegPath.over(
-                        from.point(), from.position(), over, to.point(), to.position(), estimates))
+                            from.point(),
+                            from.position(),
+                            over,
+                            to.point(),
+                            to.position(),
+                            estimates)
+                        .betweenSurfaces(from.surfaceRadius(), to.surfaceRadius()))
                 .toList());
   }
 

@@ -73,7 +73,8 @@ classic (today only `kernel/krt-client-error.js`; the list only shrinks). The ru
   — no `defer`. `ModuleScriptsTest` fails on a module linked as a classic script and the other way round.
 - **Import by the absolute asset path, statically**: `import { x } from '/js/bank/bank-messages.js';`.
   Only your own domain's `/js/<domain>/` and `/js/kernel/`, and outside the kernel the vendored
-  three.js below `/js/vendor/` — never another domain, never a relative path, never `import()` (`:frontend:lintJs`, `ModuleScriptsTest`, which also rejects a cycle). A
+  three.js below `/js/vendor/` — never another domain, never a relative path, never `import()`
+  outside `starmap/starmap-globe-loader.js` (`:frontend:lintJs`, `ModuleScriptsTest`, which also rejects a cycle). A
   script another domain's page needs is a page-level `<script>` tag, as before.
 - **The head renders the page's import map** (`moduleImportMap` bean): the content-hashed URL of every
   module the page's scripts import, found by scanning the page template and its fragments. You do not

@@ -31,6 +31,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -70,6 +71,12 @@ class StoredQuantumDriveCatalogue implements QuantumDriveCatalogue {
     return tree.stream().anyMatch(StoredQuantumDriveCatalogue::takesDrive)
         ? QuantumDriveSupport.KNOWN_PORT
         : QuantumDriveSupport.NONE;
+  }
+
+  @NotNull
+  @Override
+  public Set<UUID> capableShipTypes() {
+    return Set.copyOf(ports.findShipTypesTaking(DRIVE_TYPE));
   }
 
   @NotNull

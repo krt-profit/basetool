@@ -27,7 +27,7 @@ import org.jetbrains.annotations.Nullable;
 public sealed interface StoredShipDrive {
 
   /**
-   * The loadout holds a drive.
+   * The loadout holds a drive that counts.
    *
    * @param gameItemId the drive's item
    * @param craftedDriveSpeed the cruise speed crafting gives it in m/s, or {@code null} for the
@@ -36,7 +36,7 @@ public sealed interface StoredShipDrive {
   record Fitted(@NotNull UUID gameItemId, @Nullable Double craftedDriveSpeed)
       implements StoredShipDrive {}
 
-  /** The loadout holds an entry the catalogue no longer knows. */
+  /** The loadout holds a drive that is retired, gone or no longer fits (REQ-LOADOUT-016). */
   record Stale() implements StoredShipDrive {}
 
   /** The loadout leaves the drive slot empty. */

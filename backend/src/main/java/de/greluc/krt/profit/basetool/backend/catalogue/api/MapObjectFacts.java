@@ -38,10 +38,12 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param nameDe the German game name, or {@code null}
  * @param storagePlace the curated name of its storage place, or {@code null} without one
  * @param position its position, or {@code null}
+ * @param bodyRadius the radius of a celestial body's surface in metres, or {@code null}
+ * @param surfaceType how a planet or moon is drawn, or {@code null}
  * @param visibility whether players see it
  * @param station the space station it is linked to
  * @param uexNames the names of the UEX places linked to it
- * @param equipment the equipment UEX names for it
+ * @param equipment its equipment and who states it
  * @param terminals the live terminals at it that no admin hid
  * @param shops the shops the last import has at it
  */
@@ -55,10 +57,12 @@ public record MapObjectFacts(
     @Nullable String nameDe,
     @Nullable String storagePlace,
     @Nullable StarmapPosition position,
+    @Nullable Double bodyRadius,
+    @Nullable SurfaceType surfaceType,
     @NotNull MapObjectVisibility visibility,
     @NotNull MapStationLink station,
     @NotNull @Unmodifiable List<MapUexName> uexNames,
-    @NotNull @Unmodifiable List<MapEquipment> equipment,
+    @NotNull @Unmodifiable List<MapEquipmentFact> equipment,
     @NotNull @Unmodifiable List<MapTerminalFacts> terminals,
     @NotNull @Unmodifiable List<MapShopFacts> shops) {
 

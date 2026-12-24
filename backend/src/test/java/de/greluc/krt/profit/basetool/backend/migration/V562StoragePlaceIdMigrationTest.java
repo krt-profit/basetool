@@ -19,6 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.migration;
 
+import static de.greluc.krt.profit.basetool.backend.migration.StoragePlaceDatabases.flyway;
+import static de.greluc.krt.profit.basetool.backend.migration.StoragePlaceDatabases.insert;
+import static de.greluc.krt.profit.basetool.backend.migration.StoragePlaceDatabases.object;
+import static de.greluc.krt.profit.basetool.backend.migration.StoragePlaceDatabases.place;
+import static de.greluc.krt.profit.basetool.backend.migration.StoragePlaceDatabases.uexRow;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -32,8 +37,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
-import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -74,7 +77,7 @@ class V562StoragePlaceIdMigrationTest {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
-  private static final AtomicInteger DATABASES = new AtomicInteger();
+  private static final StoragePlaceDatabases DATABASES = new StoragePlaceDatabases(POSTGRES);
 
   /** The tables whose rows name a storage place. */
   private static final List<String> PLACE_TABLES =
@@ -102,12 +105,12 @@ class V562StoragePlaceIdMigrationTest {
 
   @BeforeAll
   static void migrateTheTemplate() {
-    flyway(dataSource(POSTGRES.getDatabaseName()), BEFORE).migrate();
+    DATABASES.migrateTheTemplate(BEFORE);
   }
 
   @Test
   void everyPlaceTakesItsObjectsIdOverAndNothingChangesItsPlace() {
-    SingleConnectionDataSource database = newDatabase();
+    SingleConnectionDataSource database = DATABASES.create();
     JdbcTemplate jdbc = new JdbcTemplate(database);
     Map<UUID, UUID> objectByPlace = fillLikeProduction(jdbc);
     flyway(database, previous()).migrate();
@@ -171,7 +174,7 @@ class V562StoragePlaceIdMigrationTest {
 
   @Test
   void aReviewCaseKeepsNamingItsStarmapObject() {
-    SingleConnectionDataSource database = newDatabase();
+    SingleConnectionDataSource database = DATABASES.create();
     JdbcTemplate jdbc = new JdbcTemplate(database);
     UUID object = object(jdbc);
     UUID place = place(jdbc, null, null, object);
@@ -197,7 +200,7 @@ class V562StoragePlaceIdMigrationTest {
   /** An attested reference stays attested under the moved id, so the exchange keeps serving it. */
   @Test
   void anAttestedReferenceKeepsItsOriginUnderTheMovedId() {
-    SingleConnectionDataSource database = newDatabase();
+    SingleConnectionDataSource database = DATABASES.create();
     JdbcTemplate jdbc = new JdbcTemplate(database);
     UUID object = object(jdbc);
     UUID place = place(jdbc, null, null, object);
@@ -244,7 +247,7 @@ class V562StoragePlaceIdMigrationTest {
 
   @Test
   void anUnlinkedPlaceStopsTheMigration() {
-    SingleConnectionDataSource database = newDatabase();
+    SingleConnectionDataSource database = DATABASES.create();
     JdbcTemplate jdbc = new JdbcTemplate(database);
     UUID unlinked = place(jdbc, uexRow(jdbc, "city", null), null, null);
     place(jdbc, null, null, object(jdbc));
@@ -254,7 +257,7 @@ class V562StoragePlaceIdMigrationTest {
 
   @Test
   void twoPlacesOnOneObjectStopTheMigration() {
-    SingleConnectionDataSource database = newDatabase();
+    SingleConnectionDataSource database = DATABASES.create();
     JdbcTemplate jdbc = new JdbcTemplate(database);
     UUID shared = object(jdbc);
     UUID own = place(jdbc, null, null, shared);
@@ -269,7 +272,7 @@ class V562StoragePlaceIdMigrationTest {
 
   @Test
   void aReferenceOnlyPlaceStopsTheMigration() {
-    SingleConnectionDataSource database = newDatabase();
+    SingleConnectionDataSource database = DATABASES.create();
     JdbcTemplate jdbc = new JdbcTemplate(database);
     UUID marked = place(jdbc, null, null, object(jdbc));
     jdbc.update("UPDATE location SET reference_only = TRUE WHERE id = ?", marked);
@@ -280,7 +283,7 @@ class V562StoragePlaceIdMigrationTest {
   /** The place's own object is gone, so the exchange names the place by its city's GUID today. */
   @Test
   void aPlaceThatWouldChangeItsGuidStopsTheMigration() {
-    SingleConnectionDataSource database = newDatabase();
+    SingleConnectionDataSource database = DATABASES.create();
     JdbcTemplate jdbc = new JdbcTemplate(database);
     UUID retired = object(jdbc);
     jdbc.update("UPDATE starmap_object SET p4k_deleted_at = now() WHERE id = ?", retired);
@@ -290,8 +293,18 @@ class V562StoragePlaceIdMigrationTest {
   }
 
   @Test
+  void aPlaceWithTheIdOfAnObjectStopsTheMigration() {
+    SingleConnectionDataSource database = DATABASES.create();
+    JdbcTemplate jdbc = new JdbcTemplate(database);
+    UUID place = place(jdbc, null, null, object(jdbc));
+    jdbc.update("INSERT INTO starmap_object (id, p4k_uuid) VALUES (?, gen_random_uuid())", place);
+
+    assertStops(database, "storage places whose id is already a starmap object's: " + place);
+  }
+
+  @Test
   void everyProblemIsNamedAtOnce() {
-    SingleConnectionDataSource database = newDatabase();
+    SingleConnectionDataSource database = DATABASES.create();
     JdbcTemplate jdbc = new JdbcTemplate(database);
     fillLikeProduction(jdbc);
     UUID unlinked = place(jdbc, uexRow(jdbc, "city", null), null, null);
@@ -312,7 +325,7 @@ class V562StoragePlaceIdMigrationTest {
 
   @Test
   void theDatabaseRefusesAPlaceWithoutAnObjectOfItsId() {
-    SingleConnectionDataSource database = newDatabase();
+    SingleConnectionDataSource database = DATABASES.create();
     flyway(database, MIGRATION).migrate();
     JdbcTemplate jdbc = new JdbcTemplate(database);
     UUID object = object(jdbc);
@@ -345,7 +358,8 @@ class V562StoragePlaceIdMigrationTest {
 
     assertThatThrownBy(() -> flyway(database, MIGRATION).migrate())
         .isInstanceOf(FlywayException.class)
-        .hasMessageContainingAll(named);
+        .hasMessageContainingAll(named)
+        .hasMessageContaining("RELEASE_1.31.0_PRODUCTION_RUNBOOK.md");
 
     assertThat(rows(jdbc, tables)).isEqualTo(before);
     assertThat(foreignKeysToStarmapObjects(jdbc)).isEqualTo(foreignKeys);
@@ -582,33 +596,6 @@ class V562StoragePlaceIdMigrationTest {
         P4kValueOrigins.class);
   }
 
-  private static UUID object(JdbcTemplate jdbc) {
-    return insert(jdbc, "starmap_object", "p4k_uuid", UUID.randomUUID());
-  }
-
-  private static UUID place(JdbcTemplate jdbc, UUID city, UUID station, UUID object) {
-    UUID id = UUID.randomUUID();
-    jdbc.update(
-        "INSERT INTO location (id, name, city_id, space_station_id, starmap_object_id)"
-            + " VALUES (?, ?, ?, ?, ?)",
-        id,
-        "Place " + id,
-        city,
-        station,
-        object);
-    return id;
-  }
-
-  private static UUID uexRow(JdbcTemplate jdbc, String table, UUID object) {
-    UUID id = UUID.randomUUID();
-    jdbc.update(
-        "INSERT INTO %s (id, name, starmap_object_id) VALUES (?, ?, ?)".formatted(table),
-        id,
-        "UEX " + id,
-        object);
-    return id;
-  }
-
   private static UUID shop(JdbcTemplate jdbc, UUID object) {
     UUID id = UUID.randomUUID();
     jdbc.update(
@@ -648,39 +635,8 @@ class V562StoragePlaceIdMigrationTest {
     return id;
   }
 
-  private static UUID insert(JdbcTemplate jdbc, String table, String column, Object value) {
-    UUID id = UUID.randomUUID();
-    jdbc.update("INSERT INTO %s (id, %s) VALUES (?, ?)".formatted(table, column), id, value);
-    return id;
-  }
-
   /** The version before the migration under test. */
   private static String previous() {
     return String.valueOf(Integer.parseInt(MIGRATION) - 1);
-  }
-
-  /** Creates a database at the version before the epic's migrations. */
-  private static SingleConnectionDataSource newDatabase() {
-    String name = "places_" + DATABASES.incrementAndGet();
-    try (SingleConnectionDataSource server = dataSource("postgres")) {
-      new JdbcTemplate(server)
-          .execute("CREATE DATABASE %s TEMPLATE %s".formatted(name, POSTGRES.getDatabaseName()));
-    }
-    return dataSource(name);
-  }
-
-  private static SingleConnectionDataSource dataSource(String database) {
-    return new SingleConnectionDataSource(
-        POSTGRES.getJdbcUrl().replace("/" + POSTGRES.getDatabaseName(), "/" + database),
-        POSTGRES.getUsername(),
-        POSTGRES.getPassword(),
-        true);
-  }
-
-  private static Flyway flyway(SingleConnectionDataSource database, String target) {
-    return Flyway.configure()
-        .dataSource(database.getUrl(), database.getUsername(), database.getPassword())
-        .target(target)
-        .load();
   }
 }

@@ -482,7 +482,10 @@ class TableOwnershipTest {
           "de.greluc.krt.profit.basetool.backend.exchange.internal.ChangeSourceTransactionManager",
           "Binds the change-source setting the V252 triggers read; names no table.",
           "de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapPlaceRows",
-          "Reads and writes the starmap link of the nine UEX location tables, all of catalogue.");
+          "Reads and writes the starmap link of the nine UEX location tables, all of catalogue.",
+          "de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObjectMover",
+          "Moves a GUID between two starmap objects and re-points the fixed list of columns that"
+              + " name one, all of catalogue (REQ-P4K-116).");
 
   private static final String BASE_PACKAGE = "de.greluc.krt.profit.basetool.backend";
 

@@ -179,6 +179,7 @@ public final class TravelFactsBuilder {
             new StarmapPosition(x, 0, 0),
             null,
             null,
+            null,
             visible,
             false,
             largestShipSize));
@@ -309,9 +310,39 @@ public final class TravelFactsBuilder {
             null,
             null,
             null,
+            null,
             true,
             false,
             null));
+  }
+
+  /**
+   * Gives a celestial body added before a surface.
+   *
+   * @param name the body's name
+   * @param radius the radius of its surface in metres
+   * @return this builder
+   */
+  public TravelFactsBuilder surface(String name, double radius) {
+    objects.replaceAll(object ->
+        object.id().equals(id(name))
+            ? new TravelObjectFacts(
+                object.id(),
+                object.parentId(),
+                object.kind(),
+                object.starSystemId(),
+                object.orbitId(),
+                object.enclosingObjectIds(),
+                object.surroundingObjectIds(),
+                object.position(),
+                object.obstructionRadius(),
+                object.arrivalRadius(),
+                radius,
+                object.visible(),
+                object.waypoint(),
+                object.largestShipSize())
+            : object);
+    return this;
   }
 
   /**
@@ -334,6 +365,7 @@ public final class TravelFactsBuilder {
                 object.position(),
                 object.obstructionRadius(),
                 object.arrivalRadius(),
+                object.bodyRadius(),
                 false,
                 false,
                 object.largestShipSize())
@@ -417,6 +449,7 @@ public final class TravelFactsBuilder {
             position,
             obstructionRadius,
             arrivalRadius,
+            null,
             true,
             waypoint,
             null));

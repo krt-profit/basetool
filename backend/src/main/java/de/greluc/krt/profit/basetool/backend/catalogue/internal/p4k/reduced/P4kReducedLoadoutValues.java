@@ -216,8 +216,8 @@ final class P4kReducedLoadoutValues {
   private static P4kComponentValue<SignatureValues> signature(@NotNull JsonNode row) {
     P4kReducedFields fields = new P4kReducedFields(row);
     List<JsonNode> states = P4kReducedCells.list(row.get(STATES));
-    String online = place(states, P4kReducedFlowFacts.ONLINE);
-    String travelling = place(states, P4kReducedFlowFacts.TRAVELLING);
+    Integer online = place(states, P4kReducedFlowFacts.ONLINE);
+    Integer travelling = place(states, P4kReducedFlowFacts.TRAVELLING);
     Double onlineEm = nominal(fields, online, ELECTROMAGNETIC);
     Double onlineIr = nominal(fields, online, INFRARED);
     Double travellingEm = nominal(fields, travelling, ELECTROMAGNETIC);
@@ -286,10 +286,10 @@ final class P4kReducedLoadoutValues {
    * @return the place of the first state of the name, or {@code null} when there is none
    */
   @Nullable
-  private static String place(@NotNull List<JsonNode> states, @NotNull String name) {
+  private static Integer place(@NotNull List<JsonNode> states, @NotNull String name) {
     for (int place = 0; place < states.size(); place++) {
       if (name.equals(P4kReducedCells.text(P4kReducedCells.child(states.get(place), "name")))) {
-        return String.valueOf(place);
+        return place;
       }
     }
     return null;
@@ -297,10 +297,11 @@ final class P4kReducedLoadoutValues {
 
   @Nullable
   private static Double nominal(
-      @NotNull P4kReducedFields fields, @Nullable String state, @NotNull String kind) {
+      @NotNull P4kReducedFields fields, @Nullable Integer state, @NotNull String kind) {
     return state == null
         ? null
-        : fields.number(STATES, state, "signatureParams", kind, "nominalSignature");
+        : fields.number(
+            P4kFieldPath.of(STATES).at(state).then("signatureParams", kind, "nominalSignature"));
   }
 
   /**

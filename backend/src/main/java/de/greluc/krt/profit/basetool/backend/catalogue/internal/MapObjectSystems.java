@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -48,7 +49,7 @@ final class MapObjectSystems {
    */
   MapObjectSystems(
       @NotNull StarSystemNames systems,
-      @NotNull List<StarmapObject> objects,
+      @NotNull Collection<StarmapObject> objects,
       @NotNull Map<UUID, List<String>> linkedSystemNames) {
     this.systems = systems;
     objects.forEach(object -> byId.put(object.getId(), object));

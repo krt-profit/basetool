@@ -19,8 +19,8 @@
 
 /**
  * Builds the committed copy of three.js below static/js/vendor from node_modules (ADR-0484): the
- * module, its core and its orbit controls, minified, each importing the others by the absolute
- * asset path the page's import map knows (REQ-FE-035), and the licence text beside them.
+ * module and its core, minified, the one importing the other by the absolute asset path the page's
+ * import map knows (REQ-FE-035), and the licence text beside them.
  *
  * `node scripts/vendor-three.mjs` writes the files, `--check` compares them with a fresh build and
  * fails on a difference.
@@ -36,17 +36,13 @@ const ASSET_FOLDER = '/js/vendor/';
 export const SCRIPTS = {
     'three-core.js': 'build/three.core.js',
     'three.js': 'build/three.module.js',
-    'three-orbit-controls.js': 'examples/jsm/controls/OrbitControls.js',
 };
 
 /** The licence text of the vendored copy; the package calls it LICENSE. */
 export const LICENSE_FILE = 'three.LICENSE.txt';
 
 /** What the sources import, and the vendored script each specifier stands for. */
-const VENDORED_SPECIFIERS = new Map([
-    ['three', 'three.js'],
-    ['./three.core.js', 'three-core.js'],
-]);
+const VENDORED_SPECIFIERS = new Map([['./three.core.js', 'three-core.js']]);
 
 /** An import or re-export statement up to its specifier, which is group 2. */
 const IMPORT_FROM = /^((?:import|export)\b[^;'"]*?\bfrom\s*)'([^']+)'/gm;

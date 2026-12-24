@@ -43,6 +43,7 @@
       "reputation::api",
       "scope::api",
       "sharing::api",
+      "starmap::api",
       "traderoute::api",
       "travel::api"
     })

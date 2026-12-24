@@ -45,6 +45,7 @@
       "reputation::api",
       "scope::api",
       "sharing::api",
+      "starmap::api",
       "supply::api",
       "traderoute::api",
       "travel::api"

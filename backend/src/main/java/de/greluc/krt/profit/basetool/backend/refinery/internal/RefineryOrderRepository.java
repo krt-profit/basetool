@@ -413,6 +413,30 @@ public interface RefineryOrderRepository extends JpaRepository<RefineryOrder, UU
       Pageable pageable);
 
   /**
+   * Counts the owner's orders among those {@link #findFilteredScoped} finds at a storage place.
+   *
+   * @param ownerId the owning user
+   * @param statuses the statuses to count
+   * @param locationId the storage place
+   * @param isAdminAllScope {@code true} for an admin with no active pin
+   * @param activeOrgUnitId the single pinned org-unit id, or {@code null} when unpinned
+   * @param memberOrgUnitIds the caller's member org-unit ids
+   * @return how many of the in-scope orders are the owner's
+   */
+  @Query(
+      "SELECT COUNT(r) FROM RefineryOrder r WHERE r.owner.id = :ownerId AND r.status IN :statuses"
+          + LOCATION_FILTER
+          + " AND "
+          + RefineryAccessPolicy.REFINERY_ORDER_SCOPE_TRIPLE)
+  long countOwnedScoped(
+      @Param("ownerId") UUID ownerId,
+      @Param("statuses") Collection<RefineryOrderStatus> statuses,
+      @Param("locationId") UUID locationId,
+      @Param("isAdminAllScope") boolean isAdminAllScope,
+      @Param("activeOrgUnitId") @Nullable UUID activeOrgUnitId,
+      @Param("memberOrgUnitIds") Collection<UUID> memberOrgUnitIds);
+
+  /**
    * Org-unit-scoped variant of {@link #findByOwnerId(UUID)} for the cross-user oversight endpoint:
    * returns only the target user's refinery orders whose {@code owningOrgUnit} falls within the
    * caller's scope (see {@link de.greluc.krt.profit.basetool.backend.scope.api.ScopePredicate}).

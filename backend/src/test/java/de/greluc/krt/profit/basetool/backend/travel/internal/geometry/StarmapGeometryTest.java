@@ -111,6 +111,7 @@ class StarmapGeometryTest {
         position,
         5.0,
         6.0,
+        null,
         true,
         true,
         null);

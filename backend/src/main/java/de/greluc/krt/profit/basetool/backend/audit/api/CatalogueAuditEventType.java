@@ -74,6 +74,8 @@ public enum CatalogueAuditEventType implements AuditEventType {
   CATALOGUE_STARMAP_LINK_RELEASED,
   /** An admin set a starmap object visible or hidden, or back to the rule (REQ-P4K-038). */
   CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN,
+  /** An admin set or cleared the surface type of a planet or moon (REQ-P4K-118). */
+  CATALOGUE_STARMAP_SURFACE_TYPE_CHANGED,
   /** An admin hid a game item as not obtainable in the game, or offered it again (REQ-P4K-048). */
   CATALOGUE_GAME_ITEM_OBTAINABILITY_CHANGED,
   /** An admin linked a P4K shop to a UEX terminal by hand (REQ-P4K-043). */
@@ -94,6 +96,10 @@ public enum CatalogueAuditEventType implements AuditEventType {
   CATALOGUE_STORAGE_PLACE_CREATED,
   /** An admin dismissed a storage-place proposal on a starmap object for good (REQ-P4K-086). */
   CATALOGUE_STORAGE_PLACE_PROPOSAL_DISMISSED,
+  /** An APPLY moved a storage place to its station's new GUID (REQ-P4K-116). */
+  CATALOGUE_STORAGE_PLACE_GUID_MOVED,
+  /** An admin moved a storage place to another object by relinking its station (REQ-P4K-117). */
+  CATALOGUE_STORAGE_PLACE_RELINKED,
   /** An admin deleted sync-report rows older than a chosen age. */
   CATALOGUE_SYNC_REPORTS_DELETED,
   /**

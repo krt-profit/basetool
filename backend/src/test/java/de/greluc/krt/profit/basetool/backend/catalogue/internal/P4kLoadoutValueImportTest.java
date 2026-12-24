@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemPilotControlR
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemResourceOutputRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSignatureRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemUnstatedDraw;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemUnstatedDrawRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MissileValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
@@ -207,7 +208,7 @@ class P4kLoadoutValueImportTest {
   }
 
   @Test
-  void anUnreadableValue_isReported_andKeepsTheStoredRow() {
+  void anUnreadableValue_isReported_andKeepsTheStoredRow_withoutAttestation() {
     ObjectNode first = P4kTestCatalogues.reducedTree();
     P4kValueRows.grid(first, CANNON, P4kCells.number(46), P4kCells.cell("false"));
     apply(first);
@@ -225,6 +226,11 @@ class P4kLoadoutValueImportTest {
           assertThat(change.getGuid()).isEqualTo(CANNON);
         });
     assertThat(cargoGrid(CANNON).getValues().capacityScu()).isEqualTo(46.0);
+    assertThat(cargoGrid(CANNON).getP4kValueOrigin()).isNull();
+
+    apply(first);
+
+    assertThat(cargoGrid(CANNON).getP4kValueOrigin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
   }
 
   @Test
@@ -292,7 +298,7 @@ class P4kLoadoutValueImportTest {
   }
 
   @Test
-  void aPartialDataset_andAPreview_keepTheStoredRows() {
+  void aPartialDataset_andAPreview_keepTheStoredRows_andOnlyAnApplyWithdrawsTheirOrigin() {
     ObjectNode first = P4kTestCatalogues.reducedTree();
     P4kValueRows.grid(first, CANNON, P4kCells.number(46), P4kCells.cell("false"));
     apply(first);
@@ -301,9 +307,29 @@ class P4kLoadoutValueImportTest {
     ObjectNode empty = P4kTestCatalogues.reducedTree();
 
     runs.preview(P4kTestCatalogues.bytes(empty));
+    entityManager.flush();
+    entityManager.clear();
+    assertThat(cargoGrid(CANNON).getP4kValueOrigin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+    entityManager.clear();
     apply(partial);
 
     assertThat(cargoGrid(CANNON).getValues().capacityScu()).isEqualTo(46.0);
+    assertThat(cargoGrid(CANNON).getP4kValueOrigin()).isNull();
+  }
+
+  @Test
+  void anUnstatedDraw_theCatalogueNoLongerConfirms_staysWithoutItsOrigin() {
+    ObjectNode first = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(first, RESOURCES).add(P4kValueRows.idleConsumer(CANNON));
+    apply(first);
+    ObjectNode partial = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.partial(partial, RESOURCES);
+
+    apply(partial);
+
+    GameItemUnstatedDraw kept = unstatedDraws.findById(itemId(CANNON)).orElseThrow();
+    assertThat(kept.getValues()).isEqualTo(new UnstatedDrawValues(true, false));
+    assertThat(kept.getP4kValueOrigin()).isNull();
   }
 
   @Test
@@ -353,7 +379,10 @@ class P4kLoadoutValueImportTest {
 
     assertThat(pilotControls.findById(itemId(CANNON)).orElseThrow().getValues())
         .isEqualTo(new PilotControlValues(true));
-    assertThat(pilotControls.findById(itemId(SALVAGE_HEAD))).isPresent();
+    assertThat(pilotControls.findById(itemId(CANNON)).orElseThrow().getP4kValueOrigin())
+        .isNotNull();
+    assertThat(pilotControls.findById(itemId(SALVAGE_HEAD)).orElseThrow().getP4kValueOrigin())
+        .isNull();
     assertHeldBack(preview, P4kSweepOutcome.SKIPPED_MASS_GUARD, "2", "1");
     assertHeldBack(
         P4kImportRuns.report(changeRepository, runId),

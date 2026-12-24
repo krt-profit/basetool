@@ -72,6 +72,28 @@ record LegPath(
   }
 
   /**
+   * Lets the way of jumps start and end at the surfaces of its ends instead of their centres.
+   *
+   * @param startRadius how far from the start's position it begins, in metres
+   * @param endRadius how far from the destination's position it stops, in metres
+   * @return the shorter way
+   */
+  @NotNull
+  LegPath betweenSurfaces(double startRadius, double endRadius) {
+    if (startRadius == 0 && endRadius == 0) {
+      return this;
+    }
+    List<PathSection> shortened = new ArrayList<>(sections);
+    shorten(shortened, 0, startRadius);
+    shorten(shortened, shortened.size() - 1, endRadius);
+    return new LegPath(points, shortened, estimates);
+  }
+
+  private static void shorten(@NotNull List<PathSection> jumps, int index, double metres) {
+    jumps.set(index, new PathSection.Jump(Math.max(0, jumps.get(index).metres() - metres)));
+  }
+
+  /**
    * Adds up the sections.
    *
    * @return the distance in metres

@@ -19,8 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.web;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SurfaceType;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.SeenStarmapObject;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapAdminService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapLinkAction;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapLinkChange;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObjectAdminDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapPlaceKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapPlaceLinkDto;
@@ -28,7 +31,10 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapStoragePr
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapStorageProposals;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapUexPlaceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapVisibilityOverride;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.StoragePlaceChange;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.StoragePlaceRelinker;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.UnconfirmedUexPlaces;
+import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
@@ -62,6 +68,7 @@ import org.springframework.web.bind.annotation.RestController;
  * <ul>
  *   <li>{@code GET /objects} — the starmap objects with their visibility, filtered and paged.
  *   <li>{@code PUT /objects/{id}/visibility} — set or clear an object's visibility override.
+ *   <li>{@code PUT /objects/{id}/surface-type} — set or clear how a planet or moon is drawn.
  *   <li>{@code GET /places/{kind}} — one UEX location table's rows with their links.
  *   <li>{@code PUT /places/{kind}/{id}/link} — set, clear or release a row's link by hand.
  *   <li>{@code GET /storage-proposals} — the open storage-place proposals (REQ-P4K-086).
@@ -98,18 +105,81 @@ public class AdminStarmapController {
       @Nullable StarmapVisibilityOverride override, @NotNull Long version) {}
 
   /**
+   * An admin's surface type of a planet or moon.
+   *
+   * @param surfaceType the surface type, or {@code null} for none
+   * @param version the object version the admin saw
+   */
+  public record StarmapSurfaceTypeRequest(
+      @Nullable SurfaceType surfaceType, @NotNull Long version) {}
+
+  /**
    * An admin's change of a UEX location row's link, compare-and-set on the link the admin saw.
    *
    * @param action set, clear or release
    * @param starmapObjectId the object to link for {@code SET}, else ignored
+   * @param starmapObjectGuid the P4K GUID of that object the admin saw, required with it
    * @param expectedStarmapObjectId the link the admin saw, or {@code null}
    * @param expectedManual the manual flag the admin saw
+   * @param expectedStoragePlaceId the row's storage place, when {@code SET} names another object
+   *     than the place's, else {@code null}
+   * @param expectedStoragePlaceGuid the P4K GUID of the object that place stands for, as the admin
+   *     saw it, required with it
+   * @param storagePlaceChange what that place does, required with it
+   * @param joinsStoragePlace whether the admin confirmed that the storage place of the linked
+   *     object takes the row; {@code null} is no
    */
   public record StarmapLinkRequest(
       @NotNull StarmapLinkAction action,
       @Nullable UUID starmapObjectId,
+      @Nullable UUID starmapObjectGuid,
       @Nullable UUID expectedStarmapObjectId,
-      @NotNull Boolean expectedManual) {}
+      @NotNull Boolean expectedManual,
+      @Nullable UUID expectedStoragePlaceId,
+      @Nullable UUID expectedStoragePlaceGuid,
+      @Nullable StoragePlaceChange storagePlaceChange,
+      @Nullable Boolean joinsStoragePlace) {
+
+    /**
+     * Returns the object to link.
+     *
+     * @return the object as the admin saw it, or {@code null} when the request names none
+     *     completely
+     */
+    @Nullable
+    SeenStarmapObject picked() {
+      return starmapObjectId == null || starmapObjectGuid == null
+          ? null
+          : new SeenStarmapObject(starmapObjectId, starmapObjectGuid);
+    }
+
+    /**
+     * Returns the row's storage place the link concerns.
+     *
+     * @return the place with the object the admin saw it stand for, or {@code null} when the
+     *     request names none
+     * @throws BadRequestException when it names the place without the GUID or without saying what
+     *     the place does
+     */
+    @Nullable
+    SeenStarmapObject storagePlace() {
+      if (expectedStoragePlaceId == null) {
+        return null;
+      }
+      if (expectedStoragePlaceGuid == null || storagePlaceChange == null) {
+        throw new BadRequestException(
+            "A storage place names the P4K GUID it stands for and whether it moves.");
+      }
+      return new SeenStarmapObject(expectedStoragePlaceId, expectedStoragePlaceGuid);
+    }
+  }
+
+  /**
+   * An admin's dismissal of a storage-place proposal.
+   *
+   * @param starmapObjectGuid the P4K GUID of the proposal's object the admin saw
+   */
+  public record StarmapProposalDismissalRequest(@NotNull UUID starmapObjectGuid) {}
 
   /**
    * Pages the starmap objects.
@@ -165,6 +235,27 @@ public class AdminStarmapController {
   }
 
   /**
+   * Sets or clears how the starmap draws a planet or moon (REQ-P4K-118).
+   *
+   * @param id the planet or moon
+   * @param request the surface type and the version the admin saw
+   * @return the object after the change
+   */
+  @PutMapping("/objects/{id}/surface-type")
+  @Operation(summary = "Set or clear the surface type the starmap draws a planet or moon with.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "The object."),
+    @ApiResponse(responseCode = "400", description = "The object is no planet or moon."),
+    @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT."),
+    @ApiResponse(responseCode = "404", description = "No object with the given id."),
+    @ApiResponse(responseCode = "409", description = "The object changed since it was read.")
+  })
+  public StarmapObjectAdminDto changeSurfaceType(
+      @PathVariable("id") UUID id, @RequestBody @Valid StarmapSurfaceTypeRequest request) {
+    return service.changeSurfaceType(id, request.surfaceType(), request.version());
+  }
+
+  /**
    * Pages the rows of one UEX location table with their links.
    *
    * @param kind the table
@@ -192,7 +283,8 @@ public class AdminStarmapController {
   }
 
   /**
-   * Sets, clears or releases a row's link by hand.
+   * Sets, clears or releases a row's link by hand. A link that names the row's storage place moves
+   * the place to the linked object or leaves it where it is (REQ-P4K-117).
    *
    * @param kind the table
    * @param id the row
@@ -203,22 +295,50 @@ public class AdminStarmapController {
   @Operation(summary = "Set, clear or release a UEX location's starmap link by hand.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The row."),
-    @ApiResponse(responseCode = "400", description = "A link names no object."),
+    @ApiResponse(
+        responseCode = "400",
+        description =
+            "A link names no object, an object without its P4K GUID, or a storage place without"
+                + " saying what it does."),
     @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT."),
     @ApiResponse(responseCode = "404", description = "No row or object with the given id."),
-    @ApiResponse(responseCode = "409", description = "The row's link changed since it was read.")
+    @ApiResponse(
+        responseCode = "409",
+        description =
+            "The row's link or storage place changed since it was read, a named object's id stands"
+                + " for another object of the game by now, the object to move the storage place to"
+                + " carries one or left the game, the linked object's storage place would take the"
+                + " row unconfirmed, or an import is running.")
   })
   public StarmapPlaceLinkDto changeLink(
       @PathVariable("kind") StarmapPlaceKind kind,
       @PathVariable("id") UUID id,
       @RequestBody @Valid StarmapLinkRequest request) {
+    SeenStarmapObject picked = request.picked();
+    SeenStarmapObject storagePlace = request.storagePlace();
+    if (request.action() == StarmapLinkAction.SET
+        && request.storagePlaceChange() == StoragePlaceChange.MOVE
+        && picked != null
+        && storagePlace != null) {
+      return service.relinkStoragePlace(
+          new StoragePlaceRelinker.Relink(
+              kind,
+              id,
+              picked,
+              storagePlace,
+              request.expectedStarmapObjectId(),
+              request.expectedManual()));
+    }
     return service.changeLink(
-        kind,
-        id,
-        request.action(),
-        request.starmapObjectId(),
-        request.expectedStarmapObjectId(),
-        request.expectedManual());
+        new StarmapLinkChange(
+            kind,
+            id,
+            request.action(),
+            picked,
+            storagePlace,
+            Boolean.TRUE.equals(request.joinsStoragePlace()),
+            request.expectedStarmapObjectId(),
+            request.expectedManual()));
   }
 
   /**
@@ -245,6 +365,7 @@ public class AdminStarmapController {
    * Dismisses a storage-place proposal for good.
    *
    * @param id the starmap object the proposal is on
+   * @param request the object's GUID the admin saw
    */
   @PostMapping("/storage-proposals/{id}/dismissal")
   @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -255,10 +376,13 @@ public class AdminStarmapController {
     @ApiResponse(responseCode = "404", description = "No object with the given id."),
     @ApiResponse(
         responseCode = "409",
-        description = "The proposal was dismissed, confirmed or withdrawn since it was read.")
+        description =
+            "The proposal was dismissed, confirmed or withdrawn, or the id stands for another"
+                + " object of the game, since it was read.")
   })
-  public void dismissStorageProposal(@PathVariable("id") UUID id) {
-    storageProposals.dismiss(id);
+  public void dismissStorageProposal(
+      @PathVariable("id") UUID id, @RequestBody @Valid StarmapProposalDismissalRequest request) {
+    storageProposals.dismiss(new SeenStarmapObject(id, request.starmapObjectGuid()));
   }
 
   /**

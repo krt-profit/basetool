@@ -103,7 +103,7 @@ class P4kFactoryPartImportTest {
     assertThat(cooler.isDefined()).isTrue();
     assertThat(cooler.getType()).isEqualTo("Cooler");
     assertThat(cooler.getSize()).isEqualTo(1);
-    assertThat(cooler.getValueOrigin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+    assertThat(cooler.getP4kValueOrigin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
     LoadoutItemValues stated = cooler.getPartValues();
     assertThat(stated.cargoGrid()).isEqualTo(new CargoGridValues(12.0, false, null));
     assertThat(stated.output()).isNotNull();
@@ -249,6 +249,28 @@ class P4kFactoryPartImportTest {
 
     assertThat(skipped(result)).containsExactly(P4kSweepOutcome.SKIPPED_PARTIAL.name());
     assertThat(row(BRACER).getPartValues().output()).isNotNull();
+    assertThat(row(BRACER).getP4kValueOrigin()).isNull();
+    assertThat(row(GIMBAL).getP4kValueOrigin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+
+    apply(P4kTestCatalogues.tree());
+
+    assertThat(row(BRACER).getP4kValueOrigin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+  }
+
+  @Test
+  void aLoadoutThatDoesNotTellWhoseItIs_keepsTheRows_andTheReportSaysSo() {
+    apply(P4kTestCatalogues.tree());
+    ObjectNode anonymous = P4kTestCatalogues.tree();
+    P4kReducedRecords.loadout(anonymous, P4kTestCatalogues.SPECIAL_SHIP).putNull("entityGuid");
+    P4kReducedRecords.port(
+            P4kReducedRecords.loadout(anonymous, P4kTestCatalogues.PLAYER_SHIP),
+            "hardpoint_weapon_class2_nose")
+        .putNull("itemGuid");
+
+    P4kImportResultDto result = runs.apply(P4kTestCatalogues.bytes(anonymous), false, true);
+
+    assertThat(skipped(result)).containsExactly(P4kSweepOutcome.SKIPPED_PARTIAL.name());
+    assertThat(parts.count()).isEqualTo(3);
   }
 
   @Test
@@ -280,9 +302,11 @@ class P4kFactoryPartImportTest {
     entityManager.flush();
 
     P4kImportResultDto result = runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    entityManager.clear();
 
     assertThat(skipped(result)).containsExactly(P4kSweepOutcome.SKIPPED_MASS_GUARD.name());
     assertThat(parts.count()).isEqualTo(3);
+    assertThat(row(BRACER).getP4kValueOrigin()).isNull();
   }
 
   /**

@@ -198,6 +198,93 @@ final class P4kRecordPaths {
   }
 
   /**
+   * Describes what a correction did to the first list on its path.
+   *
+   * @param before the record the correction was applied to
+   * @param after the corrected record
+   * @param path the path
+   * @param index the list entry, or {@code null} for the value itself
+   * @param value the corrected value
+   * @return the corrected entry, or {@code null} when the path leads through no list
+   */
+  @Nullable
+  static P4kRecordCorrections.Entry entry(
+      @NotNull Record before,
+      @NotNull Record after,
+      @NotNull P4kCorrectionPath path,
+      @Nullable Integer index,
+      @Nullable Object value) {
+    List<P4kCorrectionPath.Segment> segments = path.segments();
+    int depth = 0;
+    while (depth < segments.size() && segments.get(depth).selector() == null) {
+      depth++;
+    }
+    P4kCorrectionPath.Selector selector =
+        depth < segments.size()
+            ? segments.get(depth).selector()
+            : index == null ? null : new P4kCorrectionPath.At(index);
+    if (selector == null) {
+      return null;
+    }
+    boolean ownEntry = depth >= segments.size() - 1;
+    int length = Math.min(depth + 1, segments.size());
+    List<?> list = listAt(before, segments, length);
+    int position = position(list, selector);
+    Object old = Objects.requireNonNull(unwrapValue(list.get(position)));
+    String place = path.place(length);
+    if (depth == segments.size() && value == null) {
+      return new P4kRecordCorrections.Entry(
+          place, new P4kEntryCorrection<>(old, null, UnaryOperator.identity()));
+    }
+    Object fresh =
+        Objects.requireNonNull(unwrapValue(listAt(after, segments, length).get(position)));
+    UnaryOperator<Object> redo =
+        ownEntry
+            ? _ -> fresh
+            : redo(
+                new P4kCorrectionPath(segments.subList(length, segments.size())),
+                index,
+                value,
+                fresh);
+    return new P4kRecordCorrections.Entry(place, new P4kEntryCorrection<>(old, fresh, redo));
+  }
+
+  /**
+   * Builds the correction of a value inside another state of a list entry.
+   *
+   * @param rest the path below the entry
+   * @param index the list entry the path ends at, or {@code null}
+   * @param value the corrected value
+   * @param fresh the corrected entry, which stands in for one the path does not reach into
+   * @return the correction
+   */
+  @NotNull
+  private static UnaryOperator<Object> redo(
+      @NotNull P4kCorrectionPath rest,
+      @Nullable Integer index,
+      @Nullable Object value,
+      @NotNull Object fresh) {
+    return entry -> {
+      if (!(entry instanceof Record record) || read(record, rest, index) == null) {
+        return fresh;
+      }
+      return index != null && value == null
+          ? remove(record, rest, index)
+          : replace(record, rest, index, value);
+    };
+  }
+
+  @NotNull
+  private static List<?> listAt(
+      @NotNull Record root, @NotNull List<P4kCorrectionPath.Segment> segments, int length) {
+    List<P4kCorrectionPath.Segment> toList = new ArrayList<>(segments.subList(0, length));
+    toList.set(
+        length - 1, new P4kCorrectionPath.Segment(segments.get(length - 1).component(), null));
+    Located located = read(root, new P4kCorrectionPath(toList), null);
+    return (List<?>) Objects.requireNonNull(Objects.requireNonNull(located).value());
+  }
+
+  /**
    * Rebuilds a record with the value below one of its components replaced.
    *
    * @param node the record

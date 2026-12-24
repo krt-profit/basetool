@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kRecordCorrections;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
@@ -125,11 +126,20 @@ public final class P4kImportContext {
   /** The rows the run matched or created, per kind and P4K GUID. */
   private final Map<P4kKind, Map<UUID, P4kKeyedRow>> stamped = new EnumMap<>(P4kKind.class);
 
+  /** The rows whose record left the game and that took another record over, per kind. */
+  private final Map<P4kKind, Set<UUID>> moved = new EnumMap<>(P4kKind.class);
+
+  /** What the sweep does with each kind, decided once per run. */
+  private final Map<P4kKind, P4kSweepPlan> sweepPlans = new EnumMap<>(P4kKind.class);
+
   /**
    * The GUID, class name and name a preview gave each row; an APPLY writes them onto the row
    * instead.
    */
   private final P4kPreviewKeys previewKeys = new P4kPreviewKeys();
+
+  /** The corrections the run laid over its catalogue, by kind and P4K GUID. */
+  private Map<P4kKind, Map<UUID, P4kRecordCorrections>> corrections = Map.of();
 
   /** The row ids by P4K GUID the cross-kind references of the run read, per kind. */
   private final Map<P4kKind, P4kRowIds> rowIds = new EnumMap<>(P4kKind.class);
@@ -214,6 +224,30 @@ public final class P4kImportContext {
     indexRepeated(P4kKind.BLUEPRINT, catalogue.blueprints());
     indexRepeated(P4kKind.RESOURCE_GROUP, catalogue.resourceGroups());
     indexRepeated(P4kKind.BLUEPRINT_CATEGORY, catalogue.blueprintCategories());
+  }
+
+  /**
+   * Keeps the corrections laid over the catalogue for the run's reconcilers.
+   *
+   * @param applied the corrections by kind and P4K GUID
+   */
+  void indexCorrections(@NotNull Map<P4kKind, Map<UUID, P4kRecordCorrections>> applied) {
+    corrections = Map.copyOf(applied);
+  }
+
+  /**
+   * Returns the corrections laid over a record.
+   *
+   * @param kind the kind
+   * @param guid the record's GUID text, or {@code null}
+   * @return its corrections, {@link P4kRecordCorrections#NONE} without any
+   */
+  @NotNull
+  P4kRecordCorrections corrections(@NotNull P4kKind kind, @Nullable String guid) {
+    UUID parsed = P4kGuids.parse(guid);
+    return parsed == null
+        ? P4kRecordCorrections.NONE
+        : corrections.getOrDefault(kind, Map.of()).getOrDefault(parsed, P4kRecordCorrections.NONE);
   }
 
   /**
@@ -304,6 +338,42 @@ public final class P4kImportContext {
     }
     row.setP4kSyncedAt(now);
     row.setP4kSeenRunId(runId);
+  }
+
+  /**
+   * Records that a row whose own record left the game took another record over (REQ-P4K-116): the
+   * run finds that record's GUID on the row from here on, and the sweep leaves the row alone.
+   *
+   * @param kind the kind
+   * @param guid the GUID of the record the row took over
+   * @param row the row
+   */
+  void moved(@NotNull P4kKind kind, @NotNull UUID guid, @NotNull P4kKeyedRow row) {
+    stamped.computeIfAbsent(kind, _ -> new HashMap<>()).put(guid, row);
+    moved.computeIfAbsent(kind, _ -> new HashSet<>()).add(row.getId());
+  }
+
+  /**
+   * Whether a row took another record over in this run.
+   *
+   * @param kind the kind
+   * @param rowId the row
+   * @return {@code true} when {@link #moved(P4kKind, UUID, P4kKeyedRow)} recorded it
+   */
+  boolean hasMoved(@NotNull P4kKind kind, @NotNull UUID rowId) {
+    return moved.getOrDefault(kind, Set.of()).contains(rowId);
+  }
+
+  /**
+   * Returns what the sweep does with a kind, decided on first use and kept for the rest of the run.
+   *
+   * @param kind the kind
+   * @param planner decides it
+   * @return the plan
+   */
+  @NotNull
+  P4kSweepPlan sweepPlan(@NotNull P4kKind kind, @NotNull Function<P4kKind, P4kSweepPlan> planner) {
+    return sweepPlans.computeIfAbsent(kind, planner);
   }
 
   /**

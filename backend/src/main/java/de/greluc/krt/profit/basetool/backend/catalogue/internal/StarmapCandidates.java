@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -50,11 +51,12 @@ final class StarmapCandidates {
    * Indexes the objects of a tree a row can link to by their name forms.
    *
    * @param tree the starmap tree after the run's reconciliation
+   * @param gone the GUIDs of the objects the run marks as gone, which nothing links to
    */
-  StarmapCandidates(@NotNull P4kStarmapTree tree) {
+  StarmapCandidates(@NotNull P4kStarmapTree tree, @NotNull Set<UUID> gone) {
     this.tree = tree;
     for (StarmapObject object : tree.all()) {
-      if (!object.isP4kRetired()) {
+      if (!object.isP4kRetired() && !gone.contains(object.getP4kUuid())) {
         index(byName, StarmapNames.normalise(object.getName()), object);
         index(byCompact, StarmapNames.compact(object.getName()), object);
         index(byFolded, StarmapNameKeys.folded(object.getName()), object);

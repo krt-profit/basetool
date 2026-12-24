@@ -688,7 +688,11 @@ The coverage list holds the **Katalog** area
     REQ-P4K-035…038): `CATALOGUE_STARMAP_LINK_SET`, `CATALOGUE_STARMAP_LINK_CLEARED` and
     `CATALOGUE_STARMAP_LINK_RELEASED` when an admin links, unlinks or hands back to the import the
     starmap link of a UEX location (subject the UEX row, label its UEX name, details `kind`,
-    `starmapObjectId` and `previousStarmapObjectId`); `CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN`
+    `starmapObjectId` and `previousStarmapObjectId`, and for a set link the storage place left behind
+    as `leftStoragePlaceId` and the row's own as `storagePlaceId`, the ids of the other rows these
+    places took as `leftStoragePlaceTakenBy` and `storagePlaceTakenBy`, and the rows a place gave up
+    for a live one as `replacedRowIds`, each when there is one);
+    `CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN`
     (subject the starmap object, label its class name, `visibility=VISIBLE|HIDDEN|RULE`); and
     `CATALOGUE_STORAGE_PLACE_CREATED` when an admin creates a storage place on a starmap object
     (subject the location, details `starmapObjectId` and `hidden`), and
@@ -699,8 +703,7 @@ The coverage list holds the **Katalog** area
     to another object by relinking its station (REQ-P4K-117), both with the location as subject and
     `guid` and `previousGuid` as details; and `CATALOGUE_STARMAP_SURFACE_TYPE_CHANGED` when an admin
     sets how a planet or moon is drawn (REQ-P4K-118, subject the starmap object, label its class
-    name, details `surfaceType` and `previousSurfaceType`); these three are specified, not
-    implemented;
+    name, details `surfaceType` and `previousSurfaceType`);
   - the shops ([ADR-0347](../adr/0347-p4k-shops-join-uex-terminals-by-place.md), REQ-P4K-043):
     `CATALOGUE_SHOP_LINK_SET`, `CATALOGUE_SHOP_LINK_CLEARED` and `CATALOGUE_SHOP_LINK_RELEASED` when
     an admin links, unlinks or hands back to the import the UEX terminal link of a shop (subject the

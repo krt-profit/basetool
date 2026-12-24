@@ -1,0 +1,76 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** Renders the head of the place details (REQ-MAP-015). */
+
+import { krtHtml } from '/js/kernel/krt-html.js';
+import { objectRow, rowSymbol } from '/js/starmap/starmap-rows.js';
+import { isMeasurable } from '/js/starmap/starmap-measurement.js';
+import { mapText } from '/js/starmap/starmap-text.js';
+
+/** @import { MapObject, StarmapModel } from '/js/starmap/starmap-model.js' */
+
+/** The id of the place's name, which labels the panel. */
+export const DETAILS_TITLE = 'starmap-details-title';
+
+/** The icon of measuring. */
+const RULER = krtHtml`<svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-ruler"></use></svg>`;
+
+/**
+ * Renders the head: name, kind and location come from the map, the rest once it is read.
+ *
+ * @param {StarmapModel} model the loaded objects
+ * @param {MapObject} object the place
+ * @param {ApiDto<'StarmapPlaceDto'> | null} place what was read about it, or null before that
+ * @returns {KrtHtml} the head
+ */
+export function renderHead(model, object, place) {
+    const row = objectRow({ model }, object);
+    const where = model.pathTo(model.parentOf(object.id)).map(({ name }) => name);
+    const chips = place
+        ? [
+              place.armistice ? mapText('armistice') : null,
+              place.monitored ? mapText('monitored') : null,
+              place.jurisdiction,
+              place.faction,
+          ].filter(Boolean)
+        : [];
+    const close = mapText('details.close');
+    const measure = mapText('measure.from');
+    const measurable = isMeasurable(object);
+    return krtHtml`<div class="place-head__top">${rowSymbol(
+        row,
+    )}<div class="place-head__name"><h2 class="place-head__title" id="${DETAILS_TITLE}" tabindex="-1" data-details-title>${
+        object.name
+    }</h2><p class="place-head__meta">${[row.sub, ...where.reverse()].join(' · ')}</p></div>${
+        measurable
+            ? krtHtml`<button type="button" class="btn btn-ghost btn-icon place-head__measure" data-details-measure aria-label="${measure}" title="${measure}">${RULER}</button>`
+            : ''
+    }<button type="button" class="btn btn-ghost btn-icon" data-details-close aria-label="${close}" title="${close}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-close"></use></svg></button></div>${
+        chips.length === 0
+            ? ''
+            : krtHtml`<div class="chip-line">${chips.map(
+                  (chip) => krtHtml`<span class="chip chip--data">${chip}</span>`,
+              )}</div>`
+    }${
+        measurable
+            ? krtHtml`<div class="place-head__actions"><button type="button" class="btn btn-ghost" data-details-measure>${RULER} <span>${measure}</span></button></div>`
+            : ''
+    }`;
+}

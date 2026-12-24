@@ -1,0 +1,89 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
+import org.jetbrains.annotations.NotNull;
+
+/**
+ * Decides whether a run removes the rows of an item table the catalogue no longer supports, and
+ * reports the decision, a preview's like an APPLY's (REQ-P4K-012): never while the catalogue does
+ * not state the table completely, and more than the mass guard allows only on the admin's override.
+ */
+final class P4kTableSweep {
+
+  /** The run. */
+  private final P4kImportContext context;
+
+  /** The catalogue's head, for its completeness. */
+  private final P4kCatalogueHead head;
+
+  /**
+   * Binds the decisions to a run.
+   *
+   * @param head the catalogue's head
+   * @param context the run
+   */
+  P4kTableSweep(@NotNull P4kCatalogueHead head, @NotNull P4kImportContext context) {
+    this.head = head;
+    this.context = context;
+  }
+
+  /**
+   * Decides on a table a completeness key covers.
+   *
+   * @param table the table's name in the report
+   * @param completeness the catalogue field whose completeness makes a missing value a fact
+   * @param known the table's rows
+   * @param toRemove the rows the catalogue no longer supports
+   * @return {@code true} when the run removes them
+   */
+  boolean removes(@NotNull String table, @NotNull String completeness, int known, int toRemove) {
+    if (!head.isComplete(completeness)) {
+      P4kSweepOutcome reason =
+          head.isEmpty(completeness)
+              ? P4kSweepOutcome.SKIPPED_EMPTY
+              : P4kSweepOutcome.SKIPPED_PARTIAL;
+      context.getReport().sweepTable(table, reason, known, 0);
+      return false;
+    }
+    return removes(table, known, toRemove);
+  }
+
+  /**
+   * Decides on a table the catalogue states completely.
+   *
+   * @param table the table's name in the report
+   * @param known the table's rows
+   * @param toRemove the rows the catalogue no longer supports
+   * @return {@code true} when the run removes them
+   */
+  boolean removes(@NotNull String table, int known, int toRemove) {
+    boolean held = P4kSweeper.exceedsMassGuard(known, toRemove) && !context.isOverrideMassGuard();
+    context
+        .getReport()
+        .sweepTable(
+            table,
+            held ? P4kSweepOutcome.SKIPPED_MASS_GUARD : P4kSweepOutcome.SWEPT,
+            known,
+            toRemove);
+    return !held;
+  }
+}

@@ -486,6 +486,15 @@ and measures the way between them
 | `starmap.grouping.max-distance` | `100000` | How far a place may lie from the centre of a planet or moon to belong to it, in kilometres; above zero. |
 | `starmap.measure.max-points` (`STARMAP_MEASURE_MAX_POINTS`) | `10` | The most points of a measurement, from two to ten. |
 | `starmap.measure.budget` (`STARMAP_MEASURE_BUDGET`) | `60` | How many measurements one member may send per minute; at least one. Over it the backend answers `429` with `Retry-After`. |
+| `starmap.shops.old-after-days` | `30` | Age in days from which on an item price is marked as old at a shop; above zero. |
+
+The starmap and the trade routes judge the age of a commodity price by the same two limits
+([REQ-TRADE-004](docs/specs/trade-routes.md#req-trade-004--a-price-is-fresh-stale-or-expired-by-its-uex-report-time)):
+
+| Property | Default | Contract |
+| --- | --- | --- |
+| `traderoute.prices.fresh-days` | `7` | Up to which age in days a price is fresh; at least one, and not above `expire-days`. |
+| `traderoute.prices.expire-days` | `15` | Up to which age in days a price counts; an older one shows muted and never counts as a best price. |
 
 ### Loaner matrix read
 

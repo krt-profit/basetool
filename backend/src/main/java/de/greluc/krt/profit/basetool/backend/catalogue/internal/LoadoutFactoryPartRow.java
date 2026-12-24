@@ -82,8 +82,12 @@ class LoadoutFactoryPartRow {
   @Column(name = "part_values", nullable = false, columnDefinition = "jsonb")
   private LoadoutItemValues partValues;
 
-  /** The strictest origin of the type, the size and the values (REQ-P4K-085). */
+  /**
+   * The strictest origin of the type, the size and the values, or {@code null} while unattested
+   * (REQ-P4K-085).
+   */
+  @Nullable
   @Enumerated(EnumType.STRING)
-  @Column(name = "p4k_value_origin", nullable = false, length = 16)
-  private P4kValueOrigin valueOrigin;
+  @Column(name = "p4k_value_origin", length = 16)
+  private P4kValueOrigin p4kValueOrigin;
 }

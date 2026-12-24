@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
@@ -38,7 +39,8 @@ import org.springframework.stereotype.Component;
 /**
  * Keeps what the catalogue states about the factory parts of player ships that are no item
  * (REQ-P4K-123): one row per part, written while the catalogue lists every loadout, every item and
- * every value. A part that became an item or that nothing mounts any more loses its row.
+ * every value. A part that became an item or that nothing mounts any more loses its row; a row that
+ * is kept without the catalogue confirming it loses its attestation.
  */
 @Slf4j
 @Component
@@ -66,36 +68,53 @@ class P4kFactoryPartReconciler {
    * Reconciles the rows of a run.
    *
    * @param mounted the parts of {@link P4kMountedParts}
+   * @param ownersKnown whether every loadout told whose it is; without it a part may be missing
+   *     from the set, and the stored rows stay
    * @param catalogue the catalogue
    * @param context the run
    */
   void reconcile(
       @NotNull Set<UUID> mounted,
+      boolean ownersKnown,
       @NotNull P4kCatalogue catalogue,
       @NotNull P4kImportContext context) {
-    P4kImportReport report = context.getReport();
     P4kCatalogueHead head = catalogue.head();
-    if (mounted.isEmpty() || !SOURCES.stream().allMatch(head::isComplete)) {
-      report.sweepTable(
-          P4kCatalogue.FACTORY_PARTS,
-          mounted.isEmpty() ? P4kSweepOutcome.SKIPPED_EMPTY : P4kSweepOutcome.SKIPPED_PARTIAL,
-          Math.toIntExact(repository.count()),
-          0);
+    Map<UUID, LoadoutFactoryPartRow> stored = storedRows();
+    List<LoadoutFactoryPartRow> changed =
+        rows(mounted, catalogue).stream()
+            .filter(row -> !row.equals(stored.get(row.getItemGuid())))
+            .toList();
+    List<UUID> removed = stored.keySet().stream().filter(guid -> !mounted.contains(guid)).toList();
+    boolean listed =
+        !mounted.isEmpty() && ownersKnown && SOURCES.stream().allMatch(head::isComplete);
+    boolean removes =
+        listed
+            && new P4kTableSweep(head, context)
+                .removes(P4kCatalogue.FACTORY_PARTS, stored.size(), removed.size());
+    if (!listed) {
+      context
+          .getReport()
+          .sweepTable(
+              P4kCatalogue.FACTORY_PARTS,
+              mounted.isEmpty() ? P4kSweepOutcome.SKIPPED_EMPTY : P4kSweepOutcome.SKIPPED_PARTIAL,
+              stored.size(),
+              0);
+    }
+    if (!context.isApply()) {
       return;
     }
-    Map<UUID, LoadoutFactoryPartRow> stored = storedRows();
-    List<UUID> removed = stored.keySet().stream().filter(guid -> !mounted.contains(guid)).toList();
-    boolean held =
-        P4kSweeper.exceedsMassGuard(stored.size(), removed.size())
-            && !context.isOverrideMassGuard();
-    report.sweepTable(
-        P4kCatalogue.FACTORY_PARTS,
-        held ? P4kSweepOutcome.SKIPPED_MASS_GUARD : P4kSweepOutcome.SWEPT,
-        stored.size(),
-        removed.size());
-    if (context.isApply()) {
-      write(rows(mounted, catalogue), stored, held ? List.of() : removed);
+    List<UUID> replaced =
+        changed.stream()
+            .map(LoadoutFactoryPartRow::getItemGuid)
+            .filter(stored::containsKey)
+            .toList();
+    List<UUID> kept = new ArrayList<>(removes ? List.of() : removed);
+    if (listed) {
+      write(changed, replaced, removes ? removed : List.of());
+    } else {
+      kept.addAll(replaced);
     }
+    new P4kItemAttestations(entityManager, LoadoutFactoryPartRow.class, "itemGuid").withdraw(kept);
   }
 
   private @NotNull List<LoadoutFactoryPartRow> rows(
@@ -111,24 +130,22 @@ class P4kFactoryPartReconciler {
     return List.copyOf(rows.values());
   }
 
+  /**
+   * Writes the changes of an APPLY.
+   *
+   * @param written the rows that are new or state something else than the stored ones
+   * @param replaced the parts among them that have a row
+   * @param removed the parts whose row goes
+   */
   private void write(
-      @NotNull List<LoadoutFactoryPartRow> rows,
-      @NotNull Map<UUID, LoadoutFactoryPartRow> stored,
+      @NotNull List<LoadoutFactoryPartRow> written,
+      @NotNull List<UUID> replaced,
       @NotNull List<UUID> removed) {
-    List<LoadoutFactoryPartRow> written =
-        rows.stream().filter(row -> !row.equals(stored.get(row.getItemGuid()))).toList();
-    List<UUID> deleted = new ArrayList<>(removed);
-    written.stream()
-        .map(LoadoutFactoryPartRow::getItemGuid)
-        .filter(stored::containsKey)
-        .forEach(deleted::add);
-    P4kLinkDiff.inChunks(deleted, repository::deleteAllByIdInBatch);
+    P4kLinkDiff.inChunks(
+        Stream.concat(replaced.stream(), removed.stream()).toList(),
+        repository::deleteAllByIdInBatch);
     P4kRowBatches.persist(entityManager, written);
-    log.info(
-        "P4K factory parts stored: {} written, {} deleted, {} mounted",
-        written.size(),
-        removed.size(),
-        rows.size());
+    log.info("P4K factory parts stored: {} written, {} deleted", written.size(), removed.size());
   }
 
   /**

@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.starmap.internal;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.MapEquipment;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapEquipmentFact;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectVisibility;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapShopFacts;
@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MapStationLink;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTerminalFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapUexName;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SurfaceType;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
@@ -54,10 +55,12 @@ class MapObjectFixture {
   private final String nameDe;
   private final String storagePlace;
   private final StarmapPosition position;
+  private final Double bodyRadius;
+  private final SurfaceType surfaceType;
   private final MapObjectVisibility visibility;
   private final MapStationLink station;
   private final List<MapUexName> uexNames;
-  private final List<MapEquipment> equipment;
+  private final List<MapEquipmentFact> equipment;
   private final List<MapTerminalFacts> terminals;
   private final List<MapShopFacts> shops;
 
@@ -72,6 +75,8 @@ class MapObjectFixture {
         null,
         null,
         new StarmapPosition(0, 0, 0),
+        null,
+        null,
         MapObjectVisibility.VISIBLE,
         MapStationLink.NONE,
         List.of(),
@@ -101,6 +106,8 @@ class MapObjectFixture {
         nameDe,
         storagePlace,
         position,
+        bodyRadius,
+        surfaceType,
         visibility,
         station,
         uexNames,
