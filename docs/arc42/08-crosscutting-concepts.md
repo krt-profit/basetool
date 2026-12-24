@@ -370,9 +370,10 @@ Two binding rules shape every UI change:
   check and ESLint run at ES2025 (ADR-0239, REQ-FE-018).
 - **An ETag only where it pays** (FE-PERF-03, 2026-09-22; assets out 2026-09-23). The frontend's
   `ShallowEtagHeaderFilter` covers only the web app manifest — publicly cacheable and not
-  content-hashed. The static assets are hashed, `immutable` and revalidate by
+  content-hashed — and the star systems of the starmap (`/starmap/systems/*`), which a browser keeps
+  privately and revalidates; its ETags are weak, so Tomcat still compresses. The static assets are hashed, `immutable` and revalidate by
   `Last-Modified`; everything else is `no-store`, where no ETag can be issued. So assets, pages,
-  fragments and the SSE relay all leave unbuffered. A new publicly cacheable, non-hashed route
+  fragments and the SSE relay all leave unbuffered. A new cacheable, non-hashed route
   joins `EtagConfig.ETAG_URL_PATTERNS` (ADR-0161).
 - **The layout model costs one backend read, and only where it can be rendered** (FE-PERF-01,
   2026-09-23). The three layout advices share one `GET /api/v1/me/layout` per request through

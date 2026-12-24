@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine;
 
-import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceAge;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import java.time.Instant;
 import java.util.UUID;
@@ -46,6 +46,6 @@ public record RouteOffer(
     @NotNull TradeSide side,
     long price,
     @With @Nullable Integer scu,
-    @NotNull PriceAge age,
+    @NotNull TradePriceAge age,
     boolean likely,
     @NotNull Instant reportedAt) {}

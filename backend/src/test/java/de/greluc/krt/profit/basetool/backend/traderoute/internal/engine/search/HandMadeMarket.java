@@ -19,12 +19,13 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.loading.BoxRate;
@@ -109,14 +110,15 @@ final class HandMadeMarket {
             side,
             price * HUNDREDTHS,
             scu,
-            PriceAge.FRESH,
+            TradePriceAge.FRESH,
             likely,
             reportedAt));
     return this;
   }
 
   RouteSnapshot snapshot() {
-    return new RouteSnapshot(Set.of(), terminals, Set.of(), commodities, LOADING, offers);
+    return new RouteSnapshot(
+        Set.of(), terminals, Set.of(), commodities, LOADING, offers, RouteRatings.NONE);
   }
 
   static LegTimes legs() {

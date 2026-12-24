@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kUnreadKey;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashSet;
@@ -400,6 +401,25 @@ public final class P4kImportReport {
    */
   public void unreadable(@NotNull P4kKind kind, @NotNull P4kRecord record, @NotNull String field) {
     unknownValue(kind, record, field, UNREADABLE);
+  }
+
+  /**
+   * Records the rows of a dataset whose key cannot be read, which belong to a record nobody can
+   * name (REQ-P4K-003); {@code class_name} holds the dataset and {@code old_value} the number of
+   * rows.
+   *
+   * @param key the dataset, its key field and the number of rows
+   */
+  public void unreadableKey(@NotNull P4kUnreadKey key) {
+    tally(key.kind()).unknownValues++;
+    P4kImportChange change = new P4kImportChange();
+    change.setKind(key.kind());
+    change.setChangeType(P4kChangeType.UNKNOWN_VALUE);
+    change.setClassName(key.dataset());
+    change.setFieldName(key.field());
+    change.setOldValue(String.valueOf(key.rows()));
+    change.setNewValue(UNREADABLE);
+    add(change);
   }
 
   /**

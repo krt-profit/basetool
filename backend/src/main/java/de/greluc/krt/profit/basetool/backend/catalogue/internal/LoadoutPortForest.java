@@ -349,6 +349,7 @@ final class LoadoutPortForest {
           shipTree && parentPath == null,
           uses.getOrDefault(key(path), 0) > 1,
           port.getItemGuid(),
+          port.isItemUnresolved(),
           port.getGameItemId(),
           siblings(children.getOrDefault(port.getId(), List.of()), path, uses));
     }

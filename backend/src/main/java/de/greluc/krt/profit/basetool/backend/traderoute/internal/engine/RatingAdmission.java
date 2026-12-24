@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
 import java.math.BigDecimal;
 import org.jetbrains.annotations.NotNull;
@@ -62,7 +63,7 @@ public record RatingAdmission(@NotNull RouteOfferFilters filters) {
     Integer threshold = filters.minAvailabilityPercent();
     return threshold == null
         || availability == null
-        || !availability.isConclusive()
+        || !availability.conclusive()
         || availability.value().compareTo(BigDecimal.valueOf(threshold)) >= 0;
   }
 
@@ -70,7 +71,7 @@ public record RatingAdmission(@NotNull RouteOfferFilters filters) {
       @Nullable RatingAggregate aggregate, @Nullable BigDecimal threshold) {
     return threshold == null
         || aggregate == null
-        || !aggregate.isConclusive()
+        || !aggregate.conclusive()
         || aggregate.value().compareTo(threshold) <= 0;
   }
 }

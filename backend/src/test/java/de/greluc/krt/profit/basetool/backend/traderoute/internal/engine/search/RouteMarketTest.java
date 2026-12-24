@@ -23,10 +23,18 @@ import static de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.s
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlaceFilters;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -93,5 +101,31 @@ class RouteMarketTest {
         RouteMarket.of(DOCKS_ONLY.withExcludedTerminalIds(Set.of(id(2))), trade.snapshot());
 
     assertThat(market.stops()).isEmpty();
+  }
+
+  @Test
+  void anAvailabilityThresholdRemovesOneCommoditySideOnly() {
+    HandMadeMarket market =
+        new HandMadeMarket()
+            .terminal(1, 11, LoadingMode.LOADING_DOCK)
+            .terminal(2, 12, LoadingMode.LOADING_DOCK)
+            .sells(1, ORE, 100, 50)
+            .sells(1, WASTE, 100, 50)
+            .buys(1, ORE, 90, 50)
+            .buys(2, ORE, 200, 50)
+            .buys(2, WASTE, 200, 50);
+    RatingObject stock = RatingObject.availability(id(1), id(ORE), TradeSide.PURCHASE);
+    RouteRatings ratings =
+        new RouteRatings(
+            Map.of(stock, new RatingAggregate(stock, new BigDecimal("40"), 2, true, 0, List.of())));
+    RouteQuery query = DOCKS_ONLY.withOffers(new RouteOfferFilters(false, null, null, 50));
+
+    RouteMarket rated = RouteMarket.of(query, market.snapshot().withRatings(ratings));
+
+    assertThat(rated.commodities()).extracting(RouteCommodity::id).containsExactly(id(WASTE));
+    assertThat(rated.stops())
+        .extracting(stop -> stop.terminal().id())
+        .containsExactly(id(1), id(2));
+    assertThat(RouteMarket.of(query, market.snapshot()).commodities()).hasSize(2);
   }
 }

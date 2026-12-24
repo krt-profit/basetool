@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFactoryPart;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFitReason;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItem;
@@ -32,6 +33,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -134,6 +136,7 @@ final class LoadoutResolver {
     PartOrigin origin = origin(entry);
     UUID itemId =
         entry == null || origin == PartOrigin.STAND_IN ? port.itemId() : entry.entry().itemId();
+    LoadoutItem item = itemId == null ? null : catalogue.item(itemId);
     return new ResolvedSlot(
         path,
         port,
@@ -141,9 +144,35 @@ final class LoadoutResolver {
         listed,
         origin,
         itemId,
-        itemId == null ? null : catalogue.item(itemId),
+        item,
+        item == null && origin != PartOrigin.ENTRY ? factoryPart(port) : null,
         entry,
-        level(portsBelow(port, origin, itemId), path, shown));
+        level(portsBelow(port, origin, itemId), path, shown),
+        !bringsOwnPorts(port, origin, itemId) || catalogue.statesItemPorts(itemId));
+  }
+
+  /**
+   * Returns what the catalogue states about a port's factory part that is no item.
+   *
+   * @param port the port
+   * @return the part, or {@code null} when the port holds none or nothing is stored about it
+   */
+  private @Nullable LoadoutFactoryPart factoryPart(@NotNull LoadoutPort port) {
+    return port.itemGuid() == null ? null : catalogue.factoryPart(port.itemGuid());
+  }
+
+  /**
+   * Tells whether the ports below a port are those of the part's own tree.
+   *
+   * @param port the port
+   * @param origin where its part comes from
+   * @param itemId the part, or {@code null}
+   * @return {@code true} for a part of the member that is not the factory occupant
+   */
+  @Contract("_, _, null -> false")
+  private static boolean bringsOwnPorts(
+      @NotNull LoadoutPort port, @NotNull PartOrigin origin, @Nullable UUID itemId) {
+    return origin == PartOrigin.ENTRY && itemId != null && !itemId.equals(port.itemId());
   }
 
   /**
@@ -156,13 +185,10 @@ final class LoadoutResolver {
    */
   private @NotNull List<LoadoutPort> portsBelow(
       @NotNull LoadoutPort port, @NotNull PartOrigin origin, @Nullable UUID itemId) {
-    if (origin != PartOrigin.ENTRY) {
-      return port.ports();
+    if (bringsOwnPorts(port, origin, itemId)) {
+      return catalogue.itemPorts(itemId);
     }
-    if (itemId == null) {
-      return List.of();
-    }
-    return itemId.equals(port.itemId()) ? port.ports() : catalogue.itemPorts(itemId);
+    return origin == PartOrigin.ENTRY && itemId == null ? List.of() : port.ports();
   }
 
   /**

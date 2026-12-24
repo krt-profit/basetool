@@ -729,6 +729,7 @@ class ItemReconciliationIntegrationTest {
             "game_item_signature.game_item_id",
             "game_item_flight_controller.game_item_id",
             "game_item_pilot_control.game_item_id",
+            "game_item_unstated_draw.game_item_id",
             "game_item_tags.game_item_id",
             "game_item_port.game_item_id",
             "game_item_loadout_digest.game_item_id",

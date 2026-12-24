@@ -19,8 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository.StationStoragePlaceRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
+import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -30,14 +34,17 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
- * Proposes starmap objects for the UEX location named by a link case; a storage case gets no
- * proposal, only the starmap path of its object, and is kept or hidden (REQ-P4K-088).
+ * Proposes starmap objects for the UEX location named by a link case; for a location with a storage
+ * place these move the place (REQ-P4K-117), so an object that carries one is none of them. A
+ * storage case gets no proposal, only the starmap path of its object, and is kept or hidden
+ * (REQ-P4K-088).
  */
 @Component
 @RequiredArgsConstructor
@@ -47,7 +54,10 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
 
   private final StarmapPlaceRows placeRows;
   private final StarmapObjectRepository objectRepository;
-  private final StarmapAdminService starmapAdmin;
+  private final StarmapLinkChanger linkChanger;
+  private final StoragePlaceRelinker storagePlaceRelinker;
+  private final LocationRepository locationRepository;
+  private final UexStoragePlaceRows uexStoragePlaceRows;
 
   @Override
   public boolean supports(@NotNull P4kKind kind) {
@@ -67,10 +77,12 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
     P4kStarmapReviewIndex index =
         new P4kStarmapReviewIndex(
             P4kStarmapTree.stored(objectRepository.findAll()), placeRows, kinds);
+    Placed placed = placed();
     Map<UUID, P4kReviewReadiness> readiness = new HashMap<>();
     for (P4kReviewCaseSource source : links) {
       P4kReviewCaseDto review = source.review();
-      readiness.put(review.id(), match(index, review, index.subject(review.guid())).readiness());
+      readiness.put(
+          review.id(), match(index, review, index.subject(review.guid()), placed).readiness());
     }
     return Map.copyOf(readiness);
   }
@@ -92,10 +104,23 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
     P4kStarmapReviewIndex index =
         new P4kStarmapReviewIndex(tree, placeRows, Set.of(kind.orElseThrow()));
     StarmapPlaceRow row = index.subject(review.guid());
-    Match match = match(index, review, row);
-    String path = row == null ? review.nameEn() : row.reviewPath();
-    if (row == null || match.readiness() == P4kReviewReadiness.BLOCKED) {
-      return new P4kReviewOptions(match.readiness(), path, List.of());
+    Placed placed = placed();
+    Match match = match(index, review, row, placed);
+    if (row == null) {
+      return new P4kReviewOptions(match.readiness(), review.nameEn(), List.of());
+    }
+    StationStoragePlaceRow place = placed.byStation().get(row.id());
+    StarmapObject placeObject =
+        place == null
+            ? null
+            : Entities.require(
+                objectRepository.findById(place.getLocationId()), "Starmap object not found");
+    P4kReviewStoragePlace storagePlace =
+        place == null || placeObject == null
+            ? null
+            : new P4kReviewStoragePlace(place.getName(), tree.path(placeObject.getP4kUuid()));
+    if (match.readiness() == P4kReviewReadiness.BLOCKED) {
+      return new P4kReviewOptions(match.readiness(), row.reviewPath(), List.of(), storagePlace);
     }
     UUID ancestor = match.ancestor();
     boolean exact = !match.exact().isEmpty();
@@ -106,14 +131,16 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
                     .filter(object ->
                         ancestor != null
                             && index.compatible(row, ancestor, object)
-                            && !Objects.equals(object.getId(), row.starmapObjectId())))
+                            && placed.isTarget(row, object)))
             .sorted(
                 Comparator.comparing(P4kStarmapTree::objectLabel, String.CASE_INSENSITIVE_ORDER)
                     .thenComparing(object -> Objects.requireNonNull(object.getId())))
             .limit(MAX_ALTERNATIVES)
-            .map(object -> candidate(tree, object, ancestor != null, exact))
+            .map(object ->
+                candidate(
+                    tree, object, placeObject, placed.joined(row, object), ancestor != null, exact))
             .toList();
-    return new P4kReviewOptions(match.readiness(), path, candidates);
+    return new P4kReviewOptions(match.readiness(), row.reviewPath(), candidates, storagePlace);
   }
 
   @Override
@@ -129,13 +156,60 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
                         P4kStarmapLinker.caseGuid(kind, source.id()).equals(review.guid()))
                     .findFirst())
             .orElseThrow(() -> new BadRequestException("The UEX location is unavailable."));
-    starmapAdmin.changeLink(
-        row.kind(),
-        row.id(),
-        StarmapLinkAction.SET,
-        candidate.targetId(),
-        row.starmapObjectId(),
-        row.manual());
+    if (candidate.action() == P4kReviewAction.MOVE_STORAGE_PLACE) {
+      StationStoragePlaceRow place = placed().byStation().get(row.id());
+      if (place == null) {
+        throw new BusinessConflictException("The storage place of the location changed meanwhile.");
+      }
+      StarmapObject placeObject =
+          Entities.require(
+              objectRepository.findById(place.getLocationId()), "Starmap object not found");
+      storagePlaceRelinker.relink(
+          new StoragePlaceRelinker.Relink(
+              row.kind(),
+              row.id(),
+              seen(candidate),
+              new SeenStarmapObject(place.getLocationId(), placeObject.getP4kUuid()),
+              row.starmapObjectId(),
+              row.manual()));
+      return;
+    }
+    linkChanger.change(
+        new StarmapLinkChange(
+            row.kind(),
+            row.id(),
+            StarmapLinkAction.SET,
+            seen(candidate),
+            null,
+            candidate.action() == P4kReviewAction.JOIN_STORAGE_PLACE,
+            row.starmapObjectId(),
+            row.manual()));
+  }
+
+  /**
+   * Returns the object a candidate offers, as the admin saw it.
+   *
+   * @param candidate the candidate
+   * @return the object
+   */
+  @NotNull
+  private static SeenStarmapObject seen(@NotNull P4kReviewCandidate candidate) {
+    return new SeenStarmapObject(candidate.targetId(), Objects.requireNonNull(candidate.p4kGuid()));
+  }
+
+  /**
+   * Reads the storage places.
+   *
+   * @return the places by station and by object
+   */
+  @NotNull
+  private Placed placed() {
+    return new Placed(
+        uexStoragePlaceRows.storagePlacesByStation(),
+        locationRepository.findStationStoragePlaces().stream()
+            .collect(
+                Collectors.toUnmodifiableMap(
+                    StationStoragePlaceRow::getLocationId, StationStoragePlaceRow::getName)));
   }
 
   /**
@@ -171,14 +245,16 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
    * @param index the current request's UEX and P4K lookup
    * @param review the case
    * @param row the source location, if present
+   * @param placed the storage places
    * @return the scope and exact evidence for the case
    */
   private static Match match(
       @NotNull P4kStarmapReviewIndex index,
       @NotNull P4kReviewCaseDto review,
-      @Nullable StarmapPlaceRow row) {
+      @Nullable StarmapPlaceRow row,
+      @NotNull Placed placed) {
     boolean protectedLink = review.reason() == P4kReviewReason.STARMAP_LINK_PROTECTED;
-    if (row == null || row.manual() || (row.starmapObjectId() != null) != protectedLink) {
+    if (row == null || row.manual() || (row.starmapObjectId() != null && !protectedLink)) {
       return new Match(P4kReviewReadiness.BLOCKED, null, List.of());
     }
     UUID ancestor = index.ancestor(row);
@@ -186,9 +262,7 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
       return new Match(P4kReviewReadiness.BLOCKED, null, List.of());
     }
     List<StarmapObject> exact =
-        index.exact(row, ancestor).stream()
-            .filter(object -> !Objects.equals(object.getId(), row.starmapObjectId()))
-            .toList();
+        index.exact(row, ancestor).stream().filter(object -> placed.isTarget(row, object)).toList();
     return new Match(
         exact.size() == 1 ? P4kReviewReadiness.ACTIONABLE : P4kReviewReadiness.CHECK_REQUIRED,
         ancestor,
@@ -200,6 +274,8 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
    *
    * @param tree the tree supplying the target path
    * @param object the target
+   * @param placeObject the object the source's storage place stands for, or {@code null}
+   * @param joined the name of the target's storage place that can take the source, or {@code null}
    * @param parentMatched whether the target falls below a linked UEX parent
    * @param nameMatched whether the normalized English name matches
    * @return the link proposal
@@ -207,6 +283,8 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
   private static P4kReviewCandidate candidate(
       @NotNull P4kStarmapTree tree,
       @NotNull StarmapObject object,
+      @Nullable StarmapObject placeObject,
+      @Nullable String joined,
       boolean parentMatched,
       boolean nameMatched) {
     List<P4kReviewEvidence> evidence;
@@ -221,17 +299,66 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
     } else {
       evidence = List.of(P4kReviewEvidence.PARENT_LINK, P4kReviewEvidence.SAME_TYPE);
     }
+    StarmapObject left =
+        placeObject == null || Objects.equals(placeObject.getId(), object.getId())
+            ? null
+            : placeObject;
+    P4kReviewAction linkAction =
+        joined == null ? P4kReviewAction.LINK_UEX_PLACE : P4kReviewAction.JOIN_STORAGE_PLACE;
     return new P4kReviewCandidate(
-        P4kReviewAction.LINK_UEX_PLACE,
+        left == null ? linkAction : P4kReviewAction.MOVE_STORAGE_PLACE,
         Objects.requireNonNull(object.getId()),
         object.getVersion(),
-        null,
+        left == null ? null : left.getVersion(),
         tree.path(object.getP4kUuid()),
         object.getClassName(),
         object.getP4kUuid(),
         null,
         List.of(),
-        evidence);
+        evidence,
+        joined);
+  }
+
+  /**
+   * The storage places a proposal has to respect.
+   *
+   * @param byStation the storage place of each city and space station that has one
+   * @param names the name of each storage place by its starmap object
+   */
+  private record Placed(
+      @NotNull Map<UUID, StationStoragePlaceRow> byStation, @NotNull Map<UUID, String> names) {
+
+    /**
+     * Whether a location can be linked to an object: not the one it links to, and for a location
+     * with a storage place none that carries another one.
+     *
+     * @param row the location
+     * @param object the object
+     * @return {@code true} for a possible target
+     */
+    private boolean isTarget(@NotNull StarmapPlaceRow row, @NotNull StarmapObject object) {
+      if (Objects.equals(object.getId(), row.starmapObjectId())) {
+        return false;
+      }
+      StationStoragePlaceRow place = byStation.get(row.id());
+      return place == null
+          || place.getLocationId().equals(object.getId())
+          || !names.containsKey(object.getId());
+    }
+
+    /**
+     * Names the storage place on an object that can take a location without one (REQ-P4K-036).
+     *
+     * @param row the location
+     * @param object the object
+     * @return the place's name, or {@code null} when the link touches no storage place
+     */
+    @Nullable
+    private String joined(@NotNull StarmapPlaceRow row, @NotNull StarmapObject object) {
+      return row.kind().isOnStoragePlaces() && !byStation.containsKey(row.id())
+          ? names.get(Objects.requireNonNull(object.getId()))
+          : null;
+    }
   }
 
   /**

@@ -2483,9 +2483,10 @@ family decides, so a sub-family can differ from its parent.
 | `/api/v1/orders/**` | **new** — assignee and requester handles, claims, handovers, blueprint owners, viewer `canEdit` |
 | `/api/v1/leadership/**` | **new** — the Leitung rosters and viewer-specific capability flags |
 | `/api/v1/special-commands/*/members/**`, `/api/v1/squadrons/*/members/**` | **new** — member rosters |
+| `/api/v1/starmap/places/**` | the caller's own and unit stock at a place, beside its details, trade and shops |
 | `/api/v1/terms/**` | **new** — `/terms/status` is the caller's own acceptance |
-| `/api/v1/starmap/measurements` | what a member measures and the ship they fly |
-| `/api/v1/trade-routes/**` | a member's own route jobs, ships and stop overheads (REQ-TRADE-014, REQ-TRADE-039) |
+| `/api/v1/starmap/measurements/**` | what a member measures, the ship they fly and their own ships |
+| `/api/v1/trade-routes/**` | a member's own route jobs, ships, stop overheads, saved and shared routes (REQ-TRADE-014, REQ-TRADE-039, REQ-TRADE-080, REQ-TRADE-087); a share code opens the frozen copy behind it (REQ-TRADE-091). The aggregates of the stop ratings (REQ-TRADE-118); a member's own reports are theirs alone (REQ-TRADE-119), `POST …/ratings/reset` is `ADMIN` only (REQ-TRADE-120) |
 
 Revalidatable: `announcements/current` (the public banner), `app`, `blueprints`, `cities`, `frequency-types`, `game-items`,
 `job-types`, `kommando-groups`, `locations`, `manufacturers`, `material-categories`,
@@ -3873,7 +3874,11 @@ account keeps its own choice, because a choice is not a belonging that can be he
 #### Amendment (REQ-TRADE-027)
 
 The member's stop overheads for trade routes (`trade_route_stop_overheads.user_id`,
-`StopOverheadsUserReassignment`, position 230) stay with the source account for the same reason.
+`TradeRouteUserReassignment`, position 240) stay with the source account for the same reason. Its
+saved routes (`trade_route_saved.user_id`) follow the member, also beyond the limit of 50, which
+only refuses a further save. Its shared routes (`trade_route_shared.user_id`) follow as well, with
+their codes (`share_code.owner_id`). Its reports about stops (`trade_route_stop_rating.user_id`)
+follow, except where the surviving account reported on the same object on the same day.
 
 #### Amendment (ADR-0298)
 

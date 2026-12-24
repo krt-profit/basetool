@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFactoryPart;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPort;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
@@ -40,8 +41,11 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param itemId the part that counts, or {@code null} when the slot is empty or holds a factory
  *     part the catalogue does not know
  * @param item the facts of that part, or {@code null}
+ * @param factoryPart what the catalogue states about a factory part that is no item, or {@code
+ *     null}
  * @param entry the member's entry, a stale one included, or {@code null} without one
  * @param slots the ports below, those of the part that counts
+ * @param slotsStated whether the catalogue states the ports below
  */
 record ResolvedSlot(
     @NotNull String path,
@@ -51,8 +55,10 @@ record ResolvedSlot(
     @NotNull PartOrigin origin,
     @Nullable UUID itemId,
     @Nullable LoadoutItem item,
+    @Nullable LoadoutFactoryPart factoryPart,
     @Nullable JudgedEntry entry,
-    @NotNull @Unmodifiable List<ResolvedSlot> slots) {
+    @NotNull @Unmodifiable List<ResolvedSlot> slots,
+    boolean slotsStated) {
 
   /**
    * Copies the ports below.
@@ -64,8 +70,10 @@ record ResolvedSlot(
    * @param origin where the part comes from
    * @param itemId the part that counts
    * @param item the facts of that part
+   * @param factoryPart what is stated about a factory part that is no item
    * @param entry the member's entry
    * @param slots the ports below
+   * @param slotsStated whether the catalogue states them
    */
   ResolvedSlot {
     slots = List.copyOf(slots);
@@ -81,14 +89,27 @@ record ResolvedSlot(
   }
 
   /**
+   * Returns the item type of the part.
+   *
+   * @return the type as the game files spell it, or {@code null} without a part or a known type
+   */
+  @Nullable
+  String partType() {
+    if (item != null) {
+      return item.type();
+    }
+    return factoryPart == null ? null : factoryPart.type();
+  }
+
+  /**
    * Tells whether the port holds a part of an item type.
    *
    * @param type the item type as the game files spell it
    * @return whether its part has the type; when no item type is known, whether the port takes it
    */
   boolean holds(@NotNull String type) {
-    String itemType = item == null ? null : item.type();
-    return itemType == null ? takes(type) : type.equals(itemType);
+    String partType = partType();
+    return partType == null ? takes(type) : type.equals(partType);
   }
 
   /**
@@ -102,11 +123,13 @@ record ResolvedSlot(
   }
 
   /**
-   * Tells whether the port holds a factory part the catalogue does not know.
+   * Tells whether the port holds a factory part that is no catalogue item.
    *
    * @return {@code true} when a part is mounted that has no catalogue item
    */
   boolean unknownPart() {
-    return origin != PartOrigin.ENTRY && port.itemGuid() != null && item == null;
+    return origin != PartOrigin.ENTRY
+        && item == null
+        && (port.itemGuid() != null || port.itemUnresolved());
   }
 }

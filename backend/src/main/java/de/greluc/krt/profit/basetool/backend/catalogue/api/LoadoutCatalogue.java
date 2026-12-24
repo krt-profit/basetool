@@ -53,6 +53,15 @@ public interface LoadoutCatalogue {
   List<LoadoutPort> itemPorts(@NotNull UUID itemId);
 
   /**
+   * Tells whether the catalogue states the ports of an item. The export lists no tree for an item
+   * without one, so no tree does not mean that the item has no ports.
+   *
+   * @param itemId the item
+   * @return {@code false} when it has no tree or was not read
+   */
+  boolean statesItemPorts(@NotNull UUID itemId);
+
+  /**
    * Returns the facts of an item.
    *
    * @param itemId the item
@@ -60,6 +69,15 @@ public interface LoadoutCatalogue {
    */
   @Nullable
   LoadoutItem item(@NotNull UUID itemId);
+
+  /**
+   * Returns what the catalogue states about a factory part that is no catalogue item.
+   *
+   * @param itemGuid the part's GUID in the game files
+   * @return the part, or {@code null} when none is stored or it was not read
+   */
+  @Nullable
+  LoadoutFactoryPart factoryPart(@NotNull UUID itemGuid);
 
   /**
    * Returns the paints of a ship type (REQ-P4K-041), retired ones included.

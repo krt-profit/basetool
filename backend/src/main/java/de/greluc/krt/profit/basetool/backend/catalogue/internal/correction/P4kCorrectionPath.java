@@ -41,7 +41,7 @@ public record P4kCorrectionPath(@NotNull @Unmodifiable List<Segment> segments) {
   public static final int MAX_LENGTH = 255;
 
   /** The separator between two segments. */
-  private static final char SEPARATOR = '.';
+  static final char SEPARATOR = '.';
 
   /** Opens a segment's selector. */
   private static final char OPEN = '[';
@@ -123,6 +123,29 @@ public record P4kCorrectionPath(@NotNull @Unmodifiable List<Segment> segments) {
   public String text() {
     return segments.stream()
         .map(Segment::text)
+        .collect(Collectors.joining(String.valueOf(SEPARATOR)));
+  }
+
+  /**
+   * Returns the place of the value: the components without their selectors.
+   *
+   * @return the components joined by {@code .}, e.g. {@code tiers.craftTimeSeconds}
+   */
+  @NotNull
+  public String place() {
+    return place(segments.size());
+  }
+
+  /**
+   * Returns the place the first segments lead to.
+   *
+   * @param length the number of segments
+   * @return their components joined by {@code .}
+   */
+  @NotNull
+  String place(int length) {
+    return segments.subList(0, length).stream()
+        .map(Segment::component)
         .collect(Collectors.joining(String.valueOf(SEPARATOR)));
   }
 

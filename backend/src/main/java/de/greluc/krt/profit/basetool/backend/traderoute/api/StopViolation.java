@@ -33,6 +33,10 @@ public enum StopViolation {
   ARMISTICE,
   /** It is monitored or unmonitored, against the choice. */
   MONITORING,
+  /** The members rate its place as more dangerous than allowed. */
+  DANGER,
+  /** The members rate its bugs as worse than allowed. */
+  BUGS,
   /** It is on the exclusion list. */
   EXCLUDED,
   /** It lies in an avoided star system or at an avoided jump connection. */

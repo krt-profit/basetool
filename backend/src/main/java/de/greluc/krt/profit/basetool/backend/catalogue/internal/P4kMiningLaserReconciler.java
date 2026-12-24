@@ -55,7 +55,7 @@ class P4kMiningLaserReconciler extends P4kItemRowReconciler<GameItemMiningLaser,
   P4kMiningLaserReconciler(
       @NotNull GameItemMiningLaserRepository laserRepository,
       @NotNull EntityManager entityManager) {
-    super(laserRepository, entityManager, P4kCatalogue.MINING_LASERS);
+    super(GameItemMiningLaser.class, laserRepository, entityManager, P4kCatalogue.MINING_LASERS);
   }
 
   @Override

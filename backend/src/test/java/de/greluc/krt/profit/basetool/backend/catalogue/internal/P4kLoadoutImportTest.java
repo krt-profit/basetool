@@ -272,6 +272,17 @@ class P4kLoadoutImportTest {
   }
 
   @Test
+  void aPortWhoseItemTheExportNamesWithoutAGuid_isStoredAsUnresolved() {
+    ShipType titan = ship("Avenger Titan", "AEGS_Avenger_Titan");
+    ShipType javelin = ship("Javelin", "AEGS_Javelin");
+
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+
+    assertThat(ports(javelin)).extracting(ShipTypeLoadoutPort::isItemUnresolved).contains(true);
+    assertThat(ports(titan)).extracting(ShipTypeLoadoutPort::isItemUnresolved).containsOnly(false);
+  }
+
+  @Test
   void anItemLoadoutAndUnmatchedShipsStoreNoShipTree() {
     ObjectNode root = P4kTestCatalogues.tree();
     P4kReducedRecords.copy(

@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLimits;
+import de.greluc.krt.profit.basetool.backend.loadout.api.WeaponAssignment;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -53,7 +55,7 @@ public class LoadoutWeaponAssignmentRow {
   private UUID loadoutId;
 
   /** The slot's path as the catalogue spelled it. */
-  @Column(name = "slot_path", nullable = false, length = SlotEntry.MAX_PATH)
+  @Column(name = "slot_path", nullable = false, length = LoadoutLimits.MAX_SLOT_PATH)
   private String slotPath;
 
   /** Who fires it. */

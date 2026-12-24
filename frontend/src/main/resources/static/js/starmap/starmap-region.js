@@ -1,0 +1,110 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * Writes the parts of the starmap page that follow its state. A part is written only when it
+ * changed, so a screen reader hears a note once, and the keyboard focus stays on the same entry.
+ */
+
+import { krtHtml } from '/js/kernel/krt-html.js';
+
+/** @type {WeakMap<Element, string>} */
+const shownMarkup = new WeakMap();
+
+/**
+ * The entry that held the focus before a change.
+ *
+ * @typedef {object} HeldEntry
+ * @property {DOMStringMap} data its data attributes
+ * @property {boolean} waited whether it is a button that waited for what it asked for
+ */
+
+/**
+ * Finds the entry of a region that takes the focus of an entry it replaced. A button that waited for
+ * more rows hands it to the first of them, which carries `data-first-new` with the button's
+ * `data-more`; one that is gone when its answer is there, to the region.
+ *
+ * @param {HTMLElement} region the region after the change
+ * @param {HeldEntry} held the replaced entry
+ * @returns {HTMLElement | undefined} the same entry, else the current one, else the first
+ */
+function heirOf(region, { data, waited }) {
+    const entries = /** @type {HTMLElement[]} */ ([
+        ...region.querySelectorAll('button, a[href], [tabindex]'),
+    ]);
+    const same = (/** @type {HTMLElement} */ entry) =>
+        Object.entries(data).some(([key, value]) => entry.dataset[key] === value);
+    const isNew = (/** @type {HTMLElement} */ { dataset }) =>
+        data.more !== undefined && dataset.firstNew === data.more;
+    return (
+        (waited && entries.find(isNew)) ||
+        entries.find(same) ||
+        (waited && region.hasAttribute('tabindex') && region) ||
+        entries.find((entry) => entry.hasAttribute('aria-current')) ||
+        entries[0]
+    );
+}
+
+/**
+ * Puts the fields of a region back to what its markup says. A choice of the member changes a field
+ * but not the markup, so equal markup alone does not tell what the field shows.
+ *
+ * @param {HTMLElement} region the region
+ */
+function restoreFields(region) {
+    for (const field of region.querySelectorAll(
+        'option, input[type="checkbox"], input[type="radio"]',
+    )) {
+        if ('defaultSelected' in field) {
+            const option = /** @type {HTMLOptionElement} */ (field);
+            option.selected = option.defaultSelected;
+        } else {
+            const box = /** @type {HTMLInputElement} */ (field);
+            box.checked = box.defaultChecked;
+        }
+    }
+}
+
+/**
+ * Shows markup in a region. Its options, switches and radios show what the markup says afterwards,
+ * also when it stays the same.
+ *
+ * @param {HTMLElement} region the region
+ * @param {KrtHtml} markup the markup
+ * @returns {boolean} whether the region changed
+ */
+export function updateRegion(region, markup) {
+    const text = String(markup);
+    if (shownMarkup.get(region) === text) {
+        restoreFields(region);
+        return false;
+    }
+    const active = /** @type {HTMLElement | null} */ (document.activeElement);
+    const held =
+        active && region.contains(active)
+            ? {
+                  data: { ...active.dataset },
+                  waited: active.getAttribute('aria-disabled') === 'true',
+              }
+            : null;
+    shownMarkup.set(region, text);
+    krtHtml.set(region, markup);
+    if (held) heirOf(region, held)?.focus({ preventScroll: true });
+    return true;
+}

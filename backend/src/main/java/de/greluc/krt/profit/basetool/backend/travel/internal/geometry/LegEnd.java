@@ -35,6 +35,7 @@ import org.jetbrains.annotations.Nullable;
  * @param orbitId the UEX orbit, or {@code null} when unknown
  * @param position the position in the star system's frame, or {@code null} when unknown
  * @param ground the body whose surface the end stands on, or {@code null} when it stands on none
+ * @param surface the surface of the celestial body the end is, or {@code null} for any other end
  * @param positionedBy the object around the end whose position stands in for its unknown one, or
  *     {@code null} when the position is its own or unknown
  */
@@ -45,6 +46,7 @@ record LegEnd(
     @Nullable UUID orbitId,
     @Nullable StarmapPosition position,
     @Nullable Body ground,
+    @Nullable Surface surface,
     @Nullable UUID positionedBy) {
 
   /**
@@ -69,6 +71,24 @@ record LegEnd(
     }
     UUID anchor = anchor();
     return anchor != null && anchor.equals(other.anchor());
+  }
+
+  /**
+   * Returns how far from the position a way to the end stops.
+   *
+   * @return the known radius of the surface in metres, else zero
+   */
+  double surfaceRadius() {
+    return surface == null || surface.radius() == null ? 0 : surface.radius();
+  }
+
+  /**
+   * Whether a way to the end stops at the centre of a celestial body instead of its surface.
+   *
+   * @return {@code true} for a body whose radius is unknown
+   */
+  boolean isBodyCentre() {
+    return surface != null && surface.radius() == null;
   }
 
   @Nullable

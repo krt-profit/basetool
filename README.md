@@ -473,9 +473,15 @@ value outside its contract:
 | `traderoute.jobs.budget` | `30` | How many route jobs a member may start per clock minute; at least 1. |
 | `traderoute.jobs.short-queue`, `.long-queue`, `.fast-queue` | `4`, `2`, `16` | How many searches of up to 5 stops, longer searches and edit steps may wait on a replica; not negative. |
 | `traderoute.prices.fresh-days` | `7` | Up to which age in days a price is fresh; at least 1 and at most the expiry. |
-| `traderoute.prices.expire-days` | `15` | Up to which age in days a price enters a route; at least 1. |
+| `traderoute.prices.expire-days` | `15` | Up to which age in days a price counts; an older one enters no route, shows muted on the starmap and is never a best price there; at least 1. |
 | `traderoute.availability.min-buy-grade` | `3` | Lowest UEX stock grade at which goods are probably there (`1`–`7`). |
 | `traderoute.availability.max-sell-grade` | `5` | Highest UEX stock grade at which goods are probably taken (`1`–`7`). |
+| `traderoute.deviation.price-change-percent` | `10` | From which change in percent a price is highlighted beside the one a route was stored with (`1`–`100`; [REQ-TRADE-085](docs/specs/trade-routes.md#req-trade-085--deviations-stand-old-beside-new-and-mark-hard-ones-per-stop)). |
+| `traderoute.ratings.half-life.danger`, `.bugs`, `.availability` | `P14D`, `P30D`, `P7D` | After which time a report about a place, a terminal or a commodity weighs half; at least one hour ([REQ-TRADE-121](docs/specs/trade-routes.md#req-trade-121--a-report-weighs-less-with-age-by-its-scales-half-life)). |
+| `traderoute.ratings.lifetime-half-lives` | `4` | After how many half-lives a report stops counting (`1`–`20`). |
+| `traderoute.ratings.min-members.danger`, `.bugs`, `.availability` | `3`, `3`, `2` | From how many members on a rating threshold applies; at least 1 ([REQ-TRADE-125](docs/specs/trade-routes.md#req-trade-125--below-the-minimum-count-an-aggregate-is-shown-marked-and-filters-nothing)). |
+| `traderoute.ratings.report-budget` | `60` | How many reports a member may make within an hour; at least 1. |
+| `traderoute.ratings.cleanup-cron` | `0 40 3 * * *` | When the daily deletion of ended reports starts, in UTC. |
 | `traderoute.snapshot.max-age` | `PT15M` | How long a replica computes on its data before it reads them again without an announced change; at least one second. |
 | `traderoute.snapshot.check-interval` | `PT1M` | Pause between two checks whether the data in memory is current and the switch is on. |
 | `traderoute.time.stop-overhead.space-station`, `.outpost`, `.city`, `.other` | `4`, `5`, `10`, `5` | Minutes a stop costs beside the loading, per kind of place, unless the member sets their own (`0`–`120`). |
@@ -510,6 +516,11 @@ and measures the way between them
 | `starmap.grouping.max-distance` | `100000` | How far a place may lie from the centre of a planet or moon to belong to it, in kilometres; above zero. |
 | `starmap.measure.max-points` (`STARMAP_MEASURE_MAX_POINTS`) | `10` | The most points of a measurement, from two to ten. |
 | `starmap.measure.budget` (`STARMAP_MEASURE_BUDGET`) | `60` | How many measurements one member may send per minute; at least one. Over it the backend answers `429` with `Retry-After`. |
+| `starmap.shops.old-after-days` | `30` | Age in days from which on an item price is marked as old at a shop; above zero. |
+
+The starmap judges the age of a commodity price by `traderoute.prices.fresh-days` and
+`traderoute.prices.expire-days` of the trade routes
+([REQ-TRADE-004](docs/specs/trade-routes.md#req-trade-004--a-price-is-fresh-stale-or-expired-by-its-uex-report-time)).
 
 ### Loaner matrix read
 

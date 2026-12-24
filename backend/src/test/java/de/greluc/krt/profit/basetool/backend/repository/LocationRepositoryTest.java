@@ -104,7 +104,6 @@ class LocationRepositoryTest {
         .doesNotContain("HR-Test City");
     assertThat(repository.findExchangeByCity(990_339)).isEmpty();
     assertThat(repository.findFirstByNameAndHiddenFalseOrderByIdAsc("HR-Test City")).isEmpty();
-    assertThat(repository.findByCityId(city.getId())).contains(hidden);
   }
 
   private Location loc(String name, boolean homeLocation, boolean hidden) {

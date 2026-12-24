@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutPartDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.WeaponAssignment;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

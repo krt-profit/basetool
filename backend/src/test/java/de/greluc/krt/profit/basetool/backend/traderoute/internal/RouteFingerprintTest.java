@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlaceFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
@@ -44,7 +45,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSna
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.StopOverheads;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.Avoidances;
-import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
 import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
 import java.math.BigDecimal;
@@ -76,12 +76,11 @@ class RouteFingerprintTest {
           TERMINAL,
           UUID.randomUUID(),
           96,
-          null,
-          DriveSource.LOADOUT,
-          Set.of(),
-          new RouteJobLoadout(TERMINAL, true, true, List.of()));
+          new RouteShipValues(96, List.of(), false, null),
+          new RouteJobLoadout(TERMINAL, true, List.of()));
   private static final RouteJobShip YOURS =
-      new RouteJobShip(TERMINAL, UUID.randomUUID(), 96, null, DriveSource.CHOSEN, Set.of(), null);
+      new RouteJobShip(
+          TERMINAL, UUID.randomUUID(), 96, new RouteShipValues(100, List.of(), false, null), null);
 
   @Test
   @DisplayName("two members with equal effective inputs have equal fingerprints")

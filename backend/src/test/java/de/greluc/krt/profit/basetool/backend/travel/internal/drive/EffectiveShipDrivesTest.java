@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDrivePort;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveChoices;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveRefusal;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
@@ -112,15 +113,12 @@ class EffectiveShipDrivesTest {
   }
 
   @Test
-  @DisplayName("a withdrawn drive cannot be chosen, but one a loadout holds still counts")
+  @DisplayName("a withdrawn drive cannot be chosen")
   void aWithdrawnDriveCannotBeChosen() {
     lenient().when(catalogue.drives()).thenReturn(List.of(FACTORY, WITHDRAWN));
-    stored(new StoredShipDrive.Fitted(WITHDRAWN.gameItemId(), null));
 
     assertThat(effective(null, WITHDRAWN.gameItemId()))
         .isEqualTo(new ShipDrive.Refused(DriveRefusal.NOT_OFFERED));
-    assertThat(effective(SHIP, null))
-        .isEqualTo(own(WITHDRAWN, TestDrives.HURACAN, DriveSource.LOADOUT));
   }
 
   @Test
@@ -244,6 +242,36 @@ class EffectiveShipDrivesTest {
     verify(catalogue).portsOf(any());
     verify(storedDrives).activeDrivesOf(Set.of(SHIP));
     verifyNoMoreInteractions(catalogue, storedDrives);
+  }
+
+  @Test
+  @DisplayName("only drives that fit and are offered can be chosen, the factory's is named")
+  void theFittingDrivesCanBeChosen() {
+    lenient().when(catalogue.drives()).thenReturn(List.of(FACTORY, WITHDRAWN, CHOSEN, LARGE));
+
+    assertThat(drives.choicesFor(TYPE))
+        .isEqualTo(
+            new DriveChoices(
+                true, FACTORY.gameItemId(), List.of(FACTORY.gameItemId(), CHOSEN.gameItemId())));
+  }
+
+  @Test
+  @DisplayName("without a port tree every offered drive can be chosen, unchecked")
+  void withoutAPortTreeEveryDriveCanBeChosen() {
+    lenient().when(catalogue.portsOf(any())).thenReturn(Map.of());
+    lenient().when(catalogue.drives()).thenReturn(List.of(FACTORY, WITHDRAWN, LARGE));
+
+    assertThat(drives.choicesFor(TYPE))
+        .isEqualTo(
+            new DriveChoices(false, null, List.of(FACTORY.gameItemId(), LARGE.gameItemId())));
+  }
+
+  @Test
+  @DisplayName("a type without a drive port has no drive to choose")
+  void withoutADrivePortNoDriveCanBeChosen() {
+    lenient().when(catalogue.portsOf(any())).thenReturn(Map.of(TYPE, QuantumDrivePort.NONE));
+
+    assertThat(drives.choicesFor(TYPE)).isEqualTo(new DriveChoices(true, null, List.of()));
   }
 
   private ShipDrive effective(@Nullable UUID shipId, @Nullable UUID chosenDriveId) {

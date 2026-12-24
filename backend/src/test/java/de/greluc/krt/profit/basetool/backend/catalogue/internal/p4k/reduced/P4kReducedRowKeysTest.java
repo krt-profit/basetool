@@ -1,0 +1,131 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKindCompleteness;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kUnreadKey;
+import java.util.HashMap;
+import java.util.Map;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+/** The rows whose key cannot be read, and the completeness they leave (REQ-P4K-003). */
+class P4kReducedRowKeysTest {
+
+  private static final JsonMapper MAPPER = JsonMapper.builder().build();
+  private static final P4kKindCompleteness COMPLETE =
+      new P4kKindCompleteness(P4kKindCompleteness.COMPLETE, null);
+
+  private final P4kReducedRowKeys keys = new P4kReducedRowKeys();
+
+  @Test
+  void readableKeys_leaveTheHeadAsItIs() {
+    P4kCatalogueHead head = head(P4kKind.ITEM.getCatalogueField());
+    keys.accept(P4kReducedItems.DEFINITIONS, row().put("guid", "a"));
+
+    assertThat(keys.narrow(head)).isSameAs(head);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "definitions.manufacturers,guid,manufacturers",
+    "items,guid,items",
+    "definitions.items,guid,items",
+    "definitions.items,guid,cargoContainers",
+    "configurations.shieldGenerators,ownerGuid,items",
+    "configurations.vehicleArmor,ownerGuid,vehicleArmor",
+    "configurations.resourceContainers,ownerGuid,fuelTanks",
+    "configurations.miningLasers,ownerGuid,miningLasers",
+    "configurations.explosives,ownerGuid,missiles",
+    "configurations.resourceComponents,ownerGuid,signatures",
+    "configurations.itemPorts,ownerGuid,itemPorts",
+    "configurations.facilities,ownerGuid,cargoGrids",
+    "definitions.ammoDefinitions,recordIndex,items",
+    "definitions.damageResistanceMacros,source.guid,items",
+    "projections.shipBaseFacts,shipGuid,ships",
+    "placements.facilityInstances,shipGuid,cargoContainers",
+    "projections.commodityPresentation,commodityGuid,commodities",
+    "projections.resourceGroupParents,guid,resourceGroups",
+    "definitions.starmapTypes,guid,starmapObjects",
+    "placements.starmapPlacements,objectGuid,starmapObjects"
+  })
+  void aRowWithoutAReadableKey_makesWhatIsBuiltFromItsDatasetPartial_andIsCounted(
+      @NotNull String path, @NotNull String field, @NotNull String catalogueField) {
+    keys.accept(path, row());
+
+    P4kCatalogueHead narrowed = keys.narrow(head(catalogueField));
+
+    assertThat(narrowed.isComplete(catalogueField)).isFalse();
+    assertThat(narrowed.isEmpty(catalogueField)).isFalse();
+    assertThat(narrowed.unreadKeys())
+        .extracting(P4kUnreadKey::dataset, P4kUnreadKey::field)
+        .contains(tuple(path, field));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"unreadable", "invalid", "unsupported", "absent", "null"})
+  void aKeyCellWithoutAValue_namesNoRecord(@NotNull String state) {
+    ObjectNode row = row();
+    row.set("ownerGuid", P4kCells.withState(state));
+    keys.accept(P4kReducedItemStats.Paths.DURABILITY, row);
+    keys.accept(P4kReducedItemStats.Paths.DURABILITY, row);
+
+    assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys())
+        .containsExactly(
+            new P4kUnreadKey(P4kKind.ITEM, P4kReducedItemStats.Paths.DURABILITY, "ownerGuid", 2));
+  }
+
+  @Test
+  void whatIsBuiltFromOtherDatasets_staysComplete() {
+    keys.accept(P4kReducedMiningLasers.LASERS, row());
+
+    P4kCatalogueHead narrowed =
+        keys.narrow(head(P4kCatalogue.MINING_LASERS, P4kCatalogue.FUEL_TANKS));
+
+    assertThat(narrowed.isComplete(P4kCatalogue.FUEL_TANKS)).isTrue();
+    assertThat(narrowed.isComplete(P4kCatalogue.MINING_LASERS)).isFalse();
+  }
+
+  @NotNull
+  private static ObjectNode row() {
+    return MAPPER.createObjectNode();
+  }
+
+  @NotNull
+  private static P4kCatalogueHead head(@NotNull String... complete) {
+    Map<String, P4kKindCompleteness> completeness = new HashMap<>();
+    for (String field : complete) {
+      completeness.put(field, COMPLETE);
+    }
+    return new P4kCatalogueHead(null, null, completeness, true);
+  }
+}

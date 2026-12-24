@@ -1,0 +1,108 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.loadout.internal;
+
+import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopied;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopyRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLabelRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMoveDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMoveRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** The one way into every write of a loadout; each part of the loadout has its own service. */
+@Service
+@RequiredArgsConstructor
+@Transactional
+class LoadoutCommandService implements LoadoutCommands {
+
+  private final LoadoutService loadouts;
+  private final LoadoutEquipmentService equipment;
+  private final LoadoutMoveService moves;
+  private final ActiveLoadoutService activeLoadouts;
+
+  @Override
+  public @NotNull LoadoutDto create(
+      @NotNull UUID userId, @NotNull UUID shipId, @NotNull LoadoutCreateRequest request) {
+    LoadoutLimitChecks.requireName(request.name());
+    LoadoutLimitChecks.requireLink(request.erkulUrl());
+    return loadouts.create(userId, shipId, request);
+  }
+
+  @Override
+  public @NotNull LoadoutCopied copy(
+      @NotNull UUID userId,
+      @NotNull UUID loadoutId,
+      @NotNull LoadoutCopyRequest request,
+      @NotNull NotesAccess access) {
+    LoadoutLimitChecks.requireName(request.name());
+    return loadouts.copy(userId, loadoutId, request, access);
+  }
+
+  @Override
+  public @NotNull LoadoutDto changeLabel(
+      @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutLabelRequest request) {
+    LoadoutLimitChecks.requireVersion(request.labelVersion());
+    LoadoutLimitChecks.requireName(request.name());
+    LoadoutLimitChecks.requireLink(request.erkulUrl());
+    return loadouts.changeLabel(userId, loadoutId, request);
+  }
+
+  @Override
+  public @NotNull LoadoutEquipmentDto saveEquipment(
+      @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutEquipmentRequest request) {
+    LoadoutLimitChecks.requireVersion(request.equipmentVersion());
+    LoadoutLimitChecks.requireSlotCount(request);
+    return equipment.save(userId, loadoutId, request);
+  }
+
+  @Override
+  public @NotNull LoadoutMoveDto moveEntry(
+      @NotNull UUID userId,
+      @NotNull UUID loadoutId,
+      @NotNull LoadoutMoveRequest request,
+      @NotNull NotesAccess access) {
+    LoadoutLimitChecks.requireVersion(request.equipmentVersion());
+    return moves.move(userId, loadoutId, request, access);
+  }
+
+  @Override
+  public @NotNull ActiveLoadoutDto changeActive(
+      @NotNull UUID userId, @NotNull UUID shipId, @NotNull ActiveLoadoutRequest request) {
+    LoadoutLimitChecks.requireVersion(request.activeVersion());
+    return activeLoadouts.change(userId, shipId, request);
+  }
+
+  @Override
+  public void delete(@NotNull UUID userId, @NotNull UUID loadoutId) {
+    loadouts.delete(userId, loadoutId);
+  }
+}

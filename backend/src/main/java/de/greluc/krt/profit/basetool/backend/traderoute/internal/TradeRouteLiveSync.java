@@ -39,6 +39,9 @@ public class TradeRouteLiveSync {
   private static final String DATA = "data";
   private static final String JOBS = "jobs";
   private static final String OVERHEADS = "overheads";
+  private static final String SAVED = "saved";
+  private static final String SHARES = "shares";
+  private static final String REPORTS = "reports";
 
   private final LiveSyncPublisher publisher;
   private final TradeRouteSwitch tool;
@@ -75,6 +78,43 @@ public class TradeRouteLiveSync {
     if (tool.isEnabled()) {
       publisher.publishAfterCommit(
           LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_OWN, memberId), List.of(OVERHEADS));
+    }
+  }
+
+  /**
+   * Announces that a member's saved routes changed, once the transaction is committed.
+   *
+   * @param memberId the member
+   */
+  public void savedChanged(@NotNull UUID memberId) {
+    if (tool.isEnabled()) {
+      publisher.publishAfterCommit(
+          LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_OWN, memberId), List.of(SAVED));
+    }
+  }
+
+  /**
+   * Announces that a member shared a route or ended a share, once the transaction is committed.
+   *
+   * @param memberId the member
+   */
+  public void sharesChanged(@NotNull UUID memberId) {
+    if (tool.isEnabled()) {
+      publisher.publishAfterCommit(
+          LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_OWN, memberId), List.of(SHARES));
+    }
+  }
+
+  /**
+   * Announces that a member reported on a stop or deleted a report, once the transaction is
+   * committed.
+   *
+   * @param memberId the member
+   */
+  public void reportsChanged(@NotNull UUID memberId) {
+    if (tool.isEnabled()) {
+      publisher.publishAfterCommit(
+          LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_OWN, memberId), List.of(REPORTS));
     }
   }
 }

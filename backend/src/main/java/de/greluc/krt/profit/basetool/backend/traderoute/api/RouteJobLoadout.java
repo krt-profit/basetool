@@ -31,14 +31,11 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param loadoutId the loadout that counts, or {@code null} for the default one
  * @param chosenGone whether the ship no longer has the chosen loadout, so the active one counts
- * @param capacityEstimated whether the type's hold stands in, since the capacity of a cargo grid is
- *     not known (REQ-TRADE-018)
  * @param standIns the slots a route depends on where the factory part counts (REQ-TRADE-016)
  */
 public record RouteJobLoadout(
     @Nullable UUID loadoutId,
     boolean chosenGone,
-    boolean capacityEstimated,
     @NotNull @Unmodifiable List<StandInPart> standIns) {
 
   /** Copies the slots. */

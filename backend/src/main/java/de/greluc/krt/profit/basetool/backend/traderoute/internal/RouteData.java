@@ -19,14 +19,17 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceRules;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.List;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * One data version: everything a computation reads (REQ-TRADE-043). It never changes, so a job that
@@ -35,12 +38,14 @@ import org.jetbrains.annotations.NotNull;
  * @param catalogue the terminals, commodities and prices as stored
  * @param geometry the distances between the terminals
  * @param priceRules by which a price's age and grade are judged
+ * @param ratings what the members report, as of the last full hour
  * @param version a digest that is equal exactly for equal data, on every replica
  */
 public record RouteData(
     @NotNull RouteCatalogue catalogue,
     @NotNull TravelGeometry geometry,
     @NotNull PriceRules priceRules,
+    @NotNull RouteRatings ratings,
     @NotNull String version) {
 
   /**
@@ -53,7 +58,7 @@ public record RouteData(
   @NotNull
   public Instant currentUntil(@NotNull Stream<RouteOffer> offers) {
     return offers
-        .map(offer -> priceRules.until(offer.reportedAt(), offer.age()))
+        .map(offer -> priceRules.limits().until(offer.reportedAt(), offer.age()))
         .min(Comparator.naturalOrder())
         .orElse(Instant.MAX);
   }
@@ -72,6 +77,20 @@ public record RouteData(
         catalogue.categoryIds(),
         catalogue.commodities(),
         catalogue.loading(),
-        new RouteOffers(priceRules, now).of(catalogue.prices()));
+        new RouteOffers(priceRules, now).of(catalogue.prices()),
+        ratings);
+  }
+
+  /**
+   * Lists what the terminals offer, too old prices included, less what a member found missing.
+   *
+   * @param now the time to judge the prices by
+   * @param marks what the member found sold out or unwanted
+   * @return the offers something is left of
+   */
+  @NotNull
+  @Unmodifiable
+  public List<RouteOffer> everyOfferAt(@NotNull Instant now, @NotNull List<RouteMark> marks) {
+    return MarkedOffers.of(new RouteOffers(priceRules, now).withExpired(catalogue.prices()), marks);
   }
 }

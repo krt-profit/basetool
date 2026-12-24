@@ -60,11 +60,14 @@ class TerminalAdmissionTest {
       RouteTerminal kept) {
     assertThat(new PlaceRules(filters).brokenBy(removed)).containsExactly(filter);
     assertThat(new PlaceRules(filters).brokenBy(kept)).isEmpty();
-    TerminalAdmission admission = new TerminalAdmission(RouteQueries.with(filters));
+    TerminalAdmission admission =
+        new TerminalAdmission(RouteQueries.with(filters), RouteRatings.NONE);
 
     assertThat(admission.judge(removed)).isEqualTo(Admission.REFUSED);
     assertThat(admission.judge(kept)).isEqualTo(Admission.ADMITTED);
-    assertThat(new TerminalAdmission(RouteQueries.with(RoutePlaceFilters.DEFAULT)).judge(removed))
+    assertThat(
+            new TerminalAdmission(RouteQueries.with(RoutePlaceFilters.DEFAULT), RouteRatings.NONE)
+                .judge(removed))
         .as("a fresh form keeps the terminal")
         .isEqualTo(Admission.ADMITTED);
   }
@@ -136,7 +139,9 @@ class TerminalAdmissionTest {
     RouteTerminal terminal =
         terminal(SYSTEM, kind, Set.of(LoadingMode.FREIGHT_ELEVATOR), false, null, null);
 
-    assertThat(new TerminalAdmission(RouteQueries.with(RoutePlaceFilters.DEFAULT)).judge(terminal))
+    assertThat(
+            new TerminalAdmission(RouteQueries.with(RoutePlaceFilters.DEFAULT), RouteRatings.NONE)
+                .judge(terminal))
         .isEqualTo(Admission.ADMITTED);
   }
 
@@ -145,7 +150,9 @@ class TerminalAdmissionTest {
   void aTerminalWithoutALoadingModeIsNoStop() {
     RouteTerminal terminal = terminal(SYSTEM, LocationKind.CITY, Set.of(), true, true, true);
 
-    assertThat(new TerminalAdmission(RouteQueries.with(RoutePlaceFilters.DEFAULT)).judge(terminal))
+    assertThat(
+            new TerminalAdmission(RouteQueries.with(RoutePlaceFilters.DEFAULT), RouteRatings.NONE)
+                .judge(terminal))
         .isEqualTo(Admission.REFUSED);
   }
 
@@ -163,7 +170,7 @@ class TerminalAdmissionTest {
                 RouteQueries.with(outposts, id, null, Set.of(), Set.of()),
                 RouteQueries.with(outposts, null, id, Set.of(), Set.of())))
         .allSatisfy(query ->
-            assertThat(new TerminalAdmission(query).judge(FITTING))
+            assertThat(new TerminalAdmission(query, RouteRatings.NONE).judge(FITTING))
                 .isEqualTo(Admission.ADMITTED_MARKED));
   }
 
@@ -173,7 +180,8 @@ class TerminalAdmissionTest {
     RouteQuery query =
         RouteQueries.with(RoutePlaceFilters.DEFAULT, null, null, Set.of(FITTING.id()), Set.of());
 
-    assertThat(new TerminalAdmission(query).judge(FITTING)).isEqualTo(Admission.ADMITTED);
+    assertThat(new TerminalAdmission(query, RouteRatings.NONE).judge(FITTING))
+        .isEqualTo(Admission.ADMITTED);
   }
 
   @Test
@@ -182,7 +190,8 @@ class TerminalAdmissionTest {
     Set<UUID> id = Set.of(FITTING.id());
     RouteQuery query = RouteQueries.with(RoutePlaceFilters.DEFAULT, null, null, id, id);
 
-    assertThat(new TerminalAdmission(query).judge(FITTING).isAdmitted()).isFalse();
+    assertThat(new TerminalAdmission(query, RouteRatings.NONE).judge(FITTING).isAdmitted())
+        .isFalse();
   }
 
   private static RouteTerminal terminal(

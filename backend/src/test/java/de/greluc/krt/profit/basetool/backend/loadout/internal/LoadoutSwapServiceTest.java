@@ -27,11 +27,16 @@ import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFi
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.RetiredGameItemException;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.Acquisition;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import java.util.List;
 import java.util.UUID;
@@ -156,11 +161,9 @@ class LoadoutSwapServiceTest {
   void aPartTheSlotRefuses_isRefusedAsOnASave() {
     assertRefused(entry(NOSE, parts.gun), LoadoutProblemCode.LOADOUT_PART_DOES_NOT_FIT);
     assertRefused(entry("tail", parts.gun), LoadoutProblemCode.LOADOUT_SLOT_NOT_SETTABLE);
-    assertThatThrownBy(() -> plan(List.of(), entry(NOSE, UUID.randomUUID())))
-        .isInstanceOf(NotFoundException.class);
+    assertRefused(entry(NOSE, UUID.randomUUID()), LoadoutProblemCode.LOADOUT_ITEM_UNKNOWN);
     parts.retire(parts.otherTurret);
-    assertThatThrownBy(() -> plan(List.of(), entry(NOSE, parts.otherTurret)))
-        .isInstanceOf(RetiredGameItemException.class);
+    assertRefused(entry(NOSE, parts.otherTurret), LoadoutProblemCode.LOADOUT_ITEM_RETIRED);
   }
 
   private void assertRefused(SlotEntryRequest swap, LoadoutProblemCode code) {

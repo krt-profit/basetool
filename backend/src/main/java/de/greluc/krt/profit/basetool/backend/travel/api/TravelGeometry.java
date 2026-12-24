@@ -60,7 +60,28 @@ public interface TravelGeometry {
   TravelObjectKind kindOf(@NotNull UUID starmapObjectId);
 
   /**
-   * Computes the way between two places (REQ-TRADE-010…013).
+   * Finds the body a place stands on (REQ-MAP-003).
+   *
+   * @param starmapObjectId the place
+   * @return the planet or moon, or {@code null} for an object that stands on none
+   */
+  @Nullable
+  UUID groundOf(@NotNull UUID starmapObjectId);
+
+  /**
+   * Finds the body whose centre lies nearest to a place, by the place's own position.
+   *
+   * @param starmapObjectId the place
+   * @param within how far the centre may lie from it, in metres
+   * @return the planet or moon, or {@code null} when none is that near, the object has no position
+   *     or is a celestial body itself
+   */
+  @Nullable
+  UUID bodyNear(@NotNull UUID starmapObjectId, double within);
+
+  /**
+   * Computes the way between two places (REQ-TRADE-010…013). At a celestial body it ends at the
+   * surface (REQ-MAP-003).
    *
    * @param from where it starts
    * @param to where it leads

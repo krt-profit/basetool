@@ -19,16 +19,17 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.web;
 
-import de.greluc.krt.profit.basetool.backend.loadout.internal.ActiveLoadoutDto;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.ActiveLoadoutRequest;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.ActiveLoadoutService;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutCopyRequest;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutCreateRequest;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutDto;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutEquipmentDto;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutEquipmentRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopyRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLabelRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutEquipmentService;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutLabelRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutService;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutViewDto;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutViewService;
@@ -66,8 +67,8 @@ import org.springframework.web.bind.annotation.RestController;
 @SecurityRequirement(name = "bearer-jwt")
 public class LoadoutController {
 
+  private final LoadoutCommands commands;
   private final LoadoutService service;
-  private final ActiveLoadoutService activeLoadouts;
   private final LoadoutEquipmentService equipment;
   private final LoadoutViewService views;
 
@@ -112,7 +113,7 @@ public class LoadoutController {
       @PathVariable UUID shipId,
       @Valid @RequestBody LoadoutCreateRequest request,
       @CurrentUserId UUID userId) {
-    return service.create(userId, shipId, request);
+    return commands.create(userId, shipId, request);
   }
 
   /**
@@ -142,7 +143,7 @@ public class LoadoutController {
       @PathVariable UUID shipId,
       @Valid @RequestBody ActiveLoadoutRequest request,
       @CurrentUserId UUID userId) {
-    return activeLoadouts.change(userId, shipId, request);
+    return commands.changeActive(userId, shipId, request);
   }
 
   /**
@@ -169,7 +170,7 @@ public class LoadoutController {
       @PathVariable UUID loadoutId,
       @Valid @RequestBody LoadoutCopyRequest request,
       @CurrentUserId UUID userId) {
-    return service.copy(userId, loadoutId, request);
+    return commands.copy(userId, loadoutId, request, NotesAccess.GRANTED).loadout();
   }
 
   /**
@@ -196,7 +197,7 @@ public class LoadoutController {
       @PathVariable UUID loadoutId,
       @Valid @RequestBody LoadoutLabelRequest request,
       @CurrentUserId UUID userId) {
-    return service.changeLabel(userId, loadoutId, request);
+    return commands.changeLabel(userId, loadoutId, request);
   }
 
   /**
@@ -263,10 +264,9 @@ public class LoadoutController {
         responseCode = "400",
         description =
             "A slot is named twice, or LOADOUT_SLOT_NOT_SETTABLE, LOADOUT_PART_DOES_NOT_FIT (both"
-                + " with the slots), LOADOUT_PAINT_NOT_OF_SHIP_TYPE or CATALOGUE_ITEM_RETIRED."),
-    @ApiResponse(
-        responseCode = "404",
-        description = "The caller has no such loadout, or the catalogue no such item."),
+                + " with the slots), LOADOUT_PAINT_NOT_OF_SHIP_TYPE, LOADOUT_ITEM_RETIRED or"
+                + " LOADOUT_ITEM_UNKNOWN."),
+    @ApiResponse(responseCode = "404", description = "The caller has no such loadout."),
     @ApiResponse(
         responseCode = "409",
         description = "Stale equipmentVersion or LOADOUT_SHIP_TYPE_CARRIES_NONE.")
@@ -275,7 +275,7 @@ public class LoadoutController {
       @PathVariable UUID loadoutId,
       @Valid @RequestBody LoadoutEquipmentRequest request,
       @CurrentUserId UUID userId) {
-    return equipment.save(userId, loadoutId, request);
+    return commands.saveEquipment(userId, loadoutId, request);
   }
 
   /**
@@ -292,6 +292,6 @@ public class LoadoutController {
     @ApiResponse(responseCode = "404", description = "The caller has no such loadout.")
   })
   public void deleteLoadout(@PathVariable UUID loadoutId, @CurrentUserId UUID userId) {
-    service.delete(userId, loadoutId);
+    commands.delete(userId, loadoutId);
   }
 }

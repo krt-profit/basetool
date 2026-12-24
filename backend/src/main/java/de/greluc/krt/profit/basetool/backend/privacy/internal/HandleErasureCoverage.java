@@ -192,6 +192,13 @@ public final class HandleErasureCoverage {
           removed("ship_loadout.erkul_url", "See ship_loadout.name."),
           removed("ship_loadout_note.note", "See ship_loadout.name."),
           removed(
+              "trade_route_saved.name",
+              "The member's saved trade routes are deleted with the account."),
+          removed("trade_route_saved.note", "See trade_route_saved.name."),
+          removed(
+              "trade_route_shared.name",
+              "The member's shared trade routes are deleted with the account."),
+          removed(
               "exchange_installation.label",
               "The member's exchange installations cascade away with the account."),
           removed(

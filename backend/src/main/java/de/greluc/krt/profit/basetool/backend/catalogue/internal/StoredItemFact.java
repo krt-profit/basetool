@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * One stored {@code game_item_fact} row, read without loading an entity (REQ-P4K-111).
@@ -30,10 +31,11 @@ import org.jetbrains.annotations.NotNull;
  * @param gameItemId the item the value belongs to
  * @param fact the fact
  * @param value the value in the fact's unit
- * @param p4kValueOrigin the origin of the rows the value is read from
+ * @param p4kValueOrigin the origin of the rows the value is read from, {@code null} while
+ *     unattested
  */
 public record StoredItemFact(
     @NotNull UUID gameItemId,
     @NotNull GameItemFact fact,
     @NotNull Double value,
-    @NotNull P4kValueOrigin p4kValueOrigin) {}
+    @Nullable P4kValueOrigin p4kValueOrigin) {}

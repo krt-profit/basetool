@@ -24,10 +24,10 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import java.time.Instant;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -59,10 +59,8 @@ final class TestTasks {
             new UUID(1, 1),
             new UUID(1, 2),
             96,
-            null,
-            null,
-            Set.of(),
-            new RouteJobLoadout(loadoutId, false, true, List.of()));
+            new RouteShipValues(96, List.of(1, 8), true, null),
+            new RouteJobLoadout(loadoutId, false, List.of()));
     return new RouteTask(
         RouteJobKind.REPLAN, 2, fingerprint, NEVER, request(), List.of(ship), 0, work);
   }
@@ -74,7 +72,7 @@ final class TestTasks {
 
   static RouteRequest request() {
     return new RouteRequest(
-        List.of(new RouteShipEntry(new UUID(1, 1), null, null, null, 0, 1_000L, null)),
+        List.of(new RouteShipEntry(new UUID(1, 1), null, null, null, 0, 1_000L, null, null)),
         3,
         false,
         null,

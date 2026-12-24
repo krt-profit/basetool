@@ -154,8 +154,12 @@ public class GameItemWeaponMode extends AbstractEntity<UUID> {
   @Column(name = "details", columnDefinition = "jsonb")
   private WeaponModeDetails details;
 
-  /** The origin of the entry's values, that of the item's stats (REQ-P4K-085). */
+  /**
+   * The origin of the entry's values, that of the item's stats, or {@code null} while unattested
+   * (REQ-P4K-085).
+   */
+  @Nullable
   @Enumerated(EnumType.STRING)
-  @Column(name = "p4k_value_origin", nullable = false, length = 16)
+  @Column(name = "p4k_value_origin", length = 16)
   private P4kValueOrigin p4kValueOrigin;
 }

@@ -22,9 +22,9 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceAge;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceRules;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -47,16 +47,23 @@ class RouteOffersTest {
   private static final UUID COMMODITY = UUID.randomUUID();
 
   private final RouteOffers offers =
-      new RouteOffers(new PriceRules(Duration.ofDays(7), Duration.ofDays(15), 3, 5), NOW);
+      new RouteOffers(new PriceRules(new TradePriceLimits(7, 15), 3, 5), NOW);
 
   @Test
   void aRowWithBothSidesIsAPurchaseAndASale() {
     assertThat(offers.of(row("12.345", 40L, 4, "20", 90L, 70L, 2, FRESH)))
         .containsExactly(
             new RouteOffer(
-                TERMINAL, COMMODITY, TradeSide.PURCHASE, 1235, 40, PriceAge.FRESH, true, FRESH),
+                TERMINAL,
+                COMMODITY,
+                TradeSide.PURCHASE,
+                1235,
+                40,
+                TradePriceAge.FRESH,
+                true,
+                FRESH),
             new RouteOffer(
-                TERMINAL, COMMODITY, TradeSide.SALE, 2000, 90, PriceAge.FRESH, true, FRESH));
+                TERMINAL, COMMODITY, TradeSide.SALE, 2000, 90, TradePriceAge.FRESH, true, FRESH));
   }
 
   @Test
@@ -70,7 +77,7 @@ class RouteOffersTest {
     assertThat(offers.of(row("12", 40L, 4, null, null, null, null, STALE)))
         .singleElement()
         .extracting(RouteOffer::age, RouteOffer::likely)
-        .containsExactly(PriceAge.STALE, false);
+        .containsExactly(TradePriceAge.STALE, false);
   }
 
   @ParameterizedTest

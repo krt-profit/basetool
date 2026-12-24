@@ -1682,9 +1682,10 @@ reports.
   `basetool_scheduled_job_last_success_timestamp_seconds{task}` gauge,
   `basetool_scheduled_job_enabled{task}` gauge and — for the jobs that
   process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the
-  twenty-three wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
+  twenty-four wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
   `rejected_registration_retention`, `audit_retention`,
   `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `uex_price_sync`, `uex_jump_point_sync`, `uex_distance_sync`, `scwiki_sync`,
+  `stop_rating_cleanup`,
   `loaner_matrix_sync`,
   `loaner_reconcile`, `business_metrics`,
   `exchange_registry_reconcile`, `exchange_change_retention`, `exchange_connection_retention`, `name_retention`,
@@ -5417,9 +5418,9 @@ REQ-OBS-011, REQ-OBS-012 · **Issues:** #3109
 ### REQ-OBS-028 — The route tool is measured and alerted
 
 > [!note] Built so far: the jobs `uex_price_sync` with `TradeRoutePriceSyncStale`,
-> `uex_jump_point_sync` and `uex_distance_sync` with their legs in `ScheduledJobStale`, the entries
-> and alert legs of the two cleanup jobs, the `TRADE_ROUTE` exclusion of the audit silence alert,
-> the gauges, the route-job metrics, the engine alerts and the dashboard. The refusal `daily_cap`
+> `uex_jump_point_sync` and `uex_distance_sync` with their legs in `ScheduledJobStale`, the job
+> `stop_rating_cleanup` with its leg, the entry and alert leg of `traderoute_flight_cleanup`, the
+> `TRADE_ROUTE` exclusion of the audit silence alert, the gauges, the route-job metrics, the engine alerts and the dashboard. The refusal `daily_cap`
 > stays at zero and the flight metrics are specified only. The route tool's own spec holds
 > the rules ([`trade-routes.md`](trade-routes.md), REQ-TRADE-177…182); this entry is the map the
 > monitoring plane reads them from.

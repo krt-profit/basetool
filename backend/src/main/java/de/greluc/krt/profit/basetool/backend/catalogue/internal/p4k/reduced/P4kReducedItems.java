@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDefaultMounts;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemLoadoutValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemTags;
@@ -53,20 +54,6 @@ final class P4kReducedItems {
 
   /** The datasets this part reads besides the stat sources. */
   static final Set<String> PATHS = Set.of(ITEMS, DEFINITIONS);
-
-  /** The definition of an item {@code definitions.items} does not list. */
-  private static final Definition EMPTY =
-      new Definition(
-          P4kSourced.absent(),
-          P4kSourced.absent(),
-          P4kSourced.absent(),
-          P4kSourced.absent(),
-          P4kSourced.absent(),
-          P4kSourced.absent(),
-          P4kSourced.absent(),
-          P4kSourced.absent(),
-          null,
-          P4kSourced.absent());
 
   /** The items in catalogue order. */
   private final List<Item> items = new ArrayList<>();
@@ -120,7 +107,29 @@ final class P4kReducedItems {
       @NotNull P4kSourced<String> descriptionId,
       @NotNull P4kSourced<Double> mass,
       @Nullable P4kItemTags tags,
-      @NotNull P4kSourced<P4kCargoShape> occupancy) {}
+      @NotNull P4kSourced<P4kCargoShape> occupancy) {
+
+    /**
+     * The definition of an item the catalogue lists none of.
+     *
+     * @param gap why it is missing
+     * @return the missing definition
+     */
+    @NotNull
+    private static Definition missing(@NotNull P4kGap gap) {
+      return new Definition(
+          P4kSourced.missing(gap),
+          P4kSourced.missing(gap),
+          P4kSourced.missing(gap),
+          P4kSourced.missing(gap),
+          P4kSourced.missing(gap),
+          P4kSourced.missing(gap),
+          P4kSourced.missing(gap),
+          P4kSourced.missing(gap),
+          null,
+          P4kSourced.missing(gap));
+    }
+  }
 
   /**
    * Takes one row.
@@ -156,6 +165,7 @@ final class P4kReducedItems {
    * @param fuelTanks the fuel tank capacities
    * @param miningLasers the mining laser components
    * @param itemPorts the port definitions by owner record
+   * @param complete whether the catalogue lists the definition of every item
    * @param loadoutValues reads the values a ship loadout adds up, by item GUID
    * @return the items
    */
@@ -166,11 +176,13 @@ final class P4kReducedItems {
       @NotNull P4kReducedFuelTanks fuelTanks,
       @NotNull P4kReducedMiningLasers miningLasers,
       @NotNull P4kReducedItemPorts itemPorts,
+      boolean complete,
       @NotNull Function<String, P4kItemLoadoutValues> loadoutValues) {
+    Definition undefined = Definition.missing(complete ? P4kGap.UNSTATED : P4kGap.UNKNOWN);
     List<P4kItemDto> out = new ArrayList<>(items.size());
     for (Item item : items) {
       Definition definition =
-          item.guid() == null ? EMPTY : definitions.getOrDefault(item.guid(), EMPTY);
+          item.guid() == null ? undefined : definitions.getOrDefault(item.guid(), undefined);
       out.add(
           new P4kItemDto(
               item.guid(),

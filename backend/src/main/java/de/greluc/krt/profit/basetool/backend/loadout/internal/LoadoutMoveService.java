@@ -20,13 +20,16 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogue;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.RetiredGameItemException;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMoveDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMoveRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -62,16 +65,20 @@ public class LoadoutMoveService {
    * @param userId the member's {@code app_user.id}
    * @param loadoutId the loadout
    * @param request the two slots, the confirmation and the counter the caller last saw
+   * @param access whether the answer tells of the notes
    * @return the loadout after the move, with the entries that stayed
    * @throws NotFoundException when no ship of the member has such a loadout, or the slot no entry
-   * @throws RetiredGameItemException when the entry's part is retired
-   * @throws LoadoutRefusedException when the loadout is dormant, the target is no slot a member can
-   *     set or refuses the part, or holds entries the member did not confirm to replace
+   * @throws LoadoutRefusedException when the loadout is dormant, the entry's part is retired, the
+   *     target is no slot a member can set or refuses the part, or holds entries the member did not
+   *     confirm to replace
    * @throws ObjectOptimisticLockingFailureException when the counter is stale
    */
   @Transactional
   public @NotNull LoadoutMoveDto move(
-      @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutMoveRequest request) {
+      @NotNull UUID userId,
+      @NotNull UUID loadoutId,
+      @NotNull LoadoutMoveRequest request,
+      @NotNull NotesAccess access) {
     final Ship ship = ships.lockCarryingOf(userId, loadoutId);
     Loadout loadout =
         Entities.require(loadouts.findById(loadoutId), LoadoutService.LOADOUT_NOT_FOUND);
@@ -112,14 +119,14 @@ public class LoadoutMoveService {
             LoadoutEquipment.of(wanted, stored.assignments().values(), stored.paintItemId()));
     LoadoutEquipmentDto written =
         change.isEmpty()
-            ? LoadoutEquipmentDto.of(loadout, stored)
+            ? LoadoutDtos.equipment(loadout, stored)
             : writer.write(userId, ship, loadoutId, seen, change);
     Set<String> staying = stayed.stream().map(SlotEntry::key).collect(Collectors.toSet());
     noteStore.relocate(loadoutId, root.slot(), request.to(), staying, resolved.settableSlots());
     return new LoadoutMoveDto(
         written,
         stayed.stream().map(entry -> entry.named(catalogue)).toList(),
-        notes.view(userId, loadoutId));
+        access == NotesAccess.GRANTED ? notes.view(userId, loadoutId) : null);
   }
 
   /**

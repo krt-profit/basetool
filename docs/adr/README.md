@@ -546,11 +546,11 @@ either end.
 | [0477](0477-unit-and-mission-routes-are-independent-copies-with-a-binding-mission-plan.md) | Unit and mission routes are independent copies, and a mission route's stored plan is binding until a manager updates it | Accepted |
 | [0478](0478-stop-ratings-are-anonymous-per-visit-reports-one-member-one-vote-decayed-by-half-life-organisation-wide.md) | Stop ratings are anonymous per-visit reports, one member one vote, decayed by half-life, organisation-wide | Accepted |
 | [0479](0479-route-flights-are-server-held-copies-with-per-part-locking-and-one-shared-flight-per-mission-route.md) | Route flights are server-held copies with per-part locking and one shared flight per mission route | Accepted |
-| [0480](0480-a-storage-place-and-its-starmap-object-share-one-id.md) | A storage place and its starmap object share one id | Accepted, not implemented |
+| [0480](0480-a-storage-place-and-its-starmap-object-share-one-id.md) | A storage place and its starmap object share one id | Accepted |
 | [0481](0481-travel-geometry-and-the-starmap-are-two-modules-and-stock-reaches-the-map-through-an-spi.md) | Travel geometry and the starmap are two modules, and stock reaches the map through an SPI | Accepted (partly implemented) |
-| [0482](0482-the-starmap-draws-three-views-from-one-scene.md) | The starmap draws three views from one scene | Accepted, not implemented |
+| [0482](0482-the-starmap-draws-three-views-from-one-scene.md) | The starmap draws three views from one scene | Accepted (partly implemented) |
 | [0483](0483-the-starmap-draws-stock-route-and-measurement-as-layers-that-supply-data-only.md) | The starmap draws stock, route and measurement as layers that supply data only | Accepted, not implemented |
-| [0484](0484-three-js-is-the-frontends-first-third-party-library-minified-by-us-and-loaded-for-3d-only.md) | three.js is the frontend's first third-party library, minified by us and loaded for 3D only | Accepted (partly implemented) |
+| [0484](0484-three-js-is-the-frontends-first-third-party-library-minified-by-us-and-loaded-for-3d-only.md) | three.js is the frontend's first third-party library, minified by us and loaded for 3D only | Accepted |
 | [0490](0490-the-loadout-module-owns-the-loadouts-of-hangar-ships.md) | The loadout module owns the loadouts of hangar ships | Accepted |
 | [0491](0491-a-loadout-stores-only-what-the-member-set.md) | A loadout stores only what the member set | Accepted |
 | [0492](0492-erkul-is-linked-and-never-read.md) | Erkul is linked and never read | Accepted |
@@ -561,3 +561,4 @@ either end.
 | [0497](0497-the-fan-kit-band-shows-one-trademark-attribution.md) | The Fan Kit band shows one trademark attribution | Accepted |
 | [0498](0498-pull-requests-run-the-whole-e2e-suite-on-chromium-and-the-browser-sensitive-part-on-the-others.md) | Pull requests run the whole E2E suite on Chromium and only its browser-sensitive part on Firefox and WebKit | Accepted |
 | [0499](0499-the-build-runs-in-two-jobs-and-only-ci-on-main-writes-the-gradle-caches.md) | The build runs in two jobs, and only CI on `main` writes the Gradle caches | Accepted |
+| [0501](0501-a-factory-part-without-an-item-keeps-its-values-by-game-guid.md) | A factory part without an item keeps its values by game GUID | Accepted |

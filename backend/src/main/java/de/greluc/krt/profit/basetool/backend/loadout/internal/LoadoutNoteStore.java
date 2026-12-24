@@ -56,14 +56,15 @@ class LoadoutNoteStore {
    *
    * @param sourceId the loadout to copy
    * @param targetId the new loadout, which has none
+   * @return how many notes were copied
    */
   @Transactional(propagation = Propagation.MANDATORY)
-  public void copy(@NotNull UUID sourceId, @NotNull UUID targetId) {
+  public int copy(@NotNull UUID sourceId, @NotNull UUID targetId) {
     List<LoadoutNote> copies =
         notes.findByLoadoutIdOrderBySlotPath(sourceId).stream()
             .map(note -> note(targetId, note.getSlotPath(), note.getText()))
             .toList();
-    notes.saveAllAndFlush(copies);
+    return notes.saveAllAndFlush(copies).size();
   }
 
   /**

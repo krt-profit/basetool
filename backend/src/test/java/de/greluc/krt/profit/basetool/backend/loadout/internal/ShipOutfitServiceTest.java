@@ -26,14 +26,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
+import de.greluc.krt.profit.basetool.backend.loadout.api.Acquisition;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutChoice;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.OutfitCargo;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfit;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfitReader;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StandInPart;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StandInReason;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadouts;
@@ -75,6 +79,7 @@ class ShipOutfitServiceTest {
   @Autowired private ShipOutfitReader outfits;
   @Autowired private ShipDrives drives;
   @Autowired private StoredLoadouts stored;
+  @Autowired private OutfitResolver resolver;
   @Autowired private LoadoutService loadouts;
   @Autowired private LoadoutEquipmentService equipment;
   @Autowired private ActiveLoadoutService active;
@@ -252,6 +257,25 @@ class ShipOutfitServiceTest {
   }
 
   @Test
+  void aRetiredDriveInAStoredLoadout_fliesWithTheFactoryDrive_andIsNamed() {
+    activated(loadout(ship, "Marked", entry(DRIVE, otherDrive)));
+    parts.retire(otherDrive);
+
+    ShipDrive.Known flown =
+        (ShipDrive.Known)
+            drives
+                .effectiveOf(List.of(new ShipDriveQuery(parts.type.getId(), ship, null)))
+                .getFirst();
+
+    assertThat(flown.source()).isEqualTo(DriveSource.FACTORY);
+    assertThat(flown.values().driveSpeed()).isEqualTo(FACTORY_SPEED);
+    assertThat(flown.estimates()).containsExactly(DriveEstimate.STALE_LOADOUT_ENTRY);
+    assertThat(read(ship, new LoadoutChoice.Active()).standIns())
+        .containsExactly(
+            new StandInPart(DRIVE, LoadoutSlotKind.QUANTUM_DRIVE, StandInReason.PART_RETIRED));
+  }
+
+  @Test
   void changedCargoModules_answerWithTheirSum_andUnchangedGridsAsTheType() {
     UUID torpedoes = parts.item("Torpedo module", "Module", 1);
     parts.shipPort(null, FRONT, "Module", 1, torpedoes);
@@ -266,7 +290,7 @@ class ShipOutfitServiceTest {
 
   @Test
   void aGridForMinedOre_doesNotCount_andOneOfUnknownCapacity_makesTheCargoUnknown() {
-    UUID bare = parts.item("Bare module", "Module", 1);
+    UUID bare = parts.moduleWithoutGrid("Bare module");
     parts.shipPort(null, FRONT, "Module", 1, bare);
     UUID stock = parts.shipPort(null, REAR, "Module", 1, parts.item("Stock cargo", "Module", 1));
     UUID stockGrid = parts.item("Stock cargo grid", "CargoGrid", 1);
@@ -280,6 +304,16 @@ class ShipOutfitServiceTest {
     assertThat(cargo(entry(FRONT, unstated))).isEqualTo(new OutfitCargo.Unknown());
     assertThat(cargo(entry(FRONT, anySize))).isEqualTo(new OutfitCargo.Amount(20.0, null));
     assertThat(cargo(entry(REAR, bare))).isEqualTo(new OutfitCargo.Amount(0.0, List.of()));
+  }
+
+  @Test
+  void aModuleWhosePortsTheCatalogueDoesNotState_makesTheCargoUnknown() {
+    parts.shipPort(null, FRONT, "Module", 1, parts.moduleWithoutGrid("Bare module"));
+    UUID unstated = parts.item("Unstated module", "Module", 1);
+
+    assertThat(cargo(entry(FRONT, unstated))).isEqualTo(new OutfitCargo.Unknown());
+    assertThat(cargo(entry(FRONT, parts.moduleWithoutGrid("Other module"))))
+        .isEqualTo(new OutfitCargo.AsType());
   }
 
   @Test
@@ -309,6 +343,20 @@ class ShipOutfitServiceTest {
 
     assertThat(queries(ten)).isEqualTo(queries(one));
     assertThat(outfits.read(ten)).hasSize(ShipOutfitReader.MAX_SHIPS);
+  }
+
+  @Test
+  void theTravelModel_readsTheValuesOfTheDriveOnly() {
+    activated(loadout(ship, "Marked", entry(DRIVE, otherDrive)));
+    entityManager.flush();
+    entityManager.clear();
+
+    assertThat(resolver.resolve(Map.of(ship, new LoadoutChoice.Active()), DriveSlot::isDrive))
+        .singleElement()
+        .satisfies(resolved ->
+            assertThat(resolved.parts())
+                .extracting(part -> part.slot().path())
+                .containsExactly(DRIVE));
   }
 
   @Test
@@ -387,9 +435,6 @@ class ShipOutfitServiceTest {
 
   private @NotNull UUID drive(@NotNull String name, double speed) {
     UUID drive = parts.item(name, "QuantumDrive", 1);
-    GameItem item = entityManager.find(GameItem.class, drive);
-    item.setWikiType("QuantumDrive");
-    item.setSizeClass(1);
     values.stat(drive, BlueprintStatProperty.QUANTUM_SPEED, speed);
     values.fact(drive, GameItemFact.QUANTUM_ENGAGE_SPEED, speed / 10);
     values.fact(drive, GameItemFact.QUANTUM_STAGE_ONE_ACCEL_RATE, 1_000_000);

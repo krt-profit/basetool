@@ -96,7 +96,8 @@ public class HangarPatchWipeService implements ShipPatchWipe {
       }
       owners.add(owner);
     }
-    RemovedShips removed = shipRemoval.remove(ships, ShipLeaveCause.DELETED);
+    RemovedShips removed =
+        shipRemoval.remove(ships, ShipLeaveCause.DELETED, LoadoutLossNotice.ALWAYS);
     if (!owners.isEmpty()) {
       loanerHoldings.reconcile(owners, LoanerTrigger.PATCH_CHANGE);
     }

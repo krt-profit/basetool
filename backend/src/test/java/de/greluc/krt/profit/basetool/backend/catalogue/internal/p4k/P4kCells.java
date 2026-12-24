@@ -126,9 +126,14 @@ public final class P4kCells {
    *
    * @param fields the fields, each a name followed by its JSON
    * @return the object's JSON
+   * @throws IllegalArgumentException when the last name has no JSON
    */
   @NotNull
   public static String object(@NotNull String... fields) {
+    if (fields.length % 2 != 0) {
+      throw new IllegalArgumentException(
+          "The field " + fields[fields.length - 1] + " has no JSON value.");
+    }
     StringBuilder json = new StringBuilder("{");
     for (int index = 0; index < fields.length; index += 2) {
       json.append(index == 0 ? "\"" : ",\"")

@@ -25,6 +25,8 @@ import de.greluc.krt.profit.basetool.backend.audit.api.LoadoutAuditEventType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutRequest;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
@@ -58,7 +60,7 @@ public class ActiveLoadoutService {
    */
   @Transactional(readOnly = true)
   public @NotNull ActiveLoadoutDto of(@NotNull UUID shipId) {
-    return ActiveLoadoutDto.of(markOf(shipId));
+    return LoadoutDtos.active(markOf(shipId));
   }
 
   /**
@@ -88,7 +90,7 @@ public class ActiveLoadoutService {
       throw new NotFoundException(LoadoutService.LOADOUT_NOT_FOUND);
     }
     if (Objects.equals(wanted, former)) {
-      return ActiveLoadoutDto.of(mark);
+      return LoadoutDtos.active(mark);
     }
     if (wanted == null) {
       mark.clear();
@@ -102,7 +104,7 @@ public class ActiveLoadoutService {
         ship.getShipType().getName(),
         userId,
         AuditDetails.of(STATE, wanted == null ? MarkState.CLEARED : MarkState.SET));
-    return ActiveLoadoutDto.of(saved);
+    return LoadoutDtos.active(saved);
   }
 
   /**

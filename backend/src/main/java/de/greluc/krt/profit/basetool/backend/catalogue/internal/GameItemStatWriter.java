@@ -104,17 +104,17 @@ public class GameItemStatWriter {
   /**
    * Writes the P4K catalogue's base values of an item, each with its own origin, inside the
    * caller's transaction: a value replaces the stored one of either source, an unchanged value
-   * takes a changed origin without counting as a change, and, when {@code removeMissing} holds, a
-   * stored P4K value the catalogue no longer carries is removed unless the catalogue leaves it
-   * unstated; an SC Wiki value the catalogue does not cover stays.
+   * takes a changed origin without counting as a change, and a stored P4K value the catalogue does
+   * not carry is removed unless it is kept, which costs it its origin (REQ-P4K-085); an SC Wiki
+   * value the catalogue does not cover stays.
    *
    * @param item the persisted game item
    * @param values the catalogue's base values of the item
    * @param origins the origin of each value (REQ-P4K-085); a value without one is stored {@link
    *     P4kValueOrigin#ENCRYPTED}
-   * @param unstated the properties the catalogue knows the item has without carrying their values
+   * @param kept the properties whose stored P4K value stays although the catalogue does not carry
+   *     it
    * @param stored the item's stored stat rows, read by the caller
-   * @param removeMissing whether the catalogue's items are complete, so a missing value is a fact
    * @return {@code true} when a row's value, source or presence changed
    */
   @Transactional(propagation = Propagation.MANDATORY)
@@ -122,9 +122,8 @@ public class GameItemStatWriter {
       @NotNull GameItem item,
       @NotNull Map<BlueprintStatProperty, Double> values,
       @NotNull Map<BlueprintStatProperty, P4kValueOrigin> origins,
-      @NotNull Set<BlueprintStatProperty> unstated,
-      @NotNull List<GameItemStat> stored,
-      boolean removeMissing) {
+      @NotNull Set<BlueprintStatProperty> kept,
+      @NotNull List<GameItemStat> stored) {
     Function<BlueprintStatProperty, P4kValueOrigin> originOf =
         property -> origins.getOrDefault(property, P4kValueOrigin.ENCRYPTED);
     boolean changed = false;
@@ -134,9 +133,9 @@ public class GameItemStatWriter {
       Double value = values.get(property);
       handled.add(property);
       if (value == null) {
-        if (removeMissing
-            && stat.getSource() == GameItemStatSource.P4K
-            && !unstated.contains(property)) {
+        if (kept.contains(property)) {
+          stat.setP4kValueOrigin(null);
+        } else if (stat.getSource() == GameItemStatSource.P4K) {
           gameItemStatRepository.delete(stat);
           changed = true;
         }

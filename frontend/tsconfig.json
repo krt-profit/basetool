@@ -33,9 +33,6 @@
       "/js/vendor/three.js": [
         "./node_modules/@types/three/index.d.ts"
       ],
-      "/js/vendor/three-orbit-controls.js": [
-        "./node_modules/@types/three/examples/jsm/controls/OrbitControls.d.ts"
-      ],
       "/js/*": [
         "./src/main/resources/static/js/*"
       ]

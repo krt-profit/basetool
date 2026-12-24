@@ -46,6 +46,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobBudget;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteTask;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteWork;
@@ -81,7 +82,7 @@ final class EditDesk {
     edits =
         new RouteEdits(
             mock(JobBudget.class),
-            new EditPreparation(jobs, world.resolver(properties), properties),
+            new EditPreparation(new JobRoutes(jobs), world.resolver(properties), properties),
             new RouteEditComputation(
                 new RouteComputation(properties),
                 describer,

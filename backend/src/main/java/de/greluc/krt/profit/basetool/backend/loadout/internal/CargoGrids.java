@@ -38,6 +38,9 @@ final class CargoGrids {
   /** The port type some ships state for their grid instead of {@link #CARGO_GRID}. */
   private static final String CARGO = "Cargo";
 
+  /** The item type of a module, which may carry a grid of its own. */
+  private static final String MODULE = "Module";
+
   private CargoGrids() {}
 
   /**
@@ -98,7 +101,7 @@ final class CargoGrids {
   private static @NotNull @Unmodifiable List<CountedPart> counting(
       @NotNull List<CountedPart> parts) {
     return parts.stream()
-        .filter(part -> isGrid(part.slot()))
+        .filter(part -> mayHoldGrid(part.slot()))
         .filter(part ->
             part.values().cargoGrid() == null
                 || !Boolean.TRUE.equals(part.values().cargoGrid().miningOnly()))
@@ -114,7 +117,7 @@ final class CargoGrids {
   private static @NotNull List<MountedGrid> mountedOn(@NotNull ResolvedLoadout loadout) {
     List<MountedGrid> grids = new ArrayList<>();
     loadout.walk(slot -> {
-      if (isGrid(slot)) {
+      if (mayHoldGrid(slot)) {
         grids.add(
             new MountedGrid(
                 slot.path(), slot.itemId(), slot.unknownPart() ? slot.port().itemGuid() : null));
@@ -124,14 +127,16 @@ final class CargoGrids {
   }
 
   /**
-   * Tells whether a port holds a cargo grid.
+   * Tells whether a port holds a cargo grid or may hold one the catalogue does not state.
    *
    * @param slot the port with its part
-   * @return whether its part is a grid; for a part the catalogue does not know, whether the port
-   *     takes one
+   * @return whether its part is a grid or a module whose ports are not stated; for a part of
+   *     unknown type, whether the port takes a grid
    */
-  private static boolean isGrid(@NotNull ResolvedSlot slot) {
-    return slot.holds(CARGO_GRID) || (slot.unknownPart() && slot.takes(CARGO));
+  static boolean mayHoldGrid(@NotNull ResolvedSlot slot) {
+    return slot.holds(CARGO_GRID)
+        || (slot.unknownPart() && slot.partType() == null && slot.takes(CARGO))
+        || (!slot.slotsStated() && slot.holds(MODULE));
   }
 
   /**

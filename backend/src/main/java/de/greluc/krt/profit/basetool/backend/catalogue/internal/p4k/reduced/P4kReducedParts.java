@@ -52,6 +52,7 @@ final class P4kReducedParts {
   /** The datasets read in part, with the union of the fields every part keeps of a row. */
   private static final Map<String, Set<String>> KEPT_FIELDS = keptFieldsByPath();
 
+  private final P4kReducedRowKeys rowKeys = new P4kReducedRowKeys();
   private final P4kReducedTexts texts = new P4kReducedTexts();
   private final P4kReducedItems items = new P4kReducedItems();
   private final P4kReducedItemStats stats = new P4kReducedItemStats();
@@ -127,6 +128,7 @@ final class P4kReducedParts {
    * @param row the row; for a dataset read in part, its {@link #keptFields} only
    */
   void accept(@NotNull String path, @NotNull JsonNode row) {
+    rowKeys.accept(path, row);
     if (PUBLIC_NAMES.equals(path) || GAME_TEXTS.equals(path)) {
       texts.accept(row);
     } else if (P4kReducedItems.PATHS.contains(path)) {
@@ -188,13 +190,15 @@ final class P4kReducedParts {
 
   /**
    * Assembles the catalogue; the head gains the completeness of the pledge dataset, which the file
-   * states in the dataset itself rather than in its completeness rows (REQ-P4K-087).
+   * states in the dataset itself rather than in its completeness rows (REQ-P4K-087), and loses that
+   * of every kind built from rows whose key cannot be read (REQ-P4K-003).
    *
-   * @param head the head
+   * @param stated the head as the file states it
    * @return the catalogue
    */
   @NotNull
-  P4kCatalogue build(@NotNull P4kCatalogueHead head) {
+  P4kCatalogue build(@NotNull P4kCatalogueHead stated) {
+    P4kCatalogueHead head = rowKeys.narrow(stated);
     P4kShipStorePledges shipStorePledges = pledges.build();
     Map<P4kCargoShape, P4kValueOrigin> containerShapes = items.containerShapes();
     boolean cargoComplete = head.isComplete(P4kCatalogue.CARGO_CONTAINERS);
@@ -208,6 +212,7 @@ final class P4kReducedParts {
             fuelTanks,
             miningLasers,
             itemPorts,
+            head.isComplete(P4kKind.ITEM),
             guid -> loadoutValues.of(guid, cargoGrids.grid(guid, containerShapes))),
         ships.build(
             texts,
@@ -221,7 +226,7 @@ final class P4kReducedParts {
         listings.storeSlugs(),
         shipStorePledges,
         listings.paints(),
-        resources.groups(texts),
+        resources.groups(texts, head.isComplete(P4kKind.RESOURCE_GROUP)),
         resources.types(texts),
         cargoLoading.build(),
         blueprints.categories(texts),

@@ -24,8 +24,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMoveRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import java.util.ArrayList;
@@ -181,7 +191,8 @@ class LoadoutConcurrencyTest {
       moves.move(
           member.getId(),
           loadoutId,
-          new LoadoutMoveRequest(1L, "hardpoint_shield", "hardpoint_shield_aft", false));
+          new LoadoutMoveRequest(1L, "hardpoint_shield", "hardpoint_shield_aft", false),
+          NotesAccess.GRANTED);
       return true;
     } catch (ObjectOptimisticLockingFailureException _) {
       return false;

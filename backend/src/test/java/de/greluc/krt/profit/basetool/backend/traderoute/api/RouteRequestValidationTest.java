@@ -22,6 +22,8 @@ package de.greluc.krt.profit.basetool.backend.traderoute.api;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
+import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
@@ -29,10 +31,14 @@ import jakarta.validation.Validator;
 import java.lang.reflect.RecordComponent;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
+import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
@@ -197,6 +203,57 @@ class RouteRequestValidationTest {
   @DisplayName("no ship, more than ten, or an entry that names no single source is refused")
   void anInvalidShipListIsRefused(String ships) {
     assertThat(violations(readShips(ships))).isNotEmpty();
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "72,300000,1,30,true",
+    "0,300000,1,30,true",
+    "-1,300000,1,30,false",
+    "200001,300000,1,30,false",
+    "72,999,1,30,false",
+    "72,1e300,1,30,false",
+    "72,300000,0.5,30,false",
+    "72,300000,1e300,30,false",
+    "72,300000,1,3601,false"
+  })
+  @DisplayName("explicit values of a ship type are accepted within bounds that keep times finite")
+  void explicitValuesAreBounded(
+      int scu, double speed, double acceleration, double spoolUp, boolean accepted) {
+    QuantumDrive drive = new QuantumDrive(speed, 10, acceleration, acceleration, spoolUp, 5);
+    RouteShipValues values =
+        new RouteShipValues(
+            scu,
+            List.of(1, 32),
+            false,
+            new RouteShipDrive(null, DriveSource.LOADOUT, true, Set.of(), drive));
+
+    assertThat(validator.validate(entry(ID, null, values)).isEmpty()).isEqualTo(accepted);
+  }
+
+  @Test
+  @DisplayName("a hangar ship brings no explicit values, and a box is 1 to 32 SCU")
+  void misplacedOrImpossibleValuesAreRefused() {
+    RouteShipValues values = new RouteShipValues(72, List.of(), false, null);
+
+    assertThat(validator.validate(entry(ID, null, values))).isEmpty();
+    assertThat(validator.validate(entry(null, ID, values))).isNotEmpty();
+    assertThat(
+            validator.validate(entry(ID, null, new RouteShipValues(72, List.of(33), false, null))))
+        .isNotEmpty();
+  }
+
+  private static RouteShipEntry entry(
+      @Nullable String type, @Nullable String hangarShip, RouteShipValues values) {
+    return new RouteShipEntry(
+        type == null ? null : UUID.fromString(type),
+        null,
+        hangarShip == null ? null : UUID.fromString(hangarShip),
+        null,
+        0,
+        null,
+        null,
+        values);
   }
 
   @ParameterizedTest

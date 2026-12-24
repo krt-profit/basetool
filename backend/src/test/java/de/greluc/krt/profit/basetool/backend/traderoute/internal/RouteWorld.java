@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -27,7 +28,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueLabels;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeMapLabel;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalLabel;
+import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
@@ -36,9 +39,10 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlaceFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceRules;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
@@ -48,7 +52,6 @@ import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.TravelFact
 import de.greluc.krt.profit.basetool.backend.travel.internal.time.TravelTimes;
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -70,8 +73,7 @@ public final class RouteWorld implements TradeCatalogueLabels {
   /** The time every request is asked at. */
   public static final Instant NOW = Instant.parse("2954-06-15T12:00:00Z");
 
-  private static final PriceRules PRICE_RULES =
-      new PriceRules(Duration.ofDays(7), Duration.ofDays(15), 3, 5);
+  private static final PriceRules PRICE_RULES = new PriceRules(new TradePriceLimits(7, 15), 3, 5);
   private static final double GAP = 1e9;
   private static final long ENOUGH = 1_000;
 
@@ -143,6 +145,17 @@ public final class RouteWorld implements TradeCatalogueLabels {
     return offer(terminal, commodity, null, BigDecimal.valueOf(price));
   }
 
+  /**
+   * Adds a price row as reported.
+   *
+   * @param row the row
+   * @return this world
+   */
+  public RouteWorld reports(TradeOfferFacts row) {
+    prices.add(row);
+    return this;
+  }
+
   private RouteWorld offer(
       String terminal,
       String commodity,
@@ -178,10 +191,16 @@ public final class RouteWorld implements TradeCatalogueLabels {
         new FlyingShip(
             new RouteShip(type, scu, capital, true, List.of()),
             null,
+            hold(scu),
             TestDrives.known(TestDrives.TS_2),
             null,
             null));
     return this;
+  }
+
+  /** Makes a hold of a known size whose box sizes nothing states. */
+  static ShipHold hold(int scu) {
+    return ShipHold.of(new RouteShipValues(scu, List.of(), false, null));
   }
 
   /**
@@ -193,7 +212,7 @@ public final class RouteWorld implements TradeCatalogueLabels {
    */
   public static RouteRequest request(int maxStops, boolean roundTrip) {
     return new RouteRequest(
-        List.of(new RouteShipEntry(UUID.randomUUID(), null, null, null, 0, null, null)),
+        List.of(new RouteShipEntry(UUID.randomUUID(), null, null, null, 0, null, null, null)),
         maxStops,
         roundTrip,
         null,
@@ -211,21 +230,64 @@ public final class RouteWorld implements TradeCatalogueLabels {
   }
 
   /**
+   * Returns this world as route data.
+   *
+   * @return the data
+   */
+  public RouteData data() {
+    return new RouteData(
+        new RouteCatalogue(
+            Set.of(), terminals, Set.of(), commodities, RouteQueries.LOADING, prices),
+        StarmapGeometry.of(places.build(), new TravelTimes(10, 300)),
+        PRICE_RULES,
+        RouteRatings.NONE,
+        "v" + prices.size());
+  }
+
+  /**
    * Builds the resolver of requests in this world.
    *
    * @param properties the settings
    * @return the resolver
    */
   public RouteRequestResolver resolver(TradeRouteProperties properties) {
-    RouteData data =
-        new RouteData(
-            new RouteCatalogue(
-                Set.of(), terminals, Set.of(), commodities, RouteQueries.LOADING, prices),
-            StarmapGeometry.of(places.build(), new TravelTimes(10, 300)),
-            PRICE_RULES,
-            "v" + prices.size());
+    return resolver(properties, fleet());
+  }
+
+  /**
+   * Makes a resolver of ship lists that always answers with this world's ships.
+   *
+   * @return the resolver, a mock
+   */
+  public RouteShipResolver fleet() {
     RouteShipResolver fleet = mock(RouteShipResolver.class);
-    when(fleet.resolve(any(), any())).thenAnswer(_ -> List.copyOf(ships));
+    lenient().when(fleet.resolve(any(), any())).thenAnswer(_ -> List.copyOf(ships));
+    return fleet;
+  }
+
+  /**
+   * Makes a resolver of ship lists that refuses every list for a ship without room for cargo.
+   *
+   * @param ship the hangar ship, the member's own
+   * @return the resolver, a mock
+   */
+  public static RouteShipResolver fleetWithoutRoom(UUID ship) {
+    RouteShipResolver fleet = mock(RouteShipResolver.class);
+    when(fleet.resolve(any(), any())).thenThrow(new BadRequestException("no room"));
+    when(fleet.ownedShips(any(), any())).thenReturn(Set.of(ship));
+    when(fleet.shipsWithoutRoom(any(), any())).thenReturn(Set.of(ship));
+    return fleet;
+  }
+
+  /**
+   * Builds the resolver of requests in this world with ships of the test's own.
+   *
+   * @param properties the settings
+   * @param fleet resolves the ship lists
+   * @return the resolver
+   */
+  public RouteRequestResolver resolver(TradeRouteProperties properties, RouteShipResolver fleet) {
+    RouteData data = data();
     MemberStopOverheadsService overheads = mock(MemberStopOverheadsService.class);
     when(overheads.effective(any())).thenReturn(RouteQueries.OVERHEADS);
     TradeCatalogueReader catalogue = mock(TradeCatalogueReader.class);

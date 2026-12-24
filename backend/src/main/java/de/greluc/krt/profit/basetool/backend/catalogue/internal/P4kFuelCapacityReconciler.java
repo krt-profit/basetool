@@ -53,7 +53,7 @@ class P4kFuelCapacityReconciler
   P4kFuelCapacityReconciler(
       @NotNull GameItemFuelCapacityRepository capacityRepository,
       @NotNull EntityManager entityManager) {
-    super(capacityRepository, entityManager, P4kCatalogue.FUEL_TANKS);
+    super(GameItemFuelCapacity.class, capacityRepository, entityManager, P4kCatalogue.FUEL_TANKS);
   }
 
   @Override

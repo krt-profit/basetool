@@ -31,6 +31,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemResourceOutpu
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemResourceOutputRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSignature;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSignatureRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemUnstatedDraw;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemUnstatedDrawRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemLoadoutValues;
 import jakarta.persistence.EntityManager;
@@ -58,6 +60,7 @@ class P4kLoadoutValueReconciler {
    * @param signatures the items' signatures
    * @param controllers the speed and rotation limits
    * @param pilotControls whether the pilot can fire the turrets
+   * @param unstatedDraws the items that draw a resource without a stated amount
    * @param entityManager the run's entity manager
    */
   P4kLoadoutValueReconciler(
@@ -67,45 +70,59 @@ class P4kLoadoutValueReconciler {
       @NotNull GameItemSignatureRepository signatures,
       @NotNull GameItemFlightControllerRepository controllers,
       @NotNull GameItemPilotControlRepository pilotControls,
+      @NotNull GameItemUnstatedDrawRepository unstatedDraws,
       @NotNull EntityManager entityManager) {
     tables =
         List.of(
             new P4kItemValueReconciler<>(
+                GameItemCargoGrid.class,
                 cargoGrids,
                 entityManager,
                 P4kCatalogue.CARGO_GRIDS,
                 P4kItemLoadoutValues::cargoGrid,
                 GameItemCargoGrid::new),
             new P4kItemValueReconciler<>(
+                GameItemMissile.class,
                 missiles,
                 entityManager,
                 P4kCatalogue.MISSILES,
                 P4kItemLoadoutValues::missile,
                 GameItemMissile::new),
             new P4kItemValueReconciler<>(
+                GameItemResourceOutput.class,
                 outputs,
                 entityManager,
                 P4kCatalogue.RESOURCE_OUTPUT,
                 P4kItemLoadoutValues::resourceOutput,
                 GameItemResourceOutput::new),
             new P4kItemValueReconciler<>(
+                GameItemSignature.class,
                 signatures,
                 entityManager,
                 P4kCatalogue.SIGNATURES,
                 P4kItemLoadoutValues::signature,
                 GameItemSignature::new),
             new P4kItemValueReconciler<>(
+                GameItemFlightController.class,
                 controllers,
                 entityManager,
                 P4kCatalogue.FLIGHT_CONTROLLERS,
                 P4kItemLoadoutValues::flight,
                 GameItemFlightController::new),
             new P4kItemValueReconciler<>(
+                GameItemPilotControl.class,
                 pilotControls,
                 entityManager,
                 P4kCatalogue.PILOT_CONTROL,
                 P4kItemLoadoutValues::pilotControl,
-                GameItemPilotControl::new));
+                GameItemPilotControl::new),
+            new P4kItemValueReconciler<>(
+                GameItemUnstatedDraw.class,
+                unstatedDraws,
+                entityManager,
+                P4kCatalogue.UNSTATED_DRAW,
+                P4kItemLoadoutValues::unstatedDraw,
+                GameItemUnstatedDraw::new));
   }
 
   /**

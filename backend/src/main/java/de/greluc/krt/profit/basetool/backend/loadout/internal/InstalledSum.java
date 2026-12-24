@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ValueAssumption;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotPartDto;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumSet;
@@ -65,21 +66,32 @@ final class InstalledSum<V> {
   }
 
   /**
+   * Notes an assumption behind a part that adds nothing to the sum.
+   *
+   * @param assumption the assumption
+   */
+  void assume(@NotNull ValueAssumption assumption) {
+    assumptions.add(assumption);
+  }
+
+  /**
    * Returns the sum.
    *
-   * @return the sum with what it lacks, or {@code null} when nothing contributes
+   * @return the sum with what it lacks and assumes, without a value when no part states one, or
+   *     {@code null} when nothing contributes and nothing is assumed
    */
   @Nullable
   LoadoutSumDto<V> total() {
-    if (known == null) {
-      return missing.isEmpty()
-          ? null
-          : new LoadoutSumDto<>(SumState.UNAVAILABLE, null, List.of(), missing);
+    if (known == null && missing.isEmpty() && assumptions.isEmpty()) {
+      return null;
     }
-    return new LoadoutSumDto<>(
-        missing.isEmpty() ? SumState.COMPLETE : SumState.PARTIAL,
-        known,
-        List.copyOf(assumptions),
-        missing);
+    return new LoadoutSumDto<>(state(), known, List.copyOf(assumptions), missing);
+  }
+
+  private @NotNull SumState state() {
+    if (missing.isEmpty()) {
+      return SumState.COMPLETE;
+    }
+    return known == null ? SumState.UNAVAILABLE : SumState.PARTIAL;
   }
 }

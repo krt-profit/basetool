@@ -27,9 +27,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopyRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotAssignmentDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.WeaponAssignment;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -47,6 +55,9 @@ import org.springframework.transaction.annotation.Transactional;
 @SpringBootTest
 @Transactional
 class LoadoutWeaponAssignmentTest {
+
+  /** The stored values of a factory part that states none. */
+  private static final String NO_VALUES = "{\"stats\": {}, \"facts\": {}, \"fireModes\": []}";
 
   private static final SlotAssignmentDto NOSE_ALONE =
       new SlotAssignmentDto(NOSE, WeaponAssignment.OWN_GROUP);
@@ -112,6 +123,21 @@ class LoadoutWeaponAssignmentTest {
   }
 
   @Test
+  void aFactoryTurretThatIsNoItem_isJudgedByItsOwnType() {
+    parts.factoryPart("pdc", List.of("Turret"), "Turret.PDCTurret", NO_VALUES);
+    parts.factoryPart("bay", List.of("Turret", "Module"), "Module", NO_VALUES);
+    parts.factoryPart("either", List.of("Turret", "Module"), null, NO_VALUES);
+    parts.factoryPart("remote", List.of("Turret"), "Turret.GunTurret", NO_VALUES);
+
+    assertNotAssignable(List.of(), "pdc");
+    assertNotAssignable(List.of(), "bay");
+    assertNotAssignable(List.of(), "either");
+    save(0, List.of(), new SlotAssignmentDto("remote", WeaponAssignment.PILOT));
+    assertThat(slot("remote").weaponAssignment()).isEqualTo(WeaponAssignment.PILOT);
+    assertThat(slot("pdc").weaponAssignable()).isFalse();
+  }
+
+  @Test
   void anAssignment_whoseMountHoldsNoWeapon_staysStored_butDoesNotCount() {
     save(0, List.of(), NOSE_ALONE);
 
@@ -140,8 +166,13 @@ class LoadoutWeaponAssignmentTest {
   void oneSlotAssignedTwice_isRefused() {
     assertThatThrownBy(() ->
             save(0, List.of(), NOSE_ALONE, new SlotAssignmentDto("NOSE", WeaponAssignment.PILOT)))
-        .isInstanceOf(BadRequestException.class)
-        .hasMessage("error.loadout.slot_twice");
+        .isInstanceOfSatisfying(
+            LoadoutRefusedException.class,
+            refusal -> {
+              assertThat(refusal.getProblemCode())
+                  .isEqualTo(LoadoutProblemCode.LOADOUT_SLOT_NAMED_TWICE);
+              assertThat(refusal.getSlots()).containsExactly("NOSE");
+            });
   }
 
   @Test
@@ -165,7 +196,13 @@ class LoadoutWeaponAssignmentTest {
     save(0, List.of(), NOSE_ALONE);
 
     LoadoutDto copy =
-        loadouts.copy(member.getId(), loadout.id(), new LoadoutCopyRequest("Escort 2"));
+        loadouts
+            .copy(
+                member.getId(),
+                loadout.id(),
+                new LoadoutCopyRequest("Escort 2"),
+                NotesAccess.GRANTED)
+            .loadout();
 
     assertThat(service.view(member.getId(), copy.id()).assignments()).containsExactly(NOSE_ALONE);
   }

@@ -76,7 +76,7 @@ public class CatalogueLiveSync {
 
   /**
    * Publishes the map objects alone once the current transaction commits, for an admin's change of
-   * an object's visibility, a place link or a storage place.
+   * an object's visibility, a place link, a shop link or a storage place.
    */
   public void starmapChanged() {
     publisher.publishAfterCommit(ROOM, List.of(STARMAP));

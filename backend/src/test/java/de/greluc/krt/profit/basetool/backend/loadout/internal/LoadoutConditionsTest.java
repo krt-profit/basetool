@@ -27,6 +27,10 @@ import static org.assertj.core.api.Assertions.tuple;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueApplied;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
+import de.greluc.krt.profit.basetool.backend.loadout.api.Acquisition;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
@@ -222,6 +226,25 @@ class LoadoutConditionsTest {
         .extracting(LoadoutCondition::dormant, LoadoutCondition::stale)
         .containsExactly(tuple(false, true));
     assertThat(notices()).hasSize(1);
+  }
+
+  @Test
+  void aLoadoutThatBecameStaleWhileDormant_isFlaggedWhenItWakesUp_andNotAnnounced() {
+    loadout(ada, ship, "One", null, entry(SHIELD, parts.otherShield));
+    duringAnImport(() -> hangar.markConcept(parts.type));
+    duringAnImport(() -> parts.retire(parts.otherShield));
+
+    duringAnImport(() -> {
+      jdbc.update(
+          "UPDATE ship_type SET concept_override = 'FLIGHT_READY' WHERE id = ?",
+          parts.type.getId());
+      entityManager.clear();
+    });
+
+    assertThat(conditions.ofShips(List.of(ship)))
+        .extracting(LoadoutCondition::dormant, LoadoutCondition::stale)
+        .containsExactly(tuple(false, true));
+    assertThat(notices()).isEmpty();
   }
 
   @Test

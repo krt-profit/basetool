@@ -19,9 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCom
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
@@ -105,7 +106,8 @@ final class RouteInstances {
               snapshot.categoryIds(),
               snapshot.commodities(),
               snapshot.loading(),
-              snapshot.offers()),
+              snapshot.offers(),
+              snapshot.ratings()),
           legs);
     }
 
@@ -137,7 +139,7 @@ final class RouteInstances {
                 side,
                 Math.round(level * premium * random.nextDouble(0.9, 1.1)),
                 WholeBoxReference.BOX * random.nextInt(1, 4),
-                PriceAge.FRESH,
+                TradePriceAge.FRESH,
                 true,
                 NOW));
       }
@@ -161,7 +163,13 @@ final class RouteInstances {
     }
     return new Market(
         new RouteSnapshot(
-            Set.of(), terminalsById, Set.of(), market.snapshot().commodities(), LOADING, offers),
+            Set.of(),
+            terminalsById,
+            Set.of(),
+            market.snapshot().commodities(),
+            LOADING,
+            offers,
+            RouteRatings.NONE),
         market.legs());
   }
 
@@ -190,7 +198,8 @@ final class RouteInstances {
       addOffers(commodity.id(), inOrder, offers);
     }
     return new Market(
-        new RouteSnapshot(Set.of(), terminals, Set.of(), commodities, LOADING, offers),
+        new RouteSnapshot(
+            Set.of(), terminals, Set.of(), commodities, LOADING, offers, RouteRatings.NONE),
         this::flight);
   }
 
@@ -217,7 +226,7 @@ final class RouteInstances {
         side,
         Math.round(level * random.nextDouble(0.93, 1.07)),
         scu,
-        PriceAge.FRESH,
+        TradePriceAge.FRESH,
         true,
         NOW.minusSeconds(random.nextInt(1, 500_000)));
   }

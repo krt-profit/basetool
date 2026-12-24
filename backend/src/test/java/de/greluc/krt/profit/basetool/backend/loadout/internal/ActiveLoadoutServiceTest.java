@@ -28,8 +28,15 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopyRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLabelRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
@@ -107,7 +114,9 @@ class ActiveLoadoutServiceTest {
     ActiveLoadoutDto marked = mark(escort.id(), 0);
 
     create(shipId, "Third");
-    loadouts.copy(member.getId(), escort.id(), new LoadoutCopyRequest("Escort 2"));
+    loadouts
+        .copy(member.getId(), escort.id(), new LoadoutCopyRequest("Escort 2"), NotesAccess.GRANTED)
+        .loadout();
     loadouts.changeLabel(member.getId(), escort.id(), new LoadoutLabelRequest("Renamed", null, 0L));
 
     assertThat(service.of(shipId)).isEqualTo(marked);

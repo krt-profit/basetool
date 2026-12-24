@@ -1,0 +1,70 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.loadout.internal;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
+import java.util.Set;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Holds the items a loadout is about to name against a merge until the transaction ends
+ * (REQ-LOADOUT-020). Call it before a loadout's row is written, because a merge locks its items
+ * first.
+ */
+@Component
+@RequiredArgsConstructor
+class LoadoutItemHold {
+
+  private final GameItemRepository items;
+
+  /**
+   * Holds some items; a merge under way is waited for.
+   *
+   * @param named the items
+   * @return the ones that still exist
+   */
+  @NotNull
+  @Unmodifiable
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Set<UUID> hold(@NotNull Set<UUID> named) {
+    return named.isEmpty() ? Set.of() : Set.copyOf(items.holdAgainstMerge(named));
+  }
+
+  /**
+   * Holds every item a write of a loadout names.
+   *
+   * @param named the items
+   * @param loadoutId the loadout they were read from
+   * @throws ObjectOptimisticLockingFailureException when a merge retired one of them since
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void holdAll(@NotNull Set<UUID> named, @NotNull UUID loadoutId) {
+    if (hold(named).size() != named.size()) {
+      throw new ObjectOptimisticLockingFailureException(Loadout.class, loadoutId);
+    }
+  }
+}

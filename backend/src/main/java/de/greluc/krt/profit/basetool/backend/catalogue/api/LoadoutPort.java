@@ -44,7 +44,9 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param hidden whether the game does not show it
  * @param vehiclePort whether it is a vehicle's own port, a top-level port of a ship type's tree
  * @param pathShared whether another port of its tree has the same path, compared ignoring case
- * @param itemGuid the GUID of its factory occupant, or {@code null} when it holds none
+ * @param itemGuid the GUID of its factory occupant, or {@code null} when it holds none or the
+ *     export could not resolve it
+ * @param itemUnresolved whether the export names an occupant without a GUID it could resolve
  * @param itemId its factory occupant in the catalogue, or {@code null} when it holds none or one
  *     the catalogue does not know
  * @param ports the nested ports in game order
@@ -63,6 +65,7 @@ public record LoadoutPort(
     boolean vehiclePort,
     boolean pathShared,
     @Nullable UUID itemGuid,
+    boolean itemUnresolved,
     @Nullable UUID itemId,
     @NotNull @Unmodifiable List<LoadoutPort> ports) {
 
@@ -96,6 +99,7 @@ public record LoadoutPort(
    * @param vehiclePort whether it is a vehicle's own port
    * @param pathShared whether another port of its tree has the same path
    * @param itemGuid the GUID of its factory occupant
+   * @param itemUnresolved whether the export could not resolve its occupant
    * @param itemId its factory occupant in the catalogue
    * @param ports the nested ports
    */

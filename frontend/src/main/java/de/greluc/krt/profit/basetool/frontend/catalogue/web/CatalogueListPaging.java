@@ -20,13 +20,13 @@
 package de.greluc.krt.profit.basetool.frontend.catalogue.web;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.ListAddress;
 import java.util.List;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.ui.Model;
-import org.springframework.web.util.UriComponentsBuilder;
 
 /**
  * Request normalisation and model wiring of the paginated catalogue lists on {@code
@@ -98,11 +98,7 @@ record CatalogueListPaging(int page, int size, @Nullable String query) {
    */
   @NotNull
   String baseUrl(@NotNull String path) {
-    UriComponentsBuilder builder = UriComponentsBuilder.fromPath(path);
-    if (query != null) {
-      builder.queryParam("query", query);
-    }
-    return builder.encode().build().toUriString();
+    return ListAddress.of(path).with("query", query).toString();
   }
 
   /**

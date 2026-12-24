@@ -38,6 +38,30 @@ public enum LoadoutProblemCode implements ProblemCode {
   /** Another loadout of the ship has the name, ignoring case (REQ-LOADOUT-001). */
   LOADOUT_NAME_TAKEN(HttpStatus.CONFLICT),
 
+  /** The name is missing or longer than 60 characters (REQ-LOADOUT-001). */
+  LOADOUT_NAME_NOT_ALLOWED(HttpStatus.BAD_REQUEST),
+
+  /** The link is no address on erkul.games, or too long (REQ-LOADOUT-012). */
+  LOADOUT_LINK_NOT_ALLOWED(HttpStatus.BAD_REQUEST),
+
+  /** The private note is missing or longer than 2,000 characters (REQ-LOADOUT-009). */
+  LOADOUT_NOTE_NOT_ALLOWED(HttpStatus.BAD_REQUEST),
+
+  /** The write does not carry the counter its part is guarded by (REQ-LOADOUT-015). */
+  LOADOUT_VERSION_MISSING(HttpStatus.BAD_REQUEST),
+
+  /** The save sets more slots than any ship has (REQ-LOADOUT-005). */
+  LOADOUT_TOO_MANY_SLOTS(HttpStatus.BAD_REQUEST),
+
+  /** Two entries, or two weapon assignments, name the same slot (REQ-LOADOUT-005). */
+  LOADOUT_SLOT_NAMED_TWICE(HttpStatus.BAD_REQUEST),
+
+  /** The catalogue holds no such item (REQ-LOADOUT-005). */
+  LOADOUT_ITEM_UNKNOWN(HttpStatus.BAD_REQUEST),
+
+  /** A changed slot or paint names an item that can no longer be selected (REQ-LOADOUT-005). */
+  LOADOUT_ITEM_RETIRED(HttpStatus.BAD_REQUEST),
+
   /**
    * The ship's type carries no loadouts: it is a concept ship or has no port tree
    * (REQ-LOADOUT-014).
@@ -69,8 +93,8 @@ public enum LoadoutProblemCode implements ProblemCode {
   LOADOUT_BLUEPRINT_NOT_NAMED(HttpStatus.BAD_REQUEST),
 
   /**
-   * A quality is on a position the recipe does not have, or the recipe leaves a choice between
-   * ingredients and takes none (REQ-LOADOUT-007).
+   * A quality is out of its scale, names its position twice or one the recipe does not have, or the
+   * recipe leaves a choice between ingredients and takes none (REQ-LOADOUT-007).
    */
   LOADOUT_QUALITY_NOT_ALLOWED(HttpStatus.BAD_REQUEST),
 

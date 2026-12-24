@@ -32,6 +32,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The speed and rotation limits a flight controller item gives its ship (REQ-P4K-119), written by
@@ -56,9 +57,10 @@ public class GameItemFlightController implements GameItemValueRow<FlightValues> 
   @Embedded
   private FlightValues values;
 
-  /** The strictest origin of the values (REQ-P4K-085). */
+  /** The strictest origin of the values, or {@code null} while unattested (REQ-P4K-085). */
   @Getter(onMethod_ = @__(@Override))
+  @Nullable
   @Enumerated(EnumType.STRING)
-  @Column(name = "p4k_value_origin", nullable = false, length = 16)
+  @Column(name = "p4k_value_origin", length = 16)
   private P4kValueOrigin p4kValueOrigin;
 }

@@ -237,7 +237,7 @@ public class P4kShopLinker {
   Map<UUID, List<StarmapPlaceRow>> terminalsByPlace() {
     Map<UUID, List<StarmapPlaceRow>> byPlace = new HashMap<>();
     terminalPlaces
-        .byTerminal()
+        .byRow()
         .forEach((terminal, place) ->
             byPlace.computeIfAbsent(place, _ -> new ArrayList<>()).add(terminal));
     return byPlace;

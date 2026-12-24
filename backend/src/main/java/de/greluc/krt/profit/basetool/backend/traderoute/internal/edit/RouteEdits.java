@@ -132,17 +132,33 @@ public class RouteEdits {
       @NotNull PreparedEdit edit,
       @NotNull JobOwner owner,
       @NotNull RouteWork work) {
+    return jobs.start(taskOf(kind, edit, edit.inputs(), work), owner);
+  }
+
+  /**
+   * Describes an edit's computation as a job.
+   *
+   * @param kind what it computes
+   * @param edit the checked edit
+   * @param inputs what its result depends on beside the request, a public record
+   * @param work the computation
+   * @return the task
+   */
+  @NotNull
+  static RouteTask taskOf(
+      @NotNull RouteJobKind kind,
+      @NotNull PreparedEdit edit,
+      @NotNull Record inputs,
+      @NotNull RouteWork work) {
     ResolvedRequest request = edit.request();
-    return jobs.start(
-        new RouteTask(
-            kind,
-            request.query().maxStops(),
-            RouteFingerprint.of(kind, request, 0, edit.inputs()).digest(),
-            request.data().currentUntil(request.snapshot().offers().stream()),
-            request.request(),
-            request.ships(),
-            request.vanished(),
-            work),
-        owner);
+    return new RouteTask(
+        kind,
+        request.query().maxStops(),
+        RouteFingerprint.of(kind, request, 0, inputs).digest(),
+        request.data().currentUntil(request.snapshot().offers().stream()),
+        request.request(),
+        request.ships(),
+        request.vanished(),
+        work);
   }
 }

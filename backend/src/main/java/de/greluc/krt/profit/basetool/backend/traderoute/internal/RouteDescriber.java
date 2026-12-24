@@ -33,8 +33,10 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteTrade;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteTunnel;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.PlannedStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.RouteLot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.RoutePlan;
@@ -137,17 +139,22 @@ public class RouteDescriber {
       @NotNull RouteSnapshot snapshot,
       @NotNull RouteNames names) {
     TradeTerminalLabel label = names.terminal(stop.terminalId());
+    RouteTerminal terminal = Objects.requireNonNull(snapshot.terminals().get(stop.terminalId()));
+    RouteRatings ratings = snapshot.ratings();
     return new TradeRouteStop(
         stop.terminalId(),
         label.name(),
+        terminal.placeId(),
         label.placeName(),
         label.bodyName(),
         label.starSystemName(),
-        Objects.requireNonNull(snapshot.terminals().get(stop.terminalId())).locationKind(),
+        terminal.locationKind(),
+        ratings.dangerAt(terminal),
+        ratings.bugsOf(terminal.id()),
         violations,
         false,
         false,
-        stop.trades().stream().map(trade -> describe(trade, names)).toList(),
+        stop.trades().stream().map(trade -> describe(trade, ratings, names)).toList(),
         stop.overheadSeconds(),
         stop.surchargeSeconds(),
         stop.loadingSeconds(),
@@ -157,7 +164,8 @@ public class RouteDescriber {
   }
 
   @NotNull
-  private static TradeRouteTrade describe(@NotNull TradeLine trade, @NotNull RouteNames names) {
+  private static TradeRouteTrade describe(
+      @NotNull TradeLine trade, @NotNull RouteRatings ratings, @NotNull RouteNames names) {
     RouteOffer offer = trade.offer();
     return new TradeRouteTrade(
         offer.commodityId(),
@@ -169,7 +177,8 @@ public class RouteDescriber {
         offer.scu(),
         offer.age(),
         offer.reportedAt(),
-        offer.likely());
+        offer.likely(),
+        ratings.availabilityOf(offer));
   }
 
   @NotNull

@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kUnreadKeys;
 import jakarta.persistence.EntityManager;
 import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
@@ -47,6 +48,7 @@ class P4kLoadoutReconciler {
   private final ShipTypeLoadoutDigestRepository digestRepository;
   private final GameItemLoadoutPortRepository itemPortRepository;
   private final GameItemLoadoutDigestRepository itemDigestRepository;
+  private final P4kFactoryPartReconciler factoryPartReconciler;
   private final EntityManager entityManager;
 
   /**
@@ -66,8 +68,9 @@ class P4kLoadoutReconciler {
   }
 
   /**
-   * Stores the ship and item loadouts of a run; items and ships must be reconciled first. A preview
-   * reports the loadouts and writes nothing; an APPLY writes only the trees whose digest changed.
+   * Stores the ship and item loadouts of a run and what is stated about the factory parts that are
+   * no item (REQ-P4K-123); items and ships must be reconciled first. A preview reports the loadouts
+   * and writes nothing; an APPLY writes only the trees whose digest changed.
    *
    * @param loadouts the catalogue's loadouts
    * @param catalogue the catalogue, for the owners' identifiers, the texts and the completeness
@@ -97,23 +100,29 @@ class P4kLoadoutReconciler {
             entityManager,
             itemPortRepository,
             itemDigestRepository);
+    P4kMountedParts mounted = new P4kMountedParts(catalogue.ships(), catalogue.items(), items);
+    P4kUnreadKeys unread = new P4kUnreadKeys();
     loadouts.forEach(loadout -> {
+      watchKeys(loadout, unread);
       if (loadout.isShip()) {
         ships.accept(loadout);
       } else if (loadout.isItem()) {
         itemTrees.accept(loadout);
       }
+      mounted.accept(loadout);
     });
     ships.finish();
     itemTrees.finish();
+    factoryPartReconciler.reconcile(mounted.guids(), unread.isEmpty(), catalogue, context);
+    unread.counted().forEach(context.getReport()::unreadableKey);
     if (!context.isApply()) {
       return;
     }
     P4kCatalogueHead head = catalogue.head();
-    if (head.isComplete(P4kCatalogue.LOADOUTS)) {
+    if (unread.isEmpty() && head.isComplete(P4kCatalogue.LOADOUTS)) {
       ships.sweep();
     }
-    if (head.isComplete(P4kCatalogue.ITEM_LOADOUTS)) {
+    if (unread.isEmpty() && head.isComplete(P4kCatalogue.ITEM_LOADOUTS)) {
       itemTrees.sweep();
     }
     log.info(
@@ -123,5 +132,22 @@ class P4kLoadoutReconciler {
         ships.stored().size() - ships.rewritten(),
         itemTrees.rewritten(),
         itemTrees.stored().size() - itemTrees.rewritten());
+  }
+
+  /**
+   * Counts a loadout that does not tell whose it is, which keeps the run from removing the trees of
+   * owners it finds no loadout of (REQ-P4K-003).
+   *
+   * @param loadout the loadout
+   * @param unread receives the key it lacks
+   */
+  private static void watchKeys(@NotNull P4kLoadoutDto loadout, @NotNull P4kUnreadKeys unread) {
+    P4kKind kind = loadout.isItem() ? P4kKind.ITEM : P4kKind.SHIP;
+    if (loadout.entityGuid() == null) {
+      unread.add(kind, P4kCatalogue.LOADOUTS, "entityGuid");
+    }
+    if (loadout.entityKind() == null) {
+      unread.add(kind, P4kCatalogue.LOADOUTS, "entityKind");
+    }
   }
 }

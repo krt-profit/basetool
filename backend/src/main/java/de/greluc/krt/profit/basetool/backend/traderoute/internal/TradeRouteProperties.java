@@ -19,8 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingScale;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequestLimits;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceRules;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
@@ -37,23 +38,25 @@ import org.springframework.validation.annotation.Validated;
  * Settings of the trade-route module, bound from {@code traderoute.*} and checked at startup.
  *
  * @param limits how many stops a route has at most
- * @param prices up to which age a price is used
  * @param availability which grades make a price row probably available
  * @param snapshot how long the data in memory is used
  * @param time what a stop costs in time
  * @param search what a search returns
  * @param jobs how route jobs run
+ * @param deviation when a stored route's change is highlighted
+ * @param ratings how the members' reports count
  */
 @Validated
 @ConfigurationProperties(prefix = "traderoute")
 public record TradeRouteProperties(
     @DefaultValue @NotNull @Valid Limits limits,
-    @DefaultValue @NotNull @Valid Prices prices,
     @DefaultValue @NotNull @Valid Availability availability,
     @DefaultValue @NotNull @Valid Snapshot snapshot,
     @DefaultValue @NotNull @Valid RouteTimeSettings time,
     @DefaultValue @NotNull @Valid Search search,
-    @DefaultValue @NotNull @Valid Jobs jobs) {
+    @DefaultValue @NotNull @Valid Jobs jobs,
+    @DefaultValue @NotNull @Valid Deviation deviation,
+    @DefaultValue @NotNull @Valid Ratings ratings) {
 
   /** The lowest inventory grade UEX reports, an empty terminal. */
   private static final int LOWEST_GRADE = 1;
@@ -64,21 +67,24 @@ public record TradeRouteProperties(
   /** Room for a search and the edit steps a member may have at a time. */
   private static final int FEWEST_KEPT = 5;
 
+  /** The largest share a price can fall by. */
+  private static final int HIGHEST_PERCENT = 100;
+
+  /** The most half-lives a report counts for; its weight is negligible long before. */
+  private static final int MOST_HALF_LIVES = 20;
+
   /** The highest inventory grade UEX reports, a full terminal. */
   private static final int HIGHEST_GRADE = 7;
 
   /**
    * Returns the rules a price row is judged by.
    *
+   * @param limits the age limits
    * @return the age limits and the grades
    */
   @NotNull
-  PriceRules priceRules() {
-    return new PriceRules(
-        Duration.ofDays(prices.freshDays()),
-        Duration.ofDays(prices.expireDays()),
-        availability.minBuyGrade(),
-        availability.maxSellGrade());
+  PriceRules priceRules(@NotNull TradePriceLimits limits) {
+    return new PriceRules(limits, availability.minBuyGrade(), availability.maxSellGrade());
   }
 
   /**
@@ -132,23 +138,79 @@ public record TradeRouteProperties(
       @DefaultValue("false") boolean redisEnabled) {}
 
   /**
-   * The age limits of a price in days (REQ-TRADE-004).
+   * When a stored route's change is highlighted (REQ-TRADE-085).
    *
-   * @param freshDays up to which age a price is fresh
-   * @param expireDays up to which age a price enters a route
+   * @param priceChangePercent from which change of a price on, in percent of the stored one
    */
-  public record Prices(
-      @DefaultValue("7") @Min(1) int freshDays, @DefaultValue("15") @Min(1) int expireDays) {
+  public record Deviation(
+      @DefaultValue("10") @Min(1) @Max(HIGHEST_PERCENT) int priceChangePercent) {}
+
+  /**
+   * How the members' reports about stops count (REQ-TRADE-117, REQ-TRADE-121, REQ-TRADE-125).
+   *
+   * @param halfLife after which time a report weighs half
+   * @param lifetimeHalfLives after how many half-lives a report stops counting
+   * @param minMembers from how many members on a threshold applies
+   * @param reportBudget how many reports a member may make within an hour on the web
+   */
+  public record Ratings(
+      @DefaultValue @NotNull @Valid HalfLife halfLife,
+      @DefaultValue("4") @Min(1) @Max(MOST_HALF_LIVES) int lifetimeHalfLives,
+      @DefaultValue @NotNull @Valid MinMembers minMembers,
+      @DefaultValue("60") @Min(1) int reportBudget) {}
+
+  /**
+   * After which time a report of each scale weighs half.
+   *
+   * @param danger for the danger of a place
+   * @param bugs for the bugs of a terminal
+   * @param availability for the availability of a commodity
+   */
+  public record HalfLife(
+      @DefaultValue("P14D") @NotNull @DurationMin(hours = 1) Duration danger,
+      @DefaultValue("P30D") @NotNull @DurationMin(hours = 1) Duration bugs,
+      @DefaultValue("P7D") @NotNull @DurationMin(hours = 1) Duration availability) {
 
     /**
-     * Whether a price turns stale before it expires; startup fails when it does not.
+     * Picks the half-life of a scale.
      *
-     * @return {@code true} when the fresh limit does not exceed the expiry
+     * @param scale the scale
+     * @return its half-life
      */
-    @AssertTrue(
-        message = "traderoute.prices.fresh-days must not exceed traderoute.prices.expire-days")
-    public boolean isFreshBeforeExpiry() {
-      return freshDays <= expireDays;
+    @NotNull
+    public Duration of(@NotNull RatingScale scale) {
+      return switch (scale) {
+        case DANGER -> danger;
+        case BUGS -> bugs;
+        case AVAILABILITY -> availability;
+      };
+    }
+  }
+
+  /**
+   * From how many members on an aggregate of each scale moves a threshold.
+   *
+   * @param danger for the danger of a place
+   * @param bugs for the bugs of a terminal
+   * @param availability for the availability of a commodity
+   */
+  public record MinMembers(
+      @DefaultValue("3") @Min(1) int danger,
+      @DefaultValue("3") @Min(1) int bugs,
+      @DefaultValue("2") @Min(1) int availability) {
+
+    /**
+     * Picks the count of a scale.
+     *
+     * @param scale the scale
+     * @return its least number of members
+     */
+    public int of(@NotNull RatingScale scale) {
+      return switch (scale) {
+        case DANGER -> danger;
+        case BUGS -> bugs;
+        case AVAILABILITY -> availability;
+      };
     }
   }
 

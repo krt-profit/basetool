@@ -21,10 +21,10 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.PriceRowAges;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.platform.api.BusinessGaugeSource;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceAge;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceRules;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.metrics.TradeRouteMetricNames;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -56,11 +56,11 @@ class TradeRouteGauges implements BusinessGaugeSource {
   private final TradeRouteSwitch tool;
   private final RouteDataKeeper data;
   private final TradeCatalogueReader catalogue;
-  private final TradeRouteProperties properties;
+  private final TradePriceLimits priceLimits;
   private final Clock clock;
 
   private final AtomicLong enabled = new AtomicLong();
-  private final Map<PriceAge, AtomicLong> priceRows = new EnumMap<>(PriceAge.class);
+  private final Map<TradePriceAge, AtomicLong> priceRows = new EnumMap<>(TradePriceAge.class);
   private @Nullable MultiGauge snapshotAge;
 
   @Override
@@ -68,7 +68,7 @@ class TradeRouteGauges implements BusinessGaugeSource {
     Gauge.builder(TradeRouteMetricNames.ENABLED, enabled, AtomicLong::doubleValue)
         .description("1 while the route tool is switched on (REQ-TRADE-179)")
         .register(registry);
-    for (PriceAge age : PriceAge.values()) {
+    for (TradePriceAge age : TradePriceAge.values()) {
       AtomicLong rows = new AtomicLong();
       priceRows.put(age, rows);
       Gauge.builder(TradeRouteMetricNames.PRICE_ROWS, rows, AtomicLong::doubleValue)
@@ -89,11 +89,13 @@ class TradeRouteGauges implements BusinessGaugeSource {
     boolean on = tool.isEnabled();
     enabled.set(on ? 1 : 0);
     showSnapshotAge(on && data.readAt().isPresent());
-    PriceRules rules = properties.priceRules();
-    PriceRowAges rows = catalogue.priceRowAges(now.minus(rules.fresh()), now.minus(rules.expire()));
-    showPriceRows(PriceAge.FRESH, rows.fresh());
-    showPriceRows(PriceAge.STALE, rows.stale());
-    showPriceRows(PriceAge.EXPIRED, rows.expired());
+    PriceRowAges rows =
+        catalogue.priceRowAges(
+            now.minus(Duration.ofDays(priceLimits.freshDays())),
+            now.minus(Duration.ofDays(priceLimits.expireDays())));
+    showPriceRows(TradePriceAge.FRESH, rows.fresh());
+    showPriceRows(TradePriceAge.STALE, rows.stale());
+    showPriceRows(TradePriceAge.EXPIRED, rows.expired());
   }
 
   private void showSnapshotAge(boolean shown) {
@@ -112,7 +114,7 @@ class TradeRouteGauges implements BusinessGaugeSource {
         .orElse(Double.NaN);
   }
 
-  private void showPriceRows(@NotNull PriceAge age, long rows) {
+  private void showPriceRows(@NotNull TradePriceAge age, long rows) {
     Objects.requireNonNull(priceRows.get(age)).set(rows);
   }
 }

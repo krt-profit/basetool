@@ -27,6 +27,7 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.PriceRowAges;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
 import io.micrometer.prometheusmetrics.PrometheusConfig;
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry;
@@ -51,7 +52,7 @@ class TradeRouteGaugesTest {
       new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
   private final TradeRouteGauges gauges =
       new TradeRouteGauges(
-          tool, data, catalogue, BoundProperties.defaults(TradeRouteProperties.class), clock);
+          tool, data, catalogue, BoundProperties.defaults(TradePriceLimits.class), clock);
 
   @BeforeEach
   void setUp() {

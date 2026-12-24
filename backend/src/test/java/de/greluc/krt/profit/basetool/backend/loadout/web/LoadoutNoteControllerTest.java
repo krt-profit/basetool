@@ -23,11 +23,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutNoteCreateRequest;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutNoteDto;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutNoteRequest;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutNoteService;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutNotesDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCommands;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNotesDto;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -45,7 +45,7 @@ class LoadoutNoteControllerTest {
   private static final UUID NOTE = UUID.fromString("7e5b0000-0000-4000-8000-0000000000d1");
   private static final LoadoutNoteDto STORED = new LoadoutNoteDto(NOTE, "nose", "Text", 0, false);
 
-  @Mock private LoadoutNoteService service;
+  @Mock private LoadoutNoteCommands service;
   @InjectMocks private LoadoutNoteController controller;
 
   @Test

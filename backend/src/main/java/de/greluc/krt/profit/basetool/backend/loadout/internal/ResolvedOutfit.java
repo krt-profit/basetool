@@ -33,7 +33,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param chosenGone whether the ship no longer has the chosen loadout
  * @param flown the resolved loadout, {@link ResolvedLoadout#EMPTY} for the default one
  * @param factory the resolved default loadout to compare it with, likewise
- * @param parts the parts the loadout mounts
+ * @param parts the mounted parts the reader asked for
  */
 record ResolvedOutfit(
     @NotNull FlownShip ship,

@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettings;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettingsRepository;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoService;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.KnownExchangeClients;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.LostLoadouts;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -70,6 +71,8 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -83,6 +86,7 @@ import org.springframework.web.context.WebApplicationContext;
  * days here, so the undo's reach follows it. Writes commit.
  */
 @SpringBootTest
+@RecordApplicationEvents
 @TestPropertySource(properties = "app.exchange.change-retention.max-age=P30D")
 class ExchangeUndoControllerTest {
 
@@ -99,6 +103,7 @@ class ExchangeUndoControllerTest {
   @Autowired private BlueprintNameNormalizer normalizer;
   @Autowired private KnownExchangeClients knownClients;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private ApplicationEvents events;
   @Autowired private StockReads stock;
   @Autowired private StockCommands commands;
   @Autowired private StockQuantityProvenance provenance;
@@ -547,6 +552,23 @@ class ExchangeUndoControllerTest {
                 String.class,
                 member))
         .containsExactly("origin=RESTORED entries=0", "origin=RESTORED entries=1");
+  }
+
+  @Test
+  void undoingAnAddedShip_takesItsLoadoutsAlong_withoutANotice() throws Exception {
+    write(
+            "ships",
+            ("{\"ops\":[{\"op\":\"upsert\",\"externalId\":\"vk-1\",\"shipType\":{\"bt\":\"%s\"},"
+                    + "\"insurance\":{\"kind\":\"LTI\"}}]}")
+                .formatted(shipType("Cutlass")))
+        .andExpect(jsonPath("$.applied").value(1));
+    UUID added = jdbc.queryForObject("SELECT id FROM ship WHERE owner_id = ?", UUID.class, member);
+    LostLoadouts.give(jdbc, added, 2);
+
+    undo(Instant.now().minus(1, ChronoUnit.HOURS)).andExpect(jsonPath("$.restored").value(1));
+
+    assertThat(names()).isEmpty();
+    assertThat(LostLoadouts.told(events)).isEmpty();
   }
 
   private UUID loadout(UUID ship, int place, String name) {

@@ -63,7 +63,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param plannedRuns how often the route is to be flown on today's stock, once when left out
  */
 public record RouteRequest(
-    @NotNull @NotEmpty @Size(max = RouteRequestLimits.MAX_SHIPS)
+    @With @NotNull @NotEmpty @Size(max = RouteRequestLimits.MAX_SHIPS)
         List<@NotNull @Valid RouteShipEntry> ships,
     @Nullable @Min(RouteRequestLimits.MIN_STOPS) Integer maxStops,
     boolean roundTrip,

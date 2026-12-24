@@ -39,6 +39,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.Nullable;
@@ -79,6 +80,9 @@ public class UexUniverseSyncService {
 
   /** Writes each catalogue in short isolated transactions after its fetch (BE-PERF-09). */
   private final SyncChunkWriter chunkWriter;
+
+  /** Notes which cities and space stations a complete feed contained (REQ-P4K-036). */
+  private final UexStoragePlaceRows storagePlaceRows;
 
   /**
    * Syncs UEX cities into {@code city}. Parents (planet, moon) are resolved against the local
@@ -155,6 +159,7 @@ public class UexUniverseSyncService {
         },
         "city",
         dto -> "(id=" + dto.id() + ")");
+    noteCompleteFeed(StarmapPlaceKind.CITY, fetched, UexCityDto::id);
     log.info("Finished sync for Citys.");
   }
 
@@ -643,6 +648,7 @@ public class UexUniverseSyncService {
         },
         "space station",
         dto -> "(id=" + dto.id() + ")");
+    noteCompleteFeed(StarmapPlaceKind.SPACE_STATION, fetched, UexSpaceStationDto::id);
     log.info("Finished sync for SpaceStations.");
   }
 
@@ -789,5 +795,22 @@ public class UexUniverseSyncService {
    */
   private static boolean goesLive(@Nullable Boolean before, @Nullable Boolean after) {
     return Boolean.TRUE.equals(after) && !Boolean.TRUE.equals(before);
+  }
+
+  /**
+   * Notes the rows a feed contained once it is known to be complete; a feed with a failed part or a
+   * row without an id decides nothing (REQ-DATA-014).
+   *
+   * @param kind the table the feed fills
+   * @param fetched the feed
+   * @param id reads a feed row's UEX id
+   * @param <T> the feed's row type
+   */
+  private <T> void noteCompleteFeed(
+      StarmapPlaceKind kind, UexClient.FetchResult<T> fetched, Function<T, Integer> id) {
+    List<Integer> ids = fetched.data().stream().map(id).filter(Objects::nonNull).toList();
+    if (fetched.complete() && ids.size() == fetched.data().size()) {
+      storagePlaceRows.noteCompleteFeed(kind, ids);
+    }
   }
 }

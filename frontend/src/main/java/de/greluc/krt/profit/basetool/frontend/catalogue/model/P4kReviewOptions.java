@@ -29,9 +29,11 @@ import java.util.List;
  * @param readiness whether the case offers a change or needs more evidence
  * @param contextPath the display path of the subject within its catalogue
  * @param candidates the available targets and their evidence
+ * @param storagePlace the storage place of the subject, or {@code null}
  */
 @DtoMirror
 public record P4kReviewOptions(
     @BackendEnumAsString String readiness,
     String contextPath,
-    List<P4kReviewCandidate> candidates) {}
+    List<P4kReviewCandidate> candidates,
+    P4kReviewStoragePlace storagePlace) {}

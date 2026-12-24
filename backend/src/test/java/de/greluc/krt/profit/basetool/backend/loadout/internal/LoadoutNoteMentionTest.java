@@ -22,6 +22,9 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCreateRequest;
 import de.greluc.krt.profit.basetool.backend.platform.api.PersonMentionSource.LinkKind;
 import de.greluc.krt.profit.basetool.backend.privacy.api.PersonSearchHitDto;
 import de.greluc.krt.profit.basetool.backend.privacy.api.PersonSearchService;

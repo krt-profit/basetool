@@ -93,6 +93,57 @@ final class LegEnds {
   }
 
   /**
+   * Finds the body a place stands on. For a ground place without a position it is the body whose
+   * position stands in for it.
+   *
+   * @param objectId the place
+   * @return the planet or moon, or {@code null} for an object that stands on none
+   */
+  @Nullable
+  UUID groundOf(@NotNull UUID objectId) {
+    LegEnd end = ofObject(objectId);
+    if (end.ground() != null) {
+      return end.ground().objectId();
+    }
+    TravelObjectFacts around = end.positionedBy() == null ? null : objects.get(end.positionedBy());
+    return around != null
+            && around.kind().isBody()
+            && kindOf(objectId) == TravelObjectKind.GROUND_PLACE
+        ? around.id()
+        : null;
+  }
+
+  /**
+   * Finds the body whose centre lies nearest to a place.
+   *
+   * @param objectId the place
+   * @param within how far the centre may lie from it, in metres
+   * @return the planet or moon, or {@code null} without one that near and for a celestial body
+   */
+  @Nullable
+  UUID bodyNear(@NotNull UUID objectId, double within) {
+    LegEnd end = ofObject(objectId);
+    StarmapPosition position = end.position();
+    if (position == null || end.positionedBy() != null || end.surface() != null) {
+      return null;
+    }
+    return objects.values().stream()
+        .filter(object -> object.kind().isBody() && isPlaced(object))
+        .filter(body -> Objects.equals(body.starSystemId(), end.starSystemId()))
+        .filter(body -> distanceTo(body, position) <= within)
+        .min(
+            Comparator.<TravelObjectFacts>comparingDouble(body -> distanceTo(body, position))
+                .thenComparing(TravelObjectFacts::id))
+        .map(TravelObjectFacts::id)
+        .orElse(null);
+  }
+
+  private static double distanceTo(
+      @NotNull TravelObjectFacts placed, @NotNull StarmapPosition position) {
+    return Objects.requireNonNull(placed.position()).distanceTo(position);
+  }
+
+  /**
    * Finds what is known of a place.
    *
    * @param place the place
@@ -135,6 +186,7 @@ final class LegEnds {
         gateway.starSystemId(),
         gateway.orbitId(),
         positioned == null ? null : positioned.position(),
+        null,
         null,
         null);
   }
@@ -182,7 +234,7 @@ final class LegEnds {
     PathPoint own = new PathPoint.MapObject(objectId);
     TravelObjectFacts object = objects.get(objectId);
     return object == null
-        ? new LegEnd(own, null, null, null, null, null, null)
+        ? new LegEnd(own, null, null, null, null, null, null, null)
         : located(
             own,
             Stream.concat(Stream.of(objectId), object.enclosingObjectIds().stream()).toList(),
@@ -197,7 +249,7 @@ final class LegEnds {
     PathPoint unlinked = new PathPoint.UnlinkedTerminal(terminalId);
     TravelTerminalFacts terminal = terminals.get(terminalId);
     return terminal == null
-        ? new LegEnd(unlinked, null, null, null, null, null, null)
+        ? new LegEnd(unlinked, null, null, null, null, null, null, null)
         : located(
             unlinked,
             terminal.placeObjectIds(),
@@ -230,7 +282,14 @@ final class LegEnds {
     UUID placeId = place == null ? null : place.id();
     if (place != null && isPlaced(place)) {
       return new LegEnd(
-          point, placeId, place.starSystemId(), orbitId, place.position(), groundOf(place), null);
+          point,
+          placeId,
+          place.starSystemId(),
+          orbitId,
+          place.position(),
+          bodyUnder(place),
+          surfaceOf(place),
+          null);
     }
     return firstPlaced(surroundingIds)
         .map(around ->
@@ -241,8 +300,9 @@ final class LegEnds {
                 orbitId,
                 around.position(),
                 null,
+                null,
                 around.id()))
-        .orElseGet(() -> new LegEnd(point, placeId, starSystemId, orbitId, null, null, null));
+        .orElseGet(() -> new LegEnd(point, placeId, starSystemId, orbitId, null, null, null, null));
   }
 
   @NotNull
@@ -263,7 +323,7 @@ final class LegEnds {
    * @return the body, or {@code null} for any other object and a place inside a station
    */
   @Nullable
-  private Body groundOf(@NotNull TravelObjectFacts object) {
+  private Body bodyUnder(@NotNull TravelObjectFacts object) {
     StarmapPosition position = object.position();
     if (position == null
         || object.kind() != TravelObjectKind.GROUND_PLACE
@@ -274,6 +334,13 @@ final class LegEnds {
         .filter(body -> body.centre().distanceTo(position) <= body.reach())
         .min(Comparator.comparingDouble(body -> body.centre().distanceTo(position)))
         .orElse(null);
+  }
+
+  @Nullable
+  private static Surface surfaceOf(@NotNull TravelObjectFacts object) {
+    return object.kind().isBody() || object.kind() == TravelObjectKind.STAR
+        ? new Surface(object.bodyRadius())
+        : null;
   }
 
   private boolean isInsideStation(@NotNull TravelObjectFacts object) {

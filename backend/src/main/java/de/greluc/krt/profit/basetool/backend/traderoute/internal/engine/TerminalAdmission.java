@@ -29,7 +29,7 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class TerminalAdmission {
 
-  private final PlaceRules places;
+  private final TerminalRules rules;
   private final Set<UUID> excluded;
   private final Set<UUID> named;
 
@@ -37,9 +37,10 @@ public final class TerminalAdmission {
    * Reads the settings of a request.
    *
    * @param query the request
+   * @param ratings the aggregates its thresholds are compared with
    */
-  public TerminalAdmission(@NotNull RouteQuery query) {
-    places = new PlaceRules(query.places());
+  public TerminalAdmission(@NotNull RouteQuery query, @NotNull RouteRatings ratings) {
+    rules = new TerminalRules(query.places(), query.offers(), ratings);
     excluded = query.excludedTerminalIds();
     named = query.namedTerminalIds();
   }
@@ -48,13 +49,14 @@ public final class TerminalAdmission {
    * Judges one terminal.
    *
    * @param terminal the terminal
-   * @return whether it can be a stop; marked when it is named but fails a place filter
+   * @return whether it can be a stop; marked when it is named but fails a place filter or a rating
+   *     threshold
    */
   @NotNull
   public Admission judge(@NotNull RouteTerminal terminal) {
     if (excluded.contains(terminal.id())) {
       return Admission.REFUSED;
     }
-    return Admission.of(places.brokenBy(terminal).isEmpty(), named.contains(terminal.id()));
+    return Admission.of(rules.brokenBy(terminal).isEmpty(), named.contains(terminal.id()));
   }
 }

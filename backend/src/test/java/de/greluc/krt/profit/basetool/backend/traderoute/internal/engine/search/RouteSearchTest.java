@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
@@ -316,7 +317,8 @@ class RouteSearchTest {
             Set.of(),
             Map.of(),
             market.snapshot().loading(),
-            List.of());
+            List.of(),
+            RouteRatings.NONE);
 
     SearchResult result =
         new RouteSearch(free, empty, market.legs(), EFFORT, () -> false).run(_ -> {});

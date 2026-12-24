@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 import de.greluc.krt.profit.basetool.backend.platform.api.CentralMapperConfig;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
-import org.mapstruct.Named;
 
 /** MapStruct mapper between Location entities and DTOs. */
 @Mapper(config = CentralMapperConfig.class)
@@ -42,15 +41,14 @@ public interface LocationMapper {
   Location toEntity(LocationDto dto);
 
   /**
-   * Builds a new {@link Location} entity on the starmap object the inbound DTO names (REQ-P4K-115);
-   * the DTO's own id and version are ignored, so JPA performs an INSERT.
+   * Builds a new {@link Location} entity on the starmap object the request names (REQ-P4K-115),
+   * without a version, so JPA performs an INSERT.
    */
-  @Named("newLocation")
   @Mapping(target = "id", source = "starmapObjectId")
   @Mapping(target = "version", ignore = true)
   @Mapping(target = "createdAt", ignore = true)
   @Mapping(target = "updatedAt", ignore = true)
   @Mapping(target = "city", ignore = true)
   @Mapping(target = "spaceStation", ignore = true)
-  Location toNewEntity(LocationDto dto);
+  Location toNewEntity(StoragePlaceCreateRequest request);
 }

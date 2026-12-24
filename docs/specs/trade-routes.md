@@ -109,7 +109,7 @@ sync time.
 
 - [x] A row is classified by `uexUpdatedAt` at both limits; an expired row never reaches the engine.
 
-**Enforced by:** `PriceRulesTest`, `RouteOffersTest`, `TradeRoutePropertiesTest`
+**Enforced by:** `TradePriceLimitsTest`, `RouteOffersTest`
 
 #### REQ-TRADE-005 — "Probably available" is a fresh row whose grade leaves room
 
@@ -138,8 +138,11 @@ Both open the alternatives of the editing section.
 
 **Acceptance**
 
-- [ ] Each data case marks the stop; a lower stock shows the remaining quantity instead.
+- [x] Each data case marks the stop; a lower stock shows the remaining quantity instead.
 - [ ] A member's mark appears only on that member's route.
+
+**Enforced by:** `RouteDeviationsTest`
+
 
 #### REQ-TRADE-007 — The data basis is the current stock, without restock
 
@@ -371,6 +374,11 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
   `QuantumDrive` port; a type without a port tree falls back to UEX `is_quantum_capable`.
 - A catalogue type must also be one the pickers offer (REQ-P4K-080); a hangar ship stays usable
   after its type left them. Another member's hangar ship answers like an unknown one.
+- An entry with a type may carry **explicit values**: the whole hold, the box sizes and the drive.
+  They count instead of the catalogue's, also after the type left the pickers; a drive the member
+  chooses wins over theirs. A copy of a route holds its ships this way (REQ-TRADE-087). Values from a
+  request are only bounded (hold at most 200,000 SCU, finite flight times), since they change nothing
+  but the caller's own computation.
 
 **Acceptance**
 
@@ -378,6 +386,8 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
 - [ ] A Retaliator with cargo modules is offered; a hangar ship with 0 SCU is refused with the reason.
 - [x] A loadout of another ship of the member is refused; another member's answers like one that does
   not exist.
+- [x] A type with explicit values counts with them; values outside the bounds, or on a hangar ship,
+  are refused.
 
 **Enforced by (the ship list without loadouts):** `RouteRequestValidationTest`,
 `RouteShipResolverTest`, `StoredQuantumDriveCatalogueTest`
@@ -411,11 +421,14 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
 
 - **Precedence:** the drive chosen in the request > the drive of the hangar ship's loadout > the
   type's default drive (the default item of its `QuantumDrive` port).
+- **A drive is** a catalogue item whose type in the game files is `QuantumDrive`. Type, subtype and
+  size come from the Wiki only where the game files state none.
 - **A crafted drive** in a loadout changes the model's top speed, computed by p4kx's formula; when a
   size median stands in for it, it no longer counts as crafted. A drive whose fit is unverified counts
   like a fitting one.
-- **A withdrawn drive** (REQ-P4K-080) named in the request is refused like a withdrawn ship type; one
-  fitted in a stored loadout still counts.
+- **A withdrawn drive** (REQ-P4K-080) named in the request is refused like a withdrawn ship type. One
+  fitted in a stored loadout is a stale entry (REQ-LOADOUT-016): the factory drive counts, and the
+  answer names it as such.
 - **A stale drive entry or an empty drive slot** counts as the factory drive, marked estimated with
   its own reason (REQ-TRADE-016).
 - **Choice:** only fitting drives, by p4kx's advisory fit rule: type and subtype match ignoring
@@ -431,7 +444,9 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
 **Acceptance**
 
 - [x] The precedence holds; a non-fitting drive is refused; a missing default takes the median.
-- [x] A withdrawn drive is refused in the request and counts in a stored loadout.
+- [x] A withdrawn drive is refused in the request.
+- [x] A drive that only the game files describe counts in a stored loadout
+  (`QuantumDriveFactsIntegrationTest`, `ShipOutfitServiceTest`).
 - [x] A stale entry and an empty slot each use the factory drive and name their reason.
 
 **Enforced by:** `EffectiveShipDrivesTest`, `DrivePortFitTest`, `RouteShipResolverTest`,
@@ -568,9 +583,9 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 
 **Acceptance**
 
-- [ ] A threshold leaves an object with too few ratings in the route.
+- [x] A threshold leaves an object with too few ratings in the route.
 
-**Enforced by (the threshold):** `RatingAdmissionTest`, `RouteRequestValidationTest`
+**Enforced by (the threshold):** `RatingAdmissionTest`, `TerminalRulesTest`, `RouteRequestValidationTest`
 
 #### REQ-TRADE-027 — Stop overheads are stored per member; the form is kept per browser
 
@@ -644,9 +659,10 @@ far. One ship's money never funds another ship's purchase. No member balance pre
   any other excluded one; one in an avoided system is unreachable, at a gateway as well.
 - The request names an avoided connection by the orbits of its two gateways. A connection or system
   the graph does not hold is passed over.
-- Both lists are kept per browser like the rest of the form and enter the fingerprint
-  (REQ-TRADE-040). The job says how many of the named connections and systems no longer exist, so
-  that the form can say that they have no effect; its stored request holds only the others.
+- Both lists are kept per browser like the rest of the form, under a key of their own that the
+  starmap reads too (REQ-MAP-005), and enter the fingerprint (REQ-TRADE-040). The job says how many
+  of the named connections and systems no longer exist, so that the form can say that they have no
+  effect; its stored request holds only the others.
 - No jump connection carries a risk value; risk enters only through the two lists.
 
 **Acceptance**
@@ -911,8 +927,9 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 - [x] A job beyond the limit ends the member's oldest one and no other member's.
 - [x] An unreadable entry reads as an expired job, and the next equal request computes anew.
 
-**Enforced by:** `RouteJobsTest`, `RouteJobStoreTest`, `RouteJobsOutageTest`, `RouteJobsControllerTest`,
-`RedisSharedStoreIntegrationTest`, `SharedStoreConfigTest`, `SilentRedisTest`, `StoredRouteTest`
+**Enforced by:** `RouteJobsTest`, `RouteJobStoreTest`, `RouteJobsOutageTest`,
+`RouteJobsControllerTest`, `RedisSharedStoreIntegrationTest`, `SharedStoreConfigTest`,
+`SilentRedisTest`, `StoredRouteTest`
 
 #### REQ-TRADE-040 — Finished jobs are a result cache shared across members
 
@@ -1781,24 +1798,31 @@ routes page and route pages below.
 
 **Acceptance**
 
-- [ ] A save without a readable job result of the member, or with a snapshot in the body, is
+- [x] A save without a readable job result of the member, or with a snapshot in the body, is
   refused.
-- [ ] The stored snapshot equals the job result it was saved from.
+- [x] The stored snapshot equals the job result it was saved from.
+
+**Enforced by:** `SavedRouteServiceTest`, `SavedRoutesControllerTest`
 
 #### REQ-TRADE-081 — A saved route has a name, an optional note and a limit of 50
 
 - A **name** is required, prefilled with the stop sequence (REQ-TRADE-079), at most 80 characters,
   not unique. An optional **note** of at most 500 characters is member free text: it never enters
   audit details, logs, metrics or traces.
+- The person search (REQ-SEC-060) finds the name like any other text. A hit in the note names the
+  member and leaves the text out, as with a loadout's note (REQ-LOADOUT-051).
 - At most **50 saved routes** per member, a named constant; saving at the limit is refused with a
   hint.
 - Deleting asks first and is then immediate and final; the route's shares stay (REQ-TRADE-092).
 
 **Acceptance**
 
-- [ ] The 51st save is refused and stores nothing.
-- [ ] A name over 80 or a note over 500 characters is refused.
+- [x] The 51st save is refused and stores nothing.
+- [x] A name over 80 or a note over 500 characters is refused.
+- [x] A hit of the person search in a note carries no excerpt.
 - [ ] A deleted saved route's shares still open.
+
+**Enforced by:** `SavedRouteServiceTest`, `SavedRoutesControllerTest`, `SavedRouteMentionTest`
 
 #### REQ-TRADE-082 — A saved route locks its label and its content apart
 
@@ -1809,8 +1833,10 @@ routes page and route pages below.
 
 **Acceptance**
 
-- [ ] A rename and a concurrent content update both succeed.
-- [ ] A content update or a delete on a stale content version answers `409` and changes nothing.
+- [x] A rename and a concurrent content update both succeed.
+- [x] A content update or a delete on a stale content version answers `409` and changes nothing.
+
+**Enforced by:** `SavedRouteServiceTest`
 
 #### REQ-TRADE-083 — A saved route belongs to its member alone
 
@@ -1820,8 +1846,10 @@ routes page and route pages below.
 
 **Acceptance**
 
-- [ ] Another member's saved route answers `404` on every verb.
-- [ ] Deleting an account deletes its saved routes.
+- [x] Another member's saved route answers `404` on every verb.
+- [x] Deleting an account deletes its saved routes.
+
+**Enforced by:** `SavedRouteServiceTest`, `SavedRoutesControllerTest`
 
 #### REQ-TRADE-084 — Opening a saved route re-plans its cargo with the request resolved again
 
@@ -1839,15 +1867,22 @@ routes page and route pages below.
 - An avoided connection or system no longer in the system graph is passed over and named in a hint;
   the stored request keeps it until the route is updated. A leg whose detour changed shows its
   detour marker (REQ-TRADE-030) and the hint "Umleitung geändert".
+- A reference that is gone and has no such fallback, such as a terminal, a category or a drive, makes
+  the route "nicht berechenbar" (REQ-TRADE-085). The opening still answers with a job; its result is
+  the old snapshot with the reason, so the route can be edited from there.
 - The opened route is a working state in the planner with the saved route as its source
   (REQ-TRADE-048).
 
 **Acceptance**
 
-- [ ] Opening starts one fast-lane job on the stored stops and no search.
-- [ ] A deleted hangar ship is computed as its type with the marker.
-- [ ] A deleted picked loadout falls back to the active one and says so.
-- [ ] An avoidance gone from the graph yields a hint, and the stored request still holds it.
+- [x] Opening starts one fast-lane job on the stored stops and no search.
+- [x] A deleted hangar ship is computed as its type with the marker.
+- [x] A deleted picked loadout falls back to the active one and says so.
+- [x] An avoidance gone from the graph yields a hint, and the stored request still holds it.
+
+**Enforced by:** `RouteReopeningTest`, `RouteDeviationsTest`, `RouteShipResolverTest`,
+`SavedRoutesControllerTest`
+
 
 #### REQ-TRADE-085 — Deviations stand old beside new and mark hard ones per stop
 
@@ -1856,7 +1891,9 @@ routes page and route pages below.
   member's own mark in the working state, REQ-TRADE-006), a commodity no longer sellable as planned,
   a terminal missing or disabled, a stop no longer reachable, a price stale or expired, stock or
   demand no longer covering the planned quantity, a hangar ship gone.
-- **A hangar ship left with 0 SCU by its loadout** is a hard deviation of the whole route: the old
+- A purchase whose planned sale is no longer possible is marked at the stop that buys: its commodity
+  is no longer sellable as planned. An unknown demand is no deviation.
+- **A hangar ship left with 0 SCU by its loadout**, or with less than its reserve, is a hard deviation of the whole route: the old
   snapshot stays, the route is "nicht berechenbar", and the ship does not drop out of its convoy.
 - A **price change** is highlighted from 10 % (`traderoute.deviation.price-change-percent`); a
   smaller one shows as numbers only.
@@ -1866,8 +1903,11 @@ routes page and route pages below.
 
 **Acceptance**
 
-- [ ] Each hard case marks its stop; a ship with 0 SCU makes the route "nicht berechenbar".
-- [ ] A 9 % price change shows as numbers only; a 10 % change is highlighted.
+- [x] Each hard case marks its stop; a ship with 0 SCU makes the route "nicht berechenbar".
+- [x] A 9 % price change shows as numbers only; a 10 % change is highlighted.
+
+**Enforced by:** `RouteDeviationsTest`, `RouteReopeningTest`
+
 
 #### REQ-TRADE-086 — Opening refreshes a saved route's snapshot unless its content changed meanwhile
 
@@ -1879,16 +1919,21 @@ routes page and route pages below.
 - The refresh is written only while the content version is the one read when the open started, and
   bumps no counter. When the content changed meanwhile, the newer save wins and the refresh is
   dropped.
-- Opening also sets "Zuletzt geöffnet".
+- A computation that was stopped or ran into its deadline refreshes nothing.
+- Opening also sets "Zuletzt geöffnet" and stores how much of the route still stood, for the marker
+  of the list (REQ-TRADE-107).
 - Edits after opening enter the saved route only through "Gespeicherte Route aktualisieren" or "Als
   neue speichern" (REQ-TRADE-106).
 
 **Acceptance**
 
-- [ ] A second open compares with the result of the first.
-- [ ] A content update between an open's start and its write-back stays, and the refresh is
+- [x] A second open compares with the result of the first.
+- [x] A content update between an open's start and its write-back stays, and the refresh is
   dropped.
-- [ ] A refresh leaves both counters unchanged.
+- [x] A refresh leaves both counters unchanged.
+
+**Enforced by:** `RouteReopeningTest`, `SavedRouteServiceTest`
+
 
 ### Shared routes
 
@@ -1910,9 +1955,16 @@ Recorded in [ADR-0476](../adr/0476-shared-routes-are-frozen-copies-behind-a-memb
 
 **Acceptance**
 
-- [ ] A share made from a convoy with a hangar ship holds only types with their effective values.
-- [ ] Updating or deleting the source leaves the share unchanged.
-- [ ] A recipient's response carries no sharer, note or hangar ship.
+- [x] A share made from a convoy with a hangar ship holds only types with their effective values.
+- [x] Updating or deleting the source leaves the share unchanged.
+- [x] A recipient's response carries no sharer, note or hangar ship.
+
+The backend shares a job result or a saved route (`POST /api/v1/trade-routes/shared`); unit and
+mission routes join with their sections. The refusal of a member under a sharing ban comes with the ban
+itself (REQ-LOADOUT-042).
+
+**Enforced by:** `RouteContentTest`, `SharedRouteServiceTest`, `SharedRoutesControllerTest`,
+`RouteShipResolverTest`
 
 #### REQ-TRADE-088 — A share code of ten Crockford Base32 characters opens a shared route
 
@@ -1997,8 +2049,14 @@ calls the same `sharing.api.ShareLookup`. A malformed code spends a call and ans
 
 **Acceptance**
 
-- [ ] Opening a shared route changes nothing stored.
-- [ ] A recipient's saved copy stays after the share is revoked.
+- [x] Opening a shared route changes nothing stored.
+- [x] A recipient's saved copy stays after the share is revoked.
+
+`POST /api/v1/trade-routes/shared/open` takes the code in its body, spends one lookup
+(REQ-TRADE-090) and answers with the route's name and a job. A loadout's code answers there like an
+unknown one.
+
+**Enforced by:** `SharedRoutesControllerTest`, `SharedRouteServiceTest`, `SharedRouteOpeningTest`
 
 #### REQ-TRADE-092 — Shares never expire, and their member revokes them at once
 
@@ -2010,9 +2068,12 @@ calls the same `sharing.api.ShareLookup`. A malformed code spends a call and ans
 
 **Acceptance**
 
-- [ ] A revoked code answers `404` at once, and so does every code of a banned member.
-- [ ] Deleting an account deletes its shares; the recipients' saved copies stay.
-- [ ] Another member's share id answers `404` to a revoke.
+- [x] A revoked code answers `404` at once.
+- [ ] Every code of a banned member answers `404` at once.
+- [x] Deleting an account deletes its shares; the recipients' saved copies stay.
+- [x] Another member's share id answers `404` to a revoke.
+
+**Enforced by:** `SharedRouteServiceTest`, `SharedRoutesControllerTest`
 
 ### Unit routes
 
@@ -2426,9 +2487,11 @@ spec).
 
 **Acceptance**
 
-- [ ] A report outside its scale's values, or availability on an untraded side, is refused with
+- [x] A report outside its scale's values, or availability on an untraded side, is refused with
   `400`.
 - [ ] The `is_buggy` reason and the bug scale carry different labels in both bundles.
+
+**Enforced by:** `StopRatingsControllerTest`, `StopRatingServiceTest`
 
 #### REQ-TRADE-116 — A place is the starmap object of a terminal's station, city, outpost or POI
 
@@ -2443,11 +2506,11 @@ spec).
 
 **Acceptance**
 
-- [ ] Two terminals of one station show one danger aggregate.
+- [x] Two terminals of one station show one danger aggregate.
 - [ ] A terminal whose station is unlinked shows "Ort nicht verknüpft" and stays in a route with a
   danger threshold.
 
-**Enforced by (the place):** `StoredTradeCatalogueIntegrationTest` · **Code:**
+**Enforced by:** `StoredTradeCatalogueIntegrationTest`, `TerminalRulesTest` · **Code:**
 `TerminalPlaceObjects.placeByTerminal`
 
 #### REQ-TRADE-117 — A rating report is one member's observation on one visit
@@ -2466,9 +2529,11 @@ spec).
 
 **Acceptance**
 
-- [ ] A second report on the same UTC day replaces the first; one on the next UTC day adds a row.
-- [ ] The 61st report within an hour answers `429`.
-- [ ] Deleting a member deletes their reports.
+- [x] A second report on the same UTC day replaces the first; one on the next UTC day adds a row.
+- [x] The 61st report within an hour answers `429`.
+- [x] Deleting a member deletes their reports.
+
+**Enforced by:** `StopRatingServiceTest`
 
 #### REQ-TRADE-118 — Ratings are one organisation-wide pool, anonymous to everyone
 
@@ -2481,9 +2546,11 @@ spec).
 
 **Acceptance**
 
-- [ ] No response of the rating reads, the stop ratings page or the route result holds a member id
+- [x] No response of the rating reads, the stop ratings page or the route result holds a member id
   or a single foreign report.
 - [ ] Two members of different org units see the same aggregate.
+
+**Enforced by:** `StopRatingsControllerTest`, `StopRatingServiceTest`
 
 #### REQ-TRADE-119 — A member lists their counting reports and deletes single ones
 
@@ -2494,8 +2561,10 @@ spec).
 
 **Acceptance**
 
-- [ ] A member cannot read or delete another member's report; a foreign id answers `404`.
-- [ ] A report that stopped counting is gone from the list.
+- [x] A member cannot read or delete another member's report; a foreign id answers `404`.
+- [x] A report that stopped counting is gone from the list.
+
+**Enforced by:** `StopRatingServiceTest`, `StopRatingsControllerTest`
 
 #### REQ-TRADE-120 — An admin resets all reports of one object on one scale
 
@@ -2504,11 +2573,14 @@ spec).
   reports removed and never who reported.
 - It sits on the place page (REQ-TRADE-129) behind the confirm dialog that names the consequence.
   The new aggregate follows with the next data version.
+- A reset also reaches an object that has left the catalogue; one that removes nothing is not audited.
 
 **Acceptance**
 
-- [ ] A reset removes exactly the reports of its object and scale.
+- [x] A reset removes exactly the reports of its object and scale.
 - [ ] A non-admin sees no reset and is refused by the backend.
+
+**Enforced by:** `StopRatingServiceTest`, `StopRatingsControllerTest`
 
 ### Rating aggregate
 
@@ -2522,7 +2594,9 @@ spec).
 
 **Acceptance**
 
-- [ ] A danger report 14 days old weighs half of a new one; one 57 days old does not count.
+- [x] A danger report 14 days old weighs half of a new one; one 57 days old does not count.
+
+**Enforced by:** `RatingLifeTest`
 
 #### REQ-TRADE-122 — A patch change ends bug and availability reports, not danger
 
@@ -2532,8 +2606,10 @@ spec).
 
 **Acceptance**
 
-- [ ] After a patch change goes live, a bug report from before it no longer counts; a danger report
+- [x] After a patch change goes live, a bug report from before it no longer counts; a danger report
   from before it still does.
+
+**Enforced by:** `RatingLifeTest`, `StopRatingServiceTest`
 
 #### REQ-TRADE-123 — A daily job deletes the reports that stopped counting
 
@@ -2543,7 +2619,9 @@ spec).
 
 **Acceptance**
 
-- [ ] A run deletes exactly the reports that stopped counting and reports both counts.
+- [x] A run deletes exactly the reports that stopped counting and reports both counts.
+
+**Enforced by:** `StopRatingServiceTest`
 
 #### REQ-TRADE-124 — One member, one vote
 
@@ -2558,9 +2636,11 @@ spec).
 
 **Acceptance**
 
-- [ ] Ten reports of one member and one report of another weigh alike when their newest reports are
+- [x] Ten reports of one member and one report of another weigh alike when their newest reports are
   equally old.
-- [ ] A member's shares in the distribution sum to the member's weight.
+- [x] A member's shares in the distribution sum to the member's weight.
+
+**Enforced by:** `RatingAggregationTest`
 
 #### REQ-TRADE-125 — Below the minimum count an aggregate is shown, marked, and filters nothing
 
@@ -2573,6 +2653,8 @@ spec).
 
 - [ ] Two members' danger reports show the mean marked "wenige Meldungen" and exclude nothing.
 
+**Enforced by:** `RatingAggregationTest`, `TerminalRulesTest`
+
 #### REQ-TRADE-126 — Danger and bugs show a mean; availability a reliability
 
 - Danger and bugs: the mean with one decimal, the member count and the age of the newest report
@@ -2582,18 +2664,24 @@ spec).
 
 **Acceptance**
 
-- [ ] The shown mean, count and age match the aggregate of the data version.
+- [x] The shown mean, count and age match the aggregate of the data version.
+
+**Enforced by:** `RatingAggregationTest`, `RouteDescriberTest`
 
 #### REQ-TRADE-127 — Aggregates are built hourly into the data version
 
-- The aggregates are computed hourly with the snapshot build and belong to the data version
+- The aggregates stand for the last full hour, so every replica gets the same ones, and belong to
+  the data version
   (REQ-TRADE-043), so routes, the stop ratings page and the result cache see the same values.
 - A member's own new report shows at once beside the aggregate as "deine Meldung"; it enters the
-  aggregate with the next build.
+  aggregate with the next build. A route result carries the aggregates of its data version at every
+  stop and trade.
 
 **Acceptance**
 
-- [ ] A new report changes no aggregate before the next build and shows at once as "deine Meldung".
+- [x] A new report changes no aggregate before the next build and shows at once as "deine Meldung".
+
+**Enforced by:** `StopRatingServiceTest`, `RouteDataKeeperTest`
 
 #### REQ-TRADE-128 — Rating thresholds exclude by place, terminal or commodity side
 
@@ -2605,8 +2693,10 @@ spec).
 
 **Acceptance**
 
-- [ ] A danger threshold of 3 excludes both terminals of a place with danger 3.5 from 3 members.
-- [ ] An availability threshold removes only the one commodity side, not the terminal.
+- [x] A danger threshold of 3 excludes both terminals of a place with danger 3.5 from 3 members.
+- [x] An availability threshold removes only the one commodity side, not the terminal.
+
+**Enforced by:** `TerminalRulesTest`, `RouteMarketTest`
 
 ### Rating surfaces
 
@@ -3173,7 +3263,7 @@ On top of REQ-TRADE-165:
 **Acceptance**
 
 - [ ] A unit member who did not contribute an entry is refused its update and its deletion.
-- [ ] A member without `ADMIN` is refused the rating reset by the backend.
+- [x] A member without `ADMIN` is refused the rating reset by the backend.
 
 #### REQ-TRADE-167 — The switch `traderoutes.enabled` is a system setting, off by default
 
@@ -3289,7 +3379,7 @@ A new `AuditDomain` `TRADE_ROUTE` ("Handelsrouten"), `ADMIN` only like every are
 - [ ] Each write of the table records exactly one event of its type, in the transaction of the write.
 - [ ] A saved-route write from a client records its event with the client id.
 - [ ] A cleanup run that deleted nothing records no event.
-- [ ] Deleting an account with saved routes and shares records one purge summary with both counts.
+- [x] Deleting an account with saved routes and shares records one purge summary with both counts.
 - [x] The Handelsrouten tab offers every type of the area with a label in both languages.
 
 **Enforced by:** `AuditEventTypeTest`, `AuditReportServiceTest`, `AdminAuditLogPageControllerTest`,
@@ -3304,7 +3394,9 @@ A new `AuditDomain` `TRADE_ROUTE` ("Handelsrouten"), `ADMIN` only like every are
 
 **Acceptance**
 
-- [ ] A route named with a member's handle records no handle in its label or details.
+- [x] A route named with a member's handle records no handle in its label or details.
+
+**Enforced by:** `SavedRouteServiceTest`
 
 #### REQ-TRADE-172 — Mission routes are audited in `MISSION`
 

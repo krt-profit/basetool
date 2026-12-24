@@ -38,4 +38,15 @@ public interface LoadoutItemValuesReader {
   @NotNull
   @Unmodifiable
   Map<UUID, LoadoutItemValues> read(@NotNull Collection<UUID> itemIds);
+
+  /**
+   * Reads the values of some factory parts that are no catalogue items (REQ-P4K-123), with one
+   * query.
+   *
+   * @param itemGuids the parts' GUIDs in the game files
+   * @return the values by GUID, without an entry for a part that is not stored
+   */
+  @NotNull
+  @Unmodifiable
+  Map<UUID, LoadoutItemValues> readFactoryParts(@NotNull Collection<UUID> itemGuids);
 }

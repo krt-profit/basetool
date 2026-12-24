@@ -38,10 +38,10 @@ import tools.jackson.databind.JsonNode;
 final class P4kReducedJumpPoints {
 
   /** The jump configurations of the gate entities. */
-  private static final String CONFIGURATIONS = "configurations.jumpPointConfigurations";
+  static final String CONFIGURATIONS = "configurations.jumpPointConfigurations";
 
   /** The placed jump points with their gate entities. */
-  private static final String ENDPOINTS = "placements.jumpEndpoints";
+  static final String ENDPOINTS = "placements.jumpEndpoints";
 
   /** The datasets this part reads. */
   static final Set<String> PATHS = Set.of(CONFIGURATIONS, ENDPOINTS);

@@ -132,23 +132,6 @@ class LoadoutEquipmentStore {
   }
 
   /**
-   * Copies the entries and the weapon assignments of a loadout into a new one.
-   *
-   * @param sourceId the loadout to copy
-   * @param targetId the new loadout, which has none
-   * @return how many entries were copied
-   */
-  @Transactional(propagation = Propagation.MANDATORY)
-  public int copy(@NotNull UUID sourceId, @NotNull UUID targetId) {
-    List<LoadoutEntry> copies =
-        stored(sourceId).stream().map(entry -> row(targetId, entry)).toList();
-    entries.saveAllAndFlush(copies);
-    assignments.saveAllAndFlush(
-        assignmentRows(sourceId).stream().map(row -> row(targetId, assignment(row))).toList());
-    return copies.size();
-  }
-
-  /**
    * Counts the entries of a loadout.
    *
    * @param loadoutId the loadout

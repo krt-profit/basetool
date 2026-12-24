@@ -51,4 +51,14 @@ public record StarmapConnectionDto(
         connection.second().starSystemId(),
         connection.second().orbitName());
   }
+
+  /**
+   * Whether the tunnel has an end in a star system.
+   *
+   * @param systemId the star system
+   * @return {@code true} when either end lies there
+   */
+  boolean touches(@NotNull UUID systemId) {
+    return firstSystemId.equals(systemId) || secondSystemId.equals(systemId);
+  }
 }

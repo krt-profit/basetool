@@ -31,7 +31,7 @@ enum MeasurementOutcome {
   /** Every value is known and at least one is an estimate. */
   ESTIMATED,
 
-  /** A distance is unknown, or a ship was given and a time is. */
+  /** A distance is unknown, or a ship was given and a time that could be known is. */
   UNKNOWN,
 
   /** A section cannot be flown. */
@@ -66,9 +66,14 @@ enum MeasurementOutcome {
         .anyMatch(section -> section.status() == MeasuredSectionStatus.UNREACHABLE)) {
       return UNREACHABLE;
     }
-    if (answer.metres() == null || (timed && answer.seconds() == null)) {
+    if (answer.metres() == null
+        || (timed && answer.sections().stream().anyMatch(MeasurementOutcome::lacksTime))) {
       return UNKNOWN;
     }
     return answer.distanceEstimated() || answer.timeEstimated() ? ESTIMATED : COMPLETE;
+  }
+
+  private static boolean lacksTime(@NotNull MeasuredSectionDto section) {
+    return section.seconds() == null && section.untimed() == null;
   }
 }

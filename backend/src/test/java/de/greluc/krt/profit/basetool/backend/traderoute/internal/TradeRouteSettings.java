@@ -48,12 +48,13 @@ public final class TradeRouteSettings {
     TradeRouteProperties defaults = BoundProperties.defaults(TradeRouteProperties.class);
     return new TradeRouteProperties(
         new TradeRouteProperties.Limits(search, route),
-        defaults.prices(),
         defaults.availability(),
         defaults.snapshot(),
         defaults.time(),
         defaults.search(),
-        defaults.jobs());
+        defaults.jobs(),
+        defaults.deviation(),
+        defaults.ratings());
   }
 
   /**
@@ -67,7 +68,6 @@ public final class TradeRouteSettings {
     TradeRouteProperties.Jobs jobs = defaults.jobs();
     return new TradeRouteProperties(
         defaults.limits(),
-        defaults.prices(),
         defaults.availability(),
         defaults.snapshot(),
         defaults.time(),
@@ -79,6 +79,8 @@ public final class TradeRouteSettings {
             jobs.longQueue(),
             jobs.fastQueue(),
             jobs.kept(),
-            jobs.redisEnabled()));
+            jobs.redisEnabled()),
+        defaults.deviation(),
+        defaults.ratings());
   }
 }

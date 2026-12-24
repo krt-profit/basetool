@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.StoragePlaceCreateRequest;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ManufacturerRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarSystemRepository;
@@ -173,8 +174,10 @@ class FeatureExpansionTest {
     UUID seededId = seeded.getId();
     long countBefore = locationRepository.count();
 
-    Location toCreate = new Location();
-    toCreate.setName("Terra Prime");
+    UUID node = TestPlaces.visibleNode(jdbc);
+    StoragePlaceCreateRequest toCreate =
+        new StoragePlaceCreateRequest(
+            "Terra Prime", null, false, false, node, TestPlaces.guidOf(jdbc, node));
     mockMvc
         .perform(
             post("/api/v1/locations")

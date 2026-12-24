@@ -39,6 +39,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param straightMetres the straight line in metres where the flown path differs from it within one
  *     star system, else {@code null}
  * @param seconds the flight time in seconds, or {@code null} when none is known
+ * @param untimed why the section never has a flight time, or {@code null}
  * @param estimates why the values are an estimate, empty when they are none
  * @param path the points of the way in flying order, empty without a known way
  * @param steps the way between each two points of the path
@@ -51,6 +52,7 @@ public record MeasuredSectionDto(
     @Nullable Double metres,
     @Nullable Double straightMetres,
     @Nullable Double seconds,
+    @Nullable UntimedReason untimed,
     @NotNull @Unmodifiable Set<TravelEstimate> estimates,
     @NotNull @Unmodifiable List<MeasuredPathPointDto> path,
     @NotNull @Unmodifiable List<MeasuredStepDto> steps,
@@ -70,22 +72,27 @@ public record MeasuredSectionDto(
    * Takes a leg of the travel model.
    *
    * @param leg the leg
+   * @param untimed why it has no flight time whatever the ship, or {@code null}
    * @param shown the objects the map shows, the only ones a path may name
    * @return the section
    */
   @NotNull
-  static MeasuredSectionDto of(@NotNull TravelLeg leg, @NotNull Set<UUID> shown) {
+  static MeasuredSectionDto of(
+      @NotNull TravelLeg leg, @Nullable UntimedReason untimed, @NotNull Set<UUID> shown) {
     return switch (leg) {
+      case TravelLeg.Known known when isUntold(known) ->
+          withoutWay(MeasuredSectionStatus.UNKNOWN, TravelGap.NO_DISTANCE, Set.of());
       case TravelLeg.Known known ->
           new MeasuredSectionDto(
               MeasuredSectionStatus.KNOWN,
               known.metres(),
               isStraight(known.sections()) ? null : known.straightMetres(),
-              known.seconds(),
+              untimed == null ? known.seconds() : null,
+              untimed,
               known.estimates(),
               known.path().stream().map(point -> MeasuredPathPointDto.of(point, shown)).toList(),
               known.sections().stream().map(MeasuredStepDto::of).toList(),
-              MeasuredDetourDto.of(known.detour()),
+              MeasuredDetourDto.of(known.detour(), untimed == null),
               null,
               Set.of());
       case TravelLeg.Unknown unknown ->
@@ -93,6 +100,14 @@ public record MeasuredSectionDto(
       case TravelLeg.Unreachable unreachable ->
           withoutWay(MeasuredSectionStatus.UNREACHABLE, null, unreachable.reasons());
     };
+  }
+
+  /**
+   * Whether a leg has no length only because one position or orbit stands in for both ends
+   * (REQ-MAP-003).
+   */
+  private static boolean isUntold(@NotNull TravelLeg.Known leg) {
+    return leg.metres() == 0 && leg.estimates().stream().anyMatch(TravelEstimate::isOfDistance);
   }
 
   /** Whether a path is one jump at most, so that it is the straight line itself. */
@@ -107,6 +122,6 @@ public record MeasuredSectionDto(
       @Nullable TravelGap gap,
       @NotNull Set<ClosureReason> closures) {
     return new MeasuredSectionDto(
-        status, null, null, null, Set.of(), List.of(), List.of(), null, gap, closures);
+        status, null, null, null, null, Set.of(), List.of(), List.of(), null, gap, closures);
   }
 }

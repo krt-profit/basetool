@@ -29,7 +29,7 @@ import org.jetbrains.annotations.Nullable;
  * @param id the terminal
  * @param name its name
  * @param code its short code, or {@code null}
- * @param type its UEX type, e.g. {@code commodity}, or {@code null}
+ * @param kind what it is for
  */
 public record MapTerminalFacts(
-    @NotNull UUID id, @NotNull String name, @Nullable String code, @Nullable String type) {}
+    @NotNull UUID id, @NotNull String name, @Nullable String code, @NotNull MapTerminalKind kind) {}

@@ -1658,6 +1658,62 @@
     } ],
     "truncated" : false
   }, {
+    "key" : "tradeRoutesSaved",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "name" : "Saved run",
+      "note" : "Saved note",
+      "title" : "A → B",
+      "request" : "{}",
+      "stop_count" : 2,
+      "ship_count" : 1,
+      "profit" : 1500,
+      "seconds" : null,
+      "profit_per_hour" : null,
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>",
+      "last_opened_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "tradeRoutesShared",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "name" : "Shared run",
+      "title" : "A → B",
+      "request" : "{}",
+      "stop_count" : 2,
+      "ship_count" : 1,
+      "profit" : 1500,
+      "seconds" : null,
+      "profit_per_hour" : null,
+      "created_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "tradeRouteStopRatings",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "scale" : "BUGS",
+      "place_id" : null,
+      "terminal_id" : "<uuid>",
+      "commodity_id" : null,
+      "side" : null,
+      "rating" : 2,
+      "reported_at" : "<instant>",
+      "origin" : "web"
+    } ],
+    "truncated" : false
+  }, {
     "key" : "registrationDecisionsMade",
     "right" : "ART_15",
     "activity" : "ACCOUNT",

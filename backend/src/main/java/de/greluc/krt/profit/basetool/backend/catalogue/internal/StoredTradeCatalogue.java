@@ -86,9 +86,7 @@ class StoredTradeCatalogue implements TradeCatalogueReader {
             trade.findPlaces(),
             trade.findStarmapParents().stream()
                 .collect(Collectors.toMap(StarmapParentRow::getId, StarmapParentRow::getParentId)));
-    Map<UUID, UUID> objects =
-        terminalPlaces.byTerminal().entrySet().stream()
-            .collect(Collectors.toMap(entry -> entry.getKey().id(), Map.Entry::getValue));
+    Map<UUID, UUID> objects = terminalPlaces.byTerminal();
     Map<UUID, UUID> placeObjects = terminalPlaces.placeByTerminal();
     return trade.findTerminals().stream()
         .map(terminal ->

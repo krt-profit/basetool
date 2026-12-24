@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.kernel.AbstractEntity;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ErkulLink;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLimits;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -63,7 +65,7 @@ public class Loadout extends AbstractEntity<UUID> {
   private int place;
 
   /** The name, unique per ship ignoring case. */
-  @Column(nullable = false, length = LoadoutText.MAX_NAME)
+  @Column(nullable = false, length = LoadoutLimits.MAX_NAME)
   private String name;
 
   /** The link to a build on erkul.games, or {@code null}; nothing requests it (ADR-0492). */

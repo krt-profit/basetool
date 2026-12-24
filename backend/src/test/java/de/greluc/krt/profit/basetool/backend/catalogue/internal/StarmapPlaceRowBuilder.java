@@ -188,6 +188,7 @@ final class StarmapPlaceRowBuilder {
         live,
         terminalType,
         null,
-        false);
+        false,
+        true);
   }
 }

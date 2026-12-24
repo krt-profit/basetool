@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotPartDto;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -35,7 +36,9 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param formulaVersion the version of p4kx's formula contract they are computed by (REQ-LCALC-002)
  * @param dormant whether the ship type carries no loadouts at present, so nothing is computed
  * @param standIns the slots whose entry does not hold, with the factory part that counts in its
- *     place
+ *     place, then the entries whose slot is gone, without a part
+ * @param withoutBlueprint the crafted parts that count at their factory values, since it is not
+ *     known which blueprint made them
  * @param values the values, or {@code null} for a dormant loadout
  */
 public record LoadoutCalculationDto(
@@ -45,6 +48,7 @@ public record LoadoutCalculationDto(
     int formulaVersion,
     boolean dormant,
     @NotNull @Unmodifiable List<SlotPartDto> standIns,
+    @NotNull @Unmodifiable List<SlotPartDto> withoutBlueprint,
     @Nullable LoadoutValuesDto values) {
 
   /**
@@ -55,10 +59,12 @@ public record LoadoutCalculationDto(
    * @param buildVersion the version of the Build
    * @param formulaVersion the version of the formula contract
    * @param dormant whether nothing is computed
-   * @param standIns the slots a factory part stands in on
+   * @param standIns the slots whose entry does not hold
+   * @param withoutBlueprint the crafted parts of an unknown blueprint
    * @param values the values
    */
   public LoadoutCalculationDto {
     standIns = List.copyOf(standIns);
+    withoutBlueprint = List.copyOf(withoutBlueprint);
   }
 }

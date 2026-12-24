@@ -88,6 +88,7 @@ game_item_resource_output catalogue
 game_item_signature catalogue
 game_item_stat catalogue
 game_item_tags catalogue
+game_item_unstated_draw catalogue
 game_item_weapon_mode catalogue
 hangar_loaner_hidden hangar
 inventory_item inventory
@@ -130,6 +131,7 @@ loaner_matrix_row_loaner catalogue
 loaner_matrix_text catalogue
 loaner_matrix_text_ship_type catalogue
 loaner_pair_override catalogue
+loadout_factory_part catalogue
 location catalogue
 manufacturer catalogue
 manufacturer_p4k_alias catalogue
@@ -270,7 +272,10 @@ supply_unit_setting supply
 system_setting admin
 terminal catalogue
 terms_acceptance identity
+trade_route_saved traderoute
+trade_route_shared traderoute
 trade_route_stop_overheads traderoute
+trade_route_stop_rating traderoute
 uex_category catalogue
 user_approval_event identity
 user_roles identity

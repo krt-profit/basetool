@@ -23,9 +23,10 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueFreshness;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueFreshnessReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
-import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutPartDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotPartDto;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -61,9 +62,9 @@ public class LoadoutCalculationService {
    * @param shipId the ship
    * @param request the slots the member sets
    * @return the values, without them for a ship whose type carries no loadouts
-   * @throws NotFoundException when the member has no such ship, or the catalogue no such item
-   * @throws BadRequestException when two entries name the same slot
-   * @throws LoadoutRefusedException when a quality names no recipe position
+   * @throws NotFoundException when the member has no such ship
+   * @throws LoadoutRefusedException when the catalogue lacks a named item, a slot is named twice or
+   *     a quality is not allowed
    */
   public @NotNull LoadoutCalculationDto calculate(
       @NotNull UUID userId, @NotNull UUID shipId, @NotNull LoadoutCalculationRequest request) {
@@ -72,11 +73,10 @@ public class LoadoutCalculationService {
       ShipType type = ship.getShipType();
       if (!ships.carriesLoadouts(ship)) {
         return new LoadoutCalculationDto(
-            shipId, type.getId(), build(), FORMULA_VERSION, true, List.of(), null);
+            shipId, type.getId(), build(), FORMULA_VERSION, true, List.of(), List.of(), null);
       }
       LoadoutEquipment equipment =
-          LoadoutEquipment.of(
-              request.entries().stream().map(SlotEntryRequest::entry).toList(), List.of(), null);
+          LoadoutEquipment.of(LoadoutRequests.entries(request.entries()), List.of(), null);
       ResolvedLoadout resolved =
           LoadoutResolver.resolve(
               type.getId(), equipment, rules.catalogueOf(type.getId(), equipment));
@@ -88,6 +88,7 @@ public class LoadoutCalculationService {
           FORMULA_VERSION,
           false,
           standIns(resolved),
+          parts.stream().filter(CountedPart::blueprintUnknown).map(CountedPart::named).toList(),
           new LoadoutValuesDto(
               DamageValues.of(parts),
               DefenceValues.of(parts, type.getHealth()),
@@ -101,10 +102,11 @@ public class LoadoutCalculationService {
   }
 
   /**
-   * Lists the slots on which a factory part counts in place of an entry.
+   * Lists the slots whose entry does not hold.
    *
    * @param resolved the resolved loadout
-   * @return the slots with the factory part, in game order
+   * @return the slots with the factory part that counts there, in game order, then the slots the
+   *     ship no longer has
    */
   private static @NotNull List<SlotPartDto> standIns(@NotNull ResolvedLoadout resolved) {
     List<SlotPartDto> named = new ArrayList<>();
@@ -113,6 +115,7 @@ public class LoadoutCalculationService {
         named.add(new SlotPartDto(slot.path(), LoadoutPartDto.ofNullable(slot.item())));
       }
     });
+    resolved.withoutSlot().forEach(entry -> named.add(new SlotPartDto(entry.slot(), null)));
     return named;
   }
 }

@@ -40,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCod
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
@@ -83,7 +84,8 @@ class RouteReachabilityTest {
           Set.of(),
           Map.of(),
           RouteQueries.LOADING,
-          List.of());
+          List.of(),
+          RouteRatings.NONE);
 
   private final StarmapGeometry geometry =
       StarmapGeometry.of(
@@ -254,6 +256,7 @@ class RouteReachabilityTest {
     return new FlyingShip(
         new RouteShip(id("type"), 100, null, drive != null, List.of()),
         null,
+        RouteWorld.hold(100),
         drive == null ? null : TestDrives.known(drive),
         size,
         null);

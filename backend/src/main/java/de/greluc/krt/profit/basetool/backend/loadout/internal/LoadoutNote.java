@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLimits;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -52,11 +53,11 @@ public class LoadoutNote {
   private UUID loadoutId;
 
   /** The slot's path as the catalogue spelled it. */
-  @Column(name = "slot_path", nullable = false, length = SlotEntry.MAX_PATH)
+  @Column(name = "slot_path", nullable = false, length = LoadoutLimits.MAX_SLOT_PATH)
   private String slotPath;
 
   /** The text. */
-  @Column(name = "note", nullable = false, length = LoadoutText.MAX_NOTE)
+  @Column(name = "note", nullable = false, length = LoadoutLimits.MAX_NOTE)
   private String text;
 
   /** The counter of this note, echoed by the client that changes it. */

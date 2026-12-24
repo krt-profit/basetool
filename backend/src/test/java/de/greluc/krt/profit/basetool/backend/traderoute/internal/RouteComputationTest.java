@@ -26,17 +26,18 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpConnection;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpGateway;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceRules;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import de.greluc.krt.profit.basetool.backend.travel.api.ClosedTunnel;
@@ -50,7 +51,6 @@ import de.greluc.krt.profit.basetool.backend.travel.api.TravelGap;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelLeg;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelPlace;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -68,8 +68,7 @@ class RouteComputationTest {
   private static final PathPoint WAYPOINT = new PathPoint.MapObject(new UUID(1, 2));
   private static final PathPoint TO = new PathPoint.UnlinkedTerminal(CITY);
 
-  private static final PriceRules PRICE_RULES =
-      new PriceRules(Duration.ofDays(7), Duration.ofDays(15), 3, 5);
+  private static final PriceRules PRICE_RULES = new PriceRules(new TradePriceLimits(7, 15), 3, 5);
   private static final RouteCatalogue NO_CATALOGUE =
       new RouteCatalogue(Set.of(), Map.of(), Set.of(), Map.of(), RouteQueries.LOADING, List.of());
 
@@ -139,7 +138,7 @@ class RouteComputationTest {
         mock(RouteRequest.class),
         RouteQueries.with(RouteObjective.MAX_PROFIT),
         Set.of(),
-        new RouteData(NO_CATALOGUE, geometry, PRICE_RULES, "v1"),
+        new RouteData(NO_CATALOGUE, geometry, PRICE_RULES, RouteRatings.NONE, "v1"),
         snapshot(),
         TravelConditions.WITHOUT_SHIP,
         List.of(),
@@ -153,7 +152,8 @@ class RouteComputationTest {
         Set.of(),
         Map.of(ORE, new RouteCommodity(ORE, Set.of(), false, Set.of())),
         RouteQueries.LOADING,
-        List.of(offer(MINE, TradeSide.PURCHASE, 100), offer(CITY, TradeSide.SALE, 200)));
+        List.of(offer(MINE, TradeSide.PURCHASE, 100), offer(CITY, TradeSide.SALE, 200)),
+        RouteRatings.NONE);
   }
 
   private static RouteTerminal terminal(UUID id) {
@@ -162,7 +162,8 @@ class RouteComputationTest {
   }
 
   private static RouteOffer offer(UUID terminal, TradeSide side, long price) {
-    return new RouteOffer(terminal, ORE, side, price, 500, PriceAge.FRESH, true, Instant.EPOCH);
+    return new RouteOffer(
+        terminal, ORE, side, price, 500, TradePriceAge.FRESH, true, Instant.EPOCH);
   }
 
   private static JumpConnection tunnel() {

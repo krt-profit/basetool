@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.support;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
+import java.util.Objects;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -60,7 +61,8 @@ public final class TestPlaces {
   public static UUID insertLocation(
       @NotNull JdbcTemplate jdbc, @NotNull UUID id, @NotNull String name) {
     insertNode(jdbc, id);
-    jdbc.update("INSERT INTO location (id, name, hidden) VALUES (?, ?, false)", id, name);
+    jdbc.update(
+        "INSERT INTO location (id, version, name, hidden) VALUES (?, 0, ?, false)", id, name);
     return id;
   }
 
@@ -123,6 +125,19 @@ public final class TestPlaces {
     UUID id = UUID.randomUUID();
     insertNode(jdbc, id);
     return id;
+  }
+
+  /**
+   * Reads the P4K GUID of a starmap object.
+   *
+   * @param jdbc the test's JDBC template
+   * @param id the object's id
+   * @return its GUID
+   */
+  @NotNull
+  public static UUID guidOf(@NotNull JdbcTemplate jdbc, @NotNull UUID id) {
+    return Objects.requireNonNull(
+        jdbc.queryForObject("SELECT p4k_uuid FROM starmap_object WHERE id = ?", UUID.class, id));
   }
 
   private static void insertNode(@NotNull JdbcTemplate jdbc, @NotNull UUID id) {

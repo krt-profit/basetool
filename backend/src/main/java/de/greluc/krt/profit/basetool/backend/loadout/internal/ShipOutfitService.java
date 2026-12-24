@@ -54,7 +54,8 @@ public class ShipOutfitService implements ShipOutfitReader {
     if (choices.size() > MAX_SHIPS) {
       throw new IllegalArgumentException("At most " + MAX_SHIPS + " ships per read");
     }
-    List<ResolvedOutfit> resolved = outfits.resolve(choices);
+    List<ResolvedOutfit> resolved =
+        outfits.resolve(choices, slot -> DriveSlot.isDrive(slot) || CargoGrids.mayHoldGrid(slot));
     List<ShipDrive> flown =
         drives.flownWith(
             resolved.stream()

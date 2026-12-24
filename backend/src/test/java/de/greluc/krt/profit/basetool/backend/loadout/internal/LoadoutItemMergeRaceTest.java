@@ -24,10 +24,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopyRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
@@ -45,10 +52,12 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
 
 /**
- * A save that meets an item merge waits for it without holding its loadout, so the merge finishes
- * and the save is refused as stale (REQ-LOADOUT-015, REQ-LOADOUT-020).
+ * A write that names an item a merge retires waits for the merge without holding what the merge
+ * locks, so the merge finishes: a save and a copy are refused as stale, an undo leaves the item out
+ * (REQ-LOADOUT-015, REQ-LOADOUT-019, REQ-LOADOUT-020).
  */
 @SpringBootTest
 class LoadoutItemMergeRaceTest {
@@ -59,6 +68,7 @@ class LoadoutItemMergeRaceTest {
   @Autowired private LoadoutItemReassignment participant;
   @Autowired private LoadoutEquipmentService service;
   @Autowired private LoadoutService loadouts;
+  @Autowired private LoadoutMementos mementos;
   @Autowired private GameItemRepository items;
   @Autowired private TransactionTemplate transactions;
   @Autowired private JdbcTemplate jdbc;
@@ -69,6 +79,7 @@ class LoadoutItemMergeRaceTest {
 
   private EquipmentFixtures parts;
   private User member;
+  private UUID ship;
   private UUID loadout;
   private UUID survivor;
 
@@ -83,13 +94,8 @@ class LoadoutItemMergeRaceTest {
     survivor = parts.item("Survivor", "Shield", 1);
     parts.recordIn(committed);
     member = hangar.user("member");
-    loadout =
-        loadouts
-            .create(
-                member.getId(),
-                hangar.ship(member, parts.type).getId(),
-                new LoadoutCreateRequest("Escort", null))
-            .id();
+    ship = hangar.ship(member, parts.type).getId();
+    loadout = loadouts.create(member.getId(), ship, new LoadoutCreateRequest("Escort", null)).id();
   }
 
   @Test
@@ -116,23 +122,65 @@ class LoadoutItemMergeRaceTest {
     assertThat(stored.equipmentVersion()).isZero();
   }
 
-  /**
-   * Starts a merge, lets a save run into its lock and finishes the merge.
-   *
-   * @param version the counter the save echoes
-   * @param entries what the save sets
-   */
+  @Test
+  void aCopyOfALoadoutThatNamesTheRetiredItem_isStale_andStoresNothing() throws Exception {
+    save(0, EquipmentFixtures.entry(EquipmentFixtures.SHIELD, parts.otherShield));
+
+    assertRefusedAsStale(() ->
+        loadouts
+            .copy(member.getId(), loadout, new LoadoutCopyRequest("Escort 2"), NotesAccess.GRANTED)
+            .loadout());
+
+    assertThat(loadouts.view(member.getId(), ship).loadouts()).hasSize(1);
+    assertThat(service.view(member.getId(), loadout).entries())
+        .containsExactly(EquipmentFixtures.stored(EquipmentFixtures.SHIELD, survivor));
+  }
+
+  @Test
+  void anUndoThatRestoresTheRetiredItem_leavesItOut() throws Exception {
+    save(
+        0,
+        EquipmentFixtures.entry(EquipmentFixtures.SHIELD, parts.otherShield),
+        EquipmentFixtures.entry(AFT, survivor));
+    JsonNode captured = transactions.execute(_ -> mementos.capture(ship));
+    loadouts.delete(member.getId(), loadout);
+
+    againstMerge(() ->
+            transactions.executeWithoutResult(
+                _ -> mementos.restore(ship, Objects.requireNonNull(captured))))
+        .get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+
+    UUID restored = loadouts.view(member.getId(), ship).loadouts().getFirst().id();
+    assertThat(service.view(member.getId(), restored).entries())
+        .containsExactly(EquipmentFixtures.stored(AFT, survivor));
+  }
+
   private void assertRefusedAsStale(long version, SlotEntryRequest... entries) throws Exception {
+    assertRefusedAsStale(() -> save(version, entries));
+  }
+
+  private void assertRefusedAsStale(Runnable write) throws Exception {
+    Future<?> refused = againstMerge(write);
+    assertThatThrownBy(() -> refused.get(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+        .isInstanceOf(ExecutionException.class)
+        .hasCauseInstanceOf(ObjectOptimisticLockingFailureException.class);
+  }
+
+  /**
+   * Starts a merge, lets a write run into its lock and finishes the merge.
+   *
+   * @param write the write
+   * @return the finished write
+   */
+  private Future<?> againstMerge(Runnable write) throws Exception {
     CountDownLatch locked = new CountDownLatch(1);
     try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
       Future<?> merge = pool.submit(() -> merge(locked));
       assertThat(locked.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
-      Future<?> save = pool.submit(() -> save(version, entries));
+      Future<?> written = pool.submit(write);
 
       merge.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-      assertThatThrownBy(() -> save.get(TIMEOUT_SECONDS, TimeUnit.SECONDS))
-          .isInstanceOf(ExecutionException.class)
-          .hasCauseInstanceOf(ObjectOptimisticLockingFailureException.class);
+      return written;
     }
   }
 
@@ -141,7 +189,7 @@ class LoadoutItemMergeRaceTest {
       items.lockReconciliationRows(List.of(parts.otherShield, survivor));
       locked.countDown();
       Integer self = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
-      Awaitility.await("the save waits for the merge")
+      Awaitility.await("the write waits for the merge")
           .pollInSameThread()
           .pollInterval(Duration.ofMillis(20))
           .atMost(Duration.ofSeconds(TIMEOUT_SECONDS))

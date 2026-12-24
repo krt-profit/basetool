@@ -28,9 +28,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCommodityFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePlaceKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalFacts;
 import de.greluc.krt.profit.basetool.backend.service.RecordingTransactionManager;
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -105,16 +107,28 @@ class RouteDataVersionTest {
     assertThat(versionAfter(Duration.ofDays(1))).isEqualTo(before);
   }
 
+  @Test
+  void otherAgeLimitsAreANewVersion() {
+    assertThat(versionAfter(Duration.ofDays(1), new TradePriceLimits(6, 15)))
+        .isNotEqualTo(versionAfter(Duration.ofDays(1)));
+  }
+
   private String versionAfter(Duration age) {
+    return versionAfter(age, new TradePriceLimits(7, 15));
+  }
+
+  private String versionAfter(Duration age, TradePriceLimits limits) {
     TradeRouteProperties properties = BoundProperties.defaults(TradeRouteProperties.class);
     TradeRouteSwitch tool = mock(TradeRouteSwitch.class);
     when(tool.isEnabled()).thenReturn(true);
     return new RouteDataKeeper(
             new RouteCatalogueReader(catalogue, new CatalogueLoadingRules(properties)),
+            _ -> RouteRatings.NONE,
             () -> geometry,
             tool,
             mock(TradeRouteLiveSync.class),
             properties,
+            limits,
             Clock.fixed(REPORTED.plus(age), ZoneOffset.UTC),
             new RecordingTransactionManager())
         .current()

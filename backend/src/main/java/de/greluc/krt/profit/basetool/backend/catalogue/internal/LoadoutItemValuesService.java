@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemResourceOutpu
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSignatureRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemUnstatedDrawRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemValueRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
@@ -39,6 +40,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItemValuesRead
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MissileValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SignatureValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.UnstatedDrawValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireMode;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
@@ -68,6 +71,8 @@ class LoadoutItemValuesService implements LoadoutItemValuesReader {
   private final GameItemResourceOutputRepository outputs;
   private final GameItemSignatureRepository signatures;
   private final GameItemFlightControllerRepository flightControllers;
+  private final GameItemUnstatedDrawRepository unstatedDraws;
+  private final LoadoutFactoryPartRepository factoryParts;
 
   @Override
   public @NotNull Map<UUID, LoadoutItemValues> read(@NotNull Collection<UUID> itemIds) {
@@ -85,18 +90,19 @@ class LoadoutItemValuesService implements LoadoutItemValuesReader {
             facts.findByGameItemIdIn(asked),
             GameItemFactValue::getGameItem,
             Collectors.toMap(GameItemFactValue::getFact, GameItemFactValue::getFactValue));
-    Map<UUID, List<GameItemWeaponMode>> modesOf =
+    Map<UUID, List<WeaponFireMode>> modesOf =
         perItem(
             weaponModes.findByGameItemIdIn(asked).stream()
                 .sorted(Comparator.comparingInt(GameItemWeaponMode::getPosition))
                 .toList(),
             GameItemWeaponMode::getGameItem,
-            Collectors.toList());
+            Collectors.mapping(WeaponFireMode::of, Collectors.toList()));
     Map<UUID, CargoGridValues> gridOf = values(cargoGrids, asked);
     Map<UUID, MissileValues> missileOf = values(missiles, asked);
     Map<UUID, ResourceOutputValues> outputOf = values(outputs, asked);
     Map<UUID, SignatureValues> signatureOf = values(signatures, asked);
     Map<UUID, FlightValues> flightOf = values(flightControllers, asked);
+    Map<UUID, UnstatedDrawValues> unstatedOf = values(unstatedDraws, asked);
     return asked.stream()
         .collect(
             Collectors.toUnmodifiableMap(
@@ -110,7 +116,17 @@ class LoadoutItemValuesService implements LoadoutItemValuesReader {
                         missileOf.get(item),
                         outputOf.get(item),
                         signatureOf.get(item),
-                        flightOf.get(item))));
+                        flightOf.get(item),
+                        unstatedOf.get(item))));
+  }
+
+  @Override
+  public @NotNull Map<UUID, LoadoutItemValues> readFactoryParts(
+      @NotNull Collection<UUID> itemGuids) {
+    return factoryParts.findAllById(Set.copyOf(itemGuids)).stream()
+        .collect(
+            Collectors.toUnmodifiableMap(
+                LoadoutFactoryPartRow::getItemGuid, LoadoutFactoryPartRow::getPartValues));
   }
 
   /**
