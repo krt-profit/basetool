@@ -22,7 +22,10 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.metrics.RouteJobLength;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.metrics.RouteJobRefusal;
 import java.time.Duration;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 
@@ -31,22 +34,25 @@ import org.jetbrains.annotations.NotNull;
 enum LaneKind {
   /** Searches over few stops. */
   SHORT_SEARCH(
+      RouteJobRefusal.SEARCH_LANE_FULL,
       TradeRouteProblemCode.TRADE_ROUTE_SEARCH_BUSY,
       "error.traderoute.jobs.searchBusy",
       Duration.ofSeconds(10)),
   /** Searches over many stops. */
   LONG_SEARCH(
+      RouteJobRefusal.LONG_SLOT_FULL,
       TradeRouteProblemCode.TRADE_ROUTE_LONG_SLOT_FULL,
       "error.traderoute.jobs.longSlotFull",
       Duration.ofSeconds(30)),
   /** The edit steps, which neither count as a search nor end one. */
   FAST(
+      RouteJobRefusal.FAST_LANE_FULL,
       TradeRouteProblemCode.TRADE_ROUTE_FAST_LANE_BUSY,
       "error.traderoute.jobs.fastLaneBusy",
       Duration.ofSeconds(2));
 
-  /** From more stops on a job is a long one. */
-  private static final int MOST_STOPS_OF_A_SHORT_JOB = 5;
+  /** What a full lane counts as. */
+  private final @Getter RouteJobRefusal whenFull;
 
   private final TradeRouteProblemCode refusal;
   private final String messageKey;
@@ -64,17 +70,10 @@ enum LaneKind {
     if (!kind.isSearch()) {
       return FAST;
     }
-    return isLong(stops) ? LONG_SEARCH : SHORT_SEARCH;
-  }
-
-  /**
-   * Tells a long job from a short one.
-   *
-   * @param stops the most stops it plans
-   * @return whether it is a long one
-   */
-  static boolean isLong(int stops) {
-    return stops > MOST_STOPS_OF_A_SHORT_JOB;
+    return switch (RouteJobLength.of(stops)) {
+      case SHORT -> SHORT_SEARCH;
+      case LONG -> LONG_SEARCH;
+    };
   }
 
   /**

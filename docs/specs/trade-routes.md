@@ -3455,26 +3455,32 @@ Each reports executions, duration, last success, items, step failures and `enabl
   - `outcome` = `completed`, `deadline`, `stopped`, `discarded` (replaced by a newer job of the
     member, channel or tab), `not_fitting` (the edit was refused with a reason instead of a route,
     REQ-TRADE-044), `lease_expired`, `failed`, `cache_hit`, `joined`.
-  - a job whose replica died counts as `lease_expired` once somebody reads it; one that nobody
-    reads again is not counted.
+  - Every job counts once. A job that an equal computation serves counts at its start as `joined` or
+    `cache_hit` and not again at its end. The job that started the computation counts at its end;
+    when a stop and the end meet, the first one to claim the job in the shared store counts it.
+  - A job whose replica shuts down counts as `lease_expired`; one whose replica died does so once
+    somebody reads it.
+  - Two gaps are accepted: a job whose replica died and that nobody reads again is not counted, and
+    neither is an end whose storing or claim Redis never confirmed.
 - `basetool_traderoute_job_duration_seconds{lane,type,length}`, a timer with bounded histogram
-  buckets up to the deadline.
+  buckets up to the deadline. It times computations, not jobs; one that a stop cut short or that
+  failed is left out.
 - `basetool_traderoute_job_refusals_total{reason}`, `reason` = `search_lane_full`,
   `long_slot_full`, `exchange_slot_busy`, `fast_lane_full`, `edit_limit` (a member's third edit step
-  at a time), `budget`, `daily_cap`; every reason registered at zero.
+  at a time), `budget`, `daily_cap`; every reason registered at zero. A replica that shuts down
+  refuses without counting.
 - Exchange clients count here with `channel="exchange"` and in the generic per-client counters of
   REQ-XCH-028 (REQ-TXCH-020); the family has no per-route meter of its own.
 
 **Acceptance**
 
-- [ ] A web search cut by the deadline counts once with `outcome="deadline"` and `length` by its n.
+- [x] A web search cut by the deadline counts once with `outcome="deadline"` and `length` by its n.
 - [ ] Each refusal of REQ-TRADE-042 counts once under its reason; every reason exists at zero.
 
-> [!note] Partly implemented: `RouteJobMetrics` holds every series at zero; the route jobs do not
-> report to it yet. Only the write that ends a job in the shared store counts it, so a stop that
-> meets the end counts once.
+> [!note] Partly implemented: `daily_cap` stays at zero until the exchange interface has its daily cap
+> (REQ-TXCH-009).
 
-**Enforced by (the series):** `RouteJobMetricsTest`
+**Enforced by:** `RouteJobMetricsTest`, `RouteJobsCountedTest`, `JobBudgetTest`
 
 #### REQ-TRADE-179 — Gauges show the switch, the snapshot's age and the prices' freshness
 
@@ -3516,14 +3522,16 @@ All `warning`, each with a promtool rule test that fires and stays silent.
     `traderoute_flight_cleanup` join `ScheduledJobStale`.
 - **Engine**, only while `basetool_traderoute_enabled == 1`:
   - `TradeRouteSnapshotStale`: a replica's snapshot older than 2 hours, or a replica without one,
-    for 10 minutes. New searches and edit steps fail there from the first failed read on
-    (REQ-TRADE-043) without a job that could count as failed.
+    for 10 minutes. New searches and edit steps have by then been failing there for up to about
+    2 hours: from 15 minutes after the last good read on at the latest (REQ-TRADE-043), without a
+    job that could count as failed. The panel of the snapshot age and the backend log show it
+    earlier; the alert's text and its notes say so.
   - `TradeRouteJobFailures`: `failed` plus `lease_expired` above 5 % of all route jobs over
     30 minutes.
   - `TradeRouteSearchLaneSaturated`: more than 20 `search_lane_full` refusals in 15 minutes,
     sustained for 15 minutes.
   - `TradeRouteDeadlineHits`: more than 25 % of the `length="short"` searches ending at the
-    deadline over 1 hour.
+    deadline over 1 hour, with at least 10 such searches in that hour.
 - Long jobs raise no alert; their deadline share and the long slot's refusals show on the dashboard.
 
 **Acceptance**

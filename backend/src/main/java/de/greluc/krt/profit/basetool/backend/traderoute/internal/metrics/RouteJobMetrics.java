@@ -40,8 +40,7 @@ import org.springframework.stereotype.Component;
 /**
  * Counts and times route jobs (REQ-TRADE-178); every series starts at zero.
  *
- * <p>It does not know which jobs it counted. A caller reports an outcome only where its own write
- * ended the job in the shared store, so a stop that meets the end is counted once.
+ * <p>It does not know which jobs it counted; the caller reports each job once.
  */
 @Component
 public class RouteJobMetrics {
@@ -70,7 +69,8 @@ public class RouteJobMetrics {
    * @param registry the registry
    * @param properties names the deadline
    */
-  RouteJobMetrics(@NotNull MeterRegistry registry, @NotNull TradeRouteProperties properties) {
+  public RouteJobMetrics(
+      @NotNull MeterRegistry registry, @NotNull TradeRouteProperties properties) {
     Duration[] buckets = bucketsUpTo(properties.jobs().deadline());
     for (RouteJobKind kind : RouteJobKind.values()) {
       for (RouteJobLength length : RouteJobLength.values()) {

@@ -34,10 +34,10 @@ public enum RouteJobOutcome {
   /** The member stopped it. */
   STOPPED,
 
-  /** A newer search of the member and channel replaced it. */
+  /** A newer search replaced it, or newer jobs of the member pushed it out. */
   DISCARDED,
 
-  /** Its worker gave no sign of life for too long. */
+  /** Its worker gave no sign of life for too long, or its replica shut down. */
   LEASE_EXPIRED,
 
   /** Its own computation finished and refused the edit instead of answering with a route. */

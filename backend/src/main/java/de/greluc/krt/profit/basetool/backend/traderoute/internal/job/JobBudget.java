@@ -22,6 +22,8 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.metrics.RouteJobMetrics;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.metrics.RouteJobRefusal;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.UUID;
@@ -42,6 +44,7 @@ public class JobBudget {
 
   private final SharedStore store;
   private final TradeRouteProperties properties;
+  private final RouteJobMetrics metrics;
   private final Clock clock;
 
   /**
@@ -56,6 +59,7 @@ public class JobBudget {
     long minute = second / SECONDS;
     long used = store.count(KEY + memberId + ":" + minute, Duration.ofMinutes(2));
     if (used > properties.jobs().budget()) {
+      metrics.refused(RouteJobRefusal.BUDGET);
       throw TradeRouteProblemException.retryLater(
           TradeRouteProblemCode.TRADE_ROUTE_BUDGET_EXCEEDED,
           "error.traderoute.jobs.budget",

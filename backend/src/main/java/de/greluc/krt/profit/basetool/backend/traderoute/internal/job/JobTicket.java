@@ -46,6 +46,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param ships what the route counts with for each of the member's ships
  * @param vanished how many avoided connections and systems there are no more; the request leaves
  *     them out
+ * @param joined whether a computation that another job started serves it
  */
 public record JobTicket(
     @NotNull UUID id,
@@ -57,7 +58,8 @@ public record JobTicket(
     @NotNull String fingerprint,
     @NotNull RouteRequest request,
     @NotNull @Unmodifiable List<RouteJobShip> ships,
-    int vanished) {
+    int vanished,
+    boolean joined) {
 
   /** Copies the ships. */
   public JobTicket {
