@@ -50,7 +50,7 @@ class LoadoutShipDrives implements StoredShipDrives {
             .collect(
                 Collectors.toUnmodifiableMap(Function.identity(), _ -> new LoadoutChoice.Active()));
     Map<UUID, StoredShipDrive> drives = new HashMap<>();
-    for (ResolvedOutfit outfit : outfits.resolve(choices)) {
+    for (ResolvedOutfit outfit : outfits.resolve(choices, DriveSlot::isDrive)) {
       StoredShipDrive drive = DriveSlot.driveOf(outfit);
       if (drive != null) {
         drives.put(outfit.ship().shipId(), drive);

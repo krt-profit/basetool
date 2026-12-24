@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -55,7 +56,7 @@ class CountedParts {
   @NotNull
   @Unmodifiable
   List<CountedPart> of(@NotNull ResolvedLoadout resolved) {
-    return ofAll(List.of(resolved)).getFirst();
+    return ofAll(List.of(resolved), _ -> true).getFirst();
   }
 
   /**
@@ -63,12 +64,15 @@ class CountedParts {
    * the loadouts nor on their parts.
    *
    * @param resolved the resolved loadouts
-   * @return the parts of each loadout as {@link #of} lists them, in the same order
+   * @param wanted tells the slots whose parts the caller needs
+   * @return the wanted parts of each loadout as {@link #of} lists them, in the same order
    */
   @NotNull
   @Unmodifiable
-  List<List<CountedPart>> ofAll(@NotNull List<ResolvedLoadout> resolved) {
-    List<List<ResolvedSlot>> slots = resolved.stream().map(CountedParts::mounted).toList();
+  List<List<CountedPart>> ofAll(
+      @NotNull List<ResolvedLoadout> resolved, @NotNull Predicate<ResolvedSlot> wanted) {
+    List<List<ResolvedSlot>> slots =
+        resolved.stream().map(loadout -> mounted(loadout, wanted)).toList();
     List<ResolvedSlot> mounted = slots.stream().flatMap(List::stream).toList();
     Map<UUID, LoadoutItemValues> values =
         valuesReader.read(
@@ -88,10 +92,11 @@ class CountedParts {
         .toList();
   }
 
-  private static @NotNull List<ResolvedSlot> mounted(@NotNull ResolvedLoadout loadout) {
+  private static @NotNull List<ResolvedSlot> mounted(
+      @NotNull ResolvedLoadout loadout, @NotNull Predicate<ResolvedSlot> wanted) {
     List<ResolvedSlot> mounted = new ArrayList<>();
     loadout.walk(slot -> {
-      if (slot.item() != null || slot.unknownPart()) {
+      if ((slot.item() != null || slot.unknownPart()) && wanted.test(slot)) {
         mounted.add(slot);
       }
     });

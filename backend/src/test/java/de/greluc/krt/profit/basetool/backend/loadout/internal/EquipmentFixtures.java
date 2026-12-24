@@ -337,6 +337,19 @@ final class EquipmentFixtures {
   }
 
   /**
+   * Stores a module whose port tree the catalogue states and that carries no cargo grid.
+   *
+   * @param name its name after the fixture's tag
+   * @return its id
+   */
+  @NotNull
+  UUID moduleWithoutGrid(@NotNull String name) {
+    UUID id = item(name, "Module", 1);
+    itemPort(id, "rack", 1);
+    return id;
+  }
+
+  /**
    * Adds a port to an item that holds a part of its own.
    *
    * @param owner the item

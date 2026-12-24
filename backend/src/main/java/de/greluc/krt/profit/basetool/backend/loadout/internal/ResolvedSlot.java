@@ -42,6 +42,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param item the facts of that part, or {@code null}
  * @param entry the member's entry, a stale one included, or {@code null} without one
  * @param slots the ports below, those of the part that counts
+ * @param slotsStated whether the catalogue states the ports below
  */
 record ResolvedSlot(
     @NotNull String path,
@@ -52,7 +53,8 @@ record ResolvedSlot(
     @Nullable UUID itemId,
     @Nullable LoadoutItem item,
     @Nullable JudgedEntry entry,
-    @NotNull @Unmodifiable List<ResolvedSlot> slots) {
+    @NotNull @Unmodifiable List<ResolvedSlot> slots,
+    boolean slotsStated) {
 
   /**
    * Copies the ports below.
@@ -66,6 +68,7 @@ record ResolvedSlot(
    * @param item the facts of that part
    * @param entry the member's entry
    * @param slots the ports below
+   * @param slotsStated whether the catalogue states them
    */
   ResolvedSlot {
     slots = List.copyOf(slots);

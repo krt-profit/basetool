@@ -32,6 +32,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -143,7 +144,22 @@ final class LoadoutResolver {
         itemId,
         itemId == null ? null : catalogue.item(itemId),
         entry,
-        level(portsBelow(port, origin, itemId), path, shown));
+        level(portsBelow(port, origin, itemId), path, shown),
+        !bringsOwnPorts(port, origin, itemId) || catalogue.statesItemPorts(itemId));
+  }
+
+  /**
+   * Tells whether the ports below a port are those of the part's own tree.
+   *
+   * @param port the port
+   * @param origin where its part comes from
+   * @param itemId the part, or {@code null}
+   * @return {@code true} for a part of the member that is not the factory occupant
+   */
+  @Contract("_, _, null -> false")
+  private static boolean bringsOwnPorts(
+      @NotNull LoadoutPort port, @NotNull PartOrigin origin, @Nullable UUID itemId) {
+    return origin == PartOrigin.ENTRY && itemId != null && !itemId.equals(port.itemId());
   }
 
   /**
@@ -156,13 +172,10 @@ final class LoadoutResolver {
    */
   private @NotNull List<LoadoutPort> portsBelow(
       @NotNull LoadoutPort port, @NotNull PartOrigin origin, @Nullable UUID itemId) {
-    if (origin != PartOrigin.ENTRY) {
-      return port.ports();
+    if (bringsOwnPorts(port, origin, itemId)) {
+      return catalogue.itemPorts(itemId);
     }
-    if (itemId == null) {
-      return List.of();
-    }
-    return itemId.equals(port.itemId()) ? port.ports() : catalogue.itemPorts(itemId);
+    return origin == PartOrigin.ENTRY && itemId == null ? List.of() : port.ports();
   }
 
   /**

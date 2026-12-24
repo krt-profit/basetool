@@ -77,6 +77,11 @@ record LoadoutCatalogueSnapshot(
   }
 
   @Override
+  public boolean statesItemPorts(@NotNull UUID itemId) {
+    return itemTrees.containsKey(itemId);
+  }
+
+  @Override
   public @Nullable LoadoutItem item(@NotNull UUID itemId) {
     return items.get(itemId);
   }

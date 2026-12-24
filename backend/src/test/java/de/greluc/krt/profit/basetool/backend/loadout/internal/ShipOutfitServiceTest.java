@@ -71,6 +71,7 @@ class ShipOutfitServiceTest {
 
   @Autowired private ShipOutfitReader outfits;
   @Autowired private ShipDrives drives;
+  @Autowired private OutfitResolver resolver;
   @Autowired private LoadoutService loadouts;
   @Autowired private LoadoutEquipmentService equipment;
   @Autowired private ActiveLoadoutService active;
@@ -222,6 +223,25 @@ class ShipOutfitServiceTest {
   }
 
   @Test
+  void aRetiredDriveInAStoredLoadout_fliesWithTheFactoryDrive_andIsNamed() {
+    activated(loadout(ship, "Marked", entry(DRIVE, otherDrive)));
+    parts.retire(otherDrive);
+
+    ShipDrive.Known flown =
+        (ShipDrive.Known)
+            drives
+                .effectiveOf(List.of(new ShipDriveQuery(parts.type.getId(), ship, null)))
+                .getFirst();
+
+    assertThat(flown.source()).isEqualTo(DriveSource.FACTORY);
+    assertThat(flown.values().driveSpeed()).isEqualTo(FACTORY_SPEED);
+    assertThat(flown.estimates()).containsExactly(DriveEstimate.STALE_LOADOUT_ENTRY);
+    assertThat(read(ship, new LoadoutChoice.Active()).standIns())
+        .containsExactly(
+            new StandInPart(DRIVE, LoadoutSlotKind.QUANTUM_DRIVE, StandInReason.PART_RETIRED));
+  }
+
+  @Test
   void changedCargoModules_answerWithTheirSum_andUnchangedGridsAsTheType() {
     UUID torpedoes = parts.item("Torpedo module", "Module", 1);
     parts.shipPort(null, FRONT, "Module", 1, torpedoes);
@@ -236,7 +256,7 @@ class ShipOutfitServiceTest {
 
   @Test
   void aGridForMinedOre_doesNotCount_andOneOfUnknownCapacity_makesTheCargoUnknown() {
-    UUID bare = parts.item("Bare module", "Module", 1);
+    UUID bare = parts.moduleWithoutGrid("Bare module");
     parts.shipPort(null, FRONT, "Module", 1, bare);
     UUID stock = parts.shipPort(null, REAR, "Module", 1, parts.item("Stock cargo", "Module", 1));
     UUID stockGrid = parts.item("Stock cargo grid", "CargoGrid", 1);
@@ -250,6 +270,16 @@ class ShipOutfitServiceTest {
     assertThat(cargo(entry(FRONT, unstated))).isEqualTo(new OutfitCargo.Unknown());
     assertThat(cargo(entry(FRONT, anySize))).isEqualTo(new OutfitCargo.Amount(20.0, null));
     assertThat(cargo(entry(REAR, bare))).isEqualTo(new OutfitCargo.Amount(0.0, List.of()));
+  }
+
+  @Test
+  void aModuleWhosePortsTheCatalogueDoesNotState_makesTheCargoUnknown() {
+    parts.shipPort(null, FRONT, "Module", 1, parts.moduleWithoutGrid("Bare module"));
+    UUID unstated = parts.item("Unstated module", "Module", 1);
+
+    assertThat(cargo(entry(FRONT, unstated))).isEqualTo(new OutfitCargo.Unknown());
+    assertThat(cargo(entry(FRONT, parts.moduleWithoutGrid("Other module"))))
+        .isEqualTo(new OutfitCargo.AsType());
   }
 
   @Test
@@ -279,6 +309,20 @@ class ShipOutfitServiceTest {
 
     assertThat(queries(ten)).isEqualTo(queries(one));
     assertThat(outfits.read(ten)).hasSize(ShipOutfitReader.MAX_SHIPS);
+  }
+
+  @Test
+  void theTravelModel_readsTheValuesOfTheDriveOnly() {
+    activated(loadout(ship, "Marked", entry(DRIVE, otherDrive)));
+    entityManager.flush();
+    entityManager.clear();
+
+    assertThat(resolver.resolve(Map.of(ship, new LoadoutChoice.Active()), DriveSlot::isDrive))
+        .singleElement()
+        .satisfies(resolved ->
+            assertThat(resolved.parts())
+                .extracting(part -> part.slot().path())
+                .containsExactly(DRIVE));
   }
 
   @Test

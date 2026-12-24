@@ -549,7 +549,8 @@ second request is `GET /api/v1/loadouts/marks`.
   grids for mined ore. When the loadout changes no part that carries a grid, the answer is "as the
   type". The container sizes come from the same grids (REQ-P4K-104).
 - A grid whose capacity the catalogue does not state, or that it does not know, makes the answer
-  "unknown". A loadout that mounts no grid answers with 0 SCU.
+  "unknown", and so does a module of the member whose ports the catalogue does not state, because it may
+  carry a grid. A loadout that mounts no grid answers with 0 SCU.
 - The reason of a part standing in is one of: the loadout's part is retired, it does not fit, or the
   drive slot is empty.
 - An explicitly empty drive slot answers with the factory drive, named as standing in. In the

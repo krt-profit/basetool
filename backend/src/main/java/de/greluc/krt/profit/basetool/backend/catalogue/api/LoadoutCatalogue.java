@@ -53,6 +53,15 @@ public interface LoadoutCatalogue {
   List<LoadoutPort> itemPorts(@NotNull UUID itemId);
 
   /**
+   * Tells whether the catalogue states the ports of an item. The export lists no tree for an item
+   * without one, so no tree does not mean that the item has no ports.
+   *
+   * @param itemId the item
+   * @return {@code false} when it has no tree or was not read
+   */
+  boolean statesItemPorts(@NotNull UUID itemId);
+
+  /**
    * Returns the facts of an item.
    *
    * @param itemId the item
