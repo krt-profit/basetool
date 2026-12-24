@@ -136,9 +136,9 @@ class BackgroundReadGateContractTest {
   private static final Pattern NOTIFICATIONS_GATE_BRANCH =
       Pattern.compile("if \\(!res\\) \\{(.*?)return fallback;", Pattern.DOTALL);
 
-  /** The gated-answer branch of the {@code p4k-import.js} reader. */
-  private static final Pattern P4K_GATE_BRANCH =
-      Pattern.compile("if \\(!resp\\) return gateTookOver\\(\\);");
+  /** The gate callback of the read helper in {@code p4k-import.js}. */
+  private static final Pattern P4K_GATE_CALLBACK =
+      Pattern.compile("\\.get\\(url, [^)]*onGate: gateTookOver\\b");
 
   /**
    * No script besides the transport and the beacon issues a raw request, and no template's inline
@@ -250,8 +250,8 @@ class BackgroundReadGateContractTest {
     assertThat(count(P4K_READ_CALL, module))
         .as("the list poll and the apply dialog's job read")
         .isEqualTo(2);
-    assertThat(P4K_GATE_BRANCH.matcher(module).find())
-        .as("a gated answer must reach gateTookOver(), which disarms the poll")
+    assertThat(P4K_GATE_CALLBACK.matcher(module).find())
+        .as("a gate that leaves the page must reach gateTookOver(), which disarms the poll")
         .isTrue();
   }
 
