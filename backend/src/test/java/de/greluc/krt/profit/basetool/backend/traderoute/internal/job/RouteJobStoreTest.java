@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobStatus;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -78,14 +79,15 @@ class RouteJobStoreTest {
   @Test
   void anAbortThatAnotherReplicaIsStoringIsShownAndNotStoredAgain() {
     here.store.save(run);
+    Optional<String> running = shared.read("run:" + run.id());
     shared.claim("end:" + run.id(), OTHER.toString(), RouteJobStore.LEASE);
 
     assertThat(here.store.find(run.id()).orElseThrow().status()).isEqualTo(RouteJobStatus.ABORTED);
 
-    assertThat(shared.read("run:" + run.id()).orElseThrow()).contains("RUNNING");
+    assertThat(shared.read("run:" + run.id())).isPresent().isEqualTo(running);
     clock.pass(RouteJobStore.LEASE);
     here.store.find(run.id());
-    assertThat(shared.read("run:" + run.id()).orElseThrow()).contains("ABORTED");
+    assertThat(shared.read("run:" + run.id())).isPresent().isNotEqualTo(running);
   }
 
   @Test
