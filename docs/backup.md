@@ -300,6 +300,34 @@ and repeat step 6 if the backend ran on a half-restored database.
    denied` per entry. Verify the payload instead — every expected file present and non-empty, and
    `gzip -t` on each archive.
 
+   **Which release wrote the snapshot?** When nobody noted it, the backend dump tells its schema: the
+   highest migration that ran. Read it on the host:
+
+   ```bash
+   ${PODMAN} run --rm -i --network none docker.io/library/postgres:18-alpine \
+     pg_restore -a -t flyway_schema_history -f - < "${R}/krt_basetool.dump" \
+     | awk -F'\t' '$10 == "t" && $2 ~ /^[0-9]+$/ { print $2 }' | sort -n | tail -n 1
+   ```
+
+   Then, in a checkout of the repository on your workstation, list the releases with exactly that schema
+   (about half a minute, newest first):
+
+   ```bash
+   git fetch --tags
+   V=<the number>
+   for t in $(git tag --sort=-creatordate --list 'v*'); do
+     m=$(git ls-tree -r --name-only "$t" -- backend/src/main/resources/db/migration \
+       | sed -n 's|.*/V\([0-9]*\)__.*|\1|p' | sort -n | tail -n 1)
+     [ "$m" = "$V" ] && git log -1 --format="%cI  $t" "$t"
+   done
+   ```
+
+   Take the newest one dated before the snapshot; `--tag` in step 5 wants it without the `v`. Several
+   releases can share a schema, so it need not be the very one that ran, but the backend has nothing to
+   migrate on the dump with any of them, and the newest is never older than the Keycloak that wrote
+   `keycloak.dump`. With no line at all, the snapshot is from a build without a release tag: take the
+   oldest release with a higher number, which migrates the dump when the backend starts.
+
    Step 6 needs `scripts/db-owner-migration.sql` and `scripts/db-runtime-role.sql` of the release that
    step 5 names, which no host script carries. Copy them from a checkout of that release tag
    (`scp scripts/db-owner-migration.sql scripts/db-runtime-role.sql greluc@<host>:`), then
@@ -391,8 +419,21 @@ and repeat step 6 if the backend ran on a half-restored database.
    Go on only after `the release is installed and recorded, nothing was started`. When it refuses an older
    release because of the host scripts (`HOST SCRIPTS: […]`) or of another Keycloak line or PostgreSQL
    image, repeat it with `--force`; another PostgreSQL **major** first needs
-   [`postgres-major-upgrade.md`](postgres-major-upgrade.md). From here until step 7 no timer and no plain
-   `deploy.sh` starts anything.
+   [`postgres-major-upgrade.md`](postgres-major-upgrade.md). A run that fails is repeated with the command it
+   names. From here until step 7 only `deploy.sh --reapply` starts the release: the timer does nothing,
+   `deploy.sh` with `--force` or a `--tag` alone is refused, and the weekly container cleanup removes nothing.
+
+   What still runs on this host (databases, Redis, edge, monitoring) holds the files and definitions from
+   before steps 2 to 5, because a container keeps the file it was started with. Restart it;
+   `try-restart` leaves everything that is stopped alone, and does nothing on a new host:
+
+   ```bash
+   find "/etc/containers/systemd/users/${BASETOOL_UID}" -maxdepth 1 -name '*.container' -printf '%f\n' \
+     | sed 's/container$/service/' | xargs -r ${SYSTEMCTL} try-restart
+   ${SYSTEMCTL} try-restart prometheus-podman-exporter.service
+   systemctl try-restart alloy.service prometheus-node-exporter.service
+   ${SYSTEMCTL} is-active frontend.service ingest.service backend.service keycloak.service   # none may say "active"
+   ```
 
 6. **Restore the databases**, with everything that talks to them stopped. First save the erasure
    register of the database you are about to replace — it knows the deletions made after the snapshot
@@ -400,7 +441,7 @@ and repeat step 6 if the backend ran on a half-restored database.
 
    ```bash
    ${SYSTEMCTL} start db-backend.service db-keycloak.service
-   reg() { ${PODMAN} exec -i db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -X -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 -d "$POSTGRES_DB" -Atc "$1"' sh "$1"; }
+   reg() { ${PODMAN} exec db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -X -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 -d "$POSTGRES_DB" -Atc "$1"' sh "$1"; }
    reg 'SELECT id, erased_at FROM erased_account' > "${R}/erased-accounts.current.txt"
    reg 'SELECT count(*) FROM erased_account'; wc -l < "${R}/erased-accounts.current.txt"
    ```
@@ -411,9 +452,9 @@ and repeat step 6 if the backend ran on a half-restored database.
 
    ```bash
    # --force ends the sessions of the postgres exporters, which keep running
-   ${PODMAN} exec -i db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" dropdb   -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 --if-exists --force "$POSTGRES_DB"'
-   ${PODMAN} exec -i db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" createdb -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 "$POSTGRES_DB"'
-   ${PODMAN} exec -i db-backend sh -c 'for f in /docker-entrypoint-initdb.d/*.sql; do PGPASSWORD="$POSTGRES_PASSWORD" psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 -d "$POSTGRES_DB" -f "$f" || exit 1; done'
+   ${PODMAN} exec db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" dropdb   -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 --if-exists --force "$POSTGRES_DB"'
+   ${PODMAN} exec db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" createdb -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 "$POSTGRES_DB"'
+   ${PODMAN} exec db-backend sh -c 'for f in /docker-entrypoint-initdb.d/*.sql; do PGPASSWORD="$POSTGRES_PASSWORD" psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 -d "$POSTGRES_DB" -f "$f" || exit 1; done'
    ${PODMAN} exec -i db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_restore -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 --no-owner -d "$POSTGRES_DB"' < "${R}/krt_basetool.dump"
    ${PODMAN} exec -i db-backend sh -c 'psql -X -U "$POSTGRES_USER" -p 15432 -d "$POSTGRES_DB" -v owner="$DB_OWNER_USER" -v mode=apply -f -' \
      < /var/lib/basetool/backup/restore/db-owner-migration.sql
@@ -460,7 +501,7 @@ and repeat step 6 if the backend ran on a half-restored database.
    ```
 
    The backend's start runs the `backend-migrate` step first, which finds nothing to migrate on a
-   dump of the deployed release. The backend's `erasure_register` job runs at startup: it deletes every registered account row
+   dump of the installed release. The backend's `erasure_register` job runs at startup: it deletes every registered account row
    again, with every module's part, and the account's Keycloak user (REQ-DATA-048). It is done when all
    three hold; `basetool_erasure_register_pending_count` alone proves nothing, since it starts at `0`:
 
