@@ -64,7 +64,7 @@ record HeldLoadout(
    */
   @NotNull
   LoadoutHeader header() {
-    return new LoadoutHeader(id, shipId, ownerId, shipTypeId, paintItemId);
+    return new LoadoutHeader(id, shipId, ownerId, shipTypeId, paintItemId, equipmentVersion);
   }
 
   /**

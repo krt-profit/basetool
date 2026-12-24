@@ -92,7 +92,7 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
   String HEADERS =
       """
       SELECT new de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutHeader(
-        l.id, s.id, s.owner.id, s.shipType.id, l.paintItemId)
+        l.id, s.id, s.owner.id, s.shipType.id, l.paintItemId, l.equipmentVersion)
       FROM Loadout l JOIN Ship s ON s.id = l.shipId
       """;
 

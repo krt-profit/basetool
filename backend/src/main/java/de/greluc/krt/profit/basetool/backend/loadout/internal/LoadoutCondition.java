@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * How a loadout stands against the current Build (REQ-LOADOUT-022).
@@ -28,6 +29,7 @@ import org.jetbrains.annotations.NotNull;
  * @param loadoutId the loadout
  * @param shipId its ship
  * @param ownerId the ship's owner
+ * @param equipmentVersion the counter of slots, paint and weapon assignment
  * @param dormant whether the ship's type carries no loadouts at present; then nothing else holds
  * @param stale whether an entry or the paint no longer holds (REQ-LOADOUT-016)
  * @param qualityFlagged whether a quality is stored for a position the recipe no longer has
@@ -37,6 +39,7 @@ record LoadoutCondition(
     @NotNull UUID loadoutId,
     @NotNull UUID shipId,
     @NotNull UUID ownerId,
+    long equipmentVersion,
     boolean dormant,
     boolean stale,
     boolean qualityFlagged,
@@ -52,12 +55,17 @@ record LoadoutCondition(
   }
 
   /**
-   * Tells whether an entry, the paint or the whole loadout stands differently.
+   * Tells whether an entry, the paint or the whole loadout may stand differently than before. A
+   * status is only comparable while the loadout sets the same parts.
    *
-   * @param before the condition of the same loadout at another time
-   * @return {@code true} when a status or being dormant differs
+   * @param before the earlier condition of the same loadout, or {@code null} when it had none
+   * @return {@code true} when the loadout is new, was saved since, or a status or being dormant
+   *     differs
    */
-  boolean statusesDiffer(@NotNull LoadoutCondition before) {
-    return dormant != before.dormant || !statusDigest.equals(before.statusDigest);
+  boolean standsDifferently(@Nullable LoadoutCondition before) {
+    return before == null
+        || equipmentVersion != before.equipmentVersion
+        || dormant != before.dormant
+        || !statusDigest.equals(before.statusDigest);
   }
 }

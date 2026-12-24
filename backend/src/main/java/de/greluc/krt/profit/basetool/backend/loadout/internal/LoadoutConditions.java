@@ -138,6 +138,7 @@ class LoadoutConditions {
         header.loadoutId(),
         header.shipId(),
         header.ownerId(),
+        header.equipmentVersion(),
         equipment == null,
         stale,
         flagged,
