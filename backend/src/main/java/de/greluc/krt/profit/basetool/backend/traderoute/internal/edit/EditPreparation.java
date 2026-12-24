@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCargoMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteEdit;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOptimiseRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteReplanRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequestLimits;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteTakenTrade;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
@@ -60,6 +61,9 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class EditPreparation {
 
+  /** An edit that takes everything from its base. */
+  private static final RouteEdit UNCHANGED = new RouteEdit(null, null, null, null, null);
+
   private final JobRoutes routes;
   private final RouteRequestResolver resolver;
   private final TradeRouteProperties properties;
@@ -88,6 +92,31 @@ class EditPreparation {
       requireOffered(edit);
     }
     return edit;
+  }
+
+  /**
+   * Prepares the cargo of a stored route's stops anew.
+   *
+   * @param request the stored request
+   * @param stored the stored route
+   * @param owner who asks
+   * @return the checked edit
+   * @throws TradeRouteProblemException when the request names something that is gone, a stop is
+   *     missing or out of reach, or the route has more stops than today's limit
+   * @throws BadRequestException when a ship cannot fly the route any more
+   */
+  @NotNull
+  PreparedEdit recheck(
+      @NotNull RouteRequest request, @NotNull TradeRoute stored, @NotNull JobOwner owner) {
+    EditDraft draft = EditDraft.of(UNCHANGED, request, stored);
+    requireRoute(draft);
+    return prepared(
+        draft,
+        owner,
+        RouteCargoMode.REPLAN,
+        List.of(),
+        new StopAsked(null),
+        UnaryOperator.identity());
   }
 
   /**

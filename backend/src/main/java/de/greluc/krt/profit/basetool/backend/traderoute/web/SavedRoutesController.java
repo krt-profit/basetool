@@ -25,6 +25,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteContentRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteCreateRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteLabelRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteOpened;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteOpening;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteService;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteSummary;
 import io.swagger.v3.oas.annotations.Operation;
@@ -62,6 +64,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class SavedRoutesController {
 
   private final SavedRouteService service;
+  private final SavedRouteOpening opening;
 
   /**
    * Lists the caller's saved routes.
@@ -167,6 +170,36 @@ public class SavedRoutesController {
       @Valid @RequestBody SavedRouteContentRequest request,
       @CurrentUserId UUID memberId) {
     return service.replaceContent(ownerOf(memberId), routeId, request);
+  }
+
+  /**
+   * Opens one of the caller's saved routes: a job plans its cargo on today's data.
+   *
+   * @param routeId the saved route
+   * @param memberId the caller
+   * @return the saved route and the job
+   */
+  @PostMapping("/{routeId}/open")
+  @ResponseStatus(HttpStatus.ACCEPTED)
+  @Operation(
+      summary = "Open a saved route: plan its cargo on today's data.",
+      description =
+          "The job's result names the deviations. A route that cannot be computed any more gives "
+              + "the stored one. The snapshot is refreshed, no counter moves.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "202", description = "The saved route and its job."),
+    @ApiResponse(responseCode = "401", description = "Authentication required."),
+    @ApiResponse(responseCode = "403", description = "The caller is no member."),
+    @ApiResponse(responseCode = "404", description = "The tool is off or there is no such route."),
+    @ApiResponse(
+        responseCode = "429",
+        description = "TRADE_ROUTE_BUDGET_EXCEEDED or TRADE_ROUTE_EDIT_LIMIT_REACHED."),
+    @ApiResponse(
+        responseCode = "503",
+        description = "TRADE_ROUTE_FAST_LANE_BUSY, or the jobs cannot be stored right now.")
+  })
+  public SavedRouteOpened openSavedRoute(@PathVariable UUID routeId, @CurrentUserId UUID memberId) {
+    return opening.open(ownerOf(memberId), routeId);
   }
 
   /**

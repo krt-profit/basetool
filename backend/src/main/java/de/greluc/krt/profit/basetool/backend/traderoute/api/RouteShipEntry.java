@@ -26,6 +26,7 @@ import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -58,6 +59,17 @@ public record RouteShipEntry(
   @Schema(hidden = true)
   public int ships() {
     return count == null ? 1 : count;
+  }
+
+  /**
+   * Replaces a hangar ship the member no longer has by its type; what the member chose stays.
+   *
+   * @param type the ship's type
+   * @return the entry of one ship of the type
+   */
+  @NotNull
+  public RouteShipEntry asType(@NotNull UUID type) {
+    return new RouteShipEntry(type, null, null, quantumDriveId, reservedScu, startingCapital, null);
   }
 
   /**

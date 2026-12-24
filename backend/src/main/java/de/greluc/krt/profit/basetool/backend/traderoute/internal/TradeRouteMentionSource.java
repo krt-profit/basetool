@@ -51,6 +51,7 @@ public class TradeRouteMentionSource implements PersonMentionSource {
    */
   @Override
   public @NotNull Set<String> exemptColumns() {
-    return Set.of(SAVED_TABLE + ".title", SAVED_TABLE + ".data_version");
+    return Set.of(
+        SAVED_TABLE + ".title", SAVED_TABLE + ".data_version", SAVED_TABLE + ".last_open");
   }
 }

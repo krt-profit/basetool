@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.saved;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.ReopenedRoute;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -41,6 +42,7 @@ import org.jetbrains.annotations.Nullable;
  * @param contentVersion the counter of request and stops
  * @param createdAt when it was saved
  * @param lastOpenedAt when it was last opened; orders the list
+ * @param lastOpen how much of it still stood then (REQ-TRADE-107)
  */
 public record SavedRouteSummary(
     @NotNull UUID id,
@@ -55,4 +57,5 @@ public record SavedRouteSummary(
     long labelVersion,
     long contentVersion,
     @NotNull Instant createdAt,
-    @NotNull Instant lastOpenedAt) {}
+    @NotNull Instant lastOpenedAt,
+    @NotNull ReopenedRoute.State lastOpen) {}

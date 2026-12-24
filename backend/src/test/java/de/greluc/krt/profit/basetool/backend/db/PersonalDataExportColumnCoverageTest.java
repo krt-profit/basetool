@@ -265,6 +265,9 @@ class PersonalDataExportColumnCoverageTest {
           Map.entry("ship_active_loadout.created_at", MARK_BOOKKEEPING),
           Map.entry("ship_active_loadout.updated_at", MARK_BOOKKEEPING),
           Map.entry(
+              "trade_route_saved.last_open",
+              "Whether the last opening could compute the route, no entry of the member."),
+          Map.entry(
               "trade_route_saved.route",
               "The computed stops and cargo; the section exports the request and the figures."),
           Map.entry(

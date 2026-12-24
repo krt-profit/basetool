@@ -21,9 +21,12 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.saved;
 
 import de.greluc.krt.profit.basetool.backend.kernel.AbstractEntity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.ReopenedRoute;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -76,6 +79,11 @@ public class SavedRoute extends AbstractEntity<UUID> {
   /** When the member last opened or saved it; orders the list. */
   @Column(name = "last_opened_at", nullable = false)
   private Instant lastOpenedAt;
+
+  /** How much of the route still stood when it was last opened. */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "last_open", nullable = false)
+  private ReopenedRoute.State lastOpen = ReopenedRoute.State.COMPUTABLE;
 
   /** The request and the snapshot. */
   @Embedded private RouteContent content;

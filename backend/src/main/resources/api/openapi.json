@@ -98622,6 +98622,133 @@
         "x-domain" : "traderoute"
       }
     },
+    "/api/v1/trade-routes/saved/{routeId}/open" : {
+      "post" : {
+        "description" : "The job's result names the deviations. A route that cannot be computed any more gives the stored one. The snapshot is refreshed, no counter moves.",
+        "operationId" : "openSavedRoute",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "routeId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SavedRouteOpened"
+                }
+              }
+            },
+            "description" : "The saved route and its job."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SavedRouteOpened"
+                }
+              }
+            },
+            "description" : "TRADE_ROUTE_FAST_LANE_BUSY, or the jobs cannot be stored right now."
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Open a saved route: plan its cargo on today's data.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
     "/api/v1/trade-routes/state" : {
       "get" : {
         "operationId" : "readTradeRouteState",
@@ -125463,6 +125590,17 @@
         },
         "required" : [ "labelVersion", "name" ]
       },
+      "SavedRouteOpened" : {
+        "type" : "object",
+        "properties" : {
+          "job" : {
+            "$ref" : "#/components/schemas/RouteJob"
+          },
+          "route" : {
+            "$ref" : "#/components/schemas/SavedRouteSummary"
+          }
+        }
+      },
       "SavedRouteSummary" : {
         "type" : "object",
         "properties" : {
@@ -125481,6 +125619,10 @@
           "labelVersion" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "lastOpen" : {
+            "type" : "string",
+            "enum" : [ "COMPUTABLE", "SHIP_AS_TYPE", "NOT_COMPUTABLE" ]
           },
           "lastOpenedAt" : {
             "type" : "string",
@@ -128651,6 +128793,59 @@
           }
         }
       },
+      "TradeRouteDeviations" : {
+        "type" : "object",
+        "properties" : {
+          "changedDetours" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "computable" : {
+            "type" : "boolean"
+          },
+          "profit" : {
+            "$ref" : "#/components/schemas/TradeRouteDifference"
+          },
+          "profitPerHour" : {
+            "$ref" : "#/components/schemas/TradeRouteDifference"
+          },
+          "seconds" : {
+            "$ref" : "#/components/schemas/TradeRouteDifference"
+          },
+          "ships" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TradeRouteShipDeviation"
+            }
+          },
+          "stops" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TradeRouteStopDeviation"
+            }
+          }
+        }
+      },
+      "TradeRouteDifference" : {
+        "type" : "object",
+        "properties" : {
+          "before" : {
+            "type" : "number"
+          },
+          "difference" : {
+            "type" : "number"
+          },
+          "now" : {
+            "type" : "number"
+          },
+          "percent" : {
+            "type" : "number"
+          }
+        }
+      },
       "TradeRouteFigures" : {
         "type" : "object",
         "properties" : {
@@ -128816,6 +129011,9 @@
           "dataVersion" : {
             "type" : "string"
           },
+          "deviations" : {
+            "$ref" : "#/components/schemas/TradeRouteDeviations"
+          },
           "refusal" : {
             "type" : "string",
             "enum" : [ "TRADE_ROUTES_DISABLED", "TRADE_ROUTE_UNKNOWN_REFERENCE", "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT", "TRADE_ROUTE_SYSTEM_UNREACHABLE", "TRADE_ROUTE_JOB_EXPIRED", "TRADE_ROUTE_BUDGET_EXCEEDED", "TRADE_ROUTE_SEARCH_BUSY", "TRADE_ROUTE_LONG_SLOT_FULL", "TRADE_ROUTE_FAST_LANE_BUSY", "TRADE_ROUTE_EDIT_LIMIT_REACHED", "TRADE_ROUTE_BASE_NOT_USABLE", "TRADE_ROUTE_STOPS_INVALID", "TRADE_ROUTE_POSITION_INVALID", "TRADE_ROUTE_MARK_INVALID", "TRADE_ROUTE_PATH_NOT_FITTING", "TRADE_ROUTE_BUILD_START_INVALID", "TRADE_ROUTE_HOLD_NOT_ALLOWED", "TRADE_ROUTE_SAVED_LIMIT_REACHED" ]
@@ -128871,6 +129069,39 @@
           "shipTypeId" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }
+      },
+      "TradeRouteShipDeviation" : {
+        "type" : "object",
+        "properties" : {
+          "driveItemIdBefore" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "driveItemIdNow" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kinds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "HANGAR_SHIP_GONE", "NO_CARGO_SPACE", "LOADOUT_CHANGED", "CHOSEN_LOADOUT_GONE" ]
+            },
+            "uniqueItems" : true
+          },
+          "plannedScuBefore" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "plannedScuNow" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ship" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -128947,6 +129178,25 @@
           }
         }
       },
+      "TradeRouteStopDeviation" : {
+        "type" : "object",
+        "properties" : {
+          "obstacle" : {
+            "type" : "string",
+            "enum" : [ "TERMINAL_GONE", "UNREACHABLE" ]
+          },
+          "stop" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "trades" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TradeRouteTradeDeviation"
+            }
+          }
+        }
+      },
       "TradeRouteTrade" : {
         "type" : "object",
         "properties" : {
@@ -128985,6 +129235,44 @@
               "type" : "integer",
               "format" : "int32"
             }
+          },
+          "side" : {
+            "type" : "string",
+            "enum" : [ "PURCHASE", "SALE" ]
+          }
+        }
+      },
+      "TradeRouteTradeDeviation" : {
+        "type" : "object",
+        "properties" : {
+          "commodityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "commodityName" : {
+            "type" : "string"
+          },
+          "kinds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "SOLD_OUT", "NO_DEMAND", "NOT_SELLABLE", "AMOUNT_SHORT", "PRICE_STALE", "PRICE_EXPIRED" ]
+            },
+            "uniqueItems" : true
+          },
+          "plannedScu" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "price" : {
+            "$ref" : "#/components/schemas/TradeRouteDifference"
+          },
+          "priceHighlighted" : {
+            "type" : "boolean"
+          },
+          "remainingScu" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "side" : {
             "type" : "string",

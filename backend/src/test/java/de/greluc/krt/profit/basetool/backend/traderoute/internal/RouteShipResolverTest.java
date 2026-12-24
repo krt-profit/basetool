@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -216,6 +217,47 @@ class RouteShipResolverTest {
     assertThatThrownBy(() -> resolver.resolve(List.of(fromHangar(shipId)), MEMBER))
         .isInstanceOf(BadRequestException.class)
         .hasMessage("error.traderoute.ship.noCargoInLoadout");
+  }
+
+  @Test
+  @DisplayName("only the member's own hangar ships are owned")
+  void aGoneOrForeignHangarShipIsNotOwned() {
+    UUID own = hangarShip(MEMBER);
+    UUID foreign = hangarShip(UUID.randomUUID());
+
+    assertThat(
+            resolver.ownedShips(
+                List.of(
+                    fromHangar(own),
+                    fromHangar(foreign),
+                    fromHangar(UUID.randomUUID()),
+                    ofType(type.getId(), null)),
+                MEMBER))
+        .containsExactly(own);
+  }
+
+  @Test
+  @DisplayName("a ship has no room when its loadout leaves none or less than it keeps free")
+  void shipsWithoutRoomAreFound() {
+    UUID empty = hangarShip(MEMBER);
+    UUID small = hangarShip(MEMBER);
+    UUID enough = hangarShip(MEMBER);
+    Map<UUID, ShipOutfit> found =
+        Map.of(
+            empty, carrying(new OutfitCargo.Amount(0, List.of())),
+            small, carrying(new OutfitCargo.Amount(9, List.of(1.0))),
+            enough, carrying(new OutfitCargo.Amount(10, List.of(1.0))));
+    doReturn(found).when(outfits).read(any());
+
+    assertThat(
+            resolver.shipsWithoutRoom(
+                List.of(
+                    fromHangar(empty),
+                    reserving(small, 10),
+                    reserving(enough, 10),
+                    ofType(type.getId(), null)),
+                MEMBER))
+        .containsExactlyInAnyOrder(empty, small);
   }
 
   @Test

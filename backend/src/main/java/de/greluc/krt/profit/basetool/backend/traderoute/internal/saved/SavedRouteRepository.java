@@ -42,7 +42,7 @@ interface SavedRouteRepository extends JpaRepository<SavedRoute, UUID> {
       SELECT new de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteSummary(
         s.id, s.name, s.note, s.content.title, s.content.stopCount, s.content.shipCount,
         s.content.profit, s.content.seconds, s.content.profitPerHour, s.labelVersion,
-        s.contentVersion, s.createdAt, s.lastOpenedAt)
+        s.contentVersion, s.createdAt, s.lastOpenedAt, s.lastOpen)
       FROM SavedRoute s
       """;
 
@@ -54,6 +54,15 @@ interface SavedRouteRepository extends JpaRepository<SavedRoute, UUID> {
    */
   @Query(SUMMARY + " WHERE s.userId = :userId ORDER BY s.lastOpenedAt DESC, s.id")
   List<SavedRouteSummary> findSummaries(@Param("userId") UUID userId);
+
+  /**
+   * Finds a saved route of a member.
+   *
+   * @param id the saved route
+   * @param userId the member
+   * @return the saved route, or nothing when the member has none with that id
+   */
+  Optional<SavedRoute> findByIdAndUserId(UUID id, UUID userId);
 
   /**
    * Finds a saved route of a member and locks it until the transaction ends.

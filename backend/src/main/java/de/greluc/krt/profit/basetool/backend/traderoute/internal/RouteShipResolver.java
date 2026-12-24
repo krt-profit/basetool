@@ -43,6 +43,7 @@ import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrives;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -50,6 +51,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -63,7 +66,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Component
 @RequiredArgsConstructor
-class RouteShipResolver {
+public class RouteShipResolver {
 
   /** The slots whose part changes the drive or the hold. */
   private static final Set<LoadoutSlotKind> ROUTE_SLOTS =
@@ -108,6 +111,51 @@ class RouteShipResolver {
       ships.addAll(Collections.nCopies(entry.ships(), ship));
     }
     return List.copyOf(ships);
+  }
+
+  /**
+   * Finds the hangar ships a member has.
+   *
+   * @param entries the entries of a stored request
+   * @param memberId the member
+   * @return the hangar ships of the entries that are the member's own
+   */
+  @NotNull
+  @Unmodifiable
+  @Transactional(readOnly = true)
+  public Set<UUID> ownedShips(@NotNull List<RouteShipEntry> entries, @NotNull UUID memberId) {
+    return entries.stream()
+        .flatMap(entry -> Stream.ofNullable(entry.hangarShipId()))
+        .filter(ship -> hangarShips.existsByIdAndOwnerId(ship, memberId))
+        .collect(Collectors.toUnmodifiableSet());
+  }
+
+  /**
+   * Finds the hangar ships whose loadout leaves less room than the entry keeps free, or none.
+   *
+   * @param entries the entries of a stored request, whose hangar ships are the member's own
+   * @param memberId the member
+   * @return these hangar ships
+   * @throws TradeRouteProblemException when a chosen loadout belongs to another ship of the member
+   */
+  @NotNull
+  @Unmodifiable
+  @Transactional(readOnly = true)
+  public Set<UUID> shipsWithoutRoom(@NotNull List<RouteShipEntry> entries, @NotNull UUID memberId) {
+    Map<UUID, ShipOutfit> outfits = shipOutfits.read(entries, memberId);
+    Set<UUID> ships = new HashSet<>();
+    for (int index = 0; index < entries.size(); index++) {
+      RouteShipEntry entry = entries.get(index);
+      if (entry.hangarShipId() != null) {
+        ShipType type = typeOfOwnShip(entry.hangarShipId(), pointerTo(index), memberId);
+        ShipOutfit outfit = Objects.requireNonNull(outfits.get(entry.hangarShipId()));
+        int scu = ShipHold.of(type, outfit.cargo()).scu();
+        if (scu == 0 || scu < entry.reservedScu()) {
+          ships.add(entry.hangarShipId());
+        }
+      }
+    }
+    return Set.copyOf(ships);
   }
 
   /** Finds the drives; a hangar ship without a chosen one flies with its loadout's. */

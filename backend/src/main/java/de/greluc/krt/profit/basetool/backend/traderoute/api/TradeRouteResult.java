@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
 import java.util.List;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -33,13 +34,16 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param candidates the terminals for a further stop, or {@code null} for any other job
  * @param alternatives what else a stop can load, or {@code null} for any other job
  * @param refusal why the edit could not be made, or {@code null} when it was
+ * @param deviations what became of the stored route that was opened, or {@code null} for any other
+ *     job (REQ-TRADE-085)
  */
 public record TradeRouteResult(
     @NotNull String dataVersion,
     @NotNull @Unmodifiable List<TradeRoute> routes,
     @Nullable TradeRouteCandidates candidates,
     @Nullable @Unmodifiable List<TradeRouteAlternative> alternatives,
-    @Nullable TradeRouteProblemCode refusal) {
+    @Nullable TradeRouteProblemCode refusal,
+    @With @Nullable TradeRouteDeviations deviations) {
 
   /** Copies the lists. */
   public TradeRouteResult {
@@ -57,7 +61,7 @@ public record TradeRouteResult(
   @NotNull
   public static TradeRouteResult ofRoutes(
       @NotNull String dataVersion, @NotNull List<TradeRoute> routes) {
-    return new TradeRouteResult(dataVersion, routes, null, null, null);
+    return new TradeRouteResult(dataVersion, routes, null, null, null, null);
   }
 
   /**
@@ -70,6 +74,24 @@ public record TradeRouteResult(
   @NotNull
   public static TradeRouteResult refused(
       @NotNull String dataVersion, @NotNull TradeRouteProblemCode refusal) {
-    return new TradeRouteResult(dataVersion, List.of(), null, null, refusal);
+    return new TradeRouteResult(dataVersion, List.of(), null, null, refusal, null);
+  }
+
+  /**
+   * Shows a stored route as it was, since it can no longer be computed.
+   *
+   * @param dataVersion the data it was tried on
+   * @param stored the stored route
+   * @param refusal the reason, or {@code null} when the deviations or the request hold it
+   * @param deviations what became of the route
+   * @return the result
+   */
+  @NotNull
+  public static TradeRouteResult notComputable(
+      @NotNull String dataVersion,
+      @NotNull TradeRoute stored,
+      @Nullable TradeRouteProblemCode refusal,
+      @NotNull TradeRouteDeviations deviations) {
+    return new TradeRouteResult(dataVersion, List.of(stored), null, null, refusal, deviations);
   }
 }

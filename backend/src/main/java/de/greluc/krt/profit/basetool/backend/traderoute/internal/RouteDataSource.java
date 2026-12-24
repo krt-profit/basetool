@@ -23,7 +23,7 @@ import org.jetbrains.annotations.NotNull;
 
 /** Hands out the data computations run on (REQ-TRADE-043). */
 @FunctionalInterface
-interface RouteDataSource {
+public interface RouteDataSource {
 
   /**
    * Returns the data as it stands now. A computation asks once and keeps the answer to its end.

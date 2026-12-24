@@ -1,0 +1,316 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.internal.edit;
+
+import static de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.EditDesk.OWNER;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobStatus;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteDeviations;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteShipDeviation;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStopDeviation;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteComputation;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDescriber;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteShipResolver;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.deviation.RouteDeviations;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobBudget;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteTask;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteWork;
+import de.greluc.krt.profit.basetool.backend.travel.api.AvoidedConnection;
+import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
+import java.time.Clock;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** What opening a stored route computes, compares and stores (REQ-TRADE-084 to REQ-TRADE-086). */
+class RouteReopeningTest {
+
+  private static final UUID HANGAR_SHIP = UUID.randomUUID();
+  private static final UUID SHIP_TYPE = UUID.randomUUID();
+  private static final UUID DRIVE = UUID.randomUUID();
+
+  private final TradeRouteProperties properties =
+      BoundProperties.defaults(TradeRouteProperties.class);
+  private final JobBudget budget = mock(JobBudget.class);
+  private final List<RouteTask> tasks = new ArrayList<>();
+  private final List<RouteContent> refreshed = new ArrayList<>();
+  private boolean stopping;
+  private StoredRoute stored;
+
+  @BeforeEach
+  void setUp() {
+    RouteWorld before = market(150);
+    RouteJob job = new EditDesk(before).plan(RouteWorld.request(3, false), "A", "B", "C");
+    RouteJobShip ship = new RouteJobShip(SHIP_TYPE, HANGAR_SHIP, 100, DRIVE, null, Set.of(), null);
+    stored =
+        new StoredRoute(
+            UUID.randomUUID(),
+            7,
+            new RouteContent(
+                job.request().withShips(List.of(flying(HANGAR_SHIP))),
+                List.of(ship),
+                EditDesk.routeOf(job),
+                "before"));
+  }
+
+  @Test
+  void openingStartsOneJobOnTheStoredStopsAndComparesWithTheStoredRoute() {
+    ReopenedRoute opened = open(market(180), true);
+
+    assertThat(tasks).singleElement().returns(RouteJobKind.REPLAN, RouteTask::kind);
+    assertThat(opened.state()).isEqualTo(ReopenedRoute.State.COMPUTABLE);
+    assertThat(names(EditDesk.routeOf(opened.job()))).containsExactly("A", "B", "C");
+    TradeRouteDeviations found = deviationsOf(opened);
+    assertThat(found.computable()).isTrue();
+    assertThat(found.profit().before()).isEqualByComparingTo("15000");
+    assertThat(found.profit().now()).isEqualByComparingTo("18000");
+    assertThat(found.stops())
+        .singleElement()
+        .satisfies(stop -> {
+          assertThat(stop.stop()).isEqualTo(1);
+          assertThat(stop.trades())
+              .singleElement()
+              .satisfies(trade -> assertThat(trade.priceHighlighted()).isTrue());
+        });
+  }
+
+  @Test
+  void aSecondOpeningComparesWithTheResultOfTheFirst() {
+    open(market(180), true);
+    RouteContent today = refreshed.getFirst();
+    stored = new StoredRoute(stored.id(), stored.contentVersion(), today);
+
+    TradeRouteDeviations found = deviationsOf(open(market(180), true));
+
+    assertThat(found.profit().before()).isEqualByComparingTo("18000");
+    assertThat(found.profit().difference()).isEqualByComparingTo("0");
+    assertThat(found.stops()).isEmpty();
+  }
+
+  @Test
+  void aHangarShipThatIsGoneIsComputedAsItsTypeAndTheStoredRequestKeepsIt() {
+    ReopenedRoute opened = open(market(150), false);
+
+    assertThat(opened.state()).isEqualTo(ReopenedRoute.State.SHIP_AS_TYPE);
+    assertThat(opened.job().request().ships())
+        .containsExactly(new RouteShipEntry(SHIP_TYPE, null, null, DRIVE, 4, 90_000L, null));
+    assertThat(deviationsOf(opened).ships())
+        .singleElement()
+        .satisfies(ship ->
+            assertThat(ship.kinds())
+                .containsExactly(TradeRouteShipDeviation.Kind.HANGAR_SHIP_GONE));
+    assertThat(refreshed)
+        .singleElement()
+        .extracting(RouteContent::getRequest)
+        .isEqualTo(stored.content().getRequest());
+  }
+
+  @Test
+  void aMissingTerminalLeavesTheStoredRoute() {
+    RouteWorld today =
+        world("A", "C").sells("A", "ore", 100).buys("C", "ore", 10).buys("C", "gas", 300);
+
+    ReopenedRoute opened = open(today, true);
+
+    assertThat(opened.state()).isEqualTo(ReopenedRoute.State.NOT_COMPUTABLE);
+    TradeRouteResult result = Objects.requireNonNull(opened.job().result());
+    assertThat(result.routes()).containsExactly(stored.content().getRoute());
+    assertThat(result.dataVersion()).isEqualTo("before");
+    assertThat(result.refusal()).isEqualTo(TradeRouteProblemCode.TRADE_ROUTE_UNKNOWN_REFERENCE);
+    assertThat(deviationsOf(opened).computable()).isFalse();
+    assertThat(deviationsOf(opened).stops())
+        .filteredOn(stop -> stop.obstacle() != null)
+        .singleElement()
+        .returns(1, TradeRouteStopDeviation::stop)
+        .returns(TradeRouteStopDeviation.Obstacle.TERMINAL_GONE, TradeRouteStopDeviation::obstacle);
+    assertThat(refreshed).isEmpty();
+  }
+
+  @Test
+  void aShipWithoutRoomLeavesTheStoredRoute() {
+    RouteWorld today = market(150);
+    RouteShipResolver fleet = RouteWorld.fleetWithoutRoom(HANGAR_SHIP);
+
+    ReopenedRoute opened = open(today, fleet);
+
+    assertThat(opened.state()).isEqualTo(ReopenedRoute.State.NOT_COMPUTABLE);
+    assertThat(EditDesk.routeOf(opened.job())).isEqualTo(stored.content().getRoute());
+    assertThat(deviationsOf(opened).ships())
+        .singleElement()
+        .satisfies(ship ->
+            assertThat(ship.kinds()).containsExactly(TradeRouteShipDeviation.Kind.NO_CARGO_SPACE));
+    assertThat(refreshed).isEmpty();
+  }
+
+  @Test
+  void anAvoidanceThatIsGoneIsCountedAndTheStoredRequestKeepsIt() {
+    RouteContent content = stored.content();
+    RouteRequest avoiding =
+        content
+            .getRequest()
+            .withAvoided(
+                new RouteAvoidances(
+                    Set.of(new AvoidedConnection(UUID.randomUUID(), UUID.randomUUID())), Set.of()));
+    stored =
+        new StoredRoute(
+            stored.id(),
+            7,
+            new RouteContent(avoiding, content.getShips(), content.getRoute(), "before"));
+
+    ReopenedRoute opened = open(market(150), true);
+
+    assertThat(opened.job().vanished()).isEqualTo(1);
+    assertThat(refreshed).singleElement().extracting(RouteContent::getRequest).isEqualTo(avoiding);
+  }
+
+  @Test
+  void aStoppedComputationStoresNothing() {
+    stopping = true;
+
+    open(market(180), true);
+
+    assertThat(refreshed).isEmpty();
+  }
+
+  @Test
+  void twoRoutesOfEqualContentAreComputedEachForItself() {
+    open(market(180), true);
+    stored = new StoredRoute(UUID.randomUUID(), stored.contentVersion(), stored.content());
+    open(market(180), true);
+    stored = new StoredRoute(stored.id(), stored.contentVersion() + 1, stored.content());
+    open(market(180), true);
+
+    assertThat(tasks).extracting(RouteTask::fingerprint).doesNotHaveDuplicates();
+  }
+
+  @Test
+  void withoutBudgetNothingStarts() {
+    doThrow(
+            new TradeRouteProblemException(
+                TradeRouteProblemCode.TRADE_ROUTE_BUDGET_EXCEEDED, "budget"))
+        .when(budget)
+        .spend(any());
+
+    assertThatThrownBy(() -> open(market(180), true))
+        .isInstanceOf(TradeRouteProblemException.class);
+    assertThat(tasks).isEmpty();
+  }
+
+  private ReopenedRoute open(RouteWorld today, boolean owned) {
+    return open(today, fleet(today, owned));
+  }
+
+  private ReopenedRoute open(RouteWorld today, RouteShipResolver fleet) {
+    RouteJobs jobs = mock(RouteJobs.class);
+    when(jobs.start(any(), any())).thenAnswer(call -> run(call.getArgument(0)));
+    RouteDescriber describer = new RouteDescriber(today);
+    RouteDiffer differ = new RouteDiffer(market(1));
+    return new RouteReopening(
+            budget,
+            fleet,
+            new EditPreparation(new JobRoutes(jobs), today.resolver(properties, fleet), properties),
+            new RouteEditComputation(
+                new RouteComputation(properties),
+                describer,
+                differ,
+                new StopChoices(describer, differ, today)),
+            new RouteDeviations(properties),
+            today::data,
+            jobs,
+            Clock.fixed(RouteWorld.NOW, ZoneOffset.UTC))
+        .reopen(stored, OWNER, refreshed::add);
+  }
+
+  private RouteJob run(RouteTask task) {
+    tasks.add(task);
+    RouteWork.Outcome outcome = task.work().run(_ -> {}, () -> stopping);
+    return new RouteJob(
+        UUID.randomUUID(),
+        task.kind(),
+        RouteJobStatus.COMPLETED,
+        RouteWorld.NOW,
+        RouteWorld.NOW,
+        RouteWorld.NOW,
+        60,
+        task.request(),
+        task.ships(),
+        task.vanished(),
+        outcome.result());
+  }
+
+  private static RouteShipResolver fleet(RouteWorld today, boolean owned) {
+    RouteShipResolver fleet = today.fleet();
+    when(fleet.ownedShips(any(), any())).thenReturn(owned ? Set.of(HANGAR_SHIP) : Set.of());
+    return fleet;
+  }
+
+  /** Ore is bought at A and sold at B, gas is bought at B and sold at C. */
+  private static RouteWorld market(long orePrice) {
+    return world("A", "B", "C")
+        .sells("A", "ore", 100)
+        .buys("B", "ore", orePrice)
+        .sells("B", "gas", 200)
+        .buys("C", "gas", 300);
+  }
+
+  private static RouteWorld world(String... terminals) {
+    return new RouteWorld().terminals(terminals).ship(100, null);
+  }
+
+  private static RouteShipEntry flying(UUID hangarShip) {
+    return new RouteShipEntry(null, null, hangarShip, DRIVE, 4, 90_000L, null);
+  }
+
+  private static TradeRouteDeviations deviationsOf(ReopenedRoute opened) {
+    return Objects.requireNonNull(Objects.requireNonNull(opened.job().result()).deviations());
+  }
+
+  private static Stream<String> names(TradeRoute route) {
+    return route.stops().stream().map(TradeRouteStop::terminalName);
+  }
+}

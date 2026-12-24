@@ -33,6 +33,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.ReopenedRoute;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import jakarta.persistence.EntityManager;
@@ -145,6 +147,67 @@ class SavedRouteServiceTest {
   }
 
   @Test
+  void aRefreshReplacesTheSnapshotAndMovesNoCounter() {
+    SavedRouteSummary seen = saved("one");
+    StoredRoute opened = service.read(member, seen.id());
+    TradeRoute today = made.route();
+
+    service.refresh(member, opened, snapshot(opened, today));
+
+    assertThat(service.read(member, seen.id()).content().getRoute())
+        .isEqualTo(today.withMarks(List.of()).withChange(null));
+    assertThat(service.list(member))
+        .singleElement()
+        .returns(seen.labelVersion(), SavedRouteSummary::labelVersion)
+        .returns(seen.contentVersion(), SavedRouteSummary::contentVersion)
+        .returns(today.title(), SavedRouteSummary::title);
+  }
+
+  @Test
+  void aContentReplacedSinceTheOpeningWinsAgainstItsRefreshAndItsState() {
+    SavedRouteSummary seen = saved("one");
+    StoredRoute opened = service.read(member, seen.id());
+    TradeRoute newer = made.route();
+    service.replaceContent(
+        owner, seen.id(), content(JobsForSaving.ended(jobs, owner, newer), seen.contentVersion()));
+
+    service.refresh(member, opened, snapshot(opened, made.route()));
+    service.markOpened(member, opened, ReopenedRoute.State.NOT_COMPUTABLE);
+
+    assertThat(service.list(member))
+        .singleElement()
+        .returns(newer.title(), SavedRouteSummary::title)
+        .returns(ReopenedRoute.State.COMPUTABLE, SavedRouteSummary::lastOpen);
+  }
+
+  @Test
+  void anOpeningSetsItsTimeAndStateAndMovesNoCounter() {
+    SavedRouteSummary seen = saved("one");
+    jdbc.update("UPDATE trade_route_saved SET last_opened_at = now() - interval '1 day'");
+    entityManager.clear();
+
+    SavedRouteSummary marked =
+        service.markOpened(
+            member, service.read(member, seen.id()), ReopenedRoute.State.SHIP_AS_TYPE);
+
+    assertThat(marked.lastOpenedAt()).isAfterOrEqualTo(seen.lastOpenedAt());
+    assertThat(marked.lastOpen()).isEqualTo(ReopenedRoute.State.SHIP_AS_TYPE);
+    assertThat(marked.contentVersion()).isEqualTo(seen.contentVersion());
+    assertThat(marked.labelVersion()).isEqualTo(seen.labelVersion());
+  }
+
+  @Test
+  void aRefreshOfADeletedRouteIsDropped() {
+    SavedRouteSummary seen = saved("one");
+    StoredRoute opened = service.read(member, seen.id());
+    service.delete(member, seen.id(), seen.contentVersion());
+
+    service.refresh(member, opened, snapshot(opened, made.route()));
+
+    assertThat(service.list(member)).isEmpty();
+  }
+
+  @Test
   void aStaleCounterIsRefusedAndChangesNothing() {
     SavedRouteSummary seen = saved("before");
     RouteBase newer = JobsForSaving.ended(jobs, owner, made.route());
@@ -170,6 +233,7 @@ class SavedRouteServiceTest {
     isMissing(
         () -> service.replaceContent(other, mine.id(), content(theirs, mine.contentVersion())));
     isMissing(() -> service.delete(other.memberId(), mine.id(), mine.contentVersion()));
+    isMissing(() -> service.read(other.memberId(), mine.id()));
     assertThatThrownBy(
             () -> service.save(owner, new SavedRouteCreateRequest(theirs, "x", null, null)))
         .isInstanceOfSatisfying(
@@ -240,6 +304,11 @@ class SavedRouteServiceTest {
 
   private SavedRouteCreateRequest create(TradeRoute found, String name, String note) {
     return new SavedRouteCreateRequest(JobsForSaving.ended(jobs, owner, found), name, note, null);
+  }
+
+  private static RouteContent snapshot(StoredRoute opened, TradeRoute today) {
+    return new RouteContent(
+        opened.content().getRequest(), opened.content().getShips(), today, "today");
   }
 
   private static SavedRouteLabelRequest label(String name, SavedRouteSummary seen) {

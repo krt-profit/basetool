@@ -138,8 +138,11 @@ Both open the alternatives of the editing section.
 
 **Acceptance**
 
-- [ ] Each data case marks the stop; a lower stock shows the remaining quantity instead.
+- [x] Each data case marks the stop; a lower stock shows the remaining quantity instead.
 - [ ] A member's mark appears only on that member's route.
+
+**Enforced by:** `RouteDeviationsTest`
+
 
 #### REQ-TRADE-007 — The data basis is the current stock, without restock
 
@@ -1812,7 +1815,7 @@ routes page and route pages below.
 - [x] A hit of the person search in a note carries no excerpt.
 - [ ] A deleted saved route's shares still open.
 
-**Enforced by:** `SavedRouteServiceTest`, `SavedRoutesControllerTest`
+**Enforced by:** `SavedRouteServiceTest`, `SavedRoutesControllerTest`, `SavedRouteMentionTest`
 
 #### REQ-TRADE-082 — A saved route locks its label and its content apart
 
@@ -1857,15 +1860,22 @@ routes page and route pages below.
 - An avoided connection or system no longer in the system graph is passed over and named in a hint;
   the stored request keeps it until the route is updated. A leg whose detour changed shows its
   detour marker (REQ-TRADE-030) and the hint "Umleitung geändert".
+- A reference that is gone and has no such fallback, such as a terminal, a category or a drive, makes
+  the route "nicht berechenbar" (REQ-TRADE-085). The opening still answers with a job; its result is
+  the old snapshot with the reason, so the route can be edited from there.
 - The opened route is a working state in the planner with the saved route as its source
   (REQ-TRADE-048).
 
 **Acceptance**
 
-- [ ] Opening starts one fast-lane job on the stored stops and no search.
-- [ ] A deleted hangar ship is computed as its type with the marker.
-- [ ] A deleted picked loadout falls back to the active one and says so.
-- [ ] An avoidance gone from the graph yields a hint, and the stored request still holds it.
+- [x] Opening starts one fast-lane job on the stored stops and no search.
+- [x] A deleted hangar ship is computed as its type with the marker.
+- [x] A deleted picked loadout falls back to the active one and says so.
+- [x] An avoidance gone from the graph yields a hint, and the stored request still holds it.
+
+**Enforced by:** `RouteReopeningTest`, `RouteDeviationsTest`, `RouteShipResolverTest`,
+`SavedRoutesControllerTest`
+
 
 #### REQ-TRADE-085 — Deviations stand old beside new and mark hard ones per stop
 
@@ -1874,7 +1884,9 @@ routes page and route pages below.
   member's own mark in the working state, REQ-TRADE-006), a commodity no longer sellable as planned,
   a terminal missing or disabled, a stop no longer reachable, a price stale or expired, stock or
   demand no longer covering the planned quantity, a hangar ship gone.
-- **A hangar ship left with 0 SCU by its loadout** is a hard deviation of the whole route: the old
+- A purchase whose planned sale is no longer possible is marked at the stop that buys: its commodity
+  is no longer sellable as planned. An unknown demand is no deviation.
+- **A hangar ship left with 0 SCU by its loadout**, or with less than its reserve, is a hard deviation of the whole route: the old
   snapshot stays, the route is "nicht berechenbar", and the ship does not drop out of its convoy.
 - A **price change** is highlighted from 10 % (`traderoute.deviation.price-change-percent`); a
   smaller one shows as numbers only.
@@ -1884,8 +1896,11 @@ routes page and route pages below.
 
 **Acceptance**
 
-- [ ] Each hard case marks its stop; a ship with 0 SCU makes the route "nicht berechenbar".
-- [ ] A 9 % price change shows as numbers only; a 10 % change is highlighted.
+- [x] Each hard case marks its stop; a ship with 0 SCU makes the route "nicht berechenbar".
+- [x] A 9 % price change shows as numbers only; a 10 % change is highlighted.
+
+**Enforced by:** `RouteDeviationsTest`, `RouteReopeningTest`
+
 
 #### REQ-TRADE-086 — Opening refreshes a saved route's snapshot unless its content changed meanwhile
 
@@ -1897,16 +1912,21 @@ routes page and route pages below.
 - The refresh is written only while the content version is the one read when the open started, and
   bumps no counter. When the content changed meanwhile, the newer save wins and the refresh is
   dropped.
-- Opening also sets "Zuletzt geöffnet".
+- A computation that was stopped or ran into its deadline refreshes nothing.
+- Opening also sets "Zuletzt geöffnet" and stores how much of the route still stood, for the marker
+  of the list (REQ-TRADE-107).
 - Edits after opening enter the saved route only through "Gespeicherte Route aktualisieren" or "Als
   neue speichern" (REQ-TRADE-106).
 
 **Acceptance**
 
-- [ ] A second open compares with the result of the first.
-- [ ] A content update between an open's start and its write-back stays, and the refresh is
+- [x] A second open compares with the result of the first.
+- [x] A content update between an open's start and its write-back stays, and the refresh is
   dropped.
-- [ ] A refresh leaves both counters unchanged.
+- [x] A refresh leaves both counters unchanged.
+
+**Enforced by:** `RouteReopeningTest`, `SavedRouteServiceTest`
+
 
 ### Shared routes
 

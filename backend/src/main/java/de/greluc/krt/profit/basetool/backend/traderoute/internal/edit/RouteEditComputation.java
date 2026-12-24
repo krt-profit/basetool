@@ -157,6 +157,7 @@ class RouteEditComputation {
             List.of(),
             choices.describe(found, figuresNow(edit, legs), edit, legs),
             null,
+            null,
             null),
         !stopped.getAsBoolean(),
         currentUntil(edit));
@@ -183,6 +184,7 @@ class RouteEditComputation {
             List.of(),
             null,
             choices.describe(found, sequence),
+            null,
             null),
         !stopped.getAsBoolean(),
         currentUntil(edit));

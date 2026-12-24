@@ -29,10 +29,13 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCod
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.ReopenedRoute;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
@@ -53,6 +56,8 @@ public class SavedRouteService {
 
   /** How many routes a member keeps. */
   static final int MAX_PER_MEMBER = 50;
+
+  private static final String NOT_FOUND = "Saved route not found";
 
   private final SavedRouteRepository routes;
   private final JobRoutes computed;
@@ -94,7 +99,7 @@ public class SavedRouteService {
     route.setUserId(memberId);
     route.setName(request.name());
     route.setNote(request.note());
-    route.setLastOpenedAt(clock.instant().truncatedTo(ChronoUnit.MICROS));
+    route.setLastOpenedAt(now());
     route.setContent(contentOf(request.source(), owner));
     return written(route, TradeRouteAuditEventType.SAVED_ROUTE_CREATED, route.getContentVersion());
   }
@@ -147,8 +152,63 @@ public class SavedRouteService {
         route.getContentVersion(), request.contentVersion(), SavedRoute.class, routeId);
     route.setContent(contentOf(request.source(), owner));
     route.setContentVersion(route.getContentVersion() + 1);
+    route.setLastOpen(ReopenedRoute.State.COMPUTABLE);
     return written(
         route, TradeRouteAuditEventType.SAVED_ROUTE_CONTENT_REPLACED, route.getContentVersion());
+  }
+
+  /**
+   * Reads a saved route to compute it anew.
+   *
+   * @param memberId the member
+   * @param routeId the saved route
+   * @return its content
+   */
+  @NotNull
+  @Transactional(readOnly = true)
+  StoredRoute read(@NotNull UUID memberId, @NotNull UUID routeId) {
+    SavedRoute route = Entities.require(routes.findByIdAndUserId(routeId, memberId), NOT_FOUND);
+    return new StoredRoute(routeId, route.getContentVersion(), route.getContent());
+  }
+
+  /**
+   * Notes that a saved route was opened; no counter moves.
+   *
+   * @param memberId the member
+   * @param opened the route as it was read
+   * @param state how much of it still stands
+   * @return the saved route
+   */
+  @NotNull
+  @Transactional
+  SavedRouteSummary markOpened(
+      @NotNull UUID memberId, @NotNull StoredRoute opened, @NotNull ReopenedRoute.State state) {
+    SavedRoute route = lockOwn(memberId, opened.id());
+    route.setLastOpenedAt(now());
+    if (route.getContentVersion() == opened.contentVersion()) {
+      route.setLastOpen(state);
+    }
+    liveSync.savedChanged(memberId);
+    return summary(routes.saveAndFlush(route));
+  }
+
+  /**
+   * Replaces the snapshot of an opened route by today's, unless its content changed meanwhile or it
+   * is gone; no counter moves (REQ-TRADE-086).
+   *
+   * @param memberId the member
+   * @param opened the route as it was read
+   * @param today the same request with today's snapshot
+   */
+  @Transactional
+  void refresh(@NotNull UUID memberId, @NotNull StoredRoute opened, @NotNull RouteContent today) {
+    routes
+        .lockOwn(opened.id(), memberId)
+        .filter(route -> route.getContentVersion() == opened.contentVersion())
+        .ifPresent(route -> {
+          route.setContent(today);
+          liveSync.savedChanged(memberId);
+        });
   }
 
   /**
@@ -171,7 +231,12 @@ public class SavedRouteService {
 
   @NotNull
   private SavedRoute lockOwn(@NotNull UUID memberId, @NotNull UUID routeId) {
-    return Entities.require(routes.lockOwn(routeId, memberId), "Saved route not found");
+    return Entities.require(routes.lockOwn(routeId, memberId), NOT_FOUND);
+  }
+
+  @NotNull
+  private Instant now() {
+    return clock.instant().truncatedTo(ChronoUnit.MICROS);
   }
 
   @NotNull
@@ -218,6 +283,7 @@ public class SavedRouteService {
         route.getLabelVersion(),
         route.getContentVersion(),
         route.getCreatedAt(),
-        route.getLastOpenedAt());
+        route.getLastOpenedAt(),
+        route.getLastOpen());
   }
 }

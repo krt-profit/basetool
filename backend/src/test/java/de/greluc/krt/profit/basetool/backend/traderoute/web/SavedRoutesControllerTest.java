@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.web;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -33,7 +35,9 @@ import com.jayway.jsonpath.JsonPath;
 import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
@@ -106,6 +110,38 @@ class SavedRoutesControllerTest {
     perform(delete(PATH + "/" + id + "?contentVersion=0"), "").andExpect(status().isConflict());
     perform(delete(PATH + "/" + id + "?contentVersion=1"), "").andExpect(status().isNoContent());
     perform(delete(PATH + "/" + id + "?contentVersion=1"), "").andExpect(status().isNotFound());
+  }
+
+  @Test
+  void anOpenedRouteWhoseTerminalsAreGoneIsShownAsItWasStored() throws Exception {
+    String saved = save(",\"name\":\"Ore run\"").andReturn().getResponse().getContentAsString();
+    String id = JsonPath.read(saved, "$.id");
+
+    String opened =
+        perform(post(PATH + "/" + id + "/open"), "")
+            .andExpect(status().isAccepted())
+            .andExpect(jsonPath("$.route.lastOpen").value("NOT_COMPUTABLE"))
+            .andExpect(jsonPath("$.route.contentVersion").value(0))
+            .andExpect(jsonPath("$.job.kind").value("REPLAN"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    RouteJob job =
+        await()
+            .pollInSameThread()
+            .until(
+                () ->
+                    jobs.read(
+                        UUID.fromString(JsonPath.read(opened, "$.job.id")),
+                        new JobOwner(member, RouteJobChannel.WEB)),
+                read -> read.status().isEnded());
+    assertThat(job.result().deviations().computable()).isFalse();
+    assertThat(job.result().routes())
+        .singleElement()
+        .extracting(TradeRoute::title)
+        .isEqualTo(JsonPath.read(saved, "$.title"));
+    perform(post(PATH + "/" + UUID.randomUUID() + "/open"), "").andExpect(status().isNotFound());
   }
 
   @Test
