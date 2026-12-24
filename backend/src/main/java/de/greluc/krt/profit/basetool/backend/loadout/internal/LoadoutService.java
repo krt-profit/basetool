@@ -26,12 +26,14 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopied;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopyRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLabelRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -125,7 +127,8 @@ public class LoadoutService {
    * @param userId the member's {@code app_user.id}
    * @param loadoutId the loadout to copy
    * @param request the copy's name
-   * @return the stored copy
+   * @param access whether the answer tells of the notes
+   * @return the stored copy, with the number of copied notes when the caller may know it
    * @throws NotFoundException when no ship of the member has such a loadout
    * @throws LoadoutRefusedException when the loadout is dormant, the ship holds ten or the name is
    *     taken
@@ -133,11 +136,16 @@ public class LoadoutService {
    *     while it was copied
    */
   @Transactional
-  public @NotNull LoadoutDto copy(
-      @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutCopyRequest request) {
+  public @NotNull LoadoutCopied copy(
+      @NotNull UUID userId,
+      @NotNull UUID loadoutId,
+      @NotNull LoadoutCopyRequest request,
+      @NotNull NotesAccess access) {
     Ship ship = ships.lockCarryingOf(userId, loadoutId);
     Loadout source = loadout(loadoutId);
-    return add(ship, request.name(), source.getErkulUrl(), source);
+    LoadoutDto copy = add(ship, request.name(), source.getErkulUrl(), source);
+    int copiedNotes = notes.copy(loadoutId, copy.id());
+    return new LoadoutCopied(copy, access == NotesAccess.GRANTED ? copiedNotes : null);
   }
 
   /**
@@ -232,7 +240,6 @@ public class LoadoutService {
     Loadout saved = loadouts.saveAndFlush(loadout);
     if (source != null) {
       equipment.write(saved.getId(), LoadoutEquipmentChange.between(LoadoutEquipment.NONE, sets));
-      notes.copy(source.getId(), saved.getId());
     }
     auditRecorder.record(
         LoadoutAuditEventType.LOADOUT_CREATED,

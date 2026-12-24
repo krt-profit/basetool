@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLabelRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutEquipmentService;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutService;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutViewDto;
@@ -169,7 +170,7 @@ public class LoadoutController {
       @PathVariable UUID loadoutId,
       @Valid @RequestBody LoadoutCopyRequest request,
       @CurrentUserId UUID userId) {
-    return commands.copy(userId, loadoutId, request);
+    return commands.copy(userId, loadoutId, request, NotesAccess.GRANTED).loadout();
   }
 
   /**
@@ -263,10 +264,9 @@ public class LoadoutController {
         responseCode = "400",
         description =
             "A slot is named twice, or LOADOUT_SLOT_NOT_SETTABLE, LOADOUT_PART_DOES_NOT_FIT (both"
-                + " with the slots), LOADOUT_PAINT_NOT_OF_SHIP_TYPE or CATALOGUE_ITEM_RETIRED."),
-    @ApiResponse(
-        responseCode = "404",
-        description = "The caller has no such loadout, or the catalogue no such item."),
+                + " with the slots), LOADOUT_PAINT_NOT_OF_SHIP_TYPE, LOADOUT_ITEM_RETIRED or"
+                + " LOADOUT_ITEM_UNKNOWN."),
+    @ApiResponse(responseCode = "404", description = "The caller has no such loadout."),
     @ApiResponse(
         responseCode = "409",
         description = "Stale equipmentVersion or LOADOUT_SHIP_TYPE_CARRIES_NONE.")

@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopied;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopyRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
@@ -30,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLabelRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMoveDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMoveRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -50,36 +52,52 @@ class LoadoutCommandService implements LoadoutCommands {
   @Override
   public @NotNull LoadoutDto create(
       @NotNull UUID userId, @NotNull UUID shipId, @NotNull LoadoutCreateRequest request) {
+    LoadoutLimitChecks.requireName(request.name());
+    LoadoutLimitChecks.requireLink(request.erkulUrl());
     return loadouts.create(userId, shipId, request);
   }
 
   @Override
-  public @NotNull LoadoutDto copy(
-      @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutCopyRequest request) {
-    return loadouts.copy(userId, loadoutId, request);
+  public @NotNull LoadoutCopied copy(
+      @NotNull UUID userId,
+      @NotNull UUID loadoutId,
+      @NotNull LoadoutCopyRequest request,
+      @NotNull NotesAccess access) {
+    LoadoutLimitChecks.requireName(request.name());
+    return loadouts.copy(userId, loadoutId, request, access);
   }
 
   @Override
   public @NotNull LoadoutDto changeLabel(
       @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutLabelRequest request) {
+    LoadoutLimitChecks.requireVersion(request.labelVersion());
+    LoadoutLimitChecks.requireName(request.name());
+    LoadoutLimitChecks.requireLink(request.erkulUrl());
     return loadouts.changeLabel(userId, loadoutId, request);
   }
 
   @Override
   public @NotNull LoadoutEquipmentDto saveEquipment(
       @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutEquipmentRequest request) {
+    LoadoutLimitChecks.requireVersion(request.equipmentVersion());
+    LoadoutLimitChecks.requireSlotCount(request);
     return equipment.save(userId, loadoutId, request);
   }
 
   @Override
   public @NotNull LoadoutMoveDto moveEntry(
-      @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutMoveRequest request) {
-    return moves.move(userId, loadoutId, request);
+      @NotNull UUID userId,
+      @NotNull UUID loadoutId,
+      @NotNull LoadoutMoveRequest request,
+      @NotNull NotesAccess access) {
+    LoadoutLimitChecks.requireVersion(request.equipmentVersion());
+    return moves.move(userId, loadoutId, request, access);
   }
 
   @Override
   public @NotNull ActiveLoadoutDto changeActive(
       @NotNull UUID userId, @NotNull UUID shipId, @NotNull ActiveLoadoutRequest request) {
+    LoadoutLimitChecks.requireVersion(request.activeVersion());
     return activeLoadouts.change(userId, shipId, request);
   }
 

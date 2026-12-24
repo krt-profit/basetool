@@ -41,12 +41,13 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponBurst;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.Acquisition;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutPartDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotPartDto;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
@@ -179,7 +180,11 @@ class LoadoutCalculationServiceTest {
   @Test
   void aSlotNamedTwice_isRefused() {
     assertThatThrownBy(() -> calculate(entry(SHIELD, null), entry("SHIELD", parts.shield)))
-        .isInstanceOf(BadRequestException.class);
+        .isInstanceOfSatisfying(
+            LoadoutRefusedException.class,
+            refusal ->
+                assertThat(refusal.getProblemCode())
+                    .isEqualTo(LoadoutProblemCode.LOADOUT_SLOT_NAMED_TWICE));
   }
 
   @Test

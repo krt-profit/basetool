@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import jakarta.persistence.EntityManager;
@@ -197,7 +198,9 @@ class LoadoutNoteServiceTest {
   void noOtherAnswerAndNoAuditRow_carriesTheText() {
     write(SHIELD, TEXT);
     LoadoutEquipmentDto saved = equip(0, entry(SHIELD, null));
-    loadouts.copy(member.getId(), loadout.id(), new LoadoutCopyRequest("Escort 2"));
+    loadouts
+        .copy(member.getId(), loadout.id(), new LoadoutCopyRequest("Escort 2"), NotesAccess.GRANTED)
+        .loadout();
     entityManager.flush();
 
     assertThat(saved.toString()).doesNotContain(TEXT);
@@ -211,7 +214,13 @@ class LoadoutNoteServiceTest {
     write(SHIELD, TEXT);
 
     LoadoutDto copy =
-        loadouts.copy(member.getId(), loadout.id(), new LoadoutCopyRequest("Escort 2"));
+        loadouts
+            .copy(
+                member.getId(),
+                loadout.id(),
+                new LoadoutCopyRequest("Escort 2"),
+                NotesAccess.GRANTED)
+            .loadout();
     List<LoadoutNoteDto> copied = service.view(member.getId(), copy.id()).notes();
     assertThat(copied)
         .extracting(LoadoutNoteDto::slot, LoadoutNoteDto::text)
@@ -246,7 +255,13 @@ class LoadoutNoteServiceTest {
   void aNoteOfAnotherLoadout_isNotFound() {
     LoadoutNoteDto note = write(SHIELD, TEXT);
     LoadoutDto copy =
-        loadouts.copy(member.getId(), loadout.id(), new LoadoutCopyRequest("Escort 2"));
+        loadouts
+            .copy(
+                member.getId(),
+                loadout.id(),
+                new LoadoutCopyRequest("Escort 2"),
+                NotesAccess.GRANTED)
+            .loadout();
 
     assertThatThrownBy(() -> service.delete(member.getId(), copy.id(), note.id(), note.version()))
         .isInstanceOf(NotFoundException.class);

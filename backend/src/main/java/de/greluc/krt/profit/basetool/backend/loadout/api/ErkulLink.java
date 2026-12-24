@@ -43,9 +43,7 @@ import java.lang.annotation.Target;
  */
 @Documented
 @Size(max = ErkulLink.MAX_LENGTH)
-@Pattern(
-    regexp = "^https://(www\\.)?erkul\\.games([/?#][!-~]*)?$",
-    flags = Pattern.Flag.CASE_INSENSITIVE)
+@Pattern(regexp = ErkulLink.PATTERN, flags = Pattern.Flag.CASE_INSENSITIVE)
 @ReportAsSingleViolation
 @Constraint(validatedBy = {})
 @Target({METHOD, FIELD, ANNOTATION_TYPE, PARAMETER})
@@ -54,6 +52,9 @@ public @interface ErkulLink {
 
   /** The longest link, in characters. */
   int MAX_LENGTH = 500;
+
+  /** The form of a link, compared ignoring case. */
+  String PATTERN = "^https://(www\\.)?erkul\\.games([/?#][!-~]*)?$";
 
   /**
    * The violation message template surfaced when the link is refused.

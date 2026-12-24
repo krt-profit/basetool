@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.loadout.api;
 
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
@@ -28,12 +29,13 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param equipment what the loadout sets now
  * @param stayed the entries below the moved one that did not fit at the target and stay, by path
- * @param notes the private notes with their slots
+ * @param notes the private notes with their slots, or {@code null} for a caller without the right
+ *     to them
  */
 public record LoadoutMoveDto(
     @NotNull LoadoutEquipmentDto equipment,
     @NotNull @Unmodifiable List<SlotPartDto> stayed,
-    @NotNull LoadoutNotesDto notes) {
+    @Nullable LoadoutNotesDto notes) {
 
   /**
    * Copies the entries that stay.

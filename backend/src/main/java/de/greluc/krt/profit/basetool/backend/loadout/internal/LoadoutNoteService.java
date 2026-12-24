@@ -90,14 +90,15 @@ public class LoadoutNoteService implements LoadoutNoteCommands {
    * @param request the slot and the text
    * @return the stored note
    * @throws NotFoundException when no ship of the member has such a loadout
-   * @throws LoadoutRefusedException when the loadout is dormant or the path is no slot a member can
-   *     set
+   * @throws LoadoutRefusedException when the text is out of bounds, the loadout is dormant or the
+   *     path is no slot a member can set
    * @throws ObjectOptimisticLockingFailureException when the slot has a note the caller did not see
    */
   @Override
   @Transactional
   public @NotNull LoadoutNoteDto create(
       @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutNoteCreateRequest request) {
+    LoadoutLimitChecks.requireNote(request.text());
     Ship ship = ships.lockCarryingOf(userId, loadoutId);
     ResolvedSlot slot = settable(request.slot(), slots(ship, loadout(loadoutId)));
     noteOn(loadoutId, slot.path())
@@ -128,6 +129,7 @@ public class LoadoutNoteService implements LoadoutNoteCommands {
       @NotNull UUID loadoutId,
       @NotNull UUID noteId,
       @NotNull LoadoutNoteMoveRequest request) {
+    LoadoutLimitChecks.requireVersion(request.version());
     Ship ship = ships.lockCarryingOf(userId, loadoutId);
     LoadoutNote note = seen(loadoutId, noteId, request.version());
     Map<String, ResolvedSlot> slots = slots(ship, loadout(loadoutId));
@@ -171,7 +173,8 @@ public class LoadoutNoteService implements LoadoutNoteCommands {
    * @return the note after the change
    * @throws NotFoundException when no ship of the member has such a loadout, or the loadout no such
    *     note
-   * @throws LoadoutRefusedException when the loadout is dormant
+   * @throws LoadoutRefusedException when the text is out of bounds, the counter is missing or the
+   *     loadout is dormant
    * @throws ObjectOptimisticLockingFailureException when the counter is stale
    */
   @Override
@@ -181,6 +184,8 @@ public class LoadoutNoteService implements LoadoutNoteCommands {
       @NotNull UUID loadoutId,
       @NotNull UUID noteId,
       @NotNull LoadoutNoteRequest request) {
+    LoadoutLimitChecks.requireVersion(request.version());
+    LoadoutLimitChecks.requireNote(request.text());
     Ship ship = ships.lockCarryingOf(userId, loadoutId);
     LoadoutNote note = seen(loadoutId, noteId, request.version());
     note.setText(request.text());

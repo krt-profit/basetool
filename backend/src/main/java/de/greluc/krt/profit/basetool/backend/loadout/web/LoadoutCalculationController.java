@@ -64,7 +64,9 @@ public class LoadoutCalculationController {
           "Writes nothing. A part the fit rule refuses counts as the factory part and is named.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The values; none for a dormant loadout."),
-    @ApiResponse(responseCode = "400", description = "A slot is named twice."),
+    @ApiResponse(
+        responseCode = "400",
+        description = "LOADOUT_SLOT_NAMED_TWICE, LOADOUT_ITEM_UNKNOWN or a refused quality."),
     @ApiResponse(responseCode = "404", description = "The caller has no such ship.")
   })
   public LoadoutCalculationDto calculateLoadout(

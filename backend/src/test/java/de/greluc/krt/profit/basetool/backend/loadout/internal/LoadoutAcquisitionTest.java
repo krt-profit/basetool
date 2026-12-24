@@ -31,7 +31,6 @@ import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintRepo
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.Acquisition;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopyRequest;
@@ -41,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import de.greluc.krt.profit.basetool.backend.loadout.api.PartQualityDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
@@ -180,8 +180,9 @@ class LoadoutAcquisitionTest {
   void twoQualitiesForOnePosition_areRefused() {
     recipes.recipe(parts.otherShield, 1, null);
 
-    assertThatThrownBy(() -> save(0, crafted(null, quality(0, 900), quality(0, 500))))
-        .isInstanceOf(BadRequestException.class);
+    refused(
+        LoadoutProblemCode.LOADOUT_QUALITY_NOT_ALLOWED,
+        crafted(null, quality(0, 900), quality(0, 500)));
   }
 
   @Test
@@ -303,7 +304,13 @@ class LoadoutAcquisitionTest {
     LoadoutEquipmentDto saved = save(0, crafted(null, quality(0, 900)));
 
     LoadoutDto copy =
-        loadouts.copy(member.getId(), loadout.id(), new LoadoutCopyRequest("Escort 2"));
+        loadouts
+            .copy(
+                member.getId(),
+                loadout.id(),
+                new LoadoutCopyRequest("Escort 2"),
+                NotesAccess.GRANTED)
+            .loadout();
 
     assertThat(service.view(member.getId(), copy.id()).entries()).isEqualTo(saved.entries());
   }

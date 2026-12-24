@@ -26,12 +26,14 @@ import static org.mockito.Mockito.when;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopied;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopyRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLabelRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutEquipmentService;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutService;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutViewDto;
@@ -115,7 +117,8 @@ class LoadoutControllerTest {
   void copyLabelAndDelete_actOnTheCallersLoadout() {
     LoadoutCopyRequest copy = new LoadoutCopyRequest("Escort 2");
     LoadoutLabelRequest label = new LoadoutLabelRequest("Racing", null, 0L);
-    when(commands.copy(CALLER, LOADOUT, copy)).thenReturn(STORED);
+    when(commands.copy(CALLER, LOADOUT, copy, NotesAccess.GRANTED))
+        .thenReturn(new LoadoutCopied(STORED, 0));
     when(commands.changeLabel(CALLER, LOADOUT, label)).thenReturn(STORED);
 
     assertThat(controller.copyLoadout(LOADOUT, copy, CALLER)).isSameAs(STORED);

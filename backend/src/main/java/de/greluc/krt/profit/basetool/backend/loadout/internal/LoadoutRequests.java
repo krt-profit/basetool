@@ -21,9 +21,9 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftingRecipe;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRecipePosition;
-import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.Acquisition;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLimits;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.PartQualityDto;
@@ -34,6 +34,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /** Reads what a caller asks a loadout to set. */
 final class LoadoutRequests {
@@ -45,12 +46,11 @@ final class LoadoutRequests {
    *
    * @param request the save
    * @return the equipment asked for
-   * @throws BadRequestException when a slot, or a recipe position of one slot, is named twice
-   * @throws LoadoutRefusedException when a quality names no recipe position
+   * @throws LoadoutRefusedException when a slot is named twice or a quality is not allowed
    */
   static @NotNull LoadoutEquipment equipment(@NotNull LoadoutEquipmentRequest request) {
     return LoadoutEquipment.of(
-        request.entries().stream().map(LoadoutRequests::entry).toList(),
+        entries(request.entries()),
         request.assignments().stream().map(LoadoutRequests::assignment).toList(),
         request.paintItemId());
   }
@@ -66,14 +66,22 @@ final class LoadoutRequests {
   }
 
   /**
-   * Reads one slot.
+   * Reads some slots.
    *
-   * @param request the slot with its part
-   * @return the entry
-   * @throws BadRequestException when two qualities name the same position
-   * @throws LoadoutRefusedException when a quality names no recipe position
+   * @param requests the slots with their parts
+   * @return the entries in the same order
+   * @throws LoadoutRefusedException when a quality is out of its scale, or names no recipe position
+   *     or one that is named already
    */
-  static @NotNull SlotEntry entry(@NotNull SlotEntryRequest request) {
+  static @NotNull List<SlotEntry> entries(@NotNull List<SlotEntryRequest> requests) {
+    LoadoutRefusals refusals = new LoadoutRefusals();
+    List<SlotEntry> entries = requests.stream().map(request -> entry(request, refusals)).toList();
+    refusals.throwIfAny();
+    return entries;
+  }
+
+  private static @NotNull SlotEntry entry(
+      @NotNull SlotEntryRequest request, @NotNull LoadoutRefusals refusals) {
     List<PartQualityDto> qualities = request.qualities();
     boolean stated =
         request.acquisition() != null
@@ -88,7 +96,7 @@ final class LoadoutRequests {
         new Provenance(
             request.acquisition() == null ? Acquisition.UNKNOWN : request.acquisition(),
             request.blueprintGuid(),
-            qualities == null ? Map.of() : byPosition(request.slot(), qualities)));
+            qualities == null ? Map.of() : byPosition(request.slot(), qualities, refusals)));
   }
 
   /**
@@ -96,24 +104,31 @@ final class LoadoutRequests {
    *
    * @param slot the slot
    * @param qualities its qualities
+   * @param refusals receives the slot when one of them is not allowed
    * @return the qualities by recipe position
-   * @throws BadRequestException when two name the same position
-   * @throws LoadoutRefusedException when one names no recipe position
    */
   private static @NotNull Map<BlueprintRecipePosition, Integer> byPosition(
-      @NotNull String slot, @NotNull List<PartQualityDto> qualities) {
+      @NotNull String slot,
+      @NotNull List<PartQualityDto> qualities,
+      @NotNull LoadoutRefusals refusals) {
+    if (qualities.size() > LoadoutLimits.MAX_QUALITIES) {
+      refusals.add(LoadoutProblemCode.LOADOUT_QUALITY_NOT_ALLOWED, slot);
+      return Map.of();
+    }
     Map<BlueprintRecipePosition, Integer> byPosition = new LinkedHashMap<>();
     for (PartQualityDto quality : qualities) {
       BlueprintRecipePosition position = quality.position().toPosition();
-      if (position == null) {
-        throw new LoadoutRefusedException(
-            LoadoutProblemCode.LOADOUT_QUALITY_NOT_ALLOWED, List.of(slot));
-      }
-      if (byPosition.put(position, quality.quality()) != null) {
-        throw new BadRequestException("error.loadout.quality_twice");
+      if (position == null
+          || !onScale(quality.quality())
+          || byPosition.put(position, quality.quality()) != null) {
+        refusals.add(LoadoutProblemCode.LOADOUT_QUALITY_NOT_ALLOWED, slot);
       }
     }
     byPosition.values().removeIf(quality -> quality == CraftingRecipe.DEFAULT_QUALITY);
     return Collections.unmodifiableMap(byPosition);
+  }
+
+  private static boolean onScale(@Nullable Integer quality) {
+    return quality != null && quality >= 0 && quality <= CraftingRecipe.MAX_QUALITY;
   }
 }

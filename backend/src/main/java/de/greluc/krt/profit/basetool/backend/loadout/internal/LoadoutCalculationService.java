@@ -23,7 +23,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueFreshness;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueFreshnessReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
-import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutPartDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
@@ -63,9 +62,9 @@ public class LoadoutCalculationService {
    * @param shipId the ship
    * @param request the slots the member sets
    * @return the values, without them for a ship whose type carries no loadouts
-   * @throws NotFoundException when the member has no such ship, or the catalogue no such item
-   * @throws BadRequestException when two entries name the same slot
-   * @throws LoadoutRefusedException when a quality names no recipe position
+   * @throws NotFoundException when the member has no such ship
+   * @throws LoadoutRefusedException when the catalogue lacks a named item, a slot is named twice or
+   *     a quality is not allowed
    */
   public @NotNull LoadoutCalculationDto calculate(
       @NotNull UUID userId, @NotNull UUID shipId, @NotNull LoadoutCalculationRequest request) {
@@ -77,8 +76,7 @@ public class LoadoutCalculationService {
             shipId, type.getId(), build(), FORMULA_VERSION, true, List.of(), List.of(), null);
       }
       LoadoutEquipment equipment =
-          LoadoutEquipment.of(
-              request.entries().stream().map(LoadoutRequests::entry).toList(), List.of(), null);
+          LoadoutEquipment.of(LoadoutRequests.entries(request.entries()), List.of(), null);
       ResolvedLoadout resolved =
           LoadoutResolver.resolve(
               type.getId(), equipment, rules.catalogueOf(type.getId(), equipment));

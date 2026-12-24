@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.loadout.web;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMoveDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMoveRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutSwapDto;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutSwapRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutSwapService;
@@ -109,6 +110,6 @@ public class LoadoutSlotController {
       @PathVariable UUID loadoutId,
       @Valid @RequestBody LoadoutMoveRequest request,
       @CurrentUserId UUID userId) {
-    return commands.moveEntry(userId, loadoutId, request);
+    return commands.moveEntry(userId, loadoutId, request, NotesAccess.GRANTED);
   }
 }

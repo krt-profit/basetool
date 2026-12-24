@@ -19,9 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.RetiredGameItemException;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
-import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
@@ -73,12 +71,9 @@ public class LoadoutEquipmentService {
    * @param loadoutId the loadout
    * @param request every slot the member sets, the paint and the counter the caller last saw
    * @return what the loadout sets after the save
-   * @throws NotFoundException when no ship of the member has such a loadout, or the catalogue no
-   *     such item
-   * @throws BadRequestException when two entries name the same slot
-   * @throws RetiredGameItemException when a changed entry or paint names a retired item
-   * @throws LoadoutRefusedException when the loadout is dormant, or a changed entry or paint breaks
-   *     a rule
+   * @throws NotFoundException when no ship of the member has such a loadout
+   * @throws LoadoutRefusedException when the loadout is dormant, a slot is named twice, or a
+   *     changed entry or paint breaks a rule
    * @throws ObjectOptimisticLockingFailureException when the counter is stale
    */
   @Transactional

@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMoveDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMoveRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNotesDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutSwapDto;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutSwapRequest;
@@ -62,7 +63,7 @@ class LoadoutSlotControllerTest {
             List.of(),
             new LoadoutNotesDto(LOADOUT, List.of()));
     when(swaps.plan(CALLER, LOADOUT, swap)).thenReturn(plan);
-    when(commands.moveEntry(CALLER, LOADOUT, move)).thenReturn(moved);
+    when(commands.moveEntry(CALLER, LOADOUT, move, NotesAccess.GRANTED)).thenReturn(moved);
 
     assertThat(controller.planLoadoutSwap(LOADOUT, swap, CALLER)).isSameAs(plan);
     assertThat(controller.moveLoadoutEntry(LOADOUT, move, CALLER)).isSameAs(moved);

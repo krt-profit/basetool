@@ -27,7 +27,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopyRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
@@ -35,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotAssignmentDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.WeaponAssignment;
@@ -166,8 +166,13 @@ class LoadoutWeaponAssignmentTest {
   void oneSlotAssignedTwice_isRefused() {
     assertThatThrownBy(() ->
             save(0, List.of(), NOSE_ALONE, new SlotAssignmentDto("NOSE", WeaponAssignment.PILOT)))
-        .isInstanceOf(BadRequestException.class)
-        .hasMessage("error.loadout.slot_twice");
+        .isInstanceOfSatisfying(
+            LoadoutRefusedException.class,
+            refusal -> {
+              assertThat(refusal.getProblemCode())
+                  .isEqualTo(LoadoutProblemCode.LOADOUT_SLOT_NAMED_TWICE);
+              assertThat(refusal.getSlots()).containsExactly("NOSE");
+            });
   }
 
   @Test
@@ -191,7 +196,13 @@ class LoadoutWeaponAssignmentTest {
     save(0, List.of(), NOSE_ALONE);
 
     LoadoutDto copy =
-        loadouts.copy(member.getId(), loadout.id(), new LoadoutCopyRequest("Escort 2"));
+        loadouts
+            .copy(
+                member.getId(),
+                loadout.id(),
+                new LoadoutCopyRequest("Escort 2"),
+                NotesAccess.GRANTED)
+            .loadout();
 
     assertThat(service.view(member.getId(), copy.id()).assignments()).containsExactly(NOSE_ALONE);
   }

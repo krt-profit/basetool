@@ -53,11 +53,15 @@ public interface LoadoutCommands {
    * @param userId the member's {@code app_user.id}
    * @param loadoutId the loadout to copy
    * @param request the copy's name
-   * @return the stored copy
+   * @param access whether the answer tells of the notes
+   * @return the stored copy, with the number of copied notes when the caller may know it
    */
   @NotNull
-  LoadoutDto copy(
-      @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutCopyRequest request);
+  LoadoutCopied copy(
+      @NotNull UUID userId,
+      @NotNull UUID loadoutId,
+      @NotNull LoadoutCopyRequest request,
+      @NotNull NotesAccess access);
 
   /**
    * Changes a loadout's name and Erkul link behind their own counter.
@@ -91,11 +95,15 @@ public interface LoadoutCommands {
    * @param userId the member's {@code app_user.id}
    * @param loadoutId the loadout
    * @param request the two slots, the confirmation and the counter the caller last saw
+   * @param access whether the answer tells of the notes
    * @return the loadout after the move, with the entries that stayed
    */
   @NotNull
   LoadoutMoveDto moveEntry(
-      @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutMoveRequest request);
+      @NotNull UUID userId,
+      @NotNull UUID loadoutId,
+      @NotNull LoadoutMoveRequest request,
+      @NotNull NotesAccess access);
 
   /**
    * Marks a loadout of one of the member's ships active, or leaves none active, behind the ship's

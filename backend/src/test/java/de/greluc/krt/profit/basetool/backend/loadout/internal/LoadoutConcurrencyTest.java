@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCreateReques
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import java.util.ArrayList;
@@ -190,7 +191,8 @@ class LoadoutConcurrencyTest {
       moves.move(
           member.getId(),
           loadoutId,
-          new LoadoutMoveRequest(1L, "hardpoint_shield", "hardpoint_shield_aft", false));
+          new LoadoutMoveRequest(1L, "hardpoint_shield", "hardpoint_shield_aft", false),
+          NotesAccess.GRANTED);
       return true;
     } catch (ObjectOptimisticLockingFailureException _) {
       return false;

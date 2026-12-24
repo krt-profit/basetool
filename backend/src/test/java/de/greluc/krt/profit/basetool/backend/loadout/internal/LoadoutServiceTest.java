@@ -40,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCreateReques
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import jakarta.persistence.EntityManager;
@@ -302,7 +303,10 @@ class LoadoutServiceTest {
             loadouts -> loadouts.view(stranger, ship.getId()),
             loadouts ->
                 loadouts.create(stranger, ship.getId(), new LoadoutCreateRequest("X", null)),
-            loadouts -> loadouts.copy(stranger, loadout.id(), new LoadoutCopyRequest("X")),
+            loadouts ->
+                loadouts
+                    .copy(stranger, loadout.id(), new LoadoutCopyRequest("X"), NotesAccess.GRANTED)
+                    .loadout(),
             loadouts ->
                 loadouts.changeLabel(
                     stranger, loadout.id(), new LoadoutLabelRequest("X", null, 0L)),
@@ -376,7 +380,9 @@ class LoadoutServiceTest {
   }
 
   private LoadoutDto copy(LoadoutDto source, String name) {
-    return service.copy(member.getId(), source.id(), new LoadoutCopyRequest(name));
+    return service
+        .copy(member.getId(), source.id(), new LoadoutCopyRequest(name), NotesAccess.GRANTED)
+        .loadout();
   }
 
   private LoadoutDto relabel(LoadoutDto seen, String name, String link) {

@@ -68,9 +68,15 @@ class LoadoutProvenanceRules {
                 .map(SlotEntry::itemId)
                 .collect(Collectors.toSet()));
     Map<String, SlotEntry> entries = new TreeMap<>(wanted.entries());
+    LoadoutRefusals refusals = new LoadoutRefusals();
     for (SlotEntry entry : changed) {
-      entries.put(entry.key(), completed(entry, stored.entries().get(entry.key()), recipes));
+      try {
+        entries.put(entry.key(), completed(entry, stored.entries().get(entry.key()), recipes));
+      } catch (LoadoutRefusedException refusal) {
+        refusals.add(refusal.getProblemCode(), entry.slot());
+      }
     }
+    refusals.throwIfAny();
     return wanted.withEntries(entries);
   }
 

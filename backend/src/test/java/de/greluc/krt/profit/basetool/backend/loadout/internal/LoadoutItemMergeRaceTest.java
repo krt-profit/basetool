@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopyRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
@@ -125,8 +126,10 @@ class LoadoutItemMergeRaceTest {
   void aCopyOfALoadoutThatNamesTheRetiredItem_isStale_andStoresNothing() throws Exception {
     save(0, EquipmentFixtures.entry(EquipmentFixtures.SHIELD, parts.otherShield));
 
-    assertRefusedAsStale(
-        () -> loadouts.copy(member.getId(), loadout, new LoadoutCopyRequest("Escort 2")));
+    assertRefusedAsStale(() ->
+        loadouts
+            .copy(member.getId(), loadout, new LoadoutCopyRequest("Escort 2"), NotesAccess.GRANTED)
+            .loadout());
 
     assertThat(loadouts.view(member.getId(), ship).loadouts()).hasSize(1);
     assertThat(service.view(member.getId(), loadout).entries())

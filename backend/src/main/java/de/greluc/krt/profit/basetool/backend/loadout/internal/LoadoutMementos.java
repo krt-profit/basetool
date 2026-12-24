@@ -94,10 +94,10 @@ class LoadoutMementos {
     UUID paint = kept.paintItemId();
     LoadoutEquipment wanted =
         LoadoutEquipment.of(
-            kept.entries().stream()
-                .filter(entry -> entry.itemId() == null || held.contains(entry.itemId()))
-                .map(LoadoutRequests::entry)
-                .toList(),
+            LoadoutRequests.entries(
+                kept.entries().stream()
+                    .filter(entry -> entry.itemId() == null || held.contains(entry.itemId()))
+                    .toList()),
             kept.assignments().stream().map(LoadoutRequests::assignment).toList(),
             paint != null && held.contains(paint) ? paint : null);
     Loadout loadout = new Loadout();

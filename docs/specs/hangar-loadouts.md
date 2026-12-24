@@ -118,17 +118,21 @@ them.
 - An unchanged entry is not judged again: one that went stale blocks no other change.
 - An entry on a paint port is refused; the paint has its own field (REQ-LOADOUT-011).
 - A save carries every slot the member sets, at most 500; a slot it does not name follows the default
-  loadout again. It is all or nothing: the refusal names the slots, and nothing is stored.
-- A new or changed entry with an item the catalogue retired is refused, the slot's own factory part
-  apart. A fixed slot takes no entry but its factory part.
+  loadout again. It is all or nothing: nothing is stored, and the refusal names the rule that is broken
+  first with every slot that breaks it. A slot named twice is refused.
+- A new or changed entry with an item the catalogue retired or does not hold is refused with its slot,
+  the slot's own factory part apart; a paint of that kind is refused without one. A fixed slot takes no
+  entry but its factory part.
 
 **Acceptance**
 
 - [x] An entry the rule refuses is not saved; an unverified one is saved and marked.
 - [x] A loadout with a stale entry takes a change to another slot.
 - [x] A part below a swapped part is judged by the swapped part's ports.
+- [x] Two retired items, two unknown ones and two slots named twice are each refused with both slots.
 
-**Tests:** `LoadoutEquipmentServiceTest`, `LoadoutViewServiceTest`, `LoadoutRequestValidationTest`
+**Tests:** `LoadoutEquipmentServiceTest`, `LoadoutViewServiceTest`, `LoadoutRequestValidationTest`,
+`LoadoutCommandsTest`
 
 #### REQ-LOADOUT-006 — Swapping a part carries over what still fits below it
 
@@ -173,8 +177,9 @@ The answer names the dropped parts; the second box closes with the editor that s
 - [x] A blueprint that does not produce the item is refused; without one the server fills it in.
 - [x] An acquisition on an empty entry is refused.
 - [x] A sent 500 reads back as a missing quality.
+- [x] A refusal names every slot that breaks the rule.
 
-**Tests:** `LoadoutAcquisitionTest`, `LoadoutRequestValidationTest`
+**Tests:** `LoadoutAcquisitionTest`, `LoadoutRequestValidationTest`, `LoadoutCommandsTest`
 
 #### REQ-LOADOUT-008 — A loadout books nothing
 
@@ -197,7 +202,8 @@ at most 2000 characters. A slot without an entry and an explicitly empty one can
 - **Only the owner reads and writes it,** and the owner's connected applications with the right to.
   It is never part of a share, a mission or a unit overview, and never enters an audit detail or a
   log.
-- Copying a loadout copies its notes; deleting it deletes them.
+- Copying a loadout copies its notes; deleting it deletes them. A caller without the right to notes learns
+  neither from a copy nor from a move that there are any.
 - A note whose slot is gone stays, listed under „Notizen ohne Slot", until the member deletes or
   moves it. If the slot returns, it shows there again.
 - Notes are part of the data export and of the erasure.
@@ -210,9 +216,11 @@ at most 2000 characters. A slot without an entry and an explicitly empty one can
 - [x] A note stays through a swap of the part and through a Build that removes the slot.
 - [ ] No read for anyone but the owner and the owner's applications returns a note.
 - [x] A note over 2000 characters is refused.
+- [x] Without the right to notes, a copy and a move take them along and say nothing of them.
 
 **Code:** `LoadoutNoteService`, `/api/v1/loadouts/{loadoutId}/notes` · **Tests:**
-`LoadoutNoteServiceTest`, `LoadoutConcurrencyTest`, `LoadoutAccessMvcTest`, `LoadoutRequestValidationTest`
+`LoadoutNoteServiceTest`, `LoadoutConcurrencyTest`, `LoadoutAccessMvcTest`, `LoadoutRequestValidationTest`,
+`LoadoutCommandsTest`
 
 #### REQ-LOADOUT-010 — A loadout stores who fires a weapon mount
 
@@ -302,7 +310,7 @@ nothing else, and it counts nowhere.
 | per ship | which loadout is active |
 
 None of them collides with an edit of the ship's other fields. The slots share one counter because a
-swap changes the slots below it. A stale counter answers `409`.
+swap changes the slots below it. A stale counter answers `409`; a write without one is refused with `400`.
 
 **Acceptance**
 
@@ -546,11 +554,17 @@ The backend module `loadout` has rank 8 ([ADR-0490](../adr/0490-the-loadout-modu
 It depends on `hangar`, `blueprint`, `catalogue` and lower-ranked modules. `mission`, `traderoute` and
 `exchange` depend on it and read through `loadout.api`; it names none of them.
 
+Every write goes through `LoadoutCommands` and `LoadoutNoteCommands` in `loadout.api`, the web's as well as
+another module's. They need no web request: each write checks its limits and rules itself, joins the
+caller's transaction and records its audit event. A broken rule or limit is one refusal type with a code
+and the slots concerned. The caller says whether it has the right to the notes.
+
 **Acceptance**
 
 - [x] The domain map declares the module, and the module rules hold without a frozen violation.
+- [x] Each limit on names, links, notes, counters and the number of slots is refused without a web request.
 
-**Tests:** `DomainMapTest`, `ModuleBaselineTest`, `ModularityTest`
+**Tests:** `DomainMapTest`, `ModuleBaselineTest`, `ModularityTest`, `LoadoutCommandsTest`
 
 #### REQ-LOADOUT-026 — The hangar reports ship changes through observer SPIs
 
