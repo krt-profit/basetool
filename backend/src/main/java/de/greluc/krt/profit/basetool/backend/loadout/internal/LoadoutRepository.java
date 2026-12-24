@@ -107,13 +107,15 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
   List<LoadoutHeader> findHeadersOf(@Param("shipIds") Collection<UUID> shipIds);
 
   /**
-   * Reads the headers of some loadouts.
+   * Reads the headers of some loadouts of a member.
    *
    * @param ids the loadouts
-   * @return the headers of those that exist
+   * @param ownerId the member
+   * @return the headers of those that are on a ship of the member
    */
-  @Query(HEADERS + " WHERE l.id IN :ids")
-  List<LoadoutHeader> findHeadersById(@Param("ids") Collection<UUID> ids);
+  @Query(HEADERS + " WHERE l.id IN :ids AND s.owner.id = :ownerId")
+  List<LoadoutHeader> findHeadersOfOwner(
+      @Param("ids") Collection<UUID> ids, @Param("ownerId") UUID ownerId);
 
   /**
    * Reads the type and the mark of some ships, those without a loadout included.

@@ -124,7 +124,7 @@ class RouteShipResolverTest {
   void aHangarShipFliesWithItsLoadout() {
     UUID shipId = hangarShip(MEMBER);
     UUID loadout = UUID.randomUUID();
-    when(storedLoadouts.shipsOf(Set.of(loadout))).thenReturn(Map.of(loadout, shipId));
+    when(storedLoadouts.shipsOf(Set.of(loadout), MEMBER)).thenReturn(Map.of(loadout, shipId));
     ShipDrive.Known beacon = TestDrives.known(TestDrives.BEACON);
     outfit(
         shipId,
@@ -160,11 +160,12 @@ class RouteShipResolverTest {
   }
 
   @Test
-  @DisplayName("a loadout of another ship is refused before any loadout is read")
+  @DisplayName("a loadout of another ship of the member is refused before any loadout is read")
   void aLoadoutOfAnotherShipIsRefused() {
     UUID shipId = hangarShip(MEMBER);
     UUID foreign = UUID.randomUUID();
-    when(storedLoadouts.shipsOf(Set.of(foreign))).thenReturn(Map.of(foreign, UUID.randomUUID()));
+    when(storedLoadouts.shipsOf(Set.of(foreign), MEMBER))
+        .thenReturn(Map.of(foreign, UUID.randomUUID()));
 
     assertThatThrownBy(() -> resolver.resolve(List.of(stored(shipId, foreign)), MEMBER))
         .satisfies(thrown -> isUnknownReference(thrown, "/ships/0/loadout/loadoutId", foreign))
@@ -177,7 +178,7 @@ class RouteShipResolverTest {
   void nothingIsReadOfAForeignShip() {
     UUID foreign = hangarShip(UUID.randomUUID());
     UUID loadout = UUID.randomUUID();
-    lenient().when(storedLoadouts.shipsOf(any())).thenReturn(Map.of(loadout, foreign));
+    lenient().when(storedLoadouts.shipsOf(any(), any())).thenReturn(Map.of(loadout, foreign));
 
     assertThatThrownBy(() -> resolver.resolve(List.of(stored(foreign, loadout)), MEMBER))
         .satisfies(thrown -> isUnknownReference(thrown, "/ships/0/hangarShipId", foreign));

@@ -96,7 +96,7 @@ class RouteShipResolver {
           supportByType.computeIfAbsent(type.getId(), _ -> quantumDrives.supportOf(type)));
       types.add(type);
     }
-    Map<UUID, ShipOutfit> outfits = shipOutfits.read(entries);
+    Map<UUID, ShipOutfit> outfits = shipOutfits.read(entries, memberId);
     List<ShipDrive> drives = effectiveDrives(entries, types, outfits);
     List<FlyingShip> ships = new ArrayList<>();
     for (int index = 0; index < entries.size(); index++) {

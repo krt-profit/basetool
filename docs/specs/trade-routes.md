@@ -360,8 +360,9 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
 - A hangar ship counts as its type with a **loadout** (REQ-LOADOUT-044). The active loadout is preset,
   the default loadout when none is active; per ship the member can pick another stored loadout or
   the default one. A chosen loadout that exists no more is replaced by the active one, and the answer
-  says so. A request names a hangar ship at most once. Its location neither sets nor presets the start. A catalogue ship type never has
-  a loadout.
+  says so; another member's loadout answers exactly the same. A loadout of another ship of the
+  member is refused. A request names a hangar ship at most once. Its location neither sets nor
+  presets the start. A catalogue ship type never has a loadout.
 - **A hangar ship is offered by its effective cargo capacity,** not by its type's: with cargo modules
   a ship is offered whose type has no cargo space, and one whose loadout leaves 0 SCU is greyed out
   with the reason.
@@ -375,7 +376,8 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
 
 - [x] A list of 11 ships, another member's hangar ship or a type without a quantum drive is refused.
 - [ ] A Retaliator with cargo modules is offered; a hangar ship with 0 SCU is refused with the reason.
-- [x] A loadout of another ship, or of another member, is refused.
+- [x] A loadout of another ship of the member is refused; another member's answers like one that does
+  not exist.
 
 **Enforced by (the ship list without loadouts):** `RouteRequestValidationTest`,
 `RouteShipResolverTest`, `StoredQuantumDriveCatalogueTest`

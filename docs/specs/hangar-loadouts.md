@@ -553,7 +553,8 @@ second request is `GET /api/v1/loadouts/marks`.
 - One read takes at most ten ships. A ship the hangar does not hold has no answer.
 - The answer has no loadout name, note, acquisition or link.
 - The caller checks access. The module does not know what a route or a mission is.
-  `loadout.api.StoredLoadouts` tells it which ship a loadout id belongs to, and nothing else about it.
+  `loadout.api.StoredLoadouts` tells it to which of a member's ships a loadout belongs; another
+  member's loadout is absent like an unknown one.
 - `loadout` implements the SPI through which `travel` reads a stored ship's drive, in place of the
   hangar ([`module-boundaries.md`](module-boundaries.md)). It answers with the drive of the active
   loadout.
