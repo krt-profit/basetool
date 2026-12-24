@@ -576,6 +576,21 @@ async function open({
 
 {
     const page = await open();
+    await page.click('starmap-list', { mapId: 'hurston' });
+    const [whole] = page.markers('station');
+    page.element('starmap-controls').getBoundingClientRect = () => ({
+        left: AREA.width - 200,
+        top: 300,
+        right: AREA.width,
+        bottom: AREA.height,
+    });
+    await page.resize(AREA.width, AREA.height);
+    const [fitted] = page.markers('station');
+    assert.ok(fitted[0] < whole[0] - 50, 'the level leaves the buttons on the map their room');
+}
+
+{
+    const page = await open();
     await page.click('starmap-list', { mapId: 'stanton' });
     const listed = () => (page.list().match(/data-map-id="[^"]+"/g) || []).length;
     const whole = listed();

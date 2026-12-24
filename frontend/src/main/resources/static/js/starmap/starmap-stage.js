@@ -65,18 +65,27 @@ const COARSE_POINTER = '(pointer: coarse)';
  * @property {() => void} onResize hears that the map area has another size, before it is drawn
  */
 
+/**
+ * The elements of the map area.
+ *
+ * @typedef {object} StageParts
+ * @property {SVGSVGElement} canvas the map area, with `defs` for the surfaces and a group each for the
+ *     star field and the scene
+ * @property {HTMLCanvasElement} backdrop what the 3D drawing draws on, behind the map area
+ * @property {HTMLElement[]} buttons the buttons over the map area
+ */
+
 /** Draws the map. */
 export class MapStage {
     /**
-     * @param {SVGSVGElement} canvas the map area, with `defs` for the surfaces and a group each for the
-     *     star field and the scene
-     * @param {HTMLCanvasElement} backdrop what the 3D drawing draws on, behind the map area
+     * @param {StageParts} parts the elements
      * @param {MapView} view the view that places the level
      * @param {() => StageState} read what to draw
      * @param {StageHandlers} handlers hears drawings and sizes
      */
-    constructor(canvas, backdrop, view, read, { onDrawn, onResize }) {
+    constructor({ canvas, backdrop, buttons }, view, read, { onDrawn, onResize }) {
         this.canvas = canvas;
+        this.buttons = buttons;
         this.backdrop = backdrop;
         this.stars = /** @type {SVGGElement} */ (canvas.querySelector('.map-starfield'));
         this.drawing = /** @type {SVGGElement} */ (canvas.querySelector('[data-map-scene]'));
@@ -109,13 +118,18 @@ export class MapStage {
     /**
      * Measures the map area.
      *
-     * @returns {MapSize} its size and pointer
+     * @returns {MapSize} its size, its pointer and what the buttons cover
      */
     size() {
+        const area = this.canvas.getBoundingClientRect();
         return {
             width: this.canvas.clientWidth,
             height: this.canvas.clientHeight,
             touch: window.matchMedia(COARSE_POINTER).matches,
+            covered: this.buttons.map((button) => {
+                const { left, top, right, bottom } = button.getBoundingClientRect();
+                return [left - area.left, top - area.top, right - area.left, bottom - area.top];
+            }),
         };
     }
 

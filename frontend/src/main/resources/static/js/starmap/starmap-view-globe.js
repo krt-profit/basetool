@@ -25,6 +25,7 @@
 import { isLarge, objectNode } from '/js/starmap/starmap-frame.js';
 import { axesOf, facing, limitedPitch, projected } from '/js/starmap/starmap-globe-space.js';
 import { layOutLevel } from '/js/starmap/starmap-layout.js';
+import { freeRoom } from '/js/starmap/starmap-room.js';
 import { TopView } from '/js/starmap/starmap-view-top.js';
 
 /** @import { MapFrame, MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
@@ -148,8 +149,10 @@ export class GlobeView extends TopView {
      */
     scene(axes, focus, size, spheres) {
         const units = this.units(focus, size);
+        const middle = freeRoom(size);
         const window = {
-            ...this.centre,
+            x: this.centre.x + (size.width / 2 - middle.x) / units.x,
+            y: this.centre.y + (size.height / 2 - middle.y) / units.y,
             width: size.width / units.x,
             height: size.height / units.y,
         };

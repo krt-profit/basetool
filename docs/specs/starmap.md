@@ -108,6 +108,7 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   that would overlap is pushed aside with a thin line to its true spot.
 - Celestial bodies, landing zones, stations and gateways always show their name, shortened or left out
   only where there is no room. Other places show it when chosen or touched, or when there is room.
+- The whole level and the names keep out from under the buttons on the map, on a phone too.
 - A name beside a mark starts 5 px beyond its outermost ring, so nothing touches its first letter.
 
 **Acceptance**

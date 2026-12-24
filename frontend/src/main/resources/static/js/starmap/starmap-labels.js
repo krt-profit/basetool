@@ -24,8 +24,10 @@
 import { isMarker, staysSingle, stepsBack } from '/js/starmap/starmap-crowding.js';
 import { MARKER_RADIUS } from '/js/starmap/starmap-frame.js';
 import { outerRadius } from '/js/starmap/starmap-rings.js';
+import { overlap } from '/js/starmap/starmap-room.js';
 
 /** @import { MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
+/** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
 /** @import { SceneState } from '/js/starmap/starmap-scene.js' */
 
 /**
@@ -42,8 +44,6 @@ import { outerRadius } from '/js/starmap/starmap-rings.js';
  * @property {boolean} selected whether it names the chosen object
  */
 
-/** @typedef {[number, number, number, number]} LabelBox left, top, right and bottom in pixels */
-
 /** The font sizes of the names in pixels. */
 const FONT_SIZE = { body: 12.8, place: 11.2 };
 
@@ -59,7 +59,7 @@ const LABEL_GAP = 5;
 /** The gap between a name and the edge of the map area, in pixels. */
 const EDGE = 2;
 
-/** What a name outside the map area costs; more than any overlap. */
+/** What a name outside the map area or under a button costs; more than any overlap. */
 const OUTSIDE = 5000;
 
 /** Names of this order or below always show; the chosen object comes first. */
@@ -79,27 +79,13 @@ export function shortName(name) {
 }
 
 /**
- * Measures how much two boxes overlap.
- *
- * @param {LabelBox} a a box
- * @param {LabelBox} b another one
- * @returns {number} the shared area in square pixels
- */
-function overlap(a, b) {
-    return (
-        Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) *
-        Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]))
-    );
-}
-
-/**
  * Lists the four spots of a name around its node.
  *
  * @param {MapNode} node the node
  * @param {string} text the name
  * @param {number} fontSize its font size
  * @param {number} outer the radius of the node with its rings
- * @returns {{ x: number, y: number, anchor: MapLabel['anchor'], text: string, box: LabelBox }[]} right,
+ * @returns {{ x: number, y: number, anchor: MapLabel['anchor'], text: string, box: ScreenBox }[]} right,
  *     left, below and above
  */
 function spotsAround(node, text, fontSize, outer) {
@@ -166,7 +152,7 @@ export function placeRowLabels(nodes, width, { selected, cursor, front }) {
  * @returns {MapLabel[]} the names
  */
 export function placeLabels(nodes, size, { selected, cursor, single, front }) {
-    /** @type {LabelBox[]} */
+    /** @type {ScreenBox[]} */
     const taken = nodes
         .filter((node) => !node.own)
         .map((node) => {
@@ -178,11 +164,15 @@ export function placeLabels(nodes, size, { selected, cursor, single, front }) {
         if (!isMarker(node)) return ORDER.body;
         return staysSingle(node, single) ? ORDER.single : ORDER.other;
     };
-    const cost = (/** @type {{ box: LabelBox }} */ { box }) =>
-        taken.reduce((sum, other) => sum + overlap(box, other), 0) +
-        (box[0] < EDGE || box[1] < EDGE || box[2] > size.width - EDGE || box[3] > size.height - EDGE
-            ? OUTSIDE
-            : 0);
+    const { width, height, covered = [] } = size;
+    const isCut = (/** @type {ScreenBox} */ box) =>
+        box[0] < EDGE ||
+        box[1] < EDGE ||
+        box[2] > width - EDGE ||
+        box[3] > height - EDGE ||
+        covered.some((button) => overlap(box, button) > 0);
+    const cost = (/** @type {{ box: ScreenBox }} */ { box }) =>
+        taken.reduce((sum, other) => sum + overlap(box, other), 0) + (isCut(box) ? OUTSIDE : 0);
     /** @type {MapLabel[]} */
     const labels = [];
     const named = nodes.filter(

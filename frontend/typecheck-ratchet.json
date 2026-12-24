@@ -418,6 +418,7 @@
       "starmap/starmap-popover.js",
       "starmap/starmap-region.js",
       "starmap/starmap-rings.js",
+      "starmap/starmap-room.js",
       "starmap/starmap-rows.js",
       "starmap/starmap-scene.js",
       "starmap/starmap-search-list.js",

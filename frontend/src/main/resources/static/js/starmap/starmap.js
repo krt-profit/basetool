@@ -184,6 +184,7 @@ function initStarmap() {
             ),
             backdrop: /** @type {HTMLCanvasElement} */ (pageElement('starmap-globe')),
             controls: pageElement('starmap-controls'),
+            buttons: ['starmap-controls', 'starmap-menu', 'starmap-filter'].map(pageElement),
             up: pageElement('starmap-up'),
             voice: pageElement('starmap-voice'),
         },
@@ -505,7 +506,6 @@ function initStarmap() {
         if (entered) {
             panel.scrollTop = 0;
             list.scrollTop = 0;
-            list.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
         }
         if (entered || selected !== before.selected) chosenRow.want();
         const step = describeStep(before, map.place, (id) => model.pathTo(id).at(-1)?.name ?? '');

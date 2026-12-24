@@ -38,6 +38,7 @@ const source = flattenModule([
     'starmap/starmap-svg.js',
     'starmap/starmap-layers.js',
     'starmap/starmap-starfield.js',
+    'starmap/starmap-rows.js',
 ]);
 globalThis.window = { krtMapI18n: TEXTS, krtI18nText: (value) => value };
 const {
@@ -57,9 +58,12 @@ const {
     scatterStars,
     starfieldMarkup,
     placeLabels,
+    freeRoom,
+    overlap,
+    rowSymbol,
 } = vm.runInThisContext(`(() => { ${source}
 return { StarmapModel, TopView, SchemaView, GlobeView, layOutLevel, composeScene, shownIn, nodeAt, pushApart, sceneMarkup,
-    symbolOf, LayerRegistry, joinBadges, scatterStars, starfieldMarkup, placeLabels }; })()`);
+    symbolOf, LayerRegistry, joinBadges, scatterStars, starfieldMarkup, placeLabels, freeRoom, overlap, rowSymbol }; })()`);
 
 /** Composes a scene, without layers unless some are given. */
 function compose(frame, size, chosen, model = new StarmapModel(), layers = undefined) {
@@ -320,6 +324,79 @@ for (const size of [PHONE, MOUSE]) {
     const whole = view.look();
     view.bringIntoView('nowhere', under, 'stanton', MOUSE);
     assert.deepEqual(view.look(), whole, 'an object that is not on the level moves nothing');
+}
+
+/** The map area of a phone with its menus in one corner and its buttons in another. */
+const BUTTONS = [
+    [12, 12, 153, 56],
+    [319, 90, 363, 290],
+];
+const COVERED = { width: 375, height: 300, touch: true, covered: BUTTONS };
+
+/** The box a name takes on screen, as wide as the widest letters. */
+function nameBox({ x, y, anchor, text, count }) {
+    const width = text.length * 7.2 + (count === null ? 0 : 24);
+    const left = x - { start: 0, middle: width / 2, end: width }[anchor];
+    return [left, y - 8, left + width, y + 8];
+}
+
+{
+    assert.deepEqual(freeRoom(MOUSE), { x: 500, y: 400, width: 1000, height: 800 });
+    assert.deepEqual(freeRoom(COVERED), { x: 159.5, y: 178, width: 319, height: 244 });
+    assert.deepEqual(
+        freeRoom({ ...COVERED, covered: [[0, 0, 0, 0]] }),
+        freeRoom({ ...COVERED, covered: [] }),
+        'hidden buttons cover nothing',
+    );
+    const under = model([
+        object('sun', 'CELESTIAL_BODY', [0, 0, 0], { body: 'STAR' }),
+        HURSTON,
+        ...['Aberdeen', 'Arial', 'Ita', 'Magda'].map((id, index) => {
+            const angle = (index + 0.5) * (Math.PI / 2);
+            return onHurston(
+                id,
+                'CELESTIAL_BODY',
+                [90_000 * Math.cos(angle), 90_000 * Math.sin(angle), 0],
+                { body: 'MOON', radius: 300 * KM },
+            );
+        }),
+    ]);
+    for (const [name, View] of Object.entries({ TopView, GlobeView, SchemaView })) {
+        for (const focus of name === 'SchemaView' ? [null] : [null, 'stanton', 'hurston']) {
+            const scene = compose(new View().frame(under, focus, COVERED), COVERED, NOTHING);
+            assert.ok(scene.nodes.length > 1);
+            for (const button of BUTTONS) {
+                for (const { id, x, y, r } of scene.nodes) {
+                    const reach = r / Math.SQRT2;
+                    const box = [x - reach, y - reach, x + reach, y + reach];
+                    assert.equal(overlap(box, button), 0, `${name}: a button covers ${id}`);
+                }
+                for (const label of scene.labels) {
+                    assert.equal(overlap(nameBox(label), button), 0, `${name}: ${label.text}`);
+                }
+            }
+        }
+    }
+    const tree = new SchemaView().frame(under, 'hurston', COVERED);
+    const names = tree.nodes.map(({ x }) => x + tree.nameWidth);
+    assert.ok(Math.max(...names) < 319, 'the rows end before the buttons');
+
+    const view = new TopView();
+    view.bringIntoView('Arial', under, 'hurston', COVERED);
+    const chosen = view.frame(under, 'hurston', COVERED).nodes.find(({ id }) => id === 'Arial');
+    near(chosen.x, 159.5, 'a chosen object comes to the middle of the free part');
+    near(chosen.y, 178);
+}
+
+{
+    const symbolOfBody = (body) => String(rowSymbol({ id: 'a', symbol: 'body', body }));
+    assert.match(
+        symbolOfBody('STAR'),
+        /map-body map-body--star/,
+        'a star has its colour in a list',
+    );
+    assert.match(symbolOfBody('MOON'), /map-body--moon/);
+    assert.doesNotMatch(symbolOfBody(null), /map-body--/);
 }
 
 /** A wide and a tall map area, where the overview scales both axes apart. */

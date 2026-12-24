@@ -24,6 +24,7 @@
  */
 
 import { isEnterable } from '/js/starmap/starmap-model.js';
+import { freeRoom } from '/js/starmap/starmap-room.js';
 
 /** @import { MapNode, MapSize, MapView, ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
@@ -190,8 +191,9 @@ export class MapNavigator {
     step(direction, { size, nodes, held = false }) {
         const { selected, cursor } = this.place;
         const node = nodes.find(({ id }) => id === (cursor ?? selected));
+        const { x, y } = node ?? freeRoom(size);
         /** @type {ScreenPoint} */
-        const about = node ? [node.x, node.y] : [size.width / 2, size.height / 2];
+        const about = [x, y];
         const factor = direction === 'in' ? STEP.button : 1 / STEP.button;
         if (!held && direction === 'in' && this.enterNear(nodes, about)) return;
         const zoomed = this.view.zoom(factor, about, size, this.place.focus);
@@ -243,7 +245,7 @@ export class MapNavigator {
     moveCursor([dx, dy], { size, nodes }) {
         const targets = nodes.filter(({ own }) => !own);
         const from = targets.find(({ id }) => id === this.place.cursor);
-        const start = from ?? { x: size.width / 2, y: size.height / 2 };
+        const start = from ?? freeRoom(size);
         const best = targets
             .filter((node) => node !== from)
             .map((node) => {
