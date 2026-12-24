@@ -3687,8 +3687,11 @@ and close the case.
 The place's row takes every column the import writes, so what an admin set on it stays: its
 visibility override and its hiding (REQ-P4K-038). Every reference to the absorbed row names the
 place's row then, open review cases and origin attestations (REQ-P4K-085) included, and a preview
-reports the move without making it. The change report shows it as a `CHANGED` row `p4k_uuid` with the
-old and the new GUID, named by the place, and lists the old GUID as no vanished object. `V563` makes
+reports the move without making it. Another module moves its own references in the same transaction
+through `catalogue.api.StarmapObjectReassignmentParticipant`: the danger reports about a place
+(REQ-TRADE-115) follow the object, and of two reports of one member and day the newer one stays. The
+change report shows the move as a `CHANGED` row `p4k_uuid` with the old and the new GUID, named by the
+place, and lists the old GUID as no vanished object. `V563` makes
 the unique constraint on `starmap_object.p4k_uuid` deferrable, so one statement moves a GUID between
 two rows and the feeds announce a place's entries once.
 

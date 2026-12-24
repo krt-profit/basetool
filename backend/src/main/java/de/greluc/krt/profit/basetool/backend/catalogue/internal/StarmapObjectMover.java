@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapObjectReassignmentParticipant;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.kernel.UuidArrayLiteral;
 import jakarta.persistence.EntityManager;
@@ -39,8 +40,8 @@ import org.springframework.stereotype.Component;
 /**
  * Lets a storage place stand for another object of the game while it keeps its id (REQ-P4K-115):
  * the starmap object row of the place takes over the GUID and the game data of the other object's
- * row. Every column that names either row by its id follows ({@link StarmapObjectReference}), and
- * so do the open review cases.
+ * row. Every column that names either row by its id follows ({@link StarmapObjectReference}, {@link
+ * StarmapObjectReassignmentParticipant}), and so do the open review cases.
  *
  * <p>The statements bypass the persistence context, so a move flushes before and refreshes the
  * managed starmap objects after; the caller owns the transaction and holds no managed {@link Shop}.
@@ -99,6 +100,7 @@ class StarmapObjectMover {
   private final StarmapObjectRepository objectRepository;
   private final StarmapObjectRedirectRepository redirectRepository;
   private final P4kReviewCaseRepository caseRepository;
+  private final List<StarmapObjectReassignmentParticipant> participants;
 
   /**
    * Moves the GUID and the game data of a new object onto a storage place's row, whose own object
@@ -142,7 +144,7 @@ class StarmapObjectMover {
   }
 
   /**
-   * Repoints every reference column.
+   * Repoints every reference column, those of the catalogue first.
    *
    * @param targets the new id of each id
    */
@@ -160,6 +162,7 @@ class StarmapObjectMover {
       }
       statement.executeUpdate();
     }
+    participants.forEach(participant -> participant.reassignStarmapObjects(targets));
   }
 
   /**

@@ -50,7 +50,7 @@ interface StopRatingRepository extends JpaRepository<StopRating, UUID> {
    * @param reportDay its UTC calendar day
    * @param origin through which client it came
    */
-  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Modifying(flushAutomatically = true)
   @Query(
       value =
           """
@@ -98,6 +98,14 @@ interface StopRatingRepository extends JpaRepository<StopRating, UUID> {
    * @return the reports, the newest first
    */
   List<StopRating> findByUserIdOrderByReportedAtDescIdAsc(UUID userId);
+
+  /**
+   * Finds the reports about some places.
+   *
+   * @param placeIds the starmap objects of the places
+   * @return the reports, the oldest first
+   */
+  List<StopRating> findByPlaceIdInOrderByReportedAtAscIdAsc(Collection<UUID> placeIds);
 
   /**
    * Deletes one report of a member.

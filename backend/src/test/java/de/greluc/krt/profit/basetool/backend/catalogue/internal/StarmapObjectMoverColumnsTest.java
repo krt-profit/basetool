@@ -39,6 +39,10 @@ class StarmapObjectMoverColumnsTest {
   private static final List<String> ROW_COLUMNS =
       List.of("id", "version", "created_at", "updated_at");
 
+  /** The columns of other modules, which their reassignment participants move. */
+  private static final List<String> COLUMNS_OF_OTHER_MODULES =
+      List.of("trade_route_stop_rating.place_id");
+
   @Autowired private JdbcTemplate jdbc;
 
   @Test
@@ -72,10 +76,12 @@ class StarmapObjectMoverColumnsTest {
 
     assertThat(foreignKeys)
         .containsExactlyInAnyOrderElementsOf(
-            Stream.concat(
+            Stream.of(
                     StarmapObjectReference.all().stream()
                         .map(reference -> reference.table() + "." + reference.column()),
+                    COLUMNS_OF_OTHER_MODULES.stream(),
                     Stream.of("location.id"))
+                .flatMap(columns -> columns)
                 .toList());
   }
 }

@@ -91,6 +91,10 @@ public class StopRating {
   @Column(name = "report_day", nullable = false)
   private LocalDate reportDay;
 
+  /** Through which client the report came; no surface shows it. */
+  @Column(nullable = false, length = 64)
+  private String origin;
+
   /**
    * Names what the report rates.
    *
