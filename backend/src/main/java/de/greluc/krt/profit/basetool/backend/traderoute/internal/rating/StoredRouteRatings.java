@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.rating;
 
-import de.greluc.krt.profit.basetool.backend.patchchange.api.LatestPatchChange;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.LatestPatchChange;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteRatingSource;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;

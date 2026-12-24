@@ -22,7 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.rating;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.TradeRouteAuditEventType;
-import de.greluc.krt.profit.basetool.backend.patchchange.api.LatestPatchChange;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.LatestPatchChange;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingScale;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import java.time.Clock;

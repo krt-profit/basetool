@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.patchchange.internal;
 
-import de.greluc.krt.profit.basetool.backend.patchchange.api.LatestPatchChange;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.LatestPatchChange;
 import java.time.Instant;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;

@@ -17,13 +17,16 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.patchchange.api;
+package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
 import java.time.Instant;
 import java.util.Optional;
 import org.jetbrains.annotations.NotNull;
 
-/** Tells since when the running patch is live (REQ-PATCH-003). */
+/**
+ * Tells since when the running patch is live (REQ-PATCH-003); the module that records the patch
+ * changes implements it.
+ */
 public interface LatestPatchChange {
 
   /**
