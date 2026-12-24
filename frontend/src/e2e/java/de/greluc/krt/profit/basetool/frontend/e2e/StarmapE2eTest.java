@@ -29,6 +29,7 @@ import com.microsoft.playwright.Playwright;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
@@ -39,7 +40,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
  * The starmap page {@code /starmap} draws the seeded star system, goes into it and into its planet,
- * selects a place and comes back out by keyboard (REQ-MAP-013, REQ-MAP-025).
+ * selects a place and comes back out by keyboard (REQ-MAP-013, REQ-MAP-025). Its filter takes a
+ * commodity and lets it go again, and hands it on in the address (REQ-MAP-023, REQ-MAP-033).
  */
 @Tag("e2e")
 @Tag("browser-sensitive")
@@ -54,6 +56,9 @@ class StarmapE2eTest {
   private static final String SYSTEM = "0e2e0000-0000-4000-8000-000000009000";
   private static final String PLANET = "0e2e0000-0000-4000-8000-000000009002";
   private static final String OUTPOST = "0e2e0000-0000-4000-8000-000000009003";
+
+  /** The seeded commodity, which only the outpost trades. */
+  private static final String WARE = "E2E Starmap Ware";
 
   /** Asks the browser what the page asks before it offers the view 3D. */
   private static final String HAS_WEBGL2 =
@@ -183,6 +188,113 @@ class StarmapE2eTest {
         throw failure;
       }
     }
+  }
+
+  /**
+   * Filters by a commodity in the panel and lets it go again by emptying the field and by its row
+   * for none, passes the filter on in a link, and reads the best price and the folded shops in the
+   * details.
+   */
+  @Test
+  void aCommodityFiltersTheMapUntilItsFieldIsEmpty() {
+    String baseUrl = STACK.baseUrl();
+    Path storageState = E2eSupport.authenticatedStorageState(browser, baseUrl, USERNAME, PASSWORD);
+    try (BrowserContext context =
+        browser.newContext(
+            new Browser.NewContextOptions()
+                .setIgnoreHTTPSErrors(true)
+                .setStorageStatePath(storageState))) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, baseUrl + "/starmap");
+        assertThat(row(page, SYSTEM)).isVisible();
+        page.locator("#starmap-filter > [aria-controls]").click();
+        Locator panel = page.locator("#starmap-filter-panel");
+        Locator field = panel.locator(".krt-combobox__input");
+        Locator chip = chip(page);
+
+        field.fill(WARE);
+        assertThat(option(panel)).isVisible();
+        page.keyboard().press("Escape");
+        assertThat(option(panel)).isHidden();
+        assertThat(panel).isVisible();
+
+        choose(panel);
+        assertThat(chip).isVisible();
+        assertThat(row(page, OUTPOST)).isVisible();
+        String link = page.url();
+        field.fill("");
+        assertThat(chip).hasCount(0);
+
+        choose(panel);
+        assertThat(chip).isVisible();
+        field.fill("nothing");
+        assertThat(option(panel)).hasCount(0);
+        field.click();
+        field.click();
+        panel.locator(".krt-combobox__option--clear").click();
+        assertThat(chip).hasCount(0);
+        assertThat(field).hasValue("");
+        panel.locator("[data-map-filter-done]").click();
+        assertThat(panel).isHidden();
+
+        row(page, SYSTEM).click();
+        row(page, SYSTEM).click();
+        Locator goods = page.locator("#starmap-area-goods");
+        Locator details = page.locator("#starmap-details-body");
+        choose(goods);
+        assertThat(details.locator("[data-map-id='" + OUTPOST + "']").first())
+            .containsText(Pattern.compile("4[.,]321"));
+        goods.locator(".krt-combobox__input").fill("");
+        assertThat(details.locator("[data-map-id]")).hasCount(0);
+        assertThat(chip).hasCount(0);
+
+        row(page, PLANET).click();
+        row(page, OUTPOST).click();
+        page.locator("[data-details-tab='shops']").click();
+        assertThat(details.locator(".place-list > li")).hasCount(1);
+        assertThat(details).containsText("2\u00d7");
+
+        E2eSupport.navigate(page, link);
+        assertThat(chip).containsText(WARE);
+        assertThat(row(page, OUTPOST)).isVisible();
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "starmap-filter");
+        throw failure;
+      }
+    }
+  }
+
+  /**
+   * Searches the seeded commodity in a field and chooses it.
+   *
+   * @param part the part of the page with the field
+   */
+  private static void choose(Locator part) {
+    part.locator(".krt-combobox__input").fill(WARE);
+    option(part).click();
+  }
+
+  /**
+   * Finds the option of the seeded commodity in the open list of a field.
+   *
+   * @param part the part of the page with the field
+   * @return the option
+   */
+  private static Locator option(Locator part) {
+    return part.locator(".krt-combobox__option", new Locator.LocatorOptions().setHasText(WARE));
+  }
+
+  /**
+   * Finds the chip of the filter by a commodity.
+   *
+   * @param page the page
+   * @return the chip
+   */
+  private static Locator chip(Page page) {
+    return page.locator(
+        "#starmap-chips .filter-chip",
+        new Page.LocatorOptions().setHas(page.locator("[data-map-filter='good']")));
   }
 
   /**
