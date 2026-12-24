@@ -89,7 +89,7 @@ class ShipLoadoutPageMvcTest {
       new LoadoutDto(LOADOUT, "Eskorte", null, 3L, Instant.parse("2026-12-14T17:30:00Z"));
 
   @Autowired private WebApplicationContext context;
-  @MockitoBean private BackendApiClient backend;
+  @MockitoBean private BackendApiClient backendApiClient;
   @MockitoBean private ClientRegistrationRepository clientRegistrationRepository;
 
   private MockMvc mockMvc;
@@ -98,7 +98,8 @@ class ShipLoadoutPageMvcTest {
   void setup() {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     shipIs(ship(null, true));
-    when(backend.post(eq(OF_SHIP + "/preview"), any(), eq(LoadoutPreviewDto.class), eq(SHIP)))
+    when(backendApiClient.post(
+            eq(OF_SHIP + "/preview"), any(), eq(LoadoutPreviewDto.class), eq(SHIP)))
         .thenReturn(
             new LoadoutPreviewDto(
                 SHIP,
@@ -118,12 +119,12 @@ class ShipLoadoutPageMvcTest {
                     slot("missile_2", null, LoadoutSlotKind.MISSILE, MISSILE),
                     slot("missile_3", null, LoadoutSlotKind.MISSILE, MISSILE)),
                 List.of(new SlotPartDto("hardpoint_gone", GUN))));
-    when(backend.post(
+    when(backendApiClient.post(
             eq(OF_SHIP + "/calculation"), any(), eq(LoadoutCalculationDto.class), eq(SHIP)))
         .thenReturn(
             new LoadoutCalculationDto(
                 SHIP, SHIP, null, 1, false, List.of(), List.of(), values("hardpoint_nose")));
-    when(backend.get(OF_LOADOUT + "/equipment", LoadoutEquipmentDto.class, LOADOUT))
+    when(backendApiClient.get(OF_LOADOUT + "/equipment", LoadoutEquipmentDto.class, LOADOUT))
         .thenReturn(
             new LoadoutEquipmentDto(
                 LOADOUT,
@@ -147,7 +148,7 @@ class ShipLoadoutPageMvcTest {
         .contains("Was dieser Schiffstyp ab Werk trägt.")
         .doesNotContain("data-testid=\"loadout-activate\"")
         .doesNotContain("data-testid=\"loadout-delete-open\"");
-    verify(backend)
+    verify(backendApiClient)
         .post(
             OF_SHIP + "/preview",
             new LoadoutPreviewRequest(List.of(), null, List.of()),
@@ -183,7 +184,7 @@ class ShipLoadoutPageMvcTest {
         .contains("data-active-version=\"4\"")
         .contains("data-label-version=\"2\"")
         .contains("href=\"https://www.erkul.games/loadout/abc\"");
-    verify(backend)
+    verify(backendApiClient)
         .post(
             OF_SHIP + "/preview",
             new LoadoutPreviewRequest(
@@ -208,7 +209,8 @@ class ShipLoadoutPageMvcTest {
   @Test
   void aDormantLoadout_canOnlyBeReadAndDeleted() throws Exception {
     shipIs(ship(null, false));
-    when(backend.post(eq(OF_SHIP + "/preview"), any(), eq(LoadoutPreviewDto.class), eq(SHIP)))
+    when(backendApiClient.post(
+            eq(OF_SHIP + "/preview"), any(), eq(LoadoutPreviewDto.class), eq(SHIP)))
         .thenReturn(
             new LoadoutPreviewDto(
                 SHIP, SHIP, true, null, List.of(), List.of(new SlotPartDto("nose", GUN))));
@@ -240,7 +242,7 @@ class ShipLoadoutPageMvcTest {
 
   @Test
   void valuesThatCannotBeRead_leaveTheTableStanding() throws Exception {
-    when(backend.post(
+    when(backendApiClient.post(
             eq(OF_SHIP + "/calculation"), any(), eq(LoadoutCalculationDto.class), eq(SHIP)))
         .thenThrow(new BackendServiceException("backend down", null, 503));
 
@@ -251,7 +253,7 @@ class ShipLoadoutPageMvcTest {
 
   @Test
   void anotherMembersShip_isNotFound() throws Exception {
-    when(backend.get(OF_SHIP, ShipLoadoutsDto.class, SHIP))
+    when(backendApiClient.get(OF_SHIP, ShipLoadoutsDto.class, SHIP))
         .thenThrow(new BackendServiceException("not found", null, 404));
 
     mockMvc.perform(get(PAGE).with(member())).andExpect(status().isNotFound());
@@ -259,18 +261,19 @@ class ShipLoadoutPageMvcTest {
 
   @Test
   void everyWrite_isRelayedToItsEndpoint() throws Exception {
-    when(backend.post(OF_SHIP, new LoadoutCreateRequest("Eskorte", null), LoadoutDto.class, SHIP))
+    when(backendApiClient.post(
+            OF_SHIP, new LoadoutCreateRequest("Eskorte", null), LoadoutDto.class, SHIP))
         .thenReturn(STORED);
-    when(backend.post(
+    when(backendApiClient.post(
             OF_LOADOUT + "/copies", new LoadoutCopyRequest("Kopie"), LoadoutDto.class, LOADOUT))
         .thenReturn(STORED);
-    when(backend.put(
+    when(backendApiClient.put(
             OF_LOADOUT + "/label",
             new LoadoutLabelRequest("Eskorte", null, 2L),
             LoadoutDto.class,
             LOADOUT))
         .thenReturn(STORED);
-    when(backend.put(
+    when(backendApiClient.put(
             OF_SHIP + "/active",
             new ActiveLoadoutRequest(LOADOUT, 4L),
             ActiveLoadoutDto.class,
@@ -289,12 +292,12 @@ class ShipLoadoutPageMvcTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.activeVersion").value(5));
     send(delete(PAGE + "/" + LOADOUT), "").andExpect(status().isNoContent());
-    verify(backend).delete(OF_LOADOUT, Void.class, LOADOUT);
+    verify(backendApiClient).delete(OF_LOADOUT, Void.class, LOADOUT);
   }
 
   @Test
   void aStaleWrite_comesBackAsTheBackendsConflict() throws Exception {
-    when(backend.put(eq(OF_LOADOUT + "/label"), any(), eq(LoadoutDto.class), eq(LOADOUT)))
+    when(backendApiClient.put(eq(OF_LOADOUT + "/label"), any(), eq(LoadoutDto.class), eq(LOADOUT)))
         .thenThrow(
             new BackendServiceException(
                 "refused", null, 409, "OPTIMISTIC_LOCK", null, List.of(), "Geändert."));
@@ -305,7 +308,7 @@ class ShipLoadoutPageMvcTest {
   }
 
   private void shipIs(ShipLoadoutsDto ship) {
-    when(backend.get(OF_SHIP, ShipLoadoutsDto.class, SHIP)).thenReturn(ship);
+    when(backendApiClient.get(OF_SHIP, ShipLoadoutsDto.class, SHIP)).thenReturn(ship);
   }
 
   private String render(MockHttpServletRequestBuilder request) throws Exception {
