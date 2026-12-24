@@ -480,6 +480,18 @@ for (const [name, View] of Object.entries(VIEWS)) {
     }
 }
 
+{
+    const data = {
+        paths: [way(['lorville', 'everus'])],
+        badges: [badge('everus', '1', 'route'), badge('everus', 'A')],
+    };
+    const drawn = draw(twoSystems(), 'hurston', data, { view: new SchemaView() });
+    const [x] = spotOf(drawn.scene, 'everus');
+    for (const [, , right] of drawnBoxes(drawn.markup, 'class="map-badge[^"]*"')) {
+        assert.ok(right < x, 'with room for both, both badges stand left of the marker');
+    }
+}
+
 for (const size of [SIZE, PHONE]) {
     for (const [focus, root] of [
         ['stanton', 'sun'],
