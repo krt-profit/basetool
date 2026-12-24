@@ -57,6 +57,24 @@ tests:
         alertname: StarmapErrors
         exp_alerts: []
 
+  - name: silent - a single failure among a few requests
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{application="basetool-frontend", uri="/starmap", status="200"}'
+        values: "0+0.1x60"
+      - series: 'http_server_requests_seconds_count{application="basetool-frontend", uri="/starmap", status="502"}'
+        values: "0x20 1x40"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: StarmapErrors
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: StarmapErrors
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: StarmapErrors
+        exp_alerts: []
+
   - name: silent - the admin page fails, which is not the map
     interval: 1m
     input_series:
