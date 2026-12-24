@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepositor
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import jakarta.persistence.EntityManager;
+import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,7 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The P4K import stores the container sizes a ship's cargo grids take, derived from the grids it
+ * The P4K import stores the container sizes a ship's freight grids take, derived from the grids it
  * mounts and the space the catalogue's cargo items take (REQ-P4K-104). The fixture's cooler,
  * special item and shield stand in for containers of 1, 2 and 32 SCU.
  */
@@ -80,7 +81,7 @@ class P4kCargoContainerImportTest {
         ONE_SCU,
         new double[] {2.5, 2.5, 10.0},
         new double[] {6.25, 10.0, 3.75});
-    P4kReducedRecords.mountFacility(root, P4kTestCatalogues.PLAYER_SHIP, GRID_OWNER, 1);
+    mount(root, "freight", 1, 1);
 
     runs.apply(P4kTestCatalogues.bytes(root), false);
 
@@ -107,8 +108,8 @@ class P4kCargoContainerImportTest {
         .put("state", "present")
         .put("value", true)
         .put("containsEncryptedSource", false);
-    P4kReducedRecords.mountFacility(root, P4kTestCatalogues.PLAYER_SHIP, GRID_OWNER, 1);
-    P4kReducedRecords.mountFacility(root, P4kTestCatalogues.PLAYER_SHIP, GRID_OWNER, 2);
+    mount(root, "freight", 1, 1);
+    mount(root, "freight", 2, 2, 0);
 
     runs.apply(P4kTestCatalogues.bytes(root), false);
 
@@ -155,15 +156,61 @@ class P4kCargoContainerImportTest {
     assertThat(reload(titan).getCargoContainerScu()).isNull();
   }
 
+  @Test
+  void aWorkbenchGrid_givesNoSize_evenWhileTheTotalsAreIncomplete() {
+    ShipType titan = titan();
+    ObjectNode root = withSmallGrid();
+    P4kReducedRecords.cargoGrid(
+        root, GRID_OWNER, 2, ONE_SCU, THIRTY_TWO_SCU, new double[] {10.0, 10.0, 7.5});
+    mount(root, "crafting", 2, 2, 0);
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(reload(titan).getCargoContainerScu()).containsExactly(1.0);
+  }
+
+  @Test
+  void aFreightGridWithoutAPlacement_withTwo_orOfUnreadablePurpose_keepsTheStoredSizes() {
+    ShipType titan = titan();
+    runs.apply(P4kTestCatalogues.bytes(withSmallGrid()), false);
+    ObjectNode unplaced = withLargeGrid();
+    P4kReducedRecords.cargoMount(unplaced, P4kTestCatalogues.PLAYER_SHIP, "freight", 2, 0);
+    ObjectNode placedTwice = withLargeGrid();
+    P4kReducedRecords.mountFacility(placedTwice, P4kTestCatalogues.PLAYER_SHIP, GRID_OWNER, 1, 1);
+    ObjectNode unreadable = withLargeGrid();
+    P4kReducedRecords.cargoMount(unreadable, P4kTestCatalogues.PLAYER_SHIP, null, 2, 0);
+
+    for (ObjectNode root : List.of(unplaced, placedTwice, unreadable)) {
+      runs.apply(P4kTestCatalogues.bytes(root), false);
+
+      assertThat(reload(titan).getCargoContainerScu()).containsExactly(1.0);
+    }
+  }
+
+  @Test
+  void aCatalogueWithoutPurposes_keepsTheStoredSizes() {
+    ShipType titan = titan();
+    runs.apply(P4kTestCatalogues.bytes(withSmallGrid()), false);
+    ObjectNode root = withLargeGrid();
+    P4kReducedRecords.cargo(root, P4kTestCatalogues.PLAYER_SHIP)
+        .get("mounts")
+        .forEach(mount -> ((ObjectNode) mount).remove("purpose"));
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(reload(titan).getCargoContainerScu()).containsExactly(1.0);
+  }
+
   /**
    * Builds the fixture catalogue whose cooler, special item and shield take the space of a 1, 2 and
-   * 32 SCU container.
+   * 32 SCU container and whose Titan mounts no cargo grid.
    *
    * @return the catalogue
    */
   @NotNull
   private static ObjectNode withContainers() {
     ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.cargoByPurpose(root, P4kTestCatalogues.PLAYER_SHIP, null, null, null, 8.0);
     P4kReducedRecords.occupancy(root, P4kTestCatalogues.COOLER, 1, ONE_SCU);
     P4kReducedRecords.occupancy(root, P4kTestCatalogues.SPECIAL_ITEM, 2, TWO_SCU);
     P4kReducedRecords.occupancy(root, P4kTestCatalogues.SHIELD, 32, THIRTY_TWO_SCU);
@@ -180,8 +227,36 @@ class P4kCargoContainerImportTest {
     ObjectNode root = withContainers();
     P4kReducedRecords.cargoGrid(
         root, GRID_OWNER, 1, ONE_SCU, ONE_SCU, new double[] {2.5, 2.5, 2.5});
-    P4kReducedRecords.mountFacility(root, P4kTestCatalogues.PLAYER_SHIP, GRID_OWNER, 1);
+    mount(root, "freight", 1, 1);
     return root;
+  }
+
+  /**
+   * Builds {@link #withContainers()} with one grid on the Titan that takes every container.
+   *
+   * @return the catalogue
+   */
+  @NotNull
+  private static ObjectNode withLargeGrid() {
+    ObjectNode root = withContainers();
+    P4kReducedRecords.cargoGrid(
+        root, GRID_OWNER, 1, ONE_SCU, THIRTY_TWO_SCU, new double[] {10.0, 10.0, 7.5});
+    mount(root, "freight", 1, 1);
+    return root;
+  }
+
+  /**
+   * Mounts one of the grids on the Titan, listed by its cargo and by its placements.
+   *
+   * @param root the envelope
+   * @param purpose the grid's purpose
+   * @param ordinal the grid component's ordinal
+   * @param port the positions down to the port
+   */
+  private static void mount(
+      @NotNull ObjectNode root, @NotNull String purpose, int ordinal, int... port) {
+    P4kReducedRecords.cargoMount(root, P4kTestCatalogues.PLAYER_SHIP, purpose, port);
+    P4kReducedRecords.mountFacility(root, P4kTestCatalogues.PLAYER_SHIP, GRID_OWNER, ordinal, port);
   }
 
   /**

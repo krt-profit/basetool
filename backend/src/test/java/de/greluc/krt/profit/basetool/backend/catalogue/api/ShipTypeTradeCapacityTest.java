@@ -27,7 +27,8 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /**
- * The capacity a trade route plans with is the complete freight, else the total (REQ-TRADE-018).
+ * The capacity a trade route plans with is the confirmed freight, else the stored cargo unless it
+ * is only the installed total (REQ-P4K-031, REQ-TRADE-018).
  */
 class ShipTypeTradeCapacityTest {
 
@@ -58,6 +59,27 @@ class ShipTypeTradeCapacityTest {
   void theFallback_leavesOutAMiningShipThatIsNoCargoShip() {
     assertThat(ship(false, true, false).tradeCapacityScu()).isNull();
     assertThat(ship(null, true, null).tradeCapacityScu()).isNull();
+  }
+
+  @Test
+  void aCargoThatIsOnlyTheInstalledTotal_isNoCapacity_whileTheFreightIsOpen() {
+    ShipType open = ship(false, false, true);
+    open.setInstalledScu(new BigDecimal("96.000"));
+
+    assertThat(open.isScuInstalledTotal()).isTrue();
+    assertThat(open.cargoCapacityScu()).isNull();
+    assertThat(open.tradeCapacityScu()).isNull();
+  }
+
+  @Test
+  void aCargoBesideAnotherInstalledTotal_orOnARowWithoutFreightState_staysACapacity() {
+    ShipType differs = ship(false, false, true);
+    differs.setInstalledScu(new BigDecimal("98"));
+    ShipType unstated = ship(null, false, true);
+    unstated.setInstalledScu(TOTAL);
+
+    assertThat(differs.tradeCapacityScu()).isEqualTo(TOTAL);
+    assertThat(unstated.tradeCapacityScu()).isEqualTo(TOTAL);
   }
 
   @NotNull

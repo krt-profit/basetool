@@ -318,14 +318,14 @@ states:
   another brand's name (REQ-P4K-058) attests only `abbreviation` and withdraws the other four.
 - **A ship type** attests `class_name`, `name`, `name_de`, `manufacturer_id`, `crew_max`, `role`,
   `career`, `mass`, `health`, `size_class`, `vehicle_kind`, `item_port_tags`,
-  `required_item_tags`, `cargo_container_scu`, `freight_scu`, `freight_complete`, `power_pools`, the
-  five insurance facts, `fuel_hydrogen`, `fuel_quantum`, `description_en`, `description_de`, `name_key` and `scu`. Its
+  `required_item_tags`, `cargo_container_scu`, `freight_scu`, `freight_complete`, `installed_scu`,
+  `crafting_scu`, `mining_scu`, `power_pools`, the five insurance facts, `fuel_hydrogen`, `fuel_quantum`, `description_en`, `description_de`, `name_key` and `scu`. Its
   manufacturer (REQ-P4K-059) takes
   the stricter origin of the ship's name, which decides between brand and GUID, and of the value
   that names the manufacturer: the GUID, or every manufacturer name, code and class name that
   carries the brand word. The insurance facts take the strictest origin of the insurance cell; a
   record without insurance withdraws their attestations. `scu` is attested only while p4kx states
-  the cargo total complete (REQ-P4K-031). A fuel sum takes the strictest origin of its tanks'
+  the freight complete (REQ-P4K-031). A fuel sum takes the strictest origin of its tanks'
   capacities and ports.
 - **A starmap object** attests `class_name`, `record_path`, `type` (the stricter origin of the type
   link and the type's name), `star_system`, `hide_in_starmap`, `position_x`, `position_y` and
@@ -2436,16 +2436,27 @@ REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-
 
 ## Ships
 
-### REQ-P4K-031 — the P4K leads a ship type's base data; cargo only where its total is complete
+### REQ-P4K-031 — the P4K leads a ship type's base data; cargo is the complete freight only
 
 - **The P4K leads** a matched `ship_type`'s identity (unique `p4k_uuid`), `class_name`,
   manufacturer (`manufacturerGuid`), `name`, `name_de`, `crewSize`, `role`, `career`, `mass`,
   `hullHealth`, `size`, `vehicleKind` and the `insurance` facts. The Wiki and UEX write these only on
   rows without a P4K GUID; disagreements go to `external_sync_report`.
-- **Cargo:** the P4K leads `cargoScu` only when the catalogue states the cargo total complete
-  (`projections.shipBaseFacts[].cargo.scuComplete` `true`). Otherwise the value is a lower bound or
-  unknown, also when every cargo grid was read: the stored value stays, and a difference goes to
-  `external_sync_report` with `cargoComplete` in its detail.
+- **Cargo:** the normal cargo capacity is the freight alone: `projections.shipBaseFacts[].cargo`
+  states `freight`, `crafting` (workbenches and fabricators) and `mining` (mined material) apart, and
+  `scu` as the installed total of all three. A role counts only while its `complete` is `true`.
+  - The complete freight leads `scu` and `freight_scu`; crafting and mining go into `crafting_scu`
+    and `mining_scu`, the installed total, while `scuComplete`, into `installed_scu` (`V556`), each
+    with the origin of its own marker. No planning reads those three.
+  - An incomplete or missing role changes no stored value of it; a confirmed freight stays confirmed
+    and loses its origin (REQ-P4K-085). An export without roles therefore writes the installed total
+    alone. A stored `scu` that differs from the installed total goes to `external_sync_report` with
+    `freightComplete=false` while the freight is incomplete.
+  - A `scu` that equals the installed total while the freight was never confirmed
+    (`freight_complete` `false`) is that total, not a capacity: every reader gets an unknown
+    capacity, UEX may replace the value, and it is cleared once the installed total changes.
+  - Each default grid's purpose is stored on its loadout port (REQ-P4K-040). Capacities are never
+    added up from the mounts.
 - **Fuel:** the catalogue states no fuel total, so the import sums it: `fuel_hydrogen` is the
   capacity (REQ-P4K-100) of every item of type `FuelTank` the ship's default loadout mounts, nested
   ports included, and `fuel_quantum` that of every `QuantumFuelTank`, both in SCU rounded to three
@@ -2462,9 +2473,12 @@ REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-
 
 **Acceptance**
 
-- [x] A ship whose cargo total is complete takes the P4K `cargoScu`; one whose total is not
-  complete keeps the stored value and reports a difference, though no cargo grid has an issue.
-- [x] A ship whose catalogue does not say whether its cargo is complete keeps the stored value.
+- [x] A ship with 12 SCU freight and a 2 SCU workbench has a cargo of 12, a workbench storage of 2
+  and an installed total of 14 SCU; a stored 14 becomes 12 with the next import.
+- [x] A ship whose freight is incomplete keeps the stored value and reports a difference; a stored
+  value that is only the installed total is no capacity for any reader, and UEX may replace it.
+- [x] An export without roles writes the installed total alone; a confirmed 0 stays 0.
+- [x] A corrected cargo or workbench storage replaces the catalogue's value on every import.
 - [x] A UEX sync leaves the P4K crew and role of a P4K-known ship.
 - [x] A store slug that maps to another ship than the UEX URL is reported, nothing is written.
 - [x] An exosuit of the reduced catalogue is stored with the vehicle kind `EXOSUIT`.
@@ -2472,18 +2486,19 @@ REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-
   tanks left out; an unresolved tank port, an unnamed occupant of one or an unreadable tank
   capacity leaves the fuel unstated, and the stored value stays.
 - [x] A UEX sync leaves a ship's fuel as it is.
-- [x] A ship takes its freight capacity while the catalogue states it complete; one that turns
-  incomplete is marked so, and its stored capacity no longer counts (REQ-TRADE-018).
+- [x] A freight that turns incomplete leaves the confirmed one in place, without its origin
+  (REQ-TRADE-018).
+- [x] The hangar shows workbench and mining storage as chips of their own, none for 0 or unknown.
 
 The columns: `crewSize` → `crew_max` (the game has no minimum crew, so `crew_min` stays with UEX;
 the UEX sync and an APPLY lower a `crew_min` above `crew_max` to it), `role` and `career` → `role` and `career` (the English label), `mass` → `mass`, `hullHealth` →
 `health`, `size` → `size_class`, `vehicleKind` → `vehicle_kind` (`SPACESHIP`, `GROUND_VEHICLE`,
 `EXOSUIT`; another value is an unknown closed-set value of REQ-P4K-003), `itemPortTags` and
 `requiredItemTags` → `item_port_tags` and `required_item_tags` (REQ-P4K-102), the container sizes
-its cargo grids take → `cargo_container_scu` (REQ-P4K-104), its power pools → `power_pools`
+its freight grids take → `cargo_container_scu` (REQ-P4K-104), its power pools → `power_pools`
 (REQ-P4K-119), `insurance` → `insurance_*`,
-`cargoScu` → `scu` (`projections.shipBaseFacts[].cargo.scu`), `cargo.freight` → `freight_scu` and
-`freight_complete` (`V549`), the fuel sums → `fuel_hydrogen` and
+`cargo.freight` → `scu`, `freight_scu` and `freight_complete` (`V549`), `cargo.crafting` →
+`crafting_scu`, `cargo.mining` → `mining_scu`, `cargo.scu` → `installed_scu` (`V556`), the fuel sums → `fuel_hydrogen` and
 `fuel_quantum`; `name_de` comes with REQ-P4K-023. On a matched row the import writes a non-null
 catalogue value over a different stored one and logs it as `CHANGED`; a `null` never clears. A
 name another ship type already holds is not taken (`name` is unique) and is reported instead. The
@@ -2494,8 +2509,10 @@ disagreement is one `P4K_DISAGREEMENT` event of the writing source's run, its `d
 **Enforced by:** `P4kShipPrecedenceTest`, `UexVehicleServiceUuidMatchTest`,
 `ScWikiVehicleSyncServiceTest`, `P4kReducedImportTest`, `P4kEnumCheckConstraintTest`,
 `P4kShipFuelsTest`, `P4kFuelCapacityImportTest`, `P4kVehicleTagImportTest`,
-`P4kCargoContainerImportTest` · **Code:** `P4kShipBaseData`, `P4kReducedShips`, `P4kShipFuels`,
-`P4kShipStoreSlugCheck`, `P4kLedColumns`, V484, V509, V512, V514 · **ADR:** [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md) · **Issues:** #2897
+`P4kCargoContainerImportTest`, `P4kCargoRoleImportTest`, `ShipTypeTradeCapacityTest`,
+`HangarPageControllerMvcTest` · **Code:** `P4kShipBaseData`, `P4kReducedShips`,
+`P4kReducedShipCargo`, `ShipType.cargoCapacityScu`, `P4kShipFuels`, `P4kShipStoreSlugCheck`,
+`P4kLedColumns`, V484, V509, V512, V514, V549, V556 · **ADR:** [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md) · **Issues:** #2897
 
 ### REQ-P4K-032 — ship types match by GUID and class name first, by name last, and never pick a duplicate
 
@@ -3888,7 +3905,12 @@ catalogue's GUID, kept for an entity without a row, a docked vehicle included), 
 `mount_editability` (`EDITABLE`, `UNEDITABLE`, `CONFLICTING` or `PRESENT_UNMARKED`) and
 `mount_swap_only`, from `mountFlags`, and `visibility` (`VISIBLE`, `INVISIBLE` or `UNSPECIFIED`); all
 are `null` when the export omits them, an item port's (REQ-P4K-101) the same. A word in
-`unknownWords` is never interpreted. Most are ordinary words of the game for a place, a side or a
+`unknownWords` is never interpreted. `V556` adds
+`cargo_purpose` (`FREIGHT`, `CRAFTING` or `MINING`) and `cargo_purpose_value_origin` to a ship's port:
+what the ship uses the grid at that port for, from `cargo.mounts[].purpose` of its base facts
+(REQ-P4K-031). It belongs to the mount and never to the grid's item. A purpose the catalogue leaves
+open or cannot read keeps the stored one without its origin while the port holds the same item, else
+it is `null`; `null` means unknown, not freight. Most are ordinary words of the game for a place, a side or a
 body slot, which `P4kPortFlagWords` lists; every other word is one `UNKNOWN_VALUE` row per run and
 kind (field `mountFlags.unknownWords`, `new_value` the word, `old_value` the ports that carry it) on
 the first listed ship or item with such a port, whether the Basetool holds its row or not. A damaged
@@ -3917,6 +3939,8 @@ because it is most of the file. An item merge moves the default item of a port o
 - [x] A flag neither p4kx nor the list of known words knows is one report row per run and kind with
   its ports, and a known one is none; an unknown
   source, editability or visibility is stored as `null` and reported once per ship.
+- [x] A ship's port stores the purpose of its cargo grid with its origin; an unreadable purpose keeps
+  the stored one without an origin until the port's item changes, and an unknown one is reported.
 - [x] A preview reports the unknown source, editability and visibility and the issues of a ship the
   APPLY would create, as the APPLY does.
 
@@ -4948,14 +4972,15 @@ An unknown ship type or path is `404`. A ship type without a stored tree returns
 [ADR-0458](../adr/0458-a-loadout-fit-rule-judges-conservatively-and-trusts-the-factory-occupant.md)
 · **Issues:** #2822, #2820
 
-### REQ-P4K-104 — a ship type's container sizes derive from its cargo grids and the cargo items
+### REQ-P4K-104 — a ship type's container sizes derive from its freight grids and the cargo items
 
-The import derives the container sizes a ship type's cargo grids take and stores them ascending in
+The import derives the container sizes a ship type's freight grids take and stores them ascending in
 `ship_type.cargo_container_scu` (`V514`), a fact the P4K leads (REQ-P4K-031). It reads three parts
 of the reduced catalogue of p4kx 0.5.3 (p4kx#1223): the cargo grids of `configurations.facilities`
 (kind `cargoGrid`: `interiorDimensions`, `minPermittedItemSize` and `maxPermittedItemSize` in
-metres, `miningOnly`), the facilities each ship mounts in `placements.facilityInstances` (by owner
-GUID and component ordinal), and the occupancy a cargo item's attachment states in
+metres, `miningOnly`), the grids each ship mounts with their purpose
+(`projections.shipBaseFacts[].cargo.mounts`, joined to `placements.facilityInstances` by ship record,
+loadout record and port ordinals, and from there by owner GUID and component ordinal), and the occupancy a cargo item's attachment states in
 `definitions.items` (`inventoryOccupancyVolume` in SCU, hundredths or millionths of an SCU, and
 `inventoryOccupancyDimensions` in metres).
 
@@ -4969,12 +4994,14 @@ GUID and component ordinal), and the occupancy a cargo item's attachment states 
   item size, with 1 mm of slack: a container lies in a grid in any orientation. A grid without a
   smallest permitted size has no lower limit. A grid marked mining-only takes no container, nor
   does any other facility.
-- **Ship.** A ship's sizes are those any of its mounted grids takes; a ship without such a grid has
-  none (an empty list).
+- **Ship.** A ship's sizes are those any of its mounted grids of purpose `freight` takes; a
+  workbench's or a mining grid counts for nothing. A ship without a freight grid has none (an empty
+  list). The sizes do not depend on the totals of REQ-P4K-031 being complete.
 - **Unknown.** The import states no sizes, so the stored ones stay (REQ-P4K-031), while the
   catalogue lists one of the three datasets with a restricted selection or states no container,
-  and for a ship that mounts a facility the catalogue does not list, a mount without a readable
-  owner, or a grid whose mining flag, interior or limits it cannot read.
+  and for a ship with an unresolved loadout, a grid of missing, unreadable or unknown purpose, or a
+  freight grid whose port leads to no placement, to several grids, or to one whose owner, mining
+  flag, interior or limits it cannot read. An export without purposes therefore states none.
 - **Origin.** The sizes take the strictest origin of the mounts, grids and container shapes they
   rest on (REQ-P4K-085); a shape several items state takes the most open of their origins.
 - **Read.** The ship catalogue projection carries the sizes (`ShipCatalogueFacts.cargoContainerScu`,
@@ -4987,7 +5014,10 @@ GUID and component ordinal), and the occupancy a cargo item's attachment states 
 - [x] A grid takes the containers that fit it in any orientation and its interior; the sizes of a
   ship's grids join ascending and distinct, with their origin.
 - [x] A smallest permitted size leaves out smaller containers; a mining-only grid and another
-  facility take none; a ship without a grid stores an empty list.
+  facility take none; a ship without a freight grid stores an empty list.
+- [x] A workbench's grid adds no size, also while the ship's totals are incomplete; a freight grid
+  without a placement or with two, an unreadable purpose and an export without purposes keep the
+  stored sizes.
 - [x] An occupancy of no whole number of SCU is no container; each size takes the shape most items
   of its volume state, and a tie the shorter box.
 - [x] An unknown mining flag, an unreadable limit, a mount of an unlisted facility or without an

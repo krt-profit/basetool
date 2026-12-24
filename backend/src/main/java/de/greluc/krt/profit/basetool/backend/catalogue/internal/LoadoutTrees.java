@@ -192,6 +192,16 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
   abstract void deleteTreesExcept(@NotNull Set<UUID> kept);
 
   /**
+   * Adds what the catalogue states about an owner's ports outside its loadout; an owner without
+   * such facts adds nothing.
+   *
+   * @param ownerId the owner
+   * @param owner the owner's catalogue record
+   * @param ports the ports of the built tree, every parent before its children
+   */
+  void complete(@NotNull UUID ownerId, @NotNull P4kRecord owner, @NotNull List<P> ports) {}
+
+  /**
    * Sets a port's display names from the catalogue's text of its key; a resolved name's origin
    * joins the port's.
    *
@@ -231,6 +241,7 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
     }
     Tree tree = new Tree(ownerId);
     tree.add(listOf(loadout.ports()), null);
+    complete(ownerId, record(loadout.entityGuid()), tree.ports);
     counted(tree.ports.size());
     if (context.isApply()) {
       rewriteIfChanged(ownerId, tree.ports);

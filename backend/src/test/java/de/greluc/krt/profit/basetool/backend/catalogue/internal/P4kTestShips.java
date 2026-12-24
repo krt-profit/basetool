@@ -21,8 +21,8 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipCargo;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipFreight;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipFuel;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.UUID;
@@ -74,8 +74,7 @@ final class P4kTestShips {
         P4kSourced.absent(),
         P4kSourced.absent(),
         P4kSourced.absent(),
-        null,
-        P4kShipFreight.UNSTATED,
+        P4kShipCargo.UNSTATED,
         P4kSourced.absent(),
         null,
         null,

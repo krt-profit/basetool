@@ -62,6 +62,9 @@ public class P4kShipReconciler {
   /** The catalogue field holding a ship's vehicle kind. */
   private static final String VEHICLE_KIND = "vehicleKind";
 
+  /** The path of a cargo grid's purpose, for the report of an unknown one. */
+  private static final String CARGO_PURPOSE = "cargo.mounts.purpose";
+
   /** The prefix an unreadable value of a ship's power pools is reported under. */
   private static final String POWER_POOLS = "powerPools.";
 
@@ -178,6 +181,7 @@ public class P4kShipReconciler {
           && P4kClosedSet.parse(P4kVehicleKind.class, rawVehicleKind) == null) {
         context.getReport().unknownValue(P4kKind.SHIP, ship, VEHICLE_KIND, rawVehicleKind);
       }
+      reportCargoPurposes(ship, context);
       reportPowerPools(ship, context);
       P4kSeeding seeding = P4kSeeding.forShip(playability);
       matcher.reconcile(
@@ -199,6 +203,22 @@ public class P4kShipReconciler {
       settleCases(catalogue, context);
     }
     return repairs;
+  }
+
+  /**
+   * Reports each purpose of the ship's cargo grids the import does not know, once per value.
+   *
+   * @param ship the record
+   * @param context the run
+   */
+  private static void reportCargoPurposes(
+      @NotNull P4kShipDto ship, @NotNull P4kImportContext context) {
+    ship.cargo().mounts().stream()
+        .filter(mount -> mount.knownPurpose() == null)
+        .map(mount -> mount.purpose().value())
+        .filter(Objects::nonNull)
+        .distinct()
+        .forEach(raw -> context.getReport().unknownValue(P4kKind.SHIP, ship, CARGO_PURPOSE, raw));
   }
 
   /**

@@ -24,7 +24,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoGridValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortPath;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -40,8 +42,14 @@ class P4kReducedCargoGridsTest {
 
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
-  /** The ship every mount belongs to. */
-  private static final String SHIP = "11111111-2222-3333-4444-555555555555";
+  /** The record index of the ship every mount belongs to. */
+  private static final long SHIP = 5;
+
+  /** The record index of the ship's loadout. */
+  private static final long LOADOUT = 9;
+
+  /** An item that is no cargo grid. */
+  private static final String OTHER_ITEM = "11111111-2222-3333-4444-555555555555";
 
   /** The physical owner of every grid. */
   private static final String OWNER = "99999999-2222-3333-4444-555555555555";
@@ -75,9 +83,9 @@ class P4kReducedCargoGridsTest {
     grids.accept(
         P4kReducedCargoGrids.FACILITIES,
         grid(2, SMALLEST, vector(2.5, 2.5, 2.5, false), vector(2.5, 2.5, 2.5, false), "false"));
-    grids.accept(P4kReducedCargoGrids.MOUNTS, mounts(1, 2));
+    mount(grids, 1, 2);
 
-    assertThat(sizes())
+    assertThat(sizes(1, 2))
         .isEqualTo(new P4kSourced<>(List.of(1.0, 2.0, 8.0), P4kValueOrigin.UNENCRYPTED));
   }
 
@@ -86,9 +94,9 @@ class P4kReducedCargoGridsTest {
     grids.accept(
         P4kReducedCargoGrids.FACILITIES,
         grid(1, SMALLEST, vector(2.5, 2.5, 2.5, false), vector(1.25, 5, 5, false), "false"));
-    grids.accept(P4kReducedCargoGrids.MOUNTS, mounts(1));
+    mount(grids, 1);
 
-    assertThat(sizes().value()).containsExactly(1.0, 2.0);
+    assertThat(sizes(1).value()).containsExactly(1.0, 2.0);
   }
 
   @Test
@@ -104,14 +112,15 @@ class P4kReducedCargoGridsTest {
     grids.accept(
         P4kReducedCargoGrids.FACILITIES,
         grid(2, SMALLEST, vector(2.5, 2.5, 2.5, false), vector(5, 5, 5, false), "true"));
-    grids.accept(P4kReducedCargoGrids.MOUNTS, mounts(1, 2));
+    mount(grids, 1, 2);
 
-    assertThat(sizes()).isEqualTo(new P4kSourced<>(List.of(), P4kValueOrigin.UNENCRYPTED));
+    assertThat(sizes(1, 2)).isEqualTo(new P4kSourced<>(List.of(), P4kValueOrigin.UNENCRYPTED));
   }
 
   @Test
-  void aShipWithoutMounts_takesNoContainer() {
-    assertThat(sizes().value()).isEmpty();
+  void aShipWithoutFreight_takesNoContainer_andUnknownFreightLeavesTheSizesUnknown() {
+    assertThat(grids.containerSizes(List.of(), SHAPES, true).value()).isEmpty();
+    assertThat(grids.containerSizes(null, SHAPES, true)).isEqualTo(P4kSourced.absent());
   }
 
   @Test
@@ -128,8 +137,8 @@ class P4kReducedCargoGridsTest {
     for (JsonNode grid : unjudged) {
       P4kReducedCargoGrids single = new P4kReducedCargoGrids();
       single.accept(P4kReducedCargoGrids.FACILITIES, grid);
-      single.accept(P4kReducedCargoGrids.MOUNTS, mounts(1));
-      assertThat(single.containerSizes(SHIP, SHAPES, true)).isEqualTo(P4kSourced.absent());
+      mount(single, 1);
+      assertThat(single.containerSizes(freight(1), SHAPES, true)).isEqualTo(P4kSourced.absent());
     }
   }
 
@@ -138,25 +147,59 @@ class P4kReducedCargoGridsTest {
     grids.accept(
         P4kReducedCargoGrids.FACILITIES,
         grid(1, "null", vector(2.5, 2.5, 2.5, false), vector(5, 5, 5, false), "false"));
-    grids.accept(P4kReducedCargoGrids.MOUNTS, mounts(1));
+    mount(grids, 1);
 
-    assertThat(sizes().value()).containsExactly(1.0, 2.0, 8.0);
+    assertThat(sizes(1).value()).containsExactly(1.0, 2.0, 8.0);
   }
 
   @Test
   void aMountOfAnUnlistedFacility_orWithoutAnOwner_leavesTheSizesUnknown() {
-    grids.accept(P4kReducedCargoGrids.MOUNTS, mounts(7));
-    assertThat(sizes()).isEqualTo(P4kSourced.absent());
+    mount(grids, 7);
+    assertThat(sizes(7)).isEqualTo(P4kSourced.absent());
 
     P4kReducedCargoGrids ownerless = new P4kReducedCargoGrids();
     ownerless.accept(
         P4kReducedCargoGrids.MOUNTS,
+        placement(
+            7, "{'ownerGuid':{'state':'unreadable','value':null,'containsEncryptedSource':null}}"));
+    assertThat(ownerless.containerSizes(freight(7), SHAPES, true)).isEqualTo(P4kSourced.absent());
+  }
+
+  @Test
+  void twoGridsAtOnePort_leaveTheSizesUnknown_whileAnotherFacilityBesideTheGridDoesNot() {
+    grids.accept(
+        P4kReducedCargoGrids.FACILITIES,
+        grid(1, SMALLEST, vector(2.5, 2.5, 2.5, false), vector(5, 5, 5, false), "false"));
+    mount(grids, 1);
+    grids.accept(
+        P4kReducedCargoGrids.FACILITIES,
         json(
-            "{'shipGuid':"
-                + cell("'" + SHIP + "'", false)
-                + ",'configurations':[{'kind':'facility','owner':{'ownerGuid':"
-                + "{'state':'unreadable','value':null,'containsEncryptedSource':null}}}]}"));
-    assertThat(ownerless.containerSizes(SHIP, SHAPES, true)).isEqualTo(P4kSourced.absent());
+            "{'kind':'medBed','ownerGuid':"
+                + cell("'" + OTHER_ITEM + "'", false)
+                + ",'componentOrdinal':"
+                + cell("0", false)
+                + "}"));
+    grids.accept(
+        P4kReducedCargoGrids.MOUNTS,
+        placement(
+            1,
+            "{'ownerGuid':"
+                + cell("'" + OTHER_ITEM + "'", false)
+                + ",'componentOrdinal':"
+                + cell("0", false)
+                + "}"));
+    assertThat(sizes(1).value()).containsExactly(1.0, 2.0, 8.0);
+
+    mount(grids, 1);
+    assertThat(sizes(1)).isEqualTo(P4kSourced.absent());
+  }
+
+  @Test
+  void aFreightMountWithoutAPosition_leavesTheSizesUnknown() {
+    List<P4kReducedShipCargo.FreightMount> unplaced =
+        List.of(new P4kReducedShipCargo.FreightMount(null, P4kValueOrigin.UNENCRYPTED));
+
+    assertThat(grids.containerSizes(unplaced, SHAPES, true)).isEqualTo(P4kSourced.absent());
   }
 
   @Test
@@ -164,10 +207,10 @@ class P4kReducedCargoGridsTest {
     grids.accept(
         P4kReducedCargoGrids.FACILITIES,
         grid(1, SMALLEST, vector(2.5, 2.5, 2.5, false), vector(5, 5, 5, false), "false"));
-    grids.accept(P4kReducedCargoGrids.MOUNTS, mounts(1));
+    mount(grids, 1);
 
-    assertThat(grids.containerSizes(SHIP, SHAPES, false)).isEqualTo(P4kSourced.absent());
-    assertThat(grids.containerSizes(SHIP, Map.of(), true)).isEqualTo(P4kSourced.absent());
+    assertThat(grids.containerSizes(freight(1), SHAPES, false)).isEqualTo(P4kSourced.absent());
+    assertThat(grids.containerSizes(freight(1), Map.of(), true)).isEqualTo(P4kSourced.absent());
   }
 
   @Test
@@ -175,15 +218,18 @@ class P4kReducedCargoGridsTest {
     grids.accept(
         P4kReducedCargoGrids.FACILITIES,
         grid(1, SMALLEST, vector(2.5, 2.5, 2.5, true), vector(5, 5, 5, false), "false"));
-    grids.accept(P4kReducedCargoGrids.MOUNTS, mounts(1));
-    assertThat(sizes().origin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+    mount(grids, 1);
+    assertThat(sizes(1).origin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
 
     P4kReducedCargoGrids readable = new P4kReducedCargoGrids();
     readable.accept(
         P4kReducedCargoGrids.FACILITIES,
         grid(1, SMALLEST, vector(2.5, 2.5, 2.5, false), vector(5, 5, 5, false), "false"));
-    readable.accept(P4kReducedCargoGrids.MOUNTS, mounts(1));
-    assertThat(readable.containerSizes(SHIP, Map.of(ONE, P4kValueOrigin.ENCRYPTED), true).origin())
+    mount(readable, 1);
+    assertThat(
+            readable
+                .containerSizes(freight(1), Map.of(ONE, P4kValueOrigin.ENCRYPTED), true)
+                .origin())
         .isEqualTo(P4kValueOrigin.ENCRYPTED);
   }
 
@@ -201,7 +247,7 @@ class P4kReducedCargoGridsTest {
                 new CargoGridValues(12.0, false, List.of(1.0, 2.0)),
                 P4kValueOrigin.UNENCRYPTED,
                 Set.of()));
-    assertThat(grids.grid(SHIP, SHAPES)).isNull();
+    assertThat(grids.grid(OTHER_ITEM, SHAPES)).isNull();
   }
 
   @Test
@@ -255,11 +301,12 @@ class P4kReducedCargoGridsTest {
   /**
    * Derives the ship's sizes from the three readable containers of a complete catalogue.
    *
+   * @param ports the top-level ports that mount a freight grid
    * @return the sizes
    */
   @NotNull
-  private P4kSourced<List<Double>> sizes() {
-    return grids.containerSizes(SHIP, SHAPES, true);
+  private P4kSourced<List<Double>> sizes(int... ports) {
+    return grids.containerSizes(freight(ports), SHAPES, true);
   }
 
   /**
@@ -314,31 +361,58 @@ class P4kReducedCargoGridsTest {
   }
 
   /**
-   * Writes the facility mounts of {@link #SHIP}, each a grid of {@link #OWNER}.
+   * Mounts grids of {@link #OWNER} on the ship, each at the top-level port of its own ordinal.
    *
+   * @param grids takes the placements
    * @param ordinals the mounted grids' component ordinals
+   */
+  private static void mount(@NotNull P4kReducedCargoGrids grids, int... ordinals) {
+    for (int ordinal : ordinals) {
+      grids.accept(
+          P4kReducedCargoGrids.MOUNTS,
+          placement(
+              ordinal,
+              "{'ownerGuid':"
+                  + cell("'" + OWNER + "'", false)
+                  + ",'componentOrdinal':"
+                  + cell(String.valueOf(ordinal), false)
+                  + "}"));
+    }
+  }
+
+  /**
+   * Writes the placement of one facility on the ship.
+   *
+   * @param port the top-level port
+   * @param owner the facility's owner object as JSON, with single quotes
    * @return the row
    */
   @NotNull
-  private static JsonNode mounts(int... ordinals) {
-    StringBuilder configurations = new StringBuilder();
-    for (int ordinal : ordinals) {
-      if (!configurations.isEmpty()) {
-        configurations.append(',');
-      }
-      configurations
-          .append("{'kind':'facility','owner':{'ownerGuid':")
-          .append(cell("'" + OWNER + "'", false))
-          .append(",'componentOrdinal':")
-          .append(cell(String.valueOf(ordinal), false))
-          .append("}}");
-    }
+  private static JsonNode placement(int port, @NotNull String owner) {
     return json(
-        "{'shipGuid':"
-            + cell("'" + SHIP + "'", false)
-            + ",'configurations':[{'kind':'inventory'},"
-            + configurations
-            + "]}");
+        "{'shipRecordIndex':"
+            + cell(String.valueOf(SHIP), false)
+            + ",'source':{'kind':'loadout','position':"
+            + cell("{'loadoutRecordIndex':" + LOADOUT + ",'portOrdinals':[" + port + "]}", false)
+            + "},'configurations':[{'kind':'inventory'},{'kind':'facility','owner':"
+            + owner
+            + "}]}");
+  }
+
+  /**
+   * Names freight grids at top-level ports of the ship.
+   *
+   * @param ports the ports
+   * @return the mounts
+   */
+  @NotNull
+  private static List<P4kReducedShipCargo.FreightMount> freight(int... ports) {
+    return Arrays.stream(ports)
+        .mapToObj(port ->
+            new P4kReducedShipCargo.FreightMount(
+                new P4kReducedPortPosition(SHIP, LOADOUT, new P4kPortPath(List.of(port))),
+                P4kValueOrigin.UNENCRYPTED))
+        .toList();
   }
 
   /**

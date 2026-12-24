@@ -40,6 +40,65 @@ public interface ShipTypeLoadoutPortRepository extends JpaRepository<ShipTypeLoa
    */
   List<ShipTypeLoadoutPort> findByShipTypeId(UUID shipTypeId);
 
+  /** The stored purpose of one cargo grid. */
+  interface StoredPurpose {
+
+    /**
+     * Returns the ship type.
+     *
+     * @return its id
+     */
+    UUID getShipTypeId();
+
+    /**
+     * Returns the port's place: the positions from the top level down to it, joined by dots.
+     *
+     * @return the place
+     */
+    String getPath();
+
+    /**
+     * Returns the GUID of the item the port holds.
+     *
+     * @return the GUID, or {@code null}
+     */
+    UUID getItemGuid();
+
+    /**
+     * Returns the {@code CargoPurpose} constant.
+     *
+     * @return the constant's name
+     */
+    String getPurpose();
+  }
+
+  /**
+   * Reads every stored cargo purpose with the place of its port.
+   *
+   * @return one row per port with a purpose, in no particular order
+   */
+  @Query(
+      nativeQuery = true,
+      value =
+          """
+          WITH RECURSIVE place AS (
+              SELECT p.ship_type_id, p.item_guid, p.cargo_purpose, p.parent_id,
+                     p.position::text AS path
+                FROM ship_type_loadout_port p
+               WHERE p.cargo_purpose IS NOT NULL
+              UNION ALL
+              SELECT c.ship_type_id, c.item_guid, c.cargo_purpose, p.parent_id,
+                     p.position::text || '.' || c.path
+                FROM place c
+                JOIN ship_type_loadout_port p ON p.id = c.parent_id
+          )
+          SELECT ship_type_id AS "shipTypeId", path AS "path", item_guid AS "itemGuid",
+                 cargo_purpose AS "purpose"
+            FROM place
+           WHERE parent_id IS NULL
+          """)
+  List<StoredPurpose> findPurposes();
+
   /**
    * Deletes the whole port trees of some ship types; a bulk delete, so it runs before their new
    * trees are inserted.

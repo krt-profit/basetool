@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
+import java.math.BigDecimal;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -34,8 +35,10 @@ import org.jetbrains.annotations.Nullable;
  * @param shieldHealth total shield health
  * @param fuelHydrogenScu hydrogen fuel capacity of the default loadout in SCU
  * @param fuelQuantumScu quantum fuel capacity of the default loadout in SCU
- * @param cargoContainerScu the container sizes in SCU the cargo grids take, ascending; empty for a
- *     vehicle without a grid that holds containers, {@code null} when unknown
+ * @param craftingScu storage of workbenches and fabricators in SCU
+ * @param miningScu storage of mined material in SCU
+ * @param cargoContainerScu the container sizes in SCU the freight grids take, ascending; empty for
+ *     a vehicle without a freight grid that holds containers, {@code null} when unknown
  * @param gameVersion the Wiki's source build
  */
 public record ShipCatalogueFacts(
@@ -46,6 +49,8 @@ public record ShipCatalogueFacts(
     @Nullable Double shieldHealth,
     @Nullable Double fuelHydrogenScu,
     @Nullable Double fuelQuantumScu,
+    @Nullable BigDecimal craftingScu,
+    @Nullable BigDecimal miningScu,
     @Nullable List<Double> cargoContainerScu,
     @Nullable String gameVersion) {
 
@@ -59,6 +64,8 @@ public record ShipCatalogueFacts(
    * @param shieldHealth total shield health
    * @param fuelHydrogenScu hydrogen fuel capacity of the default loadout in SCU
    * @param fuelQuantumScu quantum fuel capacity of the default loadout in SCU
+   * @param craftingScu storage of workbenches and fabricators in SCU
+   * @param miningScu storage of mined material in SCU
    * @param cargoContainerScu the container sizes in SCU, or {@code null} when unknown
    * @param gameVersion the Wiki's source build
    */
@@ -81,6 +88,8 @@ public record ShipCatalogueFacts(
         ship.getShieldHp(),
         ship.getFuelHydrogen(),
         ship.getFuelQuantum(),
+        ship.getCraftingScu(),
+        ship.getMiningScu(),
         ship.getCargoContainerScu(),
         ship.getScwikiGameVersionSeen());
   }

@@ -32,6 +32,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -86,7 +87,7 @@ public class ProfitCalculationService {
                 .findById(shipId)
                 .orElseThrow(() -> new IllegalArgumentException("ShipType not found: " + shipId)));
 
-    BigDecimal shipScu = ship.getScu() != null ? ship.getScu() : BigDecimal.ZERO;
+    BigDecimal shipScu = Objects.requireNonNullElse(ship.cargoCapacityScu(), BigDecimal.ZERO);
     boolean isHullC =
         ship.getName() != null && ship.getName().toLowerCase(Locale.ROOT).contains("hull c");
 

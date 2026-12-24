@@ -216,7 +216,9 @@ final class P4kReducedParts {
             guid -> loadoutValues.of(guid, cargoGrids.grid(guid, containerShapes))),
         ships.build(
             texts,
-            guid -> cargoGrids.containerSizes(guid, containerShapes, cargoComplete),
+            guid ->
+                cargoGrids.containerSizes(
+                    ships.cargo().freightMounts(guid), containerShapes, cargoComplete),
             powerPools),
         resources.commodities(texts),
         blueprints.blueprints(texts),
