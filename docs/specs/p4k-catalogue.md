@@ -3548,8 +3548,8 @@ The link columns are not mapped on the UEX entities, so a UEX sync never writes 
 manual flag the admin saw and is a `409` when either changed meanwhile, so it never collides with an
 edit of the row's UEX data. The row names its storage place, and the page offers no `CLEAR` for
 such a row. The search for the object to link compares class names and names without case and blanks,
-so `Area 18` finds `Area18`; the search of the UEX rows compares their names the same way. `SET` and `CLEAR` mark the link manual (`starmap_link_manual`), which
-every APPLY leaves alone.
+so `Area 18` finds `Area18`; the search of the UEX rows compares their names the same way. `SET` and
+`CLEAR` mark the link manual (`starmap_link_manual`), which every APPLY leaves alone.
 
 **Enforced by:** `P4kStarmapLinkTest`, `StarmapCandidatesTest`, `StarmapNameKeysTest`,
 `StarmapLinkRunTest`, `StarmapPlaceKindTest`, `StarmapParentLinksTest`,
@@ -3612,15 +3612,16 @@ last stated it.
 without one or on an object that is neither visible nor carries an open proposal) that carries none
 yet (`409`), audited `CATALOGUE_STORAGE_PLACE_CREATED`. The request names the object by id and P4K
 GUID (REQ-P4K-117). The object is set on create only; the shared
-id lets one object carry at most one place. A place's name is unique, ignoring case; a taken one is
-the only `409` with the code `DUPLICATE_ENTITY`, for a new place and for a renamed one.
+id lets one object carry at most one place. A new name that another place has, ignoring case, is refused;
+a taken name is the only `409` with the code `DUPLICATE_ENTITY`, for a new place and for a renamed one.
 
 Many objects share a name, so the dialog that creates a place shows the object's class name and star
 system beside its name. A taken name is told at the name field, where a screen reader announces it, and the
-dialog keeps the input; when the dialog was closed meanwhile, a toast tells it. Two admins who save one
-name at the same moment get the same answer, because the unique constraint on the name is mapped to
-that code. A fresh installation has no storage places before its first P4K import; demo and E2E data
-create their own starmap objects.
+dialog keeps the input; when the dialog was closed meanwhile, a toast tells it. The check before the
+write ignores case; the unique constraint of the database does not. Of two admins who save the same
+spelling at the same moment, the second gets the same answer, because the constraint is mapped to that
+code; two spellings that differ in case can both be saved then. A fresh installation has no storage
+places before its first P4K import; demo and E2E data create their own starmap objects.
 
 **Enforced by:** `LocationStarmapNodeTest`, `LocationServiceTest`, `P4kStarmapImportTest`,
 `UexSyncStoragePlacesTest`, `StoragePlaceRelinkTest`, `P4kStoragePlaceFollowTest`,
@@ -3750,9 +3751,10 @@ frontend answers `422` with the message to reload the page, which the scripts of
 **A link change locks before it reads.** Like a move it runs under the `SyncCoordinator` lock. It waits
 at most 1.5 s for it, half the frontend's shortest limit on a backend call, so the answer arrives before
 the page gives up. That lets another admin's change end first; while an import or a source sync runs on,
-the change is refused with `409`, so the two never wait for each other's objects. It locks the picked object, the one the row links to so far and the one of the
-place left behind, in the order of their ids, and only then reads the row and its storage place. A
-place created meanwhile is therefore seen, and its link stays protected.
+the change is refused with `409`, so the two never wait for each other's objects. It locks the picked
+object, the one the row links to so far and the one of the place left behind, in the order of their
+ids, and only then reads the row and its storage place. A place created meanwhile is therefore seen, and
+its link stays protected.
 
 What an admin set on an object, its visibility override and its hiding (REQ-P4K-038), follows the
 GUID too. The station's link counts as set by hand afterwards. The place then references the city and
