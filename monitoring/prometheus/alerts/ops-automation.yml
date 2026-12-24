@@ -21,7 +21,7 @@ groups:
           severity: critical
         annotations:
           summary: "Deploy failed (newer than last success)"
-          description: "The last deploy attempt failed and is newer than the last successful deploy (or failed with no successful deploy on record — a failing first install). A tick that lands inside a running promotion does not fire this; a stable set that stays a mix of releases for over 15 minutes (an interrupted promotion) does. deploy.sh writes its abort reason as a `FATAL:` line: `{app=\"ops-deploy\"} |~ \"FATAL\"` in Grafana -> Explore -> Loki, then the bare `{app=\"ops-deploy\"}` for the run around it. Not visible via `journalctl -u basetool-deploy.service` (stdout/stderr are appended to /var/log/basetool/deploy.log, not journald)."
+          description: "The last deploy attempt failed and is newer than the last successful deploy (or failed with no successful deploy on record — a failing first install). A tick that lands inside a running promotion does not fire this; a stable set that stays a mix of releases (an interrupted promotion) or without a resolvable Keycloak image for over 15 minutes does. It ends when a release ships; a failure of the deployed release also ends once a tick finds that release in place. The failure of a release that was withdrawn stays: monitoring/incident-response.md, DeployFailed, has the steps that end it by hand. deploy.sh writes its abort reason as a `FATAL:` line: `{app=\"ops-deploy\"} |~ \"FATAL\"` in Grafana -> Explore -> Loki, then the bare `{app=\"ops-deploy\"}` for the run around it. Not visible via `journalctl -u basetool-deploy.service` (stdout/stderr are appended to /var/log/basetool/deploy.log, not journald)."
 
       - alert: DeployHealthRestartFailing
         expr: >-

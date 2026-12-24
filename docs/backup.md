@@ -484,7 +484,8 @@ To stop halfway and run a release again: [*Giving the restore up*](#giving-the-r
 
    **After `KEPT`** the register cannot be read, as after a restore that stopped between `dropdb` and
    `pg_restore`. Go on only when the time shown lies within this restore. An older file is an earlier
-   restore's: move it away and treat the answer as `NOT SAVED`.
+   restore's: move it away with `mv "${ERASED}" /var/lib/basetool/backup/erased-accounts.old.txt`, which
+   step 8 deletes, and treat the answer as `NOT SAVED`.
 
    **After `NOT SAVED`**, as on a new host, where the table does not exist, collect the deletions from the
    other sources of step 7 first and write them to `${ERASED}`, one `id|time` per line, or create it empty
@@ -502,6 +503,12 @@ To stop halfway and run a release again: [*Giving the restore up*](#giving-the-r
      < /var/lib/basetool/backup/restore/db-runtime-role.sql
    # repeat for db-keycloak on port 15433 with keycloak.dump, without db-runtime-role.sql
    ```
+
+   > **From here on a reboot puts deleted accounts online again**, until step 7 is done: it starts the
+   > services by itself, the hold does not stop that, and the databases hold every account erased after
+   > the snapshot. After a reboot stop the four services of step 5 at once, set the shell variables,
+   > `R` (step 1), `ERASED` and `reg` (step 6) again, and go on with step 7, or with step 6 when it had
+   > not finished.
 
    > Restore Keycloak from **`keycloak.dump`**, not `realm-export.json` — the dump is the source of
    > truth (live client secrets + users); the export only seeds an empty realm.
@@ -564,7 +571,7 @@ To stop halfway and run a release again: [*Giving the restore up*](#giving-the-r
 8. **Verify and clean up.** Compare the Flyway row count and latest version, and the realm's
    users/clients, against what you expect; confirm the `redis-requires-auth` and blackbox probes
    are green in Grafana. Then
-   `rm -rf /var/lib/basetool/backup/{restore,newest,erased-accounts.current.txt}` — they hold plaintext
+   `rm -rf /var/lib/basetool/backup/{restore,newest,erased-accounts.current.txt,erased-accounts.old.txt}` — they hold plaintext
    secrets and PII. Only now enable the timers again: `systemctl enable --now basetool-deploy.timer basetool-backup.timer`.
    The next tick deploys what `:stable` names. To stay on the restored release, promote it first.
 
@@ -572,8 +579,12 @@ Sessions are not restored, so every member logs in again; that is expected.
 
 ### Giving the restore up
 
-Nothing starts by itself while the hold exists, so take the time for the order. In a new shell set the
-variables from above, `R` (step 1) and `ERASED` and `reg` (step 6) again.
+No deploy starts anything while the timers are disabled, so take the time for the order. From step 5 on
+the hold refuses one as well; a restore given up before that has no hold. **A reboot does start the
+services**, with or without the hold, and once step 6 has begun that puts accounts erased after the
+snapshot online again. After a reboot stop the four services of step 5 at once and go on with the item
+below you were at. In a new shell set the variables from above, `R` (step 1) and `ERASED` and `reg`
+(step 6) again.
 
 1. **Finish step 6 if it has dropped a database.** The data from before is gone, so every release from
    here on runs on the snapshot's.
@@ -588,8 +599,8 @@ variables from above, `R` (step 1) and `ERASED` and `reg` (step 6) again.
    with that `--reapply`. The backend may migrate the databases first when the release is newer than the
    snapshot.
    If step 6 has *not* begun, only `sudo -u deploy /opt/basetool/scripts/deploy.sh --reapply` is left.
-5. **Do step 8**: delete `restore`, `newest` and `erased-accounts.current.txt`, which hold secrets and
-   personal data, and enable the timers.
+5. **Do step 8**: delete `restore`, `newest`, `erased-accounts.current.txt` and `erased-accounts.old.txt`,
+   which hold secrets and personal data, and enable the timers.
 
 ### Rotate secrets after a compromise-driven restore
 

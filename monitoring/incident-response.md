@@ -872,6 +872,31 @@ Every pass of the `acme` unit in the last 26h failed, at least two of them (its 
 
 A promoted release did not ship. Read why in Loki: `{app="ops-deploy"} \|~ "rolling back\|SECURITY: cosign\|health check failed\|FATAL"`, then widen to `{app="ops-deploy"}`. **Not** `journalctl -u basetool-deploy.service`: the unit appends its output to `/var/log/basetool/deploy.log`. Determine the cause before re-promoting.
 
+**When `DeployFailed` ends.** `/var/lib/basetool/deploy/deploy-failure.target` names the release whose failure is reported: its digests in the order backend, frontend, ingest, config, provider JAR, Keycloak, then `release` or `installation` (an `--install-only`). An empty digest was not resolvable.
+
+- A failure of the deployed release (the digests are those of `last-deployed.digests` beside it) ends with the next tick that finds the release in place, or with a completed `deploy.sh --reapply`.
+- A failed `--install-only` ends with a completed `deploy.sh --reapply`.
+- A failure of any other release ends only when a release ships (REQ-OPS-003). When that release is **withdrawn**, so that `:stable` names the deployed one again, nothing ships and the report stays until the next release does. A report without the file, from a `deploy.sh` that did not write it yet, stays in the same way.
+
+**Ending the report of a withdrawn release by hand.** A host write, on production only with the owner's yes ([`production-host-access.md`](../docs/agents/production-host-access.md)):
+
+1. Confirm that the release is withdrawn: the newest tick in `{app="ops-deploy"}` says `no change — already at target digests`. With any other line the release is not withdrawn or the stack is not in place, and the next failing tick would report it again.
+2. Compare the two files. The first one is absent when an older `deploy.sh` reported the failure:
+
+   ```bash
+   cd / && sudo -u deploy cat /var/lib/basetool/deploy/deploy-failure.target /var/lib/basetool/deploy/last-deployed.digests
+   ```
+3. Set the failure's time to 0 and remove its target, under the deploy lock so that no run writes at the same moment:
+
+   ```bash
+   cd / && sudo -u deploy flock /run/lock/basetool-deploy.lock sh -c '
+     sed -i "s/^basetool_deploy_last_failure_timestamp .*/basetool_deploy_last_failure_timestamp 0/" /var/lib/basetool/textfile/deploy.prom \
+       && rm -f /var/lib/basetool/deploy/deploy-failure.target'
+   grep '^basetool_deploy_last_failure_timestamp' /var/lib/basetool/textfile/deploy.prom   # 0
+   ```
+
+The alert resolves with the next scrape and evaluation, later runs keep the 0, and a new failure is reported as usual. To undo it, put the old value back.
+
 ### DeployHealthRestartFailing
 
 The deployed release could not be restored: a container runs the target image but is unhealthy and the targeted restart will not stick, or (since 2026-09-25) a re-apply of the deployed release — a drift re-apply after a missing container or a wrong image, or (since 2026-09-26) an operator's `deploy.sh --reapply` — did not bring it up; it is retried after 300 s, doubling to 1 h. A runtime fault, deliberately not a rollback: the rollback anchors still name the release before it. `{app="ops-deploy"} \|~ "health drift\|re-appl\|did not come up"` names the service(s).

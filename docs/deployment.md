@@ -1054,7 +1054,8 @@ the stateful-infra marker of another target alone. A successful run logs `deploy
 deployed release is re-applied` and stamps the stack-health heartbeat, not the deploy-success
 timestamp, so a `DeployRolledBack` or `DeployFailed` raised by a newer release keeps firing. A `DeployFailed`
 ends when the failed run was one of the deployed release or an `--install-only`; `deploy-failure.target` in the
-state directory names its target. A refusal at a gate that changed nothing records nothing, because
+state directory names its target, and a withdrawn release's is ended by hand
+([`incident-response.md`](../monitoring/incident-response.md#deployrolledback--deployfailed)). A refusal at a gate that changed nothing records nothing, because
 the operator reads it; a signature that does not verify still raises `DeployFailed`. `--check-only --reapply`
 verifies the deployed digests and applies nothing. It is refused — before anything is contacted,
 recording nothing — on a host with no deployed release, together with `--tag`, while another run holds the
