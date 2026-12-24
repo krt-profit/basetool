@@ -150,6 +150,32 @@ class ResolvedLoadoutServiceTest {
   }
 
   @Test
+  void torpedoBays_remoteTurrets_andPointDefence_areNumberedAmongTheEqualsOfTheirKind() {
+    UUID pointDefence = parts.pointDefence("Point defence", 3);
+    parts.shipPort(null, "hardpoint_missile_left", "MissileLauncher", 3, null);
+    parts.shipPort(null, "hardpoint_torpedo_left", "MissileLauncher", 9, null);
+    parts.shipPort(null, "hardpoint_torpedo_right", "MissileLauncher", 9, null);
+    parts.shipPort(null, "turret_top", "Turret", 3, parts.turret);
+    parts.shipPort(null, "remote_turret_top", "Turret", 3, parts.turret);
+    parts.shipPort(null, "pdc_top", "Turret", 3, pointDefence);
+    parts.shipPort(null, "pdc_bottom", "Turret", 3, pointDefence);
+
+    assertThat(slot("hardpoint_missile_left").name())
+        .isEqualTo(name(LoadoutSlotKind.MISSILE_LAUNCHER, 1, SlotPosition.LEFT));
+    assertThat(slot("hardpoint_torpedo_left").name())
+        .isEqualTo(name(LoadoutSlotKind.MISSILE_LAUNCHER, 2, SlotPosition.LEFT));
+    assertThat(slot("hardpoint_torpedo_right").name())
+        .isEqualTo(name(LoadoutSlotKind.MISSILE_LAUNCHER, null, SlotPosition.RIGHT));
+    assertThat(slot("turret_top").name())
+        .isEqualTo(name(LoadoutSlotKind.TURRET, 1, SlotPosition.TOP));
+    assertThat(slot("remote_turret_top").name())
+        .isEqualTo(name(LoadoutSlotKind.TURRET, 2, SlotPosition.TOP));
+    assertThat(slot("pdc_top").name()).isEqualTo(name(LoadoutSlotKind.TURRET, 3, SlotPosition.TOP));
+    assertThat(slot("pdc_bottom").name())
+        .isEqualTo(name(LoadoutSlotKind.TURRET, null, SlotPosition.BOTTOM));
+  }
+
+  @Test
   void aTopMount_saysWhoFiresIt_andPointDefenceTakesNoAssignment() {
     save(0, null, List.of(new SlotAssignmentDto(NOSE, WeaponAssignment.PILOT)));
     assertThat(slot(NOSE).mount())
@@ -225,7 +251,12 @@ class ResolvedLoadoutServiceTest {
   }
 
   private static @NotNull SlotName missile(@Nullable Integer number, SlotPosition... positions) {
-    return new SlotName(LoadoutSlotKind.MISSILE, List.of(positions), number);
+    return name(LoadoutSlotKind.MISSILE, number, positions);
+  }
+
+  private static @NotNull SlotName name(
+      @NotNull LoadoutSlotKind kind, @Nullable Integer number, SlotPosition... positions) {
+    return new SlotName(kind, List.of(positions), number);
   }
 
   private @NotNull ResolvedLoadoutView read() {
