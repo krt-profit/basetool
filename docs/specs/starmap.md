@@ -147,7 +147,7 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   (`krt-scroll-cue.test.mjs`); an added chip and one with the keyboard focus come into view, one that is
   tapped does not move, and the focus stays in the row when a chip is taken away
   (`starmap-steps.test.mjs`).
-- [ ] At the end of the row on a phone, upright or sideways, the last chip's button and the reset can be tapped
+- [x] At the end of the row on a phone, upright or sideways, the last chip's button and the reset can be tapped
   (`StarmapE2eTest`).
 - [x] In *Schema* a badge at the root lies whole on the map, also before a way exists
   (`starmap-ways.test.mjs`).
@@ -578,8 +578,9 @@ accepted this.
 **Acceptance**
 
 - [x] The page works on the six device classes of REQ-UI-009 without sideways scrolling.
-- [ ] On a phone of 812 and of 667 px height, the half-open sheet shows the first way and the end of a
-  measurement, on a planet too; a point with the focus stands above the buttons.
+- [x] On a phone of 812 and of 667 px height, the half-open sheet shows the first way and the end of a
+  measurement, on a planet too; a point with the focus stands above the buttons
+  (`StarmapMeasuringE2eTest`).
 - [x] The search keeps its field while it is used, whatever the height of the sheet; a hit that became
   a point clears it, a refused one does not (`starmap-measure.test.mjs`).
 
