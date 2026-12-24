@@ -2783,9 +2783,11 @@ materials from the visible catalogue, blueprints from the availability overview,
 the unit hangar overview, job orders from the scoped number lookup of REQ-ORDERS-048), so a hit is
 exactly an entity that page would show the caller. A type that fails or takes longer than 2 s yields no hits; a lost session still sends the
 caller to the login. An optional repeatable `kind` parameter (the type keys `mission`,
-`operation`, `material`, `blueprint`, `ship`, `job_order`) narrows the
-search; an unknown key asks no type. Each hit is `{kind, href, label, crumb, icon, status, date}`,
-with `crumb` the type's name and `status` localized.
+`operation`, `material`, `blueprint`, `ship`, `job_order`, `place`) narrows the
+search; an unknown key asks no type. Each hit is
+`{kind, href, label, crumb, foundBy, icon, status, date}`, with `crumb` the type's name, `foundBy`
+the terminal or shop whose name matched („Terminal: …") and `status` localized. Places are matched
+in the frontend over the cached map objects, by the names and in the order of the starmap's search.
 
 **Only the kinds the caller may read are asked.** The palette's prefix list names the kinds the page
 offers, and the entity search asks the backend for exactly those (`kind` repeated) — the
@@ -2802,7 +2804,7 @@ contributor's backend read (REQ-OBS-001). **Enforced by:** `NavigationRenderMvcT
 | Blueprint | name | blueprint detail |
 | Ship | ship type | hangar filtered to that type |
 | Job order | number (`displayId`, exact or prefix), through a scoped number lookup | job order detail |
-| Place (`place`; specified, not built) | what the starmap's search matches (REQ-MAP-022): celestial bodies, places, storage places without a marker, and terminals and shops as „Terminal: …" | starmap at that object |
+| Place (`place`) | what the starmap's search matches (REQ-MAP-022): celestial bodies, places, storage places without a marker, and terminals and shops as „Terminal: …" | starmap at that object |
 
 - A hit carries a slim projection (id, name, status, date); no search reveals more than the page it
   opens. A job order hit shows the number only (`#12`) with its status and creation date.
@@ -2828,7 +2830,7 @@ page does not offer asks nothing.
 | Materials | — | `material:` / `material:` |
 | Blueprints | — | `blueprint:` / `blueprint:` |
 | Ships | — | `schiff:` / `ship:` |
-| Places (specified, not built) | — | `ort:` / `place:` |
+| Places | — | `ort:` / `place:` |
 
 **Ranking.** One mixed list („Treffer"), scored by match quality plus the „Häufig" weight (pages
 and tabs only): a label that starts with the term, then one that contains it, then a breadcrumb
@@ -2874,7 +2876,8 @@ a star and says the result in a polite status line.
 **Monitoring:** `basetool_quick_access_search_total{kind,outcome}` (REQ-OBS-011); the p95 of
 `/quick-access/search` alerts above 1 s for 10 minutes (`QuickAccessSearchSlow`).
 
-**Enforced by:** `QuickAccessSearchControllerTest` (parallel contributors, fail closed per type,
+**Enforced by:** `PlaceQuickAccessSearchContributorTest`, `krt-palette-entity-search.test.mjs`,
+`QuickAccessSearchControllerTest` (parallel contributors, fail closed per type,
 limits, term not in the path, the MDC or a label) · `QuickAccessSearchMetricsTest` ·
 `MissionQuickAccessSearchContributorTest`, `OperationQuickAccessSearchContributorTest`,
 `MaterialQuickAccessSearchContributorTest`, `BlueprintQuickAccessSearchContributorTest`,

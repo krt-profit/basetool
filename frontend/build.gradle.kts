@@ -1273,6 +1273,17 @@ val testSearchJs =
     inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-frequent.js"))
   }
 
+val testPaletteEntitySearchJs =
+  registerNodeScriptTest(
+    "testPaletteEntitySearchJs",
+    "Tests of the quick access's entity search: the kinds it asks for and what a hit says.",
+    "scripts/krt-palette-entity-search.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testNumberFormatJs =
   registerNodeScriptTest(
     "testNumberFormatJs",
@@ -2042,6 +2053,7 @@ tasks.named("check").configure {
     testOrdersMoneyShortfallJs,
     testOrderMoneyRecoveryJs,
     testSearchJs,
+    testPaletteEntitySearchJs,
     testNumberFormatJs,
     testNumberInputSwapJs,
     testLocalisedNameJs,

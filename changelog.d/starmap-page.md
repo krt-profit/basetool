@@ -35,3 +35,5 @@
   führt zum vorigen Ort.
 - Die offene Sternenkarte bleibt aktuell: Preise und Bestand ändern sich an Ort und Stelle, neue
   Kartendaten holt der Knopf *Neue Kartendaten zeigen*.
+- Der Schnellzugriff findet Orte der Sternenkarte, auch über ihre Terminals und Läden (`ort:`), und
+  öffnet die Karte dort.
