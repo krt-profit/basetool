@@ -66,7 +66,7 @@ class StoredRouteTest {
   private static final int LOTS = 20;
   private static final int ROUTES = 5;
 
-  /** The size the sizing of the shared Redis counts with (REQ-OPS-004). */
+  /** The size the sizing of the shared Redis counts with (REQ-OPS-018). */
   private static final int MOST_BYTES = 128 * 1024;
 
   private final RandomGenerator random = RandomGenerator.of("L64X128MixRandom");

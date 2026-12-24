@@ -89,6 +89,15 @@ class ConvoyCargoTest {
   }
 
   @Test
+  void aConvoyWithoutAnyHoldAndWithLimitedCashCarriesNothing() {
+    List<StopOffers> stops = CargoInstances.large(new SplittableRandom(43));
+    CargoHold none = new CargoHold(0, 1_000_00L);
+
+    assertThat(planner.planWithinBudgets(stops, List.of(none, none)))
+        .containsExactly(CargoPlan.EMPTY, CargoPlan.EMPTY);
+  }
+
+  @Test
   void noConvoyEarnsMoreThanItsCommonPurse() {
     SplittableRandom random = new SplittableRandom(41);
     for (int i = 0; i < INSTANCES; i++) {
