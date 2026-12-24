@@ -26,6 +26,8 @@ import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 /** The refinery's part of the account merge: the refinery orders follow the member. */
 @Component
@@ -55,6 +57,7 @@ public class RefineryUserReassignment extends OwnedRowsReassignment {
    * @return what moved, empty when nothing did
    */
   @Override
+  @Transactional(propagation = Propagation.MANDATORY)
   public @NotNull List<Moved> reassign(@NotNull UUID source, @NotNull UUID target) {
     List<Moved> moved = super.reassign(source, target);
     if (!moved.isEmpty()) {
