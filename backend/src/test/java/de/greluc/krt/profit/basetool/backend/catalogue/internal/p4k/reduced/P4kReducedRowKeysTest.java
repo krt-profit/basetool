@@ -45,12 +45,14 @@ class P4kReducedRowKeysTest {
   private static final P4kKindCompleteness COMPLETE =
       new P4kKindCompleteness(P4kKindCompleteness.COMPLETE, null);
 
+  private static final String GUID = "00335844-8889-4c40-b4c5-e4d8496838cf";
+
   private final P4kReducedRowKeys keys = new P4kReducedRowKeys();
 
   @Test
   void readableKeys_leaveTheHeadAsItIs() {
     P4kCatalogueHead head = head(P4kKind.ITEM.getCatalogueField());
-    keys.accept(P4kReducedItems.DEFINITIONS, row().put("guid", "a"));
+    keys.accept(P4kReducedItems.DEFINITIONS, row().put("guid", GUID));
 
     assertThat(keys.narrow(head)).isSameAs(head);
   }
@@ -102,6 +104,23 @@ class P4kReducedRowKeysTest {
     assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys())
         .containsExactly(
             new P4kUnreadKey(P4kKind.ITEM, P4kReducedItemStats.Paths.DURABILITY, "ownerGuid", 2));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "1-2-3-4-5", "Aurora"})
+  void aTextThatIsNoGuid_namesNoRecord(@NotNull String text) {
+    ObjectNode macro = row();
+    macro.putObject("source").put("guid", text);
+    keys.accept(P4kReducedItems.DEFINITIONS, row().put("guid", text));
+    keys.accept(P4kReducedItemStats.Paths.DURABILITY, row().put("ownerGuid", text));
+    keys.accept(P4kReducedItemStats.Paths.RESISTANCE_MACROS, macro);
+
+    assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys())
+        .containsExactlyInAnyOrder(
+            new P4kUnreadKey(P4kKind.ITEM, P4kReducedItems.DEFINITIONS, "guid", 1),
+            new P4kUnreadKey(P4kKind.ITEM, P4kReducedItemStats.Paths.DURABILITY, "ownerGuid", 1),
+            new P4kUnreadKey(
+                P4kKind.ITEM, P4kReducedItemStats.Paths.RESISTANCE_MACROS, "source.guid", 1));
   }
 
   @Test

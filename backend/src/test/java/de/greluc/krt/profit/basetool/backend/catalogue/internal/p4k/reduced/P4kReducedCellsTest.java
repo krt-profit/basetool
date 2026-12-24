@@ -216,6 +216,15 @@ class P4kReducedCellsTest {
   }
 
   @Test
+  void aLinkWhoseTextIsNoGuid_cannotBeRead() {
+    P4kSourced<String> unreadable = P4kSourced.missing(P4kGap.UNREADABLE);
+
+    assertThat(P4kReducedCells.sourcedLink(json(cell("'Aurora'", false)))).isEqualTo(unreadable);
+    assertThat(P4kReducedCells.sourcedLink(json("{'guid':'1-2-3-4-5','status':'present'}")))
+        .isEqualTo(unreadable);
+  }
+
+  @Test
   void aMissingValue_saysWhetherTheSourceLeavesItOut_orItCannotBeRead_orNobodyTells() {
     assertThat(List.of("absent", "null"))
         .allSatisfy(state -> assertThat(gapOf(state)).isEqualTo(P4kGap.UNSTATED));

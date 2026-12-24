@@ -67,14 +67,14 @@ final class P4kReducedRowKeys {
   private record Key(@NotNull String field, @NotNull Function<JsonNode, @Nullable Object> reader) {
 
     /**
-     * A key that is a text.
+     * A key that is a GUID.
      *
      * @param field the field
      * @return the key
      */
     @NotNull
-    private static Key text(@NotNull String field) {
-      return new Key(field, row -> P4kReducedCells.text(row.get(field)));
+    private static Key guid(@NotNull String field) {
+      return new Key(field, row -> P4kReducedCells.guid(row.get(field)));
     }
 
     /**
@@ -145,8 +145,8 @@ final class P4kReducedRowKeys {
    */
   @NotNull
   private static Map<String, Keys> watched() {
-    Key guid = Key.text(GUID);
-    Key owner = Key.text(OWNER_GUID);
+    Key guid = Key.guid(GUID);
+    Key owner = Key.guid(OWNER_GUID);
     Map<String, Keys> byPath = new HashMap<>();
     List.of(
             Keys.of(P4kKind.MANUFACTURER, Set.of(P4kReducedListings.MANUFACTURERS), guid),
@@ -180,13 +180,13 @@ final class P4kReducedRowKeys {
             Keys.of(
                 P4kKind.SHIP,
                 Set.of(P4kReducedShips.BASE_FACTS, P4kReducedCargoGrids.MOUNTS),
-                Key.text("shipGuid")),
+                Key.guid("shipGuid")),
             Keys.of(P4kKind.SHIP, Set.of(P4kReducedPowerPools.NETWORKS), owner),
             Keys.of(P4kKind.COMMODITY, Set.of(P4kReducedResources.COMMODITIES), guid),
             Keys.of(
                 P4kKind.COMMODITY,
                 Set.of(P4kReducedResources.PRESENTATION),
-                Key.text("commodityGuid")),
+                Key.guid("commodityGuid")),
             Keys.of(
                 P4kKind.RESOURCE_GROUP,
                 Set.of(P4kReducedResources.GROUPS, P4kReducedResources.PARENTS),
@@ -201,11 +201,11 @@ final class P4kReducedRowKeys {
             Keys.of(
                 P4kKind.STARMAP_OBJECT,
                 Set.of(P4kReducedStarmap.PLACEMENTS),
-                Key.text("objectGuid")),
+                Key.guid("objectGuid")),
             Keys.of(
                 P4kKind.STARMAP_OBJECT,
                 Set.of(P4kReducedJumpPoints.ENDPOINTS),
-                Key.text("starmapRecordGuid")),
+                Key.guid("starmapRecordGuid")),
             Keys.of(
                 P4kKind.STARMAP_OBJECT,
                 Set.of(P4kReducedJumpPoints.CONFIGURATIONS),

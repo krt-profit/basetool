@@ -178,7 +178,7 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   of its loadout parts (REQ-P4K-119) and a ship's power pools, such a cell keeps the stored value
   and is one `UNKNOWN_VALUE` row with the new value `unreadable`, in a preview too. An item's P4K
   attributes (type, subtype, size, grade, class, mass, manufacturer) and a resource group's parent
-  keep the stored value as well and are reported.
+  keep the stored value as well and are reported. A record link whose text is no GUID is such a cell.
 - **An item's list is written as a whole or not at all.** The fire modes, default mounts and
   declared ports of an item are lists. An APPLY writes such a list when the catalogue gives every
   row, key and value of it and the list's dataset is complete. Otherwise the stored list stays as it
@@ -192,8 +192,9 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   confirm — an unreadable cell, an unstated value, a dataset that is not complete or the mass guard
   — it loses its attestation (REQ-P4K-085) until an APPLY confirms it again.
 - **A row nobody can place is no missing row.** A row whose key cell — the GUID or ordinal that
-  names its record — holds no value belongs to a record the import cannot tell. Every kind and
-  every table built from its dataset then counts as not fully readable (`partial`, REQ-P4K-006), so
+  names its record — holds no value, or a text that is no GUID, belongs to a record the import cannot
+  tell. Every kind and every table built from its dataset then counts as not fully readable
+  (`partial`, REQ-P4K-006), so
   the run removes nothing the lost row may have stated, and one `UNKNOWN_VALUE` row names the
   dataset, the key field, the number of such rows and `unreadable`, in a preview too. The watched
   datasets are those of the items and their values, ships, loadouts, starmap objects, commodities,
