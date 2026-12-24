@@ -1,0 +1,90 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.frontend.loadout.model;
+
+import de.greluc.krt.profit.basetool.frontend.kernel.model.BackendEnumAsString;
+import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
+import java.util.List;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
+
+/**
+ * The values of one mounted ship weapon at its first fire mode (REQ-LCALC-003, REQ-LCALC-004);
+ * {@code null} for a value that is unknown or does not apply.
+ *
+ * @param part the weapon with its slot
+ * @param fireMode the kind of the fire mode that counts
+ * @param fireModes how many fire modes the weapon has, zero when the catalogue states none
+ * @param alpha the damage of one discharge per damage type
+ * @param nominalDps the damage per second of continuous fire per damage type
+ * @param damagePerBurst the damage of one burst per damage type
+ * @param fireRate the discharges per minute
+ * @param fireRateAssumptions the assumptions the fire rate and the damage per second rest on, empty
+ *     when they are evidenced
+ * @param flightDistance the metres a projectile flies
+ * @param beam the values of a beam weapon
+ * @param burst the timing of a burst
+ * @param charge the timing and effect of a charge
+ * @param heat the heat and spin-up
+ * @param penetration the penetration of a projectile
+ * @param falloff the damage falloff of a projectile
+ */
+@DtoMirror
+public record LoadoutWeaponDto(
+    @NotNull SlotPartDto part,
+    @BackendEnumAsString @Nullable String fireMode,
+    int fireModes,
+    @Nullable Channels alpha,
+    @Nullable Channels nominalDps,
+    @Nullable Channels damagePerBurst,
+    @Nullable Double fireRate,
+    @NotNull @Unmodifiable List<ValueAssumption> fireRateAssumptions,
+    @Nullable Double flightDistance,
+    @Nullable LoadoutBeamDto beam,
+    @Nullable WeaponBurst burst,
+    @Nullable WeaponCharge charge,
+    @Nullable WeaponHeat heat,
+    @Nullable WeaponPenetration penetration,
+    @Nullable WeaponFalloff falloff) {
+
+  /**
+   * Copies the lists.
+   *
+   * @param part the weapon with its slot
+   * @param fireMode the kind of the fire mode that counts
+   * @param fireModes how many fire modes the weapon has
+   * @param alpha the damage of one discharge per damage type
+   * @param nominalDps the damage per second of continuous fire per damage type
+   * @param damagePerBurst the damage of one burst per damage type
+   * @param fireRate the discharges per minute
+   * @param fireRateAssumptions the assumptions the fire rate and the damage per second rest on
+   * @param flightDistance the metres a projectile flies
+   * @param beam the values of a beam weapon
+   * @param burst the timing of a burst
+   * @param charge the timing and effect of a charge
+   * @param heat the heat and spin-up
+   * @param penetration the penetration of a projectile
+   * @param falloff the damage falloff of a projectile
+   */
+  public LoadoutWeaponDto {
+    fireRateAssumptions = List.copyOf(fireRateAssumptions);
+  }
+}

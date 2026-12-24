@@ -1,0 +1,152 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.frontend.loadout.client;
+
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.ActiveLoadoutDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.ActiveLoadoutRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCalculationDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCalculationRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCopyRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEquipmentDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutLabelRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.ShipLoadoutsDto;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.springframework.stereotype.Service;
+
+/**
+ * Typed backend client of the caller's own ship loadouts (REQ-LOADOUT-027) over {@link
+ * BackendApiClient}. A read or write answers {@code null} when the backend sent no body.
+ */
+@Service
+@RequiredArgsConstructor
+public class LoadoutBackendClient {
+
+  private static final String LOADOUT = "/api/v1/loadouts/{loadoutId}";
+  private static final String SHIP = "/api/v1/loadouts/ships/{shipId}";
+
+  private final BackendApiClient backendApiClient;
+
+  /**
+   * Reads the loadouts of one of the caller's ships.
+   *
+   * @param shipId the ship
+   * @return the loadouts and which one is active
+   */
+  public @Nullable ShipLoadoutsDto ofShip(@NotNull UUID shipId) {
+    return backendApiClient.get(SHIP, ShipLoadoutsDto.class, shipId);
+  }
+
+  /**
+   * Reads what a loadout sets.
+   *
+   * @param loadoutId the loadout
+   * @return its slots, paint and weapon assignments
+   */
+  public @Nullable LoadoutEquipmentDto equipment(@NotNull UUID loadoutId) {
+    return backendApiClient.get(LOADOUT + "/equipment", LoadoutEquipmentDto.class, loadoutId);
+  }
+
+  /**
+   * Resolves some slots of a ship; without any it is the default loadout.
+   *
+   * @param shipId the ship
+   * @param request the slots, the paint and the weapon assignments
+   * @return every slot with the part that counts
+   */
+  public @Nullable LoadoutPreviewDto preview(
+      @NotNull UUID shipId, @NotNull LoadoutPreviewRequest request) {
+    return backendApiClient.post(SHIP + "/preview", request, LoadoutPreviewDto.class, shipId);
+  }
+
+  /**
+   * Computes the values of some slots of a ship.
+   *
+   * @param shipId the ship
+   * @param request the slots
+   * @return the values
+   */
+  public @Nullable LoadoutCalculationDto calculate(
+      @NotNull UUID shipId, @NotNull LoadoutCalculationRequest request) {
+    return backendApiClient.post(
+        SHIP + "/calculation", request, LoadoutCalculationDto.class, shipId);
+  }
+
+  /**
+   * Creates a loadout that equals the default loadout.
+   *
+   * @param shipId the ship
+   * @param request its name and link
+   * @return the created loadout
+   */
+  public @Nullable LoadoutDto create(@NotNull UUID shipId, @NotNull LoadoutCreateRequest request) {
+    return backendApiClient.post(SHIP, request, LoadoutDto.class, shipId);
+  }
+
+  /**
+   * Copies a loadout on the same ship.
+   *
+   * @param loadoutId the loadout to copy
+   * @param request the name of the copy
+   * @return the copy
+   */
+  public @Nullable LoadoutDto copy(@NotNull UUID loadoutId, @NotNull LoadoutCopyRequest request) {
+    return backendApiClient.post(LOADOUT + "/copies", request, LoadoutDto.class, loadoutId);
+  }
+
+  /**
+   * Changes a loadout's name and link.
+   *
+   * @param loadoutId the loadout
+   * @param request the name, the link and the counter the page last read
+   * @return the changed loadout
+   */
+  public @Nullable LoadoutDto label(@NotNull UUID loadoutId, @NotNull LoadoutLabelRequest request) {
+    return backendApiClient.put(LOADOUT + "/label", request, LoadoutDto.class, loadoutId);
+  }
+
+  /**
+   * Marks a loadout as the active one of its ship, or none.
+   *
+   * @param shipId the ship
+   * @param request the loadout and the counter the page last read
+   * @return the active loadout
+   */
+  public @Nullable ActiveLoadoutDto activate(
+      @NotNull UUID shipId, @NotNull ActiveLoadoutRequest request) {
+    return backendApiClient.put(SHIP + "/active", request, ActiveLoadoutDto.class, shipId);
+  }
+
+  /**
+   * Deletes a loadout with its notes.
+   *
+   * @param loadoutId the loadout
+   */
+  public void delete(@NotNull UUID loadoutId) {
+    backendApiClient.delete(LOADOUT, Void.class, loadoutId);
+  }
+}

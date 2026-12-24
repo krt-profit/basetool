@@ -1,0 +1,58 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.frontend.loadout.model;
+
+import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
+import java.util.List;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
+
+/**
+ * What the weapons of a loadout deal (REQ-LCALC-003); a sum is {@code null} when nothing mounted
+ * contributes to it.
+ *
+ * @param alpha the damage of one discharge of every weapon that fires projectiles
+ * @param nominalDps the damage per second of these weapons in continuous fire
+ * @param beamDps the damage per second of the beam weapons, part of no other sum
+ * @param missiles the damage of every mounted missile, torpedo and bomb
+ * @param weapons the weapons in game order of their slots
+ */
+@DtoMirror
+public record LoadoutDamageDto(
+    @Nullable LoadoutSumDto<Channels> alpha,
+    @Nullable LoadoutSumDto<Channels> nominalDps,
+    @Nullable LoadoutSumDto<Double> beamDps,
+    @Nullable LoadoutSumDto<Channels> missiles,
+    @NotNull @Unmodifiable List<LoadoutWeaponDto> weapons) {
+
+  /**
+   * Copies the lists.
+   *
+   * @param alpha the damage of one discharge of every weapon that fires projectiles
+   * @param nominalDps the damage per second of these weapons in continuous fire
+   * @param beamDps the damage per second of the beam weapons
+   * @param missiles the damage of every mounted missile
+   * @param weapons the weapons in game order of their slots
+   */
+  public LoadoutDamageDto {
+    weapons = List.copyOf(weapons);
+  }
+}

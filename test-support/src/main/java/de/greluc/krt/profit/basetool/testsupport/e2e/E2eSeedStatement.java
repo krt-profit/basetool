@@ -96,6 +96,15 @@ public enum E2eSeedStatement {
       "INSERT INTO ship_type (id, version, created_at, updated_at, name, hidden,"
           + " p4k_uuid) VALUES (?, 0, now(), now(), ?, false, ?)"),
 
+  /**
+   * Inserts a top-level port of a ship type's default loadout; binds its id, the ship type's id,
+   * its position, its name, its port type and the id of the item it holds.
+   */
+  SHIP_LOADOUT_PORT(
+      "INSERT INTO ship_type_loadout_port (id, ship_type_id, position, name, types, flags,"
+          + " port_tags, required_tags, game_item_id)"
+          + " VALUES (?, ?, ?, ?, ARRAY[?], '{}', '{}', '{}', ?)"),
+
   /** Takes a ship type out of the game files by clearing its P4K GUID; binds its id. */
   SHIP_TYPE_OUT_OF_GAME_FILES("UPDATE ship_type SET p4k_uuid = NULL WHERE id = ?"),
 

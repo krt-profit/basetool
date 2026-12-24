@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="editor">
+    <div class="lo-bar">
+        <nav class="lo-tabs" data-testid="loadout-tabs" th:aria-label="#{loadout.tabs.label}">
+            <a class="lo-tab" data-loadout-tab data-testid="loadout-tab-default" th:href="${loadoutPageUrl}"
+               th:classappend="${selected == null} ? 'is-active'" th:attr="aria-current=${selected == null} ? 'page' : null"
+               ><span th:text="#{loadout.default.name}">Standard-Loadout</span><span
+                th:if="${shipLoadouts.active().loadoutId() == null}" class="chip chip--success" th:text="#{loadout.chip.counts}">Z&auml;hlt</span></a>
+            <a th:each="loadout : ${shipLoadouts.loadouts()}" class="lo-tab" data-loadout-tab data-testid="loadout-tab"
+               th:with="current=${selected != null and selected.id() == loadout.id()}"
+               th:href="@{${loadoutPageUrl}(loadout=${loadout.id()})}"
+               th:classappend="${current} ? 'is-active'" th:attr="aria-current=${current} ? 'page' : null"
+               ><span th:text="${loadout.name()}">Eskorte</span><span
+                th:if="${shipLoadouts.active().loadoutId() == loadout.id()}" class="chip chip--success" th:text="#{loadout.chip.active}">Aktiv</span><span
+                th:if="${#lists.contains(shipLoadouts.needAttention(), loadout.id())}" class="chip chip--warning" data-testid="loadout-tab-attention" th:text="#{loadout.chip.check}">Pr&uuml;fen</span></a>
+        </nav>
+        <div class="lo-actions">
+            <button th:if="${selected == null and shipLoadouts.carriesLoadouts()}" type="button" class="btn btn-outline"
+                    data-trigger="loadout-create" data-testid="loadout-create"
+                ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-plus"/></svg> <span th:text="#{loadout.action.create}">Als neues Loadout &uuml;bernehmen</span></button>
+            <th:block th:if="${selected != null}">
+                <button th:if="${shipLoadouts.carriesLoadouts() and !selectedActive}" type="button" class="btn btn-outline"
+                        data-trigger="loadout-activate" data-testid="loadout-activate"
+                        th:attr="data-loadout-id=${selected.id()},data-active-version=${shipLoadouts.active().activeVersion()}"
+                    ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-check"/></svg> <span th:text="#{loadout.action.activate}">Als aktiv markieren</span></button>
+                <th:block th:replace="~{kernel/fragments/components :: overflowMenu(id='loadout-more', items=~{::loadout-more-items})}">
+                    <th:block th:ref="loadout-more-items">
+                        <th:block th:if="${shipLoadouts.carriesLoadouts()}">
+                            <button type="button" class="overflow-menu__item" role="menuitem" data-trigger="loadout-label"
+                                    data-testid="loadout-label-open"
+                                    th:attr="data-loadout-id=${selected.id()},data-name=${selected.name()},data-erkul-url=${selected.erkulUrl()},data-label-version=${selected.labelVersion()}"
+                                    th:text="#{loadout.action.label}">Name &amp; Link</button>
+                            <button type="button" class="overflow-menu__item" role="menuitem" data-trigger="loadout-copy"
+                                    data-testid="loadout-copy-open" th:attr="data-loadout-id=${selected.id()},data-name=${selected.name()}"
+                                    th:text="#{loadout.action.copy}">Kopieren</button>
+                        </th:block>
+                        <button type="button" class="overflow-menu__item overflow-menu__item--danger" role="menuitem"
+                                data-trigger="loadout-delete" data-testid="loadout-delete-open"
+                                th:attr="data-loadout-id=${selected.id()},data-name=${selected.name()},data-active=${selectedActive}"
+                                th:text="#{loadout.action.delete}">L&ouml;schen</button>
+                    </th:block>
+                </th:block>
+            </th:block>
+        </div>
+    </div>
+
+    <p th:if="${loadoutGone}" class="alert alert-info" role="status" data-testid="loadout-gone"
+       th:text="#{loadout.gone}">Dieses Loadout gibt es nicht mehr. Du siehst das Standard-Loadout.</p>
+    <p th:unless="${shipLoadouts.carriesLoadouts()}" class="alert alert-info" data-testid="loadout-dormant"
+       th:text="#{loadout.dormant}">F&uuml;r diesen Schiffstyp gibt es keine Slot-Daten oder er gilt als Konzeptschiff. Seine Loadouts ruhen.</p>
+
+    <p th:if="${shipLoadouts.carriesLoadouts()}" class="lo-facts" data-testid="loadout-facts">
+        <span th:if="${selected == null}" th:text="#{loadout.facts.default}">Was dieser Schiffstyp ab Werk tr&auml;gt. Nicht &auml;nderbar.</span>
+        <span th:if="${selected != null and selectedActive}" th:text="#{loadout.facts.active}">Aktiv: So ist das Schiff im Spiel verbaut.</span>
+        <span th:if="${selected != null and !selectedActive}" th:text="#{loadout.facts.inactive}">Nicht aktiv: Nur du siehst dieses Loadout.</span>
+        <span th:if="${buildVersion != null}" class="lo-build" th:text="#{loadout.facts.build(${buildVersion})}">Gespeichert mit Build 4.8.0.</span>
+        <a th:if="${selected != null and selected.erkulUrl() != null}" th:href="${selected.erkulUrl()}" target="_blank"
+           rel="noopener noreferrer" data-testid="loadout-erkul-link"><span th:text="#{loadout.facts.erkul}">Build bei Erkul</span> <svg
+                class="krt-icon" aria-hidden="true"><use href="#krt-icon-external-link"/></svg></a>
+    </p>
+
+    <p th:if="${resolved == null}" class="alert alert-danger" role="alert" data-testid="loadout-slots-error"
+       th:text="#{loadout.error.slots}">Die Slots konnten nicht geladen werden.</p>
+
+    <section th:if="${resolved != null and !#lists.isEmpty(resolved.withoutSlot())}" class="card lo-orphans"
+             data-testid="loadout-without-slot">
+        <h2 class="card-title" th:text="#{loadout.withoutSlot.title}">Eintr&auml;ge ohne Slot</h2>
+        <p class="form-hint" th:text="#{loadout.withoutSlot.text}">Das Spiel kennt diese Slots nicht mehr. Die Eintr&auml;ge z&auml;hlen nicht mit.</p>
+        <ul>
+            <li th:each="gone : ${resolved.withoutSlot()}">
+                <strong th:text="${gone.part() == null} ? #{loadout.part.empty} : ${gone.part().displayName(#locale)}">Attrition-3</strong>
+                <code class="lo-path" th:text="${gone.slot()}">hardpoint_weapon_nose</code>
+            </li>
+        </ul>
+    </section>
+
+    <div th:if="${resolved != null and !resolved.dormant()}" class="lo-editor">
+        <div class="lo-editor__slots">
+            <section th:each="band : ${bands}" class="card card--flush lo-band" data-testid="loadout-band"
+                     th:with="headingId=|loadout-band-${band.group().name()}|" th:attr="aria-labelledby=${headingId}">
+                <h2 class="lo-band__title" th:id="${headingId}" th:text="#{__${'loadout.group.' + band.group().name()}__}">Waffen</h2>
+                <ul class="lo-rows">
+                    <li th:each="row : ${band.rows()}">
+                        <th:block th:if="${#lists.isEmpty(row.members())}">
+                            <div th:replace="~{loadout/fragments/editor :: slotRow(${row}, 1)}"></div>
+                        </th:block>
+                        <details th:unless="${#lists.isEmpty(row.members())}" class="lo-run" data-testid="loadout-run">
+                            <summary><th:block th:insert="~{loadout/fragments/editor :: slotRow(${row}, ${#lists.size(row.members())})}"></th:block></summary>
+                            <ul class="lo-rows">
+                                <li th:each="member : ${row.members()}"><div th:replace="~{loadout/fragments/editor :: slotRow(${member}, 1)}"></div></li>
+                            </ul>
+                        </details>
+                    </li>
+                </ul>
+            </section>
+            <section class="card card--flush lo-band" aria-labelledby="loadout-band-paint" data-testid="loadout-paint">
+                <h2 class="lo-band__title" id="loadout-band-paint" th:text="#{loadout.group.paint}">Lackierung</h2>
+                <div class="lo-row lo-indent-0">
+                    <span class="lo-row__part" th:text="${resolved.paint() == null} ? #{loadout.paint.factory} : ${resolved.paint().part().displayName(#locale)}">Lackierung ab Werk</span>
+                    <span th:if="${resolved.paint() != null and resolved.paint().stale()}" class="chip chip--warning" th:text="#{loadout.chip.paintStale}">Nicht mehr im Spiel</span>
+                </div>
+            </section>
+        </div>
+        <aside class="lo-editor__values card" aria-labelledby="loadout-values-title" data-testid="loadout-values">
+            <h2 class="card-title" id="loadout-values-title" th:text="#{loadout.values.title}">Werte</h2>
+            <p th:if="${valueGroups == null}" class="alert alert-danger" role="alert" data-testid="loadout-values-error"
+               th:text="#{loadout.error.values}">Die Werte konnten nicht berechnet werden.</p>
+            <section th:each="group : ${valueGroups}" class="lo-values" data-testid="loadout-value-group">
+                <h3 th:text="#{__${'loadout.values.' + group.key()}__}">Schaden</h3>
+                <dl>
+                    <div th:each="line : ${group.lines()}" class="lo-value" data-testid="loadout-value">
+                        <dt><span th:text="#{__${line.labelKey()}__}">Schaden pro Sekunde</span>
+                            <span th:if="${line.estimated()}" class="chip chip--info" data-testid="loadout-estimated" th:text="#{loadout.chip.estimated}">Gesch&auml;tzt</span>
+                            <span th:if="${!#lists.isEmpty(line.missing())}" class="chip chip--warning" data-testid="loadout-incomplete" th:text="#{loadout.chip.incomplete}">Unvollst&auml;ndig</span></dt>
+                        <dd th:text="${line.text() == null} ? #{loadout.value.unknown} : ${line.text()}">1.234</dd>
+                        <dd th:if="${!#lists.isEmpty(line.missing())}" class="lo-value__note"
+                            th:text="#{loadout.values.missing(${#strings.listJoin(line.missing(), ', ')})}">Ohne Wert: Radar.</dd>
+                    </div>
+                </dl>
+                <ul th:if="${!#lists.isEmpty(group.assumptions())}" class="lo-assumptions" data-testid="loadout-assumptions">
+                    <li th:each="assumption : ${group.assumptions()}"><strong th:text="|#{loadout.chip.estimated}:|">Gesch&auml;tzt:</strong>
+                        <span th:text="#{__${'loadout.assumption.' + assumption.name()}__}">Die Annahme.</span></li>
+                </ul>
+            </section>
+        </aside>
+    </div>
+</th:block>
+
+<div th:fragment="slotRow(row, count)" class="lo-row" data-testid="loadout-row"
+     th:classappend="|lo-indent-${row.indent()}| + (${row.set()} ? ' is-set' : '') + (${row.stale()} ? ' is-stale' : '')"
+     th:attr="data-slot=${row.slot().path()}">
+    <span class="lo-row__slot"><span th:text="${row.name()}">Waffenplatz links</span>
+        <span th:if="${row.slot().maxSize() != null}" class="lo-size" th:text="#{loadout.slot.size(${row.slot().maxSize()})}">S3</span></span>
+    <span class="lo-row__part">
+        <th:block th:if="${count > 1}" th:text="|${count} &times; |">12 &times; </th:block><span
+            th:if="${row.slot().part() != null}" th:text="${row.slot().part().displayName(#locale)}">Attrition-3</span><span
+            th:if="${row.slot().part() == null}" class="lo-empty" th:text="${row.slot().unknownPart()} ? #{loadout.part.unknown} : #{loadout.part.empty}">Leer</span></span>
+    <span class="lo-chips">
+        <span th:if="${row.slot().fixed()}" class="chip chip--muted" th:text="#{loadout.chip.fixed}">Fest</span>
+        <span th:if="${row.stale()}" class="chip chip--warning" data-testid="loadout-stale" th:text="#{loadout.chip.stale}">Veraltet &middot; Werksteil z&auml;hlt</span>
+        <span th:if="${row.unverified()}" class="chip chip--info" th:text="#{loadout.chip.unverified}">Ungepr&uuml;ft</span>
+        <span th:if="${row.slot().entry() != null and row.slot().entry().acquisition() != null and row.slot().entry().acquisition().name() != 'UNKNOWN'}"
+              class="chip chip--muted" th:text="#{__${'loadout.acquisition.' + row.slot().entry().acquisition().name()}__}">Hergestellt</span>
+        <span th:if="${row.slot().weaponAssignment() != null}" class="chip chip--muted"
+              th:text="#{__${'loadout.assignment.' + row.slot().weaponAssignment().name()}__}">Pilot</span>
+    </span>
+    <span class="lo-row__values">
+        <span th:each="value : ${row.values()}" class="lo-row__value"><span class="lo-row__label" th:text="#{__${value.labelKey()}__}">Alpha</span>
+            <strong th:text="${value.text()}">540</strong><span th:if="${value.estimated()}" class="lo-row__estimated" th:text="| (#{loadout.value.estimated})|"> (gesch&auml;tzt)</span></span>
+    </span>
+</div>
+</body>
+</html>

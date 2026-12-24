@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{kernel/fragments/layout :: page(pagePickers=false, pageDates=false, pageFocus=false, pageTitle=~{::title}, pageLinks=~{::extraLinks}, pageContent=~{::pageContent}, pageToast=true, pageTail=~{::pageTail})}">
+<head>
+    <title th:text="#{loadout.page.title} + ' - ' + ${appTitle}">Loadouts - Profit Basetool</title>
+    <th:block th:fragment="extraLinks">
+        <link rel="stylesheet" th:href="@{/css/pages/loadout/ship-loadouts.css}">
+    </th:block>
+</head>
+<body>
+<th:block th:fragment="pageContent">
+<main data-testid="loadout-page">
+    <th:block th:replace="~{kernel/fragments/page-head :: pageHead(eyebrowKey='hangar.title', eyebrowHref=@{/hangar},
+        titleText=${#messages.msg('loadout.page.heading', #strings.isEmpty(shipLoadouts.shipName()) ? shipLoadouts.shipTypeName() : shipLoadouts.shipName())})}"></th:block>
+    <p class="lo-subtitle" data-testid="loadout-ship-type" th:text="${shipLoadouts.shipTypeName()}">Constellation Andromeda</p>
+
+    <div id="loadout-editor" data-testid="loadout-editor"
+         th:data-live-sync-topic="${loadoutLiveSyncTopic}" th:data-page-url="${loadoutPageUrl}"
+         th:attr="data-created=#{loadout.saved.created},data-copied=#{loadout.saved.copied},data-labelled=#{loadout.saved.labelled},data-activated=#{loadout.saved.activated},data-deleted=#{loadout.saved.deleted},data-conflict=#{loadout.error.conflict},data-load-error=#{loadout.error.refresh}">
+        <th:block th:replace="~{loadout/fragments/editor :: editor}"></th:block>
+    </div>
+
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='loadout-label-modal', titleKey='loadout.form.title', body=~{::loadout-label-modal-body})}">
+        <th:block th:ref="loadout-label-modal-body">
+            <form id="loadout-label-form" class="no-track" data-testid="loadout-label-form">
+                <div class="krt-modal-body">
+                    <p class="form-hint" data-mode-hint="create" hidden th:text="#{loadout.form.create.hint}">Das neue Loadout startet mit den Teilen ab Werk.</p>
+                    <p class="form-hint" data-mode-hint="copy" hidden th:text="#{loadout.form.copy.hint}">Teile, Herkunft und Qualit&auml;t werden kopiert, Notizen nicht.</p>
+                    <div class="form-group">
+                        <label for="loadout-name" th:text="#{loadout.form.name}">Name</label>
+                        <input type="text" id="loadout-name" name="name" required maxlength="60" autocomplete="off"
+                               data-testid="loadout-name">
+                    </div>
+                    <div class="form-group" data-link-field>
+                        <label for="loadout-erkul-url" th:text="#{loadout.form.link}">Link zu Erkul (optional)</label>
+                        <input type="url" id="loadout-erkul-url" name="erkulUrl" autocomplete="off" inputmode="url"
+                               aria-describedby="loadout-erkul-hint" data-testid="loadout-erkul-url">
+                        <p id="loadout-erkul-hint" class="form-hint" th:text="#{loadout.form.link.hint}">Ein Merker f&uuml;r dich. Das Basetool liest den Build dort nicht aus.</p>
+                    </div>
+                </div>
+                <div class="krt-modal-foot">
+                    <button type="button" class="btn btn-ghost" data-trigger="close-modal-display"
+                            data-modal-id="loadout-label-modal" th:text="#{general.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn--cta" data-testid="loadout-label-submit"
+                            th:text="#{general.save}">Speichern</button>
+                </div>
+            </form>
+        </th:block>
+    </th:block>
+
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='loadout-delete-modal', titleKey='loadout.delete.title', variant='krt-modal--danger', body=~{::loadout-delete-modal-body})}">
+        <th:block th:ref="loadout-delete-modal-body">
+            <form id="loadout-delete-form" class="no-track" data-testid="loadout-delete-form">
+                <div class="krt-modal-body">
+                    <p><strong data-delete-name></strong></p>
+                    <p th:text="#{loadout.delete.text}">Das Loadout wird mit deinen privaten Notizen gel&ouml;scht. Das l&auml;sst sich nicht r&uuml;ckg&auml;ngig machen.</p>
+                    <p data-delete-active hidden data-testid="loadout-delete-active"
+                       th:text="#{loadout.delete.active}">Es ist das aktive Loadout. Danach z&auml;hlt f&uuml;r dieses Schiff das Standard-Loadout.</p>
+                </div>
+                <div class="krt-modal-foot">
+                    <button type="button" class="btn btn-ghost" data-trigger="close-modal-display"
+                            data-modal-id="loadout-delete-modal" th:text="#{general.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn-danger" data-testid="loadout-delete-submit"
+                            th:text="#{loadout.action.delete}">L&ouml;schen</button>
+                </div>
+            </form>
+        </th:block>
+    </th:block>
+</main>
+</th:block>
+<th:block th:fragment="pageTail">
+<script type="module" th:src="@{/js/loadout/ship-loadouts.js}" th:attr="nonce=${cspNonce}"></script>
+</th:block>
+</body>
+</html>

@@ -1,0 +1,235 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * The loadout page of one ship (REQ-LOADOUT-027): the switcher opens a loadout in place, and
+ * creating, copying, naming, marking and deleting one render the editor anew and tell the member's
+ * other open pages.
+ */
+
+import { krtEvents } from '/js/kernel/event-delegation.js';
+import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { krtModal } from '/js/kernel/krt-modal.js';
+import { krtPageSections } from '/js/kernel/krt-page-sections.js';
+import { showFrontendErrorToast } from '/js/kernel/toast.js';
+
+/** @typedef {ApiDto<'LoadoutDto'>} Loadout */
+/** @typedef {'create' | 'copy' | 'label'} LabelMode */
+
+const STALE_WRITE = 'OPTIMISTIC_LOCK';
+const LABEL_MODAL = 'loadout-label-modal';
+const DELETE_MODAL = 'loadout-delete-modal';
+
+const editor = document.getElementById('loadout-editor');
+const pageUrl = editor?.dataset.pageUrl || location.pathname;
+const labelForm = /** @type {HTMLFormElement | null} */ (
+    document.getElementById('loadout-label-form')
+);
+const deleteForm = /** @type {HTMLFormElement | null} */ (
+    document.getElementById('loadout-delete-form')
+);
+
+/** What the name dialog saves: the mode, the loadout and the counter of its name. */
+const naming = { mode: /** @type {LabelMode} */ ('create'), loadoutId: '', labelVersion: 0 };
+
+/** The loadout the delete dialog asks about. */
+let deleting = '';
+
+/**
+ * Reads a text the page carries for its script.
+ *
+ * @param {string} name the data attribute's name
+ * @returns {string} the text, empty without one
+ */
+function pageText(name) {
+    return editor?.dataset[name] || '';
+}
+
+const sections = krtPageSections.create({
+    topicClass: 'LOADOUTS_OWN',
+    sections: { loadouts: { container: '#loadout-editor', fragmentValue: 'editor' } },
+    pageUrl: () => location.pathname + location.search,
+    topic: editor?.dataset.liveSyncTopic || null,
+    dict: () => ({ refreshError: pageText('loadError') }),
+    keys: { refreshErrorKey: 'refreshError' },
+    receiver: { coalesceMs: 1500 },
+});
+
+/** Puts the focus on the loadout now shown, since its former element left the page. */
+function focusCurrentTab() {
+    const current = editor?.querySelector('[data-loadout-tab][aria-current]');
+    if (current instanceof HTMLElement) current.focus();
+}
+
+/**
+ * Shows a loadout, keeps its address and tells the member's other pages.
+ *
+ * @param {string} loadoutId the loadout, empty for the default loadout
+ */
+async function show(loadoutId) {
+    const query = loadoutId ? `?loadout=${encodeURIComponent(loadoutId)}` : '';
+    history.replaceState(history.state, '', pageUrl + query);
+    await sections.refresh('loadouts');
+    focusCurrentTab();
+}
+
+/**
+ * Shows the state another page saved after a refused write.
+ *
+ * @param {any} body the problem body
+ * @returns {boolean} true, the refusal is handled
+ */
+function showRefusal(body) {
+    const stale = body?.code === STALE_WRITE;
+    showFrontendErrorToast((!stale && body?.detail) || pageText('conflict'));
+    if (stale) void sections.refresh('loadouts', { broadcast: false });
+    return true;
+}
+
+/**
+ * Opens the name dialog.
+ *
+ * @param {LabelMode} mode what saving it does
+ * @param {DOMStringMap} data the loadout's values the opener carries
+ */
+function openNaming(mode, data) {
+    if (!labelForm) return;
+    naming.mode = mode;
+    naming.loadoutId = data.loadoutId || '';
+    naming.labelVersion = Number(data.labelVersion || 0);
+    labelForm.reset();
+    field('name').value = data.name || '';
+    field('erkulUrl').value = data.erkulUrl || '';
+    labelForm.querySelectorAll('[data-mode-hint]').forEach((hint) => {
+        if (hint instanceof HTMLElement) hint.hidden = hint.dataset.modeHint !== mode;
+    });
+    const link = labelForm.querySelector('[data-link-field]');
+    if (link instanceof HTMLElement) link.hidden = mode === 'copy';
+    krtModal.open(LABEL_MODAL, { focus: field('name') });
+}
+
+/**
+ * Finds a field of the name dialog.
+ *
+ * @param {string} name the field's name
+ * @returns {HTMLInputElement} the field
+ */
+function field(name) {
+    return /** @type {HTMLInputElement} */ (labelForm?.elements.namedItem(name));
+}
+
+/**
+ * Builds the write of the name dialog.
+ *
+ * @returns {{method: string, url: string, payload: object, successMessage: string}} the
+ *     request and its success text
+ */
+function namingWrite() {
+    const name = field('name').value.trim();
+    const erkulUrl = field('erkulUrl').value.trim() || null;
+    const own = `${pageUrl}/${encodeURIComponent(naming.loadoutId)}`;
+    switch (naming.mode) {
+        case 'copy':
+            return {
+                method: 'POST',
+                url: `${own}/copies`,
+                payload: { name },
+                successMessage: pageText('copied'),
+            };
+        case 'label':
+            return {
+                method: 'PUT',
+                url: `${own}/label`,
+                payload: { name, erkulUrl, labelVersion: naming.labelVersion },
+                successMessage: pageText('labelled'),
+            };
+        default:
+            return {
+                method: 'POST',
+                url: pageUrl,
+                payload: { name, erkulUrl },
+                successMessage: pageText('created'),
+            };
+    }
+}
+
+labelForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const result = await sections.write({ ...namingWrite(), onConflict: showRefusal });
+    if (!result.ok) return;
+    const saved = /** @type {Loadout} */ (result.body);
+    krtModal.close(LABEL_MODAL);
+    await show(saved.id || '');
+});
+
+deleteForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const result = await sections.write({
+        method: 'DELETE',
+        url: `${pageUrl}/${encodeURIComponent(deleting)}`,
+        successMessage: pageText('deleted'),
+        onConflict: showRefusal,
+    });
+    if (!result.ok) return;
+    krtModal.close(DELETE_MODAL);
+    await show('');
+});
+
+krtEvents.on('click', 'loadout-create', (button) => openNaming('create', button.dataset));
+krtEvents.on('click', 'loadout-copy', (button) => openNaming('copy', button.dataset));
+krtEvents.on('click', 'loadout-label', (button) => openNaming('label', button.dataset));
+
+krtEvents.on('click', 'loadout-delete', (button) => {
+    if (!deleteForm) return;
+    deleting = button.dataset.loadoutId || '';
+    const name = deleteForm.querySelector('[data-delete-name]');
+    if (name) name.textContent = button.dataset.name || '';
+    const active = deleteForm.querySelector('[data-delete-active]');
+    if (active instanceof HTMLElement) active.hidden = button.dataset.active !== 'true';
+    krtModal.open(DELETE_MODAL);
+});
+
+krtEvents.on('click', 'loadout-activate', async (button) => {
+    const loadoutId = button.dataset.loadoutId || '';
+    const result = await sections.write({
+        method: 'PUT',
+        url: `${pageUrl}/active`,
+        payload: { loadoutId, activeVersion: Number(button.dataset.activeVersion) },
+        submitter: button,
+        successMessage: pageText('activated'),
+        onConflict: showRefusal,
+    });
+    if (result.ok) await show(loadoutId);
+});
+
+editor?.addEventListener('click', async (event) => {
+    const target = event.target;
+    const tab = target instanceof Element ? target.closest('a[data-loadout-tab]') : null;
+    if (!(tab instanceof HTMLAnchorElement)) return;
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    await krtFetch.swap({
+        url: tab.href,
+        container: editor,
+        fragmentValue: 'editor',
+        history: true,
+        errorMessage: pageText('loadError'),
+    });
+    focusCurrentTab();
+});

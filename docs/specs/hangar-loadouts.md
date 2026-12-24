@@ -537,7 +537,9 @@ resolution exists once, in the `loadout` module, and works on the stored port tr
 per slot. The owner reads it from `GET /api/v1/loadouts/{id}/resolved`: the slots of REQ-LOADOUT-029 in
 game order, each with the path of the next listed slot above it. A slot whose factory part the
 catalogue does not know says so instead of reading as empty. A dormant loadout
-reads without slots, with every entry listed as one without a slot.
+reads without slots, with every entry listed as one without a slot. `POST
+/api/v1/loadouts/ships/{shipId}/preview` resolves slots, paint and weapon assignments the owner sends, saved or
+not, in the same way; without any it answers the default loadout. It stores nothing.
 
 **Acceptance**
 
@@ -674,15 +676,19 @@ bar on a phone, icons for copying and sharing) are added to it by the change tha
 
 **Acceptance**
 
-- [ ] A ship without loadouts opens on the default loadout, and taking it over makes an inactive one.
+- [x] A ship without loadouts opens on the default loadout, and taking it over makes an inactive one.
 - [ ] The delete confirmation names the unfinished missions with that choice, and none without.
-- [ ] The page of another member's ship is refused.
+- [x] The page of another member's ship is refused.
+
+**Tests:** `ShipLoadoutPageMvcTest`, `LoadoutBackendClientTest`, `LoadoutServiceTest`
 
 #### REQ-LOADOUT-028 — The editor is one table of slots with the values beside it
 
 - The slots stand in one table, grouped into weapons, missiles and torpedoes, defence, power and
-  cooling, drive, systems, and the paint. Nested slots are indented. A row shows slot, part, marks and
-  two key values.
+  cooling, drive, systems, and the paint. Nested slots are indented and stay in the group of their
+  topmost slot. A row shows slot, part, marks and two key values.
+- An estimated value carries „Geschätzt" beside it, and its group writes out the assumption it rests
+  on. An incomplete sum names the parts without a value. Both are readable without hovering.
 - A row opens in place: choose a part, empty the slot, back to default, move to another slot
   (REQ-LOADOUT-018), acquisition with the blueprint hint, quality per recipe position, private note,
   and for a top mount who fires it: „Vorgabe", „Pilot" or „eigene Gruppe".
@@ -742,8 +748,10 @@ links" / "weapon mount wing left".
 
 **Acceptance**
 
-- [ ] No two slots under one parent share a name, in either language.
-- [ ] A port name without any known word gives the type word, numbered if needed.
+- [x] No two slots under one parent share a name, in either language.
+- [x] A port name without any known word gives the type word, numbered if needed.
+
+**Tests:** `SlotNamesTest`
 
 #### REQ-LOADOUT-031 — Equal neighbours form one row
 

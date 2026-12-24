@@ -155,6 +155,8 @@ final class E2eSeedStatementRunner {
       case SHIP_COMPONENT -> List.of("QuantumDrive", 2, "A", GAME_ITEM_ID);
       case ITEM_CLASS -> List.of("MILITARY", GAME_ITEM_ID);
       case LISTED_SHIP_TYPE -> List.of(SHIP_TYPE_ID, "E2E Check Ship", UUID.randomUUID());
+      case SHIP_LOADOUT_PORT ->
+          List.of(UUID.randomUUID(), SHIP_TYPE_ID, 0, "hardpoint_nose", "WeaponGun", GAME_ITEM_ID);
       case SHIP_TYPE_OUT_OF_GAME_FILES, HIDDEN_SHIP_TYPE, CONCEPT_SHIP_TYPE ->
           List.of(SHIP_TYPE_ID);
       case JOB_ORDER_CLIENT_ORIGIN ->

@@ -206,6 +206,9 @@ class DialogA11yE2eTest {
       String adminId = seeder.getUserId(USERNAME, PASSWORD);
       SEEDED_DETAILS.add("/admin/members/" + adminId + "/hangar");
       SEEDED_DETAILS.add("/admin/members/" + adminId + "/home-location");
+      String shipId =
+          seeder.seedShipWithSlots(USERNAME, PASSWORD, "E2E Dialog Ship " + UUID.randomUUID());
+      SEEDED_DETAILS.add("/hangar/ships/" + shipId + "/loadouts");
     }
   }
 

@@ -56,6 +56,7 @@ class GeneratedDtoAgreementTest {
           Map.entry("AdminDeletionRequestDto", "DeletionRequestDto"),
           Map.entry("PersonSearchResultDto", "PersonSearchResult"),
           Map.entry("DefaultBlueprintDto", "DefaultBlueprintResponse"),
+          Map.entry("LoadoutSumDto", "LoadoutSumDtoDouble"),
           Map.entry("MaterialCreateAjaxRequest", "MaterialCreateDto"),
           Map.entry("NotificationCountResponse", "NotificationUnreadCountDto"),
           Map.entry("PersonalBlueprintBatchResultDto", "PersonalBlueprintBatchResult"),
@@ -157,7 +158,7 @@ class GeneratedDtoAgreementTest {
         .as(
             "mirror-to-schema aliases. A rename on either side raises this and moves the entry, and"
                 + " each one is established by an identical property set rather than by the name")
-        .hasSize(11);
+        .hasSize(12);
     assertThat(KNOWN_DRIFT)
         .as(
             "pre-existing drifts, frozen with their reasons. This number goes DOWN when one is"

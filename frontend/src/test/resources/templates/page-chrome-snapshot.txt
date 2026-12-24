@@ -363,6 +363,11 @@ leadership/organisation/leitung.html head-fixed 7979973ab439242f
 leadership/organisation/leitung.html head-own <title>Leitung - Profit Basetool</title><meta name="_csrf" content="T"/><meta name="_csrf_header" content="T"/><link rel="stylesheet" href="/css/orgunit/organisation-unit-detail.css"/><link rel="stylesheet" href="/css/leadership/leitung.css"/>
 leadership/organisation/leitung.html body <body data-nav-mode="drawer">
 leadership/organisation/leitung.html parts chrome:45f5f586d7a1cc21 x-content toast:a1359ecc4bd4b21d x-tail
+loadout/ship-loadouts.html html <html lang="de">
+loadout/ship-loadouts.html head-fixed 6437de7c80950f61
+loadout/ship-loadouts.html head-own <title>Loadouts - Profit Basetool</title><link rel="stylesheet" href="/css/pages/loadout/ship-loadouts.css">
+loadout/ship-loadouts.html body <body data-nav-mode="drawer">
+loadout/ship-loadouts.html parts chrome:45f5f586d7a1cc21 x-content toast:a1359ecc4bd4b21d x-tail
 materialexchange/materialboerse.html html <html lang="de">
 materialexchange/materialboerse.html head-fixed 14bc6a2de10c404b
 materialexchange/materialboerse.html head-own <title>Materialbörse - Profit Basetool</title><meta name="_csrf" content="T"/><meta name="_csrf_header" content="T"/><link rel="stylesheet" href="/css/materialexchange/materialboerse.css"/><link rel="stylesheet" href="/css/pages/materialexchange/materialboerse.css"/>

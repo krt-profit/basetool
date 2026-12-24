@@ -2416,6 +2416,56 @@ public final class BackendSeeder {
   }
 
   /**
+   * Seeds over JDBC a top-level port of a ship type's default loadout with a factory part, so the
+   * loadouts of its ships have a slot there (REQ-LOADOUT-024). Local-stack only.
+   *
+   * @param shipTypeId the id of a ship type seeded via {@link #seedListedShipType}
+   * @param position the port's place among the ports of the ship type
+   * @param portName the port's name in the game files, e.g. {@code hardpoint_nose}
+   * @param portType the port's item type, e.g. {@code WeaponGun}
+   * @param gameItemId the id of the game item it holds
+   */
+  public void seedLoadoutPort(
+      String shipTypeId, int position, String portName, String portType, String gameItemId) {
+    try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD);
+        PreparedStatement ps =
+            connection.prepareStatement(E2eSeedStatement.SHIP_LOADOUT_PORT.getSql())) {
+      ps.setObject(1, UUID.randomUUID());
+      ps.setObject(2, UUID.fromString(shipTypeId));
+      ps.setInt(3, position);
+      ps.setString(4, portName);
+      ps.setString(5, portType);
+      ps.setObject(6, UUID.fromString(gameItemId));
+      ps.executeUpdate();
+    } catch (Exception e) {
+      throw new IllegalStateException("BackendSeeder.seedLoadoutPort failed", e);
+    }
+  }
+
+  /**
+   * Seeds a ship of the user whose type has a gun and three missiles from the factory.
+   *
+   * @param username the Keycloak username of the ship's owner
+   * @param password the Keycloak password of the owner
+   * @param name the ship's display name, part of the names of its type and parts
+   * @return the created ship's id
+   */
+  public String seedShipWithSlots(String username, String password, String name) {
+    String shipTypeId = seedListedShipType(name + " Type");
+    seedLoadoutPort(
+        shipTypeId,
+        0,
+        "hardpoint_weapon_nose",
+        "WeaponGun",
+        seedStockableItem(name + " Repeater", "WeaponGun", "Gun"));
+    String missile = seedStockableItem(name + " Missile", "Missile", "Missile");
+    for (int index = 1; index <= 3; index++) {
+      seedLoadoutPort(shipTypeId, index, "missile_0" + index, "Missile", missile);
+    }
+    return seedShip(username, password, name, shipTypeId, "LTI");
+  }
+
+  /**
    * Takes a seeded ship type out of the game files over JDBC: it loses its P4K GUID, so missions
    * refuse it while existing references keep it (REQ-P4K-080). Local-stack only.
    *

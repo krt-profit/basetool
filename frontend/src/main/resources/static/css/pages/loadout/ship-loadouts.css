@@ -1,0 +1,231 @@
+@layer base, components, page, utilities;
+
+@layer page {
+    .lo-subtitle {
+        margin: calc(-1 * var(--space-3)) 0 var(--space-4);
+        color: var(--color-gray-2-text);
+    }
+    .lo-bar {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: var(--space-3);
+        margin-bottom: var(--space-3);
+    }
+    .lo-tabs,
+    .lo-actions,
+    .lo-chips {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2);
+    }
+    .lo-tab {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+        min-height: 44px;
+        padding: var(--space-2) var(--space-3);
+        background: var(--control-bg);
+        border: 1px solid var(--control-border);
+        border-radius: var(--radius-control);
+        color: var(--color-gray-1);
+        text-decoration: none;
+    }
+    .lo-tab > span:first-child {
+        overflow-wrap: anywhere;
+    }
+    .lo-tab.is-active {
+        background: var(--control-selected-bg);
+        border-color: var(--color-primary);
+        box-shadow: inset 0 -3px 0 var(--color-primary);
+        color: var(--control-selected-fg);
+        font-weight: var(--fw-bold);
+    }
+    .lo-facts {
+        max-width: 95ch;
+        margin: 0 0 var(--space-4);
+        color: var(--color-gray-1);
+        font-size: var(--fs-sm);
+    }
+    .lo-build,
+    .lo-path,
+    .lo-size {
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-xs);
+    }
+    .lo-path {
+        overflow-wrap: anywhere;
+    }
+    .lo-orphans {
+        margin-bottom: var(--space-4);
+    }
+    .lo-editor {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 370px;
+        gap: var(--space-4);
+        align-items: start;
+    }
+    .lo-editor__values {
+        position: sticky;
+        top: calc(var(--krt-header-height, 64px) + var(--space-3));
+        max-height: calc(100vh - 170px);
+        margin-top: 0;
+        overflow-y: auto;
+    }
+    .lo-band {
+        margin: 0 0 var(--space-4);
+    }
+    .lo-band__title {
+        margin: 0;
+        padding: var(--space-2) var(--space-4);
+        background: var(--surface-bar);
+        border-bottom: 2px solid var(--color-primary);
+        border-radius: calc(var(--radius-box) - 1px) calc(var(--radius-box) - 1px) 0 0;
+        color: var(--color-title);
+        font-size: var(--fs-xs);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+    }
+    .lo-rows {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+    .lo-rows > li + li,
+    .lo-run .lo-rows > li {
+        border-top: 1px solid var(--color-gray-3);
+    }
+    .lo-row {
+        --lo-indent: 0;
+        display: grid;
+        grid-template-columns:
+            minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1fr)
+            minmax(0, 1.4fr);
+        gap: var(--space-1) var(--space-3);
+        align-items: center;
+        min-height: 46px;
+        padding: var(--space-2) var(--space-3);
+        padding-left: calc(var(--space-4) + var(--lo-indent) * 22px);
+    }
+    .lo-row.lo-indent-1 {
+        --lo-indent: 1;
+    }
+    .lo-row.lo-indent-2 {
+        --lo-indent: 2;
+    }
+    .lo-row.lo-indent-3 {
+        --lo-indent: 3;
+    }
+    .lo-row.lo-indent-4 {
+        --lo-indent: 4;
+    }
+    .lo-row.is-set {
+        box-shadow: inset 3px 0 0 var(--color-primary);
+    }
+    .lo-row.is-stale {
+        box-shadow: inset 3px 0 0 var(--color-warning-text);
+    }
+    .lo-run > summary {
+        cursor: pointer;
+    }
+    .lo-run > summary:hover {
+        background: var(--surface-card);
+    }
+    .lo-row__slot {
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-sm);
+    }
+    .lo-row__part {
+        color: var(--color-text-strong);
+        font-weight: var(--fw-bold);
+        overflow-wrap: anywhere;
+    }
+    .lo-empty {
+        color: var(--color-gray-2-text);
+        font-weight: 400;
+    }
+    .lo-row__values {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 0 var(--space-3);
+        color: var(--color-gray-1);
+        font-size: var(--fs-xs);
+        font-variant-numeric: tabular-nums;
+    }
+    .lo-row__label {
+        color: var(--color-gray-2-text);
+    }
+    .lo-values + .lo-values {
+        margin-top: var(--space-4);
+    }
+    .lo-values h3 {
+        margin: 0 0 var(--space-1);
+        color: var(--color-title);
+        font-size: var(--fs-xs);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+    }
+    .lo-values dl {
+        margin: 0;
+    }
+    .lo-value {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0 var(--space-3);
+        align-items: baseline;
+        padding: var(--space-1) 0;
+        border-bottom: 1px solid var(--color-gray-3);
+        font-size: var(--fs-sm);
+    }
+    .lo-value dt {
+        color: var(--color-gray-1);
+        font-weight: 400;
+    }
+    .lo-value dd {
+        margin: 0;
+        color: var(--color-text-strong);
+        font-variant-numeric: tabular-nums;
+        font-weight: var(--fw-bold);
+        text-align: right;
+    }
+    .lo-value .lo-value__note {
+        grid-column: 1 / -1;
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-xs);
+        font-weight: 400;
+        text-align: left;
+    }
+    .lo-assumptions {
+        margin: var(--space-2) 0 0;
+        padding: 0;
+        color: var(--color-gray-1);
+        font-size: var(--fs-xs);
+        list-style: none;
+    }
+
+    @media (width <= 1024px) {
+        .lo-editor {
+            grid-template-columns: minmax(0, 1fr);
+        }
+        .lo-editor__values {
+            position: static;
+            max-height: none;
+        }
+    }
+
+    @media (width <= 768px) {
+        .lo-row {
+            grid-template-columns: minmax(0, 1fr);
+            padding-left: calc(var(--space-3) + var(--lo-indent) * 12px);
+        }
+        .lo-row__values {
+            justify-content: flex-start;
+        }
+        .lo-chips:not(:has(*)) {
+            display: none;
+        }
+    }
+}
