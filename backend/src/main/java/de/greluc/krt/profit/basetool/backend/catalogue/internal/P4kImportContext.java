@@ -77,7 +77,7 @@ public final class P4kImportContext {
   /** What the mass guard measures the run's removals against. */
   @Getter(AccessLevel.PACKAGE)
   @Setter(AccessLevel.PACKAGE)
-  private P4kMassGuard massGuard = P4kMassGuard.IDLE;
+  private P4kMassGuard massGuard = P4kMassGuard.idle();
 
   /** The admin categories the APPLY deleted once no material referenced them (REQ-P4K-025). */
   @Getter @Setter private int adminCategoriesRetired;

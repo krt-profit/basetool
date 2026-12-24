@@ -106,6 +106,7 @@ public class P4kSweeper {
         liveRows(target).stream().filter(row -> !listed.contains(row.guid())).toList();
     P4kMassGuard.Base base = context.getMassGuard().base(kind);
     boolean guarded = base.isExceededBy(vanished.size());
+    context.getMassGuard().settle(kind, null);
     if (guarded && !context.isOverrideMassGuard()) {
       report.sweep(kind, P4kSweepOutcome.SKIPPED_MASS_GUARD, base, vanished.size());
       return false;

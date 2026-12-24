@@ -29,9 +29,19 @@ import org.jetbrains.annotations.Nullable;
  * reports the decision, a preview's like an APPLY's (REQ-P4K-012): never while the catalogue does
  * not state the table completely, and more than the mass guard allows only on the admin's override.
  * A run that keeps the rows of the items the catalogue does not list reports the table as skipped
- * as well, so a hold of the guard stands.
+ * as well. The hold of an earlier run ends only with a run that judged every row of the table.
  */
 final class P4kTableSweep {
+
+  /**
+   * What a run found out about the stored rows of a table.
+   *
+   * @param known their number
+   * @param gone the rows the catalogue no longer supports
+   * @param unjudged the rows that stay because the catalogue does not tell about them: their owner
+   *     is not listed, or their list or value cannot be read
+   */
+  record Rows(int known, int gone, int unjudged) {}
 
   /** The run. */
   private final P4kImportContext context;
@@ -70,17 +80,16 @@ final class P4kTableSweep {
    *
    * @param table the table's name in the report
    * @param completeness the catalogue field whose completeness makes a missing value a fact
-   * @param known the table's rows
-   * @param toRemove the rows the catalogue no longer supports
-   * @return {@code true} when the run removes them
+   * @param rows the table's rows
+   * @return {@code true} when the run removes those the catalogue no longer supports
    */
-  boolean removes(@NotNull String table, @NotNull String completeness, int known, int toRemove) {
+  boolean removes(@NotNull String table, @NotNull String completeness, @NotNull Rows rows) {
     P4kSweepOutcome reason = keepsUnlisted(completeness, true);
     if (reason != null) {
-      reportKept(table, reason, known);
+      reportKept(table, reason, rows.known());
       return false;
     }
-    return removesListed(table, null, known, toRemove);
+    return removesListed(table, null, rows);
   }
 
   /**
@@ -88,22 +97,25 @@ final class P4kTableSweep {
    *
    * @param table the table's name in the report
    * @param unlistedKept why the rows of the unlisted owners stay, from {@link #keepsUnlisted}
-   * @param known the table's rows
-   * @param toRemove the rows the catalogue no longer supports
-   * @return {@code true} when the run removes them
+   * @param rows the table's rows
+   * @return {@code true} when the run removes those the catalogue no longer supports
    */
   boolean removesListed(
-      @NotNull String table, @Nullable P4kSweepOutcome unlistedKept, int known, int toRemove) {
-    P4kMassGuard.Base base = context.getMassGuard().base(P4kKind.ITEM, table, known);
-    if (base.isExceededBy(toRemove) && !context.isOverrideMassGuard()) {
-      context.getReport().sweepTable(table, P4kSweepOutcome.SKIPPED_MASS_GUARD, base, toRemove);
+      @NotNull String table, @Nullable P4kSweepOutcome unlistedKept, @NotNull Rows rows) {
+    P4kMassGuard guard = context.getMassGuard();
+    P4kMassGuard.Base base = guard.base(P4kKind.ITEM, table, rows.known());
+    if (base.isExceededBy(rows.gone()) && !context.isOverrideMassGuard()) {
+      guard.settle(P4kKind.ITEM, table);
+      context.getReport().sweepTable(table, P4kSweepOutcome.SKIPPED_MASS_GUARD, base, rows.gone());
       return false;
     }
-    if (unlistedKept == null || toRemove > 0) {
-      context.getReport().sweepTable(table, P4kSweepOutcome.SWEPT, base, toRemove);
+    if (unlistedKept == null || rows.gone() > 0) {
+      context.getReport().sweepTable(table, P4kSweepOutcome.SWEPT, base, rows.gone());
     }
     if (unlistedKept != null) {
-      reportKept(table, unlistedKept, known);
+      reportKept(table, unlistedKept, rows.known());
+    } else if (rows.unjudged() == 0) {
+      guard.settle(P4kKind.ITEM, table);
     }
     return true;
   }
