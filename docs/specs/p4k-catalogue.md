@@ -1045,7 +1045,7 @@ carries `massGuardIgnored` with the reason.
 `P4kMassGuardImportTest`, `P4kTableHoldImportTest`, `P4kSweeperTest`, `P4kImportJobRunnerTest`,
 `P4kImportResultDtoTest`, `catalogue-admin.test.mjs` · **Code:** `P4kMassGuard`,
 `P4kMassGuardRelease`, `P4kMassGuardHistory`, `P4kSweeper`, `P4kTableSweep` · **ADR:**
-ADR-0336](../adr/0336-a-complete-p4k-kind-sweeps-vanished-rows-behind-a-mass-guard-and-every-run-keeps-a-change-report.md) · **Issues:** #2888, #2901
+[ADR-0336](../adr/0336-a-complete-p4k-kind-sweeps-vanished-rows-behind-a-mass-guard-and-every-run-keeps-a-change-report.md) · **Issues:** #2888, #2901
 
 ### REQ-P4K-013 — a row the P4K stamped leaves every picker and keeps its references
 
