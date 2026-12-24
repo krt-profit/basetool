@@ -518,7 +518,10 @@ point one way: `starmap.js` (page) → `starmap-area.js` (input and views) → `
 (`starmap-layers.js`) supplied, its paths placed by `starmap-ways.js` → `starmap-svg.js`. The view
 *3D* adds a canvas behind the SVG with the spheres, rings and stars, drawn by `starmap-globe.js` with
 three.js; `starmap-globe-loader.js` loads both on demand ([ADR-0484](../adr/0484-three-js-is-the-frontends-first-third-party-library-minified-by-us-and-loaded-for-3d-only.md)).
-Layout, scene, navigator, views and layers know no DOM and are tested directly in Node.
+Layout, scene, navigator, views and layers know no DOM and are tested directly in Node. Measuring
+(REQ-MAP-001…008) stands beside the map: `starmap-measurement.js` holds the chain and its values and
+knows no page, `starmap-measuring.js` connects it to the map, the list and the details,
+`starmap-measure-layer.js` supplies its line, and `starmap-measure-ports.js` asks the backend.
 
 The kernel still reaches into three domains in ten places, frozen by `KernelDomainReachTest` in a
 list that may only shrink (§11.9): the layout advices and loader read `orgunit.model`

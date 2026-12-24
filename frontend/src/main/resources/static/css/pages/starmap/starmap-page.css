@@ -11,6 +11,46 @@
     .map-page__panel > .tab-nav .tab {
         padding-inline: var(--space-2);
     }
+    .measure {
+        flex: none;
+        max-height: 60%;
+        overflow-y: auto;
+        border-bottom: var(--border-hairline);
+    }
+    .measure__note,
+    .measure__total {
+        margin: 0;
+        padding: var(--space-1) var(--space-3);
+        color: var(--color-gray-1);
+        font-size: var(--fs-sm);
+    }
+    .measure__total {
+        color: var(--color-text-strong);
+        font-weight: var(--fw-bold);
+        font-variant-numeric: tabular-nums;
+    }
+    .measure__remove {
+        grid-column: 2;
+        justify-self: start;
+        margin-top: var(--space-1);
+    }
+    .measure__actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+        padding: var(--space-2) var(--space-3) var(--space-3);
+    }
+    .place-head__top > .place-head__measure {
+        display: none;
+    }
+    @container map-page (width < 768px) {
+        .place-head__top > .place-head__measure {
+            display: inline-flex;
+        }
+        .place-head__actions {
+            display: none;
+        }
+    }
     .place-facts {
         margin: 0;
         padding: var(--space-1) var(--space-3) var(--space-3);

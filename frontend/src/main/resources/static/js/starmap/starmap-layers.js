@@ -90,6 +90,7 @@
  * @property {string} name what its switch says
  * @property {number} order its place among the layers; a higher one lies above
  * @property {boolean} on whether it starts switched on
+ * @property {boolean} [fixed] whether it always shows and has no switch
  * @property {(model: StarmapModel) => LayerData} supply supplies its data
  */
 
@@ -131,10 +132,10 @@ export class LayerRegistry {
      * Whether a layer is switched on.
      *
      * @param {MapLayer} layer the layer
-     * @returns {boolean} its switch, or its starting state while nobody switched it
+     * @returns {boolean} its switch, or its starting state while nobody switched it; true for a fixed one
      */
     isOn(layer) {
-        return this.switches.get(layer.id) ?? layer.on;
+        return layer.fixed === true || (this.switches.get(layer.id) ?? layer.on);
     }
 
     /**

@@ -696,6 +696,140 @@
         gap: var(--space-2);
     }
 
+    .route-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        font-size: var(--fs-sm);
+    }
+    .route-stop {
+        display: grid;
+        grid-template-columns: 26px minmax(0, 1fr);
+        align-items: center;
+        gap: 0 var(--space-2);
+        box-sizing: border-box;
+        width: 100%;
+        min-height: var(--touch-target);
+        padding: var(--space-1) var(--space-2);
+        background: none;
+        border: 0;
+        border-radius: var(--radius-sm);
+        color: var(--color-gray-1);
+        font: inherit;
+        text-align: left;
+    }
+    button.route-stop {
+        cursor: pointer;
+        transition: background-color 0.2s;
+    }
+    button.route-stop:hover {
+        background-color: var(--surface-card-hover);
+    }
+    .route-stop.is-current {
+        background-color: var(--control-selected-bg);
+    }
+    .route-stop__name {
+        color: var(--color-text-strong);
+        font-weight: var(--fw-bold);
+        overflow-wrap: anywhere;
+    }
+    .route-stop__sub {
+        grid-column: 2;
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-xs);
+    }
+    .route-stop.is-current > .route-stop__sub {
+        color: var(--color-gray-1);
+    }
+    .route-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        min-width: 22px;
+        height: 20px;
+        padding: 0 3px;
+        background-color: var(--path-tone);
+        border: 1.5px solid transparent;
+        border-radius: var(--radius-sm);
+        color: var(--color-canvas);
+        font-size: var(--fs-2xs);
+        font-weight: var(--fw-bold);
+        font-variant-numeric: tabular-nums;
+    }
+    .is-current > .route-badge {
+        border-color: var(--color-white);
+    }
+    .is-done > .route-badge {
+        background-color: color-mix(in srgb, var(--path-tone) 75%, var(--color-canvas));
+    }
+    .is-unknown > .route-badge {
+        background-color: transparent;
+        border: 1.5px dashed var(--path-tone);
+        color: var(--path-tone);
+    }
+    :is(.route-stop, .route-leg).is-done,
+    .route-stop.is-done > .route-stop__name {
+        color: var(--color-gray-2-text);
+        font-weight: var(--fw-regular);
+    }
+    .route-leg {
+        margin-left: calc(var(--space-2) + 12px);
+        padding: var(--space-1) var(--space-2) var(--space-2) calc(14px + var(--space-2));
+        border-left: 2px solid var(--color-gray-2);
+        font-variant-numeric: tabular-nums;
+    }
+    .route-leg.is-current {
+        border-left-color: var(--color-text-strong);
+    }
+    .route-leg.is-unknown {
+        border-left-style: dashed;
+    }
+    .route-leg__facts {
+        display: block;
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-xs);
+    }
+    .route-warning {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--space-1);
+        margin-top: var(--space-1);
+        color: var(--color-warning-text);
+        font-size: var(--fs-xs);
+    }
+    .route-stop > .route-warning {
+        grid-column: 2;
+    }
+    .route-warning > .krt-icon {
+        flex: none;
+        height: 1lh;
+    }
+    .route-avoid {
+        padding: var(--space-1) var(--space-3);
+        background-color: var(--surface-card);
+        border: var(--border-hairline);
+        border-radius: var(--radius-tile);
+    }
+    .route-avoid__hint {
+        display: none;
+        margin: 0 0 var(--space-2);
+        color: var(--color-warning-text);
+        font-size: var(--fs-xs);
+    }
+    .route-avoid:has(input:checked) {
+        border-color: var(--color-warning-text);
+    }
+    .route-avoid:has(input:checked) > .route-avoid__hint {
+        display: block;
+    }
+    @media (forced-colors: active) {
+        .route-stop.is-current,
+        .route-badge {
+            outline: 1px solid;
+        }
+    }
+
     .place-list {
         margin: 0;
         padding: 0;

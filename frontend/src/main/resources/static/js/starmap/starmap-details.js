@@ -84,9 +84,10 @@ export class PlaceDetails {
      * @param {DetailsParts} parts the elements
      * @param {StarmapModel} model the loaded objects
      * @param {DetailsTab[]} tabs the tabs in their order
-     * @param {() => void} onClose hears that the member closed the details
+     * @param {{ onClose: () => void, onMeasure: (id: string) => void }} handlers hears that the member
+     *     closed the details, or measures from the place
      */
-    constructor(parts, model, tabs, onClose) {
+    constructor(parts, model, tabs, { onClose, onMeasure }) {
         this.parts = parts;
         this.model = model;
         this.tabs = tabs;
@@ -98,6 +99,7 @@ export class PlaceDetails {
         parts.head.addEventListener('click', (event) => {
             const target = /** @type {Element} */ (event.target);
             if (target.closest('[data-details-close]')) onClose();
+            else if (target.closest('[data-details-measure]') && this.id) onMeasure(this.id);
         });
         parts.panel.addEventListener('keydown', (event) => {
             if (event.key === 'Escape' && !event.defaultPrevented) onClose();

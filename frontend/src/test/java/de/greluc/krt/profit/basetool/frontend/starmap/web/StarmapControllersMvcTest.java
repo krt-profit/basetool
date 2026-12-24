@@ -26,9 +26,11 @@ import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -42,6 +44,8 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MapEquipmentFact;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MapStockRow;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MapTradeTerminal;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasurementRequest;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasurementResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapPlaceDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopDto;
@@ -64,6 +68,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.filter.ShallowEtagHeaderFilter;
@@ -79,6 +84,7 @@ class StarmapControllersMvcTest {
   private static final String SYSTEM = "/starmap/systems/{id}";
   private static final String PLACE = "/starmap/places/{id}";
   private static final String BACKEND_PLACE = "/api/v1/starmap/places/{id}";
+  private static final String BACKEND_MEASUREMENTS = "/api/v1/starmap/measurements";
 
   @Autowired private WebApplicationContext context;
 
@@ -199,6 +205,50 @@ class StarmapControllersMvcTest {
     mockMvc
         .perform(get("/starmap/overview").with(oidcLogin()).accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isServiceUnavailable());
+  }
+
+  @Test
+  void aMeasurementIsRelayedAndNotStored() throws Exception {
+    MeasurementRequest request = new MeasurementRequest(List.of(LORVILLE, HURSTON), null, null);
+    when(backendApiClient.post(BACKEND_MEASUREMENTS, request, MeasurementResponse.class))
+        .thenReturn(new MeasurementResponse(List.of(), 2000.0, null, false, false, null));
+
+    mockMvc
+        .perform(measuring().with(oidcLogin()).with(csrf()))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+        .andExpect(jsonPath("$.metres").value(2000));
+    mockMvc
+        .perform(measuring().with(oidcLogin()).with(csrf().useInvalidToken()))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void aRefusedMeasurementKeepsItsReason() throws Exception {
+    when(backendApiClient.post(
+            eq(BACKEND_MEASUREMENTS),
+            ArgumentMatchers.any(MeasurementRequest.class),
+            eq(MeasurementResponse.class)))
+        .thenThrow(
+            new BackendServiceException(
+                "refused", null, 400, "BAD_REQUEST", null, List.of(), "Unknown point"));
+
+    mockMvc
+        .perform(measuring().with(oidcLogin()).with(csrf()))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.detail").value("Unknown point"));
+  }
+
+  /**
+   * Builds the request the page sends to measure between two places.
+   *
+   * @return the request without a member
+   */
+  private static MockHttpServletRequestBuilder measuring() {
+    return post("/starmap/measurements")
+        .contentType(MediaType.APPLICATION_JSON)
+        .accept(MediaType.APPLICATION_JSON)
+        .content("{\"points\":[\"" + LORVILLE + "\",\"" + HURSTON + "\"]}");
   }
 
   @Test

@@ -216,6 +216,15 @@ export class MapArea {
         this.go(level);
     }
 
+    /**
+     * Brings an object into view without choosing it.
+     *
+     * @param {string} id the object
+     */
+    look(id) {
+        this.act(() => this.navigator.look(id, this.stage.size()));
+    }
+
     /** Forgets the chosen object. */
     deselect() {
         this.act(() => this.navigator.deselect());
@@ -310,7 +319,7 @@ export class MapArea {
                 return;
             }
             const action = keyAction(event);
-            if (!action) return;
+            if (!action || (action.does === 'escape' && this.navigator.pick)) return;
             event.preventDefault();
             this.press(action, event.repeat);
         });

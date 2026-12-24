@@ -67,6 +67,12 @@ export class MapNavigator {
         this.view = view;
         /** @type {MapPlace} */
         this.standing = { focus: null, selected: null, cursor: null, listed: null };
+        /**
+         * Takes a star or place in place of the selection, or null while a choice selects.
+         *
+         * @type {((id: string) => void) | null}
+         */
+        this.pick = null;
         /** When the last zoom movement was, while a pause holds it back. */
         this.pausedAt = -Infinity;
         this.pulled = 0;
@@ -97,7 +103,8 @@ export class MapNavigator {
     }
 
     /**
-     * Opens a system or body, or chooses a star or place and brings it into view.
+     * Opens a system or body, or chooses a star or place and brings it into view. While something else
+     * takes the choice, nothing is selected.
      *
      * @param {string} id the system or object
      * @param {MapSize} size the map area
@@ -108,7 +115,21 @@ export class MapNavigator {
             this.go(id);
             return;
         }
-        this.go(this.model.homeOf(object), { selected: id, cursor: id });
+        this.pick?.(id);
+        this.go(this.model.homeOf(object), { selected: this.pick ? null : id, cursor: id });
+        this.view.bringIntoView(id, this.model, this.place.focus, size);
+    }
+
+    /**
+     * Goes to the level where an object has a marker and brings it into view without choosing it.
+     *
+     * @param {string} id the object
+     * @param {MapSize} size the map area
+     */
+    look(id, size) {
+        const object = this.model.objects.get(id);
+        if (!object) return;
+        this.go(this.model.parentOf(id), { cursor: id });
         this.view.bringIntoView(id, this.model, this.place.focus, size);
     }
 
@@ -144,7 +165,9 @@ export class MapNavigator {
                 listed: nearer ? null : node.members,
             };
         } else if (node.type === 'place' || node.type === 'star') {
-            this.place = { ...this.place, selected: node.id, cursor: node.id, listed: null };
+            this.pick?.(node.id);
+            const selected = this.pick ? null : node.id;
+            this.place = { ...this.place, selected, cursor: node.id, listed: null };
         } else {
             this.go(node.id);
         }

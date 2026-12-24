@@ -22,8 +22,13 @@ package de.greluc.krt.profit.basetool.frontend.starmap.client;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendClientHarness;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasurementRequest;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasurementResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapResponse;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.UUID;
+import okhttp3.mockwebserver.RecordedRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -75,5 +80,38 @@ class StarmapPageBackendClientTest {
               });
         });
     backend.expect("GET", "/api/v1/starmap");
+  }
+
+  @Test
+  void aMeasurementSendsItsPointsAndReadsEverySection() {
+    UUID lorville = UUID.fromString("57a70000-0000-4000-8000-000000000002");
+    backend.answerJson(
+        "{\"sections\":[{\"status\":\"KNOWN\",\"metres\":2000,\"straightMetres\":1500,"
+            + "\"seconds\":null,\"estimates\":[\"SURFACE_ARC\"],"
+            + "\"path\":[{\"starmapObjectId\":\""
+            + STANTON
+            + "\",\"gateway\":null},{\"starmapObjectId\":null,\"gateway\":\"Pyro\"}],"
+            + "\"steps\":[{\"kind\":\"TUNNEL\",\"metres\":0,\"entryGateway\":\"Pyro\","
+            + "\"exitGateway\":\"Stanton\"}],\"detour\":null,\"gap\":null,\"closures\":[]}],"
+            + "\"metres\":2000,\"seconds\":null,\"distanceEstimated\":true,"
+            + "\"timeEstimated\":false,\"drive\":null}");
+
+    MeasurementResponse measured =
+        client.measure(new MeasurementRequest(List.of(STANTON, lorville), null, null));
+
+    assertThat(measured).isNotNull();
+    assertThat(measured.metres()).isEqualTo(2000);
+    assertThat(measured.sections())
+        .singleElement()
+        .satisfies(section -> {
+          assertThat(section.straightMetres()).isEqualTo(1500);
+          assertThat(section.estimates()).containsExactly("SURFACE_ARC");
+          assertThat(section.path().getFirst().starmapObjectId()).isEqualTo(STANTON);
+          assertThat(section.path().getLast().gateway()).isEqualTo("Pyro");
+          assertThat(section.steps().getFirst().exitGateway()).isEqualTo("Stanton");
+        });
+    RecordedRequest request = backend.expect("POST", "/api/v1/starmap/measurements");
+    assertThat(request.getBody().readString(StandardCharsets.UTF_8))
+        .contains("\"points\":[\"" + STANTON + "\",\"" + lorville + "\"]");
   }
 }

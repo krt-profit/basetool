@@ -30,6 +30,7 @@ import { PlaceDetails } from '/js/starmap/starmap-details.js';
 import { LayerRegistry } from '/js/starmap/starmap-layers.js';
 import { levelHeading, listHeading, renderPlaceList } from '/js/starmap/starmap-list.js';
 import { StarmapLoader } from '/js/starmap/starmap-loader.js';
+import { Measuring } from '/js/starmap/starmap-measuring.js';
 import { bindMenu, renderMenu } from '/js/starmap/starmap-menu.js';
 import { StarmapModel } from '/js/starmap/starmap-model.js';
 import { renderNotes, RETRY_ALL, RETRY_GLOBE } from '/js/starmap/starmap-notes.js';
@@ -97,10 +98,14 @@ function initStarmap() {
     const loader = new StarmapLoader({
         readOverview: () => krtFetch.getJson(`${PAGE_URL}/overview`),
         readSystem: (id) => krtFetch.getJson(`${PAGE_URL}/systems/${encodeURIComponent(id)}`),
-        onOverview: (overview) => model.setOverview(overview),
+        onOverview: (overview) => {
+            model.setOverview(overview);
+            measuring.measurement.compare();
+        },
         onSystem: (system) => {
             model.setSystem(system);
             map.stage.forget();
+            measuring.measurement.compare();
         },
         onState: render,
     });
@@ -135,7 +140,17 @@ function initStarmap() {
         },
         model,
         [overviewTab, tradeTab, new ShopsTab((text) => map.say(text)), new StockTab()],
-        () => map.deselect(),
+        { onClose: () => map.deselect(), onMeasure: (id) => measuring.start(id) },
+    );
+    const measuring = new Measuring(
+        {
+            page: pageElement('starmap'),
+            list: panel,
+            toggle: pageElement('starmap-measure-toggle'),
+            section: pageElement('starmap-measure'),
+            body: pageElement('starmap-measure-body'),
+        },
+        { map, model, loader, layers, url: `${PAGE_URL}/measurements`, render },
     );
     window.addEventListener('focus', () => details.refresh());
     document.addEventListener('visibilitychange', () => {
@@ -211,7 +226,8 @@ function initStarmap() {
         const state = listState();
         renderCrumbs(crumbs, model, state.focus);
         heading.textContent = listHeading(state);
-        grip.textContent = heading.textContent;
+        grip.textContent = measuring.active ? measuring.heading() : heading.textContent;
+        measuring.render();
         renderPlaceList(list, state);
         details.show(state.selected);
         panels.follow(state.selected);
@@ -242,7 +258,9 @@ function initStarmap() {
             list.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
         }
         const step = describeStep(before, map.place, (id) => model.objects.get(id)?.name ?? '');
-        const said = [entered ? levelHeading(listState()) : '', step].filter(Boolean).join('. ');
+        const said = [entered ? levelHeading(listState()) : '', step, measuring.takeNews()]
+            .filter(Boolean)
+            .join('. ');
         if (said) map.say(said);
     }
 
@@ -272,11 +290,13 @@ function initStarmap() {
         renderMenu(menu, {
             views: map.viewNames,
             view,
-            layers: layers.layers.map((layer) => ({
-                id: layer.id,
-                name: layer.name,
-                on: layers.isOn(layer),
-            })),
+            layers: layers.layers
+                .filter(({ fixed }) => !fixed)
+                .map((layer) => ({
+                    id: layer.id,
+                    name: layer.name,
+                    on: layers.isOn(layer),
+                })),
             stars: choices.stars,
         });
         render();
@@ -324,6 +344,7 @@ function initStarmap() {
     });
     applyChoices();
     wantGlobe();
+    measuring.resume();
     loader.start();
 }
 

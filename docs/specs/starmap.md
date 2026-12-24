@@ -589,10 +589,10 @@ accepted this.
 - [x] An eleventh point is refused by the backend (`MeasurementControllerTest`).
 - [x] An object the map does not show gets the answer of an unknown one (`MeasurementServiceTest`,
   `MeasurementControllerTest`).
-- [ ] A point an admin hides while the chain is open is marked, keeps the other sections' values and
-  can be removed; the page sends no further request with it.
-- [ ] An eleventh point is refused by the page.
-- [ ] A reload keeps the chain; a new tab starts without one.
+- [x] A point an admin hides while the chain is open is marked, keeps the other sections' values and
+  can be removed; the page sends no further request with it (`starmap-measure.test.mjs`).
+- [x] An eleventh point is refused by the page (`starmap-measure.test.mjs`).
+- [x] A reload keeps the chain; a new tab starts without one (`starmap-measure.test.mjs`).
 
 #### REQ-MAP-002 — The distance of a section is the flown path
 
@@ -610,7 +610,7 @@ accepted this.
 - [x] A section past an obstructing planet carries the path over its waypoint and the straight line; one
   between two systems carries no straight line and names its gateways in order
   (`MeasurementServiceTest`).
-- [ ] The page shows both.
+- [x] The page shows both (`starmap-measure.test.mjs`).
 
 #### REQ-MAP-003 — A celestial body is measured to its surface
 
@@ -671,7 +671,7 @@ accepted this.
   (`MeasurementServiceTest`).
 - [x] One unknown section leaves the others' values and makes the total unknown
   (`MeasurementServiceTest`).
-- [ ] A backend error shows the failure state and keeps the chain.
+- [x] A backend error shows the failure state and keeps the chain (`starmap-measure.test.mjs`).
 
 #### REQ-MAP-007 — Measuring is a direct request that works whatever the trade-route switch says
 
@@ -724,7 +724,8 @@ accepted this.
 
 **Acceptance**
 
-- [ ] A chain of three points is built, shortened and ended by keyboard alone.
+- [x] A chain of three points is built, shortened and ended by keyboard alone
+  (`starmap-measure.test.mjs`).
 - [ ] A measuring point stays drawn when a filter is set that does not match it.
 
 ## Out of scope

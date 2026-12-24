@@ -25,9 +25,11 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.ReauthenticationReq
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.SessionGateRefusalException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -171,6 +173,8 @@ public final class BackendErrorResponses {
       body.putAll(problemProperties(e, properties));
     }
     return ResponseEntity.status(e.getStatusCode())
+        .headers(
+            headers -> retryAfter(e).ifPresent(wait -> headers.set(HttpHeaders.RETRY_AFTER, wait)))
         .contentType(MediaType.APPLICATION_PROBLEM_JSON)
         .body(body);
   }
@@ -187,6 +191,19 @@ public final class BackendErrorResponses {
   public static ResponseEntity<Object> propagateBackendError(
       @NotNull WebClientResponseException e) {
     return propagateBackendError(BackendErrorMapper.parseProblem(e));
+  }
+
+  /**
+   * Reads after what time the backend takes the next request.
+   *
+   * @param e the backend failure
+   * @return the value of its {@code Retry-After}, empty when the backend named none
+   */
+  @NotNull
+  private static Optional<String> retryAfter(@NotNull BackendServiceException e) {
+    return e.getCause() instanceof WebClientResponseException response
+        ? Optional.ofNullable(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER))
+        : Optional.empty();
   }
 
   /**

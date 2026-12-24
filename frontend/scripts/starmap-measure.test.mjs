@@ -1,0 +1,511 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * Tests of measuring on the starmap (REQ-MAP-001, REQ-MAP-002, REQ-MAP-006…008): the chain of points,
+ * when its values are asked for, what a missing point or a refusal leaves, the line on the map, and
+ * the way through it all by keyboard.
+ */
+
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { flattenModule } from './flatten-module.mjs';
+import { SYSTEM, open } from './starmap-page-harness.mjs';
+
+const source = flattenModule([
+    'starmap/starmap-measurement.js',
+    'starmap/starmap-measure-layer.js',
+]);
+globalThis.window = {
+    krtMapI18n: new Proxy({}, { get: (_target, key) => `${String(key)}{0}` }),
+    krtI18nText: (value) => value,
+};
+globalThis.document ??= { documentElement: { lang: 'de' } };
+const { Measurement, measureLayer, flightText, wayText } = vm.runInThisContext(
+    `(() => { ${source}\nreturn { Measurement, measureLayer, flightText, wayText }; })()`,
+);
+
+/** Waits until every promise that is due has run. */
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+/** A known section of a length. */
+const known = (metres, extra = {}) => ({ status: 'KNOWN', metres, estimates: [], ...extra });
+
+/** Answers a request with one section of 1,000 km per pair of points. */
+const answered = (points) => ({
+    status: 200,
+    measured: { sections: points.slice(1).map(() => known(1e6)) },
+    reason: null,
+    retryAfter: 0,
+});
+
+/** A refusal of a request. */
+const refusal = (status, extra = {}) => ({
+    status,
+    measured: null,
+    reason: null,
+    retryAfter: 0,
+    ...extra,
+});
+
+/** A measurement over the objects a to l of one loaded system, and what it did. */
+function chainOf({ ask = answered, state = 'ready' } = {}) {
+    const objects = new Map(
+        [...'abcdefghijkl'].map((id) => [id, { id, name: `Place ${id}`, systemId: 'stanton' }]),
+    );
+    const did = { asked: [], stored: [], waits: [], reread: [], measured: 0 };
+    const world = { state, onReread: () => {} };
+    const measurement = new Measurement({
+        ask: async (points) => {
+            did.asked.push(points.join(''));
+            return ask(points, did.asked.length);
+        },
+        reread: async (systems) => {
+            did.reread.push(systems);
+            world.onReread();
+            return true;
+        },
+        stateOf: () => world.state,
+        find: (id) => objects.get(id),
+        store: (points) => did.stored.push(points),
+        later: (run, seconds) => {
+            const wait = { run, seconds, stopped: false };
+            did.waits.push(wait);
+            return () => (wait.stopped = true);
+        },
+        onChange: () => {},
+        onMeasured: () => (did.measured += 1),
+    });
+    return { measurement, objects, did, world };
+}
+
+/** Starts a measurement and appends points. */
+async function measured(ids, options) {
+    const chain = chainOf(options);
+    chain.measurement.start();
+    for (const id of ids) {
+        chain.measurement.add(id);
+        await settle();
+    }
+    return chain;
+}
+
+{
+    const { measurement, did } = await measured('ab');
+    assert.deepEqual(did.asked, ['ab'], 'one point alone is not asked for');
+    measurement.add('c');
+    assert.deepEqual(
+        measurement.view().sections.map(({ state }) => state),
+        ['known', 'asked'],
+        'a value stays while another one is due',
+    );
+    assert.equal(measurement.view().total.state, 'asked');
+    await settle();
+    const { points, sections, total } = measurement.view();
+    assert.equal(points.map(({ letter }) => letter).join(''), 'ABC');
+    assert.equal(sections.length, 2);
+    assert.deepEqual({ ...total }, { state: 'known', metres: 2e6, seconds: null });
+    assert.equal(did.measured, 2);
+
+    measurement.takeBack();
+    await settle();
+    assert.equal(did.asked.length, 2, 'a value that is there is not asked for again');
+    assert.equal(measurement.view().total.metres, 1e6);
+}
+
+{
+    const { measurement } = await measured('abcdefghij');
+    assert.equal(measurement.add('k'), 'full', 'an eleventh point is refused by the page');
+    assert.equal(measurement.view().points.length, 10);
+    assert.equal(measurement.view().points.at(-1).letter, 'J');
+}
+
+{
+    const { measurement, objects } = await measured('a');
+    assert.equal(measurement.add('a'), 'same');
+    objects.get('b').mark = 'NOT_IN_GAME';
+    assert.equal(measurement.add('b'), 'unfit');
+    assert.equal(measurement.add('unknown'), 'unfit');
+    assert.equal(measurement.view().points.length, 1);
+}
+
+{
+    let gone = false;
+    const { measurement, objects, did, world } = await measured('abcd', {
+        ask: (points) => (points.includes('b') && gone ? refusal(400) : answered(points)),
+    });
+    gone = true;
+    world.onReread = () => {
+        objects.delete('b');
+        measurement.compare();
+    };
+    measurement.add('e');
+    await settle();
+    await settle();
+    const { points, sections, total } = measurement.view();
+    assert.deepEqual(
+        points.map(({ state }) => state),
+        ['there', 'missing', 'there', 'there', 'there'],
+    );
+    assert.equal(points[1].name, 'Place b', 'a missing point keeps its last name');
+    assert.equal(points[1].letter, 'B');
+    assert.deepEqual(
+        sections.map(({ state }) => state),
+        ['broken', 'broken', 'known', 'known'],
+    );
+    assert.equal(total.state, 'broken');
+    assert.equal(total.metres, null);
+    assert.equal(did.asked.at(-1), 'cde', 'no request carries the missing point');
+
+    measurement.remove(1);
+    await settle();
+    assert.equal(did.asked.at(-1), 'acde', 'the neighbours are joined and measured');
+    assert.equal(measurement.view().total.state, 'known');
+}
+
+{
+    const { measurement, objects } = await measured('aba');
+    objects.delete('b');
+    measurement.compare();
+    measurement.remove(1);
+    assert.deepEqual(
+        measurement.view().points.map(({ id }) => id),
+        ['a'],
+        'two equal neighbours become one point',
+    );
+}
+
+{
+    const { measurement, did } = await measured('ab', {
+        ask: () => refusal(400, { reason: 'too far' }),
+    });
+    await settle();
+    const { state, reason, sections, points } = measurement.view();
+    assert.equal(state, 'failed', 'a refusal while no point is missing is a failure');
+    assert.equal(reason, 'too far');
+    assert.equal(sections[0].state, 'open', 'a failure never reads as unknown');
+    assert.equal(points.length, 2);
+    assert.deepEqual([...did.reread[0]], ['stanton']);
+}
+
+{
+    const { measurement, did } = await measured('ab', {
+        ask: (points, count) => (count === 1 ? refusal(503) : answered(points)),
+    });
+    assert.equal(measurement.view().state, 'failed');
+    assert.equal(did.reread.length, 0);
+    measurement.measure();
+    await settle();
+    assert.equal(measurement.view().total.metres, 1e6, 'a second try brings the values');
+}
+
+{
+    const { measurement, did } = await measured('abc', {
+        ask: (points, count) => (count === 2 ? refusal(429, { retryAfter: 7 }) : answered(points)),
+    });
+    assert.equal(measurement.view().state, 'limited');
+    assert.equal(measurement.view().sections[0].state, 'known', 'the last result stays');
+    assert.equal(did.waits[0].seconds, 7);
+    did.waits[0].run();
+    await settle();
+    assert.equal(measurement.view().total.metres, 2e6);
+
+    measurement.end();
+    assert.equal(did.stored.at(-1), null, 'an ended measurement is forgotten');
+}
+
+{
+    const { measurement, did } = await measured('abc', {
+        ask: (points, count) => (count === 2 ? refusal(429) : answered(points)),
+    });
+    measurement.takeBack();
+    assert.equal(did.waits[0].stopped, true, 'a change takes the place of the waiting request');
+}
+
+{
+    const release = [];
+    const { measurement } = await measured('abc', {
+        ask: (points, count) =>
+            new Promise((resolve) =>
+                release.push(() => resolve(count === 1 ? refusal(503) : answered(points))),
+            ),
+    });
+    release[1]();
+    await settle();
+    release[0]();
+    await settle();
+    assert.equal(measurement.view().total.metres, 2e6);
+    assert.equal(measurement.view().state, 'rest', 'an answer that comes too late changes nothing');
+}
+
+{
+    const { measurement, did, world } = chainOf({ state: 'loading' });
+    const stored = [
+        { id: 'a', name: 'Old name', systemId: 'stanton' },
+        { id: 'gone', name: 'Lost', systemId: 'stanton' },
+        { id: 'b', name: 'Place b', systemId: 'stanton' },
+        { id: 'c', name: 'Place c', systemId: 'stanton' },
+    ];
+    measurement.start(stored);
+    await settle();
+    assert.equal(did.asked.length, 0, 'nothing is asked before the points are compared');
+    assert.equal(measurement.view().state, 'asked');
+    world.state = 'failed';
+    assert.equal(measurement.view().state, 'failed', 'points that cannot be read are a failure');
+    world.state = 'ready';
+    measurement.compare();
+    await settle();
+    assert.equal(measurement.view().points[0].name, 'Place a');
+    assert.equal(measurement.view().points[1].state, 'missing');
+    assert.deepEqual(did.asked, ['bc']);
+}
+
+{
+    const { measurement } = await measured('ab', {
+        ask: () => ({
+            ...answered(['a', 'b']),
+            measured: { sections: [{ status: 'UNKNOWN', metres: null, gap: 'NO_DISTANCE' }] },
+        }),
+    });
+    const { sections, total } = measurement.view();
+    assert.equal(sections[0].state, 'unknown');
+    assert.deepEqual({ ...total }, { state: 'unknown', metres: null, seconds: null });
+}
+
+{
+    const point = (id, letter, state = 'there') => ({ id, name: id, letter, state });
+    const view = {
+        points: [point('a', 'A'), point('b', 'B'), point('c', 'C', 'missing'), point('d', 'D')],
+        sections: [
+            {
+                state: 'known',
+                section: known(12_500_000_000, {
+                    seconds: 125,
+                    path: [
+                        { starmapObjectId: 'a' },
+                        { gateway: 'No marker' },
+                        { starmapObjectId: 'gate' },
+                        { starmapObjectId: 'exit' },
+                        { starmapObjectId: 'b' },
+                    ],
+                    steps: [
+                        { kind: 'JUMP' },
+                        { kind: 'JUMP' },
+                        { kind: 'TUNNEL' },
+                        { kind: 'ARC' },
+                    ],
+                }),
+            },
+            { state: 'broken', section: null },
+            { state: 'broken', section: null },
+        ],
+    };
+    const { paths, badges, single, named } = measureLayer(view, true);
+    assert.equal(paths.length, 1, 'the line breaks off at a missing point');
+    assert.deepEqual([...paths[0].points], ['a', 'gate', 'exit', 'b']);
+    assert.deepEqual([...paths[0].ways], ['line', 'tunnel', 'arc']);
+    assert.equal(paths[0].look, 'measure');
+    assert.match(paths[0].label, /^about12,5 Gm · 2:05 min$/);
+    assert.deepEqual(
+        [...badges].map(({ text }) => text),
+        ['A', 'B', 'D'],
+    );
+    assert.deepEqual([...single], ['a', 'b', 'd']);
+    assert.deepEqual([...named], ['a', 'b', 'd'], 'a narrow page names the points alone');
+    assert.equal(measureLayer(view, false).named, undefined);
+
+    const gap = measureLayer(
+        { points: view.points.slice(0, 2), sections: [{ state: 'unknown', section: {} }] },
+        false,
+    );
+    assert.equal(gap.paths[0].state, 'unknown');
+    assert.match(gap.paths[0].label, /^measure\.unknown/);
+}
+
+{
+    assert.equal(flightText(42.4), '42 s');
+    assert.equal(flightText(59.6), '1:00 min');
+    assert.equal(flightText(3_725), '1:02:05 h');
+    assert.equal(wayText(750), 'about750 m');
+    assert.equal(wayText(999_960), 'about1 Mm', 'a rounded value never reads as 1,000 of a unit');
+    assert.equal(wayText(1_234_000), 'about1,2 Mm');
+}
+
+/** Answers every section with a flown path beside a longer straight line. */
+const flown = ({ points }) =>
+    Promise.resolve({
+        ok: true,
+        status: 200,
+        body: {
+            sections: points.slice(1).map((to, at) =>
+                known(2_000_000, {
+                    straightMetres: 1_500_000,
+                    path: [{ starmapObjectId: points[at] }, { starmapObjectId: to }],
+                    steps: [{ kind: 'JUMP', metres: 2_000_000 }],
+                }),
+            ),
+        },
+    });
+
+const panelOf = (page) => page.element('starmap-measure-body').markup;
+
+{
+    const tab = new Map();
+    const page = await open({ measure: flown, tab });
+    const toggle = page.element('starmap-measure-toggle');
+    assert.equal(page.element('starmap-measure').hidden, true);
+    await page.click('starmap-list', { mapId: 'stanton' });
+    toggle.fire('click');
+    await page.rest();
+    assert.equal(toggle.getAttribute('aria-pressed'), 'true');
+    assert.equal(page.element('starmap-measure').hidden, false);
+    assert.match(page.voice(), /measure\.started/);
+    assert.match(panelOf(page), /measure\.first/);
+
+    await page.click('starmap-list', { mapId: 'twin-a' });
+    assert.match(page.voice(), /A: twin-a/);
+    assert.equal(page.element('starmap-details').hidden, true, 'measuring opens no details');
+    await page.click('starmap-list', { mapId: 'twin-a' });
+    assert.match(page.voice(), /measure\.same/);
+    assert.match(panelOf(page), /measure\.same/);
+    await page.click('starmap-list', { mapId: 'lorville' });
+    await page.click('starmap-list', { mapId: 'twin-b' });
+    assert.deepEqual(page.measured.at(-1), ['twin-a', 'lorville', 'twin-b']);
+    assert.match(page.voice(), /measure\.total/, 'the total is said once it is there');
+    assert.match(panelOf(page), /about2 Mm/);
+    assert.match(panelOf(page), /measure\.straight/, 'the straight line stands beside the path');
+    assert.equal((panelOf(page).match(/data-measure-point=/g) || []).length, 3);
+    for (const letter of 'AC') {
+        assert.match(page.drawing.markup, new RegExp(`>${letter}<`), 'the map carries the letters');
+    }
+
+    const again = await open({ measure: flown, tab });
+    assert.equal(again.element('starmap-measure').hidden, false, 'a reload keeps the chain');
+    assert.deepEqual(again.measured.at(-1), ['twin-a', 'lorville', 'twin-b']);
+    const other = await open({ measure: flown });
+    assert.equal(other.element('starmap-measure').hidden, true, 'a new tab starts without one');
+
+    await page.click('starmap-measure-body', { measureDo: 'back' });
+    assert.equal((panelOf(page).match(/data-measure-point=/g) || []).length, 2);
+    assert.match(page.voice(), /measure\.taken/);
+
+    let stopped = 0;
+    page.element('starmap').fire('keydown', {
+        key: 'Escape',
+        preventDefault: () => (stopped += 1),
+    });
+    await page.rest();
+    assert.equal(stopped, 1);
+    assert.equal(page.element('starmap-measure').hidden, true, 'Escape ends the measurement');
+    assert.equal(toggle.getAttribute('aria-pressed'), 'false');
+    assert.equal(tab.size, 0);
+    await page.click('starmap-list', { mapId: 'twin-a' });
+    assert.equal(page.element('starmap-details').hidden, false, 'a choice selects again');
+
+    await page.click('starmap-details-head', { detailsMeasure: '' });
+    assert.match(panelOf(page), /twin-a/, 'Von hier messen begins at the place');
+    assert.equal(page.element('starmap-details').hidden, true);
+}
+
+{
+    const page = await open({ measure: flown });
+    assert.doesNotMatch(page.element('starmap-menu').parts['[data-map-layers]'].markup, /measure/);
+    page.element('starmap-measure-toggle').fire('click');
+    await page.click('starmap-list', { mapId: 'stanton' });
+    await page.click('starmap-list', { mapId: 'hurston' });
+    assert.match(page.crumbs(), /aria-current="true">hurston/, 'choosing a body enters it');
+    assert.match(panelOf(page), /measure\.body/);
+    await page.click('starmap-measure-body', { measureDo: 'body' });
+    assert.match(page.voice(), /A: hurston/);
+}
+
+{
+    const page = await open({ measure: flown });
+    await page.click('starmap-list', { mapId: 'stanton' });
+    page.element('starmap-measure-toggle').fire('click');
+    const letters = () => (panelOf(page).match(/route-badge--measure">[A-J]/g) || []).length;
+    await page.press('ArrowRight');
+    await page.press('Enter');
+    assert.equal(letters(), 1, 'a key on the map appends the object it stands on');
+    for (const mapId of ['twin-a', 'twin-b']) {
+        assert.match(page.list(), new RegExp(`<button[^>]*data-map-id="${mapId}"`));
+        await page.click('starmap-list', { mapId });
+    }
+    assert.equal(letters(), 3, 'so does a row of the list, which is a button');
+    assert.match(panelOf(page), /<button[^>]*data-measure-do="back"/);
+    assert.equal(page.element('starmap-details').hidden, true);
+    await page.click('starmap-measure-body', { measureDo: 'back' });
+    assert.equal(letters(), 2);
+    page.element('starmap').fire('keydown', { key: 'Escape' });
+    assert.equal(page.element('starmap-measure').hidden, true);
+}
+
+{
+    const page = await open({ measure: flown, pageWidth: 400 });
+    page.element('starmap-measure-toggle').fire('click');
+    const field = page.element('starmap-search');
+    field.value = 'twin';
+    page.element('starmap').fire('keydown', { key: 'Escape', target: field });
+    assert.equal(page.element('starmap-measure').hidden, false, 'Escape empties the search first');
+}
+
+{
+    let hidden = false;
+    const page = await open({
+        measure: (payload) =>
+            hidden && payload.points.includes('twin-b')
+                ? Promise.resolve({ ok: false, status: 400, body: { detail: 'unknown point' } })
+                : flown(payload),
+        readSystem: () =>
+            Promise.resolve(
+                hidden
+                    ? { ...SYSTEM, objects: SYSTEM.objects.filter(({ id }) => id !== 'twin-b') }
+                    : SYSTEM,
+            ),
+    });
+    await page.click('starmap-list', { mapId: 'stanton' });
+    page.element('starmap-measure-toggle').fire('click');
+    for (const mapId of ['lorville', 'twin-a', 'twin-b']) {
+        await page.click('starmap-list', { mapId });
+    }
+    hidden = true;
+    const before = page.measured.length;
+    await page.click('starmap-list', { mapId: 'twin-c' });
+    assert.match(panelOf(page), /measure\.missing.*data-measure-remove="2"/s);
+    assert.doesNotMatch(panelOf(page), /unknown point/);
+    assert.equal(page.measured.length, before + 1, 'only the refused request carries the point');
+    await page.click('starmap-measure-body', { measureRemove: '2' });
+    assert.deepEqual(page.measured.at(-1), ['lorville', 'twin-a', 'twin-c']);
+    assert.doesNotMatch(panelOf(page), /measure\.missing/);
+}
+
+{
+    const page = await open({
+        measure: () => Promise.resolve({ ok: false, status: 503, body: null }),
+    });
+    await page.click('starmap-list', { mapId: 'stanton' });
+    page.element('starmap-measure-toggle').fire('click');
+    await page.click('starmap-list', { mapId: 'twin-a' });
+    await page.click('starmap-list', { mapId: 'lorville' });
+    assert.match(panelOf(page), /role="alert".*measure\.failed.*data-measure-do="retry"/s);
+    assert.match(panelOf(page), /twin-a.*lorville/s, 'a failure keeps the chain');
+    assert.doesNotMatch(panelOf(page), /measure\.unknown/);
+}
+
+console.log('ok - measuring on the starmap');

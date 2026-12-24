@@ -1696,6 +1696,21 @@ val testStarmapStepsJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/fake-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/starmap-page-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testStarmapMeasureJs =
+  registerNodeScriptTest(
+    "testStarmapMeasureJs",
+    "Tests of measuring on the starmap: the chain of points, its values, its line and its controls.",
+    "scripts/starmap-measure.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/fake-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/starmap-page-harness.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
@@ -2058,6 +2073,7 @@ tasks.named("check").configure {
     testStarmapStockJs,
     testStarmapSurfaceJs,
     testStarmapStepsJs,
+    testStarmapMeasureJs,
     testStarmapWaysJs,
     testLoanerMatrixJs,
     testLoanerPairsJs,

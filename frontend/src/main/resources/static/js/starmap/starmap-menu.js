@@ -100,6 +100,7 @@ export function bindMenu(menu, { onView, onLayer, onStars }) {
     });
     menu.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape' || panel.hidden) return;
+        event.preventDefault();
         show(false);
         button.focus();
     });

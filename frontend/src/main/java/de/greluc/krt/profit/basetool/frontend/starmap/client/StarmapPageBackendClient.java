@@ -22,6 +22,8 @@ package de.greluc.krt.profit.basetool.frontend.starmap.client;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasurementRequest;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasurementResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapPlaceDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopItemDto;
@@ -41,6 +43,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class StarmapPageBackendClient {
 
+  private static final String MEASUREMENTS = "/api/v1/starmap/measurements";
   private static final String PLACE = "/api/v1/starmap/places/{id}";
   private static final String TRADE = PLACE + "/trade";
   private static final String SHOPS = PLACE + "/shops";
@@ -123,6 +126,17 @@ public class StarmapPageBackendClient {
   @Nullable
   public StarmapStockSectionDto stockSection(@NotNull UUID id, @NotNull String section, int page) {
     return backendApiClient.get(STOCK_SECTION, StarmapStockSectionDto.class, id, section, page);
+  }
+
+  /**
+   * Measures the way over a chain of points. It stores nothing.
+   *
+   * @param request the points and conditions
+   * @return the sections and the total, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public MeasurementResponse measure(@NotNull MeasurementRequest request) {
+    return backendApiClient.post(MEASUREMENTS, request, MeasurementResponse.class);
   }
 
   /**
