@@ -17,14 +17,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** Says on the map what was changed and takes it back (REQ-MAP-019). It stays until the next step. */
+/** Says on the map what happened, some of it with a way back (REQ-MAP-019, REQ-MAP-033). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { updateRegion } from '/js/starmap/starmap-region.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 
-/** The note. */
-export class UndoNote {
+/** The message, which stays until the member's next step. */
+export class MapMessage {
     /** @param {HTMLElement} region the live region it stands in */
     constructor(region) {
         this.region = region;
@@ -40,20 +40,21 @@ export class UndoNote {
     }
 
     /**
-     * Shows the note.
+     * Shows a message.
      *
-     * @param {string} text what was changed
-     * @param {() => void} undo takes it back
+     * @param {string} text what happened
+     * @param {(() => void) | null} [undo] takes it back, or null when nothing can
      */
-    show(text, undo) {
+    show(text, undo = null) {
         this.undo = undo;
+        const back = krtHtml` <button type="button" class="map-note__action" data-map-undo>${mapText('undo')}</button>`;
         updateRegion(
             this.region,
-            krtHtml`<p class="map-note">${text} <button type="button" class="map-note__action" data-map-undo>${mapText('undo')}</button></p>`,
+            krtHtml`<p class="map-note">${text}${undo === null ? '' : back}</p>`,
         );
     }
 
-    /** Takes the note away. */
+    /** Takes the message away. */
     clear() {
         this.undo = null;
         updateRegion(this.region, krtHtml``);

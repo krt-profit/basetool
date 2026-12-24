@@ -188,6 +188,12 @@ export class StarmapModel {
     constructor() {
         /** @type {Map<string, MapSystem>} */
         this.systems = new Map();
+        /**
+         * The checksums of the loaded star systems.
+         *
+         * @type {Map<string, string>}
+         */
+        this.checksums = new Map();
         /** @type {ApiDto<'StarmapConnectionDto'>[]} */
         this.connections = [];
         /** @type {Map<string, MapObject>} */
@@ -205,7 +211,7 @@ export class StarmapModel {
     }
 
     /**
-     * Takes the overview over.
+     * Takes the overview over and forgets the star systems it no longer names.
      *
      * @param {MapOverview} overview the systems and jump connections
      */
@@ -223,6 +229,9 @@ export class StarmapModel {
             ]),
         );
         this.connections = overview.connections;
+        for (const id of [...this.checksums.keys()]) {
+            if (!this.systems.has(id)) this.take(id, []);
+        }
     }
 
     /**
@@ -231,13 +240,25 @@ export class StarmapModel {
      * @param {MapSystemAnswer} answer the system
      */
     setSystem(answer) {
+        this.take(
+            answer.id,
+            answer.objects.map((dto) => toMapObject(dto, answer)),
+        );
+        this.checksums.set(answer.id, answer.checksum);
+    }
+
+    /**
+     * Holds the objects of one star system in place of those it had.
+     *
+     * @param {string} id the star system
+     * @param {MapObject[]} objects its objects, none for one that is gone
+     */
+    take(id, objects) {
         for (const object of [...this.objects.values()]) {
-            if (object.systemId === answer.id) this.objects.delete(object.id);
+            if (object.systemId === id) this.objects.delete(object.id);
         }
-        for (const dto of answer.objects) {
-            const object = toMapObject(dto, answer);
-            this.objects.set(object.id, object);
-        }
+        this.checksums.delete(id);
+        for (const object of objects) this.objects.set(object.id, object);
         this.children = new Map();
         for (const object of this.objects.values()) {
             const parent = this.parentOf(object.id) || object.systemId;

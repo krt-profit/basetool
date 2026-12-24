@@ -43,10 +43,23 @@ final class FreshAnswers {
    */
   @NotNull
   static <T> ResponseEntity<T> fresh(@NotNull Supplier<T> read) {
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(answered(read));
+  }
+
+  /**
+   * Reads an answer of the backend.
+   *
+   * @param read reads it
+   * @param <T> the type of the answer
+   * @return the answer
+   * @throws ResponseStatusException {@code 502} when the backend sent none
+   */
+  @NotNull
+  static <T> T answered(@NotNull Supplier<T> read) {
     T answer = withBackendStatus(read);
     if (answer == null) {
       throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "The backend sent no answer.");
     }
-    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(answer);
+    return answer;
   }
 }

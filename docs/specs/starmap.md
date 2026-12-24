@@ -150,16 +150,17 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - A visibility override, a place link, a shop link, a storage place or a surface type an admin
   changes announces the room `catalogue` beside `catalogue-admin` and empties the frontend's
   catalogue.
-- Stock is read again only while its tab is open or a stock switch is on.
+- Stock is read again only while its tab or the details of a star system or celestial body are open, or
+  a stock switch is on.
 - A changed value is highlighted briefly in its row. A list is sorted again only when it is opened or
   searched anew, so no row jumps away under the reader.
 - An account outside the roles of the room `catalogue` sees a change on its next load.
 
 **Acceptance**
 
-- [ ] An admin's visibility change raises the hint on another member's open map, and a price sync does
+- [x] An admin's visibility change raises the hint on another member's open map, and a price sync does
   not.
-- [ ] Applying the hint keeps the selected object, its tab and the filters.
+- [x] Applying the hint keeps the selected object, its tab and the filters.
 
 ### Place details
 
@@ -511,8 +512,8 @@ accepted this.
 
 **Acceptance**
 
-- [ ] A copied address opens the same object, tab and filters for another member.
-- [ ] A link to a moved id opens the place it redirects to.
+- [x] A copied address opens the same object, tab and filters for another member.
+- [x] A link to a moved id opens the place it redirects to.
 
 #### REQ-MAP-034 — A map symbol leads from a place name to the map, and the map leads back
 

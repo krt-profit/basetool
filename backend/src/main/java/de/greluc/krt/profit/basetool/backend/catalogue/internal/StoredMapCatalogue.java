@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MapCatalogueFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectVisibility;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapRedirectReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapStationLink;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapSystemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapUexName;
@@ -46,7 +47,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-class StoredMapCatalogue implements MapCatalogueReader {
+class StoredMapCatalogue implements MapCatalogueReader, MapRedirectReader {
 
   private static final Sort BY_ID = Sort.by("id");
 
@@ -54,6 +55,7 @@ class StoredMapCatalogue implements MapCatalogueReader {
   private final StarSystemRepository starSystems;
   private final MapPlaceContentsReader contents;
   private final StarmapVisibility visibility;
+  private final StarmapObjectRedirectRepository redirects;
 
   @NotNull
   @Override
@@ -69,6 +71,12 @@ class StoredMapCatalogue implements MapCatalogueReader {
                     Boolean.TRUE.equals(system.getIsAvailableLive())))
             .toList(),
         factsOf(rows, rows, systems, contents.all()));
+  }
+
+  @NotNull
+  @Override
+  public Optional<UUID> redirectOf(@NotNull UUID formerId) {
+    return redirects.findTarget(formerId);
   }
 
   /**

@@ -18,42 +18,54 @@
  */
 
 /**
- * The starmap page (REQ-MAP-013, REQ-MAP-025, REQ-MAP-031, REQ-MAP-032): loads the systems one after
- * the other and keeps breadcrumb, place list, details, notes and menu in step with the map.
+ * The starmap page (REQ-MAP-013, REQ-MAP-014, REQ-MAP-025, REQ-MAP-031, REQ-MAP-032, REQ-MAP-033): loads
+ * the systems one after the other and keeps address, breadcrumb, place list, details, notes and menu in
+ * step with the map.
  */
 
-import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { GLOBE_VIEW, MapArea } from '/js/starmap/starmap-area.js';
+import { AddressBar } from '/js/starmap/starmap-address-bar.js';
 import { AreaDetails } from '/js/starmap/starmap-area-details.js';
 import { readChoices, storeChoices } from '/js/starmap/starmap-choices.js';
 import { renderCrumbs } from '/js/starmap/starmap-crumbs.js';
-import { PlaceDetails } from '/js/starmap/starmap-details.js';
+import { FIRST_TAB, PlaceDetails } from '/js/starmap/starmap-details.js';
 import { MapFiltering } from '/js/starmap/starmap-filtering.js';
 import { LayerRegistry } from '/js/starmap/starmap-layers.js';
 import { levelHeading, listHeading, renderPlaceList } from '/js/starmap/starmap-list.js';
+import { joinRoom } from '/js/starmap/starmap-live-rooms.js';
 import { StarmapLoader } from '/js/starmap/starmap-loader.js';
 import { bindMenu, renderMenu } from '/js/starmap/starmap-menu.js';
+import { MapMessage } from '/js/starmap/starmap-message.js';
 import { isPlace, StarmapModel } from '/js/starmap/starmap-model.js';
 import { renderNotes, RETRY_ALL, RETRY_GLOBE } from '/js/starmap/starmap-notes.js';
 import { overviewTab } from '/js/starmap/starmap-overview-tab.js';
 import { SidePanels } from '/js/starmap/starmap-panels.js';
+import {
+    readObject,
+    readOffers,
+    readOverview,
+    readStockPlaces,
+    readSystem,
+} from '/js/starmap/starmap-reads.js';
 import { findPlaces } from '/js/starmap/starmap-search.js';
 import { lowerFullSheet, raiseSheet } from '/js/starmap/starmap-sheet.js';
 import { ShopsTab } from '/js/starmap/starmap-shops-tab.js';
 import { stockSigns } from '/js/starmap/starmap-signs.js';
 import { StockTab } from '/js/starmap/starmap-stock-tab.js';
+import { STOCK_BLOCKS } from '/js/starmap/starmap-stock-places.js';
+import { MapTarget, RETRY_TARGET } from '/js/starmap/starmap-target.js';
 import { mapText } from '/js/starmap/starmap-text.js';
-import { tradeTab } from '/js/starmap/starmap-trade-tab.js';
-import { UndoNote } from '/js/starmap/starmap-undo-note.js';
+import { TradeTab } from '/js/starmap/starmap-trade-tab.js';
+import { MapUpdates, RETRY_UPDATES } from '/js/starmap/starmap-updates.js';
 import { describeStep } from '/js/starmap/starmap-voice.js';
 
-/** @import { Good, GoodAnswer } from '/js/starmap/starmap-good.js' */
 /** @import { ListState } from '/js/starmap/starmap-list.js' */
 /** @import { Pending, SearchState } from '/js/starmap/starmap-search-list.js' */
+/** @import { MapAddress } from '/js/starmap/starmap-address.js' */
+/** @import { MapOverview, MapSystemAnswer } from '/js/starmap/starmap-model.js' */
 /** @import { MapPlace } from '/js/starmap/starmap-navigator.js' */
-
-/** The page's path, also the base of its reads. */
-const PAGE_URL = '/starmap';
+/** @import { StockBlock } from '/js/starmap/starmap-stock-places.js' */
+/** @import { ObjectAddress } from '/js/starmap/starmap-target.js' */
 
 /** How long the list waits for a moving map to rest, in milliseconds. */
 const LIST_DELAY = 90;
@@ -71,17 +83,6 @@ function pageElement(id) {
     const el = document.getElementById(id);
     if (!el) throw new Error(`The starmap page has no #${id}`);
     return el;
-}
-
-/**
- * Reads the places of a commodity or item.
- *
- * @param {Good} good the good
- * @returns {Promise<GoodAnswer>} its places
- */
-function readOffers({ type, id, side }) {
-    const query = type === 'commodity' ? { id, side } : { id };
-    return krtFetch.getJson(`${PAGE_URL}/matches/${type}?${new URLSearchParams(query)}`);
 }
 
 /** Runs the page. */
@@ -105,7 +106,7 @@ function initStarmap() {
     Object.entries(choices.layers).forEach(([id, on]) => layers.switchTo(id, on));
 
     const model = new StarmapModel();
-    const undoNote = new UndoNote(pageElement('starmap-message'));
+    const message = new MapMessage(pageElement('starmap-message'));
     const filtering = new MapFiltering(
         {
             menu: pageElement('starmap-filter'),
@@ -116,7 +117,7 @@ function initStarmap() {
         { model, layers, choices },
         {
             offers: readOffers,
-            stock: (block) => krtFetch.getJson(`${PAGE_URL}/matches/stock?block=${block}`),
+            stock: readStockPlaces,
         },
         {
             onChange: () => {
@@ -124,7 +125,7 @@ function initStarmap() {
                 render();
             },
             onChoice: () => {
-                undoNote.clear();
+                message.clear();
                 applyChoices();
             },
             onResult: () => {
@@ -141,8 +142,8 @@ function initStarmap() {
     let search = { term: '', area: /** @type {string | null} */ (null) };
 
     const loader = new StarmapLoader({
-        readOverview: () => krtFetch.getJson(`${PAGE_URL}/overview`),
-        readSystem: (id) => krtFetch.getJson(`${PAGE_URL}/systems/${encodeURIComponent(id)}`),
+        readOverview,
+        readSystem,
         onOverview: (overview) => model.setOverview(overview),
         onSystem: (system) => {
             model.setSystem(system);
@@ -150,6 +151,30 @@ function initStarmap() {
         },
         onState: render,
     });
+    const addressBar = new AddressBar(({ object, tab }) => {
+        if (object === null) byItself(() => map.go(null));
+        else target.seek(object, tab);
+    });
+    const linked = addressBar.address;
+    /** Whether the map moves without a step of the member. */
+    let moves = false;
+    const target = new MapTarget(locate, {
+        onState: render,
+        onOpen: openLinked,
+        onMissing: () => {
+            addressBar.settle(address().object);
+            message.show(mapText('notFound'));
+        },
+    });
+    const updates = new MapUpdates({
+        readOverview,
+        readSystem,
+        known: () =>
+            new Map([...model.systems.keys()].map((id) => [id, model.checksums.get(id) ?? null])),
+        onState: render,
+        onApply: takeUpdates,
+    });
+    const hint = pageElement('starmap-updates');
     const map = new MapArea(
         {
             canvas: /** @type {SVGSVGElement} */ (
@@ -193,7 +218,7 @@ function initStarmap() {
                 const picked = filtering.pick(event);
                 if (picked === null) return;
                 map.deselect();
-                undoNote.show(mapText('filter.set', picked.names.join(', ')), picked.undo);
+                message.show(mapText('filter.set', picked.names.join(', ')), picked.undo);
             },
             onGood: (good) =>
                 filtering.setGood(good && { ...good, side: model.filter.good?.side ?? 'BUY' }),
@@ -204,8 +229,8 @@ function initStarmap() {
     const details = new PlaceDetails(
         detailsParts,
         model,
-        [overviewTab, tradeTab, new ShopsTab((text) => map.say(text)), new StockTab()],
-        () => map.deselect(),
+        [overviewTab, new TradeTab(), new ShopsTab((text) => map.say(text)), new StockTab()],
+        { onClose: () => map.deselect(), onTab: showAddress },
     );
     window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', () => {
@@ -219,11 +244,128 @@ function initStarmap() {
         details: detailsPanel,
     });
 
-    /** Reads stock and prices on screen again, which have no other way to stay current. */
+    /** Reads the stock on screen again, some of which has no other way to stay current. */
     function refresh() {
         details.refresh();
-        filtering.refresh();
+        filtering.readStock();
+        updates.lookAfterFailure();
+    }
+
+    /**
+     * Reads stock on screen again because it changed.
+     *
+     * @param {StockBlock[]} blocks the blocks it may have changed in
+     */
+    function followStock(blocks) {
+        details.follow('stock');
+        filtering.stockChanged(blocks);
+    }
+
+    /** Reads the prices on screen again because they may have changed. */
+    function followPrices() {
+        details.follow('prices');
+        filtering.pricesChanged();
         area.refresh();
+    }
+
+    /** Joins the rooms in which others announce their changes. */
+    function joinRooms() {
+        joinRoom('catalogue', {
+            catalogue: followPrices,
+            starmap: () => {
+                if (loader.overview === 'ready') updates.look();
+            },
+        });
+        joinRoom('inventory', { stock: () => followStock(STOCK_BLOCKS) });
+        joinRoom('refinery', { queue: () => followStock(STOCK_BLOCKS) });
+        const { hangarTopic } = pageElement('starmap').dataset;
+        if (hangarTopic) joinRoom(hangarTopic, { ships: () => followStock(['OWN']) });
+    }
+
+    /**
+     * Takes changed star systems over. Level, selection, tab and filters stay, unless what they show is
+     * gone.
+     *
+     * @param {MapOverview} overview the overview
+     * @param {MapSystemAnswer[]} systems the changed star systems
+     */
+    function takeUpdates(overview, systems) {
+        const { focus, selected } = map.place;
+        const home = systemOf(focus);
+        loader.adopt(
+            overview.systems.map(({ id }) => id),
+            systems.map(({ id }) => id),
+        );
+        model.setOverview(overview);
+        systems.forEach((system) => model.setSystem(system));
+        map.stage.forget();
+        details.follow(null);
+        const has = (/** @type {string} */ id) => model.pathTo(id).length > 0;
+        if (focus !== null && !has(focus)) {
+            byItself(() => map.go(home !== null && has(home) ? home : null));
+        } else if (selected !== null && !has(selected)) {
+            byItself(() => map.deselect());
+        }
+        map.say(mapText('updates.shown'));
+    }
+
+    /**
+     * Finds an object among the loaded ones, else asks the server.
+     *
+     * @param {string} id its present or a former id
+     * @returns {Promise<ObjectAddress | null>} where it lies, or null when the map does not have it
+     */
+    async function locate(id) {
+        return model.pathTo(id).length > 0 ? { id, systemId: systemOf(id) ?? id } : readObject(id);
+    }
+
+    /**
+     * Moves the map without a step of the member, which neither gives a wanted object up nor adds to
+     * the history.
+     *
+     * @param {() => void} move the movement
+     */
+    function byItself(move) {
+        moves = true;
+        move();
+        moves = false;
+        addressBar.settle(address().object);
+        render();
+    }
+
+    /**
+     * Opens what an address names.
+     *
+     * @param {string} id the object
+     * @param {string | null} tab the tab, or null when it names none
+     */
+    function openLinked(id, tab) {
+        byItself(() => {
+            if (map.place.focus !== id) map.open(id);
+            else if (tab === null) map.deselect();
+            if (tab === null) return;
+            const { focus, selected } = map.place;
+            if (focus === id && selected !== id) map.open(id);
+            details.open(tab);
+        });
+    }
+
+    /** @returns {MapAddress} what the address says about the map as it is */
+    function address() {
+        const { focus, selected } = map.place;
+        const { choices: filters, good } = model.filter;
+        const tab = selected === null ? null : (details.current()?.id ?? null);
+        return {
+            object: selected ?? focus,
+            tab: selected === focus && selected !== null ? FIRST_TAB : tab,
+            choices: filters,
+            good,
+        };
+    }
+
+    /** Shows where the member is in the address, unless the map is on its way to an object. */
+    function showAddress() {
+        if (!moves && !target.pending) addressBar.show(address());
     }
 
     /** Opens the details of the level on screen when it is the chosen one, else closes them. */
@@ -233,6 +375,7 @@ function initStarmap() {
         area.open(chosen, model.filter.good);
         filtering.watchStock(chosen !== null);
     }
+
     /**
      * Finds the star system of a level.
      *
@@ -321,7 +464,14 @@ function initStarmap() {
         renderNotes(regions, loader, model, [
             { name: mapText('globe'), retry: RETRY_GLOBE, state: map.globe },
             ...filtering.notes,
+            ...target.notes,
+            ...updates.notes,
         ]);
+        const news = updates.waiting;
+        if (news && hint.hidden) map.say(mapText('updates'));
+        hint.hidden = !news;
+        target.follow(model);
+        showAddress();
     }
 
     /**
@@ -331,7 +481,10 @@ function initStarmap() {
      */
     function follow(before) {
         const { focus, listed } = map.place;
-        undoNote.clear();
+        if (!moves) {
+            message.clear();
+            target.forget();
+        }
         openArea();
         const entered = focus !== before.focus;
         if (entered) {
@@ -412,6 +565,8 @@ function initStarmap() {
         if (!what) return;
         if (what === RETRY_ALL) loader.start();
         else if (what === RETRY_GLOBE) map.loadGlobe();
+        else if (what === RETRY_TARGET) target.again();
+        else if (what === RETRY_UPDATES) updates.apply();
         else if (!filtering.retry(what)) loader.retry(what);
         /** @type {HTMLElement | null} */ (crumbs.querySelector('[aria-current]'))?.focus();
     });
@@ -427,9 +582,16 @@ function initStarmap() {
             applyChoices();
         },
     });
+    hint.addEventListener('click', () => {
+        updates.apply();
+        pageElement('starmap-canvas').focus();
+    });
+    if (linked.object !== null) target.seek(linked.object, linked.tab);
+    filtering.arrive(linked);
     applyChoices();
     wantGlobe();
     filtering.readStock();
+    joinRooms();
     loader.start();
 }
 

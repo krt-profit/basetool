@@ -23,9 +23,11 @@
  */
 
 import { localisedName } from '/js/kernel/krt-localised-name.js';
+import { LiveRows } from '/js/starmap/starmap-live-rows.js';
 import { MapRead } from '/js/starmap/starmap-read.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 
+/** @import { LiveRow } from '/js/starmap/starmap-live-rows.js' */
 /** @import { ReadNote } from '/js/starmap/starmap-notes.js' */
 
 /**
@@ -39,6 +41,17 @@ import { mapText } from '/js/starmap/starmap-text.js';
  */
 
 /** @typedef {ApiDto<'StarmapOffersDto'>} GoodAnswer */
+
+/** @typedef {ApiDto<'StarmapOfferDto'>} PlaceOffer */
+
+/**
+ * A good with its places.
+ *
+ * @typedef {object} ShownGood
+ * @property {Good} good the good
+ * @property {GoodAnswer} answer its places, best price first
+ * @property {LiveRow<PlaceOffer>[]} rows its places in the order the member saw them first
+ */
 
 /** The `data-map-retry` value that asks again. */
 export const RETRY_GOOD = 'good';
@@ -77,7 +90,7 @@ export class GoodOffers {
         this.wanted = null;
         /** @type {MapRead<GoodAnswer> | null} */
         this.reading = null;
-        /** @type {{ good: Good, answer: GoodAnswer } | null} */
+        /** @type {ShownGood | null} */
         this.shown = null;
     }
 
@@ -95,15 +108,26 @@ export class GoodOffers {
             this.shown = null;
             return;
         }
+        const live = new LiveRows(() => {
+            if (this.reading === reading) follow();
+        });
+        const follow = () => {
+            const { answer } = reading;
+            if (answer) {
+                good.name = localisedName(answer.name, answer.nameDe);
+                const rows = live.arrange(
+                    answer.offers ?? [],
+                    ({ placeId }) => placeId ?? '',
+                    ({ price }) => [price],
+                );
+                this.shown = { good, answer, rows };
+            }
+            this.onState();
+        };
         const reading = new MapRead(
             () => this.ask(good),
             () => {
-                if (this.reading !== reading) return;
-                if (reading.state === 'ready' && reading.answer) {
-                    good.name = localisedName(reading.answer.name, reading.answer.nameDe);
-                    this.shown = { good, answer: reading.answer };
-                }
-                this.onState();
+                if (this.reading === reading) follow();
             },
         );
         this.reading = reading;
@@ -112,7 +136,7 @@ export class GoodOffers {
 
     /** Asks for the wanted good again. */
     again() {
-        this.reading?.load();
+        this.reading?.again();
     }
 
     /** @returns {Set<string> | null} the places of the last answer, or null without one */

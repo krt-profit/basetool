@@ -47,6 +47,8 @@ export class MapRead {
         /** @type {T | null} */
         this.answer = null;
         this.timer = 0;
+        /** Whether it has to be read once more after the running read. */
+        this.due = false;
     }
 
     /** Reads it, also again. A second call joins the running one. */
@@ -67,11 +69,21 @@ export class MapRead {
             }
         }
         this.onState();
+        const { due } = this;
+        this.due = false;
+        if (due) this.again();
+    }
+
+    /** Reads it again because it changed: after the running read, or when a refusal ends. */
+    again() {
+        if (this.state === 'loading') this.due = true;
+        else if (this.state !== 'limited') this.load();
     }
 
     /** Gives up the next try, because nobody needs the answer any more. */
     rest() {
         window.clearTimeout(this.timer);
+        this.due = false;
     }
 
     /** @returns {ReadState | null} the state when the member has to hear of it, else null */

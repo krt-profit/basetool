@@ -38,7 +38,8 @@ import {
 import { STOCK_BLOCKS, StockPlaces } from '/js/starmap/starmap-stock-places.js';
 
 /** @import { MapChoices } from '/js/starmap/starmap-choices.js' */
-/** @import { Good, GoodAnswer } from '/js/starmap/starmap-good.js' */
+/** @import { Good, GoodAnswer, ShownGood } from '/js/starmap/starmap-good.js' */
+/** @import { MapAddress } from '/js/starmap/starmap-address.js' */
 /** @import { LayerRegistry } from '/js/starmap/starmap-layers.js' */
 /** @import { ReadNote } from '/js/starmap/starmap-notes.js' */
 /** @import { StockBlock } from '/js/starmap/starmap-stock-places.js' */
@@ -124,7 +125,7 @@ export class MapFiltering {
         this.bind();
     }
 
-    /** @returns {{ good: Good, answer: GoodAnswer } | null} the good on screen with its offers */
+    /** @returns {ShownGood | null} the good on screen with its offers */
     get offers() {
         return this.goods.shown;
     }
@@ -150,16 +151,49 @@ export class MapFiltering {
         renderFilter(this.parts, this.filter, model, system, on, this.added);
     }
 
-    /** Reads again what has no other way to stay current: the shown stock and the prices. */
-    refresh() {
-        this.readStock();
-        this.goods.again();
+    /**
+     * Takes the filters of an address over in place of those that are set. Its kinds and equipment are
+     * remembered, a commodity or item is not. An address without filters changes nothing.
+     *
+     * @param {MapAddress} address the address
+     */
+    arrive({ choices, good }) {
+        if (choices === null) return;
+        this.filter.choose(choices);
+        const named = choices.equipment.length > 0 || Object.keys(choices.kinds).length > 0;
+        if (named) {
+            this.subject.choices.filter = choices;
+            this.handlers.onChoice();
+        }
+        this.filter.setGood(good);
+        this.goods.want(good);
+        this.followGood();
     }
 
-    /** Reads where the stock lies that is needed. */
+    /** @returns {StockBlock[]} the stock blocks that are on screen */
+    get neededStock() {
+        return this.watched ? STOCK_BLOCKS : blocksOn(this.subject.layers);
+    }
+
+    /** Reads where the stock lies that is on screen. */
     readStock() {
-        const needed = this.watched ? STOCK_BLOCKS : blocksOn(this.subject.layers);
-        needed.forEach((block) => this.stock.of(block).load());
+        this.neededStock.forEach((block) => this.stock.of(block).load());
+    }
+
+    /**
+     * Reads stock on screen again because it changed.
+     *
+     * @param {StockBlock[]} blocks the blocks it may have changed in
+     */
+    stockChanged(blocks) {
+        this.neededStock
+            .filter((block) => blocks.includes(block))
+            .forEach((block) => this.stock.of(block).again());
+    }
+
+    /** Reads the prices of the good again because they may have changed. */
+    pricesChanged() {
+        this.goods.again();
     }
 
     /**

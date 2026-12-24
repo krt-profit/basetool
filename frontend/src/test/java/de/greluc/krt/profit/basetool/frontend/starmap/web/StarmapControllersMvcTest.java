@@ -24,6 +24,7 @@ import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures
 import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures.PYRO;
 import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures.STANTON;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
@@ -46,6 +47,7 @@ import de.greluc.krt.profit.basetool.frontend.starmap.model.MapTradeTerminal;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapOfferDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapOffersDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapPlaceDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapRedirectDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopItemDto;
@@ -87,6 +89,8 @@ class StarmapControllersMvcTest {
   private static final String PLACE = "/starmap/places/{id}";
   private static final String BACKEND_PLACE = "/api/v1/starmap/places/{id}";
   private static final String STOCK_PLACES = "/starmap/matches/stock";
+  private static final String OBJECT = "/starmap/objects/{id}";
+  private static final String REDIRECT = "/api/v1/starmap/redirects/{id}";
 
   @Autowired private WebApplicationContext context;
 
@@ -190,6 +194,50 @@ class StarmapControllersMvcTest {
         .andReturn()
         .getResponse()
         .getHeader(HttpHeaders.ETAG);
+  }
+
+  @Test
+  void aLinkFindsItsObjectAlsoByAFormerId() throws Exception {
+    UUID formerId = UUID.randomUUID();
+    when(backendApiClient.get(REDIRECT, StarmapRedirectDto.class, formerId))
+        .thenReturn(new StarmapRedirectDto(LORVILLE));
+
+    for (UUID id : List.of(LORVILLE, formerId)) {
+      mockMvc
+          .perform(get(OBJECT, id).with(oidcLogin()))
+          .andExpect(status().isOk())
+          .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+          .andExpect(jsonPath("$.id").value(LORVILLE.toString()))
+          .andExpect(jsonPath("$.systemId").value(STANTON.toString()));
+    }
+    mockMvc
+        .perform(get(OBJECT, PYRO).with(oidcLogin()))
+        .andExpect(jsonPath("$.systemId").value(PYRO.toString()));
+  }
+
+  @Test
+  void aLinkToNothingIsNotFound() throws Exception {
+    UUID unknown = UUID.randomUUID();
+    UUID hidden = UUID.randomUUID();
+    when(backendApiClient.get(REDIRECT, StarmapRedirectDto.class, unknown))
+        .thenThrow(new BackendServiceException("missing", null, 404));
+    when(backendApiClient.get(REDIRECT, StarmapRedirectDto.class, hidden))
+        .thenReturn(new StarmapRedirectDto(UUID.randomUUID()));
+
+    mockMvc.perform(get(OBJECT, unknown).with(oidcLogin())).andExpect(status().isNotFound());
+    mockMvc.perform(get(OBJECT, hidden).with(oidcLogin())).andExpect(status().isNotFound());
+    mockMvc
+        .perform(get(OBJECT, LORVILLE).accept(MediaType.TEXT_HTML))
+        .andExpect(status().is3xxRedirection());
+  }
+
+  @Test
+  void thePageHearsOfTheCallersOwnShips() throws Exception {
+    String caller = UUID.randomUUID().toString();
+
+    mockMvc
+        .perform(get("/starmap").with(oidcLogin().idToken(token -> token.subject(caller))))
+        .andExpect(content().string(containsString("data-hangar-topic=\"hangar:" + caller + "\"")));
   }
 
   @Test

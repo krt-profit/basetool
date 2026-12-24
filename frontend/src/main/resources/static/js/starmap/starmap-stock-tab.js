@@ -22,6 +22,7 @@
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
+import { LiveRows, UPDATED } from '/js/starmap/starmap-live-rows.js';
 import { newRowMark, PagedRows, renderMore } from '/js/starmap/starmap-paged-rows.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 import { amountText, dueText } from '/js/starmap/starmap-values.js';
@@ -62,15 +63,35 @@ function quantityText(amount, unit) {
 }
 
 /**
+ * Names rows by what they stand for, since an answer carries no ids: the second of two alike is
+ * another row.
+ *
+ * @param {StockRow[]} rows the rows
+ * @returns {string[]} their names
+ */
+function idsOf(rows) {
+    /** @type {Map<string, number>} */
+    const seen = new Map();
+    return rows.map(({ name, detail, unit, orgUnit, dueAt }) => {
+        const stands = JSON.stringify([name, detail, unit, orgUnit, dueAt]);
+        const nth = (seen.get(stands) ?? 0) + 1;
+        seen.set(stands, nth);
+        return `${stands} ${nth}`;
+    });
+}
+
+/**
  * Renders a row.
  *
  * @param {StockRow} row the row
+ * @param {boolean} updated whether its value just changed
  * @param {boolean} allUnits whether it names its org unit
  * @param {KrtHtml | string} mark the attributes of the first new row, or nothing
  * @returns {KrtHtml} the row
  */
 function stockRow(
     { name, nameDe, detail, amount, unit, ownAmount, orgUnit, state, dueAt },
+    updated,
     allUnits,
     mark,
 ) {
@@ -92,7 +113,9 @@ function stockRow(
     }${
         facts.length === 0 ? '' : krtHtml`<span class="place-list__sub">${facts.join(' · ')}</span>`
     }</span>${
-        value === null ? '' : krtHtml`<span class="place-list__value">${value}</span>`
+        value === null
+            ? ''
+            : krtHtml`<span class="place-list__value${updated ? UPDATED : ''}">${value}</span>`
     }</div></li>`;
 }
 
@@ -114,11 +137,18 @@ function pageOf({ rows = [], totalRows = 0 }) {
 export class StockTab {
     constructor() {
         this.id = 'stock';
+        this.source = /** @type {const} */ ('stock');
         this.atOnce = true;
         this.fresh = true;
         this.outOfGame = true;
         /** @type {Map<string, PagedRows<StockRow>>} */
         this.lists = new Map();
+        /**
+         * The rows on screen by section.
+         *
+         * @type {Map<string, LiveRows>}
+         */
+        this.shown = new Map();
         this.place = '';
         this.asked = 0;
         this.again = () => {};
@@ -162,14 +192,7 @@ export class StockTab {
             );
             lists.set(id, list);
         }
-        await Promise.all(
-            [...lists].map(async ([id, list]) => {
-                const pages = shown.get(id)?.pages ?? 1;
-                while (list.pages < pages && list.rest > 0 && list.state === 'ready') {
-                    await list.more();
-                }
-            }),
-        );
+        await Promise.all([...lists].map(([id, list]) => list.readUpTo(shown.get(id)?.pages ?? 1)));
         if (question === this.asked) {
             this.place = place;
             this.lists = lists;
@@ -219,11 +242,25 @@ export class StockTab {
         const list = this.lists.get(id ?? '');
         if (!id || !list) return krtHtml``;
         const [name, page] = [mapText(`stock.${id}`), SECTION_PAGES[id]];
+        const live = this.shown.get(id) ?? new LiveRows(() => this.again());
+        this.shown.set(id, live);
+        const ids = idsOf(list.rows);
+        const rows = live.arrange(
+            list.rows,
+            (_row, index) => ids[index],
+            ({ amount, state }) => [`${amount} ${state}`],
+        );
         return krtHtml`<h4 class="place-facts stock-title">${page ? krtHtml`<a href="${page(encodeURIComponent(place))}">${name}</a>` : name} <span class="tab-count">${amountText(
             entries,
-        )}</span></h4><ul class="place-list">${list.rows.map((row, index) =>
-            stockRow(row, allUnits, newRowMark(list, id, index)),
+        )}</span></h4><ul class="place-list">${rows.map(({ row, changed }, index) =>
+            stockRow(row, changed[0] === true, allUnits, newRowMark(list, id, index)),
         )}</ul>${renderMore(list, id)}`;
+    }
+
+    /** Takes the rows in the order of the next answer. */
+    reset() {
+        this.shown.forEach((rows) => rows.forget());
+        this.shown = new Map();
     }
 
     /**

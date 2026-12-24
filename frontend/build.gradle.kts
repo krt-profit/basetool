@@ -1665,6 +1665,18 @@ val testStarmapFilterJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
+val testStarmapLiveJs =
+  registerNodeScriptTest(
+    "testStarmapLiveJs",
+    "Tests of what keeps an open starmap current: reads, rooms, changed systems and rows.",
+    "scripts/starmap-live.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testStarmapMenuJs =
   registerNodeScriptTest(
     "testStarmapMenuJs",
@@ -2051,6 +2063,7 @@ tasks.named("check").configure {
     testStarmapDataJs,
     testStarmapFilterJs,
     testStarmapGlobeJs,
+    testStarmapLiveJs,
     testStarmapMenuJs,
     testStarmapMovesJs,
     testStarmapPageJs,

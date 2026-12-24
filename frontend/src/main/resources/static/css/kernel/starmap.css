@@ -791,6 +791,10 @@
     .map-bottom > * {
         pointer-events: auto;
     }
+    .map-bottom > .krt-livesync-pill[hidden] {
+        display: none;
+    }
+
     .map-bottom > .krt-livesync-pill {
         position: static;
         z-index: auto;

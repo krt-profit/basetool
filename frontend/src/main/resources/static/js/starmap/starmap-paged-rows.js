@@ -89,6 +89,22 @@ export class PagedRows {
     }
 
     /**
+     * Reads as many pages as another list has, so one that is read again shows as much.
+     *
+     * @param {number} pages how many
+     * @returns {Promise<void>} settles when they are read, or one of them failed
+     */
+    async readUpTo(pages) {
+        while (
+            this.pages < pages &&
+            this.state !== 'failed' &&
+            (this.pages === 0 || this.rest > 0)
+        ) {
+            await this.more();
+        }
+    }
+
+    /**
      * Reads the next page. What is listed stays until the first page of another search is there; an
      * answer a later question overtook is dropped.
      *

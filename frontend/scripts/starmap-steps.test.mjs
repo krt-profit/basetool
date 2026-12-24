@@ -30,6 +30,7 @@ import { flattenModule } from './flatten-module.mjs';
 const source = flattenModule('starmap/starmap.js', {
     '/js/kernel/krt-fetch.js': 'const krtFetch = window.krtFetch;',
     '/js/kernel/krt-catalog-search.js': '',
+    '/js/kernel/krt-live-sync.js': 'const krtLiveSync = window.liveSync;',
     '/js/kernel/krt-combobox-sources.js': 'const krtComboboxRemoteSources = window.goodSources;',
     '/js/kernel/krt-searchable-select.js': 'const krtSearchableSelect = window.offerGoods;',
     '/js/starmap/starmap-globe-loader.js':
@@ -140,6 +141,18 @@ const SYSTEM = {
     ],
 };
 
+const OVERVIEW = {
+    systems: [
+        {
+            id: 'stanton',
+            name: 'Stanton',
+            checksum: 'a',
+            counts: [{ kind: 'STATION', count: 4, shownAtFirst: 4 }],
+        },
+    ],
+    connections: [],
+};
+
 /** Waits until every promise that is due has run. */
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -153,8 +166,14 @@ async function open({
     loadGlobe = null,
     stored = null,
     onStore = () => {},
+    address = '',
+    readObject = (id) =>
+        SYSTEM.objects.some((object) => object.id === id)
+            ? Promise.resolve({ id, systemId: 'stanton' })
+            : Promise.reject(Object.assign(new Error('missing'), { status: 404 })),
+    overview = () => OVERVIEW,
 } = {}) {
-    const { document, globals } = fakePage({ path: '/starmap' });
+    const { document, globals } = fakePage({ path: '/starmap', search: address });
     const returning = new Map();
     document.hidden = false;
     globals.window.addEventListener = (type, listen) => returning.set(type, listen);
@@ -211,8 +230,18 @@ async function open({
     document.createElement = () => new PagePart();
     document.createElementNS = () => new PagePart();
     element('starmap-details').hidden = true;
+    element('starmap-updates').hidden = true;
+    element('starmap').dataset.hangarTopic = 'hangar:me';
     element('starmap-places').dataset.sheet = 'half';
     element('starmap-details').dataset.sheet = 'half';
+    /** The history of the browser: the addresses, the last one on screen. */
+    const visited = [address];
+    const { location } = globals.window;
+    const goTo = (url) => {
+        location.search = url.slice(location.pathname.length);
+        visited[visited.length - 1] = location.search;
+    };
+    const rooms = new Map();
     const waiting = { frames: [], timers: new Map(), started: 0 };
     /** @type {string[]} */
     const asked = [];
@@ -223,25 +252,26 @@ async function open({
             getJson: (url) => {
                 asked.push(url);
                 return url.endsWith('/overview')
-                    ? Promise.resolve({
-                          systems: [
-                              {
-                                  id: 'stanton',
-                                  name: 'Stanton',
-                                  counts: [{ kind: 'STATION', count: 4, shownAtFirst: 4 }],
-                              },
-                          ],
-                          connections: [],
-                      })
-                    : url.includes('/matches/')
-                      ? readMatches(url.split('/matches/')[1])
-                      : url.includes('/places/')
-                        ? (url.includes('/stock') ? readStock : readPlace)(
-                              url.split('/').slice(3).join('/'),
-                          )
-                        : readSystem(url);
+                    ? Promise.resolve(overview())
+                    : url.includes('/objects/')
+                      ? readObject(url.split('/objects/')[1])
+                      : url.includes('/matches/')
+                        ? readMatches(url.split('/matches/')[1])
+                        : url.includes('/places/')
+                          ? (url.includes('/stock') ? readStock : readPlace)(
+                                url.split('/').slice(3).join('/'),
+                            )
+                          : readSystem(url);
             },
         },
+        history: {
+            pushState: (_state, _title, url) => {
+                visited.push('');
+                goTo(url);
+            },
+            replaceState: (_state, _title, url) => goTo(url),
+        },
+        liveSync: { subscribe: (topic, handlers) => rooms.set(topic, handlers) },
         requestAnimationFrame: (step) => waiting.frames.push(step),
         cancelAnimationFrame: () => {},
         getComputedStyle: () => ({ getPropertyValue: () => '#808080' }),
@@ -326,6 +356,27 @@ async function open({
     };
     return {
         resize,
+        visited,
+        /** Goes one step back in the history of the browser. */
+        back: async () => {
+            visited.pop();
+            location.search = visited.at(-1);
+            returning.get('popstate')();
+            await rest();
+        },
+        /** Tells the page that others changed something, and waits until it has followed. */
+        changed: async (topic, sections) => {
+            rooms.get(topic).onChanged(sections);
+            elapse(3_000);
+            await rest();
+        },
+        /** Tells the page that a room is there again after a lost connection. */
+        reconnected: async (topic) => {
+            rooms.get(topic).onResync();
+            elapse(3_000);
+            await rest();
+        },
+        rooms,
         /** Tells the page that its window has the focus again. */
         windowFocused: () => returning.get('focus')(),
         /** Tells the page that its tab is in front again or no longer. */
@@ -1312,7 +1363,9 @@ const loadGlobe = () =>
     page.element('starmap-voice').textContent = '';
     page.windowFocused();
     await page.rest();
-    assert.equal(reads.length, 3, 'a return reads the prices again');
+    assert.equal(reads.length, 2, 'a return leaves the prices alone');
+    await page.changed('catalogue', ['catalogue']);
+    assert.equal(reads.length, 3, 'a price sync reads them again');
     assert.notEqual(page.voice(), said, 'without saying them again');
 
     answer = () => Promise.resolve({ name: 'Rifle', offers: [offer('lorville', 5, 'EXPIRED')] });
@@ -1552,7 +1605,9 @@ const loadGlobe = () =>
     const askedPrices = prices();
     page.windowFocused();
     await page.rest();
-    assert.equal(prices(), askedPrices + 1, 'a return reads the prices again');
+    assert.equal(prices(), askedPrices, 'a return leaves the prices alone');
+    await page.changed('catalogue', ['catalogue']);
+    assert.equal(prices(), askedPrices + 1, 'a price sync reads them again');
     assert.match(body.markup, /data-map-id="derelict"/, 'a failed read keeps the last prices');
     assert.match(body.markup, /details\.failed[^]*data-area-retry/);
     const asked = reads();
@@ -1562,4 +1617,382 @@ const loadGlobe = () =>
     assert.match(head.markup, /derelict/);
     assert.equal(goods.hidden, true);
     assert.match(page.element('starmap-details-body').markup, /unlinked/);
+}
+
+{
+    const readMatches = (what) =>
+        Promise.resolve(what.startsWith('stock') ? { sections: [] } : { name: 'Gold', offers: [] });
+    const page = await open({ readMatches });
+    assert.deepEqual(page.visited, [''], 'the overview has no address of its own');
+    await page.click('starmap-list', { mapId: 'stanton' });
+    await page.click('starmap-list', { mapId: 'lorville' });
+    assert.deepEqual(page.visited, ['', '?object=stanton', '?object=lorville&tab=overview']);
+    await page.click('starmap-details-tabs', { detailsTab: 'overview' });
+    await page.step('want:CLINIC');
+    await page.step('kind:INSTALLATION');
+    await page.pick('commodity:g1', 'Gold');
+    await page.turn('SELL');
+    await page.type('Lorville');
+    await page.layer('stock-own', true);
+    await page.stock({}, true);
+    assert.equal(page.visited.length, 3, 'a filter is no step of the history');
+    assert.equal(
+        decodeURIComponent(page.visited.at(-1)),
+        '?object=lorville&tab=overview&show=INSTALLATION&equipment=CLINIC&commodity=g1&side=SELL',
+        'search text and stock stay out of the address',
+    );
+
+    const other = await open({ address: page.visited.at(-1), readMatches });
+    assert.match(other.element('starmap-details-head').markup, /lorville/);
+    assert.match(
+        other.element('starmap-chips').markup,
+        /good\.SELLGold[^]*equipment\.CLINIC[^]*filter\.kinds7/,
+    );
+    assert.deepEqual(other.visited, [page.visited.at(-1)], 'opening a link is no step');
+
+    await page.back();
+    assert.equal(page.element('starmap-details').hidden, true);
+    assert.match(page.crumbs(), /Stanton/);
+    assert.match(page.element('starmap-chips').markup, /equipment\.CLINIC/, 'filters stay');
+    await page.back();
+    assert.doesNotMatch(page.crumbs(), /Stanton/, 'the first entry is the overview');
+
+    const level = await open();
+    await level.click('starmap-list', { mapId: 'stanton' });
+    await level.click('starmap-list', { mapId: 'hurston' });
+    await level.click('starmap-list', { mapId: 'lorville' });
+    await level.back();
+    assert.equal(level.element('starmap-details').hidden, true, 'back to the level alone');
+    assert.match(level.crumbs(), /hurston/);
+}
+
+{
+    const remembered = { filter: { kinds: { STATION: false }, equipment: ['REFINERY'] } };
+    const stores = [];
+    const opened = (address) =>
+        open({ stored: remembered, address, onStore: (choices) => stores.push(choices.filter) });
+    const chips = (page) => page.element('starmap-chips').markup;
+
+    const plain = await opened('?object=hurston');
+    assert.match(chips(plain), /REFINERY/, 'a link without filters leaves the remembered ones');
+    assert.match(plain.visited.at(-1), /hide=STATION&equipment=REFINERY/);
+    assert.equal(plain.element('starmap-details').hidden, true, 'a level opens without details');
+
+    const filtered = await opened('?equipment=CLINIC,NONSENSE');
+    assert.doesNotMatch(chips(filtered), /REFINERY|filter\.kinds/);
+    assert.deepEqual(stores.at(-1), { kinds: {}, equipment: ['CLINIC'] });
+
+    const good = await opened('?commodity=g1');
+    assert.doesNotMatch(chips(good), /REFINERY|filter\.kinds/, 'every member sees the same places');
+    assert.deepEqual(stores.at(-1), remembered.filter, 'a commodity is not remembered');
+}
+
+{
+    const found = { id: 'lorville', systemId: 'stanton' };
+    let answer = () => Promise.reject(new Error('down'));
+    const page = await open({ address: '?object=old-id&tab=stock', readObject: () => answer() });
+    const alerts = page.element('starmap-alerts');
+    assert.match(alerts.markup, /failedtarget[^]*data-map-retry="target"/);
+    assert.deepEqual(page.visited, ['?object=old-id&tab=stock'], 'the link stays until it opens');
+    answer = () => Promise.resolve(found);
+    await page.click('starmap-alerts', { mapRetry: 'target' });
+    assert.match(page.element('starmap-details-head').markup, /lorville/, 'a moved id redirects');
+    assert.deepEqual(page.visited, ['?object=lorville&tab=overview'], 'under its present id');
+
+    const missing = await open({ address: '?object=nowhere' });
+    assert.match(missing.element('starmap-message').markup, /notFound/);
+    assert.deepEqual(missing.visited, ['']);
+    await missing.click('starmap-list', { mapId: 'stanton' });
+    assert.equal(missing.element('starmap-message').markup, '');
+
+    const area = await open({ address: '?object=hurston&tab=overview' });
+    assert.match(area.element('starmap-details-head').markup, /hurston[^]*body\.PLANET/);
+    assert.equal(area.element('starmap-area-goods').hidden, false);
+
+    await area.click('starmap-list', { mapId: 'lorville' });
+    await area.back();
+    assert.match(area.element('starmap-details-head').markup, /hurston/, 'back to its details');
+
+    const stock = await open({
+        address: '?object=lorville&tab=stock',
+        readStock: () =>
+            Promise.resolve({
+                entries: 1,
+                sections: [
+                    {
+                        section: 'OWN_LAGER',
+                        block: 'OWN',
+                        entries: 1,
+                        totalRows: 1,
+                        rows: [{ name: 'Gold', amount: 5, unit: 'SCU' }],
+                    },
+                ],
+            }),
+    });
+    assert.match(stock.element('starmap-details-body').markup, /Gold</, 'the tab opens once known');
+    assert.equal(stock.visited.at(-1), '?object=lorville&tab=stock');
+    assert.equal(stock.asked.filter((url) => url.endsWith('/stock')).length, 1);
+
+    const without = await open({ address: '?object=lorville&tab=stock' });
+    assert.equal(without.visited.at(-1), '?object=lorville&tab=overview');
+
+    const gone = await open({
+        address: '?object=lost',
+        readObject: () => Promise.resolve({ id: 'lost', systemId: 'stanton' }),
+    });
+    assert.match(gone.element('starmap-message').markup, /notFound/, 'its system came without it');
+
+    const limited = await open({
+        address: '?object=lost',
+        readObject: () => Promise.reject(Object.assign(new Error('slow'), { status: 429 })),
+    });
+    const searches = () => limited.asked.filter((url) => url.includes('/objects/')).length;
+    await limited.click('starmap-list', { mapId: 'stanton' });
+    await limited.pass(90);
+    assert.equal(searches(), 1, 'an object nobody waits for is not searched again');
+
+    let load = () => {};
+    const slow = await open({
+        address: '?object=lorville',
+        readObject: () => Promise.resolve(found),
+        readSystem: () => new Promise((resolve) => (load = resolve)),
+    });
+    assert.match(slow.crumbs(), /Stanton/, 'its system opens before it is loaded');
+    await slow.click('starmap-crumbs', { mapLevel: '' });
+    load(SYSTEM);
+    await slow.rest();
+    assert.equal(slow.element('starmap-details').hidden, true, 'who goes elsewhere stays there');
+    assert.equal(slow.visited.at(-1), '');
+}
+
+{
+    let checksum = 'a';
+    let objects = SYSTEM.objects;
+    let down = false;
+    const systems = () => ({ ...OVERVIEW, systems: [{ ...OVERVIEW.systems[0], checksum }] });
+    const placeReads = () => page.asked.filter((url) => url.endsWith('/places/lorville')).length;
+    const page = await open({
+        overview: systems,
+        readSystem: () =>
+            down
+                ? Promise.reject(new Error('down'))
+                : Promise.resolve({ ...SYSTEM, checksum, objects }),
+    });
+    const hint = page.element('starmap-updates');
+    const press = async () => {
+        hint.fire('click', {});
+        await page.rest();
+    };
+    await page.click('starmap-list', { mapId: 'hurston' });
+    await page.click('starmap-list', { mapId: 'lorville' });
+    await page.step('kind:INSTALLATION');
+    const place = page.visited.at(-1);
+
+    checksum = 'b';
+    await page.changed('catalogue', ['catalogue']);
+    assert.equal(hint.hidden, true, 'a price sync raises no hint');
+    checksum = 'a';
+    await page.changed('catalogue', ['catalogue', 'starmap']);
+    assert.equal(hint.hidden, true, 'nor does a write that changed no map object');
+
+    checksum = 'b';
+    objects = objects.map((one) => (one.id === 'derelict' ? { ...one, name: 'Renamed' } : one));
+    await page.changed('catalogue', ['starmap']);
+    assert.equal(hint.hidden, false);
+    assert.equal(page.voice(), 'updates{0}');
+    assert.doesNotMatch(page.list(), /Renamed/, 'the map waits for the member');
+    down = true;
+    await press();
+    assert.equal(hint.hidden, true);
+    const alerts = page.element('starmap-alerts');
+    assert.match(alerts.markup, /failedupdates\.name[^]*data-map-retry="updates"/);
+    down = false;
+    const placeBefore = placeReads();
+    await page.click('starmap-alerts', { mapRetry: 'updates' });
+    assert.equal(placeReads(), placeBefore + 1, 'the open details are read again');
+    assert.match(page.list(), /Renamed/);
+    assert.equal(alerts.markup, '');
+    assert.equal(hint.hidden, true);
+    assert.equal(page.visited.at(-1), place, 'selection, tab and filters stay');
+    assert.match(page.element('starmap-details-head').markup, /lorville/);
+
+    checksum = 'c';
+    objects = objects.filter(({ id }) => !['hurston', 'lorville'].includes(id));
+    const steps = page.visited.length;
+    await page.reconnected('catalogue');
+    assert.equal(hint.hidden, false, 'a lost connection compares as well');
+    await press();
+    assert.match(page.crumbs(), /Stanton/);
+    assert.equal(page.element('starmap-details').hidden, true, 'what is gone closes');
+    assert.equal(page.visited.at(-1).includes('object=stanton'), true);
+    assert.equal(page.visited.length, steps, 'the member took no step');
+}
+
+{
+    const named = (id) => ({ ...OVERVIEW.systems[0], id, name: id, counts: [] });
+    let answer = () => {
+        throw new Error('down');
+    };
+    let system = SYSTEM;
+    const page = await open({
+        overview: () => answer(),
+        readSystem: () => Promise.resolve({ ...system, checksum: 'a' }),
+    });
+    const hint = page.element('starmap-updates');
+    answer = () => ({ ...OVERVIEW, systems: [named('stanton')] });
+    await page.changed('catalogue', ['starmap']);
+    assert.equal(hint.hidden, true, 'a map that failed to load is not told to be old');
+    await page.click('starmap-alerts', { mapRetry: 'all' });
+    await page.type('lorville');
+    assert.match(page.list(), /data-map-id="lorville"/);
+
+    system = { ...SYSTEM, id: 'pyro', name: 'Pyro', objects: [] };
+    answer = () => ({ ...OVERVIEW, systems: [named('pyro')] });
+    await page.changed('catalogue', ['starmap']);
+    hint.fire('click', {});
+    await page.rest();
+    assert.doesNotMatch(page.list(), /data-map-id="lorville"/, 'a system that is gone leaves');
+    const systemReads = () => page.asked.filter((url) => url.includes('/systems/')).length;
+    const before = systemReads();
+    await page.type('');
+    await page.click('starmap-list', { mapId: 'pyro' });
+    assert.equal(systemReads(), before);
+    assert.doesNotMatch(page.list(), /loading/, 'a new system is there already');
+}
+
+{
+    const market = {
+        ...SYSTEM.objects.find(({ id }) => id === 'lorville'),
+        id: 'market',
+        name: 'Market',
+        tradeCount: 1,
+    };
+    const trades = [];
+    const stocks = [];
+    const page = await open({
+        address: '?object=market&tab=trade',
+        readObject: () => Promise.resolve({ id: 'market', systemId: 'stanton' }),
+        readSystem: () => Promise.resolve({ ...SYSTEM, objects: [...SYSTEM.objects, market] }),
+        readPlace: (what) =>
+            what.endsWith('/trade')
+                ? new Promise((resolve) => trades.push(resolve))
+                : Promise.resolve({}),
+        readStock: () => new Promise((resolve, reject) => stocks.push({ resolve, reject })),
+    });
+    const body = page.element('starmap-details-body');
+    const sells = (price) => ({
+        terminals: [
+            { id: 't', name: 'TDD', offers: [{ materialId: 'g', name: 'Gold', buyPrice: price }] },
+        ],
+    });
+    assert.equal(trades.length, 1);
+    await page.click('starmap-details-tabs', { detailsTab: 'overview' });
+    await page.changed('catalogue', ['catalogue']);
+    await page.click('starmap-details-tabs', { detailsTab: 'trade' });
+    trades[0](sells(1));
+    await page.rest();
+    assert.doesNotMatch(body.markup, /Gold</, 'an answer from before the change is dropped');
+    trades[1](sells(2));
+    await page.rest();
+    assert.match(body.markup, /place-list__price">[^<]*2</);
+
+    const stock = {
+        entries: 1,
+        sections: [
+            {
+                section: 'OWN_LAGER',
+                block: 'OWN',
+                entries: 1,
+                totalRows: 1,
+                rows: [{ name: 'Tin', amount: 5, unit: 'SCU' }],
+            },
+        ],
+    };
+    stocks.shift().resolve(stock);
+    await page.rest();
+    await page.click('starmap-details-tabs', { detailsTab: 'stock' });
+    await page.changed('inventory', ['stock']);
+    stocks.shift().reject(new Error('down'));
+    await page.rest();
+    assert.match(body.markup, /Tin</, 'a read that is due again keeps what is there');
+    stocks.shift().resolve(stock);
+    await page.rest();
+    assert.match(body.markup, /Tin</);
+}
+
+{
+    const row = (name, amount) => ({ name, amount, unit: 'SCU' });
+    let rows = [row('Gold', 5), row('Tin', 3)];
+    let offers = [
+        ['lorville', 5],
+        ['twin-a', 7],
+    ];
+    const page = await open({
+        readStock: () =>
+            Promise.resolve({
+                entries: 2,
+                sections: [{ section: 'OWN_LAGER', block: 'OWN', entries: 2, totalRows: 2, rows }],
+            }),
+        readMatches: (what) =>
+            Promise.resolve(
+                what.startsWith('stock')
+                    ? { sections: [] }
+                    : {
+                          name: 'Gold',
+                          offers: offers.map(([placeId, price]) => ({ placeId, price })),
+                      },
+            ),
+    });
+    const body = page.element('starmap-details-body');
+    const reads = (part) => page.asked.filter((url) => url.includes(part)).length;
+    const total = () => reads('/stock') + reads('/matches/');
+    let before = total();
+    for (const [topic, section] of [
+        ['inventory', 'stock'],
+        ['refinery', 'queue'],
+        ['hangar:me', 'ships'],
+    ]) {
+        await page.changed(topic, [section]);
+    }
+    assert.equal(total(), before, 'nothing about stock is on screen');
+
+    await page.layer('stock-own', true);
+    await page.layer('stock-unit', true);
+    before = [reads('block=OWN'), reads('block=UNIT')];
+    await page.changed('hangar:me', ['ships']);
+    assert.deepEqual([reads('block=OWN'), reads('block=UNIT')], [before[0] + 1, before[1]]);
+    await page.changed('inventory', ['stock-levels']);
+    assert.deepEqual([reads('block=OWN'), reads('block=UNIT')], [before[0] + 1, before[1]]);
+    await page.changed('refinery', ['queue']);
+    assert.deepEqual([reads('block=OWN'), reads('block=UNIT')], [before[0] + 2, before[1] + 1]);
+
+    await page.click('starmap-list', { mapId: 'stanton' });
+    await page.click('starmap-list', { mapId: 'lorville' });
+    await page.click('starmap-details-tabs', { detailsTab: 'stock' });
+    assert.match(page.visited.at(-1), /tab=stock/);
+    assert.doesNotMatch(body.markup, /is-updated/);
+    rows = [row('Tin', 9), row('Lamp', 1), row('Gold', 5)];
+    await page.changed('inventory', ['stock']);
+    assert.match(
+        body.markup,
+        /Gold<[^]*?place-list__value">[^]*Tin<[^]*?place-list__value is-updated">[^]*Lamp</,
+        'rows stay in place and the changed value stands out',
+    );
+    await page.pass(3);
+    assert.doesNotMatch(body.markup, /is-updated/);
+
+    await page.pick('commodity:g1', 'Gold');
+    const order = () => [...page.list().matchAll(/data-map-id="([^"]+)"/g)].map(([, id]) => id);
+    assert.deepEqual(order(), ['lorville', 'twin-a']);
+    offers = [
+        ['twin-a', 2],
+        ['lorville', 5],
+    ];
+    await page.changed('catalogue', ['catalogue']);
+    assert.deepEqual(order(), ['lorville', 'twin-a'], 'no row jumps');
+    assert.match(page.row('twin-a'), /is-updated/);
+    assert.doesNotMatch(page.row('lorville'), /is-updated/);
+    await page.pick('');
+    await page.pick('commodity:g1', 'Gold');
+    assert.deepEqual(order(), ['twin-a', 'lorville'], 'chosen anew it is sorted again');
 }

@@ -114,11 +114,13 @@ async function openTab() {
     const body = new FakeElement();
     const region = new FakeElement();
     let renders = 0;
-    body.querySelector = () => (tab.opened ? region : null);
+    const count = new FakeElement();
+    body.querySelector = (selector) =>
+        tab.opened ? (selector === '[data-shop-count]' ? count : region) : null;
     const again = () => {
         renders += 1;
         body.innerHTML = tab.render({}, SHOPS);
-        tab.fill(body);
+        tab.fill(body, SHOPS);
     };
     tab.bind(body, again);
     const read = tab.read('lorville');
@@ -129,7 +131,9 @@ async function openTab() {
         tab,
         body,
         region,
+        count,
         said,
+        render: again,
         renders: () => renders,
         /** Presses a key in the search field and tells whether the tab took it. */
         key: (key, value) => {
@@ -157,6 +161,7 @@ async function openTab() {
 
 const items = (count, from = 0) =>
     Array.from({ length: count }, (_none, i) => ({
+        itemId: `item-${from + i}`,
         name: `Item ${from + i}`,
         buyPrice: 10,
         reportedAt: new Date(Date.now() - 172_800_000).toISOString(),
@@ -282,4 +287,32 @@ const items = (count, from = 0) =>
     await page.answer({ content: items(1), totalElements: 1 });
     assert.equal(page.renders(), seen, 'the items of a place that is left change nothing');
     assert.equal(page.tab.opened, null);
+}
+
+{
+    const page = await openTab();
+    page.click({ shopId: 'arms' });
+    await page.answer({ content: items(50), totalElements: 60 });
+    page.click({ more: 'items' });
+    await page.answer({ content: items(10, 50), totalElements: 60 });
+    assert.equal(page.count.textContent, 'shop.items1.001');
+    const said = page.said.length;
+
+    const again = page.tab.read('lorville', true);
+    const [cheap, ...others] = items(50).reverse();
+    assert.equal(await page.answer(SHOPS), '/starmap/places/lorville/shops');
+    assert.match(
+        await page.answer({ content: [{ ...cheap, buyPrice: 4 }, ...others], totalElements: 60 }),
+        /page=0$/,
+    );
+    assert.match(await page.answer({ content: items(10, 50), totalElements: 60 }), /page=1$/);
+    await again;
+    page.render();
+    const rows = page.region.markup.split('<li>').slice(1);
+    assert.equal(rows.length, 60, 'as many items as before');
+    assert.match(rows[0], /Item 0</);
+    assert.match(rows[49], /Item 49<[^]*place-list__price is-updated">[^<]*4</);
+    assert.equal(page.region.markup.match(/is-updated/g).length, 1);
+    assert.equal(page.tab.opened, 'arms', 'the shop stays open');
+    assert.equal(page.said.length, said);
 }

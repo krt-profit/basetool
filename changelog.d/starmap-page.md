@@ -31,3 +31,7 @@
 - Zwei Ebenen im Kartenmenü, *Mein Bestand* und *Bestand der Einheit*, markieren die Orte, Monde und
   Planeten mit Bestand. Neu: `STARMAP_FILTER_BUDGET` (120) begrenzt solche Abfragen je Mitglied und
   Minute.
+- Die Adresse der Sternenkarte nennt Ort, Reiter und Filter und lässt sich so als Link teilen; Zurück
+  führt zum vorigen Ort.
+- Die offene Sternenkarte bleibt aktuell: Preise und Bestand ändern sich an Ort und Stelle, neue
+  Kartendaten holt der Knopf *Neue Kartendaten zeigen*.

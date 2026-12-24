@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapOffersDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapPlaceDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapRedirectDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopItemDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopsDto;
@@ -43,6 +44,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class StarmapPageBackendClient {
 
+  private static final String REDIRECT = "/api/v1/starmap/redirects/{id}";
   private static final String PLACE = "/api/v1/starmap/places/{id}";
   private static final String TRADE = PLACE + "/trade";
   private static final String SHOPS = PLACE + "/shops";
@@ -72,6 +74,17 @@ public class StarmapPageBackendClient {
   @Nullable
   public StarmapResponse starmap() {
     return backendApiClient.getCached(CachedCatalog.STARMAP, StarmapResponse.class);
+  }
+
+  /**
+   * Finds the object a former id leads to.
+   *
+   * @param id an id no object of the starmap has
+   * @return the object, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public StarmapRedirectDto redirect(@NotNull UUID id) {
+    return backendApiClient.get(REDIRECT, StarmapRedirectDto.class, id);
   }
 
   /**

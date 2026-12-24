@@ -31,6 +31,7 @@ import { filterStep } from '/js/starmap/starmap-filter-actions.js';
 import { GoodField } from '/js/starmap/starmap-good-field.js';
 import { GoodOffers } from '/js/starmap/starmap-good.js';
 import { ALL_KINDS } from '/js/starmap/starmap-kinds.js';
+import { LiveRows, UPDATED } from '/js/starmap/starmap-live-rows.js';
 import { retryNote, waitNote } from '/js/starmap/starmap-load-notes.js';
 import { isPlace } from '/js/starmap/starmap-model.js';
 import { updateRegion } from '/js/starmap/starmap-region.js';
@@ -41,7 +42,8 @@ import { applyTones } from '/js/starmap/starmap-tones.js';
 import { priceText, reportText } from '/js/starmap/starmap-values.js';
 
 /** @import { FoundGood } from '/js/starmap/starmap-good-field.js' */
-/** @import { Good, GoodAnswer } from '/js/starmap/starmap-good.js' */
+/** @import { Good, GoodAnswer, PlaceOffer } from '/js/starmap/starmap-good.js' */
+/** @import { LiveRow } from '/js/starmap/starmap-live-rows.js' */
 /** @import { MapObject, StarmapModel } from '/js/starmap/starmap-model.js' */
 /** @import { ReadState } from '/js/starmap/starmap-read.js' */
 /** @import { StockPlaces } from '/js/starmap/starmap-stock-places.js' */
@@ -66,6 +68,16 @@ import { priceText, reportText } from '/js/starmap/starmap-values.js';
  * @property {(good: FoundGood | null) => void} onGood takes the chosen commodity
  * @property {(id: string) => void} onPlace hears that a place was chosen
  * @property {() => void} onRetry hears that the stock is to be read again
+ */
+
+/**
+ * What a source of stock holds in the area.
+ *
+ * @typedef {object} StockLine
+ * @property {string} step the step of the filter that leaves its places
+ * @property {string} section the source
+ * @property {number} entries how many entries lie in the area
+ * @property {number} places at how many places
  */
 
 /** What a member can do with a commodity, each with its text. */
@@ -93,6 +105,7 @@ export class AreaDetails {
             BUY: new GoodOffers(readOffers, handlers.onChange),
             SELL: new GoodOffers(readOffers, handlers.onChange),
         };
+        this.sources = new LiveRows(handlers.onChange);
         this.field = new GoodField(parts.good, ['commodity'], () =>
             handlers.onGood(this.field.good),
         );
@@ -120,6 +133,7 @@ export class AreaDetails {
     open(id, good) {
         if (id !== this.id) {
             this.id = id;
+            this.sources.forget();
             this.parts.body.scrollTop = 0;
         }
         const wanted = id !== null && good?.type === 'commodity' ? good : null;
@@ -164,11 +178,13 @@ export class AreaDetails {
         if (wanted === null) return krtHtml``;
         const here = new Map(places.map((place) => [place.id, place]));
         const rows = TRADE_SIDES.flatMap((side) => {
-            const offer = this.prices[side].shown?.answer.offers?.find(
+            const shown = this.prices[side].shown;
+            const best = shown?.answer.offers?.find(
                 ({ placeId, price, age }) =>
                     here.has(placeId ?? '') && price != null && age !== 'EXPIRED',
             );
-            const place = here.get(offer?.placeId ?? '');
+            const offer = shown?.rows.find(({ row }) => row === best);
+            const place = here.get(best?.placeId ?? '');
             return offer && place ? [priceRow(side, place, offer)] : [];
         });
         const news = TRADE_SIDES.map((side) => this.prices[side].reading?.news ?? null);
@@ -192,28 +208,27 @@ export class AreaDetails {
      */
     stockSection(places) {
         const here = new Set(places.map(({ id }) => id));
-        const lines = STOCK_BLOCKS.flatMap((block) =>
+        const found = STOCK_BLOCKS.flatMap((block) =>
             (this.stock.of(block).answer?.sections ?? []).flatMap(
                 ({ section = '', places = [] }) => {
-                    const found = places.filter(({ placeId }) => here.has(placeId ?? ''));
-                    const entries = found.reduce((sum, { entries = 0 }) => sum + entries, 0);
-                    return found.length === 0
+                    const held = places.filter(({ placeId }) => here.has(placeId ?? ''));
+                    const entries = held.reduce((sum, { entries = 0 }) => sum + entries, 0);
+                    const step = filterStep('from', block, section);
+                    return held.length === 0
                         ? []
-                        : [
-                              stockLine(
-                                  filterStep('from', block, section),
-                                  section,
-                                  entries,
-                                  found.length,
-                              ),
-                          ];
+                        : [{ step, section, entries, places: held.length }];
                 },
             ),
+        );
+        const lines = this.sources.arrange(
+            found,
+            ({ step }) => step,
+            ({ entries, places }) => [`${entries} ${places}`],
         );
         const news = STOCK_BLOCKS.map((block) => this.stock.of(block).news);
         if (lines.length === 0 && news.every((state) => state === null)) return krtHtml``;
         return krtHtml`<h3 class="place-list__title">${mapText('tab.stock')}</h3>${
-            lines.length > 0 ? krtHtml`<ul class="place-list">${lines}</ul>` : ''
+            lines.length > 0 ? krtHtml`<ul class="place-list">${lines.map(stockLine)}</ul>` : ''
         }${newsNote(news)}`;
     }
 }
@@ -271,13 +286,10 @@ function countSections(places) {
 /**
  * Renders a source of stock.
  *
- * @param {string} step the step of the filter it takes
- * @param {string} section the source
- * @param {number} entries how many entries lie in the area
- * @param {number} places at how many places
+ * @param {LiveRow<StockLine>} line the source and whether its counts just changed
  * @returns {KrtHtml} the row
  */
-function stockLine(step, section, entries, places) {
+function stockLine({ row: { step, section, entries, places }, changed: [isNew] }) {
     const where = mapText(
         'area.at',
         countText('area.entry', 'area.entries', entries),
@@ -285,7 +297,7 @@ function stockLine(step, section, entries, places) {
     );
     return krtHtml`<li><button type="button" class="master-row" data-map-filter="${step}"><span class="place-list__main">${mapText(
         `stock.${section}`,
-    )}<span class="place-list__sub">${where}</span></span><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-filter"></use></svg></button></li>`;
+    )}<span class="place-list__sub${isNew ? UPDATED : ''}">${where}</span></span><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-filter"></use></svg></button></li>`;
 }
 
 /**
@@ -293,13 +305,13 @@ function stockLine(step, section, entries, places) {
  *
  * @param {'BUY' | 'SELL'} side what the member would do
  * @param {MapObject} place the place
- * @param {ApiDto<'StarmapOfferDto'>} offer its offer
+ * @param {LiveRow<PlaceOffer>} offer its offer and whether the price just changed
  * @returns {KrtHtml} the row
  */
-function priceRow(side, place, { price, age = 'FRESH', reportedAt }) {
+function priceRow(side, place, { row: { price, age = 'FRESH', reportedAt }, changed: [isNew] }) {
     return krtHtml`<li><button type="button" class="master-row" data-map-id="${place.id}"><span class="place-list__main">${place.name}<span class="place-list__sub">${mapText(
         `area.${side}`,
-    )}</span></span><span class="place-list__value"><span class="place-list__price">${priceText(
+    )}</span></span><span class="place-list__value"><span class="place-list__price${isNew ? UPDATED : ''}">${priceText(
         price ?? 0,
     )}</span><span class="place-list__sub">${reportText(age, reportedAt)}</span></span></button></li>`;
 }

@@ -972,7 +972,7 @@ reset, and focus inside that form, such as on its save or discard button, no lon
 The pill sits above a page's sticky form action bar (`.form-actions--sticky`), rising by its
 `--krt-form-actions-height` (REQ-UI-041), so it never covers a form's save button.
 On the starmap the same pill holds back changed map objects for reading, without an open form, so the
-map never moves under the reader (REQ-MAP-014; specified, not built).
+map never moves under the reader (REQ-MAP-014).
 Bursts are coalesced (a debounce window jittered like the reconnect backoff — `COALESCE_MS +
 random()*COALESCE_MS` — so peers that all received the same `changed` frame within microseconds do
 not fire their fragment refetches in one synchronized spike, #1125), and a dropped-then-reconnected

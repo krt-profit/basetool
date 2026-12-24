@@ -19,13 +19,15 @@
 
 package de.greluc.krt.profit.basetool.frontend.starmap.web;
 
-import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResponses.withBackendStatus;
+import static de.greluc.krt.profit.basetool.frontend.starmap.web.FreshAnswers.answered;
 
 import de.greluc.krt.profit.basetool.frontend.starmap.client.StarmapPageBackendClient;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapObjectAddress;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapOverview;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapSystemDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapSystemView;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -86,12 +88,42 @@ public class StarmapDataController {
                 system.id(), system.checksum(), system.objects(), BodyTones.of(system)));
   }
 
+  /**
+   * Finds the star system or object a link names, also by the id of one that was merged or moved.
+   *
+   * @param id the id in the link
+   * @return where it lies
+   * @throws ResponseStatusException {@code 404} when the starmap shows no such object
+   */
+  @GetMapping("/objects/{id}")
+  @NotNull
+  public ResponseEntity<StarmapObjectAddress> object(@PathVariable @NotNull UUID id) {
+    StarmapResponse starmap = starmap();
+    StarmapObjectAddress address =
+        addressIn(starmap, id)
+            .or(() -> addressIn(starmap, redirectOf(id)))
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(address);
+  }
+
+  @NotNull
+  private static Optional<StarmapObjectAddress> addressIn(
+      @NotNull StarmapResponse starmap, @NotNull UUID id) {
+    return starmap.systems().stream()
+        .filter(system ->
+            id.equals(system.id())
+                || system.objects().stream().anyMatch(object -> id.equals(object.id())))
+        .findFirst()
+        .map(system -> new StarmapObjectAddress(id, system.id()));
+  }
+
+  @NotNull
+  private UUID redirectOf(@NotNull UUID id) {
+    return answered(() -> starmapClient.redirect(id)).objectId();
+  }
+
   @NotNull
   private StarmapResponse starmap() {
-    StarmapResponse starmap = withBackendStatus(starmapClient::starmap);
-    if (starmap == null) {
-      throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "The backend sent no starmap.");
-    }
-    return starmap;
+    return answered(starmapClient::starmap);
   }
 }

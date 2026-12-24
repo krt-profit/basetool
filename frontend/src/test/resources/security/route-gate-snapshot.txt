@@ -767,6 +767,7 @@
 /starmap/matches/commodity GET -> StarmapMatchDataController#commodityOffers gate=class:isAuthenticated() layout=no
 /starmap/matches/item GET -> StarmapMatchDataController#itemOffers gate=class:isAuthenticated() layout=no
 /starmap/matches/stock GET -> StarmapMatchDataController#stockPlaces gate=class:isAuthenticated() layout=no
+/starmap/objects/{id} GET -> StarmapDataController#object gate=class:isAuthenticated() layout=no
 /starmap/overview GET -> StarmapDataController#overview gate=class:isAuthenticated() layout=no
 /starmap/places/{id} GET -> StarmapPlaceDataController#place gate=class:isAuthenticated() layout=no
 /starmap/places/{id}/shops GET -> StarmapPlaceDataController#shops gate=class:isAuthenticated() layout=no
