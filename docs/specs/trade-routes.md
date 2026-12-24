@@ -901,12 +901,12 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 
 - [x] Another member, or the same member through another channel, gets `404` for the job.
 - [x] An expired lease ends the job as aborted.
+- [x] A computation that ends while Redis pauses is stored once it answers again.
+- [x] A backend that shuts down without Redis asks it once, not once per job.
 - [x] A result that takes longer than the lease to describe ends no job.
 - [x] A Redis that accepts connections and never answers gives `503` within the limit.
 - [x] A job beyond the limit ends the member's oldest one and no other member's.
 - [x] An unreadable entry reads as an expired job, and the next equal request computes anew.
-- [x] A computation that ends while Redis pauses is stored once it answers again.
-- [x] A backend that shuts down without Redis asks it once, not once per job.
 
 **Enforced by:** `RouteJobsTest`, `RouteJobsOutageTest`, `RouteJobsControllerTest`,
 `RedisSharedStoreIntegrationTest`, `SharedStoreConfigTest`, `SilentRedisTest`, `StoredRouteTest`
@@ -951,12 +951,12 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 
 - [ ] A search cut by the deadline returns its best route with the hint.
 - [x] A stopped search keeps the best route found so far.
+- [x] A computation given up for its lease is signalled to the members who wait for it.
+- [ ] The page finds out by itself, after the deadline, that a job's backend died.
 
 **Enforced by:** `RouteJobsTest`, `RouteJobsOutageTest`, `LocalRunTest`
 
 #### REQ-TRADE-042 — Jobs run in a search lane and a fast lane, with one search per member and channel
-- [x] A computation given up for its lease is signalled to the members who wait for it.
-- [ ] The page finds out by itself, after the deadline, that a job's backend died.
 
 - **Search lane:** full searches and "optimise with pinned stops"; two slots for short jobs and one
   slot for **long jobs** (a search over more than 5 stops; the boundary is one constant). In the long

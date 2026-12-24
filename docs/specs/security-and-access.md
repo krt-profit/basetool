@@ -6320,10 +6320,10 @@ the internet-facing ingest gateway above all — was a compromise of every membe
   every other command.
 - **The route jobs' key family** (ADR-0473, REQ-TRADE-039…042). The backend's replicas share the route
   jobs, their results, leases and budgets under `traderoute:*`; no other application user reaches it.
-- **No user but `admin` may track keys.** `CLIENT TRACKING` in broadcast mode is not key-checked:
-  a user holding it would be sent the name — for a session, the id — of every key written under a
   The commands for it stand in a selector of the backend's user, so none of them that `exchange:*`
   does not need works on the registry's keys.
+- **No user but `admin` may track keys.** `CLIENT TRACKING` in broadcast mode is not key-checked:
+  a user holding it would be sent the name — for a session, the id — of every key written under a
   prefix. Every application user drops `client|tracking` and `client|caching` after its
   `@connection` grant, and `monitoring` is an allow-list of the exporter's own commands; the exporter
   runs with `REDIS_EXPORTER_EXCLUDE_SLOWLOG_METRICS`, because `SLOWLOG GET` returns command
