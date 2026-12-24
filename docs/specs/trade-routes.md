@@ -2616,7 +2616,9 @@ spec).
 
 **Acceptance**
 
-- [ ] A run deletes exactly the reports that stopped counting and reports both counts.
+- [x] A run deletes exactly the reports that stopped counting and reports both counts.
+
+**Enforced by:** `StopRatingServiceTest`
 
 #### REQ-TRADE-124 — One member, one vote
 

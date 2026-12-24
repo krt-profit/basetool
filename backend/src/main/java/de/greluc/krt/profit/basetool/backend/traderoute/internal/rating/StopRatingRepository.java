@@ -19,8 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.rating;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingScale;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
@@ -106,4 +108,16 @@ interface StopRatingRepository extends JpaRepository<StopRating, UUID> {
   @Modifying
   @Query("DELETE FROM StopRating r WHERE r.id = :id AND r.userId = :userId")
   int deleteOwn(@Param("id") UUID id, @Param("userId") UUID userId);
+
+  /**
+   * Deletes the reports of some scales made before a time.
+   *
+   * @param scales the scales
+   * @param before the time
+   * @return how many were deleted
+   */
+  @Modifying
+  @Query("DELETE FROM StopRating r WHERE r.scale IN :scales AND r.reportedAt < :before")
+  int deleteReportedBefore(
+      @Param("scales") Collection<RatingScale> scales, @Param("before") Instant before);
 }

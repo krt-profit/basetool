@@ -23,6 +23,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditEvent;
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.TradeRouteAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
@@ -71,6 +75,8 @@ class StopRatingServiceTest {
   @Autowired private StopRatingNames names;
   @Autowired private LatestPatchChange patches;
   @Autowired private TradeRouteLiveSync liveSync;
+  @Autowired private AuditEventRepository audits;
+  @Autowired private AuditRecorder recorder;
   @Autowired private SystemSettings settings;
   @Autowired private ApplicationContext context;
   @Autowired private JdbcTemplate jdbc;
@@ -262,6 +268,27 @@ class StopRatingServiceTest {
   }
 
   @Test
+  void theCleanupDeletesExactlyWhatStoppedCountingAndCountsBothKinds() {
+    RatingObject stock = RatingObject.availability(terminal, ore, TradeSide.PURCHASE);
+    at("2954-01-01T00:00:00Z").report(member, new StopRatingRequest(bugs, 5));
+    at("2954-05-01T00:00:00Z").report(member, new StopRatingRequest(stock, 0));
+    at("2954-06-10T00:00:00Z").report(member, new StopRatingRequest(bugs, 4));
+    at("2954-06-12T00:00:00Z").report(member, new StopRatingRequest(bugs, 3));
+    patch("2954-06-11T00:00:00Z");
+    StopRatingCleanup cleanup =
+        new StopRatingCleanup(reports, patches, PROPERTIES, recorder, clock(NOW));
+
+    assertThat(cleanup.run()).isEqualTo(3);
+    assertThat(cleanup.run()).isZero();
+
+    assertThat(valuesOf(member)).containsExactly(3);
+    assertThat(eventsOf(TradeRouteAuditEventType.STOP_RATING_CLEANUP_FINISHED))
+        .singleElement()
+        .satisfies(
+            event -> assertThat(event.getDetails()).contains("endedByAge=2", "endedByPatch=1"));
+  }
+
+  @Test
   void theReportsGoWithTheAccountAndWithTheTerminal() {
     at(NOW.toString()).report(member, new StopRatingRequest(bugs, 4));
     at(NOW.toString()).report(other, new StopRatingRequest(bugs, 4));
@@ -295,6 +322,10 @@ class StopRatingServiceTest {
   private List<Integer> valuesOf(UUID reporter) {
     return jdbc.queryForList(
         "SELECT rating FROM trade_route_stop_rating WHERE user_id = ?", Integer.class, reporter);
+  }
+
+  private List<AuditEvent> eventsOf(TradeRouteAuditEventType type) {
+    return audits.findAll().stream().filter(event -> event.getEventType() == type).toList();
   }
 
   private void patch(String liveAt) {

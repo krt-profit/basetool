@@ -481,6 +481,7 @@ value outside its contract:
 | `traderoute.ratings.lifetime-half-lives` | `4` | After how many half-lives a report stops counting (`1`–`20`). |
 | `traderoute.ratings.min-members.danger`, `.bugs`, `.availability` | `3`, `3`, `2` | From how many members on a rating threshold applies; at least 1 ([REQ-TRADE-125](docs/specs/trade-routes.md#req-trade-125--below-the-minimum-count-an-aggregate-is-shown-marked-and-filters-nothing)). |
 | `traderoute.ratings.report-budget` | `60` | How many reports a member may make within an hour; at least 1. |
+| `traderoute.ratings.cleanup-cron` | `0 40 3 * * *` | When the daily deletion of ended reports starts, in UTC. |
 | `traderoute.snapshot.max-age` | `PT15M` | How long a replica computes on its data before it reads them again without an announced change; at least one second. |
 | `traderoute.snapshot.check-interval` | `PT1M` | Pause between two checks whether the data in memory is current and the switch is on. |
 | `traderoute.time.stop-overhead.space-station`, `.outpost`, `.city`, `.other` | `4`, `5`, `10`, `5` | Minutes a stop costs beside the loading, per kind of place, unless the member sets their own (`0`–`120`). |
