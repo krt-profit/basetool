@@ -48,8 +48,8 @@ VALUES ('0e2e0000-0000-4000-8000-000000009120', 0, now(), now(), 'E2E Measuring 
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO ship_type_loadout_port (id, ship_type_id, position, name, min_size, max_size, types,
-                                    flags, required_tags, source, game_item_id)
+                                    flags, required_tags, port_tags, source, game_item_id)
 VALUES ('0e2e0000-0000-4000-8000-000000009121', '0e2e0000-0000-4000-8000-000000009120', 0,
-        'hardpoint_quantum_drive', 1, 1, '{QuantumDrive}', '{}', '{}', 'LOADOUT',
+        'hardpoint_quantum_drive', 1, 1, '{QuantumDrive}', '{}', '{}', '{}', 'LOADOUT',
         '0e2e0000-0000-4000-8000-000000009110')
 ON CONFLICT (id) DO NOTHING;
