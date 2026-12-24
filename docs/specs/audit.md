@@ -996,8 +996,8 @@ The coverage list gains the **Loadouts** area and entries in three existing area
 
 **Deliberately not audited** (REQ-LOADOUT-046): writes of private notes (`LoadoutNoteService`), since a row would tell admins
 that they exist; making a report, since a row would outlive it with the reporter's name; an
-item merge in the catalogue, which moves entries and paints onto the surviving item and is in the sync
-report; calculating, reading and opening a code.
+item merge in the catalogue, which moves entries and paints onto the surviving item and has a record of its own
+(the sync report for a sync, the P4K review's event for the review); calculating, reading and opening a code.
 
 ### REQ-AUDIT-002 — Unified admin audit viewer
 

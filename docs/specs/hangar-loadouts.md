@@ -953,8 +953,8 @@ Documented exceptions of REQ-AUDIT-001:
   that reports set belongs to them.
 - **Calculating, reading, and opening a code.**
 - **An item merge in the catalogue,** which moves entries and paints onto the surviving item
-  (REQ-LOADOUT-020): the member's choice stays the same part, and the merge leaves its own record in the
-  sync report.
+  (REQ-LOADOUT-020): the member's choice stays the same part, and the merge leaves its own record, the
+  merge of a sync in the sync report and that of the P4K review in the audit log.
 
 Loadouts that an import makes stale are measured (REQ-LOADOUT-053), not audited.
 

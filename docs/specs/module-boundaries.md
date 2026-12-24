@@ -135,8 +135,8 @@ writes and after its last write; `LoadoutImportObserver` compares the loadouts w
 `blueprint.api.CraftedItemValues` (REQ-LCALC-003). It asks `catalogue.api.LoadoutShipTypes` which ship types carry loadouts and reads and locks a
 member's ship through `hangar.api.ShipRepository`; the hangar names none of its types and reports ship
 changes through `hangar.api.ShipLoadoutObserver`, which `ShipLoadoutEffects` implements
-(REQ-LOADOUT-026). Trade routes read drive and cargo of up to ten ships through `loadout.api.ShipOutfitReader`, and
-`LoadoutShipDrives` implements `travel.api.StoredShipDrives`, so `travel` flies a stored ship with its
+(REQ-LOADOUT-026). `loadout.api.ShipOutfitReader` answers for the drive and cargo of up to ten ships and has no reader
+yet; `LoadoutShipDrives` implements `travel.api.StoredShipDrives`, so `travel` flies a stored ship with its
 active loadout without naming a loadout type (REQ-LOADOUT-044).
 
 The module `traderoute` (rank 10, REQ-TRADE-032) reads the ships of `hangar`, will read loadouts and
