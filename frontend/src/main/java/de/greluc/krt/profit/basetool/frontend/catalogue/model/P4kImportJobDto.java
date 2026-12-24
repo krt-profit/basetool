@@ -44,6 +44,8 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
  * @param result the per-type reconciliation result once {@code SUCCEEDED}, else {@code null}
  * @param buildCheck for a {@code SUCCEEDED} preview, where its Build stands against the newest
  *     applied run (REQ-P4K-107); else {@code null}
+ * @param outdated for a {@code SUCCEEDED} preview, whether a run was applied since it was computed,
+ *     so that the mass-guard box would release nothing (REQ-P4K-012)
  * @param failureReason the known reason of a {@code FAILED} run, whose text the page has
  *     (REQ-P4K-122), else {@code null}
  * @param errorMessage the message of a {@code FAILED} run without a known reason, else {@code null}
@@ -66,6 +68,7 @@ public record P4kImportJobDto(
     String previewJobId,
     P4kImportResultDto result,
     BuildCheck buildCheck,
+    boolean outdated,
     @BackendEnumAsString String failureReason,
     String errorMessage,
     boolean applied,

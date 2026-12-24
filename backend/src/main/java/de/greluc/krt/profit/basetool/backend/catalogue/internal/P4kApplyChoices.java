@@ -27,7 +27,7 @@ import org.jetbrains.annotations.NotNull;
  *
  * @param createItemsAndShips whether unmatched playable items and ships are created (REQ-P4K-009)
  * @param overrideMassGuard whether the mass guard releases the kinds and tables the applied preview
- *     named as held (REQ-P4K-012)
+ *     named as held, unless another run was applied since that preview (REQ-P4K-012)
  * @param overrideAppliedBuild whether the Build of the newest applied run is applied again
  *     (REQ-P4K-107)
  */

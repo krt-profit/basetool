@@ -91,7 +91,12 @@ class P4kImportJobMapperTest {
    * @param changeNumber its change number
    */
   private void newestRun(long changeNumber) {
+    newestRun(changeNumber, UUID.randomUUID());
+  }
+
+  private void newestRun(long changeNumber, UUID id) {
     P4kImportRun run = new P4kImportRun();
+    run.setId(id);
     run.setChangeNumber(changeNumber);
     run.setBuildVersion("4.10.0-LIVE." + changeNumber);
     run.setAppliedAt(APPLIED_AT);
@@ -194,6 +199,31 @@ class P4kImportJobMapperTest {
 
     assertThat(dto.buildCheck())
         .isEqualTo(new P4kImportJobDto.BuildCheck(P4kBuildStanding.NEWER, null, null, null));
+  }
+
+  @Test
+  void aPreview_isOutdated_onceTheNewestRunIsNotTheOneItWasComputedAgainst() {
+    UUID first = UUID.randomUUID();
+    P4kImportJob current = finishedPreview("13400000", first);
+    P4kImportJob older = finishedPreview("13400000", UUID.randomUUID());
+    P4kImportJob legacy = finishedPreview("13400000");
+    P4kImportJob apply = finishedPreview("13400000", UUID.randomUUID());
+    apply.setKind(P4kImportJobKind.APPLY);
+
+    assertThat(mapper.toDto(legacy).outdated()).isFalse();
+    newestRun(13_220_821L, first);
+
+    assertThat(mapper.toDtos(List.of(current, older, legacy, apply)))
+        .extracting(P4kImportJobDto::outdated)
+        .containsExactly(false, true, true, false);
+  }
+
+  private static P4kImportJob finishedPreview(String changeNumber, UUID basedOnRunId) {
+    P4kImportJob job = finishedPreview(changeNumber);
+    job.setResultJson(
+        job.getResultJson()
+            .replace("{\"dryRun\"", "{\"basedOnRunId\": \"" + basedOnRunId + "\", \"dryRun\""));
+    return job;
   }
 
   @Test

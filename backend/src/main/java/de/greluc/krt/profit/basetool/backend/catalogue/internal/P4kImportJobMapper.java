@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobStatus;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kChangeNumber;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -115,6 +116,7 @@ public class P4kImportJobMapper {
         job.getPreviewJobId(),
         result,
         isFinishedPreview(job) ? buildCheck(result, newest) : null,
+        isFinishedPreview(job) && isOutdated(result, newest),
         job.getFailureReason(),
         job.getErrorMessage(),
         applied,
@@ -142,6 +144,19 @@ public class P4kImportJobMapper {
    */
   private static boolean isFailedApply(@NotNull P4kImportJob job) {
     return job.getKind() == P4kImportJobKind.APPLY && job.getStatus() == P4kImportJobStatus.FAILED;
+  }
+
+  /**
+   * Tells whether a run was applied after a preview was computed (REQ-P4K-012).
+   *
+   * @param result the preview's result, or {@code null} when it could not be read
+   * @param newest the newest applied run, or {@code null} before the first run
+   * @return {@code true} when the newest run is not the one the preview was computed against
+   */
+  private static boolean isOutdated(
+      @Nullable P4kImportResultDto result, @Nullable P4kImportRun newest) {
+    return result != null
+        && !Objects.equals(result.basedOnRunId(), newest == null ? null : newest.getId());
   }
 
   /**

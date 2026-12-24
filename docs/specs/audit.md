@@ -645,8 +645,9 @@ The coverage list holds the **Katalog** area
     run, label the Build version, details `branch`, `change`, `createItemsAndShips`, the counts per
     kind, `ingredientsResolved`, `conceptMarksPending`, the concept marks it left for its
     settlement, and `unmatchedRowsDropped`, the earlier runs' `UNMATCHED` report rows its own
-    list replaced, REQ-P4K-014). The background job acts under the enqueuing admin's authentication, so the APPLY
-    names that admin as actor. `CATALOGUE_P4K_LOANERS_SETTLED` records the settlement of those marks
+    list replaced, REQ-P4K-014; `massGuardIgnored` names why a ticked mass-guard box released
+    nothing, REQ-P4K-012). The background job acts under the enqueuing admin's authentication, so
+    the APPLY names that admin as actor. `CATALOGUE_P4K_LOANERS_SETTLED` records the settlement of those marks
     and of the members' loaners in its own transaction after the APPLY's commit (REQ-HANGAR-036,
     ADR-0421 amendment 1): subject the run, label its Build version, details `settledBy` (`APPLY`
     under the APPLY's admin, `REPAIR` as `system` when the daily loaner repair run makes up for a
