@@ -133,7 +133,7 @@ public class P4kStarmapLinker {
             new EnumMap<>(StarmapPlaceKind.class),
             new HashSet<>(),
             context);
-    StarmapGonePlaces gone = new StarmapGonePlaces(places, guidById, absence.gone());
+    StarmapGonePlaces gone = new StarmapGonePlaces(places, guidById, absence);
     GonePlaces outcome = new GonePlaces(List.of(), Set.of());
     for (StarmapPlaceKind kind : StarmapPlaceKind.values()) {
       for (StarmapPlaceRow row : rows.getOrDefault(kind, List.of())) {

@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -89,6 +90,21 @@ final class StarmapCandidates {
       }
     }
     return system == null ? List.of() : spelledApart(row, scopes.getFirst(), system);
+  }
+
+  /**
+   * Returns the objects of a row's names, whatever their type, parent or position.
+   *
+   * @param row the row
+   * @return their GUIDs
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> namesakes(@NotNull StarmapPlaceRow row) {
+    return StarmapNameKeys.names(row).stream()
+        .flatMap(name -> named(name).stream())
+        .map(StarmapObject::getP4kUuid)
+        .collect(Collectors.toUnmodifiableSet());
   }
 
   /**

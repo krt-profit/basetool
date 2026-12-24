@@ -3852,7 +3852,10 @@ where there is one. Until an admin decides, the place keeps its id, its stock an
 mehr im Spiel".
 
 The object is gone when the run's sweep marks it or an earlier one did; a sweep the mass guard holds
-back (REQ-P4K-012) moves nothing. A place on a city and a space station moves only when both together
+back (REQ-P4K-012) moves nothing, and neither does a catalogue that lists an object without a readable
+GUID or one GUID twice. When the catalogue cannot give the type, the parent or the position of another
+object of the station's name (REQ-P4K-003), the match is not certain to be the only one and is no
+successor. A place on a city and a space station moves only when both together
 match one object. A match that carries a place, that several places without an object match, or that
 belongs to a row an admin linked is no successor. With a match that is no successor the case is
 `STARMAP_LINK_PROTECTED` of the city, else of the space station (REQ-P4K-035); without a match it is
@@ -3873,6 +3876,8 @@ two rows and the feeds announce a place's entries once.
   feeds announce its entries with the new `guid`.
 - [x] Two possible successors move nothing and open one review case.
 - [x] A partial starmap catalogue moves nothing.
+- [x] A second object of the name whose type, parent or position the catalogue cannot read moves
+  nothing and opens one review case; an object without a readable GUID moves nothing and opens none.
 
 **Enforced by:** `P4kStoragePlaceFollowTest`, `StarmapObjectMoverColumnsTest` · **Code:**
 `P4kStarmapLinker`, `StarmapGonePlaces`, `P4kStarmapAbsence`, `P4kStoragePlaceFollower`,

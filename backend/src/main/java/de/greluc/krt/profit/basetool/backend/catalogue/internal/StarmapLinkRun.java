@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -100,6 +101,18 @@ final class StarmapLinkRun {
         found.isEmpty()
             ? P4kReviewReason.STARMAP_LINK_NOT_FOUND
             : P4kReviewReason.STARMAP_LINK_AMBIGUOUS);
+  }
+
+  /**
+   * Returns the objects of a row's names, whatever their type, parent or position.
+   *
+   * @param row the row
+   * @return their GUIDs
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> namesakes(@NotNull StarmapPlaceRow row) {
+    return candidates.namesakes(row);
   }
 
   /**
