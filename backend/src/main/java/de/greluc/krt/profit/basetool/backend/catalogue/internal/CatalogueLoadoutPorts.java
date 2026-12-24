@@ -72,7 +72,8 @@ final class CatalogueLoadoutPorts {
                 Collectors.collectingAndThen(
                     Collectors.toList(),
                     owned ->
-                        facts(owned, byId, OfferedSlots.of(tree.apply(owned), factoryPartTypes)))));
+                        treeFacts(
+                            owned, byId, OfferedSlots.of(tree.apply(owned), factoryPartTypes)))));
   }
 
   /**
@@ -84,7 +85,7 @@ final class CatalogueLoadoutPorts {
    * @return the facts ordered by path
    */
   @NotNull
-  private static List<CatalogueLoadoutPortFacts> facts(
+  private static List<CatalogueLoadoutPortFacts> treeFacts(
       @NotNull List<? extends LoadoutPortColumns> owned,
       @NotNull Map<UUID, LoadoutPortColumns> byId,
       @NotNull Map<String, LoadoutSlotKind> slots) {

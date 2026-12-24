@@ -422,11 +422,13 @@ catalog-items.schema.json#/$defs/port/properties/itemGuid IDENTIFIER PER_VALUE
 catalog-items.schema.json#/$defs/port/properties/maxSize FACT_VALUE PER_VALUE
 catalog-items.schema.json#/$defs/port/properties/minSize FACT_VALUE PER_VALUE
 catalog-items.schema.json#/$defs/port/properties/path IDENTIFIER PER_VALUE
+catalog-items.schema.json#/$defs/port/properties/slotKind FACT_VALUE BASETOOL
 catalog-items.schema.json#/$defs/portDefinition/properties/container IDENTIFIER PER_VALUE
 catalog-items.schema.json#/$defs/portDefinition/properties/maxSize FACT_VALUE PER_VALUE
 catalog-items.schema.json#/$defs/portDefinition/properties/minSize FACT_VALUE PER_VALUE
 catalog-items.schema.json#/$defs/portDefinition/properties/name IDENTIFIER PER_VALUE
 catalog-items.schema.json#/$defs/portDefinition/properties/ordinal IDENTIFIER PER_VALUE
+catalog-items.schema.json#/$defs/portDefinition/properties/slotKind FACT_VALUE BASETOOL
 catalog-items.schema.json#/$defs/portDefinitionPublic/properties/container IDENTIFIER UNENCRYPTED
 catalog-items.schema.json#/$defs/portDefinitionPublic/properties/maxSize FACT_VALUE UNENCRYPTED
 catalog-items.schema.json#/$defs/portDefinitionPublic/properties/minSize FACT_VALUE UNENCRYPTED
@@ -446,7 +448,6 @@ catalog-items.schema.json#/$defs/public/allOf/1/properties/mass FACT_VALUE UNENC
 catalog-items.schema.json#/$defs/public/allOf/1/properties/size FACT_VALUE UNENCRYPTED
 catalog-items.schema.json#/$defs/public/allOf/1/properties/subType FACT_VALUE UNENCRYPTED
 catalog-items.schema.json#/$defs/public/allOf/1/properties/type FACT_VALUE UNENCRYPTED
-catalog-items.schema.json#/$defs/slotKind FACT_VALUE BASETOOL
 catalog-items.schema.json#/$defs/stat/properties/property IDENTIFIER PER_VALUE
 catalog-items.schema.json#/$defs/stat/properties/value FACT_VALUE PER_VALUE
 catalog-manufacturers.schema.json#/$defs/member/allOf/1/properties/code SHORT_NAME PER_VALUE

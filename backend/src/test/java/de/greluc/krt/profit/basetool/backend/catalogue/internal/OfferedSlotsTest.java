@@ -107,6 +107,8 @@ class OfferedSlotsTest {
     port.setName(name);
     port.setTypes(types);
     port.setFlags(List.of());
+    port.setPortTags(List.of());
+    port.setRequiredTags(List.of());
     ports.add(port);
     return port;
   }

@@ -258,6 +258,8 @@ class CatalogueShipReaderServiceTest {
     port.setMaxSize(2);
     port.setTypes(List.of("WeaponGun"));
     port.setFlags(List.of());
+    port.setPortTags(List.of());
+    port.setRequiredTags(List.of());
     port.setP4kValueOrigin(origin);
     return port;
   }

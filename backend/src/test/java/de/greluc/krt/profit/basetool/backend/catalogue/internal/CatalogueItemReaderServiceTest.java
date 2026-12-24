@@ -442,6 +442,8 @@ class CatalogueItemReaderServiceTest {
     port.setMaxSize(2);
     port.setTypes(List.of("Battery"));
     port.setFlags(List.of());
+    port.setPortTags(List.of());
+    port.setRequiredTags(List.of());
     port.setP4kValueOrigin(origin);
     return port;
   }
