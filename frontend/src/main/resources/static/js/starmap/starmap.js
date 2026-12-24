@@ -511,10 +511,11 @@ function initStarmap() {
     /** Renders everything that follows the level, the selection and the loading states. */
     function render() {
         model.bringForward(layers.collect(model));
-        map.render(levelHeading({ model, focus: map.place.focus }));
+        const { focus } = map.place;
+        filtering.render(systemOf(focus));
+        map.render(levelHeading({ model, focus }));
         const state = listState();
-        renderCrumbs(crumbs, model, state.focus);
-        filtering.render(systemOf(state.focus));
+        renderCrumbs(crumbs, model, focus);
         heading.textContent = listHeading(state);
         grip.textContent = measuring.active ? measuring.heading() : heading.textContent;
         measuring.render();

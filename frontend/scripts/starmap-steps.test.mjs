@@ -1676,6 +1676,18 @@ for (const view of ['top', 'schema', 'globe']) {
     chips.getBoundingClientRect = () => ({ left: 12, top: 12, right: 363, bottom: 110 });
     await page.click('starmap-controls', { mapControl: 'reset' });
     assert.ok(lorville() > before, `${view} keeps out from under the chips`);
+
+    chips.getBoundingClientRect = () =>
+        chips.markup === '' || chips.markup === undefined
+            ? { left: 12, top: 12, right: 12, bottom: 12 }
+            : { left: 12, top: 12, right: 363, bottom: 110 };
+    await page.click('starmap-controls', { mapControl: 'reset' });
+    const step = page.step('kind:OUTPOST');
+    const withChip = lorville();
+    await step;
+    assert.match(chips.markup, /data-map-filter="kinds"/);
+    await page.click('starmap-controls', { mapControl: 'reset' });
+    assert.equal(withChip, lorville(), `${view} gives way to a chip as it appears`);
 }
 
 for (const view of ['top', 'schema', 'globe']) {
