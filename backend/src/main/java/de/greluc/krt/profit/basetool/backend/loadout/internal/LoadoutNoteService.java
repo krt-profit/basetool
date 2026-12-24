@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteMoveRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteReader;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNotesDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
@@ -52,7 +53,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @RequiredArgsConstructor
-public class LoadoutNoteService {
+public class LoadoutNoteService implements LoadoutNoteReader {
 
   private static final String NOTE_NOT_FOUND = "Loadout note not found";
 
@@ -63,14 +64,7 @@ public class LoadoutNoteService {
   private final LoadoutEquipmentStore equipment;
   private final LoadoutCatalogueReader catalogueReader;
 
-  /**
-   * Lists the notes of one of the member's loadouts.
-   *
-   * @param userId the member's {@code app_user.id}
-   * @param loadoutId the loadout
-   * @return its notes; every note of a dormant loadout is without a slot
-   * @throws NotFoundException when no ship of the member has such a loadout
-   */
+  @Override
   @Transactional(readOnly = true)
   public @NotNull LoadoutNotesDto view(@NotNull UUID userId, @NotNull UUID loadoutId) {
     Loadout loadout =
