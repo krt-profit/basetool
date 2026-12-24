@@ -23,9 +23,15 @@ import de.greluc.krt.profit.basetool.backend.starmap.internal.measure.Measuremen
 import de.greluc.krt.profit.basetool.backend.starmap.internal.measure.MeasurementRequest;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.measure.MeasurementResponse;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.measure.MeasurementService;
+import de.greluc.krt.profit.basetool.backend.starmap.internal.measure.MeasuringDrivesDto;
+import de.greluc.krt.profit.basetool.backend.starmap.internal.measure.MeasuringShipChoices;
+import de.greluc.krt.profit.basetool.backend.starmap.internal.measure.MeasuringShipsDto;
 import jakarta.validation.Valid;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -39,6 +45,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class MeasurementController {
 
   private final MeasurementService measurements;
+  private final MeasuringShipChoices choices;
 
   /**
    * Measures the way over a chain of points. It stores nothing.
@@ -49,5 +56,26 @@ public class MeasurementController {
   @PostMapping
   public MeasurementResponse measure(@Valid @RequestBody MeasurementRequest request) {
     return measurements.measure(request);
+  }
+
+  /**
+   * Lists the ships the member can measure with.
+   *
+   * @return their own ships and the offered ship types with a quantum drive
+   */
+  @GetMapping("/ships")
+  public MeasuringShipsDto getMeasuringShips() {
+    return choices.ships();
+  }
+
+  /**
+   * Lists the quantum drives that can be chosen for a ship type.
+   *
+   * @param shipTypeId the ship type
+   * @return the drives, none for a type that takes none
+   */
+  @GetMapping("/ship-types/{shipTypeId}/drives")
+  public MeasuringDrivesDto getMeasuringDrives(@PathVariable UUID shipTypeId) {
+    return choices.drives(shipTypeId);
   }
 }

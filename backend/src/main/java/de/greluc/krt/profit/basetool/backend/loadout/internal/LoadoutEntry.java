@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.loadout.api.Acquisition;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLimits;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -57,7 +59,7 @@ public class LoadoutEntry {
   private UUID loadoutId;
 
   /** The slot's path as the catalogue spells it. */
-  @Column(name = "slot_path", nullable = false, length = SlotEntry.MAX_PATH)
+  @Column(name = "slot_path", nullable = false, length = LoadoutLimits.MAX_SLOT_PATH)
   private String slotPath;
 
   /** The part, a {@code game_item.id}, or {@code null} for a slot the member emptied. */

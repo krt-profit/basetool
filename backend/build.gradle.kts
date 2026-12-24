@@ -157,6 +157,11 @@ tasks.named<Test>("test") {
     .withPathSensitivity(PathSensitivity.RELATIVE)
 
   inputs
+    .file(layout.settingsDirectory.file("scripts/storage-place-id-precheck.sql"))
+    .withPropertyName("storagePlaceIdPrecheck")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
+
+  inputs
     .dir(layout.settingsDirectory.dir("docker/postgres"))
     .withPropertyName("postgresContainerConfig")
     .withPathSensitivity(PathSensitivity.RELATIVE)

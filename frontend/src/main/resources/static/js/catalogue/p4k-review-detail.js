@@ -24,6 +24,16 @@ const SYNTHETIC_GUID_REASONS = [
 ];
 
 /**
+ * Names a storage place and the starmap object it stands for.
+ *
+ * @param {ApiDto<'P4kReviewStoragePlace'> | null | undefined} place the place
+ * @returns {string | null} the label, or null without a place
+ */
+function storagePlaceLabel(place) {
+    return place ? `${place.name} · ${place.objectPath}` : null;
+}
+
+/**
  * Builds the detail pane for one open case.
  *
  * @param {{ pageUrl: (path: string) => string, t: (key: string) => string, sections: KrtPageSections, onApplied: () => void, onConflict: () => void }} config the workspace's transport and callbacks
@@ -69,6 +79,7 @@ export function createReviewDetail({ pageUrl, t, sections, onApplied, onConflict
             ['reviewP4kGuid', candidate.p4kGuid],
             ['reviewWikiUuid', candidate.scwikiUuid],
             ['reviewUexIds', candidate.uexIds?.join(', ')],
+            ['reviewStoragePlace', candidate.storagePlaceName],
         ]);
     }
 
@@ -136,6 +147,7 @@ export function createReviewDetail({ pageUrl, t, sections, onApplied, onConflict
                     'reviewContextPath',
                     options.contextPath === detail.recordPath ? null : options.contextPath,
                 ],
+                ['reviewStoragePlace', storagePlaceLabel(options.storagePlace)],
                 ['reviewCurrentRow', review.rowName || review.rowId],
                 ['reviewOtherRow', review.otherRowId],
             ])}

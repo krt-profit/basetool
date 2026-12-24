@@ -45,14 +45,6 @@ public interface ActiveLoadoutRepository extends JpaRepository<ActiveLoadout, UU
   long countByLoadoutIdNotNull();
 
   /**
-   * Counts the ships among the given ones with an active loadout.
-   *
-   * @param shipIds the ships
-   * @return the number of ships
-   */
-  long countByIdInAndLoadoutIdNotNull(Collection<UUID> shipIds);
-
-  /**
    * Locks the set marks of some ships, in ascending id order.
    *
    * @param shipIds the ships

@@ -19,18 +19,20 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFactoryPart;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * A topmost slot of a ship that holds a weapon or a weapon mount (REQ-LOADOUT-010). A factory part
- * the catalogue does not know is judged by the types of its port.
+ * whose type is not known is judged by the types of its port.
  *
  * @param slot the slot
  * @param pointDefence whether it holds a point-defence turret, always a group of its own
@@ -79,17 +81,34 @@ record TopMount(@NotNull ResolvedSlot slot, boolean pointDefence) {
   }
 
   private static boolean holdsWeaponOrMount(@NotNull ResolvedSlot slot) {
-    LoadoutItem item = slot.item();
-    if (item == null) {
-      return slot.unknownPart() && WEAPONS_AND_MOUNTS.contains(slot.kind());
-    }
-    return item.type() != null && WEAPONS_AND_MOUNTS.contains(LoadoutSlotKind.ofType(item.type()));
+    String type = slot.partType();
+    return type == null
+        ? slot.unknownPart() && takesNothingElse(slot)
+        : WEAPONS_AND_MOUNTS.contains(LoadoutSlotKind.ofType(type));
+  }
+
+  /**
+   * Tells whether a slot takes weapons and weapon mounts only, so a part of unknown type is one.
+   *
+   * @param slot the slot
+   * @return {@code false} when it takes other equipment as well, such as a module
+   */
+  private static boolean takesNothingElse(@NotNull ResolvedSlot slot) {
+    return WEAPONS_AND_MOUNTS.contains(slot.kind())
+        && slot.port().types().stream()
+            .map(LoadoutSlotKind::ofType)
+            .filter(Objects::nonNull)
+            .allMatch(WEAPONS_AND_MOUNTS::contains);
   }
 
   private static boolean holdsPointDefence(@NotNull ResolvedSlot slot) {
+    if (slot.partType() == null) {
+      return slot.port().types().contains(POINT_DEFENCE);
+    }
     LoadoutItem item = slot.item();
-    return item == null
-        ? slot.port().types().contains(POINT_DEFENCE)
-        : POINT_DEFENCE.equals(item.type() + "." + item.subType());
+    LoadoutFactoryPart factoryPart = slot.factoryPart();
+    String subType =
+        item != null ? item.subType() : factoryPart == null ? null : factoryPart.subType();
+    return POINT_DEFENCE.equals(slot.partType() + "." + subType);
   }
 }

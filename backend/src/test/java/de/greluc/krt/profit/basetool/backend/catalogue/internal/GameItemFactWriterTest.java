@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -144,12 +145,13 @@ class GameItemFactWriterTest {
   }
 
   @Test
-  void aFactAPartialCatalogueDoesNotCarry_stays() {
+  void aFactAPartialCatalogueDoesNotCarry_stays_withoutAttestation() {
     GameItemFactValue range = stored(GameItemFact.QUANTUM_JUMP_RANGE, 1e9, ORIGIN);
 
     assertFalse(writer.write(item, null, List.of(range), NONE));
 
     verify(repository, never()).delete(any());
+    assertNull(range.getP4kValueOrigin());
   }
 
   @Test
@@ -166,7 +168,7 @@ class GameItemFactWriterTest {
   }
 
   @Test
-  void anUnstatedFact_stays() {
+  void anUnstatedFact_stays_withoutAttestation() {
     GameItemFactValue resistance = stored(GameItemFact.SHIELD_RESISTANCE_ENERGY_MIN, 0.1, ORIGIN);
 
     assertFalse(
@@ -178,6 +180,7 @@ class GameItemFactWriterTest {
 
     verify(repository, never()).delete(any());
     assertEquals(0.1, resistance.getFactValue());
+    assertNull(resistance.getP4kValueOrigin());
   }
 
   @Test

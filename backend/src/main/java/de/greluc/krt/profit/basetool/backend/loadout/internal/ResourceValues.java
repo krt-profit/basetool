@@ -21,30 +21,46 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFactoryPart;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceFlowUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipPowerPools;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.UnstatedDrawValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ValueAssumption;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /** Adds up the power, cooling and cargo of a loadout (REQ-LCALC-003, REQ-LCALC-004). */
 final class ResourceValues {
 
-  /** The facts that state the power a component draws while online, by unit. */
-  private static final Map<ResourceFlowUnit, GameItemFact> POWER_DRAWN =
-      Map.of(
-          ResourceFlowUnit.POWER_SEGMENT, GameItemFact.POWER_CONSUMPTION_SEGMENTS,
-          ResourceFlowUnit.SRU_PER_SECOND, GameItemFact.POWER_CONSUMPTION_SRU);
+  /**
+   * A resource components draw.
+   *
+   * @param facts the facts that state the draw while online, by unit
+   * @param unstated tells whether a part draws the resource without a stated amount
+   */
+  private record Drawn(
+      @NotNull Map<ResourceFlowUnit, GameItemFact> facts,
+      @NotNull Predicate<UnstatedDrawValues> unstated) {}
 
-  /** The fact that states the coolant a component draws while online, by unit. */
-  private static final Map<ResourceFlowUnit, GameItemFact> COOLANT_DRAWN =
-      Map.of(ResourceFlowUnit.SRU_PER_SECOND, GameItemFact.COOLANT_CONSUMPTION);
+  private static final Drawn POWER =
+      new Drawn(
+          Map.of(
+              ResourceFlowUnit.POWER_SEGMENT, GameItemFact.POWER_CONSUMPTION_SEGMENTS,
+              ResourceFlowUnit.SRU_PER_SECOND, GameItemFact.POWER_CONSUMPTION_SRU),
+          UnstatedDrawValues::power);
+
+  private static final Drawn COOLANT =
+      new Drawn(
+          Map.of(ResourceFlowUnit.SRU_PER_SECOND, GameItemFact.COOLANT_CONSUMPTION),
+          UnstatedDrawValues::coolant);
 
   private ResourceValues() {}
 
@@ -60,10 +76,10 @@ final class ResourceValues {
     return new LoadoutResourcesDto(
         new LoadoutFlowsDto(
             generated(parts, LoadoutSlotKind.POWER_PLANT, ResourceValues::powerOutput),
-            drawn(parts, POWER_DRAWN)),
+            drawn(parts, POWER)),
         new LoadoutFlowsDto(
             generated(parts, LoadoutSlotKind.COOLER, ResourceValues::coolantOutput),
-            drawn(parts, COOLANT_DRAWN)),
+            drawn(parts, COOLANT)),
         powerPools,
         CargoGrids.capacity(parts));
   }
@@ -93,31 +109,44 @@ final class ResourceValues {
   }
 
   /**
-   * Adds up what the parts draw of a resource while online. A known part that states no draw has
-   * none; whether a part the catalogue does not know draws is unknown.
+   * Adds up what the parts draw of a resource while online. A part that states no draw has none;
+   * one the export mounts without defining it has none by assumption. A part known to draw an
+   * unstated amount, and one nothing is stored about, is missing.
    *
    * @param parts the mounted parts
-   * @param facts the facts that state the draw, by unit
-   * @return the amounts by unit, or {@code null} when nothing draws the resource
+   * @param resource the resource
+   * @return the amounts by unit, or {@code null} when nothing draws the resource and nothing is
+   *     assumed about that
    */
   private static @Nullable LoadoutSumDto<Map<ResourceFlowUnit, Double>> drawn(
-      @NotNull List<CountedPart> parts, @NotNull Map<ResourceFlowUnit, GameItemFact> facts) {
+      @NotNull List<CountedPart> parts, @NotNull Drawn resource) {
     InstalledSum<Map<ResourceFlowUnit, Double>> sum = new InstalledSum<>(ResourceValues::plus);
     for (CountedPart part : parts) {
       Map<ResourceFlowUnit, Double> amounts = new EnumMap<>(ResourceFlowUnit.class);
-      facts.forEach((unit, fact) -> {
-        Double amount = part.values().facts().get(fact);
-        if (amount != null) {
-          amounts.put(unit, amount);
-        }
-      });
+      resource
+          .facts()
+          .forEach((unit, fact) -> {
+            Double amount = part.values().facts().get(fact);
+            if (amount != null) {
+              amounts.put(unit, amount);
+            }
+          });
+      LoadoutFactoryPart factoryPart = part.slot().factoryPart();
       if (!amounts.isEmpty()) {
         sum.add(part.named(), amounts, List.of());
-      } else if (part.slot().unknownPart()) {
+      } else if (drawsUnstated(part, resource)) {
         sum.add(part.named(), null, List.of());
+      } else if (factoryPart != null && !factoryPart.defined()) {
+        sum.assume(ValueAssumption.UNDEFINED_PART_DRAWS_NOTHING);
       }
     }
     return sum.total();
+  }
+
+  private static boolean drawsUnstated(@NotNull CountedPart part, @NotNull Drawn resource) {
+    UnstatedDrawValues unstated = part.values().unstatedDraw();
+    return (unstated != null && resource.unstated().test(unstated))
+        || (part.slot().unknownPart() && part.slot().factoryPart() == null);
   }
 
   private static @NotNull Map<ResourceFlowUnit, Double> powerOutput(@NotNull CountedPart part) {

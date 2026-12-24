@@ -29,8 +29,8 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param id the star system
  * @param name its name
- * @param checksum a digest of the name and the objects; it changes with either and with nothing
- *     else
+ * @param checksum a digest of the name, the objects and the system's jump connections; it changes
+ *     with any of them and with nothing else
  * @param counts how many objects of each kind it holds, without the kinds it holds none of
  * @param objects the objects, in the order of their ids
  */

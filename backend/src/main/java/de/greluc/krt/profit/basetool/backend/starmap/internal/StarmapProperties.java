@@ -23,6 +23,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
+import java.time.Duration;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
@@ -33,12 +34,14 @@ import org.springframework.validation.annotation.Validated;
  *
  * @param grouping how places are grouped
  * @param measure the limits of measuring
+ * @param shops how the shops of a place show
  */
 @Validated
 @ConfigurationProperties(prefix = "starmap")
 public record StarmapProperties(
     @DefaultValue @NotNull @Valid Grouping grouping,
-    @DefaultValue @NotNull @Valid Measure measure) {
+    @DefaultValue @NotNull @Valid Measure measure,
+    @DefaultValue @NotNull @Valid Shops shops) {
 
   /**
    * The limits of measuring (REQ-MAP-001, REQ-MAP-007).
@@ -58,6 +61,24 @@ public record StarmapProperties(
   }
 
   /**
+   * How the shops of a place show (REQ-MAP-018).
+   *
+   * @param oldAfterDays from which age on a price is marked as old, in days
+   */
+  public record Shops(@DefaultValue("30") @Positive int oldAfterDays) {
+
+    /**
+     * Returns the age as a duration.
+     *
+     * @return the age from which on a price is old
+     */
+    @NotNull
+    Duration oldAfter() {
+      return Duration.ofDays(oldAfterDays);
+    }
+  }
+
+  /**
    * How places are grouped by celestial body (REQ-MAP-011).
    *
    * @param maxDistance how far a place may lie from the centre of a planet or moon to belong to it,
@@ -73,7 +94,7 @@ public record StarmapProperties(
      *
      * @return the distance in metres
      */
-    double maxDistanceMetres() {
+    public double maxDistanceMetres() {
       return maxDistance * METRES;
     }
   }

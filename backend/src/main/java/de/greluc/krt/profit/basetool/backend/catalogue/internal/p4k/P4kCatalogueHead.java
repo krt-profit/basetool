@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
@@ -27,8 +28,8 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * The head of a catalogue: its format, {@code source}, the completeness per kind and whether the
- * export read everything it needed.
+ * The head of a catalogue: its format, {@code source}, the completeness per kind, whether the
+ * export read everything it needed, and the rows whose key cannot be read.
  *
  * @param format the format the file is in, or {@code null} when it is none the import reads
  * @param source the source block, or {@code null} when the file has none
@@ -36,26 +37,59 @@ import org.jetbrains.annotations.Unmodifiable;
  *     P4kKind#getCatalogueField()}, {@link P4kCatalogue#PAINTS}, …); empty when the file states
  *     none
  * @param exportComplete whether the export states that it read every entry it asked for
+ * @param unreadKeys the rows that name no record because their key cannot be read
  */
 public record P4kCatalogueHead(
     @Nullable P4kCatalogueFormat format,
     @Nullable P4kSource source,
     @NotNull @Unmodifiable Map<String, P4kKindCompleteness> completeness,
-    boolean exportComplete) {
+    boolean exportComplete,
+    @NotNull @Unmodifiable List<P4kUnreadKey> unreadKeys) {
 
   /**
-   * Copies the completeness map without its {@code null} entries.
+   * Copies the completeness map without its {@code null} entries, and the rows.
+   *
+   * @param format the format the file is in
+   * @param source the source block
+   * @param completeness the completeness per catalogue field name
+   * @param exportComplete whether the export read every entry it asked for
+   * @param unreadKeys the rows whose key cannot be read
+   */
+  public P4kCatalogueHead {
+    unreadKeys = List.copyOf(unreadKeys);
+    completeness =
+        completeness.entrySet().stream()
+            .filter(e -> e.getKey() != null && e.getValue() != null)
+            .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
+  }
+
+  /**
+   * Creates a head without a row whose key cannot be read.
    *
    * @param format the format the file is in
    * @param source the source block
    * @param completeness the completeness per catalogue field name
    * @param exportComplete whether the export read every entry it asked for
    */
-  public P4kCatalogueHead {
-    completeness =
-        completeness.entrySet().stream()
-            .filter(e -> e.getKey() != null && e.getValue() != null)
-            .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
+  public P4kCatalogueHead(
+      @Nullable P4kCatalogueFormat format,
+      @Nullable P4kSource source,
+      @NotNull Map<String, P4kKindCompleteness> completeness,
+      boolean exportComplete) {
+    this(format, source, completeness, exportComplete, List.of());
+  }
+
+  /**
+   * Returns this head with the rows whose key cannot be read and the completeness they leave.
+   *
+   * @param narrowed the completeness per catalogue field name
+   * @param unread the rows
+   * @return the head
+   */
+  @NotNull
+  public P4kCatalogueHead withUnreadKeys(
+      @NotNull Map<String, P4kKindCompleteness> narrowed, @NotNull List<P4kUnreadKey> unread) {
+    return new P4kCatalogueHead(format, source, narrowed, exportComplete, unread);
   }
 
   /**
@@ -73,7 +107,7 @@ public record P4kCatalogueHead(
         kind.getCatalogueField(),
         new P4kKindCompleteness(
             complete ? P4kKindCompleteness.COMPLETE : P4kKindCompleteness.PARTIAL, null));
-    return new P4kCatalogueHead(format, source, entries, exportComplete);
+    return new P4kCatalogueHead(format, source, entries, exportComplete, unreadKeys);
   }
 
   /**

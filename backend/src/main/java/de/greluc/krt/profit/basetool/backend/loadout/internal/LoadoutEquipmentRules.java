@@ -21,8 +21,6 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogueReader;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.RetiredGameItemException;
-import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
 import java.util.ArrayList;
@@ -51,11 +49,9 @@ class LoadoutEquipmentRules {
    * @param wanted the equipment after the save
    * @param change what the save changes
    * @return the change with every written slot spelled as the catalogue spells it
-   * @throws NotFoundException when the save names an item the catalogue does not hold
-   * @throws RetiredGameItemException when a changed entry or paint names a retired item
-   * @throws LoadoutRefusedException when a changed entry names no slot a member can set, its part
-   *     does not fit, a changed assignment names no top mount that takes one, or the paint belongs
-   *     to another ship type
+   * @throws LoadoutRefusedException when the save names an item the catalogue does not hold, a
+   *     changed entry no slot a member can set or a part that is retired or does not fit, a changed
+   *     assignment no top mount that takes one, or the paint is retired or of another ship type
    */
   @NotNull
   LoadoutEquipmentChange checked(
@@ -78,14 +74,21 @@ class LoadoutEquipmentRules {
    * @param shipTypeId the ship's type
    * @param equipment the equipment
    * @return a snapshot that holds the ship type and every named item
-   * @throws NotFoundException when the equipment names an item the catalogue does not hold
+   * @throws LoadoutRefusedException when the equipment names an item the catalogue does not hold
    */
   @NotNull
   LoadoutCatalogue catalogueOf(@NotNull UUID shipTypeId, @NotNull LoadoutEquipment equipment) {
-    Set<UUID> itemIds = equipment.itemIds();
-    LoadoutCatalogue catalogue = catalogueReader.read(Set.of(shipTypeId), itemIds);
-    if (itemIds.stream().anyMatch(itemId -> catalogue.item(itemId) == null)) {
-      throw new NotFoundException("Game item not found");
+    LoadoutCatalogue catalogue = catalogueReader.read(Set.of(shipTypeId), equipment.itemIds());
+    LoadoutRefusals refusals = new LoadoutRefusals();
+    for (SlotEntry entry : equipment.entries().values()) {
+      if (entry.itemId() != null && catalogue.item(entry.itemId()) == null) {
+        refusals.add(LoadoutProblemCode.LOADOUT_ITEM_UNKNOWN, entry.slot());
+      }
+    }
+    refusals.throwIfAny();
+    UUID paint = equipment.paintItemId();
+    if (paint != null && catalogue.item(paint) == null) {
+      throw new LoadoutRefusedException(LoadoutProblemCode.LOADOUT_ITEM_UNKNOWN);
     }
     return catalogue;
   }
@@ -96,8 +99,7 @@ class LoadoutEquipmentRules {
    * @param entries the entries, which the resolved loadout holds
    * @param resolved the loadout with them
    * @return the entries with their slots spelled as the catalogue spells them
-   * @throws RetiredGameItemException when an entry names a retired item
-   * @throws LoadoutRefusedException when an entry has no such slot or does not fit
+   * @throws LoadoutRefusedException when an entry has no such slot, is retired or does not fit
    */
   static @NotNull List<SlotEntry> fitting(
       @NotNull List<SlotEntry> entries, @NotNull ResolvedLoadout resolved) {
@@ -118,18 +120,16 @@ class LoadoutEquipmentRules {
       @NotNull List<SlotAssignment> written, @NotNull ResolvedLoadout resolved) {
     Map<String, ResolvedSlot> mounts = resolved.assignableMounts();
     List<SlotAssignment> spelled = new ArrayList<>(written.size());
-    List<String> refused = new ArrayList<>();
+    LoadoutRefusals refusals = new LoadoutRefusals();
     for (SlotAssignment assignment : written) {
       ResolvedSlot mount = mounts.get(assignment.key());
       if (mount == null) {
-        refused.add(assignment.slot());
+        refusals.add(LoadoutProblemCode.LOADOUT_SLOT_NOT_ASSIGNABLE, assignment.slot());
       } else {
         spelled.add(assignment.spelled(mount.path()));
       }
     }
-    if (!refused.isEmpty()) {
-      throw new LoadoutRefusedException(LoadoutProblemCode.LOADOUT_SLOT_NOT_ASSIGNABLE, refused);
-    }
+    refusals.throwIfAny();
     return List.copyOf(spelled);
   }
 
@@ -144,18 +144,16 @@ class LoadoutEquipmentRules {
   private static @NotNull List<PlacedEntry> placed(
       @NotNull List<SlotEntry> written, @NotNull Map<String, PlacedEntry> byKey) {
     List<PlacedEntry> found = new ArrayList<>(written.size());
-    List<String> missing = new ArrayList<>();
+    LoadoutRefusals refusals = new LoadoutRefusals();
     for (SlotEntry entry : written) {
       PlacedEntry place = byKey.get(entry.key());
       if (place == null) {
-        missing.add(entry.slot());
+        refusals.add(LoadoutProblemCode.LOADOUT_SLOT_NOT_SETTABLE, entry.slot());
       } else {
         found.add(place);
       }
     }
-    if (!missing.isEmpty()) {
-      throw new LoadoutRefusedException(LoadoutProblemCode.LOADOUT_SLOT_NOT_SETTABLE, missing);
-    }
+    refusals.throwIfAny();
     return found;
   }
 
@@ -163,39 +161,34 @@ class LoadoutEquipmentRules {
    * Refuses changed entries whose part is retired or does not fit.
    *
    * @param changed the changed entries with their slots
-   * @throws RetiredGameItemException when a changed entry names a retired item
-   * @throws LoadoutRefusedException when the part of a changed entry does not fit
+   * @throws LoadoutRefusedException when the part of a changed entry is retired or does not fit
    */
   private static void requireFits(@NotNull List<PlacedEntry> changed) {
-    List<String> misfits = new ArrayList<>();
+    LoadoutRefusals refusals = new LoadoutRefusals();
     for (PlacedEntry place : changed) {
       JudgedEntry judged = place.judged();
       SlotEntry entry = judged.entry();
       if (judged.retired() && entry.itemId() != null) {
-        throw new RetiredGameItemException(entry.itemId());
-      }
-      if (judged.stale()) {
-        misfits.add(entry.slot());
+        refusals.add(LoadoutProblemCode.LOADOUT_ITEM_RETIRED, entry.slot());
+      } else if (judged.stale()) {
+        refusals.add(LoadoutProblemCode.LOADOUT_PART_DOES_NOT_FIT, entry.slot());
       }
     }
-    if (!misfits.isEmpty()) {
-      throw new LoadoutRefusedException(LoadoutProblemCode.LOADOUT_PART_DOES_NOT_FIT, misfits);
-    }
+    refusals.throwIfAny();
   }
 
   /**
    * Refuses a paint that is no selectable paint of the ship type.
    *
    * @param paint the paint
-   * @throws RetiredGameItemException when the paint is retired
-   * @throws LoadoutRefusedException when it belongs to no or another ship type
+   * @throws LoadoutRefusedException when it is retired or belongs to no or another ship type
    */
   private static void requirePaint(@NotNull ResolvedPaint paint) {
     if (!paint.ofShipType()) {
       throw new LoadoutRefusedException(LoadoutProblemCode.LOADOUT_PAINT_NOT_OF_SHIP_TYPE);
     }
     if (paint.stale()) {
-      throw new RetiredGameItemException(paint.item().id());
+      throw new LoadoutRefusedException(LoadoutProblemCode.LOADOUT_ITEM_RETIRED);
     }
   }
 }

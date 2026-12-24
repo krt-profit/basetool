@@ -505,6 +505,12 @@ public enum NotificationEventType {
   HANGAR_POSSIBLE_FORMER_LOANERS,
 
   /**
+   * Ships left a member's hangar without their doing and took loadouts along (REQ-LOADOUT-055). The
+   * default rule notifies that member, the actor included.
+   */
+  HANGAR_LOADOUTS_LOST,
+
+  /**
    * A patch change cleared the active loadout marks of a member's ships (REQ-LOADOUT-023,
    * REQ-LOADOUT-047). The default rule notifies that member, the actor included.
    */

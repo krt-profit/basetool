@@ -135,8 +135,8 @@ writes and after its last write; `LoadoutImportObserver` compares the loadouts w
 `blueprint.api.CraftedItemValues` (REQ-LCALC-003). It asks `catalogue.api.LoadoutShipTypes` which ship types carry loadouts and reads and locks a
 member's ship through `hangar.api.ShipRepository`; the hangar names none of its types and reports ship
 changes through `hangar.api.ShipLoadoutObserver`, which `ShipLoadoutEffects` implements
-(REQ-LOADOUT-026). Trade routes read drive and cargo of up to ten ships through `loadout.api.ShipOutfitReader`, and
-`LoadoutShipDrives` implements `travel.api.StoredShipDrives`, so `travel` flies a stored ship with its
+(REQ-LOADOUT-026). `loadout.api.ShipOutfitReader` answers for the drive and cargo of up to ten ships and has no reader
+yet; `LoadoutShipDrives` implements `travel.api.StoredShipDrives`, so `travel` flies a stored ship with its
 active loadout without naming a loadout type (REQ-LOADOUT-044).
 
 The module `traderoute` (rank 10, REQ-TRADE-032) reads the ships of `hangar`, will read loadouts and
@@ -274,7 +274,7 @@ A module without an `api` package keeps all its types in its base package, which
 interface: `kernel` today. A module that publishes nothing keeps every type below its base
 package and outside an `api` package, so it exposes no type at all; no declaration allows it,
 and Spring Modulith reports any module that reaches into it: `dashboard`, `leadership`,
-`navigation`, `personalinventory` and `starmap` today, which no other module uses. Such a leaf
+`navigation` and `personalinventory` today, which no other module uses. Such a leaf
 module is laid out in `internal` and `web` only and consumes the `api` of other modules alone;
 `navigation` is leaf by design, since the frontend reaches it over REST. For a module that
 keeps its types in the base package, its dependents allow it by bare name (`"kernel"`, not
@@ -362,9 +362,10 @@ The navigation preference store is the module `navigation`:
   travel time between map objects, and an SPI that gives a stored ship's drive. The hangar
   implements it until the module `loadout` exists, which then implements it in the hangar's place
   (REQ-LOADOUT-044).
-- `starmap` depends on `travel`, `catalogue` and lower ranks only, and publishes nothing until its
-  first consumer. Its `starmap.api` then holds the stock-source SPI that `inventory`,
-  `personalinventory`, `hangar` and `refinery` implement ([`starmap.md`](starmap.md)).
+- `starmap` depends on `travel`, `catalogue` and lower ranks only. It publishes `starmap.api`: the
+  stock-source SPI (`MapStockSource`) that `inventory`, `personalinventory`, `hangar` and `refinery`
+  implement ([`starmap.md`](starmap.md)). A source applies the rights of its own page; `starmap` puts
+  the sections together and decides no right.
   `personalinventory` keeps publishing nothing.
 - `traderoute` consumes `travel.api` ([`trade-routes.md`](trade-routes.md), REQ-TRADE-032).
 

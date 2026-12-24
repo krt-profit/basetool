@@ -27,6 +27,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMat
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.PatchKind;

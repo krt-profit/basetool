@@ -104,9 +104,19 @@ class ModuleImportMapTest {
   }
 
   @Test
+  void aModuleLoadedOnDemandIsMappedToItsHashedUrlToo() {
+    assertThat(map.importsOf("/js/starmap/starmap-globe-loader.js"))
+        .containsExactly("/js/starmap/starmap-globe.js");
+    assertThat(map.json("starmap/starmap"))
+        .contains(
+            "\"/js/starmap/starmap-globe.js\":\"/js/starmap/starmap-globe-0123456789abcdef0123456789abcdef.js\"")
+        .contains("\"/js/vendor/three.js\":");
+  }
+
+  @Test
   void theClosureFollowsTheMinifiedImportsOfTheVendoredLibrary() {
-    assertThat(map.importClosure(Set.of("/js/vendor/three-orbit-controls.js")))
-        .containsExactlyInAnyOrder("/js/vendor/three.js", "/js/vendor/three-core.js");
+    assertThat(map.importClosure(Set.of("/js/vendor/three.js")))
+        .containsExactly("/js/vendor/three-core.js");
   }
 
   @Test

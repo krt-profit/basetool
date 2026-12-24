@@ -23,16 +23,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.loadout.internal.ActiveLoadoutDto;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.ActiveLoadoutRequest;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.ActiveLoadoutService;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutCopyRequest;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutCreateRequest;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutDto;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutEquipmentDto;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutEquipmentRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopied;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopyRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLabelRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutEquipmentService;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutLabelRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutService;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutViewDto;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutViewService;
@@ -59,7 +61,7 @@ class LoadoutControllerTest {
   private static final ActiveLoadoutDto ACTIVE = new ActiveLoadoutDto(LOADOUT, Instant.EPOCH, 1L);
 
   @Mock private LoadoutService service;
-  @Mock private ActiveLoadoutService activeLoadouts;
+  @Mock private LoadoutCommands commands;
   @Mock private LoadoutEquipmentService equipment;
   @Mock private LoadoutViewService views;
 
@@ -67,7 +69,7 @@ class LoadoutControllerTest {
 
   @BeforeEach
   void setUp() {
-    controller = new LoadoutController(service, activeLoadouts, equipment, views);
+    controller = new LoadoutController(commands, service, equipment, views);
   }
 
   @Test
@@ -76,7 +78,7 @@ class LoadoutControllerTest {
         new ShipLoadoutsDto(SHIP, true, ACTIVE, List.of(STORED), List.of(STORED.id()));
     LoadoutCreateRequest request = new LoadoutCreateRequest("Escort", null);
     when(service.view(CALLER, SHIP)).thenReturn(view);
-    when(service.create(CALLER, SHIP, request)).thenReturn(STORED);
+    when(commands.create(CALLER, SHIP, request)).thenReturn(STORED);
 
     assertThat(controller.listShipLoadouts(SHIP, CALLER)).isSameAs(view);
     assertThat(controller.createLoadout(SHIP, request, CALLER)).isSameAs(STORED);
@@ -85,7 +87,7 @@ class LoadoutControllerTest {
   @Test
   void theActiveMark_isChangedOnTheCallersShip() {
     ActiveLoadoutRequest request = new ActiveLoadoutRequest(LOADOUT, 0L);
-    when(activeLoadouts.change(CALLER, SHIP, request)).thenReturn(ACTIVE);
+    when(commands.changeActive(CALLER, SHIP, request)).thenReturn(ACTIVE);
 
     assertThat(controller.changeActiveLoadout(SHIP, request, CALLER)).isSameAs(ACTIVE);
   }
@@ -96,7 +98,7 @@ class LoadoutControllerTest {
         new LoadoutEquipmentDto(LOADOUT, SHIP, 1L, null, null, List.of(), List.of());
     LoadoutEquipmentRequest request = new LoadoutEquipmentRequest(0L, List.of(), null, List.of());
     when(equipment.view(CALLER, LOADOUT)).thenReturn(stored);
-    when(equipment.save(CALLER, LOADOUT, request)).thenReturn(stored);
+    when(commands.saveEquipment(CALLER, LOADOUT, request)).thenReturn(stored);
 
     assertThat(controller.readLoadoutEquipment(LOADOUT, CALLER)).isSameAs(stored);
     assertThat(controller.changeLoadoutEquipment(LOADOUT, request, CALLER)).isSameAs(stored);
@@ -115,13 +117,14 @@ class LoadoutControllerTest {
   void copyLabelAndDelete_actOnTheCallersLoadout() {
     LoadoutCopyRequest copy = new LoadoutCopyRequest("Escort 2");
     LoadoutLabelRequest label = new LoadoutLabelRequest("Racing", null, 0L);
-    when(service.copy(CALLER, LOADOUT, copy)).thenReturn(STORED);
-    when(service.changeLabel(CALLER, LOADOUT, label)).thenReturn(STORED);
+    when(commands.copy(CALLER, LOADOUT, copy, NotesAccess.GRANTED))
+        .thenReturn(new LoadoutCopied(STORED, 0));
+    when(commands.changeLabel(CALLER, LOADOUT, label)).thenReturn(STORED);
 
     assertThat(controller.copyLoadout(LOADOUT, copy, CALLER)).isSameAs(STORED);
     assertThat(controller.changeLoadoutLabel(LOADOUT, label, CALLER)).isSameAs(STORED);
     controller.deleteLoadout(LOADOUT, CALLER);
 
-    verify(service).delete(CALLER, LOADOUT);
+    verify(commands).delete(CALLER, LOADOUT);
   }
 }

@@ -20,10 +20,10 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogue;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.RetiredGameItemException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotPartDto;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -53,20 +53,17 @@ public class LoadoutSwapService {
    * @param loadoutId the loadout
    * @param request the slots at present and the slot with its new part
    * @return the slots after the swap and the parts that are not taken over
-   * @throws NotFoundException when no ship of the member has such a loadout, or the catalogue no
-   *     such item
-   * @throws RetiredGameItemException when the new part is retired
-   * @throws LoadoutRefusedException when the loadout is dormant, or the slot takes no part or not
-   *     this one
+   * @throws NotFoundException when no ship of the member has such a loadout
+   * @throws LoadoutRefusedException when the loadout is dormant, the catalogue lacks a named item,
+   *     or the slot takes no part or not this one
    */
   public @NotNull LoadoutSwapDto plan(
       @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutSwapRequest request) {
     Loadout loadout =
         Entities.require(loadouts.findHeldBy(loadoutId, userId), LoadoutService.LOADOUT_NOT_FOUND);
     UUID shipTypeId = ships.heldCarrying(userId, loadout.getShipId()).getShipType().getId();
-    LoadoutEquipment current =
-        slots(request.entries().stream().map(SlotEntryRequest::entry).toList());
-    SlotEntry swap = request.swap().entry();
+    LoadoutEquipment current = slots(LoadoutRequests.entries(request.entries()));
+    SlotEntry swap = LoadoutRequests.entries(List.of(request.swap())).getFirst();
     ResolvedLoadout before =
         LoadoutResolver.resolve(shipTypeId, current, rules.catalogueOf(shipTypeId, current));
     List<SlotEntry> carried = partsBelow(swap.key(), before);
@@ -92,7 +89,7 @@ public class LoadoutSwapService {
       }
     }
     return new LoadoutSwapDto(
-        slots(wanted).entries().values().stream().map(SlotEntryDto::of).toList(), dropped);
+        slots(wanted).entries().values().stream().map(LoadoutDtos::entry).toList(), dropped);
   }
 
   /**

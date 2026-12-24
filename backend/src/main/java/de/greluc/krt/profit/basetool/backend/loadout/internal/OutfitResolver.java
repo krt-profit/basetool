@@ -30,6 +30,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -55,11 +56,13 @@ class OutfitResolver {
    * Resolves the loadouts.
    *
    * @param choices the loadout each ship flies with, by ship
+   * @param wanted tells the slots whose parts the caller needs
    * @return one outfit per ship the hangar holds, in no particular order
    */
   @NotNull
   @Unmodifiable
-  List<ResolvedOutfit> resolve(@NotNull Map<UUID, LoadoutChoice> choices) {
+  List<ResolvedOutfit> resolve(
+      @NotNull Map<UUID, LoadoutChoice> choices, @NotNull Predicate<ResolvedSlot> wanted) {
     if (choices.isEmpty()) {
       return List.of();
     }
@@ -75,7 +78,7 @@ class OutfitResolver {
                 selection(
                     ship, Objects.requireNonNull(choices.get(ship.shipId())), headers, carrying))
             .toList();
-    return resolved(selections);
+    return resolved(selections, wanted);
   }
 
   /**
@@ -113,7 +116,7 @@ class OutfitResolver {
   }
 
   private @NotNull @Unmodifiable List<ResolvedOutfit> resolved(
-      @NotNull List<Selection> selections) {
+      @NotNull List<Selection> selections, @NotNull Predicate<ResolvedSlot> wanted) {
     List<LoadoutHeader> flown = new ArrayList<>();
     for (Selection selection : selections) {
       if (selection.loadout() != null) {
@@ -135,7 +138,7 @@ class OutfitResolver {
                     Objects.requireNonNull(equipment.get(header.loadoutId())),
                     catalogue))
             .toList();
-    List<List<CountedPart>> parts = countedParts.ofAll(resolved);
+    List<List<CountedPart>> parts = countedParts.ofAll(resolved, wanted);
     List<ResolvedOutfit> outfits = new ArrayList<>(selections.size());
     int next = 0;
     for (Selection selection : selections) {

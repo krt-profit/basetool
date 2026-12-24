@@ -25,7 +25,7 @@ public enum DriveEstimate {
   /** The median of the complete drives of the size stands in for missing or implausible values. */
   SUBSTITUTE_VALUES,
 
-  /** The factory drive stands in for a loadout entry the catalogue no longer knows. */
+  /** The factory drive stands in for a loadout entry that no longer holds. */
   STALE_LOADOUT_ENTRY,
 
   /** The factory drive stands in for a drive slot the loadout leaves empty. */

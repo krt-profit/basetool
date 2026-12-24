@@ -31,8 +31,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * Keeps a former id of a storage place's starmap object as an alias of the object that carries the
- * place (REQ-CATX-008, REQ-P4K-115).
+ * Keeps an id a starmap object gave up for a storage place's one as an alias of that object of the
+ * game (REQ-CATX-008, REQ-P4K-115). When an admin moves the place, the alias follows the GUID to
+ * the object's new id (REQ-P4K-117).
  */
 @Entity
 @Table(name = "starmap_object_redirect")
@@ -45,7 +46,7 @@ public class StarmapObjectRedirect extends AbstractEntity<UUID> {
   @Id
   private UUID id;
 
-  /** The object that carries the place. */
+  /** The object of the game that had the former id. */
   @ManyToOne(optional = false, fetch = FetchType.LAZY)
   @JoinColumn(name = "canonical_id", nullable = false)
   private StarmapObject canonicalObject;

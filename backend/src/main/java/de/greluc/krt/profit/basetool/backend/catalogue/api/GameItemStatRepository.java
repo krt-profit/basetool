@@ -60,6 +60,14 @@ public interface GameItemStatRepository extends JpaRepository<GameItemStat, UUID
   List<UUID> findBlueprintOutputUuidsWithoutStats();
 
   /**
+   * Counts the stored base values of a source.
+   *
+   * @param source the source of the values
+   * @return the number of {@code game_item_stat} rows of that source
+   */
+  long countBySource(GameItemStatSource source);
+
+  /**
    * Counts the game items that carry at least one stored base value of a source.
    *
    * @param source the source of the values

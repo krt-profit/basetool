@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCommodityDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceGroupDto;
@@ -215,7 +216,8 @@ public class P4kResourceGroupReconciler {
 
   /**
    * Sets the parent the P4K names, unless the link would make the group its own ancestor; a
-   * top-level group loses a parent it held.
+   * top-level group loses a parent it held. A parent the catalogue cannot read or does not tell
+   * about keeps the stored one, and an unreadable one is reported.
    *
    * @param group the record
    * @param row the group's row
@@ -227,7 +229,14 @@ public class P4kResourceGroupReconciler {
       @NotNull MaterialCategory row,
       int maxDepth,
       @NotNull P4kImportContext context) {
-    MaterialCategory parent = context.resourceGroup(group.parentGuid().value());
+    P4kSourced<String> stated = group.parentGuid();
+    if (stated.keepsStored()) {
+      if (stated.gap() == P4kGap.UNREADABLE) {
+        context.getReport().unreadable(P4kKind.RESOURCE_GROUP, group, P4kReportColumns.PARENT_ID);
+      }
+      return;
+    }
+    MaterialCategory parent = context.resourceGroup(stated.value());
     if (parent != null && isAncestorOrSelf(row, parent, maxDepth)) {
       return;
     }

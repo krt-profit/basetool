@@ -44,6 +44,16 @@ final class DriveSlot {
   private DriveSlot() {}
 
   /**
+   * Tells whether a slot takes a quantum drive.
+   *
+   * @param slot the slot
+   * @return {@code true} for a drive's slot
+   */
+  static boolean isDrive(@NotNull ResolvedSlot slot) {
+    return slot.kind() == LoadoutSlotKind.QUANTUM_DRIVE;
+  }
+
+  /**
    * Finds the slot.
    *
    * @param loadout the resolved loadout
@@ -52,7 +62,7 @@ final class DriveSlot {
   static @Nullable ResolvedSlot of(@NotNull ResolvedLoadout loadout) {
     List<ResolvedSlot> slots = new ArrayList<>();
     loadout.walk(slot -> {
-      if (slot.kind() == LoadoutSlotKind.QUANTUM_DRIVE) {
+      if (isDrive(slot)) {
         slots.add(slot);
       }
     });

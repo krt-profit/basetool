@@ -19,7 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
-import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
@@ -68,7 +69,7 @@ record LoadoutEquipment(
    * @param assignments the weapon assignments, in any order
    * @param paintItemId the paint, or {@code null} for the factory one
    * @return the equipment
-   * @throws BadRequestException when two entries or two assignments name the same slot
+   * @throws LoadoutRefusedException when two entries or two assignments name the same slot
    */
   static @NotNull LoadoutEquipment of(
       @NotNull Collection<SlotEntry> entries,
@@ -91,11 +92,13 @@ record LoadoutEquipment(
   private static <T extends SlotSetting<T>> @NotNull Map<String, T> byKey(
       @NotNull Collection<T> settings) {
     Map<String, T> byKey = new TreeMap<>();
+    LoadoutRefusals refusals = new LoadoutRefusals();
     for (T setting : settings) {
       if (byKey.put(setting.key(), setting) != null) {
-        throw new BadRequestException("error.loadout.slot_twice");
+        refusals.add(LoadoutProblemCode.LOADOUT_SLOT_NAMED_TWICE, setting.slot());
       }
     }
+    refusals.throwIfAny();
     return byKey;
   }
 

@@ -46,9 +46,16 @@ import {
     storageChips,
     t,
 } from '/js/catalogue/starmap-common.js';
+import {
+    askStoragePlaceEffect,
+    bindLinkChoice,
+    touchesStoragePlace,
+} from '/js/catalogue/starmap-link-choice.js';
 import { bindProposals, loadProposals, reloadProposals } from '/js/catalogue/starmap-proposals.js';
+import { changeOf, selectCurrent, settingSelect } from '/js/catalogue/starmap-settings.js';
 import { bindWaiting, loadWaiting, reloadWaiting } from '/js/catalogue/starmap-waiting.js';
 
+/** @import { StoragePlaceEffect } from '/js/catalogue/starmap-link-choice.js' */
 /** @typedef {ApiDto<'StarmapObjectAdminDto'>} StarmapObject */
 /** @typedef {ApiDto<'StarmapPlaceLinkDto'>} StarmapPlace */
 /** @typedef {'SET' | 'CLEAR' | 'RELEASE'} LinkAction */
@@ -67,15 +74,22 @@ const shownObjects = new Map();
  */
 const shownPlaces = new Map();
 
+/**
+ * The objects the link picker offers, by id, so a confirmation can name the picked one.
+ *
+ * @type {Map<string, StarmapObject>}
+ */
+const shownCandidates = new Map();
+
 let objectsPage = 0;
 let placesPage = 0;
 
 /**
- * The object the storage-place dialog creates a place on.
+ * The object the storage-place dialog creates a place on, or the proposal on it, as shown.
  *
- * @type {string | null}
+ * @type {StarmapObject | ApiDto<'StarmapStorageProposalDto'> | null}
  */
-let storageTargetId = null;
+let storageTarget = null;
 
 /**
  * The page's section seam: writes go through it, and a peer admin's change or an APPLY, announced in
@@ -110,7 +124,7 @@ const picker = createLinkPicker({
     subject: (/** @type {StarmapPlace} */ p) => p.name || '',
     search: (/** @type {StarmapPlace} */ p) => p.name || '',
     loadCandidates,
-    link: (/** @type {StarmapPlace} */ p, objectId, btn) => changeLink(p, 'SET', objectId, btn),
+    link: linkPicked,
 });
 
 /**
@@ -168,26 +182,9 @@ function objectRow(o) {
         o.hideInStarmap,
     )}</td><td data-testid="starmap-object-storage">${storageCell(
         o,
-    )}</td><td class="cell-status">${visibility}${retired}</td><td><select data-override data-current="${
-        o.visibilityOverride || ''
-    }" aria-label="${t('overrideLabel')}"><option value="">${t(
-        'override.rule',
-    )}</option><option value="VISIBLE">${t('override.VISIBLE')}</option><option value="HIDDEN">${t(
-        'override.HIDDEN',
-    )}</option></select></td><td class="cell-actions">${storage}</td></tr>`;
-}
-
-/**
- * Selects each override select's current value after a render.
- *
- * @param {ParentNode} root the rendered rows
- */
-function selectCurrentOverrides(root) {
-    root.querySelectorAll('select[data-override]').forEach((select) => {
-        if (select instanceof HTMLSelectElement) {
-            select.value = select.dataset.current || '';
-        }
-    });
+    )}</td><td class="cell-status">${visibility}${retired}</td><td>${settingSelect('visibility', o)}</td><td>${
+        o.hasSurface ? settingSelect('surface', o) : ''
+    }</td><td class="cell-actions">${storage}</td></tr>`;
 }
 
 /**
@@ -217,7 +214,7 @@ function loadObjects(page) {
                 if (empty) empty.hidden = rows.length > 0;
                 if (body) {
                     krtHtml.set(body, rows.map(objectRow));
-                    selectCurrentOverrides(body);
+                    selectCurrent(body);
                 }
                 renderPager($('starmap-objects-pager'), result, pagerLabels(t));
             },
@@ -235,23 +232,24 @@ function showObject(o) {
     const row = document.querySelector(`tr[data-object-id="${CSS.escape(idOf(o))}"]`);
     if (!row) return;
     const fresh = swapRow(row, objectRow(o));
-    if (fresh) selectCurrentOverrides(fresh);
+    if (fresh) selectCurrent(fresh);
 }
 
 /**
- * Sends a changed override select and swaps its row in place; a stale version reloads the list.
+ * Sends a changed setting of an object and swaps its row in place; a stale version reloads the list.
  *
  * @param {HTMLSelectElement} select the changed select
  */
-function onOverrideChange(select) {
+function onSettingChange(select) {
     const row = select.closest('tr[data-object-id]');
     const o = row instanceof HTMLElement ? shownObjects.get(row.dataset.objectId || '') : null;
-    if (!o) return;
+    const change = o ? changeOf(select, o) : null;
+    if (!o || !change) return;
     sections
         .write({
             method: 'POST',
-            url: `${PAGE_URL}/objects/${encodeURIComponent(idOf(o))}/visibility`,
-            payload: { override: select.value || null, version: o.version },
+            url: `${PAGE_URL}/objects/${encodeURIComponent(idOf(o))}/${change.path}`,
+            payload: change.payload,
             submitter: select,
             toast: false,
             errorMessage: t('error'),
@@ -263,10 +261,10 @@ function onOverrideChange(select) {
         })
         .then((result) => {
             if (!result.ok) {
-                select.value = o.visibilityOverride || '';
+                select.value = select.dataset.current || '';
                 return;
             }
-            showFrontendSuccessToast(t('toastVisibility'));
+            showFrontendSuccessToast(t(change.toast));
             showObject(/** @type {StarmapObject} */ (result.body));
         });
 }
@@ -281,7 +279,7 @@ function onOverrideChange(select) {
 function openStorageDialog(o) {
     const form = $('starmap-storage-form');
     if (form instanceof HTMLFormElement) form.reset();
-    storageTargetId = idOf(o);
+    storageTarget = o;
     const objectLabel = $('starmap-storage-object');
     if (objectLabel) objectLabel.textContent = objectName(o);
     const name = $('starmap-storage-name');
@@ -297,8 +295,9 @@ function openStorageDialog(o) {
  */
 function onStorageSubmit(e) {
     e.preventDefault();
-    const objectId = storageTargetId;
-    if (!objectId) return;
+    const target = storageTarget;
+    if (!target) return;
+    const objectId = idOf(target);
     const name = $('starmap-storage-name');
     const description = $('starmap-storage-description');
     const hidden = $('starmap-storage-hidden');
@@ -312,6 +311,7 @@ function onStorageSubmit(e) {
                 description: description instanceof HTMLTextAreaElement ? description.value : '',
                 hidden: hidden instanceof HTMLInputElement && hidden.checked,
                 homeLocation: home instanceof HTMLInputElement && home.checked,
+                starmapObjectGuid: target.guid,
             },
             submitter: $('starmap-storage-submit'),
             toast: false,
@@ -333,7 +333,7 @@ function onStorageSubmit(e) {
             if (!result.ok) return;
             const created = /** @type {ApiDto<'LocationDto'>} */ (result.body);
             krtModal.close('starmap-storage-modal');
-            storageTargetId = null;
+            storageTarget = null;
             showFrontendSuccessToast(t('toastStorage'));
             settleStoragePlace(objectId, created);
         });
@@ -348,7 +348,11 @@ function onStorageSubmit(e) {
  */
 function settleStoragePlace(objectId, created) {
     const o = shownObjects.get(objectId);
-    if (o) showObject(Object.assign({}, o, { storagePlaceId: created.id }));
+    if (o) {
+        showObject(
+            Object.assign({}, o, { storagePlaceId: created.id, storagePlaceName: created.name }),
+        );
+    }
     reloadProposals();
 }
 
@@ -437,37 +441,66 @@ function loadPlaces(page) {
 }
 
 /**
+ * Links a row to the picked object; a link that touches a storage place asks the admin first what
+ * the place does (REQ-P4K-036, REQ-P4K-117).
+ *
+ * @param {StarmapPlace} p the row as shown
+ * @param {string | null} objectId the picked object
+ * @param {Element} submitter the control that picked it
+ * @returns {Promise<boolean>} whether the change was saved
+ */
+function linkPicked(p, objectId, submitter) {
+    const to = shownCandidates.get(objectId || '');
+    if (!to) return Promise.resolve(false);
+    if (!touchesStoragePlace(p, to)) return changeLink(p, 'SET', to, submitter);
+    return askStoragePlaceEffect(p, to).then(
+        (effect) => effect !== null && changeLink(p, 'SET', to, submitter, effect),
+    );
+}
+
+/**
  * Sends a link change as a compare-and-set on the link the row shows and swaps the row in place
  * with the lists the link decides on; a link that changed meanwhile closes the picker and reloads the list.
+ * A link that touches a storage place shows on its object and on other rows too, so every list reloads.
  *
  * @param {StarmapPlace} p the row as shown
  * @param {LinkAction} action the change
- * @param {string | null} objectId the object to link for SET
+ * @param {StarmapObject | null} object the object to link for SET, as shown
  * @param {Element | null} submitter the control that sent it
+ * @param {StoragePlaceEffect} [effect] what the admin confirmed about the storage places the link
+ *     touches
  * @returns {Promise<boolean>} whether the change was saved
  */
-function changeLink(p, action, objectId, submitter) {
+function changeLink(p, action, object, submitter, effect) {
     return sendLinkChange({
         sections,
         url: `${PAGE_URL}/places/${encodeURIComponent(p.kind || currentKind())}/${encodeURIComponent(idOf(p))}/link`,
         payload: {
             action,
-            starmapObjectId: objectId,
+            starmapObjectId: object ? idOf(object) : null,
+            starmapObjectGuid: object ? object.guid : null,
             expectedStarmapObjectId: p.starmapObjectId || null,
             expectedManual: p.manual === true,
+            ...effect?.payload,
         },
         action,
         submitter,
         t,
+        labels: effect ? effect.labels : { conflict: 'linkConflict' },
         reload() {
             picker.dismiss();
             loadPlaces(placesPage);
         },
         show(/** @type {StarmapPlace} */ updated) {
+            reloadUnconfirmed();
+            if (effect) {
+                loadObjects(objectsPage);
+                loadPlaces(placesPage);
+                return;
+            }
             shownPlaces.set(idOf(updated), updated);
             const row = document.querySelector(`tr[data-place-id="${CSS.escape(idOf(updated))}"]`);
             if (row) swapRow(row, placeRow(updated));
-            reloadUnconfirmed();
         },
     });
 }
@@ -480,10 +513,13 @@ function loadCandidates() {
     readJson(`${PAGE_URL}/objects?${params}`, 'starmap-candidates').then(
         (/** @type {ApiPage<'StarmapObjectAdminDto'> | null} */ result) => {
             if (!result) return;
+            const candidates = result.content || [];
+            shownCandidates.clear();
+            candidates.forEach((o) => shownCandidates.set(idOf(o), o));
             showCandidates(
                 'starmap-link-candidates',
                 'starmap-link-empty',
-                (result.content || []).map(
+                candidates.map(
                     (o) =>
                         krtHtml`<li data-testid="starmap-link-candidate"><span><span class="cell-title">${objectName(
                             o,
@@ -527,12 +563,7 @@ function initStarmap() {
     if (objects) {
         objects.addEventListener('click', onObjectsClick);
         objects.addEventListener('change', (e) => {
-            if (
-                e.target instanceof HTMLSelectElement &&
-                e.target.matches('select[data-override]')
-            ) {
-                onOverrideChange(e.target);
-            }
+            if (e.target instanceof HTMLSelectElement) onSettingChange(e.target);
         });
     }
     bindLinkRowActions({
@@ -544,6 +575,7 @@ function initStarmap() {
     });
     const storageForm = $('starmap-storage-form');
     if (storageForm) storageForm.addEventListener('submit', onStorageSubmit);
+    bindLinkChoice();
     bindProposals({ sections, createPlace: openStorageDialog });
     bindWaiting();
 

@@ -107,7 +107,7 @@ class LoanerHoldings {
    */
   @NotNull
   LoanerReconcile reconcile(@NotNull Collection<UUID> members, @NotNull LoanerTrigger trigger) {
-    return apply(planner.plan(members, grants), trigger, this::end);
+    return apply(planner.plan(members, grants), trigger, ships -> end(ships, trigger));
   }
 
   /**
@@ -176,7 +176,8 @@ class LoanerHoldings {
   @NotNull
   LoanerReconcile dropDuplicates(
       @NotNull List<EndedLoaner> duplicates, @NotNull LoanerTrigger trigger) {
-    return apply(new LoanerPlan(List.of(), duplicates, List.of()), trigger, this::end);
+    return apply(
+        new LoanerPlan(List.of(), duplicates, List.of()), trigger, ships -> end(ships, trigger));
   }
 
   /**
@@ -203,10 +204,11 @@ class LoanerHoldings {
    * {@link ShipLeaveCause#LOANER_ENDED}.
    *
    * @param ships the locked loaner rows
+   * @param trigger what ended them
    * @return how many mission units they were detached from
    */
-  private @NotNull RemovedShips end(@NotNull List<Ship> ships) {
-    return shipRemoval.remove(ships, ShipLeaveCause.LOANER_ENDED);
+  private @NotNull RemovedShips end(@NotNull List<Ship> ships, @NotNull LoanerTrigger trigger) {
+    return shipRemoval.remove(ships, ShipLeaveCause.LOANER_ENDED, trigger.lossNotice());
   }
 
   /**

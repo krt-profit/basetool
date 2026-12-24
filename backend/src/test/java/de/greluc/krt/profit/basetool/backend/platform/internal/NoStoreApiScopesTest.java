@@ -90,12 +90,14 @@ class NoStoreApiScopesTest {
         "/api/v1/orders",
         "/api/v1/orders/00000000-0000-4000-8000-000000000000/item-blueprint-owners",
         "/api/v1/special-commands/00000000-0000-4000-8000-000000000000/members",
+        "/api/v1/starmap/places/00000000-0000-4000-8000-000000000000/stock",
         "/api/v1/terms/status",
         "/api/v1/trade-routes/jobs/00000000-0000-4000-8000-000000000000",
         "/api/v1/supply/needs",
         "/api/v1/purchasing/deals",
         "/api/v1/navigation/preferences",
-        "/api/v1/starmap/measurements"
+        "/api/v1/starmap/measurements",
+        "/api/v1/starmap/measurements/ships"
       })
   @DisplayName("every sensitive family is recognised, container path included")
   void sensitiveFamiliesMatch(String uri) {
@@ -132,6 +134,7 @@ class NoStoreApiScopesTest {
     "/api/v1/orders/settings, REVALIDATE",
     "/api/v1/refinery-orders/settings, REVALIDATE",
     "/api/v1/starmap, REVALIDATE",
+    "/api/v1/starmap/places/00000000-0000-4000-8000-000000000000/stock, NO_STORE",
     "/api/v1/settings, NO_STORE",
     "/api/v1/settings/job_order.age_yellow_days, NO_STORE",
     "/api/v1/refinery-orders/all, NO_STORE",

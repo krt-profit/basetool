@@ -496,14 +496,15 @@ public class HangarService {
   public int deleteShip(@NotNull UUID userId, @NotNull UUID shipId) {
     memberLoaners.lock(userId);
     Ship ship = requireDeletable(userId, shipId);
-    int detached = removeShip(userId, ship);
+    int detached = removeShip(userId, ship, LoadoutLossNotice.UNLESS_OWNER_ACTS);
     memberLoaners.settle(userId, LoanerTrigger.SHIP_WRITE);
     return detached;
   }
 
   /**
    * Deletes a ship as {@link #deleteShip} does, for a batch of writes whose caller took the
-   * member's loaner locks and settles the loaners once after the batch (REQ-HANGAR-036).
+   * member's loaner locks and settles the loaners once after the batch (REQ-HANGAR-036). The batch
+   * acts for the member, who hears nothing of the loadouts that go (REQ-LOADOUT-055).
    *
    * @param userId calling user's id
    * @param shipId ship primary key
@@ -511,7 +512,7 @@ public class HangarService {
    */
   @Transactional
   int deleteShipForBatch(@NotNull UUID userId, @NotNull UUID shipId) {
-    return removeShip(userId, requireDeletable(userId, shipId));
+    return removeShip(userId, requireDeletable(userId, shipId), LoadoutLossNotice.NEVER);
   }
 
   /**
@@ -533,12 +534,14 @@ public class HangarService {
    *
    * @param userId calling user's id
    * @param ship the ship the caller may delete
+   * @param notice whether the owner hears of the loadouts that go
    * @return how many mission units the ship was detached from
    */
-  private int removeShip(@NotNull UUID userId, @NotNull Ship ship) {
+  private int removeShip(
+      @NotNull UUID userId, @NotNull Ship ship, @NotNull LoadoutLossNotice notice) {
     UUID shipId = ship.getId();
     relocationGuard.requireWritable(List.of(shipId));
-    RemovedShips removed = shipRemoval.remove(List.of(ship), ShipLeaveCause.DELETED);
+    RemovedShips removed = shipRemoval.remove(List.of(ship), ShipLeaveCause.DELETED, notice);
     auditRecorder.record(
         HangarAuditEventType.HANGAR_SHIP_DELETED,
         shipId,
@@ -567,7 +570,8 @@ public class HangarService {
       log.debug("deleteAllShipsForUser: no ships found for user {}", userId);
     } else {
       log.info("deleteAllShipsForUser: unlinking {} ships for user {}", ships.size(), userId);
-      RemovedShips removed = shipRemoval.remove(ships, ShipLeaveCause.DELETED);
+      RemovedShips removed =
+          shipRemoval.remove(ships, ShipLeaveCause.DELETED, LoadoutLossNotice.UNLESS_OWNER_ACTS);
       auditRecorder.record(
           HangarAuditEventType.HANGAR_EMPTIED,
           null,

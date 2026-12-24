@@ -21,6 +21,8 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPort;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutPartDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotPartDto;
 import java.util.Locale;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -35,9 +37,6 @@ import org.jetbrains.annotations.Nullable;
  */
 record SlotEntry(@NotNull String slot, @Nullable UUID itemId, @Nullable Provenance provenance)
     implements SlotSetting<SlotEntry> {
-
-  /** The longest path of a slot, in characters. */
-  static final int MAX_PATH = 1000;
 
   /**
    * Turns a path into the form two spellings of the same slot share (REQ-LOADOUT-004).

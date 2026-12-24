@@ -30,8 +30,22 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.Acquisition;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMoveDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMoveRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteMoveRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotAssignmentDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.WeaponAssignment;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -244,7 +258,10 @@ class LoadoutMoveServiceTest {
 
   private LoadoutMoveDto move(long version, String from, String to, boolean replace) {
     return service.move(
-        member.getId(), loadout.id(), new LoadoutMoveRequest(version, from, to, replace));
+        member.getId(),
+        loadout.id(),
+        new LoadoutMoveRequest(version, from, to, replace),
+        NotesAccess.GRANTED);
   }
 
   private LoadoutNoteDto note(String slot, String text) {

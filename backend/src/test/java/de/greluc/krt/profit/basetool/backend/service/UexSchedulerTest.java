@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.UexProperties;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.UexRefinerySyncService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.UexScheduler;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.UexStarSystemService;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.UexStoragePlaceRows;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.UexUniverseSyncService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.UexVehicleService;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
@@ -67,6 +68,7 @@ class UexSchedulerTest {
   @Mock private UexManufacturerService uexManufacturerService;
   @Mock private UexVehicleService uexVehicleService;
   @Mock private UexUniverseSyncService uexUniverseSyncService;
+  @Mock private UexStoragePlaceRows uexStoragePlaceRows;
   @Mock private UexRefinerySyncService uexRefinerySyncService;
   @Mock private UexProperties properties;
   @Mock private UexItemSyncService uexItemSyncService;
@@ -292,12 +294,13 @@ class UexSchedulerTest {
   }
 
   @Test
-  void scheduleTask_reconcilesRefineryFlagsEvenWhenALaterStepFails() {
+  void scheduleTask_reconcilesRefineryFlagsAndPlaceReferences_evenWhenALaterStepFails() {
     doThrow(new RuntimeException("UEX 500")).when(uexVehicleService).syncVehicles();
 
     scheduler.scheduleCommodityPriceUpdate();
 
     verify(uexUniverseSyncService).reconcileRefineryTerminalFlags();
+    verify(uexStoragePlaceRows).completeReferences();
   }
 
   @Test
@@ -305,9 +308,11 @@ class UexSchedulerTest {
     doThrow(new RuntimeException("reconcile boom"))
         .when(uexUniverseSyncService)
         .reconcileRefineryTerminalFlags();
+    doThrow(new RuntimeException("reference boom")).when(uexStoragePlaceRows).completeReferences();
 
     scheduler.scheduleCommodityPriceUpdate();
 
+    verify(uexStoragePlaceRows).completeReferences();
     verify(masterDataCacheEvictionService).evictUexSyncedMasterData();
   }
 

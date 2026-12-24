@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRequirementGroup;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRequirementModifier;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
+import de.greluc.krt.profit.basetool.backend.loadout.api.PartQualityDto;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;

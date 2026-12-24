@@ -29,7 +29,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationMapper;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationUsage;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.StoragePlaceCreateRequest;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.DuplicateEntityException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.EntityInUseException;
@@ -70,6 +72,7 @@ public class LocationService {
   private final List<LocationUsage> locationUsages;
   private final AuditRecorder auditRecorder;
   private final StarmapObjectRepository starmapObjectRepository;
+  private final StarmapObjectLocks objectLocks;
   private final StarmapVisibility starmapVisibility;
   private final UexStoragePlaceRows uexStoragePlaceRows;
   private final StarmapStorageProposals storageProposals;
@@ -186,17 +189,21 @@ public class LocationService {
    * city and the space station that link to the object. Case-insensitive duplicate name throws
    * {@link DuplicateEntityException} → 409 before the DB unique-constraint would.
    *
-   * @param location transient entity with the id of its starmap object
+   * @param request the place and the object as the admin saw it
    * @return the persisted location
+   * @throws BusinessConflictException when the object's id stands for another object of the game
    */
   @Transactional
   @CacheEvict(cacheNames = CacheConfig.LOCATIONS_CACHE, allEntries = true)
-  public Location createLocation(@NotNull Location location) {
-    if (locationRepository.existsByNameIgnoreCase(location.getName())) {
+  public Location createLocation(@NotNull StoragePlaceCreateRequest request) {
+    if (locationRepository.existsByNameIgnoreCase(request.name())) {
       throw new DuplicateEntityException(
-          "A Location with the name '" + location.getName() + "' already exists.");
+          "A Location with the name '" + request.name() + "' already exists.");
     }
-    UUID objectId = requirePlaceableNode(location.getId());
+    UUID objectId =
+        requirePlaceableNode(
+            new SeenStarmapObject(request.starmapObjectId(), request.starmapObjectGuid()));
+    Location location = locationMapper.toNewEntity(request);
     uexStoragePlaceRows.reference(location, objectId);
     Location saved = locationRepository.save(location);
     auditRecorder.record(
@@ -210,33 +217,30 @@ public class LocationService {
   }
 
   /**
-   * Checks that a new storage place may sit on a starmap object (REQ-P4K-036): the object exists,
-   * is visible (REQ-P4K-038) or carries an open storage-place proposal (REQ-P4K-086), and carries
-   * no storage place yet.
+   * Locks a starmap object and checks that a new storage place may sit on it (REQ-P4K-036): it is
+   * the one the admin saw, is visible (REQ-P4K-038) or carries an open storage-place proposal
+   * (REQ-P4K-086), and carries no storage place yet.
    *
-   * @param objectId the starmap object the admin picked, or {@code null}
+   * @param seen the starmap object the admin picked
    * @return the object's id
-   * @throws BadRequestException when none is given, or the object is neither visible nor proposed
+   * @throws BadRequestException when the object is neither visible nor proposed
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when it does not exist
+   * @throws BusinessConflictException when its id stands for another object of the game
    * @throws DuplicateEntityException when it already carries a storage place
    */
   @NotNull
-  private UUID requirePlaceableNode(@Nullable UUID objectId) {
-    if (objectId == null) {
-      throw new BadRequestException("A storage place is created on a starmap object.");
-    }
-    StarmapObject object =
-        Entities.require(starmapObjectRepository.findById(objectId), "Starmap object not found");
+  private UUID requirePlaceableNode(@NotNull SeenStarmapObject seen) {
+    StarmapObject object = objectLocks.lock(seen);
     if (!StarmapVisibility.isVisible(object, starmapVisibility.liveSystems())
         && !storageProposals.isOpen(object)) {
       throw new BadRequestException(
           "Only a visible starmap object or an open storage-place proposal can carry a storage"
               + " place.");
     }
-    if (locationRepository.existsById(objectId)) {
+    if (locationRepository.existsById(seen.id())) {
       throw new DuplicateEntityException("The starmap object already carries a storage place.");
     }
-    return objectId;
+    return seen.id();
   }
 
   /**
@@ -309,7 +313,8 @@ public class LocationService {
   }
 
   /**
-   * Hard-deletes a location after checking it is unreferenced.
+   * Hard-deletes a location after checking it is unreferenced, and announces the admin starmap
+   * page's section, whose object is without a storage place afterwards.
    *
    * @param id location primary key
    * @throws EntityInUseException when a registered usage still references the location; the first

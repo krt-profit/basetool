@@ -33,12 +33,14 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemResourceOutpu
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSignature;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatSource;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemUnstatedDraw;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MissileValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceFlowUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SignatureValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.UnstatedDrawValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponBurst;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponModeDetails;
@@ -122,9 +124,31 @@ final class PartValueFixtures {
       @Nullable DamageByType damage,
       @Nullable Double fireRate,
       @Nullable WeaponBurst burst) {
+    GameItemWeaponMode mode = mode(position, index, kind, damage, fireRate, burst);
+    mode.setGameItem(itemOf(item));
+    return mode;
+  }
+
+  /**
+   * Builds an entry of the fire modes of no weapon in particular.
+   *
+   * @param position the entry's place in the weapon's list
+   * @param index the fire mode it belongs to
+   * @param kind the kind of the fire mode
+   * @param damage the damage of one projectile, or {@code null}
+   * @param fireRate the discharges per minute, or {@code null}
+   * @param burst the timing of a burst, or {@code null}
+   * @return the entry, which no database takes without a weapon
+   */
+  static @NotNull GameItemWeaponMode mode(
+      int position,
+      int index,
+      @NotNull WeaponFireModeKind kind,
+      @Nullable DamageByType damage,
+      @Nullable Double fireRate,
+      @Nullable WeaponBurst burst) {
     Double total = damage == null ? null : damage.sum();
     GameItemWeaponMode mode = new GameItemWeaponMode();
-    mode.setGameItem(itemOf(item));
     mode.setPosition(position);
     mode.setModeIndex(index);
     mode.setModeKind(kind);
@@ -141,10 +165,10 @@ final class PartValueFixtures {
    *
    * @param physical the physical damage
    * @param energy the energy damage
-   * @return the damage without any other type
+   * @return the damage, nothing of any other type
    */
   static @NotNull DamageByType damage(double physical, double energy) {
-    return new DamageByType(physical, energy, null, null, null, null);
+    return new DamageByType(physical, energy, 0.0, 0.0, 0.0, 0.0);
   }
 
   /**
@@ -236,6 +260,19 @@ final class PartValueFixtures {
    */
   void flight(@NotNull UUID item, @NotNull FlightValues limits) {
     store(new GameItemFlightController(item, limits, P4kValueOrigin.UNENCRYPTED));
+  }
+
+  /**
+   * Stores that a component draws a resource without a stated amount.
+   *
+   * @param item the component
+   * @param power whether it draws power
+   * @param coolant whether it draws coolant
+   */
+  void unstatedDraw(@NotNull UUID item, boolean power, boolean coolant) {
+    store(
+        new GameItemUnstatedDraw(
+            item, new UnstatedDrawValues(power, coolant), P4kValueOrigin.UNENCRYPTED));
   }
 
   /**

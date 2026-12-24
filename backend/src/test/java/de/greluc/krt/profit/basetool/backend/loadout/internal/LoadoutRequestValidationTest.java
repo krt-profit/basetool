@@ -21,6 +21,20 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.loadout.api.Acquisition;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ErkulLink;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopyRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLabelRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLimits;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMoveRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteMoveRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.PartQualityDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
@@ -113,14 +127,14 @@ class LoadoutRequestValidationTest {
   @Test
   void anEquipmentSave_isBoundedInSlotsAndPathLength_andNeedsItsCounter() {
     SlotEntryRequest slot = EquipmentFixtures.entry("nose", null);
-    int most = LoadoutEquipmentRequest.MAX_ENTRIES;
+    int most = LoadoutLimits.MAX_ENTRIES;
 
     assertThat(validator.validate(equipment(0L, Collections.nCopies(most, slot)))).isEmpty();
     assertThat(validator.validate(equipment(0L, Collections.nCopies(most + 1, slot)))).hasSize(1);
     assertThat(validator.validate(equipment(null, List.of(slot)))).hasSize(1);
     assertThat(validator.validate(equipment(0L, null))).hasSize(1);
     assertThat(validator.validate(equipment(0L, Collections.singletonList(null)))).hasSize(1);
-    for (String path : new String[] {null, " ", "x".repeat(SlotEntry.MAX_PATH + 1)}) {
+    for (String path : new String[] {null, " ", "x".repeat(LoadoutLimits.MAX_SLOT_PATH + 1)}) {
       assertThat(
               validator.validate(
                   equipment(0L, List.of(new SlotEntryRequest(path, null, null, null, null)))))
@@ -130,7 +144,7 @@ class LoadoutRequestValidationTest {
 
   @Test
   void aNote_hasOneTo2000Characters_andAChangeNamesItsVersion() {
-    String longest = "n".repeat(LoadoutText.MAX_NOTE);
+    String longest = "n".repeat(LoadoutLimits.MAX_NOTE);
 
     assertThat(longest).hasSize(2000);
     assertThat(validator.validate(new LoadoutNoteCreateRequest("nose", longest))).isEmpty();
@@ -146,7 +160,7 @@ class LoadoutRequestValidationTest {
   @Test
   void aSwapAndAMove_nameTheirSlots_andAreBounded() {
     SlotEntryRequest swap = EquipmentFixtures.entry("nose", null);
-    int most = LoadoutEquipmentRequest.MAX_ENTRIES;
+    int most = LoadoutLimits.MAX_ENTRIES;
 
     assertThat(validator.validate(new LoadoutSwapRequest(Collections.nCopies(most, swap), swap)))
         .isEmpty();
@@ -172,7 +186,7 @@ class LoadoutRequestValidationTest {
 
   @Test
   void aCraftingQuality_isAnIntegerFrom0To1000_andOneSlotTakesSixtyFour() {
-    int most = SlotEntryRequest.MAX_QUALITIES;
+    int most = LoadoutLimits.MAX_QUALITIES;
 
     assertThat(validator.validate(crafted(Collections.nCopies(most, quality(0))))).isEmpty();
     assertThat(validator.validate(crafted(List.of(quality(1000))))).isEmpty();

@@ -1,0 +1,57 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * The rings around the bodies and markers of the map, and how far they reach (REQ-MAP-029). It knows
+ * nothing of the page.
+ */
+
+import { isLarge } from '/js/starmap/starmap-frame.js';
+
+/** @import { MapNode } from '/js/starmap/starmap-frame.js' */
+/** @import { SceneState } from '/js/starmap/starmap-scene.js' */
+
+/** The radius of the ring behind a chosen place, in pixels. */
+export const CHOSEN_RADIUS = 14;
+
+/** How far the ring of the keyboard cursor stands off a node, in pixels. */
+export const CURSOR_GAP = 5;
+
+/** How far the line of a star's glow, a painted body's hue and its edge stand off the disc, in pixels. */
+export const BODY_RINGS = { glow: 3, hue: 1.5, edge: 3.5 };
+
+/** Half the width of the drawn lines, in pixels. */
+const HALF_LINE = { glow: 3.5, edge: 0.5, marker: 1 };
+
+/**
+ * Measures how far a node reaches with its outermost ring. The cursor's ring counts at a marker only:
+ * the name of a body stands clear of it by its own size.
+ *
+ * @param {MapNode} node the node
+ * @param {Pick<SceneState, 'selected' | 'cursor'>} state the chosen object and the keyboard's node
+ * @returns {number} the radius in pixels
+ */
+export function outerRadius(node, { selected, cursor }) {
+    if (node.type === 'star') return node.r + BODY_RINGS.glow + HALF_LINE.glow;
+    if (isLarge(node)) return node.r + BODY_RINGS.edge + HALF_LINE.edge;
+    if (node.type !== 'place') return node.r;
+    if (node.id === cursor) return node.r + CURSOR_GAP + HALF_LINE.marker;
+    if (node.id === selected) return CHOSEN_RADIUS + HALF_LINE.marker;
+    return node.r;
+}

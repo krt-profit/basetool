@@ -395,10 +395,12 @@ exempt-table|game_item_resource_output
 exempt-table|game_item_signature
 exempt-table|game_item_stat
 exempt-table|game_item_tags
+exempt-table|game_item_unstated_draw
 exempt-table|game_item_weapon_mode
 exempt-table|issued_share_code
 exempt-table|jump_point_edge
 exempt-table|jurisdiction
+exempt-table|loadout_factory_part
 exempt-table|loaner_matrix_application
 exempt-table|loaner_matrix_revision
 exempt-table|loaner_matrix_row

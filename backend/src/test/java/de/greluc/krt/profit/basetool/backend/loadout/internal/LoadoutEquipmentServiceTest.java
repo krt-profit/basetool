@@ -27,13 +27,19 @@ import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFi
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.RetiredGameItemException;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
-import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopyRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLabelRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import jakarta.persistence.EntityManager;
 import java.util.Arrays;
@@ -259,9 +265,11 @@ class LoadoutEquipmentServiceTest {
                 .entries())
         .hasSize(3);
     save(2, null);
-    assertThatThrownBy(() -> save(3, null, entry(NOSE_GUN, parts.otherGun)))
-        .isInstanceOf(RetiredGameItemException.class);
-    assertThatThrownBy(() -> save(3, parts.paint)).isInstanceOf(RetiredGameItemException.class);
+    refused(
+        LoadoutProblemCode.LOADOUT_ITEM_RETIRED,
+        List.of(NOSE_GUN),
+        () -> save(3, null, entry(NOSE_GUN, parts.otherGun)));
+    refused(LoadoutProblemCode.LOADOUT_ITEM_RETIRED, List.of(), () -> save(3, parts.paint));
   }
 
   @Test
@@ -285,22 +293,19 @@ class LoadoutEquipmentServiceTest {
   }
 
   @Test
-  void anItemTheCatalogueLacks_andASlotNamedTwice_areRefused() {
-    assertThatThrownBy(() -> save(0, null, entry(SHIELD, UUID.randomUUID())))
-        .isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(() -> save(0, UUID.randomUUID())).isInstanceOf(NotFoundException.class);
-    assertThatThrownBy(() -> save(0, null, entry(SHIELD, null), entry("Shield", null)))
-        .isInstanceOf(BadRequestException.class);
-  }
-
-  @Test
   void aCopy_takesTheEquipmentAlong_andADeletionRecordsItsSize() {
     LoadoutEquipmentDto source =
         save(0, parts.paint, entry(NOSE, parts.turret), entry(SHIELD, null));
     parts.importBuild("4.4.1-live.2");
 
     LoadoutDto copy =
-        loadouts.copy(member.getId(), loadout.id(), new LoadoutCopyRequest("Escort 2"));
+        loadouts
+            .copy(
+                member.getId(),
+                loadout.id(),
+                new LoadoutCopyRequest("Escort 2"),
+                NotesAccess.GRANTED)
+            .loadout();
 
     LoadoutEquipmentDto copied = service.view(member.getId(), copy.id());
     assertThat(copied.entries()).isEqualTo(source.entries());

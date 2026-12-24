@@ -19,9 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.starmap.internal;
 
-import java.util.EnumMap;
+import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -30,8 +29,9 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param kind the kind
  * @param count the number of its objects, those only the list names included
+ * @param shownAtFirst how many of them show before the member switches a kind (REQ-MAP-010)
  */
-public record StarmapKindCountDto(@NotNull MapObjectKind kind, long count) {
+public record StarmapKindCountDto(@NotNull MapObjectKind kind, long count, long shownAtFirst) {
 
   /**
    * Counts objects by kind.
@@ -42,15 +42,18 @@ public record StarmapKindCountDto(@NotNull MapObjectKind kind, long count) {
   @NotNull
   @Unmodifiable
   static List<StarmapKindCountDto> countsOf(@NotNull List<StarmapObjectDto> objects) {
-    return objects.stream()
-        .collect(
-            Collectors.groupingBy(
-                StarmapObjectDto::kind,
-                () -> new EnumMap<>(MapObjectKind.class),
-                Collectors.counting()))
-        .entrySet()
-        .stream()
-        .map(entry -> new StarmapKindCountDto(entry.getKey(), entry.getValue()))
+    return Arrays.stream(MapObjectKind.values())
+        .map(kind -> countOf(kind, objects))
+        .filter(count -> count.count() > 0)
         .toList();
+  }
+
+  @NotNull
+  private static StarmapKindCountDto countOf(
+      @NotNull MapObjectKind kind, @NotNull List<StarmapObjectDto> objects) {
+    List<StarmapObjectDto> ofKind =
+        objects.stream().filter(object -> object.kind() == kind).toList();
+    return new StarmapKindCountDto(
+        kind, ofKind.size(), ofKind.stream().filter(StarmapObjectDto::shownAtFirst).count());
   }
 }

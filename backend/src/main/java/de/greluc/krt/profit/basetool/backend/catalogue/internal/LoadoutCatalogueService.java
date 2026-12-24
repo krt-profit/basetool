@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogueReader;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFactoryPart;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPort;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
@@ -52,6 +53,7 @@ class LoadoutCatalogueService implements LoadoutCatalogueReader {
   private final GameItemLoadoutPortRepository itemPorts;
   private final LoadoutItemRepository items;
   private final ShipTypePaintRepository shipPaints;
+  private final LoadoutFactoryPartRepository factoryParts;
 
   @Override
   public @NotNull LoadoutCatalogue read(
@@ -66,6 +68,7 @@ class LoadoutCatalogueService implements LoadoutCatalogueReader {
         trees(storedShipPorts, ShipTypeLoadoutPort::getShipTypeId, LoadoutPortForest::ofShip),
         trees(storedItemPorts, GameItemLoadoutPort::getOwnerItemId, LoadoutPortForest::ofItem),
         facts(named, storedShipPorts, storedItemPorts),
+        factoryParts(storedShipPorts, storedItemPorts),
         vehicleTags(ships),
         shipPaints.findByShipTypeIdIn(ships).stream()
             .collect(
@@ -120,6 +123,27 @@ class LoadoutCatalogueService implements LoadoutCatalogueReader {
     return items.findItems(wanted).stream()
         .map(LoadoutItemRow::item)
         .collect(Collectors.toMap(LoadoutItem::id, Function.identity()));
+  }
+
+  /**
+   * Reads what is stated about the factory parts of some ports that are no catalogue items.
+   *
+   * @param shipPorts the ship types' stored ports
+   * @param itemPorts the items' stored ports
+   * @return the parts by GUID
+   */
+  @NotNull
+  private Map<UUID, LoadoutFactoryPart> factoryParts(
+      @NotNull List<ShipTypeLoadoutPort> shipPorts, @NotNull List<GameItemLoadoutPort> itemPorts) {
+    Set<UUID> guids =
+        Stream.<LoadoutPortColumns>concat(shipPorts.stream(), itemPorts.stream())
+            .filter(port -> port.getGameItemId() == null && port.getItemGuid() != null)
+            .map(LoadoutPortColumns::getItemGuid)
+            .collect(Collectors.toUnmodifiableSet());
+    return guids.isEmpty()
+        ? Map.of()
+        : factoryParts.findParts(guids).stream()
+            .collect(Collectors.toMap(LoadoutFactoryPart::guid, Function.identity()));
   }
 
   /**

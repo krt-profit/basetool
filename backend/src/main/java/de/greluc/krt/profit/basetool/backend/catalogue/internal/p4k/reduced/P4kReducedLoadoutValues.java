@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.PilotControlValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SignatureValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.UnstatedDrawValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemLoadoutValues;
 import java.util.HashSet;
@@ -106,6 +107,9 @@ final class P4kReducedLoadoutValues {
   private final P4kReducedComponents<P4kComponentValue<PilotControlValues>> pilotControls =
       new P4kReducedComponents<>();
 
+  private final P4kReducedComponents<P4kComponentValue<UnstatedDrawValues>> unstatedDraws =
+      new P4kReducedComponents<>();
+
   /**
    * Takes one component row.
    *
@@ -121,6 +125,7 @@ final class P4kReducedLoadoutValues {
       case P4kReducedItemStats.Paths.RESOURCE_COMPONENTS -> {
         outputs.accept(row, output(row));
         signatures.accept(row, signature(row));
+        unstatedDraws.accept(row, unstatedDraw(row));
       }
       default -> throw new IllegalArgumentException("Not a loadout value dataset: " + path);
     }
@@ -142,7 +147,8 @@ final class P4kReducedLoadoutValues {
         outputs.of(guid),
         signatures.of(guid),
         flight.of(guid),
-        pilotControls.of(guid));
+        pilotControls.of(guid),
+        unstatedDraws.of(guid));
   }
 
   /**
@@ -210,8 +216,8 @@ final class P4kReducedLoadoutValues {
   private static P4kComponentValue<SignatureValues> signature(@NotNull JsonNode row) {
     P4kReducedFields fields = new P4kReducedFields(row);
     List<JsonNode> states = P4kReducedCells.list(row.get(STATES));
-    String online = place(states, P4kReducedFlowFacts.ONLINE);
-    String travelling = place(states, P4kReducedFlowFacts.TRAVELLING);
+    Integer online = place(states, P4kReducedFlowFacts.ONLINE);
+    Integer travelling = place(states, P4kReducedFlowFacts.TRAVELLING);
     Double onlineEm = nominal(fields, online, ELECTROMAGNETIC);
     Double onlineIr = nominal(fields, online, INFRARED);
     Double travellingEm = nominal(fields, travelling, ELECTROMAGNETIC);
@@ -257,6 +263,22 @@ final class P4kReducedLoadoutValues {
   }
 
   /**
+   * Reads which resources a component draws without a readable amount.
+   *
+   * @param row the {@code configurations.resourceComponents} row
+   * @return the resources, no value for a component that states each draw or draws nothing
+   */
+  @NotNull
+  private static P4kComponentValue<UnstatedDrawValues> unstatedDraw(@NotNull JsonNode row) {
+    boolean power = P4kReducedFlowFacts.drawsUnstated(row, P4kReducedFlowFacts.POWER);
+    boolean coolant = P4kReducedFlowFacts.drawsUnstated(row, P4kReducedFlowFacts.COOLANT);
+    return new P4kComponentValue<>(
+        power || coolant ? new UnstatedDrawValues(power, coolant) : null,
+        P4kReducedCells.origin(row.get(STATES)),
+        Set.of());
+  }
+
+  /**
    * Finds the place of a state.
    *
    * @param states the component's states
@@ -264,10 +286,10 @@ final class P4kReducedLoadoutValues {
    * @return the place of the first state of the name, or {@code null} when there is none
    */
   @Nullable
-  private static String place(@NotNull List<JsonNode> states, @NotNull String name) {
+  private static Integer place(@NotNull List<JsonNode> states, @NotNull String name) {
     for (int place = 0; place < states.size(); place++) {
       if (name.equals(P4kReducedCells.text(P4kReducedCells.child(states.get(place), "name")))) {
-        return String.valueOf(place);
+        return place;
       }
     }
     return null;
@@ -275,10 +297,11 @@ final class P4kReducedLoadoutValues {
 
   @Nullable
   private static Double nominal(
-      @NotNull P4kReducedFields fields, @Nullable String state, @NotNull String kind) {
+      @NotNull P4kReducedFields fields, @Nullable Integer state, @NotNull String kind) {
     return state == null
         ? null
-        : fields.number(STATES, state, "signatureParams", kind, "nominalSignature");
+        : fields.number(
+            P4kFieldPath.of(STATES).at(state).then("signatureParams", kind, "nominalSignature"));
   }
 
   /**

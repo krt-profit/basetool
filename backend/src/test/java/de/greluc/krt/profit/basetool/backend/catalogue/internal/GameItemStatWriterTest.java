@@ -226,8 +226,7 @@ class GameItemStatWriterTest {
             Map.of(BlueprintStatProperty.SHIELD_MAX_HEALTH, 3168.0),
             Map.of(BlueprintStatProperty.SHIELD_MAX_HEALTH, ORIGIN),
             Set.of(),
-            List.of(shield),
-            true);
+            List.of(shield));
 
     assertTrue(changed);
     assertEquals(3168.0, shield.getBaseValue());
@@ -242,8 +241,7 @@ class GameItemStatWriterTest {
         Map.of(BlueprintStatProperty.SHIELD_MAX_HEALTH, 3168.0),
         Map.of(BlueprintStatProperty.SHIELD_MAX_HEALTH, P4kValueOrigin.ENCRYPTED),
         Set.of(),
-        List.of(),
-        true);
+        List.of());
     when(gameItemStatRepository.findByGameItemId(item.getId())).thenReturn(List.of());
     writer.write(item, dto("{\"is_craftable\":true,\"durability\":{\"health\":69}}"), runId);
 
@@ -266,37 +264,27 @@ class GameItemStatWriterTest {
             Map.of(BlueprintStatProperty.SHIELD_MAX_HEALTH, 3168.0),
             Map.of(BlueprintStatProperty.SHIELD_MAX_HEALTH, ORIGIN),
             Set.of(),
-            List.of(shield),
-            true));
+            List.of(shield)));
     assertEquals(ORIGIN, shield.getP4kValueOrigin());
   }
 
   @Test
-  void aP4kValueACompleteCatalogueNoLongerCarries_isRemoved_whileAWikiValueStays() {
+  void aP4kValueTheCatalogueNoLongerCarries_isRemoved_whileAWikiValueStays() {
     GameItemStat shield =
         stored(BlueprintStatProperty.SHIELD_MAX_HEALTH, 3168.0, GameItemStatSource.P4K);
     GameItemStat health =
         stored(BlueprintStatProperty.HEALTH_MAX_HEALTH, 210.0, GameItemStatSource.SCWIKI);
 
-    assertTrue(writer.writeP4k(item, Map.of(), Map.of(), Set.of(), List.of(shield, health), true));
+    assertTrue(writer.writeP4k(item, Map.of(), Map.of(), Set.of(), List.of(shield, health)));
 
     verify(gameItemStatRepository).delete(shield);
     verify(gameItemStatRepository, never()).delete(health);
   }
 
   @Test
-  void aP4kValueAPartialCatalogueDoesNotCarry_stays() {
-    GameItemStat shield =
-        stored(BlueprintStatProperty.SHIELD_MAX_HEALTH, 3168.0, GameItemStatSource.P4K);
-
-    assertFalse(writer.writeP4k(item, Map.of(), Map.of(), Set.of(), List.of(shield), false));
-
-    verify(gameItemStatRepository, never()).delete(any());
-  }
-
-  @Test
-  void aP4kValueACompleteCatalogueLeavesUnstated_stays() {
+  void aKeptP4kValue_stays_andLosesItsOrigin() {
     GameItemStat damage = stored(BlueprintStatProperty.WEAPON_DAMAGE, 30.0, GameItemStatSource.P4K);
+    damage.setP4kValueOrigin(ORIGIN);
 
     assertFalse(
         writer.writeP4k(
@@ -304,11 +292,11 @@ class GameItemStatWriterTest {
             Map.of(),
             Map.of(),
             Set.of(BlueprintStatProperty.WEAPON_DAMAGE),
-            List.of(damage),
-            true));
+            List.of(damage)));
 
     verify(gameItemStatRepository, never()).delete(any());
     assertEquals(30.0, damage.getBaseValue());
+    assertNull(damage.getP4kValueOrigin());
   }
 
   @Test
@@ -329,8 +317,7 @@ class GameItemStatWriterTest {
             BlueprintStatProperty.HEALTH_MAX_HEALTH,
             ORIGIN),
         Set.of(),
-        List.of(shield),
-        true);
+        List.of(shield));
 
     assertEquals(P4kValueOrigin.ENCRYPTED, shield.getP4kValueOrigin());
     ArgumentCaptor<GameItemStat> saved = ArgumentCaptor.forClass(GameItemStat.class);
@@ -358,8 +345,7 @@ class GameItemStatWriterTest {
             Map.of(BlueprintStatProperty.SHIELD_MAX_HEALTH, 3168.0),
             Map.of(BlueprintStatProperty.SHIELD_MAX_HEALTH, ORIGIN),
             Set.of(),
-            List.of(shield),
-            true));
+            List.of(shield)));
     verify(gameItemStatRepository, never()).save(any());
   }
 }

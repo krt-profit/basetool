@@ -19,17 +19,18 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.BiConsumer;
-import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -49,12 +50,83 @@ class TerminalPlaceObjects {
    * @return the starmap object's id by terminal; a terminal without a linked parent is left out
    */
   @NotNull
-  Map<StarmapPlaceRow, UUID> byTerminal() {
-    Map<StarmapPlaceKind, Map<String, UUID>> linked =
-        linksOf(kind -> kind != StarmapPlaceKind.TERMINAL);
+  Map<UUID, UUID> byTerminal() {
+    return byId(byRow());
+  }
+
+  /**
+   * Finds the object of every terminal's place, as {@link #byTerminal()} does.
+   *
+   * @return the starmap object's id by the terminal's row
+   */
+  @NotNull
+  Map<StarmapPlaceRow, UUID> byRow() {
+    return objectsOf(placeRows.rows(StarmapPlaceKind.TERMINAL));
+  }
+
+  /**
+   * Finds the objects of some terminals' places.
+   *
+   * @param terminalIds the terminals
+   * @return the starmap object's id by terminal; a terminal without a linked place is left out
+   */
+  @NotNull
+  Map<UUID, UUID> of(@NotNull Collection<UUID> terminalIds) {
+    return terminalIds.isEmpty()
+        ? Map.of()
+        : byId(objectsOf(placeRows.rows(StarmapPlaceKind.TERMINAL, terminalIds)));
+  }
+
+  /**
+   * Finds the terminals whose place is an object, as {@link #byTerminal()} does.
+   *
+   * @param objectId the starmap object
+   * @return the object's id by terminal
+   */
+  @NotNull
+  Map<UUID, UUID> at(@NotNull UUID objectId) {
+    List<StarmapPlaceRow> candidates =
+        new ArrayList<>(placeRows.rowsAt(StarmapPlaceKind.TERMINAL, objectId));
+    StarmapParentLinks<UUID> here = new StarmapParentLinks<>();
+    for (StarmapPlaceKind kind : StarmapPlaceKind.values()) {
+      if (kind != StarmapPlaceKind.TERMINAL) {
+        placeRows.rowsAt(kind, objectId).forEach(row -> here.put(row, objectId));
+      }
+    }
+    if (!here.byKind().isEmpty()) {
+      placeRows.unlinkedRows(StarmapPlaceKind.TERMINAL).stream()
+          .filter(terminal -> !terminal.linkedParents(here.byKind()).isEmpty())
+          .forEach(candidates::add);
+    }
+    Map<UUID, UUID> placed = byId(objectsOf(candidates));
+    placed.values().removeIf(place -> !place.equals(objectId));
+    return placed;
+  }
+
+  /**
+   * Finds the objects of terminals, reading only the links of the parents they name.
+   *
+   * @param terminals the terminals
+   * @return the starmap object's id by the terminal's row
+   */
+  @NotNull
+  private Map<StarmapPlaceRow, UUID> objectsOf(@NotNull List<StarmapPlaceRow> terminals) {
+    StarmapParentLinks<UUID> links = new StarmapParentLinks<>();
+    for (StarmapPlaceKind kind : kindsNamedBy(terminals)) {
+      placeRows.linkedRows(kind).forEach(row -> links.put(row, linkOf(row)));
+    }
+    return objectsOf(terminals, links);
+  }
+
+  @NotNull
+  private static Map<StarmapPlaceRow, UUID> objectsOf(
+      @NotNull List<StarmapPlaceRow> terminals, @NotNull StarmapParentLinks<UUID> links) {
     Map<StarmapPlaceRow, UUID> objects = new LinkedHashMap<>();
-    for (StarmapPlaceRow terminal : placeRows.rows(StarmapPlaceKind.TERMINAL)) {
-      UUID object = objectOf(terminal, linked);
+    for (StarmapPlaceRow terminal : terminals) {
+      UUID object =
+          terminal.starmapObjectId() != null
+              ? terminal.starmapObjectId()
+              : terminal.nearestLinkedParent(links.byKind());
       if (object != null) {
         objects.put(terminal, object);
       }
@@ -71,47 +143,44 @@ class TerminalPlaceObjects {
   @NotNull
   Map<UUID, UUID> placeByTerminal() {
     Set<UUID> bodies = new HashSet<>();
-    forEachLink(kind -> !kind.isPlace(), (_, object) -> bodies.add(object));
-    Map<StarmapPlaceKind, Map<String, UUID>> linked =
-        linksOf(kind -> kind.isPlace() && kind != StarmapPlaceKind.TERMINAL);
-    Map<UUID, UUID> places = new HashMap<>();
-    for (StarmapPlaceRow terminal : placeRows.rows(StarmapPlaceKind.TERMINAL)) {
-      UUID object = objectOf(terminal, linked);
-      if (object != null && !bodies.contains(object)) {
-        places.put(terminal.id(), object);
+    StarmapParentLinks<UUID> links = new StarmapParentLinks<>();
+    for (StarmapPlaceKind kind : StarmapPlaceKind.values()) {
+      if (!kind.isPlace()) {
+        placeRows.linkedRows(kind).forEach(row -> bodies.add(linkOf(row)));
+      } else if (kind != StarmapPlaceKind.TERMINAL) {
+        placeRows.linkedRows(kind).forEach(row -> links.put(row, linkOf(row)));
       }
     }
+    Map<UUID, UUID> places = byId(objectsOf(placeRows.rows(StarmapPlaceKind.TERMINAL), links));
+    places.values().removeIf(bodies::contains);
     return places;
   }
 
   @NotNull
-  private Map<StarmapPlaceKind, Map<String, UUID>> linksOf(
-      @NotNull Predicate<StarmapPlaceKind> kinds) {
-    StarmapParentLinks<UUID> links = new StarmapParentLinks<>();
-    forEachLink(kinds, links::put);
-    return links.byKind();
+  private static UUID linkOf(@NotNull StarmapPlaceRow row) {
+    return Objects.requireNonNull(row.starmapObjectId());
   }
 
-  private void forEachLink(
-      @NotNull Predicate<StarmapPlaceKind> kinds,
-      @NotNull BiConsumer<StarmapPlaceRow, UUID> action) {
-    for (StarmapPlaceKind kind : StarmapPlaceKind.values()) {
-      if (!kinds.test(kind)) {
-        continue;
-      }
-      for (StarmapPlaceRow row : placeRows.rows(kind)) {
-        if (row.starmapObjectId() != null) {
-          action.accept(row, row.starmapObjectId());
+  @NotNull
+  private static Map<UUID, UUID> byId(@NotNull Map<StarmapPlaceRow, UUID> objects) {
+    Map<UUID, UUID> byId = new LinkedHashMap<>();
+    objects.forEach((terminal, object) -> byId.put(terminal.id(), object));
+    return byId;
+  }
+
+  @NotNull
+  private static Set<StarmapPlaceKind> kindsNamedBy(@NotNull List<StarmapPlaceRow> terminals) {
+    Set<StarmapPlaceKind> kinds = EnumSet.noneOf(StarmapPlaceKind.class);
+    for (StarmapPlaceRow terminal : terminals) {
+      if (terminal.starmapObjectId() == null) {
+        kinds.add(StarmapPlaceKind.STAR_SYSTEM);
+        for (StarmapPlaceKind.Parent parent : StarmapPlaceKind.TERMINAL.getParents()) {
+          if (terminal.parentName(parent) != null) {
+            kinds.add(parent.kind());
+          }
         }
       }
     }
-  }
-
-  @Nullable
-  private static UUID objectOf(
-      @NotNull StarmapPlaceRow terminal, @NotNull Map<StarmapPlaceKind, Map<String, UUID>> linked) {
-    return terminal.starmapObjectId() != null
-        ? terminal.starmapObjectId()
-        : terminal.nearestLinkedParent(linked);
+    return kinds;
   }
 }

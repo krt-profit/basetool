@@ -102,6 +102,7 @@ class NotificationTargetsTest {
     assertEquals("/refinery-orders/" + ID, target("REFINERY_ORDER_READY", "REFINERY_ORDER"));
     assertEquals("/hangar", target("LOADOUT_ACTIVE_CLEARED_BY_PATCH", "LOADOUTS"));
     assertEquals("/hangar", target("LOADOUT_STALE_AFTER_IMPORT", "LOADOUTS"));
+    assertEquals("/hangar", target("HANGAR_LOADOUTS_LOST", "HANGAR"));
     assertEquals(
         "/refinery-orders/" + ID, target("REFINERY_ORDER_CHANGED_BY_OTHER", "REFINERY_ORDER"));
   }

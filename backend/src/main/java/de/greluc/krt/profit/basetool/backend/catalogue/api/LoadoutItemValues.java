@@ -26,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * The stored values of a catalogue item the loadout calculator shows or adds up (REQ-LCALC-003).
+ * The stored values of an item the loadout calculator shows or adds up (REQ-LCALC-003).
  *
  * @param stats the base values crafting quality can change, by property
  * @param facts the values quality never changes, by fact
@@ -36,20 +36,22 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param output what the item generates, or {@code null}
  * @param signature the item's signature, or {@code null}
  * @param flight the limits of a flight controller, or {@code null}
+ * @param unstatedDraw the resources it draws without a stated amount, or {@code null} for none
  */
 public record LoadoutItemValues(
     @NotNull @Unmodifiable Map<BlueprintStatProperty, Double> stats,
     @NotNull @Unmodifiable Map<GameItemFact, Double> facts,
-    @NotNull @Unmodifiable List<GameItemWeaponMode> fireModes,
+    @NotNull @Unmodifiable List<WeaponFireMode> fireModes,
     @Nullable CargoGridValues cargoGrid,
     @Nullable MissileValues missile,
     @Nullable ResourceOutputValues output,
     @Nullable SignatureValues signature,
-    @Nullable FlightValues flight) {
+    @Nullable FlightValues flight,
+    @Nullable UnstatedDrawValues unstatedDraw) {
 
   /** The values of an item the catalogue states none for. */
   public static final LoadoutItemValues NONE =
-      new LoadoutItemValues(Map.of(), Map.of(), List.of(), null, null, null, null, null);
+      new LoadoutItemValues(Map.of(), Map.of(), List.of(), null, null, null, null, null, null);
 
   /**
    * Copies the collections.
@@ -62,6 +64,7 @@ public record LoadoutItemValues(
    * @param output what is generated
    * @param signature the signature
    * @param flight the flight limits
+   * @param unstatedDraw the resources drawn without a stated amount
    */
   public LoadoutItemValues {
     stats = Map.copyOf(stats);

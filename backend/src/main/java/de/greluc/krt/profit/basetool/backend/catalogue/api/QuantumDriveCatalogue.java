@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
@@ -36,6 +37,14 @@ public interface QuantumDriveCatalogue {
    */
   @NotNull
   QuantumDriveSupport supportOf(@NotNull ShipType shipType);
+
+  /**
+   * Finds every ship type that takes a quantum drive, whether the pickers offer it or not.
+   *
+   * @return the ship types {@link #supportOf} does not answer {@link QuantumDriveSupport#NONE} for
+   */
+  @NotNull
+  Set<UUID> capableShipTypes();
 
   /**
    * Finds the ports some ship types carry their quantum drive in. Of several ports of a type the

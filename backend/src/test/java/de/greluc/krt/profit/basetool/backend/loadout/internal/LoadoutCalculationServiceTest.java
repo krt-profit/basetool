@@ -41,8 +41,15 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponBurst;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.Acquisition;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutPartDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotPartDto;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.StatementCounter;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -74,6 +81,9 @@ class LoadoutCalculationServiceTest {
 
   private static final String WING = "Wing";
   private static final int FULL_QUALITY = 1000;
+
+  /** The stored values of a factory part that states none. */
+  private static final String NO_VALUES = "{\"stats\": {}, \"facts\": {}, \"fireModes\": []}";
 
   @Autowired private LoadoutCalculationService service;
   @Autowired private LoadoutService loadouts;
@@ -116,10 +126,10 @@ class LoadoutCalculationServiceTest {
     LoadoutDamageDto damage = answer.values().damage();
     assertThat(damage.alpha().state()).isEqualTo(SumState.COMPLETE);
     assertThat(damage.alpha().value().channels())
-        .isEqualTo(Map.of("physical", 20.0, "energy", 4.0));
+        .containsAllEntriesOf(Map.of("physical", 20.0, "energy", 4.0, "thermal", 0.0));
     assertThat(damage.alpha().value().total()).isEqualTo(24.0);
     assertThat(damage.nominalDps().value().channels())
-        .isEqualTo(Map.of("physical", 200.0, "energy", 40.0));
+        .containsAllEntriesOf(Map.of("physical", 200.0, "energy", 40.0));
     assertThat(damage.nominalDps().assumptions()).isEmpty();
     assertThat(damage.weapons())
         .extracting(weapon -> weapon.part().slot())
@@ -170,7 +180,11 @@ class LoadoutCalculationServiceTest {
   @Test
   void aSlotNamedTwice_isRefused() {
     assertThatThrownBy(() -> calculate(entry(SHIELD, null), entry("SHIELD", parts.shield)))
-        .isInstanceOf(BadRequestException.class);
+        .isInstanceOfSatisfying(
+            LoadoutRefusedException.class,
+            refusal ->
+                assertThat(refusal.getProblemCode())
+                    .isEqualTo(LoadoutProblemCode.LOADOUT_SLOT_NAMED_TWICE));
   }
 
   @Test
@@ -197,6 +211,36 @@ class LoadoutCalculationServiceTest {
 
     assertThat(answer.values().defence().shieldCapacity().value()).isEqualTo(1000.0);
     assertThat(answer.standIns()).extracting(SlotPartDto::slot).containsExactly(SHIELD);
+  }
+
+  @Test
+  void anEntryWhoseSlotIsGone_countsNowhere_andIsNamedWithoutAPart() {
+    LoadoutCalculationDto answer = calculate(entry("lost_mount", parts.otherGun));
+
+    assertThat(answer.values().damage().alpha().value().total()).isEqualTo(24.0);
+    assertThat(answer.standIns()).containsExactly(new SlotPartDto("lost_mount", null));
+  }
+
+  @Test
+  void aCraftedPartSeveralBlueprintsMake_countsAtItsFactoryValues_andIsNamed() {
+    recipe(parts.otherShield, BlueprintStatProperty.SHIELD_MAX_HEALTH);
+    Blueprint second = recipe(parts.otherShield, BlueprintStatProperty.SHIELD_MAX_HEALTH);
+    SlotEntryRequest unnamed = crafted(SHIELD, parts.otherShield, FULL_QUALITY);
+
+    LoadoutCalculationDto answer = calculate(unnamed);
+
+    assertThat(answer.values().defence().shieldCapacity().value()).isEqualTo(5000.0);
+    assertThat(answer.withoutBlueprint()).extracting(SlotPartDto::slot).containsExactly(SHIELD);
+    LoadoutCalculationDto named =
+        calculate(
+            new SlotEntryRequest(
+                SHIELD,
+                parts.otherShield,
+                Acquisition.CRAFTED,
+                second.getP4kUuid(),
+                unnamed.qualities()));
+    assertThat(named.withoutBlueprint()).isEmpty();
+    assertThat(named.values().defence().shieldCapacity().value()).isCloseTo(6000.0, within(1e-2));
   }
 
   @Test
@@ -268,6 +312,82 @@ class LoadoutCalculationServiceTest {
     assertThat(weapon(damage, WING).alpha()).isNull();
     assertThat(weapon(damage, WING).fireMode()).isEqualTo(kind);
     assertThat(damage.alpha().state()).isEqualTo(SumState.PARTIAL);
+  }
+
+  @Test
+  void aSequence_firesAtTheRateOfItsStep_whichIsAnAssumption_andItsAlphaIsEvidenced() {
+    LoadoutDamageDto damage = damageOfWingGun(WeaponFireModeKind.SEQUENCE);
+
+    LoadoutWeaponDto counted = weapon(damage, WING);
+    assertThat(counted.alpha().total()).isEqualTo(5.0);
+    assertThat(counted.nominalDps().total()).isEqualTo(10.0);
+    assertThat(counted.fireRateAssumptions()).containsExactly(ValueAssumption.SEQUENCE_STEP_RATE);
+    assertThat(damage.nominalDps().assumptions())
+        .containsExactly(ValueAssumption.SEQUENCE_STEP_RATE);
+    assertThat(damage.alpha().assumptions()).isEmpty();
+  }
+
+  @Test
+  void barrelsFiringTogether_dealTheirDamageAtTheStoredRate() {
+    LoadoutDamageDto damage = damageOfWingGun(WeaponFireModeKind.PARALLEL);
+
+    LoadoutWeaponDto counted = weapon(damage, WING);
+    assertThat(counted.alpha().total()).isEqualTo(5.0);
+    assertThat(counted.nominalDps().total()).isEqualTo(10.0);
+    assertThat(counted.fireRateAssumptions()).isEmpty();
+    assertThat(damage.nominalDps().assumptions()).isEmpty();
+  }
+
+  @Test
+  void aDamageTypeThatIsNotStated_leavesTheWeaponAndTheMissileWithoutAValue() {
+    DamageByType partly = new DamageByType(100.0, null, 0.0, 0.0, 0.0, 0.0);
+    UUID gun = parts.item("Partly stated", "WeaponGun", 2);
+    values.store(values.mode(gun, 0, 0, WeaponFireModeKind.RAPID, partly, 60.0, null));
+    UUID missile = parts.item("Missile", "Missile", 2);
+    values.missile(missile, partly);
+    parts.shipPort(null, "pylon", "Missile", 2, missile);
+
+    LoadoutDamageDto damage = calculate(entry(WING, gun)).values().damage();
+
+    assertThat(weapon(damage, WING).alpha()).isNull();
+    assertThat(damage.alpha().state()).isEqualTo(SumState.PARTIAL);
+    assertThat(damage.alpha().missing()).extracting(SlotPartDto::slot).containsExactly(WING);
+    assertThat(damage.nominalDps().state()).isEqualTo(SumState.PARTIAL);
+    assertThat(damage.missiles().state()).isEqualTo(SumState.UNAVAILABLE);
+  }
+
+  @Test
+  void stepsThatDifferOnlyInTheirRate_keepTheirAlpha_andHaveNoDps() {
+    LoadoutDamageDto damage = damageOfTwoSteps(WeaponFireModeKind.SEQUENCE, damage(5.0, 0.0));
+
+    LoadoutWeaponDto counted = weapon(damage, WING);
+    assertThat(counted.alpha().total()).isEqualTo(5.0);
+    assertThat(counted.fireRate()).isNull();
+    assertThat(counted.nominalDps()).isNull();
+    assertThat(damage.alpha().state()).isEqualTo(SumState.COMPLETE);
+    assertThat(damage.nominalDps().missing()).extracting(SlotPartDto::slot).containsExactly(WING);
+  }
+
+  @Test
+  void stepsThatDealDifferentDamage_andBarrelsThatFireApart_haveNoAlpha() {
+    LoadoutDamageDto steps = damageOfTwoSteps(WeaponFireModeKind.SEQUENCE, damage(6.0, 0.0));
+    LoadoutDamageDto barrels = damageOfTwoSteps(WeaponFireModeKind.PARALLEL, damage(5.0, 0.0));
+
+    assertThat(weapon(steps, WING).alpha()).isNull();
+    assertThat(weapon(barrels, WING).alpha()).isNull();
+  }
+
+  private LoadoutDamageDto damageOfTwoSteps(WeaponFireModeKind kind, DamageByType second) {
+    UUID gun = parts.item("Two steps", "WeaponGun", 2);
+    values.store(values.mode(gun, 0, 0, kind, damage(5.0, 0.0), 120.0, null));
+    values.store(values.mode(gun, 1, 0, kind, second, 60.0, null));
+    return calculate(entry(WING, gun)).values().damage();
+  }
+
+  private LoadoutDamageDto damageOfWingGun(WeaponFireModeKind kind) {
+    UUID gun = parts.item("Gun", "WeaponGun", 2);
+    values.store(values.mode(gun, 0, 0, kind, damage(5.0, 0.0), 120.0, null));
+    return calculate(entry(WING, gun)).values().damage();
   }
 
   @Test
@@ -408,6 +528,114 @@ class LoadoutCalculationServiceTest {
         .containsExactly(new SlotPartDto("aux_shield", null));
     assertThat(answer.resources().power().drawn().missing())
         .containsExactly(new SlotPartDto("aux_shield", null));
+  }
+
+  @Test
+  void aFactoryPartThatIsNoItem_countsWithWhatTheCatalogueStates() {
+    parts.factoryPart(
+        "aux_shield",
+        List.of("Shield"),
+        "Shield",
+        """
+        {"stats": {"SHIELD_MAX_HEALTH": 500.0},
+         "facts": {"POWER_CONSUMPTION_SEGMENTS": 2.0}, "fireModes": []}
+        """);
+    parts.factoryPart(
+        "controller",
+        List.of("FlightController"),
+        "FlightController",
+        "{\"stats\": {}, \"facts\": {}, \"fireModes\": [], \"flight\": {\"scmSpeed\": 212.0}}");
+    parts.factoryPart(
+        "hold",
+        List.of("Cargo"),
+        "CargoGrid",
+        """
+        {"stats": {}, "facts": {}, "fireModes": [],
+         "cargoGrid": {"capacityScu": 24.0, "miningOnly": false}}
+        """);
+    parts.factoryPart("door", List.of("Door"), "Door", NO_VALUES);
+    parts.factoryPart("crate", List.of("Cargo"), "Cargo", NO_VALUES);
+
+    LoadoutValuesDto answer = calculate().values();
+
+    assertThat(answer.defence().shieldCapacity())
+        .isEqualTo(new LoadoutSumDto<>(SumState.COMPLETE, 1500.0, List.of(), List.of()));
+    assertThat(answer.resources().power().drawn())
+        .isEqualTo(
+            new LoadoutSumDto<>(
+                SumState.COMPLETE,
+                Map.of(ResourceFlowUnit.POWER_SEGMENT, 2.0),
+                List.of(),
+                List.of()));
+    assertThat(answer.resources().cargo())
+        .isEqualTo(new LoadoutSumDto<>(SumState.COMPLETE, 24.0, List.of(), List.of()));
+    assertThat(answer.toString()).contains("212.0");
+  }
+
+  @Test
+  void aPartTheExportMountsWithoutDefiningIt_drawsNothing_whichIsAnAssumption() {
+    values.fact(parts.shield, GameItemFact.POWER_CONSUMPTION_SEGMENTS, 3.0);
+    parts.factoryPart("screen", List.of("Display"), null, NO_VALUES);
+
+    LoadoutResourcesDto resources = calculate().values().resources();
+
+    assertThat(resources.power().drawn())
+        .isEqualTo(
+            new LoadoutSumDto<>(
+                SumState.COMPLETE,
+                Map.of(ResourceFlowUnit.POWER_SEGMENT, 3.0),
+                List.of(ValueAssumption.UNDEFINED_PART_DRAWS_NOTHING),
+                List.of()));
+    assertThat(resources.cooling().drawn())
+        .isEqualTo(
+            new LoadoutSumDto<>(
+                SumState.COMPLETE,
+                null,
+                List.of(ValueAssumption.UNDEFINED_PART_DRAWS_NOTHING),
+                List.of()));
+  }
+
+  @Test
+  void aPartKnownToDrawAnUnstatedAmount_andOneTheExportCouldNotResolve_leaveTheSumOpen() {
+    values.fact(parts.shield, GameItemFact.POWER_CONSUMPTION_SEGMENTS, 3.0);
+    values.unstatedDraw(parts.cooler, true, false);
+    parts.factoryPart(
+        "emp",
+        List.of("EMP"),
+        "EMP",
+        """
+        {"stats": {}, "facts": {}, "fireModes": [],
+         "unstatedDraw": {"power": false, "coolant": true}}
+        """);
+
+    LoadoutResourcesDto resources = calculate().values().resources();
+
+    assertThat(resources.power().drawn().state()).isEqualTo(SumState.PARTIAL);
+    assertThat(resources.power().drawn().missing())
+        .extracting(SlotPartDto::part)
+        .extracting(LoadoutPartDto::itemId)
+        .containsExactly(parts.cooler);
+    assertThat(resources.cooling().drawn().state()).isEqualTo(SumState.UNAVAILABLE);
+    assertThat(resources.cooling().drawn().missing()).containsExactly(new SlotPartDto("emp", null));
+
+    parts.unresolvedPart(parts.shipPort(null, "ghost", "Misc", 1, null));
+
+    assertThat(calculate().values().resources().power().drawn().missing())
+        .extracting(SlotPartDto::slot)
+        .contains("ghost")
+        .doesNotHaveDuplicates();
+  }
+
+  @Test
+  void aGridTheExportDoesNotDefine_isNamed_andAPartThatIsNoGridIsNot() {
+    grid("bay", 24.0, false);
+    parts.factoryPart("crate", List.of("Cargo"), "Cargo", NO_VALUES);
+    parts.factoryPart("hold", List.of("Cargo"), null, NO_VALUES);
+
+    assertThat(calculate().values().resources().cargo())
+        .isEqualTo(
+            new LoadoutSumDto<>(
+                SumState.PARTIAL, 24.0, List.of(), List.of(new SlotPartDto("hold", null))));
   }
 
   @Test

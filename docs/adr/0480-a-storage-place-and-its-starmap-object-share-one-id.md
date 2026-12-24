@@ -1,6 +1,6 @@
 # ADR-0480 — A storage place and its starmap object share one id
 
-- **Status:** Accepted, not implemented
+- **Status:** Accepted
 - **Date:** 2026-12-22
 - **Deciders:** Repository owner (@greluc)
 - **Related:** supersedes decisions 1, 4 and 5 of
@@ -62,3 +62,14 @@ unlinked, none shared its object and none was marked `reference_only`.
   without an object, a case production does not have.
 - **UEX keeps creating places.** A place could then exist without an object, which decision 1 rules
   out.
+
+## Amendment 1 (2026-12-23) — relinking a station moves the place or leaves it
+
+Decision 4 let a relinked station take its place along in every case. A station linked to the wrong
+object by hand could then not be taken back: the place there takes it over, its link is protected
+from then on, and any other link would move the place. So:
+
+- An administrator who links a city or station with a place to another object chooses whether the
+  place moves along or stays on its object without that station (REQ-P4K-117).
+- A link by which a place would take a city or station needs a confirmation that names the place
+  (REQ-P4K-036).

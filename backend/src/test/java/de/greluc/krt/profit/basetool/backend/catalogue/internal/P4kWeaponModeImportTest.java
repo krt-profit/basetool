@@ -335,8 +335,8 @@ class P4kWeaponModeImportTest {
     runs.apply(nextBuild(unstated), false);
 
     assertThat(modes(smg))
-        .extracting(GameItemWeaponMode::getId)
-        .containsExactlyElementsOf(stored.stream().map(GameItemWeaponMode::getId).toList());
+        .extracting(GameItemWeaponMode::getId, GameItemWeaponMode::getP4kValueOrigin)
+        .containsExactlyElementsOf(stored.stream().map(mode -> tuple(mode.getId(), null)).toList());
   }
 
   @Test
@@ -452,7 +452,7 @@ class P4kWeaponModeImportTest {
     ObjectNode complete = P4kTestCatalogues.tree();
     P4kReducedRecords.rows(complete, COMBAT_BASES)
         .forEach(row -> ((ObjectNode) row).put(OWNER, UUID.randomUUID().toString()));
-    runs.apply(buildAfterNext(complete), false);
+    runs.apply(buildAfterNext(complete), false, true);
     assertThat(modes(smg)).isEmpty();
   }
 

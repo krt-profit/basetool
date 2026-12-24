@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFactoryPart;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPort;
@@ -38,6 +39,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param shipTrees the ship types' trees by ship type
  * @param itemTrees the items' trees by item
  * @param items the items' facts by item
+ * @param factoryParts the factory parts that are no items, by GUID
  * @param vehicleTags the vehicle tags by ship type, without a ship type whose tags are not stated
  * @param paints the paint items by ship type
  */
@@ -45,6 +47,7 @@ record LoadoutCatalogueSnapshot(
     @NotNull @Unmodifiable Map<UUID, List<LoadoutPort>> shipTrees,
     @NotNull @Unmodifiable Map<UUID, List<LoadoutPort>> itemTrees,
     @NotNull @Unmodifiable Map<UUID, LoadoutItem> items,
+    @NotNull @Unmodifiable Map<UUID, LoadoutFactoryPart> factoryParts,
     @NotNull @Unmodifiable Map<UUID, VehicleTags> vehicleTags,
     @NotNull @Unmodifiable Map<UUID, Set<UUID>> paints)
     implements LoadoutCatalogue {
@@ -55,6 +58,7 @@ record LoadoutCatalogueSnapshot(
    * @param shipTrees the ship types' trees
    * @param itemTrees the items' trees
    * @param items the items' facts
+   * @param factoryParts the factory parts that are no items
    * @param vehicleTags the vehicle tags
    * @param paints the paint items
    */
@@ -62,6 +66,7 @@ record LoadoutCatalogueSnapshot(
     shipTrees = Map.copyOf(shipTrees);
     itemTrees = Map.copyOf(itemTrees);
     items = Map.copyOf(items);
+    factoryParts = Map.copyOf(factoryParts);
     vehicleTags = Map.copyOf(vehicleTags);
     paints = Map.copyOf(paints);
   }
@@ -77,8 +82,18 @@ record LoadoutCatalogueSnapshot(
   }
 
   @Override
+  public boolean statesItemPorts(@NotNull UUID itemId) {
+    return itemTrees.containsKey(itemId);
+  }
+
+  @Override
   public @Nullable LoadoutItem item(@NotNull UUID itemId) {
     return items.get(itemId);
+  }
+
+  @Override
+  public @Nullable LoadoutFactoryPart factoryPart(@NotNull UUID itemGuid) {
+    return factoryParts.get(itemGuid);
   }
 
   @Override

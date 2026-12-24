@@ -107,8 +107,13 @@ public class MeasurementService {
     Set<UUID> shown = shownObjects.among(named(points, legs));
     points.forEach(
         point -> requireMeasurable(shown.contains(point) ? geometry.kindOf(point) : null));
-    List<MeasuredSectionDto> sections =
-        legs.stream().map(leg -> MeasuredSectionDto.of(leg, shown)).toList();
+    List<MeasuredSectionDto> sections = new ArrayList<>();
+    for (int index = 1; index < points.size(); index++) {
+      UUID from = points.get(index - 1);
+      UUID to = points.get(index);
+      requireApart(geometry, from, to);
+      sections.add(MeasuredSectionDto.of(legs.get(index - 1), untimed(geometry, from, to), shown));
+    }
     return MeasurementResponse.of(
         sections, ship.drive() == null ? null : MeasuredDriveDto.of(ship.drive()));
   }
@@ -129,8 +134,35 @@ public class MeasurementService {
     return named;
   }
 
+  /** A place on a body's surface has no way to that body (REQ-MAP-003). */
+  private static void requireApart(
+      @NotNull TravelGeometry geometry, @NotNull UUID from, @NotNull UUID to) {
+    if (to.equals(geometry.groundOf(from)) || from.equals(geometry.groundOf(to))) {
+      throw new BadRequestException("error.starmap.measure.points.ownBody");
+    }
+  }
+
+  /** Tells why the way between two points has no flight time whatever the ship (REQ-MAP-003). */
+  @Nullable
+  private UntimedReason untimed(
+      @NotNull TravelGeometry geometry, @NotNull UUID from, @NotNull UUID to) {
+    if (geometry.kindOf(from) == TravelObjectKind.STAR
+        || geometry.kindOf(to) == TravelObjectKind.STAR) {
+      return UntimedReason.STAR;
+    }
+    return liesAt(geometry, from, to) || liesAt(geometry, to, from) ? UntimedReason.HEIGHT : null;
+  }
+
+  private boolean liesAt(
+      @NotNull TravelGeometry geometry, @NotNull UUID place, @NotNull UUID body) {
+    TravelObjectKind kind = geometry.kindOf(body);
+    return kind != null
+        && kind.isBody()
+        && body.equals(geometry.bodyNear(place, properties.grouping().maxDistanceMetres()));
+  }
+
   /**
-   * A star system is no point, and a body has none until its radius is known (REQ-MAP-003).
+   * A star system is no point.
    *
    * @param kind what the point is, or {@code null} for one that is unknown or that the map does not
    *     show
@@ -139,9 +171,7 @@ public class MeasurementService {
     switch (kind) {
       case null -> throw new BadRequestException("error.starmap.measure.points.unknown");
       case STAR_SYSTEM -> throw new BadRequestException("error.starmap.measure.points.starSystem");
-      case STAR, PLANET, MOON ->
-          throw new BadRequestException("error.starmap.measure.points.celestialBody");
-      case GROUND_PLACE, STATION, OTHER -> {}
+      case STAR, PLANET, MOON, GROUND_PLACE, STATION, OTHER -> {}
     }
   }
 }

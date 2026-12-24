@@ -30,6 +30,7 @@
       "platform::api",
       "scope::api",
       "sharing::api",
+      "starmap::api",
       "travel::api"
     })
 package de.greluc.krt.profit.basetool.backend.admin;

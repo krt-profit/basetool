@@ -3009,15 +3009,18 @@ head's first, synchronous script. The list only shrinks.
   it, `tsconfig.json` maps `/js/*` and sets `moduleDetection: force`, and a kernel name stays on `window`
   only where something outside the module graph reads it (a Playwright source, a node test, the head's
   `krtEvents` stub, the classic beacon's `krtI18nText`).
+- **One module may load another on demand** (ADR-0484): `starmap/starmap-globe-loader.js` holds
+  `import('/js/starmap/starmap-globe.js')`, which brings the 3D drawing of the starmap and three.js. No
+  other script holds an `import()`, and this one names no other module.
 - **Every page renders an import map.** `kernel/fragments/head.html` renders, before its first module
   script and with the request's CSP nonce, `<script type="importmap">` mapping each module the page's
   module scripts import — transitively, the entry scripts themselves excluded unless imported — to the
   content-hashed URL `ResourceUrlProvider` gives it, i.e. the URL a `@{…}` link to it produces. The
   assets are cached for a year as `immutable`; the map is what makes a changed module a new URL. The
-  CSP is unchanged: `script-src 'nonce-…' 'strict-dynamic'` admits the static imports of a nonced
-  module and the nonced map.
-- **The one third-party library is a committed build** (ADR-0484): `three-core.js`, `three.js` and
-  `three-orbit-controls.js` below `static/js/vendor/`, minified by `:frontend:vendorThree` from the
+  module loaded on demand and what it imports stand in the map too. The CSP is unchanged:
+  `script-src 'nonce-…' 'strict-dynamic'` admits the imports of a nonced module and the nonced map.
+- **The one third-party library is a committed build** (ADR-0484): `three-core.js` and `three.js`
+  below `static/js/vendor/`, minified by `:frontend:vendorThree` from the
   `three` version `package-lock.json` pins with its integrity hash, their imports rewritten to asset
   paths. `:frontend:checkVendoredThree` builds them again in `check` and fails on a difference. Lint,
   formatter and type check skip the folder; importers are checked against `@types/three`.
@@ -3056,6 +3059,9 @@ head's first, synchronous script. The list only shrinks.
 - [x] A module linked as a classic script, a classic script linked as a module, a module with a
   `defer`, an import outside the boundary, a dynamic import and a cycle are each reported; the classic
   list cannot grow.
+- [x] The one `import()` is admitted in its place and for its module only; a second place, a second
+  module and a computed path are each reported. The page's map names the content-hashed URL of the
+  module and of three.js, and the static imports of the starmap page reach neither.
 - [x] The import graph of the modules, registries left out, is identical before and after the move of
   the page seams into registries, so the modules evaluate in the old tag order (compared by script on
   the two revisions); the mission dialog, the order material removal and the catalogue table filter

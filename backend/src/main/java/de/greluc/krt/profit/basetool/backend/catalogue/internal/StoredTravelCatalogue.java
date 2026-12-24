@@ -101,6 +101,7 @@ class StoredTravelCatalogue implements TravelCatalogueReader {
         object.position(),
         obstructs(object) ? finite(object.getObstructionRadius()) : null,
         finite(object.getArrivalRadius()),
+        finite(object.getBodyRadius()),
         visible,
         visible
             && Boolean.TRUE.equals(object.getQuantumDestination())

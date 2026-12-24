@@ -87,7 +87,7 @@ class AdminLocationsPageControllerTest {
     assertEquals(false, body.getValue().hidden(), "hidden flag must be preserved");
     assertEquals(2L, body.getValue().version(), "version must be echoed for optimistic locking");
     assertEquals("redirect:/admin/locations", view);
-    verify(backendApiClient).evict(CacheDomain.LOCATION);
+    verify(backendApiClient).evict(CacheDomain.LOCATION, CacheDomain.STARMAP);
   }
 
   @Test
@@ -142,6 +142,6 @@ class AdminLocationsPageControllerTest {
 
     verify(backendApiClient)
         .put(eq("/api/v1/locations/{id}"), any(LocationDto.class), eq(Void.class), eq(id));
-    verify(backendApiClient).evict(CacheDomain.LOCATION);
+    verify(backendApiClient).evict(CacheDomain.LOCATION, CacheDomain.STARMAP);
   }
 }

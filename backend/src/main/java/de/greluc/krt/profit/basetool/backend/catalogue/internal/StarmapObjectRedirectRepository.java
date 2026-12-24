@@ -24,9 +24,11 @@ import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
-/** Reads the aliases of the starmap objects that carry a storage place (REQ-CATX-008). */
+/** Stores the aliases of the starmap objects that carry a storage place (REQ-CATX-008). */
 public interface StarmapObjectRedirectRepository
     extends JpaRepository<StarmapObjectRedirect, UUID> {
 
@@ -40,4 +42,18 @@ public interface StarmapObjectRedirectRepository
       "SELECT new de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueRedirectPair("
           + "r.id, r.canonicalObject.id) FROM StarmapObjectRedirect r ORDER BY r.id")
   List<CatalogueRedirectPair> findPairs();
+
+  /**
+   * Keeps a former id as an alias of a starmap object.
+   *
+   * @param formerId the id no object has any more
+   * @param objectId the object that carries the place
+   * @return the number of aliases written
+   */
+  @Modifying
+  @Query(
+      value =
+          "INSERT INTO starmap_object_redirect (id, canonical_id) VALUES (:formerId, :objectId)",
+      nativeQuery = true)
+  int alias(@Param("formerId") UUID formerId, @Param("objectId") UUID objectId);
 }

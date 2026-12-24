@@ -19,6 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.api;
 
+import java.util.Collection;
+import org.jetbrains.annotations.NotNull;
+
 /**
  * How many loadouts a ship change concerns.
  *
@@ -29,4 +32,19 @@ public record ShipLoadoutCount(long loadouts, long activeMarks) {
 
   /** A change that concerns no loadout. */
   public static final ShipLoadoutCount NONE = new ShipLoadoutCount(0, 0);
+
+  /**
+   * Adds up the counts of several ships.
+   *
+   * @param counts the count of each ship
+   * @return their sum
+   */
+  public static @NotNull ShipLoadoutCount total(@NotNull Collection<ShipLoadoutCount> counts) {
+    return counts.stream()
+        .reduce(
+            NONE,
+            (sum, count) ->
+                new ShipLoadoutCount(
+                    sum.loadouts + count.loadouts, sum.activeMarks + count.activeMarks));
+  }
 }

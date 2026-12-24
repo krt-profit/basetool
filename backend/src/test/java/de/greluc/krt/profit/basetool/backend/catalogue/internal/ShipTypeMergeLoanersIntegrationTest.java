@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMat
 import de.greluc.krt.profit.basetool.backend.hangar.api.HangarMetricNames;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerChangeCounts;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.LostLoadouts;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
@@ -153,7 +154,7 @@ class ShipTypeMergeLoanersIntegrationTest {
     activeLoadout(dropped);
     UUID kept = activeLoadout(ship);
 
-    mergePolaris();
+    LostLoadouts.announcedAtCommit(this::mergePolaris);
     entityManager.flush();
 
     assertThat(
@@ -165,6 +166,8 @@ class ShipTypeMergeLoanersIntegrationTest {
                 "SELECT COUNT(*) FROM ship_loadout WHERE ship_id = ?", Integer.class, dropped))
         .isZero();
     assertThat(reconciled(ada)).last().asString().endsWith(" loadouts=1 activeMarks=1");
+    assertThat(LostLoadouts.told(events))
+        .containsExactly(LostLoadouts.notice(ada.getId(), polaris.getName(), 1));
   }
 
   private UUID activeLoadout(UUID ship) {

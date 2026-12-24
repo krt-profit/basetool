@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutPartDto;
 import org.jetbrains.annotations.NotNull;
 
 /**

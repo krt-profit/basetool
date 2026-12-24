@@ -19,12 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.web;
 
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutNoteCreateRequest;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutNoteDto;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutNoteMoveRequest;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutNoteRequest;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutNoteService;
-import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutNotesDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCommands;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteMoveRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNotesDto;
 import de.greluc.krt.profit.basetool.backend.platform.api.CurrentUserId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -59,7 +59,7 @@ import org.springframework.web.bind.annotation.RestController;
 @SecurityRequirement(name = "bearer-jwt")
 public class LoadoutNoteController {
 
-  private final LoadoutNoteService service;
+  private final LoadoutNoteCommands notes;
 
   /**
    * Lists the notes of one of the caller's loadouts.
@@ -76,7 +76,7 @@ public class LoadoutNoteController {
   })
   public LoadoutNotesDto listLoadoutNotes(
       @PathVariable UUID loadoutId, @CurrentUserId UUID userId) {
-    return service.view(userId, loadoutId);
+    return notes.view(userId, loadoutId);
   }
 
   /**
@@ -104,7 +104,7 @@ public class LoadoutNoteController {
       @PathVariable UUID loadoutId,
       @Valid @RequestBody LoadoutNoteCreateRequest request,
       @CurrentUserId UUID userId) {
-    return service.create(userId, loadoutId, request);
+    return notes.create(userId, loadoutId, request);
   }
 
   /**
@@ -131,7 +131,7 @@ public class LoadoutNoteController {
       @PathVariable UUID noteId,
       @Valid @RequestBody LoadoutNoteRequest request,
       @CurrentUserId UUID userId) {
-    return service.change(userId, loadoutId, noteId, request);
+    return notes.change(userId, loadoutId, noteId, request);
   }
 
   /**
@@ -160,7 +160,7 @@ public class LoadoutNoteController {
       @PathVariable UUID noteId,
       @Valid @RequestBody LoadoutNoteMoveRequest request,
       @CurrentUserId UUID userId) {
-    return service.move(userId, loadoutId, noteId, request);
+    return notes.move(userId, loadoutId, noteId, request);
   }
 
   /**
@@ -186,6 +186,6 @@ public class LoadoutNoteController {
       @PathVariable UUID noteId,
       @RequestParam long version,
       @CurrentUserId UUID userId) {
-    service.delete(userId, loadoutId, noteId, version);
+    notes.delete(userId, loadoutId, noteId, version);
   }
 }

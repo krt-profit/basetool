@@ -26,12 +26,16 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapCatalogueFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapEquipment;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapEquipmentFact;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapFactOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectVisibility;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapShopFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapSystemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTerminalFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTerminalKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapUexName;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SurfaceType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraph;
 import java.util.Arrays;
 import java.util.List;
@@ -47,12 +51,16 @@ class StarmapServiceTest {
 
   private static final StarmapProperties PROPERTIES =
       new StarmapProperties(
-          new StarmapProperties.Grouping(100_000), new StarmapProperties.Measure(10, 60));
+          new StarmapProperties.Grouping(100_000),
+          new StarmapProperties.Measure(10, 60),
+          new StarmapProperties.Shops(30));
 
   @Test
   @DisplayName("an object carries what the page searches, filters and draws")
   void anObjectCarriesItsFacts() {
-    MapTerminalFacts terminal = new MapTerminalFacts(OTHER, "Admin", "ADM", "commodity");
+    MapTerminalFacts terminal =
+        new MapTerminalFacts(OTHER, "Admin", "ADM", MapTerminalKind.COMMODITY);
+    MapTerminalFacts fuel = new MapTerminalFacts(SYSTEM, "Pumps", null, MapTerminalKind.FUEL);
     MapShopFacts shop = new MapShopFacts(OTHER, "Platinum Bay", "SERVICE", null);
     MapObjectFacts planet = object("Planet", "Hurston").at(1_000).facts();
     MapObjectFacts zone =
@@ -62,8 +70,8 @@ class StarmapServiceTest {
             .withNameDe("Lorville (DE)")
             .withStoragePlace("Lager Lorville")
             .withUexNames(List.of(new MapUexName("Lorville City", "LOR", "LV")))
-            .withEquipment(List.of(MapEquipment.REFINERY))
-            .withTerminals(List.of(terminal))
+            .withEquipment(List.of(new MapEquipmentFact(MapEquipment.REFINERY, MapFactOrigin.UEX)))
+            .withTerminals(List.of(terminal, fuel))
             .withShops(List.of(shop))
             .facts();
 
@@ -78,13 +86,32 @@ class StarmapServiceTest {
                 MapObjectKind.LANDING_ZONE,
                 null,
                 new StarmapPositionDto(2_000_000, 0, 0),
+                null,
+                null,
                 planet.id(),
                 true,
                 null,
                 true,
                 List.of(MapEquipment.REFINERY),
-                List.of(terminal),
-                List.of(shop)));
+                List.of(terminal, fuel),
+                List.of(shop),
+                1,
+                2));
+  }
+
+  @Test
+  @DisplayName("a body carries its radius in whole metres and its surface type")
+  void aBodyCarriesItsRadiusAndSurface() {
+    MapObjectFixture hurston = object("Planet", "Hurston").withBodyRadius(1_000_000.6);
+
+    StarmapSystemDto painted = read(hurston.withSurfaceType(SurfaceType.DESERT).facts());
+
+    assertThat(painted.objects())
+        .extracting(StarmapObjectDto::radius, StarmapObjectDto::surfaceType)
+        .containsExactly(tuple(1_000_001L, SurfaceType.DESERT));
+    assertThat(read(hurston.facts()).checksum())
+        .as("a new surface type loads the system again")
+        .isNotEqualTo(painted.checksum());
   }
 
   @Test
@@ -156,17 +183,21 @@ class StarmapServiceTest {
   }
 
   @Test
-  @DisplayName("each system counts its objects by kind")
+  @DisplayName(
+      "each system counts its objects by kind, all of them and those the starting state shows")
   void eachSystemCountsItsObjects() {
     assertThat(
             read(
                     object("Outpost", "One").facts(),
                     object("Planet", "Hurston").facts(),
-                    object("Outpost", "Two").withPosition(null).linked().facts())
+                    object("Outpost", "Two").withPosition(null).linked().facts(),
+                    object("AsteroidBase", "Unlinked").facts(),
+                    object("AsteroidBase", "Linked").linked().facts())
                 .counts())
         .containsExactly(
-            new StarmapKindCountDto(MapObjectKind.CELESTIAL_BODY, 1),
-            new StarmapKindCountDto(MapObjectKind.OUTPOST, 2));
+            new StarmapKindCountDto(MapObjectKind.CELESTIAL_BODY, 1, 1),
+            new StarmapKindCountDto(MapObjectKind.OUTPOST, 2, 2),
+            new StarmapKindCountDto(MapObjectKind.ASTEROID_BASE, 2, 1));
   }
 
   @Test

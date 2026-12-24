@@ -20,12 +20,16 @@
 package de.greluc.krt.profit.basetool.backend.starmap.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarSystemRepository;
@@ -49,6 +53,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -67,6 +72,8 @@ class MeasurementControllerTest {
   /** More requests than the budget and what refills while they are sent. */
   private static final int FLOOD = 1_000;
 
+  private static final String TRADE_ROUTE_SWITCH = "traderoutes.enabled";
+
   @RegisterExtension final CommittedRows committed = new CommittedRows();
 
   @Autowired private WebApplicationContext context;
@@ -74,6 +81,8 @@ class MeasurementControllerTest {
   @Autowired private StarSystemRepository starSystems;
   @Autowired private JsonMapper json;
   @Autowired private ApplicationEventPublisher events;
+  @Autowired private SystemSettings settings;
+  @Autowired private JdbcTemplate jdbc;
 
   private MockMvc mockMvc;
 
@@ -105,6 +114,24 @@ class MeasurementControllerTest {
         .andExpect(jsonPath("$.sections.length()").value(1))
         .andExpect(jsonPath("$.sections[0].status").value("KNOWN"))
         .andExpect(jsonPath("$.sections[0].metres").value(5e9));
+  }
+
+  @Test
+  @DisplayName("with the trade-route switch off a measurement answers")
+  void theTradeRouteSwitchDoesNotCount() throws Exception {
+    final boolean stored = settings.getSettingValue(TRADE_ROUTE_SWITCH).isPresent();
+    settings.putSettingValue(TRADE_ROUTE_SWITCH, "false");
+    UUID first = placedObject(0, 0, false).getId();
+    UUID second = placedObject(3e9, 4e9, false).getId();
+    events.publishEvent(new TravelDataChangedEvent());
+
+    MockHttpServletResponse answer = send("member", points(first, second));
+    if (!stored) {
+      jdbc.update("DELETE FROM system_setting WHERE setting_key = ?", TRADE_ROUTE_SWITCH);
+    }
+
+    assertThat(answer.getStatus()).isEqualTo(200);
+    assertThat(answer.getContentAsString()).contains("KNOWN");
   }
 
   @Test
@@ -166,6 +193,36 @@ class MeasurementControllerTest {
     assertThat(answer.getHeader("X-Rate-Limit-Limit")).isEqualTo(String.valueOf(BUDGET));
     assertThat(answer.getHeader(HttpHeaders.RETRY_AFTER)).isNotNull();
     assertThat(send("other", twoUnknownPoints()).getStatus()).isEqualTo(400);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"{}", "{\"hangarShipId\":\"%1$s\",\"shipTypeId\":\"%1$s\"}"})
+  @DisplayName("a ship named by neither or both of its sources is refused")
+  void anAmbiguousShipIsRefused(String ship) throws Exception {
+    String points = twoUnknownPoints();
+    String body =
+        points.substring(0, points.length() - 1)
+            + ",\"ship\":"
+            + ship.formatted(UUID.randomUUID())
+            + "}";
+
+    MockHttpServletResponse answer = send("member", body);
+
+    assertThat(answer.getStatus()).isEqualTo(400);
+    assertThat(answer.getContentAsString()).contains("VALIDATION_FAILED");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"ships", "ship-types/00000000-0000-4000-8000-000000000000/drives"})
+  @DisplayName("a member reads what they can measure with, nobody else does")
+  void theChoicesNeedAMember(String path) throws Exception {
+    String url = "/api/v1/starmap/measurements/" + path;
+
+    mockMvc
+        .perform(get(url).with(jwt()))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")));
+    mockMvc.perform(get(url)).andExpect(status().isUnauthorized());
   }
 
   private MockHttpServletResponse send(String member, String body) throws Exception {

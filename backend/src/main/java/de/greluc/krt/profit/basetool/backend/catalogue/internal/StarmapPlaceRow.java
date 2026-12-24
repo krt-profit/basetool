@@ -48,6 +48,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param terminalType the UEX type of a terminal, e.g. {@code item}, {@code null} for other tables
  * @param starmapObjectId the linked starmap object, or {@code null}
  * @param manual whether an admin set or cleared the link
+ * @param reported whether the last complete UEX feed contained the row; {@code true} for the tables
+ *     no storage place references
  */
 public record StarmapPlaceRow(
     @NotNull StarmapPlaceKind kind,
@@ -65,7 +67,8 @@ public record StarmapPlaceRow(
     @Nullable Boolean live,
     @Nullable String terminalType,
     @Nullable UUID starmapObjectId,
-    boolean manual) {
+    boolean manual,
+    boolean reported) {
 
   /**
    * Names the location in the UEX hierarchy with the parent names supplied by UEX.
@@ -189,6 +192,7 @@ public record StarmapPlaceRow(
         (Boolean) tuple[11],
         (String) tuple[12],
         (UUID) tuple[13],
-        Boolean.TRUE.equals(tuple[14]));
+        Boolean.TRUE.equals(tuple[14]),
+        Boolean.TRUE.equals(tuple[15]));
   }
 }

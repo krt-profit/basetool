@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFalloff;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponHeat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponPenetration;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotPartDto;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

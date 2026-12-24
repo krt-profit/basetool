@@ -19,9 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.starmap.internal.measure;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapProperties.Measure;
 import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
@@ -41,10 +44,25 @@ public record MeasurementRequest(
     @Nullable @Valid RouteAvoidances avoided) {
 
   /**
-   * The ship of a measurement (REQ-MAP-004).
+   * The ship of a measurement (REQ-MAP-004): one of the member's own or a ship type.
    *
-   * @param shipTypeId its ship type
-   * @param quantumDriveId the drive chosen for it, or {@code null} for the type's factory drive
+   * @param hangarShipId the own ship, or {@code null} for a ship type
+   * @param shipTypeId the ship type, or {@code null} for an own ship
+   * @param quantumDriveId the drive chosen for it, or {@code null} for the ship's own
    */
-  public record MeasuringShip(@NotNull UUID shipTypeId, @Nullable UUID quantumDriveId) {}
+  public record MeasuringShip(
+      @Nullable UUID hangarShipId, @Nullable UUID shipTypeId, @Nullable UUID quantumDriveId) {
+
+    /**
+     * Whether the ship is named once.
+     *
+     * @return {@code true} for either an own ship or a ship type
+     */
+    @JsonIgnore
+    @Schema(hidden = true)
+    @AssertTrue(message = "A measurement names either an own ship or a ship type")
+    public boolean isOneSource() {
+      return (hangarShipId == null) != (shipTypeId == null);
+    }
+  }
 }

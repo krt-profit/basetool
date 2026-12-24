@@ -29,8 +29,25 @@ import org.jetbrains.annotations.Nullable;
  * @param readiness whether the case can be acted on
  * @param contextPath the source's display path, if one is available
  * @param candidates the current proposals and inspection targets
+ * @param storagePlace the storage place of the source, if it is a UEX location with one
  */
 public record P4kReviewOptions(
     @NotNull P4kReviewReadiness readiness,
     @Nullable String contextPath,
-    @NotNull List<P4kReviewCandidate> candidates) {}
+    @NotNull List<P4kReviewCandidate> candidates,
+    @Nullable P4kReviewStoragePlace storagePlace) {
+
+  /**
+   * The options of a source without a storage place.
+   *
+   * @param readiness whether the case can be acted on
+   * @param contextPath the source's display path, if one is available
+   * @param candidates the current proposals and inspection targets
+   */
+  P4kReviewOptions(
+      @NotNull P4kReviewReadiness readiness,
+      @Nullable String contextPath,
+      @NotNull List<P4kReviewCandidate> candidates) {
+    this(readiness, contextPath, candidates, null);
+  }
+}

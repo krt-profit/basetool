@@ -205,6 +205,7 @@
 /admin/starmap GET -> AdminStarmapPageController#view gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
 /admin/starmap/objects GET -> AdminStarmapController#objects gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
 /admin/starmap/objects/{id}/storage-place POST -> AdminStarmapController#createStoragePlace gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/starmap/objects/{id}/surface-type POST -> AdminStarmapController#changeSurfaceType gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
 /admin/starmap/objects/{id}/visibility POST -> AdminStarmapController#overrideVisibility gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
 /admin/starmap/places/{kind} GET -> AdminStarmapController#places gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
 /admin/starmap/places/{kind}/{id}/link POST -> AdminStarmapController#changeLink gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
@@ -764,6 +765,18 @@
 /ship-data/ship-types/{id}/concept-override POST -> ShipTypeConceptOverrideRelayController#setConceptOverride gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
 /ship-data/ship-types/{id}/visibility POST -> ShipDataPageController#toggleShipTypeVisibility gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
 /ship-data/ship-types/{id}/visibility POST headers=[X-Requested-With=XMLHttpRequest] -> ShipDataPageController#toggleShipTypeVisibilityAjax gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
+/starmap GET -> StarmapPageController#page gate=class:isAuthenticated() layout=yes
+/starmap/measurements POST -> StarmapMeasurementController#measure gate=class:isAuthenticated() layout=no
+/starmap/measurements/ship-types/{shipTypeId}/drives GET -> StarmapMeasurementController#drives gate=class:isAuthenticated() layout=no
+/starmap/measurements/ships GET -> StarmapMeasurementController#ships gate=class:isAuthenticated() layout=no
+/starmap/overview GET -> StarmapDataController#overview gate=class:isAuthenticated() layout=no
+/starmap/places/{id} GET -> StarmapPlaceDataController#place gate=class:isAuthenticated() layout=no
+/starmap/places/{id}/shops GET -> StarmapPlaceDataController#shops gate=class:isAuthenticated() layout=no
+/starmap/places/{id}/shops/{shopId}/items GET -> StarmapPlaceDataController#shopItems gate=class:isAuthenticated() layout=no
+/starmap/places/{id}/stock GET -> StarmapPlaceDataController#stock gate=class:isAuthenticated() layout=no
+/starmap/places/{id}/stock/{section} GET -> StarmapPlaceDataController#stockSection gate=class:isAuthenticated() layout=no
+/starmap/places/{id}/trade GET -> StarmapPlaceDataController#trade gate=class:isAuthenticated() layout=no
+/starmap/systems/{id} GET -> StarmapDataController#system gate=class:isAuthenticated() layout=no
 /start GET -> StartPageRedirectController#start gate=class:isAuthenticated() layout=yes
 /supply/donations/incoming GET -> SupplyPageController#incomingDonations gate=class:isAuthenticated() layout=yes
 /supply/donations/mine GET -> SupplyPageController#myDonations gate=class:isAuthenticated() layout=yes
