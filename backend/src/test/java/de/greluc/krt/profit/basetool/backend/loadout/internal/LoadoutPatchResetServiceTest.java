@@ -22,9 +22,14 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
@@ -44,11 +49,13 @@ import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.transaction.annotation.Transactional;
@@ -80,6 +87,7 @@ class LoadoutPatchResetServiceTest {
   @Autowired private ApplicationEvents events;
   @Autowired private EntityManager entityManager;
   @Autowired private JdbcTemplate jdbc;
+  @MockitoSpyBean private LiveSyncPublisher publisher;
 
   private HangarFixtures hangar;
   private ShipType type;
@@ -128,6 +136,17 @@ class LoadoutPatchResetServiceTest {
     assertThat(loadouts.view(ada.getId(), adaFirst).loadouts()).hasSize(1);
     assertThat(jdbc.queryForObject("SELECT fitted FROM ship WHERE id = ?", Boolean.class, adaFirst))
         .isTrue();
+  }
+
+  @Test
+  void theReset_tellsTheOpenPagesOfEveryMemberItTouched() {
+    reset.reset(LIVE_AT, UUID.randomUUID(), LABEL);
+
+    ArgumentCaptor<LiveSyncTopic> rooms = ArgumentCaptor.captor();
+    verify(publisher, times(2)).publishAfterCommit(rooms.capture(), eq(List.of("loadouts")));
+    assertThat(rooms.getAllValues())
+        .extracting(LiveSyncTopic::canonical)
+        .containsExactlyInAnyOrder("loadouts:" + ada.getId(), "loadouts:" + bob.getId());
   }
 
   @Test

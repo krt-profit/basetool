@@ -24,9 +24,11 @@ import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFi
 import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFixtures.SHIELD;
 import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFixtures.entry;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFitReason;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFitVerdict;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotGroup;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -34,8 +36,12 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotAssignmentDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotPartDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.WeaponAssignment;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.StatementCounter;
 import jakarta.persistence.EntityManager;
@@ -71,6 +77,7 @@ class LoadoutViewServiceTest {
   private EquipmentFixtures parts;
   private User member;
   private LoadoutDto loadout;
+  private UUID shipId;
 
   @BeforeEach
   void seed() {
@@ -78,6 +85,7 @@ class LoadoutViewServiceTest {
     parts = new EquipmentFixtures(context, hangar);
     member = hangar.user("member");
     Ship ship = hangar.ship(member, parts.type);
+    shipId = ship.getId();
     loadout =
         loadouts.create(member.getId(), ship.getId(), new LoadoutCreateRequest("Escort", null));
   }
@@ -256,6 +264,76 @@ class LoadoutViewServiceTest {
   }
 
   @Test
+  void aPreviewWithoutEntries_isTheDefaultLoadout() {
+    LoadoutPreviewDto preview = preview(null, List.of());
+
+    assertThat(preview.slots()).isEqualTo(view().slots()).isNotEmpty();
+    assertThat(preview.shipTypeId()).isEqualTo(parts.type.getId());
+    assertThat(preview.dormant()).isFalse();
+    assertThat(preview.paint()).isNull();
+    assertThat(preview.withoutSlot()).isEmpty();
+  }
+
+  @Test
+  void aPreviewOfUnsavedSlots_showsThem_andStoresNothing() {
+    LoadoutPreviewDto preview =
+        preview(
+            parts.paint,
+            List.of(new SlotAssignmentDto(NOSE, WeaponAssignment.PILOT)),
+            entry(NOSE, parts.otherTurret),
+            entry(SHIELD, parts.gun),
+            entry("gone", parts.gun));
+
+    assertThat(preview.slots())
+        .extracting(ResolvedSlotDto::path)
+        .containsSubsequence(NOSE, "nose/left", "nose/right", SHIELD);
+    ResolvedSlotDto nose = preview.slots().getFirst();
+    assertThat(nose.part().itemId()).isEqualTo(parts.otherTurret);
+    assertThat(nose.weaponAssignment()).isEqualTo(WeaponAssignment.PILOT);
+    assertThat(preview.slots())
+        .filteredOn(slot -> slot.path().equals(SHIELD))
+        .singleElement()
+        .satisfies(slot -> {
+          assertThat(slot.origin()).isEqualTo(PartOrigin.STAND_IN);
+          assertThat(slot.entry().stale()).isTrue();
+        });
+    assertThat(preview.withoutSlot()).extracting(SlotPartDto::slot).containsExactly("gone");
+    assertThat(preview.paint().part().itemId()).isEqualTo(parts.paint);
+    assertThat(equipment.view(member.getId(), loadout.id()).entries()).isEmpty();
+  }
+
+  @Test
+  void aPreviewWithAnItemTheCatalogueLacks_isRefusedWithItsSlot() {
+    assertThatThrownBy(() -> preview(null, List.of(), entry(SHIELD, UUID.randomUUID())))
+        .isInstanceOfSatisfying(
+            LoadoutRefusedException.class,
+            refusal -> {
+              assertThat(refusal.getProblemCode())
+                  .isEqualTo(LoadoutProblemCode.LOADOUT_ITEM_UNKNOWN);
+              assertThat(refusal.getSlots()).containsExactly(SHIELD);
+            });
+  }
+
+  @Test
+  void aPreviewOfADormantShip_listsEveryEntryWithoutASlot() {
+    hangar.markConcept(parts.type);
+    entityManager.clear();
+
+    LoadoutPreviewDto preview = preview(null, List.of(), entry(SHIELD, parts.otherShield));
+
+    assertThat(preview.dormant()).isTrue();
+    assertThat(preview.slots()).isEmpty();
+    assertThat(preview.withoutSlot()).extracting(SlotPartDto::slot).containsExactly(SHIELD);
+  }
+
+  @Test
+  void aSlot_carriesTheGroupItIsListedUnder() {
+    assertThat(slot(NOSE).group()).isEqualTo(LoadoutSlotGroup.WEAPONS);
+    assertThat(slot(SHIELD).group()).isEqualTo(LoadoutSlotGroup.DEFENCE);
+    assertThat(slot("cooler").group()).isEqualTo(LoadoutSlotGroup.POWER_AND_COOLING);
+  }
+
+  @Test
   void theNumberOfQueries_doesNotGrowWithTheSlots() throws Exception {
     save(entry(NOSE, parts.otherTurret));
     long few = queries();
@@ -271,6 +349,14 @@ class LoadoutViewServiceTest {
         entry("extra2", null));
 
     assertThat(queries()).isEqualTo(few);
+  }
+
+  private LoadoutPreviewDto preview(
+      @Nullable UUID paint, List<SlotAssignmentDto> assignments, SlotEntryRequest... entries) {
+    return service.preview(
+        member.getId(),
+        shipId,
+        new LoadoutPreviewRequest(Arrays.asList(entries), paint, assignments));
   }
 
   private long queries() throws Exception {

@@ -80,7 +80,16 @@ final class LoadoutRequests {
     return changed;
   }
 
-  private static @NotNull LoadoutEquipment assembled(
+  /**
+   * Reads slots, weapon assignments and a paint.
+   *
+   * @param entries the entries
+   * @param assignments the weapon assignments
+   * @param paintItemId the paint, or {@code null}
+   * @return the equipment
+   * @throws LoadoutRefusedException when a slot is named twice or a quality is not allowed
+   */
+  static @NotNull LoadoutEquipment assembled(
       @NotNull List<SlotEntryRequest> entries,
       @NotNull List<SlotAssignmentDto> assignments,
       @Nullable UUID paintItemId) {

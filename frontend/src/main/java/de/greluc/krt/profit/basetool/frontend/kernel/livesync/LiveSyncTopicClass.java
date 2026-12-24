@@ -264,6 +264,13 @@ public enum LiveSyncTopicClass {
    */
   MISSIONS_LIST("missions", false, Set.of("list"), false, "missions_list", null, null),
 
+  /**
+   * The member's own loadouts, keyed by the member's id. Only the member subscribes, no admin
+   * (REQ-LOADOUT-048).
+   */
+  LOADOUTS_OWN(
+      "loadouts", true, Set.of("loadouts"), false, "loadouts_own", null, null, null, null, true),
+
   /** Unit-scoped mission template list, authorized by reading that unit's templates. */
   MISSION_TEMPLATES(
       "mission-templates",

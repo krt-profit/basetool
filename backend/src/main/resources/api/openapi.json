@@ -35197,6 +35197,133 @@
         "x-domain" : "loadout"
       }
     },
+    "/api/v1/loadouts/ships/{shipId}/preview" : {
+      "post" : {
+        "description" : "Writes nothing. Without a slot it is the default loadout. An entry that does not hold is marked, and the factory part stands in.",
+        "operationId" : "previewLoadout",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "shipId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LoadoutPreviewRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LoadoutPreviewDto"
+                }
+              }
+            },
+            "description" : "The resolved slots."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Read some slots of an own ship against the current Build.",
+        "tags" : [ "loadout" ],
+        "x-domain" : "loadout"
+      }
+    },
     "/api/v1/loadouts/{loadoutId}" : {
       "delete" : {
         "operationId" : "deleteLoadout",
@@ -110750,6 +110877,63 @@
           }
         }
       },
+      "LoadoutPreviewDto" : {
+        "type" : "object",
+        "properties" : {
+          "dormant" : {
+            "type" : "boolean"
+          },
+          "paint" : {
+            "$ref" : "#/components/schemas/LoadoutPaintDto"
+          },
+          "shipId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "shipTypeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "slots" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ResolvedSlotDto"
+            }
+          },
+          "withoutSlot" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SlotPartDto"
+            }
+          }
+        }
+      },
+      "LoadoutPreviewRequest" : {
+        "type" : "object",
+        "properties" : {
+          "assignments" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SlotAssignmentDto"
+            },
+            "maxItems" : 500,
+            "minItems" : 0
+          },
+          "entries" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SlotEntryRequest"
+            },
+            "maxItems" : 500,
+            "minItems" : 0
+          },
+          "paintItemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "assignments", "entries" ]
+      },
       "LoadoutQuantumDriveDto" : {
         "type" : "object",
         "properties" : {
@@ -122338,6 +122522,10 @@
           "fixed" : {
             "type" : "boolean"
           },
+          "group" : {
+            "type" : "string",
+            "enum" : [ "WEAPONS", "MISSILES", "DEFENCE", "POWER_AND_COOLING", "DRIVE", "SYSTEMS" ]
+          },
           "kind" : {
             "type" : "string",
             "enum" : [ "WEAPON_GUN", "TURRET", "TURRET_BASE", "UTILITY_TURRET", "TRACTOR_BEAM", "WEAPON_MINING", "MINING_MODIFIER", "SALVAGE_HEAD", "SALVAGE_MODIFIER", "EMP", "QUANTUM_INTERDICTION_GENERATOR", "MISSILE_LAUNCHER", "GROUND_VEHICLE_MISSILE_LAUNCHER", "BOMB_LAUNCHER", "MISSILE", "BOMB", "SHIELD", "POWER_PLANT", "COOLER", "QUANTUM_DRIVE", "JUMP_DRIVE", "FLIGHT_CONTROLLER", "RADAR", "LIFE_SUPPORT_GENERATOR", "MODULE" ]
@@ -123151,6 +123339,12 @@
           "shipId" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "shipName" : {
+            "type" : "string"
+          },
+          "shipTypeName" : {
+            "type" : "string"
           }
         }
       },

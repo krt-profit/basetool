@@ -414,4 +414,14 @@ class LoadoutServiceTest {
             LoadoutRefusedException.class,
             refusal -> assertThat(refusal.getProblemCode()).isEqualTo(code));
   }
+
+  @Test
+  void aShipsList_namesTheShipAndItsType() {
+    ship.setName("Ada");
+
+    ShipLoadoutsDto view = service.view(member.getId(), ship.getId());
+
+    assertThat(view.shipName()).isEqualTo("Ada");
+    assertThat(view.shipTypeName()).isEqualTo(ship.getShipType().getName());
+  }
 }

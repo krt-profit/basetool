@@ -96,6 +96,9 @@ public enum LiveSyncTopicClass {
    */
   REPUTATION_UNITS("reputation-units", false, "reputation_units"),
 
+  /** A member's own loadouts, keyed by the member's id (REQ-LOADOUT-048). */
+  LOADOUTS_OWN("loadouts", true, "loadouts_own"),
+
   /** The template list of one manageable org unit. */
   MISSION_TEMPLATES("mission-templates", true, "mission_templates"),
 
@@ -152,6 +155,7 @@ public enum LiveSyncTopicClass {
   private static final Set<String> INVENTORY_ALL_SECTIONS = Set.of("stock", "stock-levels");
   private static final Set<String> SHIPS_SECTIONS = Set.of("ships");
   private static final Set<String> BLUEPRINTS_OWN_SECTIONS = Set.of("list");
+  private static final Set<String> LOADOUTS_OWN_SECTIONS = Set.of("loadouts");
   private static final Set<String> MATERIALBOARD_SECTIONS = Set.of("board");
   private static final Set<String> CATALOGUE_ADMIN_SECTIONS =
       Set.of(
@@ -233,6 +237,7 @@ public enum LiveSyncTopicClass {
       case HANGAR_OWN, HANGAR_UNIT, HANGAR_UNITS -> SHIPS_SECTIONS;
       case BLUEPRINTS_OWN -> BLUEPRINTS_OWN_SECTIONS;
       case REPUTATION_OWN, REPUTATION_UNITS -> Set.of("standings");
+      case LOADOUTS_OWN -> LOADOUTS_OWN_SECTIONS;
       case MISSION_TEMPLATES -> Set.of("list");
       case MISSION -> Set.of("crew", "finance");
       case MATERIALBOARD -> MATERIALBOARD_SECTIONS;

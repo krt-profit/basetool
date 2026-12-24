@@ -45,6 +45,7 @@ public class LoadoutImportObserver implements CatalogueApplyObserver {
 
   private final LoadoutConditions conditions;
   private final ApplicationEventPublisher eventPublisher;
+  private final LoadoutLiveSync liveSync;
 
   @Override
   public @NotNull CatalogueApplied beforeApply() {
@@ -69,11 +70,13 @@ public class LoadoutImportObserver implements CatalogueApplyObserver {
             .filter(LoadoutCondition::stale)
             .filter(loadout -> !settled.contains(loadout.loadoutId()))
             .collect(Collectors.groupingBy(LoadoutCondition::ownerId));
-    byMember.forEach((memberId, loadouts) ->
-        eventPublisher.publishEvent(
-            LoadoutNotices.staleAfterImport(
-                memberId,
-                loadouts.stream().map(LoadoutCondition::shipId).distinct().count(),
-                loadouts.size())));
+    byMember.forEach((memberId, loadouts) -> {
+      eventPublisher.publishEvent(
+          LoadoutNotices.staleAfterImport(
+              memberId,
+              loadouts.stream().map(LoadoutCondition::shipId).distinct().count(),
+              loadouts.size()));
+      liveSync.loadoutsChanged(memberId);
+    });
   }
 }

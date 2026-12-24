@@ -50,6 +50,7 @@ public class LoadoutPatchResetService implements LoadoutPatchReset {
   private final ActiveLoadoutRepository marks;
   private final AuditRecorder auditRecorder;
   private final ApplicationEventPublisher eventPublisher;
+  private final LoadoutLiveSync liveSync;
 
   @Override
   @Transactional(readOnly = true)
@@ -80,9 +81,11 @@ public class LoadoutPatchResetService implements LoadoutPatchReset {
         AuditDetails.of("ships", outdated.size())
             .with("members", members.size())
             .with("patchChange", patchChangeId));
-    members.forEach(member ->
-        eventPublisher.publishEvent(
-            LoadoutNotices.activeClearedByPatch(member.memberId(), patchLabel, member.ships())));
+    members.forEach(member -> {
+      eventPublisher.publishEvent(
+          LoadoutNotices.activeClearedByPatch(member.memberId(), patchLabel, member.ships()));
+      liveSync.loadoutsChanged(member.memberId());
+    });
     return new LoadoutResetCount(outdated.size(), members.size());
   }
 }

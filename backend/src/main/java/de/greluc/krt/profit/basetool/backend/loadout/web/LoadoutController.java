@@ -30,6 +30,8 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLabelRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutEquipmentService;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutPreviewDto;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutPreviewRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutService;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutViewDto;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutViewService;
@@ -241,6 +243,34 @@ public class LoadoutController {
   public LoadoutViewDto readResolvedLoadout(
       @PathVariable UUID loadoutId, @CurrentUserId UUID userId) {
     return views.view(userId, loadoutId);
+  }
+
+  /**
+   * Resolves some slots of one of the caller's ships against the current Build.
+   *
+   * @param shipId the ship
+   * @param request the slots, the paint and the weapon assignments, unsaved ones included
+   * @param userId the caller, from the token
+   * @return every slot with the part that counts and where it comes from
+   */
+  @PostMapping("/ships/{shipId}/preview")
+  @Operation(
+      summary = "Read some slots of an own ship against the current Build.",
+      description =
+          "Writes nothing. Without a slot it is the default loadout. An entry that does not hold is"
+              + " marked, and the factory part stands in.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "The resolved slots."),
+    @ApiResponse(
+        responseCode = "400",
+        description = "LOADOUT_SLOT_NAMED_TWICE, LOADOUT_ITEM_UNKNOWN or a refused quality."),
+    @ApiResponse(responseCode = "404", description = "The caller has no such ship.")
+  })
+  public LoadoutPreviewDto previewLoadout(
+      @PathVariable UUID shipId,
+      @Valid @RequestBody LoadoutPreviewRequest request,
+      @CurrentUserId UUID userId) {
+    return views.preview(userId, shipId, request);
   }
 
   /**

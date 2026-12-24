@@ -24,12 +24,15 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * The loadouts of one of the caller's hangar ships.
  *
  * @param shipId the ship
+ * @param shipName the name the member gave it, or {@code null}
+ * @param shipTypeName the name of its type
  * @param carriesLoadouts whether the ship's type carries loadouts; while it does not, every listed
  *     loadout is dormant and can only be read and deleted (REQ-LOADOUT-014)
  * @param active which of them is active, none or one
@@ -39,6 +42,8 @@ import org.jetbrains.annotations.Unmodifiable;
  */
 public record ShipLoadoutsDto(
     @NotNull UUID shipId,
+    @Nullable String shipName,
+    @NotNull String shipTypeName,
     boolean carriesLoadouts,
     @NotNull ActiveLoadoutDto active,
     @NotNull @Unmodifiable List<LoadoutDto> loadouts,
@@ -48,6 +53,8 @@ public record ShipLoadoutsDto(
    * Copies the lists.
    *
    * @param shipId the ship
+   * @param shipName its name
+   * @param shipTypeName the name of its type
    * @param carriesLoadouts whether the ship's type carries loadouts
    * @param active which of them is active
    * @param loadouts the ship's loadouts

@@ -110,6 +110,7 @@ final class LoadoutViewMapper {
                 slot.path(),
                 parentPath,
                 slot.kind(),
+                slot.kind().getGroup(),
                 port.displayName(),
                 port.displayNameDe(),
                 port.minSize(),

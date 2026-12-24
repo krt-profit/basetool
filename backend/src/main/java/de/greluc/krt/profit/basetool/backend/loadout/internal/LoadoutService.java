@@ -100,6 +100,8 @@ public class LoadoutService {
             .collect(Collectors.toUnmodifiableSet());
     return new ShipLoadoutsDto(
         shipId,
+        ship.getName(),
+        ship.getShipType().getName(),
         ships.carriesLoadouts(ship),
         activeLoadouts.of(shipId),
         listed,

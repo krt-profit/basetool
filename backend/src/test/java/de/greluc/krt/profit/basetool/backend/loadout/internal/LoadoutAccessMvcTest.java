@@ -141,6 +141,9 @@ class LoadoutAccessMvcTest {
     return Stream.of(
         request("list", id -> get(SHIPS, id)),
         request("create", id -> json(post(SHIPS, id), "{\"name\":\"Other\"}")),
+        request(
+            "preview",
+            id -> json(post(SHIPS + "/preview", id), "{\"entries\":[],\"assignments\":[]}")),
         request("calculate", id -> json(post(SHIPS + "/calculation", id), "{\"entries\":[]}")),
         request("mark", id -> json(put(SHIPS + "/active", id), "{\"activeVersion\":0}")));
   }
