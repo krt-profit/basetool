@@ -29,8 +29,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -38,15 +41,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /** What the route tool answers while it is switched off (REQ-TRADE-167, REQ-TRADE-168). */
@@ -59,6 +65,7 @@ class TradeRouteGateTest {
   private static final String JOBS = "/api/v1/trade-routes/admin/jobs";
   private static final String MEMBER = "ROLE_KRT_MEMBER";
   private static final String ADMIN = "ROLE_ADMIN";
+  private static final String MEMBER_GATE = "hasAnyRole('KRT_MEMBER','ADMIN')";
   private static final Set<String> ROUTE_TOOL_SEGMENTS = Set.of("trade-routes", "stop-ratings");
 
   /** Stands for a controller outside the route tool's module. */
@@ -154,6 +161,40 @@ class TradeRouteGateTest {
   }
 
   @Test
+  void everyEndpointOfTheToolAsksForAMemberOrAnAdmin() {
+    List<HandlerMethod> handlers =
+        requestMappingHandlerMapping.getHandlerMethods().entrySet().stream()
+            .filter(mapping ->
+                mapping.getKey().getPatternValues().stream()
+                    .anyMatch(TradeRouteGateTest::namesTheRouteTool))
+            .map(Map.Entry::getValue)
+            .toList();
+
+    assertThat(handlers)
+        .isNotEmpty()
+        .allSatisfy(handler ->
+            assertThat(gateOf(handler))
+                .as(handler.toString())
+                .satisfiesAnyOf(
+                    gate -> assertThat(gate).isEqualTo(MEMBER_GATE),
+                    gate -> assertThat(gate).startsWith(MEMBER_GATE + " and "),
+                    gate -> assertThat(gate).isEqualTo(Roles.HAS_ROLE_ADMIN)));
+  }
+
+  @Test
+  void anAccountWithBankRolesOnlyIsRefusedEveryRead() throws Exception {
+    save(0, ADMIN).andExpect(status().isOk());
+
+    for (Endpoint endpoint : gatedEndpoints()) {
+      if (endpoint.method() == HttpMethod.GET) {
+        mockMvc
+            .perform(get(endpoint.path()).with(as("ROLE_BANK_EMPLOYEE", "ROLE_BANK_MANAGEMENT")))
+            .andExpect(status().isForbidden());
+      }
+    }
+  }
+
+  @Test
   void theGeneralSettingsEndpointDoesNotFlipTheSwitchPastItsAuditEvent() throws Exception {
     mockMvc
         .perform(
@@ -183,11 +224,24 @@ class TradeRouteGateTest {
                 .map(path -> new Mapping(path, mapping.getValue().getBeanType())));
   }
 
+  private static boolean namesTheRouteTool(String path) {
+    return Arrays.stream(path.split("/", -1)).anyMatch(ROUTE_TOOL_SEGMENTS::contains);
+  }
+
+  /** The access rule of a handler: its own, else that of its controller. */
+  private static String gateOf(HandlerMethod handler) {
+    return Stream.of(handler.getMethod(), handler.getBeanType())
+        .map(element -> AnnotatedElementUtils.findMergedAnnotation(element, PreAuthorize.class))
+        .filter(Objects::nonNull)
+        .findFirst()
+        .map(PreAuthorize::value)
+        .orElse("");
+  }
+
   /** The paths that name the route tool and that neither the gate nor the open mark covers. */
   private static List<String> openRouteToolPaths(Stream<Mapping> mappings) {
     return mappings
-        .filter(mapping ->
-            Arrays.stream(mapping.path().split("/", -1)).anyMatch(ROUTE_TOOL_SEGMENTS::contains))
+        .filter(mapping -> namesTheRouteTool(mapping.path()))
         .filter(mapping -> !TradeRouteGate.isGated(mapping.controller()))
         .filter(mapping -> !mapping.controller().isAnnotationPresent(AnswersWhileSwitchedOff.class))
         .map(Mapping::path)
@@ -208,10 +262,10 @@ class TradeRouteGateTest {
         .toList();
   }
 
-  private static RequestPostProcessor as(String role) {
+  private static RequestPostProcessor as(String... roles) {
     return jwt()
         .jwt(token -> token.subject(UUID.randomUUID().toString()))
-        .authorities(new SimpleGrantedAuthority(role));
+        .authorities(AuthorityUtils.createAuthorityList(roles));
   }
 
   /**
