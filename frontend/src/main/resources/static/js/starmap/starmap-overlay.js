@@ -22,24 +22,26 @@
  * the group, body or system that holds it on this level. It knows nothing of the page.
  */
 
+import { joinBadges, placeBadges } from '/js/starmap/starmap-badges.js';
 import { liesOnScreen } from '/js/starmap/starmap-frame.js';
-import { lineUp } from '/js/starmap/starmap-node-signs.js';
+import { lineUp, placeNodeSigns } from '/js/starmap/starmap-node-signs.js';
 import { placeWays } from '/js/starmap/starmap-ways.js';
 
+/** @import { MarkBox } from '/js/starmap/starmap-beside.js' */
 /** @import { MapFrame, MapNode, MapSize, ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { MapLabel } from '/js/starmap/starmap-labels.js' */
 /** @import { LayerPath, LayerSign, LayerState, LayerView } from '/js/starmap/starmap-layers.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
-/** @import { NodeSigns } from '/js/starmap/starmap-node-signs.js' */
 /** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
+/** @import { SceneState } from '/js/starmap/starmap-scene.js' */
 /** @import { MapAnchor, PlacedWays } from '/js/starmap/starmap-ways.js' */
 
 /**
  * What a level shows of the layers besides their ways.
  *
  * @typedef {object} PlacedMarks
- * @property {{ at: ScreenPoint, text: string, state: LayerState | 'through', look: LayerPath['look'] }[]
- *     } badges the short texts, one per node and look
+ * @property {{ box: ScreenBox, text: string, state: LayerState | 'through', look: LayerPath['look'] }[]
+ *     } badges the short texts with their boxes, one per node and look
  * @property {{ at: ScreenPoint, sign: LayerSign['sign'], angle: number }[]} signs the signs with their
  *     middles; `angle` turns one on a way, in degrees
  */
@@ -56,14 +58,8 @@ import { placeWays } from '/js/starmap/starmap-ways.js';
  * @property {MapSize} size the map area
  */
 
-/** How many short texts a node shows before the rest is counted. */
-const BADGE_TEXTS = 2;
-
-/** From how many short texts on the rest is counted. */
-const BADGE_COUNT_FROM = 4;
-
-/** Where the short text of a node stands beside its middle, in pixels; left where names stand right. */
-const BADGE_PLACE = { x: 13, y: -13 };
+/** The looks of the short texts; the first keeps the better spot at a node. */
+const LOOKS = /** @type {const} */ (['route', 'measure']);
 
 /** The order of the states when one node holds several stops. */
 const STATE_RANK = /** @type {const} */ (['current', 'planned', 'unknown', 'done']);
@@ -127,83 +123,72 @@ function byAnchor(entries, anchor) {
 }
 
 /**
- * Joins the short texts of a node, from four on with a count of the rest.
- *
- * @param {string[]} texts the texts
- * @returns {string} such as „1 · 5" or „1 · 5 · +2"
- */
-export function joinBadges(texts) {
-    const shown = texts.length < BADGE_COUNT_FROM ? texts : texts.slice(0, BADGE_TEXTS);
-    const rest = texts.length - shown.length;
-    return [...shown, ...(rest > 0 ? [`+${rest}`] : [])].join(' · ');
-}
-
-/**
  * Places the short texts and the signs that stand beside nodes.
  *
  * @param {LayerView} layers the data
  * @param {ComposedLevel} level the level
- * @param {(rows: NodeSigns[]) => Map<MapNode, ScreenBox>} placeSigns finds the boxes of the signs that
- *     stand beside nodes
- * @returns {{ marks: PlacedMarks, signBoxes: Map<MapNode, ScreenBox> }} the placed marks and the boxes
- *     of the signs
+ * @param {Pick<SceneState, 'selected' | 'cursor'>} state the chosen object and the keyboard's node
+ * @returns {{ marks: PlacedMarks, boxes: MarkBox[] }} the placed marks, and the room they take
  */
-export function placeMarks(layers, level, placeSigns) {
+export function placeMarks(layers, level, state) {
+    const { frame, nodes, size } = level;
+    const arranged = frame.nameWidth !== null;
     const anchor = anchorsOf(level);
-    const side = level.frame.direct ? -1 : 1;
-    const looks = /** @type {const} */ (['route', 'measure']);
-    const badges = looks.flatMap((look) =>
+    const texts = LOOKS.flatMap((look) =>
         byAnchor(
             layers.badges.filter((badge) => badge.look === look),
             anchor,
-        ).map(({ anchor: { x, y, through }, entries }) => ({
-            at: /** @type {ScreenPoint} */ ([x + BADGE_PLACE.x * side, y + BADGE_PLACE.y]),
+        ).map(({ anchor: at, entries }) => ({
+            anchor: at,
             text: joinBadges(entries.map(({ text }) => text)),
-            state: through
+            state: at.through
                 ? /** @type {const} */ ('through')
-                : (STATE_RANK.find((state) => entries.some((entry) => entry.state === state)) ??
+                : (STATE_RANK.find((rank) => entries.some((entry) => entry.state === rank)) ??
                   'planned'),
             look,
         })),
     );
+    const badges = placeBadges(texts, nodes, size, state, arranged);
     const standing = layers.signs.flatMap(({ on, sign }) =>
         typeof on === 'string' ? [{ on, sign }] : [],
     );
-    const rows = byAnchor(standing, anchor).flatMap(({ anchor: { node }, entries }) =>
-        node ? [{ node, signs: [...new Set(entries.map(({ sign }) => sign))] }] : [],
+    const rows = placeNodeSigns(
+        byAnchor(standing, anchor).flatMap(({ anchor: { node }, entries }) =>
+            node ? [{ node, signs: [...new Set(entries.map(({ sign }) => sign))] }] : [],
+        ),
+        nodes,
+        badges.map(({ box }) => box),
+        size,
+        state,
+        arranged,
     );
-    const signBoxes = placeSigns(rows);
-    const signs = rows.flatMap(({ node, signs }) =>
-        lineUp(signs, /** @type {ScreenBox} */ (signBoxes.get(node))).map((placed) => ({
-            ...placed,
-            angle: 0,
-        })),
+    const signs = rows.flatMap((row) =>
+        lineUp(row.signs, row.box).map((placed) => ({ ...placed, angle: 0 })),
     );
-    return { marks: { badges, signs }, signBoxes };
+    return {
+        marks: { badges, signs },
+        boxes: [...badges.map(({ anchor: { node }, box }) => ({ node, box })), ...rows],
+    };
 }
-
 /**
  * Places the ways between and around what already stands on the level.
  *
  * @param {LayerView} layers the data
  * @param {ComposedLevel} level the level
- * @param {{ labels: MapLabel[], marks: PlacedMarks, signBoxes: Map<MapNode, ScreenBox> }} placed the
- *     names, the marks and the boxes of the signs
+ * @param {{ labels: MapLabel[], marks: PlacedMarks, boxes: MarkBox[] }} placed the names, the
+ *     marks and the room they take
  * @returns {MapOverlay} the placed data of the layers
  */
-export function placeOverlay(layers, level, { labels, marks, signBoxes }) {
+export function placeOverlay(layers, level, { labels, marks, boxes }) {
     const { frame, nodes, model, size } = level;
     const { focus } = frame;
     /** @type {ScreenBox[]} */
     const taken = [
         ...labels.map(({ box }) => box),
-        ...signBoxes.values(),
+        ...boxes.map(({ box }) => box),
         ...nodes
             .filter(({ own }) => !own)
             .map(({ x, y, r }) => /** @type {ScreenBox} */ ([x - r, y - r, x + r, y + r])),
-        ...marks.badges.map(
-            ({ at: [x, y] }) => /** @type {ScreenBox} */ ([x - 10, y - 9, x + 10, y + 9]),
-        ),
     ];
     const ways = placeWays(layers.paths, {
         anchor: anchorsOf(level),

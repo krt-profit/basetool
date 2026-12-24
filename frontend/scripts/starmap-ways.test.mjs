@@ -383,3 +383,95 @@ for (const size of [SIZE, PHONE]) {
     assert.ok(!scene.nodes.some(({ id }) => id === 'to-pyro'), 'the gateway is off the screen');
     assert.equal(overlay.paths[0].runs.length, 1, 'the line still runs towards it');
 }
+
+/** Reads the boxes of what a pattern finds in a drawing: a middle, then its rectangle around it. */
+function drawnBoxes(markup, pattern) {
+    const rest =
+        '[^>]*translate\\((-?[\\d.]+) (-?[\\d.]+)\\)[^>]*?>?(?:<rect class="map-badge__box")? x="(-?[\\d.]+)" y="(-?[\\d.]+)" width="([\\d.]+)" height="([\\d.]+)"';
+    return [...markup.matchAll(new RegExp(`${pattern}${rest}`, 'g'))].map((found) => {
+        const [x, y, left, top, width, height] = found.slice(1).map(Number);
+        return [x + left, y + top, x + left + width, y + top + height];
+    });
+}
+
+/** Checks that no badge of a level lies on a name, a sign, another badge or a foreign marker. */
+function badgesAreFree({ scene, markup }, holders, about) {
+    const badges = drawnBoxes(markup, 'class="map-badge[^"]*"');
+    const signs = drawnBoxes(markup, 'class="map-stock"');
+    assert.ok(badges.length >= holders.length, `${about}: the badges are drawn`);
+    badges.forEach((badge, index) => {
+        const others = [
+            ...signs.map((box) => ['a sign', box]),
+            ...badges.slice(index + 1).map((box) => ['a badge', box]),
+            ...scene.labels.map(({ id, box }) => [`the name of ${id}`, box]),
+            ...scene.nodes
+                .filter(({ id, own }) => !own && !holders.includes(id))
+                .map(({ id, x, y, r }) => [`the marker of ${id}`, [x - r, y - r, x + r, y + r]]),
+        ];
+        for (const [what, box] of others) {
+            assert.ok(!covers(badge, box), `${about}: badge ${index} lies on ${what}`);
+        }
+    });
+}
+
+const badge = (on, text, look = 'measure') => ({ on, text, state: 'planned', look });
+const crate = (on) => ({ on, sign: 'stock-own' });
+
+for (const [name, View] of Object.entries(VIEWS)) {
+    const at = (data, model = twoSystems()) => draw(model, 'hurston', data, { view: new View() });
+
+    for (const text of ['A', 'A · C · +3']) {
+        const signed = { badges: [badge('everus', text)], signs: [crate('everus')] };
+        badgesAreFree(at(signed), ['everus'], `${name}, ${text} beside signs`);
+    }
+
+    const both = {
+        badges: [badge('everus', '1 · 3', 'route'), badge('everus', 'A · B')],
+        signs: [crate('everus')],
+    };
+    badgesAreFree(at(both), ['everus'], `${name}, route and measurement at one place`);
+
+    const held = ['lorville', 'everus'];
+    const flown = at({
+        paths: [way(held, { label: '4:10 min · 28,4 Gm' })],
+        badges: held.map((on) => badge(on, 'A')),
+        signs: held.map(crate),
+    });
+    const [{ label }] = flown.overlay.paths;
+    const marks = drawnBoxes(flown.markup, 'class="map-(?:badge|stock)[^"]*"');
+    assert.equal(marks.length, 4);
+    for (const box of marks) {
+        assert.ok(!covers(label.box, box), `${name}: the text of a way keeps clear of both`);
+    }
+
+    for (const [x, y] of [
+        [1, 1],
+        [1, -1],
+        [-1, 1],
+        [-1, -1],
+    ]) {
+        const model = twoSystems();
+        const { objects } = model;
+        const beside = onHurston('beside', 'STATION', [250 * x, -2500 + 250 * y, 250 * y]);
+        model.setSystem({
+            id: 'stanton',
+            checksum: 'n',
+            tones: {},
+            objects: [...objects.values()]
+                .filter(({ systemId }) => systemId === 'stanton')
+                .concat(beside),
+        });
+        const near = at({ badges: [badge('everus', 'A')] }, model);
+        badgesAreFree(near, ['everus'], `${name}, a neighbour at ${x} ${y}`);
+    }
+}
+
+{
+    const covered = { ...SIZE, covered: [] };
+    const data = { badges: [badge('everus', 'A')] };
+    const [free] = drawnBoxes(draw(twoSystems(), 'hurston', data).markup, 'class="map-badge[^"]*"');
+    covered.covered.push([free[0] + 5, free[1] - 10, free[2] + 5, free[3] - 5]);
+    const { markup } = draw(twoSystems(), 'hurston', data, { size: covered });
+    const [moved] = drawnBoxes(markup, 'class="map-badge[^"]*"');
+    assert.ok(!covers(moved, covered.covered[0]), 'a badge keeps out from under the buttons');
+}

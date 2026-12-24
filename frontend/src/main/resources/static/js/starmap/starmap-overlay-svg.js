@@ -37,9 +37,6 @@ const STATE_CLASS = {
     through: ' is-through',
 };
 
-/** The height of a badge, and the room beside its text, in pixels. */
-const BADGE = { height: 17, character: 6.6, padding: 12 };
-
 /** How far the text line of a way lies below its middle, in pixels. */
 const WAY_BASELINE = 4;
 
@@ -160,14 +157,14 @@ export function marksMarkup({ badges, signs, exits }) {
         )} ${decimal(at[1])})${turned}" x="${decimal(-width / 2)}" y="${decimal(
             -height / 2,
         )}" width="${width}" height="${height}"></use>`;
-    })}${badges.map(({ at, text, state, look }) => {
-        const width = Math.max(20, text.length * BADGE.character + BADGE.padding);
+    })}${badges.map(({ box: [left, top, right, bottom], text, state, look }) => {
+        const [width, height] = [right - left, bottom - top];
         return krtHtml`<g class="map-badge${look === 'measure' ? ' map-badge--measure' : ''}${
             STATE_CLASS[state]
-        }" transform="translate(${decimal(at[0])} ${decimal(
-            at[1],
-        )})"><rect class="map-badge__box" x="${decimal(-width / 2)}" y="${-BADGE.height / 2}" width="${decimal(
+        }" transform="translate(${decimal((left + right) / 2)} ${decimal(
+            (top + bottom) / 2,
+        )})"><rect class="map-badge__box" x="${decimal(-width / 2)}" y="${decimal(-height / 2)}" width="${decimal(
             width,
-        )}" height="${BADGE.height}" rx="4"></rect><text class="map-badge__text">${text}</text></g>`;
+        )}" height="${decimal(height)}" rx="4"></rect><text class="map-badge__text">${text}</text></g>`;
     })}${exits.map(exitMarkup)}`;
 }

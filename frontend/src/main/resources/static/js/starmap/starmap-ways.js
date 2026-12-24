@@ -24,7 +24,7 @@
  */
 
 import { lengthOf, movedRight, partedRuns, pointAlong } from '/js/starmap/starmap-courses.js';
-import { leastCovered, roomCost } from '/js/starmap/starmap-room.js';
+import { leastCovered, overlap, roomCost } from '/js/starmap/starmap-room.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 
 /** @import { WayRun } from '/js/starmap/starmap-courses.js' */
@@ -207,6 +207,23 @@ function joinedRuns(runs) {
 }
 
 /**
+ * Finds the spot of a text beside a line that lies beyond what a nearer one covers.
+ *
+ * @param {ScreenBox} near the box of the nearer spot
+ * @param {number} line where the line lies from the left
+ * @param {ScreenBox[]} taken the taken boxes
+ * @returns {number} the middle of the spot from the left
+ */
+function beyond(near, line, taken) {
+    const covered = taken.filter((box) => overlap(box, near) > 0);
+    const [left, , right] = near;
+    const half = (right - left) / 2;
+    return left < line
+        ? Math.min(right, ...covered.map(([from]) => from - WAY_TEXT.gap)) - half
+        : Math.max(left, ...covered.map(([, , to]) => to + WAY_TEXT.gap)) + half;
+}
+
+/**
  * Places the text of a way beside its longest line, where it covers the least.
  *
  * @param {ScreenPoint[]} line the line
@@ -217,23 +234,25 @@ function joinedRuns(runs) {
 function placeText(line, text, { size, taken }) {
     const width = text.length * WAY_TEXT.character;
     const [beside, above] = [width / 2 + WAY_TEXT.gap, WAY_TEXT.height / 2 + WAY_TEXT.gap];
-    const spots = TEXT_PLACES.map((share) => pointAlong(line, share).at).flatMap(([x, y]) =>
-        [
-            [x, y - above],
-            [x, y + above],
-            [x - beside, y],
-            [x + beside, y],
-        ].map(([cx, cy]) => ({
-            at: /** @type {ScreenPoint} */ ([cx, cy]),
-            text,
-            box: boxAround(cx, cy, width, WAY_TEXT.height),
-        })),
+    const spot = (/** @type {number} */ x, /** @type {number} */ y) => ({
+        at: /** @type {ScreenPoint} */ ([x, y]),
+        text,
+        box: boxAround(x, y, width, WAY_TEXT.height),
+    });
+    const places = TEXT_PLACES.map((share) => pointAlong(line, share).at);
+    const near = places.flatMap(([x, y]) => [
+        spot(x, y - above),
+        spot(x, y + above),
+        spot(x - beside, y),
+        spot(x + beside, y),
+    ]);
+    const far = places.flatMap(([x, y]) =>
+        [spot(x - beside, y), spot(x + beside, y)].map(({ box }) => spot(beyond(box, x, taken), y)),
     );
-    const spot = leastCovered(spots, roomCost(size, taken));
-    taken.push(spot.box);
-    return spot;
+    const placed = leastCovered([...near, ...far], roomCost(size, taken));
+    taken.push(placed.box);
+    return placed;
 }
-
 /**
  * Builds a box around its middle.
  *

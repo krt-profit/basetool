@@ -26,6 +26,7 @@ import { MARKER_RADIUS } from '/js/starmap/starmap-frame.js';
 import { nodeBox, outerRadius } from '/js/starmap/starmap-rings.js';
 import { leastCovered, roomCost } from '/js/starmap/starmap-room.js';
 
+/** @import { MarkBox } from '/js/starmap/starmap-beside.js' */
 /** @import { MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
 /** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
 /** @import { SceneState } from '/js/starmap/starmap-scene.js' */
@@ -54,7 +55,7 @@ const CHARACTER = 0.56;
 /** The room for the number of places after a name, in pixels. */
 const COUNT_WIDTH = 24;
 
-/** The gap between the outermost ring or the signs of a node and its name, in pixels. */
+/** The gap between the outermost ring or the marks of a node and its name, in pixels. */
 const LABEL_GAP = 5;
 
 /** Names of this order or below always show; the chosen object comes first. */
@@ -73,8 +74,6 @@ export function shortName(name) {
     return LAGRANGE_CODE.exec(name)?.[1] ?? name;
 }
 
-/** @typedef {Map<MapNode, ScreenBox>} SignBoxes the boxes of the signs beside their nodes */
-
 /**
  * Whether a layer takes the name of a place away.
  *
@@ -88,28 +87,41 @@ function isUnnamed(node, { named, selected }) {
 }
 
 /**
- * Lists the four spots of a name around its node. One that the signs of the node are in the way of
- * lies beyond them.
+ * Finds what stands beside a node.
+ *
+ * @param {MapNode} node the node
+ * @param {MarkBox[]} marks the room of the badges and signs
+ * @returns {ScreenBox[]} the boxes of its own ones
+ */
+function boxesOf(node, marks) {
+    return marks.filter((mark) => mark.node === node).map(({ box }) => box);
+}
+
+/**
+ * Lists the four spots of a name around its node. One that a badge or sign of the node is in the way
+ * of lies beyond it.
  *
  * @param {MapNode} node the node
  * @param {string} text the name
  * @param {number} fontSize its font size
  * @param {number} outer the radius of the node with its rings
- * @param {ScreenBox} [signs] the box of its signs
+ * @param {ScreenBox[]} beside the boxes of its badges and signs
  * @returns {{ x: number, y: number, anchor: MapLabel['anchor'], text: string, box: ScreenBox }[]} right,
  *     left, below and above
  */
-function spotsAround(node, text, fontSize, outer, signs) {
+function spotsAround(node, text, fontSize, outer, beside) {
     const width = text.length * fontSize * CHARACTER + (node.count === null ? 0 : COUNT_WIDTH);
     const half = fontSize * 0.62;
     const { x: middle, y: line } = node;
-    const inLine = signs && signs[1] < line + half && signs[3] > line - half;
-    const inColumn = signs && signs[0] < middle + width / 2 && signs[2] > middle - width / 2;
-    const reach = (/** @type {number} */ past) => Math.max(outer, past) + LABEL_GAP;
-    const right = middle + reach(inLine ? signs[2] - middle : 0);
-    const left = middle - reach(inLine ? middle - signs[0] : 0);
-    const below = line + reach(inColumn ? signs[3] - line : 0) + half;
-    const above = line - reach(inColumn ? line - signs[1] : 0) - half;
+    const inLine = beside.filter(([, top, , bottom]) => top < line + half && bottom > line - half);
+    const inColumn = beside.filter(
+        ([from, , to]) => from < middle + width / 2 && to > middle - width / 2,
+    );
+    const reach = (/** @type {number[]} */ ...past) => Math.max(outer, ...past) + LABEL_GAP;
+    const right = middle + reach(...inLine.map(([, , to]) => to - middle));
+    const left = middle - reach(...inLine.map(([from]) => middle - from));
+    const below = line + reach(...inColumn.map(([, , , bottom]) => bottom - line)) + half;
+    const above = line - reach(...inColumn.map(([, top]) => line - top)) - half;
     /** @type {[number, number, MapLabel['anchor'], number][]} */
     const spots = [
         [right, line, 'start', right],
@@ -127,16 +139,16 @@ function spotsAround(node, text, fontSize, outer, signs) {
 }
 
 /**
- * Places the names of an arranged view right of their nodes and signs and cuts what does not fit.
+ * Places the names of an arranged view right of their nodes and marks and cuts what does not fit.
  *
  * @param {MapNode[]} nodes the nodes on screen
  * @param {number} width the room of a name in pixels
  * @param {SceneState} state the chosen object, the node the keyboard stands on and the only places
  *     that show a name
- * @param {SignBoxes} signs the boxes of the signs
+ * @param {MarkBox[]} marks the room of the badges and signs beside the nodes
  * @returns {MapLabel[]} the names
  */
-export function placeRowLabels(nodes, width, { selected, cursor, front, named }, signs) {
+export function placeRowLabels(nodes, width, { selected, cursor, front, named }, marks) {
     return nodes
         .filter(
             (node) => !stepsBack(node, front, selected) && !isUnnamed(node, { named, selected }),
@@ -144,15 +156,16 @@ export function placeRowLabels(nodes, width, { selected, cursor, front, named },
         .map((node) => {
             const body = !isMarker(node);
             const fontSize = body ? FONT_SIZE.body : FONT_SIZE.place;
+            const beside = boxesOf(node, marks);
             const outer = Math.max(
                 outerRadius(node, { selected, cursor }),
-                (signs.get(node)?.[2] ?? node.x) - node.x,
+                ...beside.map(([, , right]) => right - node.x),
             );
             const room = width - (outer - MARKER_RADIUS) - (node.count === null ? 0 : COUNT_WIDTH);
             const most = Math.max(1, Math.floor(room / (fontSize * CHARACTER)));
             const text =
                 node.name.length > most ? `${node.name.slice(0, most - 1).trim()}…` : node.name;
-            const { x, y, box } = spotsAround(node, text, fontSize, outer)[0];
+            const { x, y, box } = spotsAround(node, text, fontSize, outer, beside)[0];
             return {
                 id: node.id,
                 x,
@@ -176,13 +189,13 @@ export function placeRowLabels(nodes, width, { selected, cursor, front, named },
  * @param {MapSize} size the map area
  * @param {SceneState & { single: Set<string> }} state the chosen object, the node the keyboard stands
  *     on, the only places that show a name, and the objects that must stay single
- * @param {SignBoxes} signs the boxes of the signs
+ * @param {MarkBox[]} marks the room of the badges and signs beside the nodes
  * @returns {MapLabel[]} the names
  */
-export function placeLabels(nodes, size, { selected, cursor, single, front, named }, signs) {
+export function placeLabels(nodes, size, { selected, cursor, single, front, named }, marks) {
     const taken = [
         ...nodes.filter(({ own }) => !own).map((node) => nodeBox(node, { selected, cursor })),
-        ...signs.values(),
+        ...marks.map(({ box }) => box),
     ];
     const orderOf = (/** @type {MapNode} */ node) => {
         if (node.id === selected) return ORDER.selected;
@@ -204,14 +217,15 @@ export function placeLabels(nodes, size, { selected, cursor, single, front, name
         const body = !isMarker(node);
         const fontSize = body ? FONT_SIZE.body : FONT_SIZE.place;
         const outer = outerRadius(node, { selected, cursor });
+        const beside = boxesOf(node, marks);
         const free = [node.name, shortName(node.name)]
-            .flatMap((text) => spotsAround(node, text, fontSize, outer, signs.get(node)))
+            .flatMap((text) => spotsAround(node, text, fontSize, outer, beside))
             .find((spot) => fit(spot.box) < 1);
         const spot =
             free ||
             (orderOf(node) < ORDER.other
                 ? leastCovered(
-                      spotsAround(node, shortName(node.name), fontSize, outer, signs.get(node)),
+                      spotsAround(node, shortName(node.name), fontSize, outer, beside),
                       fit,
                   )
                 : null);

@@ -18,11 +18,11 @@
  */
 
 /**
- * Places the signs of the layers beside their nodes, where neither another marker nor another sign
+ * Places the signs of the layers beside their nodes, where neither another marker nor another mark
  * lies (REQ-MAP-012, REQ-MAP-021). It knows nothing of the page.
  */
 
-import { MARKER_RADIUS } from '/js/starmap/starmap-frame.js';
+import { spotsBeside } from '/js/starmap/starmap-beside.js';
 import { nodeBox, outerRadius } from '/js/starmap/starmap-rings.js';
 import { leastCovered, roomCost } from '/js/starmap/starmap-room.js';
 
@@ -57,67 +57,41 @@ const SHARED_EDGE = 2;
 /** Where the inner corner of a row lies beside the middle of a marker, in pixels. */
 const CORNER = { x: 7, y: 3 };
 
-/** The number of the spot at the right of a node. */
-const RIGHT_SIDE = 4;
-
-/** The gap between the outermost ring of a node and a row beside it, in pixels. */
-const SIDE_GAP = 2;
-
-/**
- * Lists where a row of signs can stand: at the corners of its node, the upper right one first, then
- * at its right and left.
- *
- * @param {MapNode} node the node
- * @param {number} outer its radius with its rings
- * @param {[number, number]} size the width and height of the row
- * @returns {{ box: ScreenBox }[]} the boxes
- */
-function spotsOf({ x, y }, outer, [width, height]) {
-    const grown = Math.max(1, outer / MARKER_RADIUS);
-    const [dx, dy] = [CORNER.x * grown, CORNER.y * grown];
-    const side = outer + SIDE_GAP;
-    /** @type {[number, number][]} */
-    const corners = [
-        [x + dx, y - dy - height],
-        [x - dx - width, y - dy - height],
-        [x + dx, y + dy],
-        [x - dx - width, y + dy],
-        [x + side, y - height / 2],
-        [x - side - width, y - height / 2],
-    ];
-    return corners.map(([left, top]) => ({ box: [left, top, left + width, top + height] }));
-}
-
 /**
  * Finds the box of every row of signs. In a view that arranges its nodes in rows, the signs stand
  * between a node and its name.
  *
  * @param {NodeSigns[]} rows the nodes with their signs
  * @param {MapNode[]} nodes all nodes on screen
+ * @param {ScreenBox[]} badges the boxes of the badges, which stand already
  * @param {MapSize} size the map area
  * @param {Pick<SceneState, 'selected' | 'cursor'>} state the chosen object and the keyboard's node
  * @param {boolean} arranged whether the view arranges its nodes in rows
- * @returns {Map<MapNode, ScreenBox>} the boxes
+ * @returns {(NodeSigns & { box: ScreenBox })[]} the rows with their boxes
  */
-export function placeNodeSigns(rows, nodes, size, state, arranged) {
-    const taken = new Map(
-        nodes.filter(({ own }) => !own).map((node) => [node, nodeBox(node, state)]),
-    );
-    /** @type {Map<MapNode, ScreenBox>} */
-    const placed = new Map();
-    for (const { node, signs } of rows) {
+export function placeNodeSigns(rows, nodes, badges, size, state, arranged) {
+    const markers = nodes.filter(({ own }) => !own);
+    /** @type {(NodeSigns & { box: ScreenBox })[]} */
+    const placed = [];
+    for (const row of rows) {
+        const { node, signs } = row;
         const sizes = signs.map((sign) => SIGN_SIZE[sign]);
         const width = sizes.reduce((sum, [wide]) => sum + wide - SHARED_EDGE, SHARED_EDGE);
         const height = Math.max(...sizes.map(([, high]) => high));
-        const spots = spotsOf(node, outerRadius(node, state), [width, height]);
-        const others = [...taken].flatMap(([other, box]) => (other === node ? [] : [box]));
-        const cost = roomCost(size, [...others, ...placed.values()]);
-        const { box } = leastCovered(arranged ? [spots[RIGHT_SIDE]] : spots, cost);
-        placed.set(node, box);
+        const spots = spotsBeside(node, outerRadius(node, state), [width, height], CORNER);
+        const cost = roomCost(size, [
+            ...markers.filter((other) => other !== node).map((other) => nodeBox(other, state)),
+            ...badges,
+            ...placed.map(({ box }) => box),
+        ]);
+        const { box } = leastCovered(
+            arranged ? [spots.right] : [...spots.corners, spots.right, spots.left],
+            cost,
+        );
+        placed.push({ ...row, box });
     }
     return placed;
 }
-
 /**
  * Lines the signs of a node up in their box.
  *

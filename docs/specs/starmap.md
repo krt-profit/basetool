@@ -110,16 +110,19 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   only where there is no room. Other places show it when chosen or touched, or when there is room.
 - The whole level and the names keep out from under the buttons on the map, on a phone too.
 - A name beside a mark starts 5 px beyond its outermost ring, so nothing touches its first letter.
-- The signs of a layer stand at a corner of their marker, the upper right one first, or beside it,
-  where they cover no other marker, sign or button. A name keeps clear of them and starts beyond its
-  own. In *Schema* they stand between marker and name. Only where nothing is free do they take the
-  spot that covers least.
+- The badges and signs of a layer stand at a corner of their marker, the upper right one first, or
+  beside it, where they cover no other marker, badge, sign or button. Badges take their spot first. A
+  second badge of one place may stand beyond the first. A name keeps clear of them and starts beyond
+  its own. In *Schema* the badges stand left of the marker and the signs between marker and name. Only
+  where nothing is free do they take the spot that covers least.
 
 **Acceptance**
 
 - [x] Every place of a crowded planet is reachable at 360 px width, through its marker or its group.
 - [x] With both stock layers on, no crate lies on a name or on another marker of a star system, in all
   three views.
+- [x] In all three views, a badge beside signs, beside another badge or near a neighbour lies on no
+  name, sign, badge or foreign marker (`starmap-ways.test.mjs`).
 
 ### Loading and live update
 
