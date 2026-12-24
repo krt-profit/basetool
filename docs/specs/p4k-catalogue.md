@@ -4174,7 +4174,8 @@ The rows are `shop_item` (V354); `shop.inventory` is `null` exactly while the li
 replaces the rows of every listed shop with the GUIDs that resolve to a `game_item`; an unknown list
 leaves none. `GET /api/v1/game-items/{id}/catalogue` carries `availableAt`: the shops that are
 neither stamped nor hidden and whose list names the item, each with the name members read
-(REQ-MAP-018), its star system and its place's names, one per name and place. The item page shows an
+(REQ-MAP-018), its star system and its place's names, one per name and place, by star system and then
+by that name. The item page shows an
 empty list as unknown, never as "not available". An item merge moves the rows onto the survivor.
 
 **Enforced by:** `P4kShopImportTest`, `InventoryPageControllerMvcTest` · **Code:**

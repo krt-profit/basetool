@@ -164,6 +164,22 @@ class P4kShopImportTest {
   }
 
   @Test
+  void theShopsOfAnItem_standInTheOrderOfTheNamesAMemberSees() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    for (String name : List.of("RestStop_Krt", "L_TDD_Krt")) {
+      String key = "krtstanton," + UUID.randomUUID();
+      P4kShopFixtures.shops(root)
+          .add(
+              P4kShopFixtures.withItems(
+                  P4kShopFixtures.shop(key, name, null), P4kTestCatalogues.SHIELD));
+    }
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(availableAt(shield)).containsSubsequence("RestStop Krt", "TDD Krt");
+  }
+
+  @Test
   void aSecondApply_replacesAShopsItemList() {
     ObjectNode root = P4kTestCatalogues.tree();
     runs.apply(P4kTestCatalogues.bytes(root), false);

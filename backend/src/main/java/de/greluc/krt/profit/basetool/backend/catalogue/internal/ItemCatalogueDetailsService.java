@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ItemShopAvailabilityD
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShopRepository.AvailabilityRow;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +41,16 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ItemCatalogueDetailsService {
+
+  /** By star system, those of none last, then by shown name as on the starmap (REQ-MAP-018). */
+  private static final Comparator<ItemShopAvailabilityDto> BY_SYSTEM_AND_NAME =
+      Comparator.comparing(
+              ItemShopAvailabilityDto::starSystem,
+              Comparator.nullsLast(Comparator.<String>naturalOrder()))
+          .thenComparing(ItemShopAvailabilityDto::name, String.CASE_INSENSITIVE_ORDER)
+          .thenComparing(ItemShopAvailabilityDto::name)
+          .thenComparing(ItemShopAvailabilityDto::shopId);
+
   private final GameItemRepository repository;
   private final ShopRepository shopRepository;
   private final GameItemFuelCapacityRepository fuelCapacityRepository;
@@ -88,7 +99,7 @@ public class ItemCatalogueDetailsService {
    * read the same to a member, so each is listed once (REQ-P4K-044).
    *
    * @param itemId the item
-   * @return the shops in star system order and by their name in the game
+   * @return the shops by star system and shown name, those of no star system last
    */
   @NotNull
   private List<ItemShopAvailabilityDto> availableAt(@NotNull UUID itemId) {
@@ -105,6 +116,6 @@ public class ItemCatalogueDetailsService {
               shop.getPlaceName(),
               shop.getPlaceNameDe()));
     }
-    return List.copyOf(distinct.values());
+    return distinct.values().stream().sorted(BY_SYSTEM_AND_NAME).toList();
   }
 }
