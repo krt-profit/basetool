@@ -37,8 +37,8 @@ import { MARKER_RADIUS } from '/js/starmap/starmap-frame.js';
 
 /** @typedef {{ box: ScreenBox }} Spot */
 
-/** The gap between the outermost ring of a node and what stands beside it, in pixels. */
-const SIDE_GAP = 2;
+/** The gap between the outermost ring or a badge of a node and what stands beside it, in pixels. */
+export const SIDE_GAP = 2;
 
 /**
  * Lists where something can stand: at the corners of a node, the upper right one first, and beside it.

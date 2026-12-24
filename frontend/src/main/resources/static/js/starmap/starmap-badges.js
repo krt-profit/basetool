@@ -23,7 +23,7 @@
  */
 
 import { spotsBeside } from '/js/starmap/starmap-beside.js';
-import { nodeBox, outerRadius } from '/js/starmap/starmap-rings.js';
+import { markerBoxes, outerRadius } from '/js/starmap/starmap-rings.js';
 import { leastCovered, roomCost } from '/js/starmap/starmap-room.js';
 
 /** @import { Spot } from '/js/starmap/starmap-beside.js' */
@@ -74,7 +74,7 @@ function outward([left, top, right, bottom], middle, width) {
 
 /**
  * Finds the box of every badge. In a view that arranges its nodes in rows, the badges stand left of
- * them, because the names stand right.
+ * them, because the names stand right; where the left is cut, they stand between a node and its name.
  *
  * @template {{ anchor: MapAnchor, text: string }} T
  * @param {T[]} badges the badges with what they stand at; the first of a node keeps the better spot
@@ -85,7 +85,7 @@ function outward([left, top, right, bottom], middle, width) {
  * @returns {(T & { box: ScreenBox })[]} the badges with their boxes
  */
 export function placeBadges(badges, nodes, size, state, arranged) {
-    const markers = nodes.filter(({ own }) => !own);
+    const markers = markerBoxes(nodes, state);
     /** @type {(T & { box: ScreenBox })[]} */
     const placed = [];
     for (const badge of badges) {
@@ -95,15 +95,15 @@ export function placeBadges(badges, nodes, size, state, arranged) {
         const outer = node ? outerRadius(node, state) : anchor.r;
         const spots = spotsBeside(anchor, outer, [width, BADGE.height], BADGE_CORNER);
         const before = placed.find((other) => other.anchor.id === anchor.id);
+        const further = before ? [outward(before.box, anchor.x, width)] : [];
         const cost = roomCost(size, [
-            ...markers.filter((other) => other !== node).map((other) => nodeBox(other, state)),
+            ...markers.filter((other) => other.node !== node).map(({ box }) => box),
             ...placed.map(({ box }) => box),
         ]);
         const { box } = leastCovered(
-            [
-                ...(arranged ? [spots.left] : [...spots.corners, spots.right, spots.left]),
-                ...(before ? [outward(before.box, anchor.x, width)] : []),
-            ],
+            arranged
+                ? [spots.left, ...further, spots.right]
+                : [...spots.corners, spots.right, spots.left, ...further],
             cost,
         );
         placed.push({ ...badge, box });

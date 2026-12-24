@@ -113,8 +113,9 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - The badges and signs of a layer stand at a corner of their marker, the upper right one first, or
   beside it, where they cover no other marker, badge, sign or button. Badges take their spot first. A
   second badge of one place may stand beyond the first. A name keeps clear of them and starts beyond
-  its own. In *Schema* the badges stand left of the marker and the signs between marker and name. Only
-  where nothing is free do they take the spot that covers least.
+  its own. In *Schema* the badges stand left of the marker, or right of it where the left is cut, and
+  the signs between marker and name. Only where nothing is free do they take the spot that covers
+  least. The text of a way keeps clear of them and of the sign on the way.
 
 **Acceptance**
 
@@ -123,6 +124,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   three views.
 - [x] In all three views, a badge beside signs, beside another badge or near a neighbour lies on no
   name, sign, badge or foreign marker (`starmap-ways.test.mjs`).
+- [x] In *Schema* a badge at the root lies whole on the map, also before a way exists
+  (`starmap-ways.test.mjs`).
 
 ### Loading and live update
 

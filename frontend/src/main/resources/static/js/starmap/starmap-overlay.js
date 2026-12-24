@@ -28,13 +28,13 @@ import { lineUp, placeNodeSigns } from '/js/starmap/starmap-node-signs.js';
 import { placeWays } from '/js/starmap/starmap-ways.js';
 
 /** @import { MarkBox } from '/js/starmap/starmap-beside.js' */
-/** @import { MapFrame, MapNode, MapSize, ScreenPoint } from '/js/starmap/starmap-frame.js' */
+/** @import { MapFrame, MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
 /** @import { MapLabel } from '/js/starmap/starmap-labels.js' */
-/** @import { LayerPath, LayerSign, LayerState, LayerView } from '/js/starmap/starmap-layers.js' */
+/** @import { LayerPath, LayerState, LayerView } from '/js/starmap/starmap-layers.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
 /** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
 /** @import { SceneState } from '/js/starmap/starmap-scene.js' */
-/** @import { MapAnchor, PlacedWays } from '/js/starmap/starmap-ways.js' */
+/** @import { MapAnchor, PlacedSign, PlacedWays } from '/js/starmap/starmap-ways.js' */
 
 /**
  * What a level shows of the layers besides their ways.
@@ -42,8 +42,7 @@ import { placeWays } from '/js/starmap/starmap-ways.js';
  * @typedef {object} PlacedMarks
  * @property {{ box: ScreenBox, text: string, state: LayerState | 'through', look: LayerPath['look'] }[]
  *     } badges the short texts with their boxes, one per node and look
- * @property {{ at: ScreenPoint, sign: LayerSign['sign'], angle: number }[]} signs the signs with their
- *     middles; `angle` turns one on a way, in degrees
+ * @property {PlacedSign[]} signs the signs
  */
 
 /** @typedef {PlacedWays & PlacedMarks} MapOverlay */
@@ -170,6 +169,7 @@ export function placeMarks(layers, level, state) {
         boxes: [...badges.map(({ anchor: { node }, box }) => ({ node, box })), ...rows],
     };
 }
+
 /**
  * Places the ways between and around what already stands on the level.
  *
@@ -196,14 +196,8 @@ export function placeOverlay(layers, level, { labels, marks, boxes }) {
         model,
         focus,
         size,
+        signs: layers.signs,
         taken,
     });
-    const onWays = layers.signs.flatMap(({ on, sign }) => {
-        if (typeof on === 'string') return [];
-        const found = ways.paths.find(
-            ({ path }) => path.points[0] === on.from && path.points.at(-1) === on.to,
-        );
-        return found ? [{ ...found.middle, sign }] : [];
-    });
-    return { ...ways, badges: marks.badges, signs: [...marks.signs, ...onWays] };
+    return { ...ways, badges: marks.badges, signs: [...marks.signs, ...ways.signs] };
 }

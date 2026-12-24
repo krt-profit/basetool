@@ -22,10 +22,11 @@
  * lies (REQ-MAP-012, REQ-MAP-021). It knows nothing of the page.
  */
 
-import { spotsBeside } from '/js/starmap/starmap-beside.js';
-import { nodeBox, outerRadius } from '/js/starmap/starmap-rings.js';
+import { SIDE_GAP, spotsBeside } from '/js/starmap/starmap-beside.js';
+import { markerBoxes, outerRadius } from '/js/starmap/starmap-rings.js';
 import { leastCovered, roomCost } from '/js/starmap/starmap-room.js';
 
+/** @import { Spot } from '/js/starmap/starmap-beside.js' */
 /** @import { MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
 /** @import { LayerSign } from '/js/starmap/starmap-layers.js' */
 /** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
@@ -58,8 +59,25 @@ const SHARED_EDGE = 2;
 const CORNER = { x: 7, y: 3 };
 
 /**
+ * Lists the spots behind the badges that stand in the row of a spot, the nearest one first.
+ *
+ * @param {Spot} spot the spot
+ * @param {ScreenBox[]} badges the boxes of the badges
+ * @returns {Spot[]} a spot of the same size behind each of them
+ */
+function behindBadges({ box }, badges) {
+    const [left, top, right, bottom] = box;
+    return badges
+        .filter(([, from, edge, to]) => edge > left && from < bottom && top < to)
+        .sort(([, , a], [, , b]) => a - b)
+        .map(([, , edge]) => ({
+            box: [edge + SIDE_GAP, top, edge + SIDE_GAP + right - left, bottom],
+        }));
+}
+
+/**
  * Finds the box of every row of signs. In a view that arranges its nodes in rows, the signs stand
- * between a node and its name.
+ * between a node and its name, behind a badge that already stands there.
  *
  * @param {NodeSigns[]} rows the nodes with their signs
  * @param {MapNode[]} nodes all nodes on screen
@@ -70,7 +88,7 @@ const CORNER = { x: 7, y: 3 };
  * @returns {(NodeSigns & { box: ScreenBox })[]} the rows with their boxes
  */
 export function placeNodeSigns(rows, nodes, badges, size, state, arranged) {
-    const markers = nodes.filter(({ own }) => !own);
+    const markers = markerBoxes(nodes, state);
     /** @type {(NodeSigns & { box: ScreenBox })[]} */
     const placed = [];
     for (const row of rows) {
@@ -80,18 +98,21 @@ export function placeNodeSigns(rows, nodes, badges, size, state, arranged) {
         const height = Math.max(...sizes.map(([, high]) => high));
         const spots = spotsBeside(node, outerRadius(node, state), [width, height], CORNER);
         const cost = roomCost(size, [
-            ...markers.filter((other) => other !== node).map((other) => nodeBox(other, state)),
+            ...markers.filter((other) => other.node !== node).map(({ box }) => box),
             ...badges,
             ...placed.map(({ box }) => box),
         ]);
         const { box } = leastCovered(
-            arranged ? [spots.right] : [...spots.corners, spots.right, spots.left],
+            arranged
+                ? [spots.right, ...behindBadges(spots.right, badges)]
+                : [...spots.corners, spots.right, spots.left],
             cost,
         );
         placed.push({ ...row, box });
     }
     return placed;
 }
+
 /**
  * Lines the signs of a node up in their box.
  *

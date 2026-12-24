@@ -24,12 +24,13 @@
  */
 
 import { lengthOf, movedRight, partedRuns, pointAlong } from '/js/starmap/starmap-courses.js';
+import { SIGN_SIZE } from '/js/starmap/starmap-node-signs.js';
 import { leastCovered, overlap, roomCost } from '/js/starmap/starmap-room.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 
 /** @import { WayRun } from '/js/starmap/starmap-courses.js' */
 /** @import { MapFrame, MapNode, MapSize, ScreenPoint } from '/js/starmap/starmap-frame.js' */
-/** @import { LayerPath, LayerState, WayKind } from '/js/starmap/starmap-layers.js' */
+/** @import { LayerPath, LayerSign, LayerState, WayKind } from '/js/starmap/starmap-layers.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
 /** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
 
@@ -71,12 +72,22 @@ import { mapText } from '/js/starmap/starmap-text.js';
  */
 
 /**
+ * A sign on the level.
+ *
+ * @typedef {object} PlacedSign
+ * @property {ScreenPoint} at its middle
+ * @property {LayerSign['sign']} sign what it shows
+ * @property {number} angle how far it is turned, in degrees
+ */
+
+/**
  * The placed ways.
  *
  * @typedef {object} PlacedWays
  * @property {PlacedWay[]} paths the ways
  * @property {{ at: ScreenPoint, look: LayerPath['look'], through: boolean }[]} points the waypoints
  * @property {WayExit[]} exits where ways leave or enter the level
+ * @property {PlacedSign[]} signs the signs in the middle of ways
  */
 
 /**
@@ -88,7 +99,8 @@ import { mapText } from '/js/starmap/starmap-text.js';
  * @property {StarmapModel} model the loaded objects
  * @property {string | null} focus the level, or null for the overview
  * @property {MapSize} size the map area
- * @property {ScreenBox[]} taken what no text may cover; every placed text is added
+ * @property {LayerSign[]} signs the signs of the layers, those beside nodes included
+ * @property {ScreenBox[]} taken what no text may cover; every placed sign and text is added
  */
 
 /**
@@ -253,6 +265,7 @@ function placeText(line, text, { size, taken }) {
     taken.push(placed.box);
     return placed;
 }
+
 /**
  * Builds a box around its middle.
  *
@@ -264,6 +277,32 @@ function placeText(line, text, { size, taken }) {
  */
 function boxAround(x, y, width, height) {
     return [x - width / 2, y - height / 2, x + width / 2, y + height / 2];
+}
+
+/**
+ * Places the signs that stand in the middle of a way. A ship turns with it.
+ *
+ * @param {{ path: LayerPath, middle: PlacedWay['middle'] }[]} ways the drawn ways
+ * @param {WayGround} ground the level
+ * @returns {PlacedSign[]} the signs
+ */
+function placeWaySigns(ways, { signs, taken }) {
+    return signs.flatMap(({ on, sign }) => {
+        if (typeof on === 'string') return [];
+        const way = ways.find(
+            ({ path }) => path.points[0] === on.from && path.points.at(-1) === on.to,
+        );
+        if (!way) return [];
+        const { at } = way.middle;
+        const angle = sign === 'ship' ? way.middle.angle : 0;
+        const [width, height] = SIGN_SIZE[sign];
+        const turn = (angle * Math.PI) / 180;
+        const [along, across] = [Math.abs(Math.cos(turn)), Math.abs(Math.sin(turn))];
+        taken.push(
+            boxAround(...at, width * along + height * across, width * across + height * along),
+        );
+        return [{ at, sign, angle }];
+    });
 }
 
 /**
@@ -347,26 +386,29 @@ export function placeWays(paths, ground) {
                 return flown.has(`${end.id}|${start.id}`) ? movedRight(course, LANE) : course;
             }),
         );
-        return runs.length > 0 ? [{ path, runs }] : [];
+        if (runs.length === 0) return [];
+        const longest = runs
+            .map((run) => run.points)
+            .reduce((a, b) => (lengthOf(b) > lengthOf(a) ? b : a));
+        return [{ path, runs, longest, middle: pointAlong(longest, 0.5) }];
     });
+    const signs = placeWaySigns(drawn, ground);
     const exits = placeExits(crossings, ground);
     return {
-        paths: drawn.map(({ path, runs }) => {
-            const longest = runs
-                .map((run) => run.points)
-                .reduce((a, b) => (lengthOf(b) > lengthOf(a) ? b : a));
+        paths: drawn.map(({ path, runs, longest, middle }) => {
             const text = (frame.direct ? path.direct : undefined) ?? path.label;
             return {
                 runs,
                 state: path.state,
                 look: path.look,
                 label: text ? placeText(longest, text, ground) : null,
-                middle: pointAlong(longest, 0.5),
+                middle,
                 path,
             };
         }),
         points: [...points.values()],
         exits,
+        signs,
     };
 }
 

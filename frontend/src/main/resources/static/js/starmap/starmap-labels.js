@@ -23,7 +23,7 @@
 
 import { isMarker, staysSingle, stepsBack } from '/js/starmap/starmap-crowding.js';
 import { MARKER_RADIUS } from '/js/starmap/starmap-frame.js';
-import { nodeBox, outerRadius } from '/js/starmap/starmap-rings.js';
+import { markerBoxes, outerRadius } from '/js/starmap/starmap-rings.js';
 import { leastCovered, roomCost } from '/js/starmap/starmap-room.js';
 
 /** @import { MarkBox } from '/js/starmap/starmap-beside.js' */
@@ -194,7 +194,7 @@ export function placeRowLabels(nodes, width, { selected, cursor, front, named },
  */
 export function placeLabels(nodes, size, { selected, cursor, single, front, named }, marks) {
     const taken = [
-        ...nodes.filter(({ own }) => !own).map((node) => nodeBox(node, { selected, cursor })),
+        ...markerBoxes(nodes, { selected, cursor }).map(({ box }) => box),
         ...marks.map(({ box }) => box),
     ];
     const orderOf = (/** @type {MapNode} */ node) => {

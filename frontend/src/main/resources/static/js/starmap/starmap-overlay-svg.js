@@ -142,6 +142,7 @@ function exitMarkup({ at, width, to, text }) {
         EXIT_HEIGHT.box,
     )} rx="4"></rect><text class="map-exit__text">${text}</text></g>`;
 }
+
 /**
  * Draws the badges, signs and exit marks, which lie over the markers.
  *
@@ -151,7 +152,7 @@ function exitMarkup({ at, width, to, text }) {
 export function marksMarkup({ badges, signs, exits }) {
     return krtHtml`${signs.map(({ at, sign, angle }) => {
         const [width, height] = SIGN_SIZE[sign];
-        const turned = sign === 'ship' ? krtHtml` rotate(${decimal(angle)})` : '';
+        const turned = angle !== 0 ? krtHtml` rotate(${decimal(angle)})` : '';
         return krtHtml`<use class="map-${sign.startsWith('stock-') ? 'stock' : sign}" href="#krt-map-${sign}" transform="translate(${decimal(
             at[0],
         )} ${decimal(at[1])})${turned}" x="${decimal(-width / 2)}" y="${decimal(

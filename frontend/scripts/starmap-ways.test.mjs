@@ -175,6 +175,20 @@ for (const [name, View] of Object.entries(VIEWS)) {
     assert.doesNotMatch(markup, /NaN|undefined|null|style=/, name);
 }
 
+for (const [name, View] of Object.entries(VIEWS)) {
+    for (const sign of ['ship', 'warning']) {
+        const ends = ['lorville', 'everus'];
+        const data = {
+            paths: [way(ends, { label: '4:10 min · 28,4 Gm' })],
+            signs: [{ on: { from: ends[0], to: ends[1] }, sign }],
+        };
+        const { overlay } = draw(twoSystems(), 'hurston', data, { view: new View() });
+        const [x, y] = overlay.signs[0].at;
+        const box = [x - 10, y - 10, x + 10, y + 10];
+        assert.ok(!covers(overlay.paths[0].label.box, box), `${name}: text beside a ${sign}`);
+    }
+}
+
 {
     const data = { paths: [way(['west', 'point', 'everus'], { label: '9 min' })] };
     const { scene, overlay, markup } = draw(twoSystems(), 'stanton', data);
@@ -463,6 +477,40 @@ for (const [name, View] of Object.entries(VIEWS)) {
         });
         const near = at({ badges: [badge('everus', 'A')] }, model);
         badgesAreFree(near, ['everus'], `${name}, a neighbour at ${x} ${y}`);
+    }
+}
+
+for (const size of [SIZE, PHONE]) {
+    for (const [focus, root] of [
+        ['stanton', 'sun'],
+        ['hurston', 'hurston'],
+    ]) {
+        for (const badges of [
+            [badge(root, 'A')],
+            [badge(root, 'A · C · +3')],
+            [badge(root, '1', 'route'), badge(root, 'A')],
+        ]) {
+            const view = new SchemaView();
+            const about = `schema, ${root} at ${size.width} with ${badges.length}`;
+            const drawn = draw(
+                twoSystems(),
+                focus,
+                { badges, signs: [crate(root)] },
+                { view, size },
+            );
+            badgesAreFree(drawn, [root], about);
+            const sign = drawnBoxes(drawn.markup, 'class="map-stock"')[0];
+            const name = drawn.scene.labels.find(({ id }) => id === root).box;
+            assert.ok(!covers(sign, name), `${about}: the sign keeps clear of the name`);
+            for (const [left, top, right, bottom] of drawnBoxes(
+                drawn.markup,
+                'class="map-badge[^"]*"',
+            )) {
+                const inside =
+                    left >= 0 && top >= 0 && right <= size.width && bottom <= size.height;
+                assert.ok(inside, `${about}: the badge at the root is whole`);
+            }
+        }
     }
 }
 
