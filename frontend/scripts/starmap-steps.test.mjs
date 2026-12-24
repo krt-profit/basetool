@@ -1685,7 +1685,9 @@ for (const view of ['top', 'schema', 'globe']) {
     const drawn = [page.drawing.markup];
     Object.defineProperty(page.drawing, 'markup', {
         get: () => drawn.at(-1),
-        set: (markup) => drawn.push(markup),
+        set: (markup) => {
+            drawn.push(markup);
+        },
     });
     await page.step('kind:OUTPOST');
     assert.match(chips.markup, /data-map-filter="kinds"/);

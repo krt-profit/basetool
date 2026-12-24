@@ -133,10 +133,7 @@ function isRoomy([left, top, right, bottom]) {
  * @returns {FreeRoom} the largest part that no button covers, cut from the sides
  */
 export function freeRoom({ width, height, covered = [], chips = [] }) {
-    const besideButtons = covered.reduce(
-        without,
-        /** @type {ScreenBox} */ ([0, 0, width, height]),
-    );
+    const besideButtons = covered.reduce(without, /** @type {ScreenBox} */ ([0, 0, width, height]));
     const besideChips = chips.reduce(without, besideButtons);
     const [left, top, right, bottom] = isRoomy(besideChips) ? besideChips : besideButtons;
     return {

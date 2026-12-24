@@ -479,13 +479,11 @@ function nameBox({ x, y, anchor, text, count }) {
         }),
     ]);
     for (const [name, View] of Object.entries({ TopView, GlobeView, SchemaView })) {
-        for (const [focus, buttons, chips] of [null, 'stanton', 'hurston'].flatMap((level) =>
-            [
-                [level, BUTTONS, []],
-                [level, [...BUTTONS, ...SECOND_ROW], []],
-                [level, [...BUTTONS, ...SECOND_ROW], [CHIP]],
-            ],
-        )) {
+        for (const [focus, buttons, chips] of [null, 'stanton', 'hurston'].flatMap((level) => [
+            [level, BUTTONS, []],
+            [level, [...BUTTONS, ...SECOND_ROW], []],
+            [level, [...BUTTONS, ...SECOND_ROW], [CHIP]],
+        ])) {
             const size = { ...COVERED, covered: buttons, chips };
             const scene = compose(new View().frame(under, focus, size), size, NOTHING);
             assert.ok(scene.nodes.length > 1);
