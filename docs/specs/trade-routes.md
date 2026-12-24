@@ -741,6 +741,12 @@ Stops, loading and cargo stay in `traderoute`.
   order whose flights and overheads alone take longer than the time limit or, under fastest, than the
   worst answer kept is not grown, since a further stop takes time as well.
   A forced terminal, the start and the end are in every order from the beginning.
+- **Which searches reach the deadline of 60 s** (REQ-TRADE-041): measured on one thread of a busy
+  workstation with 160 terminals and 90 commodities, one ship is done in 30 s at every length and
+  objective. Ten ships are done in 40 s under maximum profit and in 2 s under fastest. Ten ships
+  under profit per hour are done in 23 s with 6 stops and need 120 s with 8 and 402 s with 10 stops
+  when cash is short, 27 s and 146 s when it is not. Such a search ends at the deadline with the
+  best route found so far, marked as not complete; a longer one is no promise of the local optimum.
 - A stop the member did not name and at which nothing is traded is left out, also when it only turns
   out idle once each ship of a convoy pays for its own cargo.
 - A terminal appears at most once per route, except a round trip's return. Different terminals of
@@ -1398,8 +1404,11 @@ of a saved, unit or mission route is in the sections of those routes.
 
 #### REQ-TRADE-063 — Edits beat the working request; a round trip's return follows its first stop
 
-- Removing a forced, start or end terminal drops it from the working request's lists; "Rest
-  optimieren" does not bring it back.
+- Removing a forced, start or end terminal drops it from the working request's lists.
+- "Rest optimieren" never brings back a terminal the member took off the route, forced or not, even
+  as the best stop. The route carries these terminals from step to step (`removedTerminalIds`); one
+  leaves them when the member inserts it, when the request names it or when the edit sends the list
+  without it. "Neu suchen" starts without them, and a candidate list still offers them.
 - Inserting an excluded terminal takes it off the working request's exclusion list; it is marked.
 - A round trip's return belongs to the first stop and has no controls of its own. Moving or removing
   the first stop moves the return with it: A→B→C→A with B moved up becomes B→A→C→B.
