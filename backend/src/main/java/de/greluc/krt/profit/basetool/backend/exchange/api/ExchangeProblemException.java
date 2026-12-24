@@ -102,6 +102,12 @@ public final class ExchangeProblemException extends DomainProblem {
   /** The route tool is switched off (REQ-TXCH-001). */
   public static final String TRADE_ROUTES_DISABLED = "TRADE_ROUTES_DISABLED";
 
+  /** {@code code} of a trade-route request that names a row that does not exist (400). */
+  public static final String TRADE_ROUTE_UNKNOWN_REFERENCE = "TRADE_ROUTE_UNKNOWN_REFERENCE";
+
+  /** The problem member that points at the refused reference. */
+  public static final String POINTER = "pointer";
+
   /** The relayed client is not in the registry. */
   public static final String CLIENT_NOT_ALLOWED = "CLIENT_NOT_ALLOWED";
 
@@ -138,6 +144,7 @@ public final class ExchangeProblemException extends DomainProblem {
   private final HttpStatus status;
   private final String code;
   private final Map<String, String> headers;
+  private final Map<String, Object> properties;
 
   /**
    * Creates the refusal.
@@ -148,7 +155,7 @@ public final class ExchangeProblemException extends DomainProblem {
    */
   public ExchangeProblemException(
       @NotNull HttpStatus status, @NotNull String code, @NotNull String message) {
-    this(status, code, message, Map.of());
+    this(status, code, message, Map.of(), Map.of());
   }
 
   /**
@@ -163,11 +170,13 @@ public final class ExchangeProblemException extends DomainProblem {
       @NotNull HttpStatus status,
       @NotNull String code,
       @NotNull String message,
-      @NotNull Map<String, String> headers) {
+      @NotNull Map<String, String> headers,
+      @NotNull Map<String, Object> properties) {
     super(message);
     this.status = status;
     this.code = code;
     this.headers = Map.copyOf(headers);
+    this.properties = Map.copyOf(properties);
   }
 
   /**
@@ -187,6 +196,7 @@ public final class ExchangeProblemException extends DomainProblem {
     this.status = status;
     this.code = code;
     this.headers = Map.of();
+    this.properties = Map.of();
   }
 
   /**
@@ -465,7 +475,25 @@ public final class ExchangeProblemException extends DomainProblem {
         HttpStatus.SERVICE_UNAVAILABLE,
         CATALOG_NOT_READY,
         "The catalogue domain has no snapshot yet.",
-        Map.of(HttpHeaders.RETRY_AFTER, Long.toString(CATALOG_RETRY_AFTER_SECONDS)));
+        Map.of(HttpHeaders.RETRY_AFTER, Long.toString(CATALOG_RETRY_AFTER_SECONDS)),
+        Map.of());
+  }
+
+  /**
+   * Builds the refusal of a trade-route request that names a row that does not exist
+   * (REQ-TXCH-004).
+   *
+   * @param pointer the JSON pointer of the reference in the client's request
+   * @return the refusal
+   */
+  public static @NotNull ExchangeProblemException tradeRouteUnknownReference(
+      @NotNull String pointer) {
+    return new ExchangeProblemException(
+        HttpStatus.BAD_REQUEST,
+        TRADE_ROUTE_UNKNOWN_REFERENCE,
+        "A reference of the request names no known row.",
+        Map.of(),
+        Map.of(POINTER, pointer));
   }
 
   @Override
@@ -494,6 +522,13 @@ public final class ExchangeProblemException extends DomainProblem {
   @Override
   public boolean routineAnswer() {
     return ROUTINE_CODES.contains(code);
+  }
+
+  @NotNull
+  @Unmodifiable
+  @Override
+  public Map<String, Object> extraProperties() {
+    return properties;
   }
 
   @NotNull

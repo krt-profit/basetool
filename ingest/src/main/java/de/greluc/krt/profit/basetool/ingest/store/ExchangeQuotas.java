@@ -47,6 +47,9 @@ public class ExchangeQuotas {
   /** The key prefix of a daily counter. */
   static final String PREFIX = "ingest:xch:quota:";
 
+  /** The key prefix of the trade-route job counters. */
+  static final String TRADE_ROUTE_PREFIX = "ingest:xch:trq:";
+
   /** The key prefix of a public catalogue transfer counter. */
   static final String PUBLIC_PREFIX = "ingest:pubcat:";
 
@@ -125,22 +128,45 @@ public class ExchangeQuotas {
    * @throws ExchangeUnavailableException if Redis cannot count
    */
   public @NotNull Counted countWrite(@NotNull String clientId, @NotNull String member) {
+    return countToday(PREFIX, clientId, member, "The write quota cannot be counted.");
+  }
+
+  /**
+   * Counts one start of a trade-route job of a client for a member (REQ-TXCH-009).
+   *
+   * @param clientId the client
+   * @param member the member
+   * @return how many jobs the client started for the member this UTC day, this one included
+   * @throws ExchangeUnavailableException when the counter cannot be written
+   */
+  public long countTradeRouteJob(@NotNull String clientId, @NotNull String member) {
+    return countToday(
+            TRADE_ROUTE_PREFIX, clientId, member, "The trade-route job cap cannot be counted.")
+        .count();
+  }
+
+  @NotNull
+  private Counted countToday(
+      @NotNull String prefix,
+      @NotNull String clientId,
+      @NotNull String member,
+      @NotNull String failure) {
     LocalDate day = LocalDate.now(clock.withZone(ZoneOffset.UTC));
-    String key = PREFIX + clientId + ":" + member + ":" + day;
+    String key = prefix + clientId + ":" + member + ":" + day;
     Duration ttl = Duration.between(clock.instant(), day.atStartOfDay(ZoneOffset.UTC).plus(TTL));
     try {
       budget.record(clientId, member, key, key.length() + (long) VALUE_BYTES, ttl);
       redisTemplate.opsForValue().setIfAbsent(key, "0", ttl);
       Long count = redisTemplate.opsForValue().increment(key);
       if (count == null) {
-        throw new ExchangeUnavailableException("The write quota cannot be counted.", null);
+        throw new ExchangeUnavailableException(failure, null);
       }
       return new Counted(key, count);
     } catch (ExchangeUnavailableException e) {
       throw e;
     } catch (RuntimeException e) {
       log.warn("Exchange quota count failed: {}", e.getClass().getSimpleName());
-      throw new ExchangeUnavailableException("The write quota cannot be counted.", e);
+      throw new ExchangeUnavailableException(failure, e);
     }
   }
 

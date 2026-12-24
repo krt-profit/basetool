@@ -1,0 +1,67 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.exchange.internal;
+
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteRequestDto.ExchangeTradeShipLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteLoadoutKind;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipLoadout;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.springframework.stereotype.Component;
+
+/**
+ * What a client sees of the member's loadouts in the route tool (REQ-LXCH-010). No capability lets
+ * a client read loadouts, so every hangar ship counts with its default one.
+ */
+@Component
+@RequiredArgsConstructor
+class TradeRouteLoadouts {
+
+  private static final RouteShipLoadout FACTORY =
+      new RouteShipLoadout(RouteLoadoutKind.DEFAULT, null);
+
+  private final ExchangeGate gate;
+
+  /**
+   * Chooses the loadout a hangar ship counts with.
+   *
+   * @param asked the loadout the client names, or {@code null}
+   * @return the default loadout
+   * @throws de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException when the
+   *     client names a loadout it may not read
+   */
+  @NotNull
+  RouteShipLoadout chosen(@Nullable ExchangeTradeShipLoadoutDto asked) {
+    if (asked != null && asked.kind() != RouteLoadoutKind.DEFAULT) {
+      throw gate.furtherScopeMissing();
+    }
+    return FACTORY;
+  }
+
+  /**
+   * Tells whether a client computes with default loadouts only.
+   *
+   * @return always {@code true}
+   */
+  boolean areDefaultsOnly() {
+    return true;
+  }
+}

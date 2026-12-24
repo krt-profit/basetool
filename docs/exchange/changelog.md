@@ -3,6 +3,18 @@
 Changes to the Exchange API contract, newest first. Every change within `v1` is additive, except
 the one narrowing on a transition named in [versioning](versioning.md).
 
+## 2026-12-24
+
+- **Added: trade routes.** The new route family `/exchange/v1/trade-routes` lets a client compute
+  trade routes as the Basetool's route tool does ([trade routes](resources/trade-routes.md)). It
+  answers `404 TRADE_ROUTES_DISABLED` until the tool is switched on, and no client holds its scopes
+  before its approval names them.
+  - `GET …/catalog` and `GET …/settings`: the catalogue a request is built from, with an `ETag`,
+    and the member's stop times.
+  - `POST …/jobs/search`, `GET …/jobs/{id}` and `POST …/jobs/{id}/stop`: a search as a job to poll.
+    A start takes no `Idempotency-Key`; a client starts at most 300 jobs per member and UTC day.
+  - A problem may carry `starSystems`, and `errors` also with `TRADE_ROUTE_UNKNOWN_REFERENCE`.
+
 ## 2026-12-23
 
 - **Fixed: the standings of a scope in `factions` come lowest first.** The schema

@@ -394,7 +394,13 @@ public final class ExchangeRoutes {
           write(HttpMethod.POST, JOB_ORDERS_PATH, "exchange.joborders.write"),
           write(HttpMethod.POST, JOB_ORDERS_PATH + "/{id}/cancel", "exchange.joborders.write"),
           write(HttpMethod.POST, JOB_ORDERS_PATH + "/{id}/target", "exchange.joborders.write"),
-          write(HttpMethod.POST, JOB_ORDERS_PATH + "/{id}/comment", "exchange.joborders.write"));
+          write(HttpMethod.POST, JOB_ORDERS_PATH + "/{id}/comment", "exchange.joborders.write"),
+          route(HttpMethod.GET, TRADE_ROUTES_PATH + "/catalog", "exchange.traderoutes.plan"),
+          route(HttpMethod.GET, TRADE_ROUTES_PATH + "/settings", "exchange.traderoutes.plan"),
+          route(HttpMethod.POST, TRADE_ROUTES_PATH + "/jobs/search", "exchange.traderoutes.plan"),
+          route(HttpMethod.GET, TRADE_ROUTES_PATH + "/jobs/{id}", "exchange.traderoutes.plan"),
+          route(
+              HttpMethod.POST, TRADE_ROUTES_PATH + "/jobs/{id}/stop", "exchange.traderoutes.plan"));
 
   /** The bank route family as a pattern, matched against the decoded path segments. */
   private static final PathPattern BANK_FAMILY =
@@ -582,6 +588,9 @@ public final class ExchangeRoutes {
       boolean catalogPage,
       boolean scopeTransition) {
 
+    /** The path below which a direct {@code POST} starts a trade-route job. */
+    static final String TRADE_ROUTE_JOBS = TRADE_ROUTES_PATH + "/jobs/";
+
     /** The account check's path, which has its own hourly limit. */
     static final String ACCOUNT_CHECK = "/exchange/v1/me/account-check";
 
@@ -592,6 +601,19 @@ public final class ExchangeRoutes {
      */
     public boolean accountCheck() {
       return ACCOUNT_CHECK.equals(pattern.getPatternString());
+    }
+
+    /**
+     * Whether this route starts a trade-route job, which counts against the daily job cap
+     * (REQ-TXCH-009): every {@code POST} below the jobs that names no job.
+     *
+     * @return {@code true} for a job start
+     */
+    public boolean startsTradeRouteJob() {
+      String path = pattern.getPatternString();
+      return HttpMethod.POST.equals(method)
+          && path.startsWith(TRADE_ROUTE_JOBS)
+          && path.indexOf('{') < 0;
     }
 
     /**

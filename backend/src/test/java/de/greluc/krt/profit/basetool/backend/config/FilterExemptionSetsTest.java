@@ -129,7 +129,12 @@ class FilterExemptionSetsTest {
           "/api/v1/exchange/org-stock",
           "/api/v1/exchange/org-stock/changes",
           "/api/v1/exchange/org-stock/members",
-          "/api/v1/exchange/org-stock/targets");
+          "/api/v1/exchange/org-stock/targets",
+          "/api/v1/exchange/trade-routes/catalog",
+          "/api/v1/exchange/trade-routes/settings",
+          "/api/v1/exchange/trade-routes/jobs/search",
+          "/api/v1/exchange/trade-routes/jobs/{id}",
+          "/api/v1/exchange/trade-routes/jobs/{id}/stop");
 
   @Autowired private WebApplicationContext context;
 

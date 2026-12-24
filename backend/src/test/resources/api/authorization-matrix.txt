@@ -270,6 +270,11 @@ GET /api/v1/exchange/public/catalog/domains/ships | ExchangePublicCatalogSnapsho
 GET /api/v1/exchange/public/catalog/domains/ships/v/{version}/{page} | ExchangePublicCatalogSnapshotController#publicShipsPage | pre=hasRole('INGEST_GATEWAY') and @exchangeGate.allowsPublicCatalog() | url=anyRequest -> authenticated
 GET /api/v1/exchange/public/catalog/domains/starmap | ExchangePublicCatalogSnapshotController#publicStarmap | pre=hasRole('INGEST_GATEWAY') and @exchangeGate.allowsPublicCatalog() | url=anyRequest -> authenticated
 GET /api/v1/exchange/public/catalog/domains/starmap/v/{version}/{page} | ExchangePublicCatalogSnapshotController#publicStarmapPage | pre=hasRole('INGEST_GATEWAY') and @exchangeGate.allowsPublicCatalog() | url=anyRequest -> authenticated
+GET /api/v1/exchange/trade-routes/catalog | ExchangeTradeRouteController#catalog | pre=@exchangeGate.allows('exchange.traderoutes.plan', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/jobs/search | ExchangeTradeRouteJobController#search | pre=@exchangeGate.allows('exchange.traderoutes.plan', authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/trade-routes/jobs/{id} | ExchangeTradeRouteJobController#read | pre=@exchangeGate.allows('exchange.traderoutes.plan', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/jobs/{id}/stop | ExchangeTradeRouteJobController#stop | pre=@exchangeGate.allows('exchange.traderoutes.plan', authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/trade-routes/settings | ExchangeTradeRouteController#settings | pre=@exchangeGate.allows('exchange.traderoutes.plan', authentication) | url=anyRequest -> authenticated
 GET /api/v1/frequency-types | FrequencyTypeController#getAllFrequencyTypes | pre=isAuthenticated() | url=anyRequest -> authenticated
 POST /api/v1/frequency-types | FrequencyTypeController#createFrequencyType | pre=hasRole('ADMIN') | url=anyRequest -> authenticated
 POST /api/v1/frequency-types/reorder | FrequencyTypeController#reorderFrequencyTypes | pre=hasRole('ADMIN') | url=anyRequest -> authenticated

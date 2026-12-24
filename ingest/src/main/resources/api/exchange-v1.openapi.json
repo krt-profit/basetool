@@ -5796,6 +5796,322 @@
         }
       }
     },
+    "/exchange/v1/trade-routes/catalog": {
+      "get": {
+        "operationId": "trade_route_catalog_read",
+        "summary": "What a trade-route request can name: terminals, star systems, jump connections, commodities, ship types and quantum drives.",
+        "description": "The same for every member; it holds no price, stock or rating. Its dataVersion is its strong ETag: ask again with If-None-Match, which answers 304 without a body while the data is unchanged. While the route tool is off every trade-route path answers 404 TRADE_ROUTES_DISABLED.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.plan"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "The entity tags the client holds.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The data version as a strong entity tag.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "`private, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, max-age=300"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-catalog.schema.json"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The client holds the current data version; no body.",
+            "headers": {
+              "ETag": {
+                "description": "The data version as a strong entity tag.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "`private, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, max-age=300"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/settings": {
+      "get": {
+        "operationId": "trade_route_settings_read",
+        "summary": "The member's stop overheads and convoy surcharges, the defaults where they set none.",
+        "description": "No route writes them. Every computation of the member uses them.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.plan"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-settings.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/jobs/search": {
+      "post": {
+        "operationId": "trade_route_job_search",
+        "summary": "Search the best trade routes.",
+        "description": "Starts a job; poll it at its Location. No Idempotency-Key and no write quota: a retry joins the identical running job. Every start counts against 300 a UTC day per client and member (429 TRADE_ROUTE_DAILY_CAP). A client keeps one search per member: a new one discards its older one. A hangar ship also needs exchange.hangar.read, a loadout other than DEFAULT is 403 SCOPE_MISSING.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.plan"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-request.schema.json"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "description": "The job's path.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-job.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/jobs/{id}": {
+      "get": {
+        "operationId": "trade_route_job_read",
+        "summary": "Read a trade-route job.",
+        "description": "The best route found so far while a search runs. Readable for 30 minutes after the job ended; an unknown, expired or foreign job is 404 TRADE_ROUTE_JOB_EXPIRED.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.plan"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The id a job start answered.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Retry-After": {
+                "description": "The seconds until the next poll, while the job waits or runs.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-job.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/jobs/{id}/stop": {
+      "post": {
+        "operationId": "trade_route_job_stop",
+        "summary": "Stop a trade-route job and keep the best route it found.",
+        "description": "Takes no body. An ended job answers as it stands.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.plan"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The id a job start answered.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Retry-After": {
+                "description": "The seconds until the next poll, while the job waits or runs.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-job.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/catalog/v1/public/manufacturers": {
       "get": {
         "operationId": "public_catalog_manufacturers_entry",

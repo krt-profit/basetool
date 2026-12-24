@@ -87,7 +87,26 @@ final class CatalogSnapshots {
    */
   static @NotNull ResponseEntity<?> entry(
       @NotNull JsonNode body, @Nullable String ifNoneMatch, @NotNull String cacheControl) {
-    ETag etag = new ETag(String.valueOf(body.get(VERSION_FIELD).longValue()), false);
+    return tagged(
+        body, String.valueOf(body.get(VERSION_FIELD).longValue()), ifNoneMatch, cacheControl);
+  }
+
+  /**
+   * Answers a checked document under a strong entity tag, or {@code 304} without a body when the
+   * client holds that tag.
+   *
+   * @param body the document, checked against its schema
+   * @param version the document's version, the opaque value of its {@code ETag}
+   * @param ifNoneMatch the entity tags the client holds, or {@code null}
+   * @param cacheControl the route's {@code Cache-Control}
+   * @return {@code 200} with the {@code ETag}, or {@code 304}
+   */
+  static @NotNull ResponseEntity<?> tagged(
+      @NotNull JsonNode body,
+      @NotNull String version,
+      @Nullable String ifNoneMatch,
+      @NotNull String cacheControl) {
+    ETag etag = new ETag(version, false);
     if (holds(ifNoneMatch, etag)) {
       return ResponseEntity.status(HttpStatus.NOT_MODIFIED)
           .eTag(etag.formattedTag())

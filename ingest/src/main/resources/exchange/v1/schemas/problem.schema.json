@@ -64,6 +64,15 @@
           "pointer"
         ]
       }
+    },
+    "starSystems": {
+      "type": "array",
+      "maxItems": 50,
+      "description": "With TRADE_ROUTE_SYSTEM_UNREACHABLE: the names of the star systems out of reach.",
+      "items": {
+        "type": "string",
+        "maxLength": 200
+      }
     }
   },
   "required": [

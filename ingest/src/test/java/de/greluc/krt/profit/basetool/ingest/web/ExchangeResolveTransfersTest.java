@@ -105,7 +105,18 @@ class ExchangeResolveTransfersTest {
     return new ExchangeResolveTransfers(
         transfers,
         new ExchangeLimitProperties(
-            120, 1200, 500, 10, 50000, 600, 100000, 60, 600, TRANSFERS_PER_DAY, REFS_PER_TRANSFER),
+            120,
+            1200,
+            500,
+            10,
+            50000,
+            600,
+            100000,
+            60,
+            600,
+            TRANSFERS_PER_DAY,
+            REFS_PER_TRANSFER,
+            300),
         refusals,
         responses);
   }

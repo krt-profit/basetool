@@ -42,6 +42,7 @@ the registry grants it to the client.
 | `exchange.joborders.read` | reading orders the member relates to through their units or as an assignee |
 | `exchange.joborders.write` | reading create options and creating, cancelling, retargeting or commenting on aUEC orders within the member's authority |
 | `exchange.patch.read` / `.write` | reading the latest patch change with its wipe list and the member's home-location prompt, and making the member's home-location choice; `.write` only with `.read` |
+| `exchange.traderoutes.plan` | searching trade routes and reading the catalogue and the member's stop times for them |
 
 `catalog/locations` needs `exchange.catalog.starmap.read` and `catalog/resolve` the read scope of
 the catalogue domain its `kind` resolves; until the [transition](resources/catalog.md#scopes) ends,
@@ -92,6 +93,8 @@ any exchange scope still passes.
 - [Job orders](resources/job-orders.md) — the job orders of the member's units and those the member
   works on, with their progress, and creating, cancelling, retargeting and commenting on aUEC orders
   as a Logistician; switched on with the first grant of each scope.
+- [Trade routes](resources/trade-routes.md) — searching the best trade routes for a ship list, with
+  the catalogue and the member's stop times.
 
 ## Support
 

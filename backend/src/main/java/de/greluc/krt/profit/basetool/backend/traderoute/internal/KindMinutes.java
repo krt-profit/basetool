@@ -77,7 +77,7 @@ public record KindMinutes(
   }
 
   @NotNull
-  private Map<LocationKind, Integer> byKind() {
+  Map<LocationKind, Integer> byKind() {
     Map<LocationKind, Integer> minutes = new EnumMap<>(LocationKind.class);
     for (LocationKind kind : LocationKind.values()) {
       minutes.put(kind, of(kind));

@@ -130,8 +130,8 @@ Run them from the repository root. `up` pulls the public sandbox images, starts 
 until every service is healthy and applies the seed; with the images already pulled it takes about
 a minute. `reset` is `down` followed by `up`. `down` removes the containers **and the volumes**, so
 the next start is a clean sandbox. `up` on a running sandbox keeps its data and applies the seed
-again, which adds nothing that is already there but turns the exchange, bank and job-order
-switches back on and moves the closing day of the seeded cancelled order along.
+again, which adds nothing that is already there but turns the exchange, bank, job-order
+and route-tool switches back on and moves the closing day of the seeded cancelled order along.
 
 To build the images from your checkout instead, add `--build` (Linux, macOS) or `-Build`
 (Windows). The first build takes several minutes. Locally built images are tagged `local`. They are
@@ -446,6 +446,9 @@ exchange off. The gateway sees a change within about 5 seconds.
   `503 JOB_ORDER_EXCHANGE_DISABLED` or `503 JOB_ORDER_WRITES_DISABLED`. To see those refusals,
   switch them off as `sandbox-admin` under *Job orders in the data exchange* and *Job-order changes
   in the data exchange* on the client registry page.
+- **The route tool is on.** The [trade-route](resources/trade-routes.md) routes answer instead of
+  `404 TRADE_ROUTES_DISABLED`. The sandbox holds no UEX prices, so its catalogue is all but empty
+  and a search completes without a route: enough to build the job handling against.
 
 ## Test scenarios
 

@@ -132,7 +132,16 @@ class IngestEndpointSurfaceTest {
           new Call(HttpMethod.POST, "/exchange/v1/me/refinery-orders/changes"),
           new Call(HttpMethod.POST, "/exchange/v1/me/patch-change/home-location"),
           new Call(HttpMethod.POST, "/exchange/v1/me/drafts/blueprints"),
-          new Call(HttpMethod.POST, "/exchange/v1/me/drafts/refinery-orders"));
+          new Call(HttpMethod.POST, "/exchange/v1/me/drafts/refinery-orders"),
+          new Call(HttpMethod.GET, "/exchange/v1/trade-routes/catalog"),
+          new Call(HttpMethod.GET, "/exchange/v1/trade-routes/settings"),
+          new Call(HttpMethod.POST, "/exchange/v1/trade-routes/jobs/search"),
+          new Call(
+              HttpMethod.GET,
+              "/exchange/v1/trade-routes/jobs/00000000-0000-4000-8000-000000000000"),
+          new Call(
+              HttpMethod.POST,
+              "/exchange/v1/trade-routes/jobs/00000000-0000-4000-8000-000000000000/stop"));
 
   /** The anonymous public catalogue, behind its own filter chain and switch (REQ-CATX-016). */
   private static final Set<Call> PUBLIC_SURFACE =

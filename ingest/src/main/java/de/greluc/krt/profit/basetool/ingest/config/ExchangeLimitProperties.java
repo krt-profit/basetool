@@ -44,6 +44,8 @@ import org.springframework.validation.annotation.Validated;
  * @param catalogTransfersPerDay catalogue transfers per UTC day per client, member and domain
  * @param catalogResolveRefsPerTransfer the references of a {@code resolve} that count as one
  *     catalogue transfer
+ * @param tradeRouteJobsPerDay how many trade-route jobs a client may start for a member in a UTC
+ *     day (REQ-TXCH-009)
  */
 @Validated
 @ConfigurationProperties(prefix = "app.exchange.limits")
@@ -58,7 +60,8 @@ public record ExchangeLimitProperties(
     @Min(1) @DefaultValue("60") int catalogMemberPerMinute,
     @Min(1) @DefaultValue("600") int catalogClientPerMinute,
     @Min(1) @DefaultValue("10") int catalogTransfersPerDay,
-    @Min(1) @Max(500) @DefaultValue("500") int catalogResolveRefsPerTransfer) {
+    @Min(1) @Max(500) @DefaultValue("500") int catalogResolveRefsPerTransfer,
+    @Min(1) @Max(5000) @DefaultValue("300") int tradeRouteJobsPerDay) {
 
   /**
    * Tells whether one member's catalogue budget fits inside its client's.

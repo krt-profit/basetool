@@ -657,6 +657,19 @@ class ExchangeGoldenAnswerTest {
         post(
             "/job-orders/7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/comment",
             fixture("job-order-write--comment/valid/comment.json")));
+    routes.put("route-get-trade-route-catalog", get("/trade-routes/catalog"));
+    routes.put("route-get-trade-route-settings", get("/trade-routes/settings"));
+    routes.put(
+        "route-post-trade-route-search",
+        post("/trade-routes/jobs/search", fixture("trade-route-request/valid/every-field.json")));
+    routes.put(
+        "route-get-trade-route-job",
+        get("/trade-routes/jobs/7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"));
+    routes.put(
+        "route-post-trade-route-stop",
+        post(
+            "/trade-routes/jobs/7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/stop",
+            fixture("trade-route-request/valid/ship-list-only.json")));
     routes.put("route-get-openapi", get("/openapi.json"));
     routes.put("route-get-schema", get("/schemas/page.schema.json"));
     return routes;
@@ -782,6 +795,16 @@ class ExchangeGoldenAnswerTest {
                 feed
                     ? "page--jobOrderPage/valid/feed.json"
                     : "page--jobOrderPage/valid/snapshot.json");
+        case "GET /api/v1/exchange/trade-routes/catalog" ->
+            fixture("trade-route-catalog/valid/small.json");
+        case "GET /api/v1/exchange/trade-routes/settings" ->
+            fixture("trade-route-settings/valid/own-values.json");
+        case "POST /api/v1/exchange/trade-routes/jobs/search" ->
+            fixture("trade-route-job/valid/queued.json");
+        case "GET /api/v1/exchange/trade-routes/jobs/{id}" ->
+            fixture("trade-route-job/valid/completed.json");
+        case "POST /api/v1/exchange/trade-routes/jobs/{id}/stop" ->
+            fixture("trade-route-job/valid/completed.json");
         case "GET /api/v1/exchange/job-orders/create-options" ->
             fixture("job-order-create-options/valid/logistician.json");
         case "POST /api/v1/exchange/job-orders" ->

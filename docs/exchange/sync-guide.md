@@ -317,6 +317,7 @@ mass-change window of your client.
 | Requests | 120 per minute | source IP address, over all members and clients, anonymous schema reads included |
 | Account checks | 10 per hour | client and member |
 | Writes (change sets and drafts; an org-stock change set counts each op) | 500 per UTC day, or `limits.writesPerDay` | client and member |
+| Trade-route job starts, instead of a write ([trade routes](resources/trade-routes.md#route-jobs)) | 300 per UTC day | client and member |
 | Catalogue domain requests, instead of the two request limits above ([catalogue limits](resources/catalog-domains.md#limits)) | 60 per minute, or `limits.catalogMemberRequestsPerMinute` | client and member |
 | Catalogue domain requests | 600 per minute, or `limits.catalogClientRequestsPerMinute` | client, over all its members |
 | Catalogue transfers (the first page read of a version; `resolve` counts per 500 references against the domain of its `kind`) | 10 per UTC day, or `limits.catalogTransfersPerDay` | client, member and domain |

@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.ingest.relay;
 
 import de.greluc.krt.profit.basetool.ingest.config.LoggingProperties;
 import de.greluc.krt.profit.basetool.ingest.contract.AreaSwitch;
+import de.greluc.krt.profit.basetool.ingest.contract.TradeRouteRefusal;
 import de.greluc.krt.profit.basetool.ingest.gate.ExchangeGateFilter;
 import de.greluc.krt.profit.basetool.ingest.gate.ExchangeRequestContext;
 import de.greluc.krt.profit.basetool.ingest.observability.ExchangeRefusals;
@@ -158,11 +159,13 @@ public class ExchangeRelay {
    * contract code not listed here passes only below {@code 500}.
    */
   static final Map<String, Integer> FIXED_STATUSES =
-      Map.of(
-          CATALOG_VERSION_EXPIRED,
-          HttpStatus.GONE.value(),
-          CATALOG_NOT_READY,
-          HttpStatus.SERVICE_UNAVAILABLE.value());
+      withTradeRoutes(
+          Map.of(
+              CATALOG_VERSION_EXPIRED,
+              HttpStatus.GONE.value(),
+              CATALOG_NOT_READY,
+              HttpStatus.SERVICE_UNAVAILABLE.value()),
+          refusal -> refusal.getStatus().value());
 
   /**
    * The ceiling on a backend answer the relay reads; the relay client's own cap, {@code
@@ -209,7 +212,7 @@ public class ExchangeRelay {
    * every {@link AreaSwitch} adds its code with its detail.
    */
   static final Map<String, String> DETAILS =
-      withAreaSwitches(
+      withFamilies(
           Map.ofEntries(
               Map.entry(
                   "TERMS_NOT_ACCEPTED",
@@ -331,7 +334,8 @@ public class ExchangeRelay {
                   ExchangeGateFilter.INSTALLATION_REVOKED_DETAIL),
               Map.entry(ExchangeRefusals.CLIENT_REVOKED, ExchangeGateFilter.CLIENT_REVOKED_DETAIL),
               Map.entry(ExchangeRefusals.SCOPE_MISSING, ExchangeGateFilter.SCOPE_MISSING_DETAIL)),
-          AreaSwitch::getDetail);
+          AreaSwitch::getDetail,
+          TradeRouteRefusal::getDetail);
 
   /** Backend codes the exchange contract names and a client may see as they are. */
   static final Set<String> PASSED_THROUGH = DETAILS.keySet();
@@ -610,8 +614,11 @@ public class ExchangeRelay {
       if (body != null) {
         request.contentType(MediaType.APPLICATION_JSON).body(body);
       }
-      return request.exchange(
-          (_, res) -> new Raw(res.getStatusCode().value(), read(res.getBody())));
+      return request.exchange((_, res) ->
+          new Raw(
+              res.getStatusCode().value(),
+              read(res.getBody()),
+              res.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)));
     });
   }
 
@@ -662,7 +669,17 @@ public class ExchangeRelay {
           fixedStatus == null ? raw.status() < 500 : fixedStatus.intValue() == raw.status();
       if (detail != null && statusFits) {
         count(OUTCOME_REFUSED, client);
-        return Result.refused(raw.status(), exchangeCode, detail);
+        if (TradeRouteRefusal.TRADE_ROUTE_SEARCH_BUSY.name().equals(exchangeCode)) {
+          refusals.count(exchangeCode, client);
+        }
+        return new Result(
+            raw.status(),
+            null,
+            exchangeCode,
+            detail,
+            fromTradeRoutes(exchangeCode)
+                ? RefusalHints.of(node, raw.retryAfter())
+                : RefusalHints.NONE);
       }
     }
     log.warn(
@@ -745,6 +762,50 @@ public class ExchangeRelay {
   private static @Nullable Integer fixedStatus(@NotNull String code) {
     Integer gateStatus = GATE_STATUSES.get(code);
     return gateStatus != null ? gateStatus : FIXED_STATUSES.get(code);
+  }
+
+  /**
+   * Adds the area switches and the trade-route refusals to values by code.
+   *
+   * @param others the other codes' values
+   * @param areaValue the value of an area switch
+   * @param refusalValue the value of a trade-route refusal
+   * @param <V> the value's type
+   * @return the values of every code
+   */
+  private static <V> @NotNull Map<String, V> withFamilies(
+      @NotNull Map<String, V> others,
+      @NotNull Function<AreaSwitch, V> areaValue,
+      @NotNull Function<TradeRouteRefusal, V> refusalValue) {
+    return withTradeRoutes(withAreaSwitches(others, areaValue), refusalValue);
+  }
+
+  /**
+   * Adds the trade-route refusals to values by code (REQ-TXCH-021).
+   *
+   * @param others the other codes' values
+   * @param value the value of a trade-route refusal
+   * @param <V> the value's type
+   * @return the values of every code
+   */
+  private static <V> @NotNull Map<String, V> withTradeRoutes(
+      @NotNull Map<String, V> others, @NotNull Function<TradeRouteRefusal, V> value) {
+    return Stream.concat(
+            others.entrySet().stream(),
+            Arrays.stream(TradeRouteRefusal.values())
+                .map(refusal -> Map.entry(refusal.name(), value.apply(refusal))))
+        .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
+  }
+
+  /**
+   * Tells whether a code belongs to the trade-route family.
+   *
+   * @param code the code
+   * @return {@code true} for a code of {@link TradeRouteRefusal}
+   */
+  private static boolean fromTradeRoutes(@NotNull String code) {
+    return Arrays.stream(TradeRouteRefusal.values())
+        .anyMatch(refusal -> refusal.name().equals(code));
   }
 
   /**
@@ -835,12 +896,24 @@ public class ExchangeRelay {
   }
 
   /**
-   * The backend's raw answer.
+   * What the backend answered.
    *
-   * @param status the status
+   * @param status the HTTP status
    * @param body the body
+   * @param retryAfter its {@code Retry-After}, or {@code null}
    */
-  record Raw(int status, byte @NotNull [] body) {}
+  record Raw(int status, byte @NotNull [] body, @Nullable String retryAfter) {
+
+    /**
+     * An answer without {@code Retry-After}.
+     *
+     * @param status the HTTP status
+     * @param body the body
+     */
+    Raw(int status, byte @NotNull [] body) {
+      this(status, body, null);
+    }
+  }
 
   /**
    * What the relay produced.
@@ -849,9 +922,27 @@ public class ExchangeRelay {
    * @param body the answer on success, or {@code null}
    * @param code the problem code on a refusal or failure, or {@code null}
    * @param detail the problem detail, or {@code null}
+   * @param hints what a refusal tells beside its code
    */
   public record Result(
-      int status, @Nullable JsonNode body, @Nullable String code, @Nullable String detail) {
+      int status,
+      @Nullable JsonNode body,
+      @Nullable String code,
+      @Nullable String detail,
+      @NotNull RefusalHints hints) {
+
+    /**
+     * A result without hints.
+     *
+     * @param status the HTTP status
+     * @param body the checked body, or {@code null} for a refusal
+     * @param code the refusal's code, or {@code null}
+     * @param detail the refusal's text, or {@code null}
+     */
+    public Result(
+        int status, @Nullable JsonNode body, @Nullable String code, @Nullable String detail) {
+      this(status, body, code, detail, RefusalHints.NONE);
+    }
 
     /**
      * A usable answer.
@@ -861,18 +952,6 @@ public class ExchangeRelay {
      */
     static @NotNull Result ok(@NotNull JsonNode body) {
       return new Result(HttpStatus.OK.value(), body, null, null);
-    }
-
-    /**
-     * A refusal the client may see.
-     *
-     * @param status the backend's status
-     * @param code the registry code
-     * @param detail the code's fixed detail
-     * @return the result
-     */
-    static @NotNull Result refused(int status, @NotNull String code, @NotNull String detail) {
-      return new Result(status, null, code, detail);
     }
 
     /**

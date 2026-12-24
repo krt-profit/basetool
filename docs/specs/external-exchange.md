@@ -85,6 +85,8 @@ The [bank contract](bank-exchange.md) specifies its accounts, bookings, requests
 | `POST /exchange/v1/job-orders/{id}/cancel` | `exchange.joborders.write` | REQ-OXCH-005, REQ-OXCH-006 ([orders-exchange.md](orders-exchange.md)) |
 | `POST /exchange/v1/job-orders/{id}/target` | `exchange.joborders.write` | REQ-OXCH-005, REQ-OXCH-007 ([orders-exchange.md](orders-exchange.md)) |
 | `POST /exchange/v1/job-orders/{id}/comment` | `exchange.joborders.write` | REQ-OXCH-005, REQ-OXCH-008 ([orders-exchange.md](orders-exchange.md)) |
+| `GET /exchange/v1/trade-routes/catalog` · `…/settings` | `exchange.traderoutes.plan` | REQ-TXCH-007, REQ-TXCH-008 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
+| `POST /exchange/v1/trade-routes/jobs/search` · `GET …/jobs/{id}` · `POST …/jobs/{id}/stop` | `exchange.traderoutes.plan` (+ `exchange.hangar.read` for a hangar ship) | REQ-TXCH-009…013 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
 
 The three `org-stock` rows are built: the read, as a snapshot and a feed (REQ-XCH-042), with
 `exchange.orgstock.details` (REQ-XCH-043), the writes `book-in`, `book-out`, `sell`,
@@ -104,6 +106,9 @@ paths `/api/v1/exchange/job-orders`, `/api/v1/exchange/job-orders/create-options
 `/api/v1/exchange/job-orders/{id}/comment` are on the acting list, the job-order family switch
 gates them and the writes switch the create, the cancel, the target change and the comment change
 (REQ-OXCH-009).
+
+The trade-route rows are built; their backend paths lie below `/api/v1/exchange/trade-routes`, are
+listed one by one on the acting list, and the route tool's switch gates them (REQ-TXCH-001).
 
 Every route is deny-by-default, uses only `GET` or `POST` (the ingest bot filter admits nothing
 else), and no route path collides with a prefix or suffix the bot filter blocks. The backend's
@@ -2012,6 +2017,7 @@ Responses carry `RateLimit` and `Retry-After` headers. The account check has its
 | catalogue requests per client, over all its members (`catalog-client-per-minute`) | 600 per minute — `catalogClientRequestsPerMinute` overrides it, at most 6000 | in-process bucket |
 | catalogue transfers per client, member and domain (`catalog-transfers-per-day`) | 10 per UTC day — `catalogTransfersPerDay` overrides it, at most 100 | Redis, `ingest:xch:catq:<client>:<member>:<domain>:<variant>:<day>` and the counted version's mark `ingest:xch:catv:<client>:<member>:<domain>:<variant>:<version>:<day>`; kept until the end of the following UTC day (REQ-CATX-014) |
 | write requests per client and member | 500 per UTC day — `writesPerDay` overrides it, at most 5000 | Redis, `ingest:xch:quota:<client>:<member>:<day>`, created with its expiry by `SET NX EX`, then `INCR`; kept until the end of the following UTC day |
+| trade-route job starts per client and member (`trade-route-jobs-per-day`) | 300 per UTC day, validated 1 to 5000 | Redis, `ingest:xch:trq:<client>:<member>:<day>`, written as the write quota's counter; `429 TRADE_ROUTE_DAILY_CAP` before the relay (REQ-TXCH-009) |
 | live DPoP proofs per member (`dpop-proofs-per-member`) | 600, per path scope | in-process `jti` replay cache (REQ-XCH-006) |
 | live DPoP proofs in total (`dpop-proofs-total`) | 100 000, per path scope | in-process `jti` replay cache (REQ-XCH-006) |
 | change sets of more than 100 ops relayed at once, over all clients and members | 4 | in-process bulkhead `exchangeLargeChangeSets` (`resilience4j.bulkhead.instances.…max-concurrent-calls`) |

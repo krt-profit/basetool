@@ -1,0 +1,293 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.exchange.web;
+
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.PATH;
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.PLAN;
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.assertAnswers;
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.assertRefused;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+
+import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
+import de.greluc.krt.profit.basetool.backend.kernel.Roles;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.JobsForSaving;
+import java.math.RoundingMode;
+import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.JsonNode;
+
+/** Route jobs of an exchange client in the running application (REQ-TXCH-009 to -013). */
+@SpringBootTest
+class ExchangeTradeRouteJobsTest {
+
+  private static final String JOB_SCHEMA = "trade-route-job.schema.json";
+  private static final String JOBS = "/jobs/";
+  private static final String SEARCH = JOBS + "search";
+  private static final String HANGAR = PLAN + ",exchange.hangar.read";
+
+  @Autowired private WebApplicationContext context;
+  @Autowired private RouteJobs jobs;
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
+
+  private ExchangeTradeRouteWorld world;
+  private UUID hauler;
+
+  @BeforeEach
+  void setUp() {
+    world = new ExchangeTradeRouteWorld(context, committed);
+    hauler = world.shipType(96);
+  }
+
+  @AfterEach
+  void tearDown() {
+    world.close();
+  }
+
+  @Test
+  void aSearchOfOnlyAShipListPlansAsAFreshFormDoes() throws Exception {
+    MockHttpServletResponse started = search("{\"ships\":[%s]}".formatted(ship()));
+    JsonNode job = assertAnswers(started, 202);
+    ExchangePublishedSchemas.assertMatches(JOB_SCHEMA, started.getContentAsString(), "the start");
+
+    JsonNode ended = ended(job.path("id").asString());
+
+    assertThat(ended.path("status").asString()).isEqualTo("COMPLETED");
+    assertThat(ended.at("/request/maxStops").asInt()).isEqualTo(10);
+    assertThat(ended.at("/request/roundTrip").asBoolean()).isFalse();
+    assertThat(ended.at("/request/objective").asString()).isEqualTo("PROFIT_PER_HOUR");
+    assertThat(ended.at("/request/places/locationKinds").size()).isEqualTo(4);
+    assertThat(ended.at("/ships/0/shipTypeBt").asString()).isEqualTo(hauler.toString());
+    assertThat(ended.path("defaultLoadouts").asBoolean()).isTrue();
+    assertThat(ended.at("/result/dataVersion").asString()).isNotBlank();
+  }
+
+  @Test
+  void aJobBelongsToItsMemberAndClient() throws Exception {
+    String id = started(jobs, new RandomRoutes().route()).jobId().toString();
+
+    assertAnswers(world.read(JOBS + id, PLAN), 200);
+
+    String other = world.client("tr-other-" + UUID.randomUUID().toString().substring(0, 8));
+    assertExpired(world.perform(get(PATH + JOBS + id), world.member(), other, PLAN));
+    assertExpired(
+        world.perform(get(PATH + JOBS + id), world.member(Roles.KRT_MEMBER), world.client(), PLAN));
+    assertExpired(world.read(JOBS + UUID.randomUUID(), PLAN));
+    RouteBase web =
+        JobsForSaving.ended(
+            jobs, new JobOwner(world.member(), RouteJobChannel.WEB), new RandomRoutes().route());
+    assertExpired(world.read(JOBS + web.jobId(), PLAN));
+  }
+
+  @Test
+  void theResultCarriesTheRouteAndFiguresOfTheWeb() throws Exception {
+    TradeRoute found = new RandomRoutes().route();
+    RouteBase base = started(jobs, found);
+
+    MockHttpServletResponse answer = world.read(JOBS + base.jobId(), PLAN);
+
+    JsonNode route = assertAnswers(answer, 200).at("/result/routes/0");
+    ExchangePublishedSchemas.assertMatches(JOB_SCHEMA, answer.getContentAsString(), "the job");
+    assertThat(route.path("index").asInt()).isZero();
+    assertThat(route.path("profit").asLong())
+        .isEqualTo(found.profit().setScale(0, RoundingMode.HALF_UP).longValueExact());
+    assertThat(route.path("stops").size()).isEqualTo(found.stops().size());
+    assertThat(route.path("legs").size()).isEqualTo(found.legs().size());
+    assertThat(route.path("lots").size()).isEqualTo(found.lots().size());
+    for (int index = 0; index < found.stops().size(); index++) {
+      TradeRouteStop stop = found.stops().get(index);
+      JsonNode shown = route.path("stops").path(index);
+      assertThat(shown.at("/terminal/bt").asString()).isEqualTo(stop.terminalId().toString());
+      assertThat(shown.at("/terminal/name").asString()).isEqualTo(stop.terminalName());
+      assertThat(shown.path("trades").size()).isEqualTo(stop.trades().size());
+      assertThat(shown.path("violations").size()).isEqualTo(stop.violations().size());
+    }
+    assertThat(answer.getContentAsString()).doesNotContain("nameDe", "title");
+  }
+
+  @Test
+  void stoppingAnEndedJobAnswersItsState() throws Exception {
+    RouteBase base = started(jobs, new RandomRoutes().route());
+
+    JsonNode stopped = assertAnswers(world.send(JOBS + base.jobId() + "/stop", "", PLAN), 200);
+
+    assertThat(stopped.path("status").asString()).isEqualTo("COMPLETED");
+    assertThat(stopped.at("/result/routes").size()).isEqualTo(1);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{\"ships\":[]}",
+        "{\"ships\":[%s],\"maxStops\":1}",
+        "{\"ships\":[%s],\"plannedRuns\":0}",
+        "{\"ships\":[%s],\"objective\":\"FASTEST\"}",
+        "{\"ships\":[%s],\"timeLimitMinutes\":30}",
+        "{\"ships\":[%s],\"offers\":{\"maxDanger\":2.3}}",
+        "{\"ships\":[%s],\"offers\":{\"minAvailabilityPercent\":15}}",
+        "{\"ships\":[%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s]}",
+        "{\"ships\":[%s],\"startTerminal\":{\"name\":\"Area 18\"}}",
+        "{\"ships\":[%s],\"objective\":\"CHEAPEST\"}"
+      })
+  void aRequestTheWebRefusesStartsNoJob(String body) throws Exception {
+    JsonNode problem = assertAnswers(search(body.replace("%s", ship())), 400);
+
+    assertThat(problem.path("code").asString())
+        .isIn("VALIDATION_FAILED", "CONSTRAINT_VIOLATION", "BAD_REQUEST");
+  }
+
+  @Test
+  void moreStopsThanTheSearchLimitHaveACodeOfTheirOwn() throws Exception {
+    assertRefused(
+        search("{\"ships\":[%s],\"maxStops\":11}".formatted(ship())),
+        400,
+        "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT");
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      textBlock =
+          """
+          "startTerminal":{"uexId":2000000001}               | /startTerminal
+          "forcedTerminals":[{"bt":"%s"}]                    | /forcedTerminals/0
+          "places":{"starSystems":[{"uexId":2000000001}]}    | /places/starSystems/0
+          "commodities":{"excluded":[{"uexId":2000000001}]}  | /commodities/excluded/0
+          "commodities":{"categories":[{"bt":"%s"}]}         | /commodities/categories/0
+          """)
+  void theFirstUnknownReferenceIsNamedByItsPointer(String member, String pointer) throws Exception {
+    String body =
+        "{\"ships\":[%s],%s}".formatted(ship(), member.replace("%s", new UUID(7, 7).toString()));
+
+    JsonNode problem = assertRefused(search(body), 400, "TRADE_ROUTE_UNKNOWN_REFERENCE");
+
+    assertThat(problem.path("pointer").asString()).isEqualTo(pointer);
+  }
+
+  @Test
+  void anUnknownShipTypeOrDriveIsNamedInItsShip() throws Exception {
+    assertThat(
+            assertRefused(
+                    search(
+                        "{\"ships\":[%s,{\"shipType\":{\"uexId\":2000000001}}]}".formatted(ship())),
+                    400,
+                    "TRADE_ROUTE_UNKNOWN_REFERENCE")
+                .path("pointer")
+                .asString())
+        .isEqualTo("/ships/1/shipType");
+    assertThat(
+            assertRefused(
+                    search(
+                        ("{\"ships\":[{\"shipType\":{\"bt\":\"%s\"},"
+                                + "\"quantumDrive\":{\"bt\":\"%s\"}}]}")
+                            .formatted(hauler, new UUID(7, 8))),
+                    400,
+                    "TRADE_ROUTE_UNKNOWN_REFERENCE")
+                .path("pointer")
+                .asString())
+        .isEqualTo("/ships/0/quantumDrive");
+  }
+
+  @Test
+  void aHangarShipNeedsTheHangarScopeAndCountsWithItsDefaultLoadout() throws Exception {
+    String hangarShip = "{\"ships\":[{\"hangarShip\":\"%s\"%s}]}";
+    String unknown = hangarShip.formatted(new UUID(7, 9), "");
+    assertRefused(search(unknown), 403, "SCOPE_MISSING");
+
+    assertThat(
+            assertRefused(world.send(SEARCH, unknown, HANGAR), 400, "TRADE_ROUTE_UNKNOWN_REFERENCE")
+                .path("pointer")
+                .asString())
+        .isEqualTo("/ships/0/hangarShip");
+    for (String loadout :
+        new String[] {
+          "{\"kind\":\"ACTIVE\"}",
+          "{\"kind\":\"STORED\",\"loadoutId\":\"%s\"}".formatted(new UUID(7, 10))
+        }) {
+      assertRefused(
+          world.send(
+              SEARCH, hangarShip.formatted(new UUID(7, 9), ",\"loadout\":" + loadout), HANGAR),
+          403,
+          "SCOPE_MISSING");
+    }
+  }
+
+  @Test
+  void theRequestAJobShowsStartsTheSameSearchAgain() throws Exception {
+    JsonNode first =
+        assertAnswers(
+            search(
+                ("{\"ships\":[%s],\"maxStops\":3,\"roundTrip\":true,\"objective\":\"MAX_PROFIT\","
+                        + "\"timeLimitMinutes\":60,\"offers\":{\"maxDanger\":3.5}}")
+                    .formatted(ship())),
+            202);
+
+    JsonNode second = assertAnswers(search(first.path("request").toString()), 202);
+
+    assertThat(second.path("request")).isEqualTo(first.path("request"));
+  }
+
+  private MockHttpServletResponse search(@NotNull String body) throws Exception {
+    return world.send(SEARCH, body, PLAN);
+  }
+
+  private String ship() {
+    return "{\"shipType\":{\"bt\":\"%s\"}}".formatted(hauler);
+  }
+
+  private RouteBase started(@NotNull RouteJobs jobs, @NotNull TradeRoute route) {
+    return JobsForSaving.ended(
+        jobs, new JobOwner(world.member(), new RouteJobChannel(world.client())), route);
+  }
+
+  private JsonNode ended(@NotNull String id) {
+    return await()
+        .pollInSameThread()
+        .until(
+            () -> assertAnswers(world.read(JOBS + id, PLAN), 200),
+            job -> !job.path("endedAt").isNull());
+  }
+
+  private static void assertExpired(@NotNull MockHttpServletResponse response) throws Exception {
+    assertRefused(response, 404, "TRADE_ROUTE_JOB_EXPIRED");
+    assertThat(response.getHeader(HttpHeaders.RETRY_AFTER)).isNull();
+  }
+}

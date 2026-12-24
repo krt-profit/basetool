@@ -2242,8 +2242,8 @@ reports.
   the zero registrations). The label is bounded by the registry, never by what a caller sends. The
   operations dashboard shows both per client beside the budget, and `ExchangeClientRefusalsSpike`
   (warning, 10 m) fires when one registered client is refused more than 30 times in 15 minutes for
-  anything but its own limits (`rate_limited`, `quota_exceeded`, `idempotency_in_progress`)
-  (REQ-XCH-028).
+  anything but its own limits and busy slots (`rate_limited`, `quota_exceeded`,
+  `idempotency_in_progress`, `relay_busy`, `daily_cap`, `exchange_slot_busy`) (REQ-XCH-028).
 - `basetool_exchange_clients{status}` gauge (backend) — the registry clients per status (`ACTIVE`,
   `SUSPENDED`), registered at zero for both. It is refreshed from the registry snapshot the mirror
   sync already reads — at startup, by the 60-second reconcile and after every committed registry
@@ -2274,7 +2274,9 @@ reports.
   `client_suspended`, `installation_revoked`, `client_revoked`, `scope_missing`,
   `client_version_unsupported`, `rate_limited`, `quota_exceeded`, `service_unavailable`,
   `idempotency_key_missing`, `idempotency_key_reused`, `idempotency_in_progress`,
-  `exchange_budget_exhausted`, `relay_busy` — registered at zero (REQ-XCH-028).
+  `exchange_budget_exhausted`, `relay_busy`, and for the trade routes `daily_cap` (the gateway's cap
+  on job starts) and `exchange_slot_busy` (the backend's busy search slot, counted by the relay;
+  REQ-TXCH-020) — registered at zero (REQ-XCH-028).
   `basetool_ingest_exchange_mass_changes_staged_total{client_id}` counts change sets the
   mass-change guard held back and the gateway staged for the member's confirmation (REQ-XCH-021;
   panel 74 of the operations dashboard).

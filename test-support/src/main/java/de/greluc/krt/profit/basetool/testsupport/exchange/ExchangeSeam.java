@@ -93,7 +93,7 @@ public final class ExchangeSeam {
   public static final String CONNECT = "exchange.connect";
 
   /**
-   * The 66 relay operations on 63 backend paths, each with the gateway route that relays it, the
+   * The 71 relay operations on 68 backend paths, each with the gateway route that relays it, the
    * capability both sides demand and the published schemas of its body and answer.
    */
   public static final @Unmodifiable List<RelayOperation> OPERATIONS =
@@ -626,7 +626,47 @@ public final class ExchangeSeam {
               "exchange.joborders.write",
               false,
               "job-order-write.schema.json#/$defs/comment",
-              "job-order-write.schema.json#/$defs/written"));
+              "job-order-write.schema.json#/$defs/written"),
+          new RelayOperation(
+              "GET",
+              "/trade-routes/catalog",
+              "/trade-routes/catalog",
+              "exchange.traderoutes.plan",
+              false,
+              null,
+              "trade-route-catalog.schema.json"),
+          new RelayOperation(
+              "GET",
+              "/trade-routes/settings",
+              "/trade-routes/settings",
+              "exchange.traderoutes.plan",
+              false,
+              null,
+              "trade-route-settings.schema.json"),
+          new RelayOperation(
+              "POST",
+              "/trade-routes/jobs/search",
+              "/trade-routes/jobs/search",
+              "exchange.traderoutes.plan",
+              false,
+              "trade-route-request.schema.json",
+              "trade-route-job.schema.json"),
+          new RelayOperation(
+              "GET",
+              "/trade-routes/jobs/{id}",
+              "/trade-routes/jobs/{id}",
+              "exchange.traderoutes.plan",
+              false,
+              null,
+              "trade-route-job.schema.json"),
+          new RelayOperation(
+              "POST",
+              "/trade-routes/jobs/{id}/stop",
+              "/trade-routes/jobs/{id}/stop",
+              "exchange.traderoutes.plan",
+              false,
+              null,
+              "trade-route-job.schema.json"));
 
   /** The query parameters a paged relay operation passes on. */
   public static final @Unmodifiable List<String> PAGE_PARAMETERS = List.of("cursor", "limit");
@@ -716,7 +756,6 @@ public final class ExchangeSeam {
   /** The capability scopes no route demands (REQ-TXCH-002). */
   public static final @Unmodifiable Set<String> UNROUTED_SCOPES =
       Set.of(
-          "exchange.traderoutes.plan",
           "exchange.traderoutes.read",
           "exchange.traderoutes.write",
           "exchange.traderoutes.fly",
@@ -774,7 +813,27 @@ public final class ExchangeSeam {
           "JOB_ORDER_MONEY_STARTED",
           "JOB_ORDER_TARGET_TOO_LOW",
           "CATALOG_VERSION_EXPIRED",
-          "CATALOG_NOT_READY");
+          "CATALOG_NOT_READY",
+          "TRADE_ROUTE_DAILY_CAP",
+          "TRADE_ROUTE_BUDGET_EXCEEDED",
+          "TRADE_ROUTE_SEARCH_BUSY",
+          "TRADE_ROUTE_LONG_SLOT_FULL",
+          "TRADE_ROUTE_FAST_LANE_BUSY",
+          "TRADE_ROUTE_EDIT_LIMIT_REACHED",
+          "TRADE_ROUTE_SAVED_LIMIT_REACHED",
+          "TRADE_ROUTE_JOB_EXPIRED",
+          "TRADE_ROUTE_BASE_NOT_USABLE",
+          "TRADE_ROUTE_UNKNOWN_REFERENCE",
+          "TRADE_ROUTE_STOPS_INVALID",
+          "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT",
+          "TRADE_ROUTE_SYSTEM_UNREACHABLE",
+          "TRADE_ROUTE_POSITION_INVALID",
+          "TRADE_ROUTE_MARK_INVALID",
+          "TRADE_ROUTE_PATH_NOT_FITTING",
+          "TRADE_ROUTE_BUILD_START_INVALID",
+          "TRADE_ROUTE_HOLD_NOT_ALLOWED",
+          "TRADE_ROUTE_NOT_FOUND",
+          "TRADE_ROUTE_SHARE_NOT_FOUND");
 
   /** The backend-wide codes the gateway translates into a code of the exchange registry. */
   public static final @Unmodifiable Map<String, String> TRANSLATED_CODES =

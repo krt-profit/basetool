@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
+import de.greluc.krt.profit.basetool.backend.kernel.GameText;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 
@@ -31,7 +32,9 @@ import org.jetbrains.annotations.Nullable;
  * @param nameDe the object's German name, or {@code null} without one
  */
 public record TradeRouteLegPoint(
-    @Nullable UUID starmapObjectId, @Nullable String name, @Nullable String nameDe) {
+    @Nullable UUID starmapObjectId,
+    @GameText @Nullable String name,
+    @GameText @Nullable String nameDe) {
 
   /** A point without an object of the starmap. */
   public static final TradeRouteLegPoint GAP = new TradeRouteLegPoint(null, null, null);

@@ -359,8 +359,18 @@ public class ExchangeGate {
   public void requireFurther(
       @NotNull ExchangeCapability capability, @NotNull Authentication authentication) {
     if (!holds(capability, authentication)) {
-      throw refuse(REASON_FURTHER_SCOPE_MISSING, ExchangeProblemException.scopeMissing());
+      throw furtherScopeMissing();
     }
+  }
+
+  /**
+   * Counts and builds the refusal of a request whose body needs a further capability.
+   *
+   * @return the refusal
+   */
+  @NotNull
+  public ExchangeProblemException furtherScopeMissing() {
+    return refuse(REASON_FURTHER_SCOPE_MISSING, ExchangeProblemException.scopeMissing());
   }
 
   /**

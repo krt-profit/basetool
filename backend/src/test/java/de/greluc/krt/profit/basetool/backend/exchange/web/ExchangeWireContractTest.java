@@ -96,6 +96,9 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipP
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStockPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStoreChoiceJobOrdersDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStoreChoiceReceiversDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteCatalogDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteJobDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteSettingsDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -174,6 +177,13 @@ class ExchangeWireContractTest {
           Map.of(
               "warnings", "the gateway adds the UNKNOWN_FIELD warnings",
               "cursor", "reserved; not sent in v1"));
+
+  /**
+   * The prefix of the trade routes, which answer only with the route tool on; {@code
+   * ExchangeTradeRouteReadsTest} and {@code ExchangeTradeRouteJobsTest} check their answers against
+   * the published schemas on a world of their own.
+   */
+  private static final String TRADE_ROUTES = "/trade-routes/";
 
   /** The relay path of the org-stock roster, which names its unit in a query parameter. */
   private static final String ROSTER = "/org-stock/members";
@@ -264,6 +274,9 @@ class ExchangeWireContractTest {
           Map.entry("job-order-write--written", ExchangeJobOrderWrittenDto.class),
           Map.entry("job-order-write--targetChanged", ExchangeJobOrderWithTargetDto.class),
           Map.entry("job-order-create-options", ExchangeJobOrderCreateOptionsDto.class),
+          Map.entry("trade-route-catalog", ExchangeTradeRouteCatalogDto.class),
+          Map.entry("trade-route-settings", ExchangeTradeRouteSettingsDto.class),
+          Map.entry("trade-route-job", ExchangeTradeRouteJobDto.class),
           Map.entry("change-result", ExchangeChangeResultDto.class),
           Map.entry("org-demand", ExchangeOrgDemandDto.class),
           Map.entry("org-stock-members", ExchangeOrgStockMembersDto.class),
@@ -394,7 +407,8 @@ class ExchangeWireContractTest {
       if (operation.requestSchema() == null
           || BANK_WRITES.contains(operation.relayPath())
           || JOB_ORDER_WRITES.contains(operation.relayPath())
-          || HOME_LOCATION_CHOICE.equals(operation.relayPath())) {
+          || HOME_LOCATION_CHOICE.equals(operation.relayPath())
+          || operation.relayPath().startsWith(TRADE_ROUTES)) {
         continue;
       }
       String folder = folderOf(operation.requestSchema());
@@ -455,7 +469,8 @@ class ExchangeWireContractTest {
     for (ExchangeSeam.RelayOperation operation : ExchangeSeam.OPERATIONS) {
       if (!"GET".equals(operation.method())
           || BANK_READS.contains(operation.relayPath())
-          || JOB_ORDER_READS.contains(operation.relayPath())) {
+          || JOB_ORDER_READS.contains(operation.relayPath())
+          || operation.relayPath().startsWith(TRADE_ROUTES)) {
         continue;
       }
       String path =

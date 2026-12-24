@@ -680,6 +680,52 @@ class ExchangeRelayTest {
     assertThat(result.detail()).isEqualTo(detail);
   }
 
+  @Test
+  void aTradeRouteRefusalKeepsOnlyHintsOfAKnownShape() {
+    ExchangeRelay.Result unknown =
+        interpret(
+            400, "{\"code\":\"TRADE_ROUTE_UNKNOWN_REFERENCE\",\"pointer\":\"/ships/0/shipType\"}");
+    assertThat(unknown.hints().pointer()).isEqualTo("/ships/0/shipType");
+    assertThat(
+            interpret(
+                    400,
+                    "{\"code\":\"TRADE_ROUTE_UNKNOWN_REFERENCE\",\"pointer\":\"Area 18 at home\"}")
+                .hints())
+        .isEqualTo(RefusalHints.NONE);
+    assertThat(
+            interpret(
+                    400,
+                    "{\"code\":\"TRADE_ROUTE_SYSTEM_UNREACHABLE\",\"starSystems\":[\"Nyx\",7,\"\"]}")
+                .hints()
+                .starSystems())
+        .containsExactly("Nyx");
+    assertThat(interpret(409, "{\"code\":\"BANK_SELF_TRANSFER\",\"pointer\":\"/a\"}").hints())
+        .isEqualTo(RefusalHints.NONE);
+  }
+
+  @Test
+  void aBusySearchSlotKeepsItsWaitAndCountsOnceUnderItsReasonAndClient() {
+    ExchangeRelay.Result busy =
+        relay.interpret(
+            new ExchangeRelay.Raw(
+                503,
+                "{\"code\":\"TRADE_ROUTE_SEARCH_BUSY\"}".getBytes(StandardCharsets.UTF_8),
+                "7"),
+            "/api/v1/exchange/x",
+            "versekit");
+
+    assertThat(busy.status()).isEqualTo(503);
+    assertThat(busy.hints().retryAfter()).isEqualTo("7");
+    assertThat(
+            meters
+                .get(MetricNames.EXCHANGE_REFUSED)
+                .tag(MetricNames.TAG_REASON, "exchange_slot_busy")
+                .tag(MetricNames.TAG_CLIENT_ID, "versekit")
+                .counter()
+                .count())
+        .isEqualTo(1.0);
+  }
+
   /**
    * Interprets a raw answer.
    *

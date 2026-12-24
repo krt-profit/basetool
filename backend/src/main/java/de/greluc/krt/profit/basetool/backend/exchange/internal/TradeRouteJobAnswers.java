@@ -1,0 +1,79 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.exchange.internal;
+
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteJobDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteJobDto.ExchangeTradeJobShipDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteJobDto.ExchangeTradeRouteResultDto;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
+import java.util.stream.IntStream;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.springframework.stereotype.Component;
+
+/** Shows a route job to the client that owns it (REQ-TXCH-013). */
+@Component
+@RequiredArgsConstructor
+class TradeRouteJobAnswers {
+
+  private final TradeRouteNameReader names;
+  private final TradeRouteRequestMapper requests;
+  private final TradeRouteLoadouts loadouts;
+
+  /**
+   * Maps a job.
+   *
+   * @param job the job
+   * @return the job for its client
+   */
+  @NotNull
+  ExchangeTradeRouteJobDto job(@NotNull RouteJob job) {
+    TradeRouteResult result = job.result();
+    return new ExchangeTradeRouteJobDto(
+        job.id(),
+        job.kind(),
+        job.status(),
+        job.createdAt(),
+        job.startedAt(),
+        job.endedAt(),
+        job.deadlineSeconds(),
+        requests.shown(job.request()),
+        job.ships().stream()
+            .map(ship ->
+                new ExchangeTradeJobShipDto(
+                    ship.shipTypeId(), ship.hangarShipId(), ship.plannedScu(), ship.driveItemId()))
+            .toList(),
+        loadouts.areDefaultsOnly(),
+        job.vanished(),
+        result == null ? null : names.named(known -> result(result, new TradeRouteMapper(known))));
+  }
+
+  @NotNull
+  private static ExchangeTradeRouteResultDto result(
+      @NotNull TradeRouteResult result, @NotNull TradeRouteMapper mapper) {
+    return new ExchangeTradeRouteResultDto(
+        result.dataVersion(),
+        IntStream.range(0, result.routes().size())
+            .mapToObj(index -> mapper.route(index, result.routes().get(index)))
+            .toList(),
+        result.refusal());
+  }
+}

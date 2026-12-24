@@ -82,6 +82,26 @@ codes, whichever side refuses it.
 | `JOB_ORDER_CLOSED` | 409 | backend | A write on an existing job order whose `status` does not admit it: a cancel or a target change of an order that is not `OPEN` or `IN_PROGRESS`, or a comment change on a `CANCELLED` order. Nothing was written. | Read the order again; offer its `link`. |
 | `JOB_ORDER_MONEY_STARTED` | 409 | backend | A cancel of a job order a money operation of which was already accepted. One code for every money fact, naming none. Nothing was written. | Offer the order's `link`; cancelling happens in the Basetool. |
 | `JOB_ORDER_TARGET_TOO_LOW` | 409 | backend | A target change of a job order to an amount at or below its `netHandedOver`, which would complete the order ([target](resources/job-orders.md#target)). Nothing was written. | Read the order's `netHandedOver` again and offer a target above it; completing an order happens in the Basetool. |
+| `TRADE_ROUTE_DAILY_CAP` | 429 | gateway | The client started 300 trade-route jobs for the member this UTC day. `Retry-After` is the time until the next UTC day. | Tell the member; never start jobs on a timer. |
+| `TRADE_ROUTE_BUDGET_EXCEEDED` | 429 | backend | The member started too many trade-route jobs in a minute, the web and every client together. `Retry-After` is sent. | Wait for `Retry-After`; start one job at a time. |
+| `TRADE_ROUTE_SEARCH_BUSY` | 503 | backend | The search slot of the connected applications is taken. `Retry-After` is sent. | Wait for `Retry-After`, then start the search again. |
+| `TRADE_ROUTE_LONG_SLOT_FULL` | 503 | backend | Too many trade-route searches over many stops wait. `Retry-After` is sent. | Wait for `Retry-After`, or search over fewer stops. |
+| `TRADE_ROUTE_FAST_LANE_BUSY` | 503 | backend | Too many trade-route edit steps wait. `Retry-After` is sent. | Wait for `Retry-After`, then send the step again. |
+| `TRADE_ROUTE_EDIT_LIMIT_REACHED` | 429 | backend | Two trade-route edit steps of the member wait or run already, from any channel. `Retry-After` is sent. | Wait for the running step, then send the next. |
+| `TRADE_ROUTE_SAVED_LIMIT_REACHED` | 409 | backend | The member keeps 50 saved trade routes already; nothing was saved. | Let the member delete one first. |
+| `TRADE_ROUTE_JOB_EXPIRED` | 404 | backend | The trade-route job is unknown, expired or of another member or client. | Start the job again. |
+| `TRADE_ROUTE_BASE_NOT_USABLE` | 409 | backend | The named job result is no route: a list of candidates or alternatives, a job without a result, or an index out of range. | Name a job whose result holds the route. |
+| `TRADE_ROUTE_UNKNOWN_REFERENCE` | 400 | backend | An id in a trade-route request names nothing; `errors[0].pointer` points to the first one. | Read the trade-route catalogue again and let the member pick. |
+| `TRADE_ROUTE_STOPS_INVALID` | 400 | backend | The stop sequence is too short or too long, names a terminal twice or repeats a round trip's return. | Fix the sequence. |
+| `TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT` | 400 | backend | The number of stops lies above the search limit. | Ask for fewer stops. |
+| `TRADE_ROUTE_SYSTEM_UNREACHABLE` | 400 | backend | The start, end and forced terminals cannot all reach each other; `starSystems` names the star systems out of reach. | Drop a terminal or an avoided connection. |
+| `TRADE_ROUTE_POSITION_INVALID` | 400 | backend | The position lies outside the route. | Fix the position. |
+| `TRADE_ROUTE_MARK_INVALID` | 400 | backend | A sold-out mark names a terminal that is not on the route. | Drop the mark. |
+| `TRADE_ROUTE_PATH_NOT_FITTING` | 409 | backend | A taken buy-sell path has no offer on both sides in the current data. | Ask for the alternatives again. |
+| `TRADE_ROUTE_BUILD_START_INVALID` | 400 | backend | A route is started by hand without a start terminal. | Send a start terminal. |
+| `TRADE_ROUTE_HOLD_NOT_ALLOWED` | 400 | backend | The earlier cargo is to be held on a step that does more than append one stop. | Send `REPLAN`. |
+| `TRADE_ROUTE_NOT_FOUND` | 404 | backend | The saved trade route is unknown or another member's. | Read the saved routes again. |
+| `TRADE_ROUTE_SHARE_NOT_FOUND` | 404 | backend | The share code opens no trade route: it is unknown, revoked or cannot be opened. | Ask the member to check the code; do not retry. |
 | `RATE_LIMITED` | 429 | gateway | A limit per minute or per hour is exhausted: per client and member, per client, per source IP address, per network on the public catalogue route, or the hourly account check ([limits](sync-guide.md#rate-limits-quota-and-back-off)). | Honour `Retry-After`. |
 | `QUOTA_EXCEEDED` | 429 | gateway | The daily write quota is exhausted; an org-stock change set counts each of its ops and is refused as a whole when they do not all fit. Or the day's catalogue transfers of a domain are used up ([catalogue limits](resources/catalog-domains.md#limits)). On the public catalogue route: the network fetched the domain's entry point 50 times this UTC day ([public route limits](resources/catalog-domains.md#public-route-limits)). | Retry after `Retry-After`, the next day at the latest; on the public route keep polling with `If-None-Match`, which still gets `304`. |
 | `PUBLIC_CATALOG_BUSY` | 503 | gateway | The public catalogue route spent its budget of requests for this minute, shared by every caller ([public route limits](resources/catalog-domains.md#public-route-limits)). `Retry-After: 60`. | Wait at least `Retry-After`, then retry. |
@@ -154,7 +174,8 @@ tried next, when one was sent).
 | `detail` | always | The fixed English sentence for the code; a hint at most. |
 | `correlationId` | always | The request's id, the same value as the `X-Correlation-Id` response header. |
 | `instance` | from the routes, not from the gateway's filters | The request path. |
-| `errors` | with `SCHEMA_INVALID` from the gateway | Up to 50 `{pointer, message}`; the message names the violated keyword, never a value you sent. |
+| `errors` | with `SCHEMA_INVALID` from the gateway and `TRADE_ROUTE_UNKNOWN_REFERENCE` | Up to 50 `{pointer, message}`; the message names the violated keyword, never a value you sent. |
+| `starSystems` | with `TRADE_ROUTE_SYSTEM_UNREACHABLE` | The names of the star systems out of reach. |
 | `confirmationUrl` | with `MASS_CHANGE_CONFIRMATION_REQUIRED` | Where the member confirms the held batch ([sync guide](sync-guide.md#the-mass-change-guard)). |
 | `type` | never | Absent, which RFC 9457 reads as `about:blank`. |
 | `retryAfterSeconds` | never | Reserved; the delay is in the `Retry-After` header. |

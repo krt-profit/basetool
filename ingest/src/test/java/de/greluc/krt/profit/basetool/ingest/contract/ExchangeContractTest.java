@@ -154,7 +154,12 @@ class ExchangeContractTest {
           "/catalog/v1/public/loadouts",
           "/catalog/v1/public/loadouts/v/{version}/{page}",
           "/catalog/v1/public/starmap",
-          "/catalog/v1/public/starmap/v/{version}/{page}");
+          "/catalog/v1/public/starmap/v/{version}/{page}",
+          "/exchange/v1/trade-routes/catalog",
+          "/exchange/v1/trade-routes/settings",
+          "/exchange/v1/trade-routes/jobs/search",
+          "/exchange/v1/trade-routes/jobs/{id}",
+          "/exchange/v1/trade-routes/jobs/{id}/stop");
 
   /**
    * Narrowings within v1 the owner accepted as corrections, each with the reason: the schema now
