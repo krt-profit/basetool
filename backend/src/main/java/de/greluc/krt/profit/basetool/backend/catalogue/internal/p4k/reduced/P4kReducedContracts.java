@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractD
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractDto.LocationQuery;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractDto.ReputationGain;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractDto.StandingRequirement;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
@@ -178,6 +179,7 @@ final class P4kReducedContracts {
   private static Function<Texts, P4kContractDto> contract(@NotNull JsonNode row) {
     JsonNode guidCell = row.get(GUID);
     JsonNode subCell = row.get("subContractGuid");
+    String guid = rowGuid(row);
     String contractGuid = P4kReducedCells.text(guidCell);
     String subContractGuid = P4kReducedCells.text(subCell);
     String debugName = P4kReducedCells.text(row.get("debugName"));
@@ -228,7 +230,7 @@ final class P4kReducedContracts {
     P4kSourced<Long> buyIn = P4kReducedCells.sourcedWhole(row.get("buyInAmount"));
     return texts ->
         new P4kContractDto(
-            subContractGuid != null ? subContractGuid : contractGuid,
+            guid,
             contractGuid,
             subContractGuid,
             debugName,
@@ -564,6 +566,22 @@ final class P4kReducedContracts {
   @NotNull
   private static <T> P4kSourced<T> unmarked(@Nullable T value) {
     return P4kSourced.of(value, UNMARKED);
+  }
+
+  /**
+   * Reads the GUID a contract row is keyed by: the sub-contract GUID of a sub contract, the
+   * contract GUID of any other row.
+   *
+   * @param row the contract row
+   * @return the GUID, or {@code null} when it cannot be read, a sub-contract GUID that cannot be
+   *     read included
+   */
+  @Nullable
+  static String rowGuid(@NotNull JsonNode row) {
+    JsonNode sub = row.get("subContractGuid");
+    boolean isSubContract =
+        P4kReducedCells.text(sub) != null || P4kReducedCells.gap(sub) == P4kGap.UNREADABLE;
+    return P4kReducedCells.guid(isSubContract ? sub : row.get(GUID));
   }
 
   /**
