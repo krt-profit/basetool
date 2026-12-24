@@ -1,7 +1,7 @@
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtHooks } from '/js/kernel/krt-hooks.js';
-import { initTabScrollCues } from '/js/kernel/krt-tab-scroll-cue.js';
+import { trackTabStrips } from '/js/kernel/krt-tab-strips.js';
 import { initHintBubbles } from '/js/kernel/krt-hint-bubble.js';
 import { trackStickyActionsHeight } from '/js/kernel/krt-sticky-actions.js';
 
@@ -177,11 +177,7 @@ function initCommonHandlers() {
         krtModal.close(id);
     });
 
-    showTabStrips(document);
-    document.addEventListener('krt:swapped', (event) => {
-        const container = event.detail.container;
-        if (container) showTabStrips(container);
-    });
+    trackTabStrips();
     trackStackLineEnds();
 }
 
@@ -302,40 +298,6 @@ function trackStackLineEnds() {
         characterData: true,
         subtree: true,
     });
-}
-
-/**
- * Brings the current tab of every tab strip below a root into view and starts its scroll cues.
- *
- * @param {ParentNode} root the document, or a container whose content was just swapped
- */
-function showTabStrips(root) {
-    revealActiveTabs(root);
-    initTabScrollCues(root);
-}
-
-/**
- * Scrolls every horizontally scrolling tab strip below a root so its current tab is in view,
- * without moving the page itself.
- *
- * @param {ParentNode} root where the strips are
- */
-function revealActiveTabs(root) {
-    const current = root.querySelectorAll(
-        '.tab-nav > .active, .tab-nav > [aria-current="page"], .krt-segmented > [aria-current="page"]',
-    );
-    for (const tab of current) {
-        const strip = tab.parentElement;
-        if (!(tab instanceof HTMLElement) || !strip || strip.scrollWidth <= strip.clientWidth) {
-            continue;
-        }
-        const tabRect = tab.getBoundingClientRect();
-        const stripRect = strip.getBoundingClientRect();
-        if (tabRect.left >= stripRect.left && tabRect.right <= stripRect.right) {
-            continue;
-        }
-        strip.scrollLeft += tabRect.left - stripRect.left - (stripRect.width - tabRect.width) / 2;
-    }
 }
 
 initCommonHandlers();

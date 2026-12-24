@@ -923,7 +923,7 @@ a geometric check had no rule for:
 - **The sign-in form follows the same 16px rule** (`krt-login-v3.css`), since it is the first screen
   of the installed app.
 - **A scrolling tab strip shows its current tab.** On `/purchasing/report` the active tab was the
-  fourth of four and loaded off-screen; `common-handlers.js` scrolls the strip, never the page, so
+  fourth of four and loaded off-screen; `krt-tab-strips.js` scrolls the strip, never the page, so
   the current `.tab-nav` or `.krt-segmented` item is in view.
 
 **A sixth round, 2026-10-19: row buttons and tab strips on touch** (owner decision, after the
@@ -943,11 +943,12 @@ design-system walk of every page on all six device classes):
   centred, transparent, positioned `::before` of `--touch-target`.
 - **A scrolling tab strip shows that it scrolls.** A `.tab-nav` whose tabs do not fit fades the edge
   behind which tabs are hidden (`mask-image`, `--space-8` wide) and drops the fade at the scroll end.
-  `kernel/krt-tab-scroll-cue.js` sets `is-clipped-start` / `is-clipped-end` from the scroll position
+  `kernel/krt-tab-strips.js` sets `is-clipped-start` / `is-clipped-end` from the scroll position
   and a `ResizeObserver`; a scroll-driven animation would need no script but is not in Safari 18.4
   or Firefox, both inside the browser floor. The guard fails a strip whose classes or mask disagree
   with its scroll position. A strip that a fragment swap brings in gets the same cues, and its current
-  tab is scrolled into view.
+  tab is scrolled into view; a tab wider than its strip shows its beginning
+  (`krt-tab-strips.test.mjs`).
 
 **Acceptance**
 
