@@ -92,6 +92,14 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgUn
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangePatchChangeDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeRefineryOrderPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolveResponse;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteListDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteContentDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteCreateDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteDeleteDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteDeletedDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteLabelDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteWrittenDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStockPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStoreChoiceJobOrdersDto;
@@ -277,6 +285,14 @@ class ExchangeWireContractTest {
           Map.entry("trade-route-catalog", ExchangeTradeRouteCatalogDto.class),
           Map.entry("trade-route-settings", ExchangeTradeRouteSettingsDto.class),
           Map.entry("trade-route-job", ExchangeTradeRouteJobDto.class),
+          Map.entry("saved-trade-route", ExchangeSavedTradeRouteDto.class),
+          Map.entry("saved-trade-route-list", ExchangeSavedTradeRouteListDto.class),
+          Map.entry("saved-trade-route-write--create", ExchangeSavedTradeRouteCreateDto.class),
+          Map.entry("saved-trade-route-write--label", ExchangeSavedTradeRouteLabelDto.class),
+          Map.entry("saved-trade-route-write--content", ExchangeSavedTradeRouteContentDto.class),
+          Map.entry("saved-trade-route-write--delete", ExchangeSavedTradeRouteDeleteDto.class),
+          Map.entry("saved-trade-route-write--written", ExchangeSavedTradeRouteWrittenDto.class),
+          Map.entry("saved-trade-route-write--deleted", ExchangeSavedTradeRouteDeletedDto.class),
           Map.entry("change-result", ExchangeChangeResultDto.class),
           Map.entry("org-demand", ExchangeOrgDemandDto.class),
           Map.entry("org-stock-members", ExchangeOrgStockMembersDto.class),

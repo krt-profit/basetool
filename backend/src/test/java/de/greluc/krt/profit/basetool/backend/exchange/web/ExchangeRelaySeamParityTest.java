@@ -250,7 +250,7 @@ class ExchangeRelaySeamParityTest {
     Map<String, String> expected = new TreeMap<>();
     ExchangeSeam.OPERATIONS.forEach(
         operation -> expected.put(operation.relayed(), operation.capability()));
-    assertThat(expected).as("the seam lists 71 relay operations").hasSize(71);
+    assertThat(expected).as("the seam lists 77 relay operations").hasSize(77);
     return expected;
   }
 
@@ -300,7 +300,7 @@ class ExchangeRelaySeamParityTest {
         }
       }
     }
-    assertThat(owners).as("the exchange controllers").hasSize(23);
+    assertThat(owners).as("the exchange controllers").hasSize(24);
     assertThat(served).isEqualTo(expected);
   }
 
@@ -396,7 +396,7 @@ class ExchangeRelaySeamParityTest {
   private static void assertActingMemberPaths(@NotNull Set<String> expected) {
     List<?> patterns = (List<?>) staticField(ActingMemberFilter.class, "EXCHANGE_PATHS");
     List<String> listed = patterns.stream().map(p -> ((PathPattern) p).getPatternString()).toList();
-    assertThat(listed).as("68 paths").hasSize(68).doesNotHaveDuplicates();
+    assertThat(listed).as("73 paths").hasSize(73).doesNotHaveDuplicates();
     assertThat(listed)
         .allSatisfy(path ->
             assertThat(path.replaceAll("/\\{[a-z]+}(?=/|$)", "/")).doesNotContain("*", "{"));

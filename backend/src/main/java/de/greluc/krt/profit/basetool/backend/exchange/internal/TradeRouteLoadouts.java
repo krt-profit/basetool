@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteRequestDto.ExchangeTradeShipLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteLoadoutKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipLoadout;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.SavedRouteView;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -54,6 +55,43 @@ class TradeRouteLoadouts {
       throw gate.furtherScopeMissing();
     }
     return FACTORY;
+  }
+
+  /**
+   * Shows the loadout an entry of a ship list counts with.
+   *
+   * @param hangarShip whether the entry is a hangar ship
+   * @return the default loadout of a hangar ship, or {@code null} for a ship type
+   */
+  @Nullable
+  RouteShipLoadout shown(boolean hangarShip) {
+    return hangarShip ? FACTORY : null;
+  }
+
+  /**
+   * Tells whether a client may see the figures of a saved route.
+   *
+   * @param route the saved route
+   * @return {@code false} when a stored loadout counts in it
+   */
+  boolean isShowable(@NotNull SavedRouteView route) {
+    return !route.loadoutCounting();
+  }
+
+  /**
+   * Refuses a saved route in which a stored loadout counts.
+   *
+   * @param route the saved route
+   * @return the same route
+   * @throws de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException when the
+   *     client may not read the loadout
+   */
+  @NotNull
+  SavedRouteView requireShowable(@NotNull SavedRouteView route) {
+    if (!isShowable(route)) {
+      throw gate.furtherScopeMissing();
+    }
+    return route;
   }
 
   /**

@@ -23,10 +23,13 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTrade
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteJobDto.ExchangeTradeJobShipDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteJobDto.ExchangeTradeRouteResultDto;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
+import java.util.List;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Component;
 
 /** Shows a route job to the client that owns it (REQ-TXCH-013). */
@@ -56,14 +59,26 @@ class TradeRouteJobAnswers {
         job.endedAt(),
         job.deadlineSeconds(),
         requests.shown(job.request()),
-        job.ships().stream()
-            .map(ship ->
-                new ExchangeTradeJobShipDto(
-                    ship.shipTypeId(), ship.hangarShipId(), ship.plannedScu(), ship.driveItemId()))
-            .toList(),
+        ships(job.ships()),
         loadouts.areDefaultsOnly(),
         job.vanished(),
         result == null ? null : names.named(known -> result(result, new TradeRouteMapper(known))));
+  }
+
+  /**
+   * Maps the ships a route counts with.
+   *
+   * @param ships the ships
+   * @return the ships for a client
+   */
+  @NotNull
+  @Unmodifiable
+  static List<ExchangeTradeJobShipDto> ships(@NotNull List<RouteJobShip> ships) {
+    return ships.stream()
+        .map(ship ->
+            new ExchangeTradeJobShipDto(
+                ship.shipTypeId(), ship.hangarShipId(), ship.plannedScu(), ship.driveItemId()))
+        .toList();
   }
 
   @NotNull

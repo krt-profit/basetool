@@ -39,7 +39,7 @@
         "PROFIT_PER_HOUR",
         "FASTEST"
       ],
-      "description": "What the route is best at; left out, PROFIT_PER_HOUR."
+      "description": "What the route is best at; left out, PROFIT_PER_HOUR, or MAX_PROFIT while a ship has no known quantum drive."
     },
     "timeLimitMinutes": {
       "type": "integer",

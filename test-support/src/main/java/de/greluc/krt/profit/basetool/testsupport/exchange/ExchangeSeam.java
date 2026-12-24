@@ -93,7 +93,7 @@ public final class ExchangeSeam {
   public static final String CONNECT = "exchange.connect";
 
   /**
-   * The 71 relay operations on 68 backend paths, each with the gateway route that relays it, the
+   * The 77 relay operations on 73 backend paths, each with the gateway route that relays it, the
    * capability both sides demand and the published schemas of its body and answer.
    */
   public static final @Unmodifiable List<RelayOperation> OPERATIONS =
@@ -666,7 +666,55 @@ public final class ExchangeSeam {
               "exchange.traderoutes.plan",
               false,
               null,
-              "trade-route-job.schema.json"));
+              "trade-route-job.schema.json"),
+          new RelayOperation(
+              "GET",
+              "/trade-routes/saved-routes",
+              "/trade-routes/saved-routes",
+              "exchange.traderoutes.read",
+              false,
+              null,
+              "saved-trade-route-list.schema.json"),
+          new RelayOperation(
+              "GET",
+              "/trade-routes/saved-routes/{id}",
+              "/trade-routes/saved-routes/{id}",
+              "exchange.traderoutes.read",
+              false,
+              null,
+              "saved-trade-route.schema.json"),
+          new RelayOperation(
+              "POST",
+              "/trade-routes/saved-routes",
+              "/trade-routes/saved-routes",
+              "exchange.traderoutes.write",
+              false,
+              "saved-trade-route-write.schema.json#/$defs/create",
+              "saved-trade-route-write.schema.json#/$defs/written"),
+          new RelayOperation(
+              "POST",
+              "/trade-routes/saved-routes/{id}/label",
+              "/trade-routes/saved-routes/{id}/label",
+              "exchange.traderoutes.write",
+              false,
+              "saved-trade-route-write.schema.json#/$defs/label",
+              "saved-trade-route-write.schema.json#/$defs/written"),
+          new RelayOperation(
+              "POST",
+              "/trade-routes/saved-routes/{id}/content",
+              "/trade-routes/saved-routes/{id}/content",
+              "exchange.traderoutes.write",
+              false,
+              "saved-trade-route-write.schema.json#/$defs/content",
+              "saved-trade-route-write.schema.json#/$defs/written"),
+          new RelayOperation(
+              "POST",
+              "/trade-routes/saved-routes/{id}/delete",
+              "/trade-routes/saved-routes/{id}/delete",
+              "exchange.traderoutes.write",
+              false,
+              "saved-trade-route-write.schema.json#/$defs/delete",
+              "saved-trade-route-write.schema.json#/$defs/deleted"));
 
   /** The query parameters a paged relay operation passes on. */
   public static final @Unmodifiable List<String> PAGE_PARAMETERS = List.of("cursor", "limit");
@@ -755,12 +803,7 @@ public final class ExchangeSeam {
 
   /** The capability scopes no route demands (REQ-TXCH-002). */
   public static final @Unmodifiable Set<String> UNROUTED_SCOPES =
-      Set.of(
-          "exchange.traderoutes.read",
-          "exchange.traderoutes.write",
-          "exchange.traderoutes.fly",
-          "exchange.stopratings.read",
-          "exchange.stopratings.write");
+      Set.of("exchange.traderoutes.fly", "exchange.stopratings.read", "exchange.stopratings.write");
 
   /**
    * The registry gate's codes, each with the only status either side answers it with (REQ-XCH-025).

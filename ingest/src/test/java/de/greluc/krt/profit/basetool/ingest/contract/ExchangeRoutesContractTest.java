@@ -241,7 +241,11 @@ class ExchangeRoutesContractTest {
             "/exchange/v1/me/refinery-orders/changes",
             "/exchange/v1/me/ships/changes",
             "/exchange/v1/me/stock/changes",
-            "/exchange/v1/org-stock/changes");
+            "/exchange/v1/org-stock/changes",
+            "/exchange/v1/trade-routes/saved-routes",
+            "/exchange/v1/trade-routes/saved-routes/{id}/content",
+            "/exchange/v1/trade-routes/saved-routes/{id}/delete",
+            "/exchange/v1/trade-routes/saved-routes/{id}/label");
     assertThat(
             ExchangeRoutes.find("POST", "/exchange/v1/me/account-check")
                 .orElseThrow()

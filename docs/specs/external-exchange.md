@@ -87,6 +87,8 @@ The [bank contract](bank-exchange.md) specifies its accounts, bookings, requests
 | `POST /exchange/v1/job-orders/{id}/comment` | `exchange.joborders.write` | REQ-OXCH-005, REQ-OXCH-008 ([orders-exchange.md](orders-exchange.md)) |
 | `GET /exchange/v1/trade-routes/catalog` · `…/settings` | `exchange.traderoutes.plan` | REQ-TXCH-007, REQ-TXCH-008 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
 | `POST /exchange/v1/trade-routes/jobs/search` · `GET …/jobs/{id}` · `POST …/jobs/{id}/stop` | `exchange.traderoutes.plan` (+ `exchange.hangar.read` for a hangar ship) | REQ-TXCH-009…013 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
+| `GET /exchange/v1/trade-routes/saved-routes` · `GET …/{id}` | `exchange.traderoutes.read` | REQ-TXCH-017 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
+| `POST /exchange/v1/trade-routes/saved-routes` · `POST …/{id}/label` · `…/content` · `…/delete` | `exchange.traderoutes.write` | REQ-TXCH-017 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
 
 The three `org-stock` rows are built: the read, as a snapshot and a feed (REQ-XCH-042), with
 `exchange.orgstock.details` (REQ-XCH-043), the writes `book-in`, `book-out`, `sell`,

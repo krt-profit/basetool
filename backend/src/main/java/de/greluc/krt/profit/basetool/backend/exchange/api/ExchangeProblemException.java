@@ -102,6 +102,9 @@ public final class ExchangeProblemException extends DomainProblem {
   /** The route tool is switched off (REQ-TXCH-001). */
   public static final String TRADE_ROUTES_DISABLED = "TRADE_ROUTES_DISABLED";
 
+  /** The member has no saved trade route with the id. */
+  public static final String TRADE_ROUTE_NOT_FOUND = "TRADE_ROUTE_NOT_FOUND";
+
   /** {@code code} of a trade-route request that names a row that does not exist (400). */
   public static final String TRADE_ROUTE_UNKNOWN_REFERENCE = "TRADE_ROUTE_UNKNOWN_REFERENCE";
 
@@ -477,6 +480,16 @@ public final class ExchangeProblemException extends DomainProblem {
         "The catalogue domain has no snapshot yet.",
         Map.of(HttpHeaders.RETRY_AFTER, Long.toString(CATALOG_RETRY_AFTER_SECONDS)),
         Map.of());
+  }
+
+  /**
+   * Builds the refusal of a saved trade route the member does not have (REQ-TXCH-021).
+   *
+   * @return the refusal
+   */
+  public static @NotNull ExchangeProblemException tradeRouteNotFound() {
+    return new ExchangeProblemException(
+        HttpStatus.NOT_FOUND, TRADE_ROUTE_NOT_FOUND, "No such saved trade route.");
   }
 
   /**

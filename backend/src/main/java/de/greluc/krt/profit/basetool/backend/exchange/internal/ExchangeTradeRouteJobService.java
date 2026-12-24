@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteJobDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteRequestDto;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlanning;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import java.util.UUID;
@@ -58,7 +57,7 @@ public class ExchangeTradeRouteJobService {
         references.resolve(known -> requests.request(asked, "", known));
     return answers.job(
         request.calling(
-            () -> planning.search(caller.member(), channelOf(caller), request.value())));
+            () -> planning.search(caller.member(), TradeRouteChannel.of(caller), request.value())));
   }
 
   /**
@@ -70,7 +69,7 @@ public class ExchangeTradeRouteJobService {
    */
   @NotNull
   public ExchangeTradeRouteJobDto read(@NotNull UUID jobId, @NotNull ExchangeCaller caller) {
-    return answers.job(planning.read(caller.member(), channelOf(caller), jobId));
+    return answers.job(planning.read(caller.member(), TradeRouteChannel.of(caller), jobId));
   }
 
   /**
@@ -82,11 +81,6 @@ public class ExchangeTradeRouteJobService {
    */
   @NotNull
   public ExchangeTradeRouteJobDto stop(@NotNull UUID jobId, @NotNull ExchangeCaller caller) {
-    return answers.job(planning.stop(caller.member(), channelOf(caller), jobId));
-  }
-
-  @NotNull
-  private static RouteJobChannel channelOf(@NotNull ExchangeCaller caller) {
-    return new RouteJobChannel(caller.clientId());
+    return answers.job(planning.stop(caller.member(), TradeRouteChannel.of(caller), jobId));
   }
 }

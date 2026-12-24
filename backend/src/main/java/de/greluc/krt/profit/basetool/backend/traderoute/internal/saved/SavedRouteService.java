@@ -45,6 +45,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -181,6 +182,52 @@ public class SavedRouteService implements MemberRoutes {
   public StoredRoute read(@NotNull UUID memberId, @NotNull UUID routeId) {
     SavedRoute route = Entities.require(routes.findByIdAndUserId(routeId, memberId), NOT_FOUND);
     return new StoredRoute(routeId, route.getContentVersion(), route.getContent());
+  }
+
+  /**
+   * Lists a member's saved routes with their contents.
+   *
+   * @param memberId the member
+   * @return the routes, last opened first
+   */
+  @NotNull
+  @Unmodifiable
+  @Transactional(readOnly = true)
+  public List<SavedRouteContent> contents(@NotNull UUID memberId) {
+    return routes.findByUserIdOrderByLastOpenedAtDescIdAsc(memberId).stream()
+        .map(SavedRouteService::withContent)
+        .toList();
+  }
+
+  /**
+   * Reads a saved route with its content.
+   *
+   * @param memberId the member
+   * @param routeId the saved route
+   * @return the route
+   */
+  @NotNull
+  @Transactional(readOnly = true)
+  public SavedRouteContent content(@NotNull UUID memberId, @NotNull UUID routeId) {
+    return withContent(Entities.require(routes.findByIdAndUserId(routeId, memberId), NOT_FOUND));
+  }
+
+  /**
+   * Reads a saved route with its content and locks it until the caller's transaction ends.
+   *
+   * @param memberId the member
+   * @param routeId the saved route
+   * @return the route
+   */
+  @NotNull
+  @Transactional(propagation = Propagation.MANDATORY)
+  public SavedRouteContent lockedContent(@NotNull UUID memberId, @NotNull UUID routeId) {
+    return withContent(lockOwn(memberId, routeId));
+  }
+
+  @NotNull
+  private static SavedRouteContent withContent(@NotNull SavedRoute route) {
+    return new SavedRouteContent(summary(route), route.getContent());
   }
 
   /**

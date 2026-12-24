@@ -146,6 +146,14 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeRefin
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolveRequest;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolveResponse;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeRevocationRow;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteListDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteContentDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteCreateDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteDeleteDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteDeletedDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteLabelDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteWrittenDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStockChangeSet;
@@ -260,6 +268,26 @@ class ExchangeFieldRatchetTest {
           Map.entry(ExchangeTradeRouteSettingsDto.class, "trade-route-settings.schema.json"),
           Map.entry(ExchangeTradeRouteRequestDto.class, "trade-route-request.schema.json"),
           Map.entry(ExchangeTradeRouteJobDto.class, "trade-route-job.schema.json"),
+          Map.entry(ExchangeSavedTradeRouteDto.class, "saved-trade-route.schema.json"),
+          Map.entry(ExchangeSavedTradeRouteListDto.class, "saved-trade-route-list.schema.json"),
+          Map.entry(
+              ExchangeSavedTradeRouteCreateDto.class,
+              "saved-trade-route-write.schema.json#/$defs/create"),
+          Map.entry(
+              ExchangeSavedTradeRouteLabelDto.class,
+              "saved-trade-route-write.schema.json#/$defs/label"),
+          Map.entry(
+              ExchangeSavedTradeRouteContentDto.class,
+              "saved-trade-route-write.schema.json#/$defs/content"),
+          Map.entry(
+              ExchangeSavedTradeRouteDeleteDto.class,
+              "saved-trade-route-write.schema.json#/$defs/delete"),
+          Map.entry(
+              ExchangeSavedTradeRouteWrittenDto.class,
+              "saved-trade-route-write.schema.json#/$defs/written"),
+          Map.entry(
+              ExchangeSavedTradeRouteDeletedDto.class,
+              "saved-trade-route-write.schema.json#/$defs/deleted"),
           Map.entry(ExchangeChangeResultDto.class, "change-result.schema.json"),
           Map.entry(
               ExchangeBlueprintChangeSet.class, "change-set.schema.json#/$defs/blueprintChangeSet"),

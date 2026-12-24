@@ -43,6 +43,7 @@ the registry grants it to the client.
 | `exchange.joborders.write` | reading create options and creating, cancelling, retargeting or commenting on aUEC orders within the member's authority |
 | `exchange.patch.read` / `.write` | reading the latest patch change with its wipe list and the member's home-location prompt, and making the member's home-location choice; `.write` only with `.read` |
 | `exchange.traderoutes.plan` | searching trade routes and reading the catalogue and the member's stop times for them |
+| `exchange.traderoutes.read` / `.write` | reading the member's saved trade routes, and saving, renaming, replacing and deleting them; `.write` only with `.read` |
 
 `catalog/locations` needs `exchange.catalog.starmap.read` and `catalog/resolve` the read scope of
 the catalogue domain its `kind` resolves; until the [transition](resources/catalog.md#scopes) ends,
@@ -95,6 +96,8 @@ any exchange scope still passes.
   as a Logistician; switched on with the first grant of each scope.
 - [Trade routes](resources/trade-routes.md) — searching the best trade routes for a ship list, with
   the catalogue and the member's stop times.
+- [Saved trade routes](resources/saved-trade-routes.md) — the member's saved routes: reading,
+  saving, renaming, replacing and deleting them.
 
 ## Support
 

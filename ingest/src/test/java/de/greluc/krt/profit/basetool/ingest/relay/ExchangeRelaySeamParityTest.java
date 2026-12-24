@@ -320,7 +320,7 @@ class ExchangeRelaySeamParityTest {
     Map<String, String> routes = new TreeMap<>();
     ExchangeSeam.OPERATIONS.forEach(
         operation -> routes.put(operation.gateway(), operation.capability()));
-    assertThat(routes).as("one gateway route per relay operation").hasSize(71);
+    assertThat(routes).as("one gateway route per relay operation").hasSize(77);
     return routes;
   }
 
@@ -342,7 +342,7 @@ class ExchangeRelaySeamParityTest {
         scopes.add(route.capability());
       }
     }
-    assertThat(routes).hasSize(71).isEqualTo(new TreeMap<>(expected));
+    assertThat(routes).hasSize(77).isEqualTo(new TreeMap<>(expected));
     assertThat(scopes).doesNotContainAnyElementsOf(ExchangeSeam.ADDITIVE_SCOPES);
     assertThat(scopes).doesNotContainAnyElementsOf(ExchangeSeam.UNROUTED_SCOPES);
     scopes.addAll(ExchangeSeam.ADDITIVE_SCOPES);

@@ -400,7 +400,25 @@ public final class ExchangeRoutes {
           route(HttpMethod.POST, TRADE_ROUTES_PATH + "/jobs/search", "exchange.traderoutes.plan"),
           route(HttpMethod.GET, TRADE_ROUTES_PATH + "/jobs/{id}", "exchange.traderoutes.plan"),
           route(
-              HttpMethod.POST, TRADE_ROUTES_PATH + "/jobs/{id}/stop", "exchange.traderoutes.plan"));
+              HttpMethod.POST, TRADE_ROUTES_PATH + "/jobs/{id}/stop", "exchange.traderoutes.plan"),
+          route(HttpMethod.GET, TRADE_ROUTES_PATH + "/saved-routes", "exchange.traderoutes.read"),
+          route(
+              HttpMethod.GET,
+              TRADE_ROUTES_PATH + "/saved-routes/{id}",
+              "exchange.traderoutes.read"),
+          write(HttpMethod.POST, TRADE_ROUTES_PATH + "/saved-routes", "exchange.traderoutes.write"),
+          write(
+              HttpMethod.POST,
+              TRADE_ROUTES_PATH + "/saved-routes/{id}/label",
+              "exchange.traderoutes.write"),
+          write(
+              HttpMethod.POST,
+              TRADE_ROUTES_PATH + "/saved-routes/{id}/content",
+              "exchange.traderoutes.write"),
+          write(
+              HttpMethod.POST,
+              TRADE_ROUTES_PATH + "/saved-routes/{id}/delete",
+              "exchange.traderoutes.write"));
 
   /** The bank route family as a pattern, matched against the decoded path segments. */
   private static final PathPattern BANK_FAMILY =

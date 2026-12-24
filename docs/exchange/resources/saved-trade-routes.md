@@ -1,0 +1,67 @@
+# Saved trade routes
+
+The trade routes the member keeps in the Basetool, the same ones the web page shows. The reads need
+scope `exchange.traderoutes.read`, the writes `exchange.traderoutes.write`, which is granted only
+together with `.read`. Like the whole [trade-route family](trade-routes.md) they answer
+`404 TRADE_ROUTES_DISABLED` while the route tool is switched off.
+
+A client never sends a route of its own. It names a route one of **its own** jobs found; the
+Basetool takes the request, the stops and the figures from there.
+
+## Retention
+
+| Route | Retention class | What a client may do with it |
+| --- | --- | --- |
+| `GET …/saved-routes` and `GET …/saved-routes/{id}` | the member's own data | persist it; name and note are the member's words, so never log them |
+| the write answers | the member's own data | persist them |
+
+The retention class is a condition of the approval ([becoming a client](../onboarding.md)).
+
+## Reading
+
+`GET /exchange/v1/trade-routes/saved-routes` lists every saved route, the last opened first: name
+and note, the stops, the ships by type, the figures and the two counters. A member keeps at most
+50, so there are no pages.
+
+`GET /exchange/v1/trade-routes/saved-routes/{id}` adds the request and the whole snapshot, in the
+form a [job result](trade-routes.md) has. Nothing is computed: the figures are those of the last
+computation, at the data version `dataVersion` names. The read does not count as opening the route,
+so `lastOpenedAt` stays.
+
+An id that is unknown or belongs to another member is `404 TRADE_ROUTE_NOT_FOUND`.
+
+### Routes with a stored loadout
+
+A hangar ship may count with a loadout the member stored. A client that may not read loadouts gets
+such a route in the list with `figuresWithheld: true` and `null` for profit, duration and profit
+per hour, because they would tell what the loadout does. Its content, and every change to it, is
+`403 SCOPE_MISSING`. The same holds for a route that flies a ship's active loadout, as soon as the
+ship has one, so a route may close and open again without a change to it.
+
+In the request a client reads, every hangar ship carries `"loadout": {"kind": "DEFAULT"}`.
+
+## Writing
+
+Every write takes an `Idempotency-Key` and one unit of the daily write quota
+([idempotency keys](../sync-guide.md#idempotency-keys)).
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `POST …/saved-routes` | `jobId`, `routeIndex`, `name`, optional `note` | `201` with id and counters |
+| `POST …/saved-routes/{id}/label` | `name`, `note`, `labelVersion` | id and counters |
+| `POST …/saved-routes/{id}/content` | `jobId`, `routeIndex`, `contentVersion` | id and counters |
+| `POST …/saved-routes/{id}/delete` | `contentVersion` | the id |
+
+- The name holds 1 to 80 characters, the note up to 500. A label write replaces both: without a
+  `note` the route has none afterwards.
+- `jobId` names a job of the same client that ended at most 30 minutes ago, `routeIndex` one of the
+  routes in its result. An expired job is `404 TRADE_ROUTE_JOB_EXPIRED`, a job without such a route
+  `409 TRADE_ROUTE_BASE_NOT_USABLE`.
+- A body with any other property, such as stops, prices or a plan, is `400 SCHEMA_INVALID`.
+- The two counters are independent: a rename never conflicts with a new content. A stale one is
+  `409 VERSION_CONFLICT`; read the route again and let the member decide.
+- The 51st route is `409 TRADE_ROUTE_SAVED_LIMIT_REACHED`; nothing is saved.
+- A deletion is final.
+
+A change shows on the member's open web pages at once, and the Basetool's audit log names the
+client.

@@ -670,6 +670,30 @@ class ExchangeGoldenAnswerTest {
         post(
             "/trade-routes/jobs/7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/stop",
             fixture("trade-route-request/valid/ship-list-only.json")));
+    routes.put("route-get-saved-trade-routes", get("/trade-routes/saved-routes"));
+    routes.put(
+        "route-get-saved-trade-route",
+        get("/trade-routes/saved-routes/7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"));
+    routes.put(
+        "route-post-saved-trade-route",
+        post(
+            "/trade-routes/saved-routes",
+            fixture("saved-trade-route-write--create/valid/iron-run.json")));
+    routes.put(
+        "route-post-saved-trade-route-label",
+        post(
+            "/trade-routes/saved-routes/7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/label",
+            fixture("saved-trade-route-write--label/valid/new-name.json")));
+    routes.put(
+        "route-post-saved-trade-route-content",
+        post(
+            "/trade-routes/saved-routes/7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/content",
+            fixture("saved-trade-route-write--content/valid/next-result.json")));
+    routes.put(
+        "route-post-saved-trade-route-delete",
+        post(
+            "/trade-routes/saved-routes/7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/delete",
+            fixture("saved-trade-route-write--delete/valid/delete.json")));
     routes.put("route-get-openapi", get("/openapi.json"));
     routes.put("route-get-schema", get("/schemas/page.schema.json"));
     return routes;
@@ -805,6 +829,18 @@ class ExchangeGoldenAnswerTest {
             fixture("trade-route-job/valid/completed.json");
         case "POST /api/v1/exchange/trade-routes/jobs/{id}/stop" ->
             fixture("trade-route-job/valid/completed.json");
+        case "GET /api/v1/exchange/trade-routes/saved-routes" ->
+            fixture("saved-trade-route-list/valid/one-withheld.json");
+        case "GET /api/v1/exchange/trade-routes/saved-routes/{id}" ->
+            fixture("saved-trade-route/valid/iron-run.json");
+        case "POST /api/v1/exchange/trade-routes/saved-routes" ->
+            fixture("saved-trade-route-write--written/valid/saved.json");
+        case "POST /api/v1/exchange/trade-routes/saved-routes/{id}/label" ->
+            fixture("saved-trade-route-write--written/valid/saved.json");
+        case "POST /api/v1/exchange/trade-routes/saved-routes/{id}/content" ->
+            fixture("saved-trade-route-write--written/valid/saved.json");
+        case "POST /api/v1/exchange/trade-routes/saved-routes/{id}/delete" ->
+            fixture("saved-trade-route-write--deleted/valid/deleted.json");
         case "GET /api/v1/exchange/job-orders/create-options" ->
             fixture("job-order-create-options/valid/logistician.json");
         case "POST /api/v1/exchange/job-orders" ->

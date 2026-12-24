@@ -144,7 +144,7 @@
           "items": {
             "$ref": "#/$defs/route"
           },
-          "description": "The routes, the best first; a search adds up to nine alternatives."
+          "description": "The routes, the best first; a search adds up to four alternatives."
         },
         "refusal": {
           "type": [

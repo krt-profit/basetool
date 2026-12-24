@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeNamedDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradePlaceDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRatingDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteDto;
@@ -110,8 +111,14 @@ final class TradeRouteMapper {
         route.change() == null ? null : change(route.change()));
   }
 
+  /**
+   * Maps how long a route takes.
+   *
+   * @param route the route
+   * @return the duration with its reasons
+   */
   @NotNull
-  private static ExchangeTradeDurationDto duration(@NotNull TradeRoute route) {
+  static ExchangeTradeDurationDto duration(@NotNull TradeRoute route) {
     Set<String> reasons = new TreeSet<>();
     if (route.seconds() == null) {
       route.legs().stream()
@@ -136,11 +143,8 @@ final class TradeRouteMapper {
   @NotNull
   ExchangeTradeStopDto stop(@NotNull TradeRouteStop stop) {
     return new ExchangeTradeStopDto(
-        names.terminal(stop.terminalId(), stop.terminalName()),
-        names.placeOf(
-            stop.terminalId(),
-            stop.placeId(),
-            Objects.requireNonNullElse(stop.placeName(), stop.terminalName())),
+        terminal(stop),
+        placeOf(stop),
         nameOrNull(stop.starSystemName()),
         stop.locationKind(),
         rating(stop.danger()),
@@ -152,6 +156,31 @@ final class TradeRouteMapper {
         seconds(stop.surchargeSeconds()),
         seconds(stop.loadingSeconds()),
         codes(stop.estimates()));
+  }
+
+  /**
+   * Names the terminal of a stop.
+   *
+   * @param stop the stop
+   * @return its terminal
+   */
+  @NotNull
+  ExchangeTradeNamedDto terminal(@NotNull TradeRouteStop stop) {
+    return names.terminal(stop.terminalId(), stop.terminalName());
+  }
+
+  /**
+   * Names the place of a stop.
+   *
+   * @param stop the stop
+   * @return its place
+   */
+  @NotNull
+  ExchangeTradePlaceDto placeOf(@NotNull TradeRouteStop stop) {
+    return names.placeOf(
+        stop.terminalId(),
+        stop.placeId(),
+        Objects.requireNonNullElse(stop.placeName(), stop.terminalName()));
   }
 
   @NotNull

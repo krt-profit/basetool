@@ -312,7 +312,7 @@ class TradeRouteRequestMapper {
 
   @NotNull
   private ExchangeTradeShipEntryDto shown(@NotNull RouteShipEntry ship) {
-    RouteShipLoadout loadout = ship.loadout();
+    RouteShipLoadout loadout = loadouts.shown(ship.hangarShipId() != null);
     return new ExchangeTradeShipEntryDto(
         reference(ship.shipTypeId()),
         ship.count(),
