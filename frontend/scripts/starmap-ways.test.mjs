@@ -526,6 +526,121 @@ for (const size of [SIZE, PHONE]) {
     }
 }
 
+/** The part of a phone's map above a half-open sheet, with the buttons that lie on it. */
+const LOW_PHONE = {
+    width: 375,
+    height: 300,
+    touch: true,
+    covered: [
+        [12, 12, 249, 56],
+        [12, 72, 119, 116],
+        [319, 90, 363, 290],
+    ],
+};
+
+/** Stanton with four planets and Hurston with four moons, two stations and a crowd of outposts. */
+function crowded() {
+    const model = twoSystems();
+    const around = (angle, distance) => [distance * Math.cos(angle), distance * Math.sin(angle), 0];
+    const planets = ['Crusader', 'ArcCorp', 'microTech'].map((id, index) =>
+        object(id, 'CELESTIAL_BODY', around(2 * index + 2.5, HURSTON_AT * (1 + index)), {
+            body: 'PLANET',
+            radius: 1e6,
+        }),
+    );
+    const moons = ['Aberdeen', 'Arial', 'Ita', 'Magda'].map((id, index) =>
+        onHurston(id, 'CELESTIAL_BODY', around(1.6 * index + 0.8, 60_000 + 10_000 * index), {
+            body: 'MOON',
+            radius: 3e5,
+        }),
+    );
+    const camps = Array.from({ length: 30 }, (_, index) =>
+        onHurston(`camp-${index}`, 'OUTPOST', around(index * 0.7, 100 * (index % 10))),
+    );
+    model.setSystem({
+        id: 'stanton',
+        checksum: 'crowd',
+        tones: {},
+        objects: [
+            ...[...model.objects.values()].filter(({ systemId }) => systemId === 'stanton'),
+            ...planets,
+            ...moons,
+            ...camps,
+        ],
+    });
+    return model;
+}
+
+/** Lists what a text or mark must not lie on: names, badges, foreign markers and buttons. */
+const obstacles = ({ scene, markup }, { covered = [] }) => [
+    ...scene.labels.map(({ id, box }) => [`the name of ${id}`, box]),
+    ...drawnBoxes(markup, 'class="map-badge[^"]*"').map((box) => ['a badge', box]),
+    ...scene.nodes
+        .filter(({ own }) => !own)
+        .map(({ id, x, y, r }) => [`the marker of ${id}`, [x - r, y - r, x + r, y + r]]),
+    ...covered.map((box) => ['a button', box]),
+];
+
+/** The gap between a box and the nearest point of a line. */
+const gapTo = ([left, top, right, bottom], points) =>
+    Math.min(
+        ...points.slice(1).flatMap((to, index) =>
+            Array.from({ length: 101 }, (_, step) => {
+                const [x, y] = to.map(
+                    (end, axis) => points[index][axis] + ((end - points[index][axis]) * step) / 100,
+                );
+                return Math.hypot(
+                    Math.max(left - x, 0, x - right),
+                    Math.max(top - y, 0, y - bottom),
+                );
+            }),
+        ),
+    );
+
+for (const [name, View] of Object.entries(VIEWS)) {
+    for (const size of [SIZE, LOW_PHONE]) {
+        const points = ['hurston', 'Crusader', 'ArcCorp'];
+        const paths = [
+            way(points.slice(0, 2), { label: '\u2248 31,9 Gm · 3:44 min', look: 'measure' }),
+            way(points.slice(1), { label: '\u2248 42,3 Gm · 4:48 min', look: 'measure' }),
+        ];
+        const badges = points.map((on, index) => badge(on, 'ABC'[index]));
+        const drawn = draw(crowded(), 'stanton', { paths, badges }, { view: new View(), size });
+        for (const { label, runs } of drawn.overlay.paths) {
+            if (label === null) continue;
+            for (const [what, box] of obstacles(drawn, size)) {
+                assert.ok(
+                    !covers(label.box, box),
+                    `${name}, ${size.width}: ${label.text} on ${what}`,
+                );
+            }
+            const gap = Math.min(...runs.map((run) => gapTo(label.box, run.points)));
+            const most = name === 'schema' ? 40 : 31;
+            assert.ok(
+                gap <= most,
+                `${name}, ${size.width}: ${label.text} lies ${gap} px off its line`,
+            );
+        }
+        if (size === SIZE) {
+            assert.ok(
+                drawn.overlay.paths.some(({ label }) => label !== null),
+                `${name} writes a text where there is room`,
+            );
+        }
+
+        const leaving = {
+            paths: [way(['lorville', 'Crusader'], { next: 'B', look: 'measure' })],
+            badges: [badge('lorville', 'A')],
+        };
+        const planet = draw(crowded(), 'hurston', leaving, { view: new View(), size });
+        const [{ at, width }] = planet.overlay.exits;
+        const mark = [at[0] - width / 2, at[1] - 11, at[0] + width / 2, at[1] + 11];
+        for (const [what, box] of obstacles(planet, size)) {
+            assert.ok(!covers(mark, box), `${name}, ${size.width}: the exit mark lies on ${what}`);
+        }
+    }
+}
+
 {
     const covered = { ...SIZE, covered: [] };
     const data = { badges: [badge('everus', 'A')] };

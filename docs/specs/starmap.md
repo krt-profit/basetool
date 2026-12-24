@@ -116,7 +116,10 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   second badge of one place may stand beyond the first. A name keeps clear of them and starts beyond
   its own. In *Schema* the badges stand left of the marker, or right of it where the left is cut, and
   the signs between marker and name. Only where nothing is free do they take the spot that covers
-  least. The text of a way keeps clear of them and of the sign on the way.
+  least.
+- The text of a way stands beside its line and on no name, marker, badge, sign, button or other text.
+  Without such a spot it is left out; the panel has the number. The mark where a way leaves the level
+  stands at the nearest free spot around its place.
 
 **Acceptance**
 
@@ -125,6 +128,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   three views.
 - [x] In all three views, a badge beside signs, beside another badge or near a neighbour lies on no
   name, sign, badge or foreign marker (`starmap-ways.test.mjs`).
+- [x] In all three views, on a phone and a desktop, the text of a way and the mark where it leaves the
+  level lie on no name, marker, badge or button (`starmap-ways.test.mjs`).
 - [x] No button and no filter chip lies on a marker or name of a level as it opens, in all three views
   (`starmap-scene.test.mjs`, `starmap-steps.test.mjs`).
 - [x] In *Schema* a badge at the root lies whole on the map, also before a way exists

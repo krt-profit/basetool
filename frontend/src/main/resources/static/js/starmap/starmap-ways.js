@@ -55,7 +55,8 @@ import { mapText } from '/js/starmap/starmap-text.js';
  * @property {WayRun[]} runs its lines
  * @property {LayerState} state how it is drawn
  * @property {LayerPath['look']} look the colour and stroke
- * @property {{ at: ScreenPoint, text: string, box: ScreenBox } | null} label its text, `at` the middle
+ * @property {{ at: ScreenPoint, text: string, box: ScreenBox } | null} label its text, `at` the middle;
+ *     null without a text or without room for it
  * @property {{ at: ScreenPoint, angle: number }} middle the middle of its longest line, and the
  *     direction there in degrees
  * @property {LayerPath} path the way of the layer
@@ -116,14 +117,17 @@ import { mapText } from '/js/starmap/starmap-text.js';
 /** How far a way there and a way back lie from the middle between them, in pixels. */
 const LANE = 4;
 
-/** The room of the text of a way, in pixels. */
-const WAY_TEXT = { character: 6.4, height: 13, gap: 5 };
+/** The room of the text of a way, and how far it stands off its line at most, in pixels. */
+const WAY_TEXT = { character: 6.4, height: 13, gap: 5, reach: 30 };
 
 /** Where on its longest line the text of a way may stand, the best place first. */
 const TEXT_PLACES = [0.5, 0.35, 0.65, 0.2, 0.8];
 
 /** The size of an exit mark, and how far it stands off its gateway, in pixels. */
 const EXIT = { character: 6.6, padding: 20, height: 22, touch: 44, gap: 28 };
+
+/** How the search for the spot of an exit mark widens around its gateway; `step` is in pixels. */
+const EXIT_SEARCH = { step: 24, rings: 14, turns: 12 };
 
 /**
  * Splits a way into its steps. A view that leaves the waypoints out goes straight from one end or
@@ -236,14 +240,17 @@ function beyond(near, line, taken) {
 }
 
 /**
- * Places the text of a way beside its longest line, where it covers the least.
+ * Places the text of a way beside its longest line, where nothing else lies. It may stand
+ * beyond a sign or badge, but only so far that it still seems to belong to its line. In a view that
+ * draws its ways straight down rows, any distance does.
  *
  * @param {ScreenPoint[]} line the line
  * @param {string} text the text
  * @param {WayGround} ground the level
- * @returns {{ at: ScreenPoint, text: string, box: ScreenBox }} the placed text
+ * @returns {{ at: ScreenPoint, text: string, box: ScreenBox } | null} the placed text, or null
+ *     without a free spot
  */
-function placeText(line, text, { size, taken }) {
+function placeText(line, text, { frame, size, taken }) {
     const width = text.length * WAY_TEXT.character;
     const [beside, above] = [width / 2 + WAY_TEXT.gap, WAY_TEXT.height / 2 + WAY_TEXT.gap];
     const spot = (/** @type {number} */ x, /** @type {number} */ y) => ({
@@ -258,12 +265,18 @@ function placeText(line, text, { size, taken }) {
         spot(x - beside, y),
         spot(x + beside, y),
     ]);
+    const most = width / 2 + (frame.direct ? Infinity : WAY_TEXT.reach);
     const far = places.flatMap(([x, y]) =>
-        [spot(x - beside, y), spot(x + beside, y)].map(({ box }) => spot(beyond(box, x, taken), y)),
+        [spot(x - beside, y), spot(x + beside, y)]
+            .map(({ box }) => beyond(box, x, taken))
+            .filter((middle) => Math.abs(middle - x) <= most)
+            .map((middle) => spot(middle, y)),
     );
-    const placed = leastCovered([...near, ...far], roomCost(size, taken));
-    taken.push(placed.box);
-    return placed;
+    const cost = roomCost(size, taken);
+    const free = [...near, ...far].find(({ box }) => cost(box) === 0);
+    if (!free) return null;
+    taken.push(free.box);
+    return free;
 }
 
 /**
@@ -329,11 +342,19 @@ function placeExits(crossings, { model, size, taken }) {
             : `${[mapText('exit', name), ...next].join(' · ')} ›`;
         const width = text.length * EXIT.character + EXIT.padding;
         const [beside, below] = [start.r + EXIT.gap / 2 + width / 2, start.r + EXIT.gap];
+        const around = Array.from({ length: EXIT_SEARCH.rings }, (_, ring) =>
+            Array.from({ length: EXIT_SEARCH.turns }, (_, turn) => {
+                const angle = (turn * 2 * Math.PI) / EXIT_SEARCH.turns;
+                const reach = below + (ring + 1) * EXIT_SEARCH.step;
+                return [start.x + reach * Math.cos(angle), start.y + reach * Math.sin(angle)];
+            }),
+        ).flat();
         const spots = [
             [start.x, start.y + below],
             [start.x, start.y - below],
             [start.x - beside, start.y],
             [start.x + beside, start.y],
+            ...around,
         ].map(([x, y]) => {
             const half = width / 2;
             const cx = Math.max(half, Math.min(Math.max(half, size.width - half), x));
@@ -342,7 +363,8 @@ function placeExits(crossings, { model, size, taken }) {
                 box: boxAround(cx, y, width, EXIT.height),
             };
         });
-        const { at, box } = leastCovered(spots, roomCost(size, taken));
+        const cost = roomCost(size, taken);
+        const { at, box } = spots.find((spot) => cost(spot.box) === 0) ?? leastCovered(spots, cost);
         taken.push(box);
         return { at, width, to, text };
     });
