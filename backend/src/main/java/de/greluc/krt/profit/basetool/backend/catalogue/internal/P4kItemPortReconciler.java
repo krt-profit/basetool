@@ -106,8 +106,20 @@ class P4kItemPortReconciler extends P4kItemListReconciler<P4kItemPort, P4kItemPo
 
   @Override
   @NotNull
-  Port unattestedRow(@NotNull P4kItemPort entry) {
-    return unattested(Port.of(entry));
+  List<Port> unattestedRows(@NotNull List<P4kItemPort> entries) {
+    return entries.stream().map(Port::of).map(this::unattested).toList();
+  }
+
+  /**
+   * Counts the ports at the place of another one, since the table holds one port per container and
+   * ordinal.
+   *
+   * @param entries the ports
+   * @return the ports beyond the first of each place
+   */
+  @Override
+  int conflicts(@NotNull List<P4kItemPort> entries) {
+    return entries.size() - (int) entries.stream().map(this::key).distinct().count();
   }
 
   @Override

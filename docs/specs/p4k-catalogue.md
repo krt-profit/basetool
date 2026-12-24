@@ -3898,7 +3898,8 @@ The reduced catalogue's `items[].defaultMountEditability` (p4kx 0.5.1) counts an
 the default loadouts of the surveyed vehicles by flag state, per vehicle in `byVehicle[]`. The
 import stores it in `game_item_default_mount` (`V488`): one row per item and vehicle GUID with the
 mounts on a port flagged `editable` and on a port flagged `uneditable` (the fixed mounts); the
-counts of several rows of one GUID are summed, and a vehicle with neither stores no row. A row
+counts of several rows of one GUID are summed, and a vehicle with neither stores no row, whether
+the export or a correction says so and also in a list that stays as stored (REQ-P4K-092). A row
 without a readable vehicle GUID or count makes the whole cell unreadable.
 `presentUnmarked`, `absentFlags`, `nullFlags`, `conflicting`, `unreadableFlags`, `swapOnly` and a
 cell that holds no value prove no editable port and add nothing. The vehicle GUID is the P4K GUID
@@ -4314,6 +4315,8 @@ Personensuche and reviewed by hand on an erasure. The live corrections per sourc
   are refused.
 - [x] One count of an item's mounts on a vehicle is corrected alone
   (`defaultMounts.vehicles[vehicleGuid=…].editable`); a count below zero or a `null` changes nothing.
+- [x] A value a list's table cannot hold, such as a fire rate of 0, a port without a name or a size
+  below 0, is refused with `400`, and the answer names the field.
 - [x] A second live correction on the same address and source is refused; a lifted one does not
   block a new one.
 
@@ -4337,10 +4340,13 @@ reconcilers.
 A correction is stored, or opens the case `CORRECTION_TARGET_MISSING` (REQ-P4K-094) and changes
 nothing:
 
+- **The corrections of a record are judged together**, so the outcome does not depend on the order
+  they were made in. One that cannot be stored is left out, and the others are judged again without
+  it.
 - **A stat** is stored even while its source holds a cell the catalogue cannot read, the corrected
-  one included (REQ-P4K-003), as long as the correction settles its value. A stat built from several
-  values, as a weapon's damage from its damage types, is computed only when each other one can be
-  read; a correction of the whole object (`stats.weapon.ammo.damage`) settles all of them.
+  one included (REQ-P4K-003), as long as the corrections settle its value. A stat built from several
+  values, as a weapon's damage from its damage types, is computed only when each one can be read or
+  is corrected; a correction of the whole object (`stats.weapon.ammo.damage`) settles all of them.
 - **A list the import writes** (REQ-P4K-003) takes a correction at its place in the catalogue's list,
   a repeated key included. An entry the correction removes goes whatever the mass guard says
   (REQ-P4K-012).
@@ -4350,6 +4356,13 @@ nothing:
   a row of the list cannot be placed or the list's dataset is not complete, no entry is certain. A
   correction of a whole entry or of the whole list waits for a catalogue the import can read. The
   list has no attestation (REQ-P4K-085).
+- **A list its table would refuse** is not written with the correction that causes it: two ports of
+  one container at one place, or two rows of one vehicle whose counts add up to more than the column
+  holds. The list is stored without that correction. A value that no list could hold is refused when
+  the correction is made (REQ-P4K-091); one stored before opens the case.
+- **The stored item** a list belongs to is the one that holds the record's GUID or moves to it in
+  this run (REQ-P4K-055), so a correction reaches its entry in the run of the move. A list whose
+  stored item is not the only one is left as it is.
 - **A value table** (REQ-P4K-119) is written only while its dataset is complete, so a correction of it
   waits for such a catalogue.
 - **A `null` at a path that ends at a list entry**, which a stored correction may hold, reaches
@@ -4368,18 +4381,27 @@ reports the corrections and stores nothing of them.
 - [x] A corrected stat, fire mode, default mount and port is stored while another cell of its source,
   or its own, cannot be read; what no correction reaches stays as it is stored.
 - [x] Whichever single cell of an item's rows the catalogue cannot read, with and without
-  corrections, no stored value of its lists, stats, facts and resource values is lost or moved.
+  corrections, no stored value of its lists, stats, facts and value tables is lost or moved; each
+  correction is stored or has its case, a preview reports the same, and a second APPLY changes
+  nothing.
 - [x] A correction in a kept list whose entry is missing or whose key repeats changes nothing and
   opens `CORRECTION_TARGET_MISSING`; in a list the import reads it changes the entry at its place.
 - [x] A correction of one damage type beside an unreadable one stores nothing and opens the case; one
-  of the whole damage is stored.
+  of the whole damage, or one of each unreadable type in either order, is stored.
+- [x] A mount count corrected to 0 beside a count of 0 stores no row, in a list the import reads and
+  in one that stays, and the preview reports the same.
+- [x] A correction that puts a port at a taken place opens the case, and the run stores the list
+  without it.
+- [x] A correction in the kept list of an item whose GUID moves to another row applies in that run,
+  to that row.
 - [x] A stored `null` at the place of a list entry opens the case, and the run goes on.
 
 **Enforced by:** `P4kCorrectionImportTest`, `P4kCorrectedStatImportTest`,
 `P4kUnreadableCellImportTest`, `P4kWeaponModeImportTest`, `P4kDefaultMountImportTest`,
-`P4kItemPortImportTest`, `P4kRecordPathsTest` · **Code:** `P4kCorrectionOverlay`,
-`P4kRecordCorrections`, `P4kKeptEntries`, `P4kKeptLists`, `P4kUnreadStats`, `P4kItemListReconciler`,
-`P4kImportService`, `P4kImportReport` · **ADR:**
+`P4kItemPortImportTest`, `P4kMovedItemListImportTest`, `P4kRecordPathsTest` ·
+**Code:** `P4kCorrectionOverlay`, `P4kLaidCorrections`, `P4kRecordCorrections`, `P4kKeptEntries`,
+`P4kRecordLists`, `P4kUnreadStats`, `P4kItemListReconciler`, `P4kImportService`, `P4kImportReport` ·
+**ADR:**
 [ADR-0454](../adr/0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md) · **Issues:** #3092
 
 ### REQ-P4K-093 — curators make, change and lift corrections through the API, audited

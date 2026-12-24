@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCellSpecimen.Cell;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCellSpecimen.Fault;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
@@ -33,12 +34,15 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -48,9 +52,10 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Whatever cell of an item's rows the export cannot read, an APPLY loses and moves nothing
- * (REQ-P4K-003, REQ-P4K-092): each stored value stays, or is the one a correction gives it. One
- * export holds a copy of {@link P4kCellSpecimen} per cell, each with that one cell unreadable, once
- * without and once with corrections.
+ * (REQ-P4K-003, REQ-P4K-092): each stored value stays, or is the one a correction gives it, and a
+ * correction whose value is not stored has opened its case. One export holds a copy of {@link
+ * P4kCellSpecimen} per cell, each with that one cell unreadable, once without corrections and,
+ * where the cell stands in a dataset a correction reaches, once with them.
  */
 @SpringBootTest
 @Transactional
@@ -58,14 +63,21 @@ class P4kUnreadableCellImportTest {
 
   /** The tables the specimen's rows feed, each with the columns that order an item's rows. */
   private static final Map<String, String> TABLES =
-      Map.of(
-          "game_item_weapon_mode", "position",
-          "game_item_port", "container, ordinal",
-          "game_item_default_mount", "vehicle_guid",
-          "game_item_stat", "property",
-          "game_item_fact", "fact",
-          "game_item_signature", "game_item_id",
-          "game_item_resource_output", "game_item_id");
+      Map.ofEntries(
+          Map.entry("game_item_weapon_mode", "position"),
+          Map.entry("game_item_port", "container, ordinal"),
+          Map.entry("game_item_default_mount", "vehicle_guid"),
+          Map.entry("game_item_stat", "property"),
+          Map.entry("game_item_fact", "fact"),
+          Map.entry("game_item_tags", "game_item_id"),
+          Map.entry("game_item_cargo_grid", "game_item_id"),
+          Map.entry("game_item_flight_controller", "game_item_id"),
+          Map.entry("game_item_fuel_capacity", "game_item_id"),
+          Map.entry("game_item_mining_laser", "game_item_id"),
+          Map.entry("game_item_missile", "game_item_id"),
+          Map.entry("game_item_pilot_control", "game_item_id"),
+          Map.entry("game_item_resource_output", "game_item_id"),
+          Map.entry("game_item_signature", "game_item_id"));
 
   /** The columns that hold no value of the catalogue, or tell only whether it is attested. */
   private static final Set<String> IGNORED =
@@ -74,21 +86,21 @@ class P4kUnreadableCellImportTest {
   /** The column of a snapshot's query naming the item. */
   private static final String ITEM = "item_guid";
 
-  /** The corrections of a corrected copy besides its mounts: paths and JSON values. */
-  private static final Map<String, String> CORRECTIONS =
-      Map.ofEntries(
-          Map.entry("stats.weapon.fireModes[0].fireRate", "1234.0"),
-          Map.entry("stats.weapon.fireModes[2].fireRate", "4321.0"),
-          Map.entry("stats.weapon.fireModes[4].pellets", "77"),
-          Map.entry("stats.weapon.ammo.damage.energy", "99.0"),
-          Map.entry("stats.weapon.fireActions[0].fireRate", "555.0"),
-          Map.entry("stats.health", "777.0"),
-          Map.entry("ports.ports[0].maxSize", "7"),
-          Map.entry("ports.ports[1].minSize", "1"));
-
-  /** The mounts a corrected copy states for the second vehicle of its list. */
-  private static final String CORRECTED_MOUNTS =
-      "{\"vehicleGuid\":\"db599a7a-7d25-4045-b770-c0c0ab3538e6\",\"editable\":9,\"fixed\":3}";
+  /** The corrections of a corrected copy, the last one of the second vehicle of its mounts. */
+  private static final List<Correction> CORRECTIONS =
+      List.of(
+          new Correction("stats.weapon.fireModes[0].fireRate", null, "1234.0"),
+          new Correction("stats.weapon.fireModes[2].fireRate", null, "4321.0"),
+          new Correction("stats.weapon.fireModes[4].pellets", null, "77"),
+          new Correction("stats.weapon.ammo.damage.energy", null, "99.0"),
+          new Correction("stats.weapon.fireActions[0].fireRate", null, "555.0"),
+          new Correction("stats.health", null, "777.0"),
+          new Correction("ports.ports[0].maxSize", null, "7"),
+          new Correction("ports.ports[1].minSize", null, "1"),
+          new Correction(
+              "defaultMounts.vehicles",
+              1,
+              "{\"vehicleGuid\":\"db599a7a-7d25-4045-b770-c0c0ab3538e6\",\"editable\":9,\"fixed\":3}"));
 
   /** How many differences a failure shows. */
   private static final int SHOWN = 60;
@@ -96,20 +108,43 @@ class P4kUnreadableCellImportTest {
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
   @Autowired private P4kCorrectionRepository correctionRepository;
+  @Autowired private P4kReviewCaseRepository caseRepository;
+  @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private GameItemRepository gameItemRepository;
   @Autowired private EntityManager entityManager;
   @Autowired private JdbcTemplate jdbc;
+
+  /**
+   * A correction of a copy.
+   *
+   * @param path the field path
+   * @param index the list index, or {@code null}
+   * @param value the corrected value as JSON
+   */
+  private record Correction(@NotNull String path, @Nullable Integer index, @NotNull String value) {}
 
   /**
    * A copy of the specimen.
    *
    * @param guid the copy's GUID
    * @param recordIndex the copy's record index
-   * @param unread the cell its export cannot read
-   * @param corrected whether {@link #CORRECTIONS} and {@link #CORRECTED_MOUNTS} apply to it
+   * @param unread the cell its export cannot read, or {@code null}
+   * @param corrections the corrections of the copy
    */
   private record Copy(
-      @NotNull UUID guid, long recordIndex, @NotNull Cell unread, boolean corrected) {}
+      @NotNull UUID guid,
+      long recordIndex,
+      @Nullable Cell unread,
+      @NotNull List<Correction> corrections) {}
+
+  /**
+   * A stored value of an item.
+   *
+   * @param table the table
+   * @param row the row's place among the item's rows of the table
+   * @param column the column
+   */
+  private record Place(@NotNull String table, int row, @NotNull String column) {}
 
   @Test
   void anUnreadableCellOfAnItem_losesAndMovesNoStoredValue() {
@@ -122,108 +157,202 @@ class P4kUnreadableCellImportTest {
   }
 
   /**
-   * Applies the readable export, the one with a cell unreadable in each copy, and the readable one
-   * with the corrections again; the last tells what each correction may change.
+   * Applies the readable export, the one with a cell broken in each copy twice, and the readable
+   * one with the corrections again; the last tells what each correction may change.
    *
-   * @param chosen the cells to make unreadable
+   * @param chosen the cells to break
    */
   private void assertNothingLostOrMoved(@NotNull Predicate<Cell> chosen) {
     P4kCellSpecimen specimen = new P4kCellSpecimen();
-    List<Copy> copies = copies(specimen, chosen);
+    final List<Copy> copies =
+        copies(specimen.cells(Fault.UNREADABLE).stream().filter(chosen).toList());
+    final byte[] readable = export(specimen, copies, false);
+    final byte[] broken = export(specimen, copies, true);
     P4kImportRuns runs = new P4kImportRuns(service, jobRepository);
-    byte[] readable = export(specimen, copies, false);
     runs.apply(readable, false, true);
-    final Map<UUID, Map<String, List<Map<String, String>>>> before = snapshot();
-    copies.stream().filter(Copy::corrected).forEach(copy -> correct(copy.guid()));
+    final Map<UUID, Map<Place, String>> before = snapshot();
+    final Map<UUID, Map<UUID, Correction>> made = new HashMap<>();
+    copies.forEach(copy -> made.put(copy.guid(), correct(copy)));
 
-    runs.apply(export(specimen, copies, true), false, true);
-    final Map<UUID, Map<String, List<Map<String, String>>>> after = snapshot();
+    List<String> previewed = reported(runs.previewWithReport(broken).changes());
+    List<String> applied = reported(apply(runs, broken));
+    final Map<UUID, Map<Place, String>> after = snapshot();
+    final Set<UUID> missed = missedCorrections();
+    List<String> repeated = reported(apply(runs, broken));
+    final Map<UUID, Map<Place, String>> again = snapshot();
+    final Set<UUID> missedAgain = missedCorrections();
     runs.apply(readable, false, true);
-    final Map<UUID, Map<String, List<Map<String, String>>>> corrected = snapshot();
+    final Map<UUID, Map<Place, String>> corrected = snapshot();
 
+    Map<Correction, Set<Place>> reach = new HashMap<>();
+    copies.stream()
+        .filter(copy -> copy.unread() == null)
+        .forEach(copy ->
+            reach.put(
+                copy.corrections().getFirst(),
+                changed(before.get(copy.guid()), corrected.get(copy.guid()))));
+    assertThat(reach.values()).hasSameSizeAs(CORRECTIONS).noneMatch(Set::isEmpty);
     List<String> differences = new ArrayList<>();
     for (Copy copy : copies) {
-      assertThat(before.get(copy.guid())).hasSameSizeAs(TABLES.keySet());
-      for (String table : TABLES.keySet()) {
-        differences(
-                before.get(copy.guid()).get(table),
-                after.getOrDefault(copy.guid(), Map.of()).getOrDefault(table, List.of()),
-                corrected.get(copy.guid()).get(table))
-            .map(difference ->
-                copy.unread()
-                    + (copy.corrected() ? " corrected: " : ": ")
-                    + table
-                    + ' '
-                    + difference)
-            .forEach(differences::add);
-      }
+      assertThat(before.get(copy.guid()).keySet().stream().map(Place::table).distinct())
+          .hasSameSizeAs(TABLES.keySet());
+      Map<Correction, Boolean> stored = new HashMap<>();
+      made.get(copy.guid())
+          .forEach((id, correction) -> stored.put(correction, !missed.contains(id)));
+      differences(
+              before.get(copy.guid()),
+              after.getOrDefault(copy.guid(), Map.of()),
+              corrected.get(copy.guid()),
+              place ->
+                  stored.entrySet().stream()
+                      .filter(entry -> reach.get(entry.getKey()).contains(place))
+                      .map(Map.Entry::getValue)
+                      .collect(Collectors.toSet()))
+          .map(
+              difference -> copy.unread() + (stored.isEmpty() ? ": " : " corrected: ") + difference)
+          .forEach(differences::add);
     }
     assertThat(differences.stream().limit(SHOWN))
         .as("%d differences in %d copies", differences.size(), copies.size())
         .isEmpty();
+    assertThat(applied).as("the APPLY reports what the preview did").isEqualTo(previewed);
+    assertThat(again).as("a second APPLY changes nothing").isEqualTo(after);
+    assertThat(missedAgain).isEqualTo(missed);
+    assertThat(repeated)
+        .filteredOn(line -> line.startsWith("CORRECTED"))
+        .isEqualTo(applied.stream().filter(line -> line.startsWith("CORRECTED")).toList());
   }
 
-  private void correct(@NotNull UUID item) {
-    CORRECTIONS.forEach((path, value) ->
-        correctionRepository.save(
-            P4kTestCorrections.curators(P4kKind.ITEM, item, path, null, value)));
-    correctionRepository.save(
-        P4kTestCorrections.curators(
-            P4kKind.ITEM, item, "defaultMounts.vehicles", 1, CORRECTED_MOUNTS));
+  @NotNull
+  private List<P4kImportChange> apply(@NotNull P4kImportRuns runs, byte @NotNull [] export) {
+    return P4kImportRuns.report(
+        changeRepository, Objects.requireNonNull(runs.apply(export, false, true).runId()));
   }
 
   /**
-   * Lists the values of an item's rows in one table that are neither the stored nor the corrected
-   * ones.
+   * Describes the report rows of the copies; the fixture's items are listed by a preview only.
    *
-   * @param before the rows before the run
-   * @param after the rows after it
-   * @param corrected the rows with every correction applied
+   * @param changes the report rows
+   * @return one line per row
+   */
+  @NotNull
+  private static List<String> reported(@NotNull List<P4kImportChange> changes) {
+    return P4kImportRuns.lines(changes, P4kKind.ITEM).stream()
+        .filter(line -> line.contains(P4kCellSpecimen.CLASS_NAME))
+        .toList();
+  }
+
+  /**
+   * Lists the corrections the last run did not store.
+   *
+   * @return the ids of the corrections with an open case of the reason
+   */
+  @NotNull
+  private Set<UUID> missedCorrections() {
+    entityManager.flush();
+    entityManager.clear();
+    return caseRepository.findByReasonIn(Set.of(P4kReviewReason.CORRECTION_TARGET_MISSING)).stream()
+        .map(P4kReviewCase::getCorrectionId)
+        .collect(Collectors.toSet());
+  }
+
+  @NotNull
+  private Map<UUID, Correction> correct(@NotNull Copy copy) {
+    Map<UUID, Correction> made = new HashMap<>();
+    for (Correction correction : copy.corrections()) {
+      made.put(
+          correctionRepository
+              .save(
+                  P4kTestCorrections.curators(
+                      P4kKind.ITEM,
+                      copy.guid(),
+                      correction.path(),
+                      correction.index(),
+                      correction.value()))
+              .getId(),
+          correction);
+    }
+    return made;
+  }
+
+  @NotNull
+  private static Set<Place> changed(
+      @NotNull Map<Place, String> before, @NotNull Map<Place, String> after) {
+    return before.entrySet().stream()
+        .filter(stored -> !stored.getValue().equals(after.get(stored.getKey())))
+        .map(Map.Entry::getKey)
+        .collect(Collectors.toSet());
+  }
+
+  /**
+   * Lists the values of an item that are not the ones the run had to store: the corrected one where
+   * every correction reaching the value is stored, the earlier one where none is, and either where
+   * only some are.
+   *
+   * @param before the values before the run
+   * @param after the values after it
+   * @param corrected the values with every correction applied
+   * @param stored whether the corrections reaching a value are stored
    * @return one line per difference
    */
   @NotNull
   private static Stream<String> differences(
-      @NotNull List<Map<String, String>> before,
-      @NotNull List<Map<String, String>> after,
-      @NotNull List<Map<String, String>> corrected) {
-    if (after.size() != before.size()) {
-      return Stream.of(before.size() + " rows -> " + after.size());
-    }
-    List<String> lines = new ArrayList<>();
-    for (int row = 0; row < before.size(); row++) {
-      for (Map.Entry<String, String> stored : before.get(row).entrySet()) {
-        String column = stored.getKey();
-        String now = after.get(row).get(column);
-        if (!stored.getValue().equals(now) && !corrected.get(row).get(column).equals(now)) {
-          lines.add("[" + row + "]." + column + " " + stored.getValue() + " -> " + now);
-        }
-      }
-    }
-    return lines.stream();
+      @NotNull Map<Place, String> before,
+      @NotNull Map<Place, String> after,
+      @NotNull Map<Place, String> corrected,
+      @NotNull Function<Place, Set<Boolean>> stored) {
+    return Stream.concat(before.keySet().stream(), after.keySet().stream())
+        .distinct()
+        .filter(place -> {
+          String now = after.get(place);
+          Set<Boolean> reaching = stored.apply(place);
+          boolean kept = Objects.equals(before.get(place), now);
+          boolean replaced = Objects.equals(corrected.get(place), now);
+          return reaching.size() > 1
+              ? !kept && !replaced
+              : reaching.contains(true) ? !replaced : !kept;
+        })
+        .map(place ->
+            place
+                + " "
+                + before.get(place)
+                + " -> "
+                + after.get(place)
+                + " instead of "
+                + corrected.get(place));
   }
 
   /**
-   * Makes two copies of the specimen per cell, one of them corrected, and saves their items.
+   * Makes a copy of the specimen per cell, a second one with every correction where they reach the
+   * cell's dataset, and a readable one per correction, and saves their items.
    *
-   * @param specimen the specimen
-   * @param chosen the cells
+   * @param cells the cells
    * @return the copies
    */
   @NotNull
-  private List<Copy> copies(@NotNull P4kCellSpecimen specimen, @NotNull Predicate<Cell> chosen) {
+  private List<Copy> copies(@NotNull List<Cell> cells) {
     List<Copy> copies = new ArrayList<>();
-    for (Cell cell : specimen.cells().stream().filter(chosen).toList()) {
-      for (boolean corrected : new boolean[] {false, true}) {
-        copies.add(
-            new Copy(
-                UUID.randomUUID(),
-                P4kCellSpecimen.FIRST_RECORD + (long) copies.size() * P4kCellSpecimen.RECORDS,
-                cell,
-                corrected));
+    for (Cell cell : cells) {
+      copies.add(copy(copies.size(), cell, List.of()));
+      if (cell.isNearCorrections()) {
+        copies.add(copy(copies.size(), cell, CORRECTIONS));
       }
+    }
+    for (Correction correction : CORRECTIONS) {
+      copies.add(copy(copies.size(), null, List.of(correction)));
     }
     gameItemRepository.saveAll(copies.stream().map(P4kUnreadableCellImportTest::item).toList());
     return copies;
+  }
+
+  @NotNull
+  private static Copy copy(
+      int place, @Nullable Cell unread, @NotNull List<Correction> corrections) {
+    return new Copy(
+        UUID.randomUUID(),
+        P4kCellSpecimen.FIRST_RECORD + (long) place * P4kCellSpecimen.RECORDS,
+        unread,
+        corrections);
   }
 
   @NotNull
@@ -246,14 +375,15 @@ class P4kUnreadableCellImportTest {
   /**
    * Reads the rows of every item in every table.
    *
-   * @return the rows' columns as text, by item GUID and table, in their order
+   * @return the values as text, by item GUID and place
    */
   @NotNull
-  private Map<UUID, Map<String, List<Map<String, String>>>> snapshot() {
+  private Map<UUID, Map<Place, String>> snapshot() {
     entityManager.flush();
     entityManager.clear();
-    Map<UUID, Map<String, List<Map<String, String>>>> items = new HashMap<>();
+    Map<UUID, Map<Place, String>> items = new HashMap<>();
     TABLES.forEach((table, order) -> {
+      Map<UUID, Integer> rows = new HashMap<>();
       String query =
           "SELECT i.p4k_uuid AS "
               + ITEM
@@ -263,16 +393,14 @@ class P4kUnreadableCellImportTest {
               + " ORDER BY i.p4k_uuid, "
               + order.replace("game_item_id", "t.game_item_id");
       for (Map<String, Object> row : jdbc.queryForList(query)) {
-        Map<String, String> values = new TreeMap<>();
+        UUID item = (UUID) row.get(ITEM);
+        int place = rows.merge(item, 1, Integer::sum) - 1;
+        Map<Place, String> values = items.computeIfAbsent(item, _ -> new HashMap<>());
         row.forEach((column, value) -> {
           if (!IGNORED.contains(column) && !ITEM.equals(column)) {
-            values.put(column, String.valueOf(value));
+            values.put(new Place(table, place, column), String.valueOf(value));
           }
         });
-        items
-            .computeIfAbsent((UUID) row.get(ITEM), _ -> new HashMap<>())
-            .computeIfAbsent(table, _ -> new ArrayList<>())
-            .add(values);
       }
     });
     return items;

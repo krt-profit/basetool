@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
+import jakarta.validation.Validator;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -46,7 +47,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>An APPLY writes an item's list as a whole or not at all (REQ-P4K-003): it writes the one whose
  * every row and key it reads, while the catalogue states the lists of every item. Any other list
  * stays, but for the value a correction gives the one stored entry it identifies ({@link
- * P4kKeptLists}). Removing more rows than the mass guard allows needs the admin's override
+ * P4kRecordLists}). Removing more rows than the mass guard allows needs the admin's override
  * (REQ-P4K-012); without it those rows stay beside the written ones. A row kept without the
  * catalogue's confirmation loses its origin (REQ-P4K-085).
  *
@@ -177,9 +178,8 @@ abstract class P4kItemListReconciler<E extends Record, R> {
     List<R> uncorrected = corrections.raw() instanceof P4kItemDto raw ? rows(raw) : rows(item);
     List<R> read = rows(item);
     if (uncorrected == null || read == null) {
-      List<E> kept = corrections.kept(table.place(), table.entry());
-      List<R> rows =
-          kept == null ? withoutOrigins(stored) : kept.stream().map(this::unattestedRow).toList();
+      List<E> kept = corrections.kept(table.place(), table.entry(), itemId);
+      List<R> rows = kept == null ? withoutOrigins(stored) : unattestedRows(kept);
       return new Change<>(itemId, stored, rows, List.of());
     }
     return new Change<>(itemId, stored, read, vanished(stored, read, removed(uncorrected, read)));
@@ -327,6 +327,49 @@ abstract class P4kItemListReconciler<E extends Record, R> {
   }
 
   /**
+   * Whether the table keeps a row for an entry.
+   *
+   * @param entry an entry of the catalogue's list
+   * @return {@code false} for an entry that states nothing to store
+   */
+  final boolean stores(@NotNull Record entry) {
+    return isStored(table.entry().cast(entry));
+  }
+
+  /**
+   * Counts what keeps the table from storing a list: the constraints its entries break and the
+   * entries that exclude each other.
+   *
+   * @param entries the entries
+   * @param validator checks an entry against the constraints of its class
+   * @return the number of findings, {@code 0} for a list the table can store
+   */
+  final int refusals(@NotNull List<Record> entries, @NotNull Validator validator) {
+    int broken = entries.stream().mapToInt(entry -> validator.validate(entry).size()).sum();
+    return broken + conflicts(entries.stream().map(table.entry()::cast).toList());
+  }
+
+  /**
+   * Whether an entry has a row of its own.
+   *
+   * @param entry the entry
+   * @return {@code true} unless the table leaves such an entry out
+   */
+  boolean isStored(@NotNull E entry) {
+    return true;
+  }
+
+  /**
+   * Counts the entries of a list the table cannot store beside the others.
+   *
+   * @param entries the entries
+   * @return their number
+   */
+  int conflicts(@NotNull List<E> entries) {
+    return 0;
+  }
+
+  /**
    * Reports what an item states that the import does not know or cannot read.
    *
    * @param item the catalogue item
@@ -353,13 +396,13 @@ abstract class P4kItemListReconciler<E extends Record, R> {
   abstract E entry(@NotNull R row);
 
   /**
-   * Returns the row of an entry the catalogue does not confirm.
+   * Returns the rows of a corrected list the catalogue does not confirm.
    *
-   * @param entry the entry
-   * @return the row without an origin
+   * @param entries the entries
+   * @return the rows without an origin, in their order
    */
   @NotNull
-  abstract R unattestedRow(@NotNull E entry);
+  abstract List<R> unattestedRows(@NotNull List<E> entries);
 
   /**
    * Returns what tells the entries of an item apart; the catalogue may repeat a key.

@@ -77,12 +77,16 @@ and a dropped row, an unreadable role or a repeated key makes that position poin
 correction changes a value of the one stored entry whose key the export and the store each hold
 exactly once, never the key, the whole entry or the list. Anything less certain changes nothing and
 opens `CORRECTION_TARGET_MISSING`. The same case opens when a stat needs another value the export
-cannot give beside the corrected one. In a list the import reads, a correction still goes by its
-position, because the whole list is written from the export.
+cannot give beside the corrected one, and when the table of a list would refuse it with the
+correction. The corrections of a record are judged together: those that cannot be stored are left
+out until the rest can, whatever order they were made in. A value no list could hold is refused when
+the correction is made, by the same constraints the run checks. In a list the import reads, a
+correction still goes by its position, because the whole list is written from the export.
 
 **Rejected.** Matching by position or by the first entry with the key: it changes a neighbour without
 anyone noticing. Holding back every list with a repeated key: three weapons of the LIVE export state
 one, and their lists would never be written.
 
 **Consequences.** A correction can rest while the export cannot be read, and the review case says so.
-`P4kKeptLists` names the kept lists to the overlay, so the overlay still changes records only.
+`P4kRecordLists` describes an item's lists to the overlay: which stay, what is stored and what their
+tables refuse. So the overlay still changes records only.

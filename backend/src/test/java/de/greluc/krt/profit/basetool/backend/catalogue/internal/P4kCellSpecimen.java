@@ -48,7 +48,8 @@ import tools.jackson.databind.node.ObjectNode;
  *
  * <p>Its weapon has five fire modes: a rapid one, a charged one, a conditional one with two rows of
  * the primary ammunition and one of the secondary, one without a combat base, and a beam. So its
- * list holds a repeated key at its entries 2 and 3.
+ * list holds a repeated key at its entries 2 and 3. Besides, it owns a copy of the fixture's row in
+ * each of {@link #OWNED}, which no real item does all at once.
  */
 final class P4kCellSpecimen {
 
@@ -57,6 +58,9 @@ final class P4kCellSpecimen {
 
   /** The record indexes a copy takes: the item's and those of its two ammunitions. */
   static final int RECORDS = 3;
+
+  /** What the class name of every copy starts with. */
+  static final String CLASS_NAME = "krt_specimen_";
 
   /** The item the {@code items} row and the definition are copied from. */
   private static final UUID SMG = UUID.fromString("00335844-8889-4c40-b4c5-e4d8496838cf");
@@ -72,6 +76,27 @@ final class P4kCellSpecimen {
 
   /** The resource components. */
   private static final String RESOURCES = "configurations.resourceComponents";
+
+  /** The turret components. */
+  private static final String TURRETS = "configurations.turretHealth";
+
+  /** The datasets of which the item owns a copy of the fixture's first row. */
+  private static final List<String> OWNED =
+      List.of(
+          "configurations.attachableModifiers",
+          "configurations.clothing",
+          "configurations.explosives",
+          "configurations.ifcs",
+          "configurations.itemRadars",
+          "configurations.miningLasers",
+          "configurations.quantumDrives",
+          "configurations.resourceContainers",
+          "configurations.shieldGenerators",
+          "configurations.suitArmor",
+          "configurations.vehicleArmor");
+
+  /** The fields of the {@code items} row that state the item's tags. */
+  private static final List<String> TAGS = List.of("/tags", "/requiredTags");
 
   /** The field naming the action a row belongs to. */
   private static final String ACTION = "actionSourceValueOrdinal";
@@ -107,14 +132,41 @@ final class P4kCellSpecimen {
   /** The specimen's rows by dataset. */
   private final Map<String, List<ObjectNode>> rows = new LinkedHashMap<>();
 
+  /** Why the export does not give a cell's value. */
+  enum Fault {
+    /** The cell is in the state {@code unreadable}. */
+    UNREADABLE {
+      @Override
+      void breakCell(@NotNull ObjectNode cell) {
+        cell.put("state", "unreadable").putNull("value");
+      }
+    },
+
+    /** The cell holds a value of a type no field of the catalogue has. */
+    WRONG_TYPE {
+      @Override
+      void breakCell(@NotNull ObjectNode cell) {
+        cell.put("state", "present").putObject("value").put("unexpected", true);
+      }
+    };
+
+    /**
+     * Takes the value from a cell.
+     *
+     * @param cell the cell
+     */
+    abstract void breakCell(@NotNull ObjectNode cell);
+  }
+
   /**
-   * One cell of the specimen.
+   * One cell of the specimen the export cannot give.
    *
    * @param dataset the dataset
    * @param row the row's place among the specimen's rows of the dataset
    * @param pointer the cell's JSON Pointer in the row
+   * @param fault why the export does not give it
    */
-  record Cell(@NotNull String dataset, int row, @NotNull String pointer) {
+  record Cell(@NotNull String dataset, int row, @NotNull String pointer, @NotNull Fault fault) {
 
     /**
      * Whether the cell is a key that joins its row to a record.
@@ -125,10 +177,19 @@ final class P4kCellSpecimen {
       return JOINS.contains(pointer);
     }
 
+    /**
+     * Whether a correction of an item's weapon, ports, health or mounts reaches the dataset.
+     *
+     * @return {@code false} for one of {@link #OWNED}
+     */
+    boolean isNearCorrections() {
+      return !OWNED.contains(dataset);
+    }
+
     @Override
     @NotNull
     public String toString() {
-      return dataset + "[" + row + "]" + pointer;
+      return dataset + "[" + row + "]" + pointer + " " + fault;
     }
   }
 
@@ -167,6 +228,10 @@ final class P4kCellSpecimen {
     add(SELECTIONS, selection("a6", "secondary", 2));
     add(AMMUNITION, ammunition(1, 13));
     add(AMMUNITION, ammunition(2, 80));
+    add(TURRETS, component("allowVehiclePilot", cell("true")));
+    add(P4kReducedRecords.FACILITIES, cargoGrid(fixture));
+    OWNED.forEach(
+        dataset -> add(dataset, (ObjectNode) P4kReducedRecords.rows(fixture, dataset).get(0)));
   }
 
   private void add(@NotNull String dataset, @NotNull ObjectNode row) {
@@ -176,10 +241,11 @@ final class P4kCellSpecimen {
   /**
    * Lists the cells the item lists, stats, facts and resource values are read from.
    *
-   * @return the cells of every row; of the item's own rows only its record index and mounts
+   * @param fault why the export does not give them
+   * @return the cells of every row; of the item's own rows only its record index, mounts and tags
    */
   @NotNull
-  List<Cell> cells() {
+  List<Cell> cells(@NotNull Fault fault) {
     List<Cell> cells = new ArrayList<>();
     rows.forEach((dataset, list) -> {
       for (int row = 0; row < list.size(); row++) {
@@ -189,8 +255,9 @@ final class P4kCellSpecimen {
           if (!P4kReducedRecords.ITEM_DEFINITIONS.equals(dataset)
               && (!P4kReducedRecords.ITEMS.equals(dataset)
                   || pointer.equals("/" + RECORD)
-                  || pointer.startsWith("/" + P4kDefaultMounts.FIELD))) {
-            cells.add(new Cell(dataset, row, pointer));
+                  || pointer.startsWith("/" + P4kDefaultMounts.FIELD)
+                  || TAGS.stream().anyMatch(pointer::endsWith))) {
+            cells.add(new Cell(dataset, row, pointer, fault));
           }
         }
       }
@@ -226,7 +293,7 @@ final class P4kCellSpecimen {
         ObjectNode copy = list.get(row).deepCopy();
         identify(copy, dataset, guid, record);
         if (unread != null && unread.dataset().equals(dataset) && unread.row() == row) {
-          ((ObjectNode) copy.at(unread.pointer())).put("state", "unreadable").putNull("value");
+          unread.fault().breakCell((ObjectNode) copy.at(unread.pointer()));
         }
         P4kReducedRecords.rows(root, dataset).add(copy);
       }
@@ -252,7 +319,7 @@ final class P4kCellSpecimen {
     }
     row.set(GUID, json(text(guid.toString())));
     row.set(RECORD, json(cell(Long.toString(record))));
-    row.set("className", json(text("krt_specimen_" + record)));
+    row.set("className", json(text(CLASS_NAME + record)));
   }
 
   private static void shift(@NotNull ObjectNode row, @NotNull String field, long by) {
@@ -344,6 +411,15 @@ final class P4kCellSpecimen {
                     .replace("\"Power\"", "\"QuantumFuel\"")
                     .replace("\"Coolant\"", "\"Power\""));
     ((ArrayNode) row.at("/states/value")).add(travelling);
+    return row;
+  }
+
+  @NotNull
+  private static ObjectNode cargoGrid(@NotNull ObjectNode fixture) {
+    double[] smallest = {1.25, 1.25, 1.25};
+    double[] largest = {2.5, 2.5, 2.5};
+    ObjectNode row = P4kReducedRecords.cargoGrid(fixture, SMG, 16, smallest, largest, largest);
+    row.set("capacity", json(object("scu", number(8))));
     return row;
   }
 

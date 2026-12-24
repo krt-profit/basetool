@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprint
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import jakarta.validation.Validation;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -162,7 +163,9 @@ class ScmdbMapperTest {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
-  private final ScmdbMapper mapper = new ScmdbMapper(new P4kCorrectionValues(JSON));
+  private final ScmdbMapper mapper =
+      new ScmdbMapper(
+          new P4kCorrectionValues(JSON, Validation.buildDefaultValidatorFactory().getValidator()));
 
   @Test
   void anAttachType_mapsOntoTheItemsType_asCanonicalJson() {
