@@ -60,8 +60,8 @@ public final class SectionFallback {
    *
    * <p>Only for code a session gate's refusal must not leave: a servlet filter, a gate's own status
    * read, the error handler and the layout chrome, which also renders on the pages a gate leaves
-   * open, the navigation preferences and the supply and purchasing switches included. A handler's
-   * fallback uses {@link #rethrowHandOff(Throwable)}.
+   * open, the navigation preferences and the surface switches included. A handler's fallback uses
+   * {@link #rethrowHandOff(Throwable)}.
    *
    * @param failure the caught failure
    * @throws ReauthenticationRequiredException when the failure carries a reauthentication signal
