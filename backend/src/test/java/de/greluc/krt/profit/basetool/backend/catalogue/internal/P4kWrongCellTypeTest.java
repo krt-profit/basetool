@@ -44,7 +44,7 @@ class P4kWrongCellTypeTest {
           root,
           UUID.randomUUID(),
           P4kCellSpecimen.FIRST_RECORD + (long) place * P4kCellSpecimen.RECORDS,
-          cells.get(place));
+          List.of(cells.get(place)));
     }
 
     assertThat(read(root).items()).hasSizeGreaterThan(fixtureItems);

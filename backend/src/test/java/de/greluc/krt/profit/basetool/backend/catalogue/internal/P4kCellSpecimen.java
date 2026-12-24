@@ -285,15 +285,18 @@ final class P4kCellSpecimen {
    * @param root the envelope
    * @param guid the copy's GUID
    * @param record the copy's record index, the first of {@link #RECORDS}
-   * @param unread the cell the export cannot read, or {@code null}
+   * @param unread the cells the export cannot read
    */
-  void addTo(@NotNull ObjectNode root, @NotNull UUID guid, long record, @Nullable Cell unread) {
+  void addTo(
+      @NotNull ObjectNode root, @NotNull UUID guid, long record, @NotNull List<Cell> unread) {
     rows.forEach((dataset, list) -> {
       for (int row = 0; row < list.size(); row++) {
         ObjectNode copy = list.get(row).deepCopy();
         identify(copy, dataset, guid, record);
-        if (unread != null && unread.dataset().equals(dataset) && unread.row() == row) {
-          unread.fault().breakCell((ObjectNode) copy.at(unread.pointer()));
+        for (Cell cell : unread) {
+          if (cell.dataset().equals(dataset) && cell.row() == row) {
+            cell.fault().breakCell((ObjectNode) copy.at(cell.pointer()));
+          }
         }
         P4kReducedRecords.rows(root, dataset).add(copy);
       }

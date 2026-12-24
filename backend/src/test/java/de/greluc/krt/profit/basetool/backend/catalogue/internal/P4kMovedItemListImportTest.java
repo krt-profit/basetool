@@ -86,7 +86,7 @@ class P4kMovedItemListImportTest {
     runs = new P4kImportRuns(service, jobRepository);
     mover = item("Mover", OLD, null);
     ObjectNode root = P4kTestCatalogues.tree();
-    specimen.addTo(root, OLD, OLD_INDEX, null);
+    specimen.addTo(root, OLD, OLD_INDEX, List.of());
     runs.apply(P4kTestCatalogues.bytes(root), false);
     entityManager.flush();
     entityManager.clear();
@@ -98,7 +98,7 @@ class P4kMovedItemListImportTest {
   void aCorrectionOfTheRecordAnItemMovesTo_reachesItsStoredList_inTheSameRun() {
     P4kCorrection correction = correct(NEW);
     ObjectNode root = P4kTestCatalogues.tree();
-    specimen.addTo(root, NEW, NEW_INDEX, UNREAD);
+    specimen.addTo(root, NEW, NEW_INDEX, List.of(UNREAD));
 
     runs.apply(P4kTestCatalogues.bytes(root), false);
 
@@ -112,8 +112,8 @@ class P4kMovedItemListImportTest {
     final UUID successor = item("Successor", null, "krt_specimen_" + OLD_INDEX);
     P4kCorrection correction = correct(OLD);
     ObjectNode root = P4kTestCatalogues.tree();
-    specimen.addTo(root, OLD, OLD_INDEX, UNREAD);
-    specimen.addTo(root, NEW, NEW_INDEX, null);
+    specimen.addTo(root, OLD, OLD_INDEX, List.of(UNREAD));
+    specimen.addTo(root, NEW, NEW_INDEX, List.of());
 
     runs.apply(P4kTestCatalogues.bytes(root), false);
 

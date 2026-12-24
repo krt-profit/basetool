@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -54,8 +55,9 @@ import tools.jackson.databind.node.ObjectNode;
  * Whatever cell of an item's rows the export cannot read, an APPLY loses and moves nothing
  * (REQ-P4K-003, REQ-P4K-092): each stored value stays, or is the one a correction gives it, and a
  * correction whose value is not stored has opened its case. One export holds a copy of {@link
- * P4kCellSpecimen} per cell, each with that one cell unreadable, once without corrections and,
- * where the cell stands in a dataset a correction reaches, once with them.
+ * P4kCellSpecimen} per cell of a dataset a correction reaches, once without and once with
+ * corrections; of the other datasets, whose rows feed values of their own, a copy has one
+ * unreadable cell each.
  */
 @SpringBootTest
 @Transactional
@@ -128,13 +130,13 @@ class P4kUnreadableCellImportTest {
    *
    * @param guid the copy's GUID
    * @param recordIndex the copy's record index
-   * @param unread the cell its export cannot read, or {@code null}
+   * @param unread the cells its export cannot read, at most one per dataset
    * @param corrections the corrections of the copy
    */
   private record Copy(
       @NotNull UUID guid,
       long recordIndex,
-      @Nullable Cell unread,
+      @NotNull List<Cell> unread,
       @NotNull List<Correction> corrections) {}
 
   /**
@@ -186,7 +188,7 @@ class P4kUnreadableCellImportTest {
 
     Map<Correction, Set<Place>> reach = new HashMap<>();
     copies.stream()
-        .filter(copy -> copy.unread() == null)
+        .filter(copy -> copy.unread().isEmpty())
         .forEach(copy ->
             reach.put(
                 copy.corrections().getFirst(),
@@ -323,8 +325,9 @@ class P4kUnreadableCellImportTest {
   }
 
   /**
-   * Makes a copy of the specimen per cell, a second one with every correction where they reach the
-   * cell's dataset, and a readable one per correction, and saves their items.
+   * Makes the copies and saves their items: two per cell near the corrections, one of them with
+   * every correction, then one per place with the cells the other datasets have there, and a
+   * readable one per correction.
    *
    * @param cells the cells
    * @return the copies
@@ -332,14 +335,21 @@ class P4kUnreadableCellImportTest {
   @NotNull
   private List<Copy> copies(@NotNull List<Cell> cells) {
     List<Copy> copies = new ArrayList<>();
+    Map<Integer, List<Cell>> others = new TreeMap<>();
+    Map<String, Integer> places = new HashMap<>();
     for (Cell cell : cells) {
-      copies.add(copy(copies.size(), cell, List.of()));
       if (cell.isNearCorrections()) {
-        copies.add(copy(copies.size(), cell, CORRECTIONS));
+        copies.add(copy(copies.size(), List.of(cell), List.of()));
+        copies.add(copy(copies.size(), List.of(cell), CORRECTIONS));
+      } else {
+        others
+            .computeIfAbsent(places.merge(cell.dataset(), 1, Integer::sum), _ -> new ArrayList<>())
+            .add(cell);
       }
     }
+    others.values().forEach(unread -> copies.add(copy(copies.size(), unread, List.of())));
     for (Correction correction : CORRECTIONS) {
-      copies.add(copy(copies.size(), null, List.of(correction)));
+      copies.add(copy(copies.size(), List.of(), List.of(correction)));
     }
     gameItemRepository.saveAll(copies.stream().map(P4kUnreadableCellImportTest::item).toList());
     return copies;
@@ -347,7 +357,7 @@ class P4kUnreadableCellImportTest {
 
   @NotNull
   private static Copy copy(
-      int place, @Nullable Cell unread, @NotNull List<Correction> corrections) {
+      int place, @NotNull List<Cell> unread, @NotNull List<Correction> corrections) {
     return new Copy(
         UUID.randomUUID(),
         P4kCellSpecimen.FIRST_RECORD + (long) place * P4kCellSpecimen.RECORDS,
@@ -368,7 +378,8 @@ class P4kUnreadableCellImportTest {
       @NotNull P4kCellSpecimen specimen, @NotNull List<Copy> copies, boolean unreadable) {
     ObjectNode root = P4kTestCatalogues.tree();
     copies.forEach(copy ->
-        specimen.addTo(root, copy.guid(), copy.recordIndex(), unreadable ? copy.unread() : null));
+        specimen.addTo(
+            root, copy.guid(), copy.recordIndex(), unreadable ? copy.unread() : List.of()));
     return P4kTestCatalogues.bytes(root);
   }
 
