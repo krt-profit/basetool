@@ -59,6 +59,17 @@ public interface ExchangeChangeRepository extends JpaRepository<ExchangeChange, 
   int announceLoadoutsOfType(@Param("shipTypeId") UUID shipTypeId);
 
   /**
+   * Brings some loadouts, of any member, into the loadout feed again, each at most once per writing
+   * transaction, through {@code exchange_record_loadouts}. Runs in the caller's writing
+   * transaction.
+   *
+   * @param loadoutIds the loadouts, a {@code uuid[]} literal ({@link UuidArrayLiteral})
+   * @return how many loadouts this call announced
+   */
+  @Query(value = "SELECT exchange_record_loadouts(CAST(:loadoutIds AS UUID[]))", nativeQuery = true)
+  int announceLoadouts(@Param("loadoutIds") String loadoutIds);
+
+  /**
    * Returns the oldest transaction id still running; every entry of a lower one is final.
    *
    * @return the watermark

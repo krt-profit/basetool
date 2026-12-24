@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
+import de.greluc.krt.profit.basetool.backend.loadout.api.events.LoadoutStatusesChanged;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import java.util.List;
 import java.util.UUID;
@@ -197,6 +198,18 @@ class ExchangeLoadoutFeedTriggerIntegrationTest {
 
     assertThat(keys(alice, ExchangeFeedResource.LOADOUT))
         .containsExactlyInAnyOrder(first.toString(), second.toString());
+    assertThat(keys(bob, ExchangeFeedResource.LOADOUT)).containsExactly(bobs.toString());
+  }
+
+  @Test
+  void aChangedStatusAnnouncesTheNamedLoadoutsOncePerTransactionAndNoOther() {
+    UUID bobs = loadout(fixtures.ship(bob, type).getId(), 1);
+    clearFeed();
+
+    context.publishEvent(new LoadoutStatusesChanged(List.of(first, bobs, UUID.randomUUID())));
+    context.publishEvent(new LoadoutStatusesChanged(List.of(first)));
+
+    assertThat(keys(alice, ExchangeFeedResource.LOADOUT)).containsExactly(first.toString());
     assertThat(keys(bob, ExchangeFeedResource.LOADOUT)).containsExactly(bobs.toString());
   }
 
