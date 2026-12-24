@@ -255,7 +255,8 @@ class RouteReachabilityTest {
         new RouteShip(id("type"), 100, null, drive != null, List.of()),
         null,
         drive == null ? null : TestDrives.known(drive),
-        size);
+        size,
+        null);
   }
 
   private static RouteQuery query(@Nullable UUID start, @Nullable UUID end, Set<UUID> forced) {

@@ -179,6 +179,7 @@ public final class RouteWorld implements TradeCatalogueLabels {
             new RouteShip(type, scu, capital, true, List.of()),
             null,
             TestDrives.known(TestDrives.TS_2),
+            null,
             null));
     return this;
   }
@@ -192,7 +193,7 @@ public final class RouteWorld implements TradeCatalogueLabels {
    */
   public static RouteRequest request(int maxStops, boolean roundTrip) {
     return new RouteRequest(
-        List.of(new RouteShipEntry(UUID.randomUUID(), null, null, null, 0, null)),
+        List.of(new RouteShipEntry(UUID.randomUUID(), null, null, null, 0, null, null)),
         maxStops,
         roundTrip,
         null,

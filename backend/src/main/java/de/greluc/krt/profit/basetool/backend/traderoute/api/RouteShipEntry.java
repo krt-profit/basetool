@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -38,6 +39,7 @@ import org.jetbrains.annotations.Nullable;
  * @param reservedScu the SCU each ship keeps free (REQ-TRADE-018)
  * @param startingCapital the aUEC each ship starts with, or {@code null} for unlimited
  *     (REQ-TRADE-022)
+ * @param loadout the loadout a hangar ship flies with, or {@code null} for the active one
  */
 public record RouteShipEntry(
     @Nullable UUID shipTypeId,
@@ -45,7 +47,8 @@ public record RouteShipEntry(
     @Nullable UUID hangarShipId,
     @Nullable UUID quantumDriveId,
     @Min(0) int reservedScu,
-    @Nullable @Min(0) @Max(RouteRequestLimits.MAX_AUEC) Long startingCapital) {
+    @Nullable @Min(0) @Max(RouteRequestLimits.MAX_AUEC) Long startingCapital,
+    @Nullable @Valid RouteShipLoadout loadout) {
 
   /**
    * Returns how many ships the entry stands for.
@@ -67,5 +70,17 @@ public record RouteShipEntry(
   @AssertTrue(message = "An entry names either a ship type or a single hangar ship")
   public boolean isOneSource() {
     return hangarShipId == null ? shipTypeId != null : shipTypeId == null && ships() == 1;
+  }
+
+  /**
+   * Whether only a hangar ship has a loadout.
+   *
+   * @return {@code true} when a ship type names none
+   */
+  @JsonIgnore
+  @Schema(hidden = true)
+  @AssertTrue(message = "Only a hangar ship has a loadout")
+  public boolean isLoadoutOfHangarShip() {
+    return loadout == null || hangarShipId != null;
   }
 }

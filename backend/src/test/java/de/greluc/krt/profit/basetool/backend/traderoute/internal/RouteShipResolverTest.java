@@ -23,10 +23,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveSupport;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
@@ -35,8 +38,18 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutChoice;
+import de.greluc.krt.profit.basetool.backend.loadout.api.OutfitCargo;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfit;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfitReader;
+import de.greluc.krt.profit.basetool.backend.loadout.api.StandInPart;
+import de.greluc.krt.profit.basetool.backend.loadout.api.StandInReason;
+import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadouts;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteLoadoutKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.UnknownRouteReference;
@@ -49,10 +62,13 @@ import de.greluc.krt.profit.basetool.backend.travel.api.ShipDriveQuery;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrives;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -60,7 +76,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -77,7 +92,10 @@ class RouteShipResolverTest {
   @Mock private ShipRepository hangarShips;
   @Mock private QuantumDriveCatalogue quantumDrives;
   @Mock private ShipDrives shipDrives;
-  @InjectMocks private RouteShipResolver resolver;
+  @Mock private StoredLoadouts storedLoadouts;
+  @Mock private ShipOutfitReader outfits;
+
+  private RouteShipResolver resolver;
 
   private ShipType type;
 
@@ -91,12 +109,189 @@ class RouteShipResolverTest {
     lenient().when(shipTypes.findById(type.getId())).thenReturn(Optional.of(type));
     lenient().when(quantumDrives.supportOf(type)).thenReturn(QuantumDriveSupport.KNOWN_PORT);
     drives(_ -> KNOWN);
+    lenient().when(outfits.read(any())).thenAnswer(call -> unchanged(call.getArgument(0)));
+    resolver =
+        new RouteShipResolver(
+            shipTypes,
+            hangarShips,
+            quantumDrives,
+            shipDrives,
+            new RouteShipOutfits(storedLoadouts, outfits));
+  }
+
+  @Test
+  @DisplayName("a hangar ship flies with the drive and the hold of its loadout")
+  void aHangarShipFliesWithItsLoadout() {
+    UUID shipId = hangarShip(MEMBER);
+    UUID loadout = UUID.randomUUID();
+    when(storedLoadouts.shipsOf(Set.of(loadout))).thenReturn(Map.of(loadout, shipId));
+    ShipDrive.Known beacon = TestDrives.known(TestDrives.BEACON);
+    outfit(
+        shipId,
+        new ShipOutfit(
+            loadout,
+            false,
+            beacon,
+            new OutfitCargo.Amount(240.5, List.of(0.125, 1.0, 32.0)),
+            List.of()));
+
+    FlyingShip ship = resolver.resolve(List.of(stored(shipId, loadout)), MEMBER).getFirst();
+
+    assertThat(ship.ship()).isEqualTo(new RouteShip(type.getId(), 240, null, true, List.of(1, 32)));
+    assertThat(ship.drive()).isEqualTo(TestDrives.BEACON);
+    assertThat(ship.described().loadout())
+        .isEqualTo(new RouteJobLoadout(loadout, false, false, List.of()));
+    verify(outfits).read(Map.of(shipId, new LoadoutChoice.Stored(loadout)));
+  }
+
+  @Test
+  @DisplayName("without a choice the active loadout counts, and the default one can be picked")
+  void theActiveLoadoutIsPreset() {
+    UUID preset = hangarShip(MEMBER);
+    UUID factory = hangarShip(MEMBER);
+    RouteShipLoadout none = new RouteShipLoadout(RouteLoadoutKind.DEFAULT, null);
+
+    resolver.resolve(
+        List.of(fromHangar(preset), new RouteShipEntry(null, null, factory, null, 0, null, none)),
+        MEMBER);
+
+    verify(outfits)
+        .read(Map.of(preset, new LoadoutChoice.Active(), factory, new LoadoutChoice.Default()));
+  }
+
+  @Test
+  @DisplayName("a loadout of another ship is refused before any loadout is read")
+  void aLoadoutOfAnotherShipIsRefused() {
+    UUID shipId = hangarShip(MEMBER);
+    UUID foreign = UUID.randomUUID();
+    when(storedLoadouts.shipsOf(Set.of(foreign))).thenReturn(Map.of(foreign, UUID.randomUUID()));
+
+    assertThatThrownBy(() -> resolver.resolve(List.of(stored(shipId, foreign)), MEMBER))
+        .satisfies(thrown -> isUnknownReference(thrown, "/ships/0/loadout/loadoutId", foreign))
+        .hasMessage("error.traderoute.unknown.loadout");
+    verify(outfits, never()).read(any());
+  }
+
+  @Test
+  @DisplayName("another member's ship is refused before anything is read of its loadouts")
+  void nothingIsReadOfAForeignShip() {
+    UUID foreign = hangarShip(UUID.randomUUID());
+    UUID loadout = UUID.randomUUID();
+    lenient().when(storedLoadouts.shipsOf(any())).thenReturn(Map.of(loadout, foreign));
+
+    assertThatThrownBy(() -> resolver.resolve(List.of(stored(foreign, loadout)), MEMBER))
+        .satisfies(thrown -> isUnknownReference(thrown, "/ships/0/hangarShipId", foreign));
+    verifyNoInteractions(storedLoadouts, outfits);
+  }
+
+  @Test
+  @DisplayName("a chosen loadout that is gone is named, with the one that counts instead")
+  void aGoneLoadoutIsNamed() {
+    UUID shipId = hangarShip(MEMBER);
+    UUID active = UUID.randomUUID();
+    outfit(shipId, new ShipOutfit(active, true, KNOWN, new OutfitCargo.AsType(), List.of()));
+
+    assertThat(loadoutOf(stored(shipId, UUID.randomUUID())))
+        .isEqualTo(new RouteJobLoadout(active, true, false, List.of()));
+  }
+
+  @Test
+  @DisplayName("cargo modules give a ship a hold its type does not have")
+  void cargoModulesGiveAHold() {
+    type.setScu(null);
+    UUID shipId = hangarShip(MEMBER);
+    outfit(shipId, carrying(new OutfitCargo.Amount(72, null)));
+
+    assertThat(ships(fromHangar(shipId)).getFirst())
+        .isEqualTo(new RouteShip(type.getId(), 72, null, true, List.of()));
+  }
+
+  @Test
+  @DisplayName("a loadout without a hold is refused with its reason")
+  void aLoadoutWithoutAHoldIsRefused() {
+    UUID shipId = hangarShip(MEMBER);
+    outfit(shipId, carrying(new OutfitCargo.Amount(0, List.of())));
+
+    assertThatThrownBy(() -> resolver.resolve(List.of(fromHangar(shipId)), MEMBER))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessage("error.traderoute.ship.noCargoInLoadout");
+  }
+
+  @Test
+  @DisplayName("a grid of unknown capacity leaves the type's hold, marked as an estimate")
+  void anUnknownGridLeavesTheTypesHold() {
+    type.setContainerSizes(List.of(1, 8));
+    UUID shipId = hangarShip(MEMBER);
+    outfit(shipId, carrying(new OutfitCargo.Unknown()));
+
+    assertThat(ships(fromHangar(shipId)).getFirst())
+        .isEqualTo(new RouteShip(type.getId(), CAPACITY, null, true, List.of(1, 8)));
+    assertThat(loadoutOf(fromHangar(shipId)).capacityEstimated()).isTrue();
+  }
+
+  @Test
+  @DisplayName("the reserve is held against the loadout's hold")
+  void theReserveIsHeldAgainstTheLoadoutsHold() {
+    UUID shipId = hangarShip(MEMBER);
+    outfit(shipId, carrying(new OutfitCargo.Amount(20, List.of())));
+
+    assertThat(ships(reserving(shipId, 20)).getFirst().plannedScu()).isZero();
+    assertThatThrownBy(() -> resolver.resolve(List.of(reserving(shipId, 21)), MEMBER))
+        .hasMessage("error.traderoute.ship.reserveAboveCapacity");
+  }
+
+  @Test
+  @DisplayName("only stand-ins that change the route are named, a chosen drive's slot not")
+  void onlyStandInsThatChangeTheRouteAreNamed() {
+    UUID shipId = hangarShip(MEMBER);
+    StandInPart drive =
+        new StandInPart("d", LoadoutSlotKind.QUANTUM_DRIVE, StandInReason.EMPTY_DRIVE_SLOT);
+    StandInPart module = new StandInPart("m", LoadoutSlotKind.MODULE, StandInReason.PART_RETIRED);
+    StandInPart shield = new StandInPart("s", LoadoutSlotKind.SHIELD, StandInReason.PART_RETIRED);
+    StandInPart former = new StandInPart("f", null, StandInReason.PART_DOES_NOT_FIT);
+    outfit(
+        shipId,
+        new ShipOutfit(
+            null,
+            false,
+            TestDrives.known(TestDrives.BEACON),
+            new OutfitCargo.AsType(),
+            List.of(drive, module, shield, former)));
+    RouteShipEntry choosing =
+        new RouteShipEntry(null, null, shipId, UUID.randomUUID(), 0, null, null);
+
+    assertThat(loadoutOf(fromHangar(shipId)).standIns()).containsExactly(drive, module, former);
+    assertThat(loadoutOf(choosing).standIns()).containsExactly(module, former);
+    assertThat(resolver.resolve(List.of(choosing), MEMBER).getFirst().drive())
+        .isEqualTo(TestDrives.TS_2);
+  }
+
+  private RouteJobLoadout loadoutOf(RouteShipEntry entry) {
+    return Objects.requireNonNull(
+        resolver.resolve(List.of(entry), MEMBER).getFirst().described().loadout());
+  }
+
+  private void outfit(UUID shipId, ShipOutfit outfit) {
+    lenient().doReturn(Map.of(shipId, outfit)).when(outfits).read(any());
+  }
+
+  private static ShipOutfit carrying(OutfitCargo cargo) {
+    return new ShipOutfit(null, false, KNOWN, cargo, List.of());
+  }
+
+  private static RouteShipEntry stored(UUID shipId, UUID loadout) {
+    return new RouteShipEntry(
+        null, null, shipId, null, 0, null, new RouteShipLoadout(RouteLoadoutKind.STORED, loadout));
+  }
+
+  private static RouteShipEntry reserving(UUID shipId, int scu) {
+    return new RouteShipEntry(null, null, shipId, null, scu, null, null);
   }
 
   @Test
   @DisplayName("a count stands for that many identical ships, each with the entry's values")
   void aCountStandsForIdenticalShips() {
-    RouteShipEntry entry = new RouteShipEntry(type.getId(), 3, null, null, 10, 5_000L);
+    RouteShipEntry entry = new RouteShipEntry(type.getId(), 3, null, null, 10, 5_000L, null);
 
     List<RouteShip> ships = ships(entry);
 
@@ -229,8 +424,9 @@ class RouteShipResolverTest {
   @Test
   @DisplayName("the reserve may take the whole hold but no more")
   void theReserveCannotExceedTheCapacity() {
-    RouteShipEntry all = new RouteShipEntry(type.getId(), null, null, null, CAPACITY, null);
-    RouteShipEntry more = new RouteShipEntry(type.getId(), null, null, null, CAPACITY + 1, null);
+    RouteShipEntry all = new RouteShipEntry(type.getId(), null, null, null, CAPACITY, null, null);
+    RouteShipEntry more =
+        new RouteShipEntry(type.getId(), null, null, null, CAPACITY + 1, null, null);
 
     assertThat(ships(all).getFirst().plannedScu()).isZero();
     assertThatThrownBy(() -> resolver.resolve(List.of(more), MEMBER))
@@ -260,15 +456,22 @@ class RouteShipResolverTest {
     assertThat(ships)
         .extracting(FlyingShip::described)
         .containsExactly(
-            new RouteJobShip(type.getId(), null, CAPACITY, null, null, Set.of()),
-            new RouteJobShip(type.getId(), null, CAPACITY, null, DriveSource.FACTORY, Set.of()),
-            new RouteJobShip(type.getId(), shipId, CAPACITY, null, DriveSource.FACTORY, Set.of()));
+            new RouteJobShip(type.getId(), null, CAPACITY, null, null, Set.of(), null),
+            new RouteJobShip(
+                type.getId(), null, CAPACITY, null, DriveSource.FACTORY, Set.of(), null),
+            new RouteJobShip(
+                type.getId(),
+                shipId,
+                CAPACITY,
+                null,
+                DriveSource.FACTORY,
+                Set.of(),
+                new RouteJobLoadout(null, false, false, List.of())));
     verify(shipDrives)
         .effectiveOf(
             List.of(
                 new ShipDriveQuery(type.getId(), null, null),
-                new ShipDriveQuery(type.getId(), null, drive),
-                new ShipDriveQuery(type.getId(), shipId, null)));
+                new ShipDriveQuery(type.getId(), null, drive)));
   }
 
   @Test
@@ -314,6 +517,11 @@ class RouteShipResolverTest {
         .hasMessage("error.traderoute.unknown.quantumDrive");
   }
 
+  private static Map<UUID, ShipOutfit> unchanged(Map<UUID, LoadoutChoice> choices) {
+    return choices.keySet().stream()
+        .collect(Collectors.toMap(Function.identity(), _ -> carrying(new OutfitCargo.AsType())));
+  }
+
   private void drives(Function<ShipDriveQuery, ShipDrive> answer) {
     lenient()
         .doAnswer(call -> call.<List<ShipDriveQuery>>getArgument(0).stream().map(answer).toList())
@@ -343,11 +551,11 @@ class RouteShipResolverTest {
   }
 
   private static RouteShipEntry ofType(UUID typeId, @Nullable UUID driveId) {
-    return new RouteShipEntry(typeId, null, null, driveId, 0, null);
+    return new RouteShipEntry(typeId, null, null, driveId, 0, null, null);
   }
 
   private static RouteShipEntry fromHangar(UUID shipId) {
-    return new RouteShipEntry(null, null, shipId, null, 0, null);
+    return new RouteShipEntry(null, null, shipId, null, 0, null, null);
   }
 
   private static void isUnknownReference(Throwable thrown, String pointer, UUID id) {

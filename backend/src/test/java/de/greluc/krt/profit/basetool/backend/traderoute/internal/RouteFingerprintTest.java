@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
@@ -72,9 +73,16 @@ class RouteFingerprintTest {
   private static final TravelConditions TRAVEL =
       new TravelConditions(List.of(TestDrives.TS_2), Avoidances.NONE, LandingPadSize.L);
   private static final RouteJobShip MINE =
-      new RouteJobShip(TERMINAL, UUID.randomUUID(), 96, null, DriveSource.LOADOUT, Set.of());
+      new RouteJobShip(
+          TERMINAL,
+          UUID.randomUUID(),
+          96,
+          null,
+          DriveSource.LOADOUT,
+          Set.of(),
+          new RouteJobLoadout(TERMINAL, true, true, List.of()));
   private static final RouteJobShip YOURS =
-      new RouteJobShip(TERMINAL, UUID.randomUUID(), 96, null, DriveSource.CHOSEN, Set.of());
+      new RouteJobShip(TERMINAL, UUID.randomUUID(), 96, null, DriveSource.CHOSEN, Set.of(), null);
 
   @Test
   @DisplayName("two members with equal effective inputs have equal fingerprints")

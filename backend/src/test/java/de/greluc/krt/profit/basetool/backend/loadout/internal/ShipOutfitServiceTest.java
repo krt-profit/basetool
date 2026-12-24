@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfit;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfitReader;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StandInPart;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StandInReason;
+import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadouts;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.StatementCounter;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
@@ -49,6 +50,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -72,6 +74,7 @@ class ShipOutfitServiceTest {
 
   @Autowired private ShipOutfitReader outfits;
   @Autowired private ShipDrives drives;
+  @Autowired private StoredLoadouts stored;
   @Autowired private LoadoutService loadouts;
   @Autowired private LoadoutEquipmentService equipment;
   @Autowired private ActiveLoadoutService active;
@@ -146,6 +149,17 @@ class ShipOutfitServiceTest {
       assertThat(outfit.loadoutId()).isEqualTo(marked);
       assertThat(speed(outfit)).isEqualTo(OTHER_SPEED);
     }
+  }
+
+  @Test
+  void theShipOfALoadoutIsTold_andAMissingLoadoutIsAbsent() {
+    UUID mine = loadout(ship, "Mine");
+    UUID second = hangar.ship(member, parts.type).getId();
+    UUID elsewhere = loadout(second, "Elsewhere");
+
+    assertThat(stored.shipsOf(Set.of(mine, elsewhere, UUID.randomUUID())))
+        .containsOnly(Map.entry(mine, ship), Map.entry(elsewhere, second));
+    assertThat(stored.shipsOf(Set.of())).isEmpty();
   }
 
   @Test

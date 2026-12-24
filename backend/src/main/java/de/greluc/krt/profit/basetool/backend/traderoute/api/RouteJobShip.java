@@ -37,6 +37,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param driveItemId its quantum drive, or {@code null} when nothing names one
  * @param driveSource where the drive comes from, or {@code null} when it is unknown
  * @param driveEstimates why the drive's values are an estimate, empty when they are its own
+ * @param loadout what its loadout means, or {@code null} for a catalogue type
  */
 public record RouteJobShip(
     @NotNull UUID shipTypeId,
@@ -44,7 +45,8 @@ public record RouteJobShip(
     int plannedScu,
     @Nullable UUID driveItemId,
     @Nullable DriveSource driveSource,
-    @NotNull @Unmodifiable Set<DriveEstimate> driveEstimates) {
+    @NotNull @Unmodifiable Set<DriveEstimate> driveEstimates,
+    @Nullable RouteJobLoadout loadout) {
 
   /** Copies the set. */
   public RouteJobShip {

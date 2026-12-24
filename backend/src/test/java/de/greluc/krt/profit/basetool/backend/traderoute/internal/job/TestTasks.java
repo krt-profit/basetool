@@ -65,7 +65,7 @@ final class TestTasks {
 
   static RouteRequest request() {
     return new RouteRequest(
-        List.of(new RouteShipEntry(new UUID(1, 1), null, null, null, 0, 1_000L)),
+        List.of(new RouteShipEntry(new UUID(1, 1), null, null, null, 0, 1_000L, null)),
         3,
         false,
         null,

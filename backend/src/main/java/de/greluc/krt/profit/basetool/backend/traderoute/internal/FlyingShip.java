@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.travel.api.Avoidances;
@@ -41,12 +42,14 @@ import org.jetbrains.annotations.Nullable;
  * @param hangarShipId the member's hangar ship, or {@code null} for a catalogue type
  * @param known the drive it flies with, or {@code null} when it is unknown
  * @param size its landing pad size, or {@code null} when unknown
+ * @param loadout what its loadout means, or {@code null} for a catalogue type
  */
 record FlyingShip(
     @NotNull RouteShip ship,
     @Nullable UUID hangarShipId,
     ShipDrive.@Nullable Known known,
-    @Nullable LandingPadSize size) {
+    @Nullable LandingPadSize size,
+    @Nullable RouteJobLoadout loadout) {
 
   /**
    * Returns the values of its drive.
@@ -71,7 +74,8 @@ record FlyingShip(
         ship.plannedScu(),
         known == null ? null : known.gameItemId(),
         known == null ? null : known.source(),
-        known == null ? Set.of() : known.estimates());
+        known == null ? Set.of() : known.estimates(),
+        loadout);
   }
 
   /**

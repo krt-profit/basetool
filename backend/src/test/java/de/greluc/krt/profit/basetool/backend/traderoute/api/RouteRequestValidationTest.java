@@ -156,7 +156,14 @@ class RouteRequestValidationTest {
         "[" + SHIP + "]",
         "[{\"shipTypeId\":\"" + ID + "\",\"count\":10}]",
         "[{\"shipTypeId\":\"" + ID + "\",\"count\":9}," + SHIP + "]",
-        "[{\"hangarShipId\":\"" + ID + "\",\"reservedScu\":5,\"startingCapital\":0}]"
+        "[{\"hangarShipId\":\"" + ID + "\",\"reservedScu\":5,\"startingCapital\":0}]",
+        "[{\"hangarShipId\":\"" + ID + "\"},{\"hangarShipId\":\"" + OTHER + "\"}]",
+        "[{\"hangarShipId\":\"" + ID + "\",\"loadout\":{\"kind\":\"DEFAULT\"}}]",
+        "[{\"hangarShipId\":\""
+            + ID
+            + "\",\"loadout\":{\"kind\":\"STORED\",\"loadoutId\":\""
+            + OTHER
+            + "\"}}]"
       })
   @DisplayName("one to ten ships, of a type or from the hangar, are accepted")
   void oneToTenShipsAreAccepted(String ships) {
@@ -176,7 +183,16 @@ class RouteRequestValidationTest {
         "[{\"shipTypeId\":\"" + ID + "\",\"hangarShipId\":\"" + ID + "\"}]",
         "[{\"hangarShipId\":\"" + ID + "\",\"count\":2}]",
         "[{\"shipTypeId\":\"" + ID + "\",\"reservedScu\":-1}]",
-        "[{\"shipTypeId\":\"" + ID + "\",\"startingCapital\":-1}]"
+        "[{\"shipTypeId\":\"" + ID + "\",\"startingCapital\":-1}]",
+        "[{\"hangarShipId\":\"" + ID + "\"},{\"hangarShipId\":\"" + ID + "\"}]",
+        "[{\"shipTypeId\":\"" + ID + "\",\"loadout\":{\"kind\":\"ACTIVE\"}}]",
+        "[{\"hangarShipId\":\"" + ID + "\",\"loadout\":{}}]",
+        "[{\"hangarShipId\":\"" + ID + "\",\"loadout\":{\"kind\":\"STORED\"}}]",
+        "[{\"hangarShipId\":\""
+            + ID
+            + "\",\"loadout\":{\"kind\":\"ACTIVE\",\"loadoutId\":\""
+            + OTHER
+            + "\"}}]"
       })
   @DisplayName("no ship, more than ten, or an entry that names no single source is refused")
   void anInvalidShipListIsRefused(String ships) {
