@@ -26,6 +26,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
+import org.springframework.util.ClassUtils;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -33,12 +34,16 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
  * Closes every endpoint of the route tool while its switch is off (REQ-TRADE-168). It knows them by
- * the package of their controller, whatever their path, so a new one is closed without naming it;
- * only {@link AnswersWhileSwitchedOff} opens one.
+ * the module of their controller, whatever their path or subpackage, so a new one is closed without
+ * naming it; only {@link AnswersWhileSwitchedOff} opens one.
  */
 @Component
 @RequiredArgsConstructor
 public class TradeRouteGate implements HandlerInterceptor, WebMvcConfigurer {
+
+  /** The module's root package with a trailing dot. */
+  private static final String MODULE =
+      ClassUtils.getPackageName(TradeRouteGate.class.getPackageName()) + ".";
 
   private final TradeRouteSwitch tool;
 
@@ -79,7 +84,7 @@ public class TradeRouteGate implements HandlerInterceptor, WebMvcConfigurer {
    * @return {@code true} when it answers only while the switch is on
    */
   static boolean isGated(@NotNull Class<?> controller) {
-    return controller.getPackageName().equals(TradeRouteGate.class.getPackageName())
+    return controller.getName().startsWith(MODULE)
         && !controller.isAnnotationPresent(AnswersWhileSwitchedOff.class);
   }
 }

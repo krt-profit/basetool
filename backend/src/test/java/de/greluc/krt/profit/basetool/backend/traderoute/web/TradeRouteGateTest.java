@@ -29,8 +29,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,6 +59,10 @@ class TradeRouteGateTest {
   private static final String JOBS = "/api/v1/trade-routes/admin/jobs";
   private static final String MEMBER = "ROLE_KRT_MEMBER";
   private static final String ADMIN = "ROLE_ADMIN";
+  private static final Set<String> ROUTE_TOOL_SEGMENTS = Set.of("trade-routes", "stop-ratings");
+
+  /** Stands for a controller outside the route tool's module. */
+  private static final Class<?> ANOTHER_MODULE = Object.class;
 
   @Autowired private WebApplicationContext context;
   @Autowired private RequestMappingHandlerMapping requestMappingHandlerMapping;
@@ -84,6 +91,33 @@ class TradeRouteGateTest {
           .andExpect(status().isNotFound())
           .andExpect(jsonPath("$.code").value("TRADE_ROUTES_DISABLED"));
     }
+  }
+
+  @Test
+  void noEndpointOfTheToolIsOpenByItsPlaceInTheCode() {
+    assertThat(openRouteToolPaths(mappings())).isEmpty();
+    assertThat(
+            openRouteToolPaths(
+                Stream.of(
+                    new Mapping("/api/v1/materials", ANOTHER_MODULE),
+                    new Mapping("/api/v1/trade-routes/saved", ANOTHER_MODULE),
+                    new Mapping("/api/v1/exchange/trade-routes/{id}", ANOTHER_MODULE),
+                    new Mapping("/api/v1/stop-ratings", ANOTHER_MODULE))))
+        .containsExactly(
+            "/api/v1/trade-routes/saved",
+            "/api/v1/exchange/trade-routes/{id}",
+            "/api/v1/stop-ratings");
+  }
+
+  @Test
+  void onlyTheStateAndTheAdminSideAreMarkedToAnswer() {
+    assertThat(
+            mappings()
+                .<Class<?>>map(Mapping::controller)
+                .filter(controller -> controller.isAnnotationPresent(AnswersWhileSwitchedOff.class))
+                .distinct())
+        .containsExactlyInAnyOrder(
+            TradeRouteStateController.class, TradeRouteAdminController.class);
   }
 
   @Test
@@ -142,6 +176,24 @@ class TradeRouteGateTest {
             .content("{\"enabled\":true,\"version\":%d}".formatted(version)));
   }
 
+  private Stream<Mapping> mappings() {
+    return requestMappingHandlerMapping.getHandlerMethods().entrySet().stream()
+        .flatMap(mapping ->
+            mapping.getKey().getPatternValues().stream()
+                .map(path -> new Mapping(path, mapping.getValue().getBeanType())));
+  }
+
+  /** The paths that name the route tool and that neither the gate nor the open mark covers. */
+  private static List<String> openRouteToolPaths(Stream<Mapping> mappings) {
+    return mappings
+        .filter(mapping ->
+            Arrays.stream(mapping.path().split("/", -1)).anyMatch(ROUTE_TOOL_SEGMENTS::contains))
+        .filter(mapping -> !TradeRouteGate.isGated(mapping.controller()))
+        .filter(mapping -> !mapping.controller().isAnnotationPresent(AnswersWhileSwitchedOff.class))
+        .map(Mapping::path)
+        .toList();
+  }
+
   private List<Endpoint> gatedEndpoints() {
     return requestMappingHandlerMapping.getHandlerMethods().entrySet().stream()
         .filter(mapping -> TradeRouteGate.isGated(mapping.getValue().getBeanType()))
@@ -169,4 +221,12 @@ class TradeRouteGateTest {
    * @param path a path that matches it
    */
   private record Endpoint(HttpMethod method, String path) {}
+
+  /**
+   * One mapped path.
+   *
+   * @param path the path pattern
+   * @param controller the class that serves it
+   */
+  private record Mapping(String path, Class<?> controller) {}
 }
