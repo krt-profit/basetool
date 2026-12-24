@@ -22,6 +22,12 @@ package de.greluc.krt.profit.basetool.backend.starmap.internal;
 /** Meter names and labels owned by the starmap (REQ-OBS-029). */
 public final class StarmapMetricNames {
 
+  /**
+   * Gauge {@code basetool_starmap_objects} — tag {@code kind}: the objects the starmap shows, those
+   * only its list names included.
+   */
+  public static final String OBJECTS = "basetool.starmap.objects";
+
   /** Rate-limit bucket label: the budget of the filter reads of one account (REQ-SEC-033). */
   public static final String BUCKET_SUBJECT_MAP_FILTER = "subject_map_filter";
 

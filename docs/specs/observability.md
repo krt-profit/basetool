@@ -1494,7 +1494,7 @@ tag values several modules share or the platform owns; every other name sits in 
 `<Module>MetricNames` in its `api` package (`BankMetricNames`, `ExchangeMetricNames`, …). A module
 with no published API keeps its holder in `internal` (`NavigationMetricNames`). The frontend (package `metrics`) and the ingest
 (`observability`) each have their own `MetricNames`. Scheduled-job health flows through the
-shared `platform.api.TaskMetrics` wrapper; queue depth is sampled by the `app.internal.BusinessMetricsCollector`, which runs the `platform.api.BusinessGaugeSource` each owning module publishes (`IdentityBusinessGauges`, `DeletionRequestBusinessGauges`, `BankBusinessGauges`, `JobOrderBusinessGauges`, `OperationBusinessGauges`, `RefineryBusinessGauges`, `P4kImportBusinessGauges`, `MaterialExchangeBusinessGauges`, `SupplyBusinessGauges`, `ExchangeJobOrderBusinessGauges`, `ReputationBusinessGauges`),
+shared `platform.api.TaskMetrics` wrapper; queue depth is sampled by the `app.internal.BusinessMetricsCollector`, which runs the `platform.api.BusinessGaugeSource` each owning module publishes (`IdentityBusinessGauges`, `DeletionRequestBusinessGauges`, `BankBusinessGauges`, `JobOrderBusinessGauges`, `OperationBusinessGauges`, `RefineryBusinessGauges`, `P4kImportBusinessGauges`, `MaterialExchangeBusinessGauges`, `SupplyBusinessGauges`, `ExchangeJobOrderBusinessGauges`, `ReputationBusinessGauges`, `StarmapBusinessGauges`),
 on a fixed timer (`app.monitoring.business-metrics.interval-ms`, default 60 s, one read-only
 transaction per pass) rather than per-scrape.
 
@@ -5463,19 +5463,23 @@ split by length and channel, the refusals, the snapshot and price age, the switc
 
 ### REQ-OBS-029 — The starmap is measured and alerted
 
-> [!note] Specified, not implemented. The rules are REQ-MAP-007 and REQ-MAP-036 of
-> [`starmap.md`](starmap.md); this entry is the map the monitoring plane reads them from.
+> [!note] The rules are REQ-MAP-007 and REQ-MAP-036 of [`starmap.md`](starmap.md); this entry is the
+> map the monitoring plane reads them from. The two measuring metrics are specified, not implemented.
 
 - **Metrics.** `basetool_starmap_objects{kind}`, `basetool_starmap_measurements_total{outcome}` and
   `basetool_starmap_measurement_duration_seconds` on the backend job. Every label is a fixed
   enumeration; no member, place, commodity, ship or search text is a label (REQ-OBS-006).
-- **Alerts**, all `warning`: `StarmapObjectsMissing`, `StarmapErrors`, `StarmapSlow`.
+  The backend counts the map objects every 15 minutes (`StarmapBusinessGauges`).
+- **Alerts**, all `warning`: `StarmapObjectsMissing` (`business.yml`), `StarmapErrors` and
+  `StarmapSlow` (`apps.yml`), pinned by `starmap_objects_missing_test.yml`, `starmap_errors_test.yml`
+  and `starmap_slow_test.yml`. The map's addresses are `/starmap*` on the frontend and
+  `/api/v1/starmap*` on the backend, not the admin pages.
 - **Dashboard** `monitoring/grafana/dashboards/17-starmap.json`.
 
 **Acceptance**
 
-- [ ] Every alert above has a promtool rule test that fires and stays silent.
-- [ ] The dashboard renders each panel from an existing metric.
+- [x] Every alert above has a promtool rule test that fires and stays silent.
+- [x] The dashboard renders each panel from an existing metric.
 
 **Related:** REQ-OBS-006, REQ-OBS-011, REQ-MAP-007, REQ-MAP-036 · **Issues:**
 [#4355](https://github.com/krt-profit/basetool/issues/4355)

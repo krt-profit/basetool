@@ -562,7 +562,7 @@ accepted this.
 - `basetool_starmap_objects{kind}` counts the map objects by kind. The measuring metrics are
   REQ-MAP-007. Request times, caches, refused requests and the quick access use the existing metrics.
 - Alerts, all `warning`, each with a promtool rule test that fires and stays silent:
-  - `StarmapObjectsMissing`: no map objects, or over 20 % fewer than the day before.
+  - `StarmapObjectsMissing`: no map objects, or over 20 % fewer than the day before, for 15 minutes.
   - `StarmapErrors`: over 5 % server errors on the map's addresses for 10 minutes.
   - `StarmapSlow`: the p95 of the map's addresses above 1 s for 10 minutes.
 - The dashboard `17-starmap` shows objects by kind, requests, errors and times of the map's addresses,
@@ -570,7 +570,7 @@ accepted this.
 
 **Acceptance**
 
-- [ ] Every alert has a rule test; every panel queries an existing metric.
+- [x] Every alert has a rule test; every panel queries an existing metric.
 
 ### Measuring
 
