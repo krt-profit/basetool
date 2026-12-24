@@ -593,6 +593,9 @@ do next:
 - **An APPLY request without an answer** may have created its job, since the request copies the stored
   upload. The page says so, closes the dialog and reads the job list for two more minutes, until the
   job appears.
+- **A finished APPLY refreshes the page.** The run list, the review list and the due banner reload
+  once the job list shows an APPLY as finished that it did not show so before, also one that
+  finished before the page ever saw it running.
 
 **Acceptance**
 
@@ -605,6 +608,8 @@ do next:
   has ended.
 - [x] After a 504, a 502 or no answer the page reloads the job list and keeps reading it; after any
   other error it reloads the list and keeps the dialog.
+- [x] An APPLY without an answer that finishes between two reads of the list refreshes the page once;
+  one that finished before the page opened refreshes nothing.
 
 **Enforced by:** `P4kImportJobServiceTest`, `P4kImportJobRunnerTest`, `P4kImportJobMapperTest`,
 `P4kApplyJobClaimIntegrationTest`, `P4kImportServiceBuildOrderTest`, `P4kEnumCheckConstraintTest`,

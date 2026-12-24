@@ -60,11 +60,11 @@ let gated = false;
 let watchApplyUntil = 0;
 
 /**
- * The ids of the APPLY jobs the last poll saw queued or running; one that leaves the set finished.
+ * The ids of the finished APPLY jobs the last poll saw, null before the first one.
  *
- * @type {Set<string>}
+ * @type {Set<string> | null}
  */
-let activeApplyIds = new Set();
+let finishedApplyIds = null;
 
 /**
  * Looks up an element by id.
@@ -294,19 +294,20 @@ function isActive(job) {
 
 /**
  * Arms the poll while any job is active or an unconfirmed APPLY may still appear and disarms it
- * otherwise, and refreshes the run list, the review list and the due banner once an APPLY the poll saw
- * active has finished; a finished PREVIEW changes none of them.
+ * otherwise, and refreshes the run list, the review list and the due banner once an APPLY has
+ * finished since the last poll, also one no poll saw active; a finished PREVIEW changes none of them.
  *
  * @param {P4kJob[]} jobs the current jobs
  */
 function pollControl(jobs) {
     const anyActive = jobs.some(isActive);
-    const applying = new Set(
-        jobs.filter((j) => j.kind === 'APPLY' && isActive(j)).map((j) => j.id || ''),
-    );
-    if ([...activeApplyIds].some((id) => !applying.has(id))) refreshAfterApply();
-    activeApplyIds = applying;
-    if (applying.size > 0) watchApplyUntil = 0;
+    const applies = jobs.filter((j) => j.kind === 'APPLY');
+    const finished = new Set(applies.filter((j) => !isActive(j)).map((j) => j.id || ''));
+    const known = finishedApplyIds || finished;
+    const newlyFinished = [...finished].some((id) => !known.has(id));
+    finishedApplyIds = finished;
+    if (newlyFinished) refreshAfterApply();
+    if (newlyFinished || applies.some(isActive)) watchApplyUntil = 0;
     const polling = anyActive || Date.now() < watchApplyUntil;
     if (polling && !pollTimer) {
         pollTimer = window.setInterval(loadJobs, 3000);
