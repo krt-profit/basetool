@@ -1296,8 +1296,8 @@ are documented exceptions (REQ-TRADE-170…175).
 > **In progress** ([`starmap.md`](docs/specs/starmap.md), REQ-MAP-007, REQ-MAP-020, REQ-MAP-035). Built so
 > far: opening `/starmap`, reading the map objects, details, trade, shops and stock
 > (`/starmap/overview`, `/starmap/shown`, `/starmap/systems/{id}`, `/starmap/places/{id}/**`, `GET /api/v1/starmap/**`,
-> `isAuthenticated()`, the stock scoped by each source's page), searching, and `/admin/starmap`.
-> Measuring and the filters are the target.
+> `isAuthenticated()`, the stock scoped by each source's page), searching, filtering, and
+> `/admin/starmap`. Measuring is the target.
 
 | Action | Any signed-in member | Unit member | Admin |
 |:---|:---|:---|:---|
@@ -1524,7 +1524,7 @@ einbuchen“ only for `LOGISTICIAN`, „Administration öffnen“ only for `ADMI
 | Bank-Dashboard, Bankverwaltung, Anträge (`/bank`, `/bank/manage`, `/bank/requests`, `/bank/accounts/{id}`, `/bank/holders/{id}`) | `BANK_EMPLOYEE` | `BANK_EMPLOYEE` |
 | Berechtigungen (`/bank/grants`) | `BANK_MANAGEMENT` | `BANK_MANAGEMENT` |
 | Mitgliederverwaltung (`/members/**`) and every other `/admin/**` page — Spezialkommandos, Organisationsstruktur, Informationen, Nutzungsbedingungen, Missionsdaten, Material-Aliase, Blueprints, Standard-Blueprints, UEX-Daten, Loaner-Matrix, Bank-Administration, Audit-Logs, Systemeinstellungen, Notification rules, Sync-Berichte, Discord-Registrierungen, Löschanträge, Personensuche, Pers. Inventar/Blueprints (Admin), the member tabs (`/admin/members/{id}/…`: Hangar, Home Location, Ruf) | `hasRole('ADMIN')` | `ADMIN`, in the drawer’s administration mode |
-| Orte, Materialien, P4K-Import (report and review; the import panels `ADMIN`), P4K-Korrekturen (palette and the P4K import tabs), Sternenkarte, Shops, Fraktionen, Items (`/admin/locations`, `/admin/materials`, `/admin/p4k-import`, `/admin/p4k-corrections`, `/admin/starmap`, `/admin/shops`, `/admin/factions`, `/admin/items`) | `CAN_CORRECT_CATALOGUE` (`ADMIN` or `CATALOGUE_CORRECT`, REQ-SEC-095) | `ADMIN` or `CATALOGUE_CURATOR`, in the drawer’s administration mode |
+| Orte, Materialien, P4K-Import (report and review; the import panels `ADMIN`), P4K-Korrekturen (palette and the P4K import tabs), Sternenkarte verwalten, Shops, Fraktionen, Items (`/admin/locations`, `/admin/materials`, `/admin/p4k-import`, `/admin/p4k-corrections`, `/admin/starmap`, `/admin/shops`, `/admin/factions`, `/admin/items`) | `CAN_CORRECT_CATALOGUE` (`ADMIN` or `CATALOGUE_CORRECT`, REQ-SEC-095) | `ADMIN` or `CATALOGUE_CURATOR`, in the drawer’s administration mode |
 | Schiffsdaten (`/ship-data`) | page `isAuthenticated()`; the visibility and concept-ship writes `CAN_CORRECT_CATALOGUE`; the reset and the loaner sources `ADMIN` | tab „Schiffskatalog" of Hangar for every member; `ADMIN` in the drawer’s administration mode |
 | Terms acceptance (`/terms/accept`), waiting page (`/pending-approval`) | `isAuthenticated()`; reached by redirect, not navigation | — |
 

@@ -209,8 +209,8 @@ class AdminLocationsPageControllerMvcTest {
 
     assertThat(html)
         .contains("data-testid=\"locations-create-hint\"")
-        .contains("Neue Lagerorte legst du auf der Sternenkarte an")
-        .containsPattern("href=\"/admin/starmap\"[^>]*>Zur Sternenkarte<")
+        .contains("Neue Lagerorte legst du unter \u201eSternenkarte verwalten\u201c an")
+        .containsPattern("href=\"/admin/starmap\"[^>]*>Sternenkarte verwalten<")
         .doesNotContainPattern("<form[^>]*action=\"/admin/locations\"[^>]*method=\"post\"")
         .doesNotContainPattern("<form[^>]*method=\"post\"[^>]*action=\"/admin/locations\"")
         .doesNotContain("name=\"starmapObjectId\"")

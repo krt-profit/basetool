@@ -2489,7 +2489,7 @@ Revalidatable: `announcements/current` (the public banner), `app`, `blueprints`,
 `job-types`, `kommando-groups`, `locations`, `manufacturers`, `material-categories`,
 `material-external-aliases`, `materials`, `missions`, `org-hierarchy`, `org-units`, `outposts`,
 `pois`, `quality-tiers`, `refining-methods`, the typed reads `orders/settings` and `refinery-orders/settings`, `ship-types`, `space-stations`, `special-commands`,
-`squadrons`, `star-systems`, `starmap` (the map objects alone, not what lies below the path),
+`squadrons`, `star-systems`, `starmap` (the map objects and `starmap/redirects`, not the other paths below),
 `terminals`, `uex`, and two
 catalogue sub-families inside a `no-store` parent: `/api/v1/exchange/catalog/**` and
 `/api/v1/terms/document`. The game-item catalogue (`/api/v1/game-items/**`) and the refinery yield
@@ -7573,7 +7573,7 @@ in the role hierarchy.
   places and storage proposals (REQ-P4K-034…038), item obtainability (REQ-P4K-048), the writes of
   materials (create and change) and locations, ship-type and
   manufacturer visibility and the concept-ship override; in the web, the pages *P4K-Import* (without the import
-  panels), *Sternenkarte*, *Shops*, *Items*, *Materialien* and *Orte*, the controls of *Schiffsdaten*
+  panels), *Sternenkarte verwalten*, *Shops*, *Items*, *Materialien* and *Orte*, the controls of *Schiffsdaten*
   and the live-sync room `catalogue-admin`.
 - **What stays Admin:** deleting a material, which removes every unit's minimum stock levels of it
   (REQ-ORG-028, REQ-INV-068); the P4K import (upload, preview, apply, mass guard, job list, the

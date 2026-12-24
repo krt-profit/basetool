@@ -14,4 +14,4 @@ Use the isolated E2E stack and a seeded member of an org unit. The class seeds o
 
 1. Open `/starmap`, go into the system and its planet with the list and choose the outpost. The breadcrumb names the level, the list marks the chosen place, and the live region names it.
 2. Press `Escape` on the map three times. The choice, the planet and the system are left one after the other.
-3. Open the page again, go to the planet and choose *3D* in the map menu. No file of three.js is requested before; then exactly its two files are, under their content-hashed addresses, and the level stays. A browser without WebGL 2 is not offered *3D*.
+3. Open the page again, go to the planet and choose *3D* in the map menu. No file of three.js is requested before; then exactly its two files are, under their content-hashed addresses, and the level stays. The enforced Content-Security-Policy, Trusted Types included, refuses nothing. A browser without WebGL 2 is not offered *3D*.

@@ -2035,10 +2035,9 @@ quick access is extended by REQ-UI-033.
 **Counting rule.** A default is measured in clickable links with every group open; group headings
 do not count. Groups are cut by task, at most four for members.
 
-**Member default: 10 links in 4 task groups** (+1 group for bank staff). The tenth, „Sternenkarte", is
-specified, not built, and comes with the last slice of the base map (REQ-MAP-035); the admin page of
-the same name then reads „Sternenkarte verwalten". Each link opens one page;
-its former sibling pages become tabs of it.
+**Member default: 10 links in 4 task groups** (+1 group for bank staff). „Sternenkarte" opens the
+starmap (REQ-MAP-035); the admin page of its data is „Sternenkarte verwalten". Each link opens one
+page; its former sibling pages become tabs of it.
 
 | Group | Icon | Links (tabs) |
 |---|---|---|

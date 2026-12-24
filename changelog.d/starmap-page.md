@@ -1,6 +1,6 @@
 ### Added
 
-- Die Sternenkarte hat eine eigene Seite unter `/starmap`: Sie zeichnet alle Systeme mit ihren
+- **Die Sternenkarte ist da**, im Menü unter *Einsatz & Flotte*: Sie zeichnet alle Systeme mit ihren
   Sprungverbindungen, Planeten, Monden und Orten, listet daneben die Orte nach Himmelskörper und passt
   sich an Desktop, Tablet und Handy an.
 - Auf der Sternenkarte geht man mit Maus, Finger, Tastatur oder den Knöpfen in Systeme, Planeten und

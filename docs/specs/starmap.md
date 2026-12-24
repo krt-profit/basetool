@@ -212,7 +212,7 @@ accepted this.
 
 **Acceptance**
 
-- [ ] An expired price is shown muted at the place and is not named as the best price of its area.
+- [x] An expired price is shown muted at the place and is not named as the best price of its area.
 
 #### REQ-MAP-018 — *Läden* lists the shops and searches their items
 
@@ -430,7 +430,7 @@ accepted this.
 **Acceptance**
 
 - [x] The page in *Aufsicht* requests no file of three.js.
-- [ ] The view runs under the enforced Trusted Types policy without a violation.
+- [x] The view runs under the enforced Trusted Types policy without a violation.
 - [x] A place on the far side has no marker, is named so in the list and comes to the front when it is
   chosen.
 
@@ -473,7 +473,7 @@ accepted this.
 
 **Acceptance**
 
-- [ ] A test layer with a path, a badge and a sign appears in all three views without a change in
+- [x] A test layer with a path, a badge and a sign appears in all three views without a change in
   them.
 
 #### REQ-MAP-032 — The page has three arrangements
@@ -490,7 +490,7 @@ accepted this.
 
 **Acceptance**
 
-- [ ] The page works on the six device classes of REQ-UI-009 without sideways scrolling.
+- [x] The page works on the six device classes of REQ-UI-009 without sideways scrolling.
 
 ### Address, jumps and access
 
@@ -519,7 +519,7 @@ accepted this.
   Sternenkarte zeigen", with a touch area of 44 px on a phone. The name itself is no link.
 - **From:** Mein Lager, Einheitslager, Hangar, Inventar, the refinery list and detail, stock and
   refinery orders on job orders and missions, purchasing deliveries, the terminals of the material
-  page, the dashboard cards, and the admin pages *Lagerorte* and *Sternenkarte*. Not from selection
+  page, the dashboard cards, and the admin pages *Lagerorte* and *Sternenkarte verwalten*. Not from selection
   fields, a mission's meeting point and other admin pages.
 - A jump from stock opens *Bestand*, one from a terminal *Handel*, any other *Überblick*. A name
   without a map object has no symbol.
@@ -551,7 +551,7 @@ accepted this.
 
 **Acceptance**
 
-- [ ] A signed-out request is sent to the login; an account without a unit opens the map without the
+- [x] A signed-out request is sent to the login; an account without a unit opens the map without the
   block *Einheit*.
 - [x] A member who has used up the 120 filter requests gets `429` with `Retry-After`.
 

@@ -59,6 +59,12 @@ class StarmapE2eTest {
   private static final String HAS_WEBGL2 =
       "() => document.createElement('canvas').getContext('webgl2') !== null";
 
+  /** Keeps what the enforced Content-Security-Policy refuses, Trusted Types included. */
+  private static final String RECORD_VIOLATIONS =
+      "window.refusedByPolicy = [];"
+          + "document.addEventListener('securitypolicyviolation', event =>"
+          + " window.refusedByPolicy.push(event.effectiveDirective + ' ' + event.blockedURI));";
+
   private static Playwright playwright;
   private static Browser browser;
 
@@ -128,7 +134,7 @@ class StarmapE2eTest {
 
   /**
    * Requests three.js only once the member chooses 3D, and keeps the level in the new view. A
-   * browser without WebGL 2 is not offered the view.
+   * browser without WebGL 2 is not offered the view. The page's policy refuses nothing on the way.
    */
   @Test
   void theGlobeIsLoadedOnDemandAndKeepsTheLevel() {
@@ -140,6 +146,7 @@ class StarmapE2eTest {
                 .setIgnoreHTTPSErrors(true)
                 .setStorageStatePath(storageState))) {
       Page page = context.newPage();
+      page.addInitScript(RECORD_VIOLATIONS);
       List<String> library = new CopyOnWriteArrayList<>();
       page.onRequest(request -> {
         if (request.url().contains("/js/vendor/")) {
@@ -170,6 +177,7 @@ class StarmapE2eTest {
             library.stream().allMatch(url -> url.matches(".*/three(-core)?-[0-9a-f]{32}\\.js")),
             () -> "unhashed: " + library);
         Assertions.assertEquals(2, library.size());
+        Assertions.assertEquals(List.of(), page.evaluate("() => window.refusedByPolicy"));
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "starmap-globe");
         throw failure;

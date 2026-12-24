@@ -137,6 +137,11 @@ async function show(tab, stock, place = 'lorville') {
         sections: [section('UNIT_LAGER', [row('Gold', { orgUnit: 'IRI' })])],
     });
     assert.match(pinned, /stock\.oneUnitIRI/);
+
+    const alone = await show(tab, { entries: 1, sections: [section('OWN_LAGER', [row('Gold')])] });
+    assert.match(alone, /stock\.mine/);
+    assert.doesNotMatch(alone, /stock\.(oneUnit|allUnits)/, 'without a unit there is no block');
+
     assert.doesNotMatch(pinned, /place-list__sub/, 'the heading names the unit already');
 }
 

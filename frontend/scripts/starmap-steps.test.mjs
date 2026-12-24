@@ -1996,3 +1996,40 @@ const loadGlobe = () =>
     await page.pick('commodity:g1', 'Gold');
     assert.deepEqual(order(), ['twin-a', 'lorville'], 'chosen anew it is sorted again');
 }
+
+for (const view of ['top', 'schema', 'globe']) {
+    const readSystem = () =>
+        Promise.resolve({
+            ...SYSTEM,
+            objects: SYSTEM.objects.map((entry) => ({
+                ...entry,
+                equipment: entry.id === 'lorville' ? ['CLINIC'] : [],
+            })),
+        });
+    const readMatches = () =>
+        Promise.resolve({
+            sections: [{ section: 'OWN_LAGER', places: [{ placeId: 'lorville', entries: 2 }] }],
+        });
+    const loadGlobe = () =>
+        Promise.resolve({
+            GlobeDrawing: class {
+                draw() {}
+            },
+        });
+    const page = await open({ readSystem, readMatches, loadGlobe });
+    await page.choose(view);
+    assert.equal(page.view(), `view.${view}{0}`);
+    await page.click('starmap-list', { mapId: 'stanton' });
+    const outposts = /map-group|krt-map-outpost/;
+    assert.match(page.drawing.markup, outposts, view);
+
+    await page.step('equipment:CLINIC');
+    assert.doesNotMatch(page.drawing.markup, outposts, `${view} leaves out the others`);
+
+    await page.layer('stock-own', true);
+    assert.match(page.drawing.markup, /krt-map-stock-own"/, `${view} signs the stock`);
+
+    await page.click('starmap-list', { mapId: 'lorville' });
+    assert.match(page.row('lorville'), /aria-current="true"/, view);
+    assert.match(page.drawing.markup, /is-selected[^]*krt-map-station/, `${view} marks the choice`);
+}

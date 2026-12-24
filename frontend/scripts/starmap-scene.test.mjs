@@ -33,6 +33,7 @@ const TEXTS = new Proxy({}, { get: (_target, key) => `${String(key)}{0}` });
 const source = flattenModule([
     'starmap/starmap-view-top.js',
     'starmap/starmap-view-schema.js',
+    'starmap/starmap-view-globe.js',
     'starmap/starmap-scene.js',
     'starmap/starmap-svg.js',
     'starmap/starmap-layers.js',
@@ -43,6 +44,7 @@ const {
     StarmapModel,
     TopView,
     SchemaView,
+    GlobeView,
     layOutLevel,
     composeScene,
     shownIn,
@@ -56,7 +58,7 @@ const {
     starfieldMarkup,
     placeLabels,
 } = vm.runInThisContext(`(() => { ${source}
-return { StarmapModel, TopView, SchemaView, layOutLevel, composeScene, shownIn, nodeAt, pushApart, sceneMarkup,
+return { StarmapModel, TopView, SchemaView, GlobeView, layOutLevel, composeScene, shownIn, nodeAt, pushApart, sceneMarkup,
     symbolOf, LayerRegistry, joinBadges, scatterStars, starfieldMarkup, placeLabels }; })()`);
 
 /** Composes a scene, without layers unless some are given. */
@@ -532,6 +534,21 @@ const LAYERED = [
     );
     assert.equal(draw(null).overlay.signs[0].sign, 'stock-own', 'the system carries it too');
     assert.equal(draw('pyro').overlay.badges.length, 0, 'another system shows nothing');
+
+    for (const other of [new SchemaView(), new GlobeView()]) {
+        const drawn = compose(
+            other.frame(under, 'hurston', MOUSE),
+            MOUSE,
+            NOTHING,
+            under,
+            layers.collect(under),
+        );
+        const shown = String(sceneMarkup(drawn));
+        assert.match(shown, /map-path__line is-current/, other.constructor.name);
+        assert.match(shown, /map-badge is-done/, other.constructor.name);
+        assert.match(shown, /class="map-stock"/, other.constructor.name);
+        assert.match(shown, /class="map-ship"/, other.constructor.name);
+    }
 
     layers.switchTo('test', false);
     const off = draw('hurston');
