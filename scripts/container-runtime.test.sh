@@ -1071,6 +1071,15 @@ if [[ ! -e "${CLEANUP_PROM}" ]]; then ok "...and counts as no cleanup"; else bad
 got="$(run_job container-cleanup "$PIN" --dry-run)"
 if [[ "$got" == *"[dry-run] unused images"* ]]; then ok "...while --dry-run still prints the plan"; else bad "a held dry run: '${got}'"; fi
 rm -f "${WORK}/state/install-only.hold"
+cp "${SCRIPT_BIN}/systemctl" "${WORK}/systemctl.plain"
+printf '[[ "$*" != *is-system-running* ]] || : >"%s"\n' "${WORK}/state/install-only.hold" >>"${SCRIPT_BIN}/systemctl"
+got="$(run_job container-cleanup "$PIN")"
+rc=$?
+if [[ $rc -eq 0 && "$got" == *"--install-only has run on this host"* ]] && ! grep -qE ' prune |untag' "$LOG"; then
+  ok "...also when the hold appears while the cleanup waits for the service user's manager"
+else bad "a hold during the wait: rc=${rc} out='${got}' calls='$(cat "$LOG")'"; fi
+mv "${WORK}/systemctl.plain" "${SCRIPT_BIN}/systemctl"
+rm -f "${WORK}/state/install-only.hold"
 got="$(run_job container-cleanup "$PIN")"
 rc=$?
 if [[ $rc -eq 0 ]] && grep -q 'image prune --all' "$LOG" && grep -q 'network prune' "$LOG" && [[ -s "${CLEANUP_PROM}" ]]; then

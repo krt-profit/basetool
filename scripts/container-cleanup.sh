@@ -146,11 +146,6 @@ flock -n 200 || {
   exit 1
 }
 
-if [[ "${DRY_RUN}" != "true" ]] && install_only_hold_active; then
-  log "${INSTALL_ONLY_PENDING} — nothing is removed, because no container uses the installed release's images and networks yet"
-  exit 0
-fi
-
 rt_detect
 rt_wait_for_startup
 log "runtime: ${RT_BACKEND} (${RT_CLI})"
@@ -165,6 +160,12 @@ echo "================================================================"
 log "disk usage BEFORE:"
 ${RT_CLI} system df || true
 BEFORE_BYTES="$(df_total_bytes)"
+
+# Directly before the first removal: a restore can begin while the run waits for the user manager.
+if [[ "${DRY_RUN}" != "true" ]] && install_only_hold_active; then
+  log "${INSTALL_ONLY_PENDING} — nothing is removed, because no container uses the installed release's images and networks yet"
+  exit 0
+fi
 
 run_prune "stopped containers" \
   "${RT_CLI_ARGV[@]}" container prune --force --filter "until=${CONTAINER_UNTIL}"
