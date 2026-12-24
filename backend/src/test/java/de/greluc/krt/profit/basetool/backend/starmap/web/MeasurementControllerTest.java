@@ -29,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarSystemRepository;
@@ -52,6 +53,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -70,6 +72,8 @@ class MeasurementControllerTest {
   /** More requests than the budget and what refills while they are sent. */
   private static final int FLOOD = 1_000;
 
+  private static final String TRADE_ROUTE_SWITCH = "traderoutes.enabled";
+
   @RegisterExtension final CommittedRows committed = new CommittedRows();
 
   @Autowired private WebApplicationContext context;
@@ -77,6 +81,8 @@ class MeasurementControllerTest {
   @Autowired private StarSystemRepository starSystems;
   @Autowired private JsonMapper json;
   @Autowired private ApplicationEventPublisher events;
+  @Autowired private SystemSettings settings;
+  @Autowired private JdbcTemplate jdbc;
 
   private MockMvc mockMvc;
 
@@ -108,6 +114,24 @@ class MeasurementControllerTest {
         .andExpect(jsonPath("$.sections.length()").value(1))
         .andExpect(jsonPath("$.sections[0].status").value("KNOWN"))
         .andExpect(jsonPath("$.sections[0].metres").value(5e9));
+  }
+
+  @Test
+  @DisplayName("with the trade-route switch off a measurement answers")
+  void theTradeRouteSwitchDoesNotCount() throws Exception {
+    final boolean stored = settings.getSettingValue(TRADE_ROUTE_SWITCH).isPresent();
+    settings.putSettingValue(TRADE_ROUTE_SWITCH, "false");
+    UUID first = placedObject(0, 0, false).getId();
+    UUID second = placedObject(3e9, 4e9, false).getId();
+    events.publishEvent(new TravelDataChangedEvent());
+
+    MockHttpServletResponse answer = send("member", points(first, second));
+    if (!stored) {
+      jdbc.update("DELETE FROM system_setting WHERE setting_key = ?", TRADE_ROUTE_SWITCH);
+    }
+
+    assertThat(answer.getStatus()).isEqualTo(200);
+    assertThat(answer.getContentAsString()).contains("KNOWN");
   }
 
   @Test

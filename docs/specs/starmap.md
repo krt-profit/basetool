@@ -619,8 +619,14 @@ accepted this.
 - A body without a known radius is measured to its centre, marked estimated. The obstruction radius
   is never used as the body radius.
 - A place is in the orbit of the body it belongs to (REQ-MAP-011); to any other body there is a time.
-- A star gives a distance only.
-- A place on a body's surface cannot be measured to that body.
+  Example: Everus Harbor to Hurston is a height, Everus Harbor to the moon Arial has a time.
+- A star gives a distance only: to its surface, or to its centre, marked estimated, without a known
+  radius. Example: Everus Harbor to the star of Stanton shows no time, whatever the ship.
+- A place on a body's surface cannot be measured to that body. A ground place without a position
+  counts as standing on the body whose position stands in for it (REQ-MAP-006). Example: an outpost on
+  Arial is refused to Arial and measured to Hurston.
+- A section without a time leaves the total without one; the other sections keep theirs. Example:
+  Hurston, Everus Harbor, Port Tressler shows the time of the second section and no total time.
 
 **Acceptance**
 
@@ -702,7 +708,7 @@ accepted this.
 
 **Acceptance**
 
-- [ ] With the trade-route switch off a measurement answers.
+- [x] With the trade-route switch off a measurement answers (`MeasurementControllerTest`).
 - [x] The 61st measurement a member sends at once answers `429` with `Retry-After`
   (`SubjectRateLimitingFilterTest`, `MeasurementControllerTest`). The bucket refills evenly, one
   measurement a second (REQ-SEC-033).
