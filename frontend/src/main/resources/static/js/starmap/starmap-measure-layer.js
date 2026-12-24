@@ -22,7 +22,7 @@
 import { mapText } from '/js/starmap/starmap-text.js';
 import { flightText, wayText } from '/js/starmap/starmap-travel-text.js';
 
-/** @import { LayerData, LayerPath, WayKind } from '/js/starmap/starmap-layers.js' */
+/** @import { LayerData, LayerPath, LayerSign, WayKind } from '/js/starmap/starmap-layers.js' */
 /** @import { MeasuredSection, MeasurementView, SectionState } from '/js/starmap/starmap-measurement.js' */
 
 /** From how many points on the other places of a narrow map lose their names. */
@@ -67,6 +67,19 @@ function sectionCourse({ path = [], steps = [] }, ends) {
         from = at;
     });
     return points.length > 1 ? { points, ways } : { points: ends };
+}
+
+/**
+ * Marks a section that takes a detour.
+ *
+ * @param {MeasuredSection} section the section
+ * @param {[string, string]} ends its measuring points
+ * @returns {LayerSign[]} the warning in the middle of its way, or nothing
+ */
+function detourSign(section, ends) {
+    if (!section.detour) return [];
+    const { points } = sectionCourse(section, ends);
+    return [{ on: { from: points[0], to: points[points.length - 1] }, sign: 'warning' }];
 }
 
 /**
@@ -116,6 +129,9 @@ export function measureLayer({ points, sections }, narrow) {
             state: 'planned',
             look: 'measure',
         })),
+        signs: sections.flatMap(({ section }, index) =>
+            section ? detourSign(section, [points[index].id, points[index + 1].id]) : [],
+        ),
         single: ids,
         ...(narrow && points.length >= NAMED_FROM ? { named: ids } : {}),
     };

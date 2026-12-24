@@ -508,4 +508,207 @@ const panelOf = (page) => page.element('starmap-measure-body').markup;
     assert.doesNotMatch(panelOf(page), /measure\.unknown/);
 }
 
+{
+    const { measurement, did } = await measured('ab');
+    measurement.renew();
+    assert.equal(measurement.view().sections[0].state, 'asked', 'no value outlives its conditions');
+    await settle();
+    assert.deepEqual(did.asked, ['ab', 'ab']);
+}
+
+{
+    const point = (id) => ({ id, name: id, letter: id, state: 'there' });
+    const detour = { closed: [], extraSeconds: 10, extraMetres: 1 };
+    const path = [{ starmapObjectId: 'a' }, { starmapObjectId: 'x' }, { starmapObjectId: 'b' }];
+    const { signs } = measureLayer(
+        {
+            points: ['a', 'b', 'c'].map(point),
+            sections: [
+                { state: 'known', section: known(1, { path, detour }) },
+                { state: 'known', section: known(1) },
+            ],
+        },
+        false,
+    );
+    assert.deepEqual(JSON.parse(JSON.stringify(signs)), [
+        { on: { from: 'a', to: 'b' }, sign: 'warning' },
+    ]);
+}
+
+const SHIPS = {
+    own: [{ id: 'mine', shipTypeId: 'gladius', name: 'Alpha', typeName: 'Gladius' }],
+    types: [
+        { id: 'gladius', name: 'Gladius' },
+        { id: 'pisces', name: 'Pisces' },
+    ],
+};
+const DRIVES = {
+    fitKnown: true,
+    drives: [
+        { id: 'atlas', name: 'Atlas', size: 1, factory: false },
+        { id: 'beacon', name: 'Beacon', size: 1, factory: true },
+    ],
+};
+const AVOIDED = {
+    connections: [{ gatewayOrbitId: 'g1', otherGatewayOrbitId: 'g2' }],
+    starSystemIds: ['pyro'],
+};
+
+/** Answers with a time when a ship is named, and with a detour while something is avoided. */
+const timed = ({ points, ship, avoided }) =>
+    Promise.resolve({
+        ok: true,
+        status: 200,
+        body: {
+            sections: points.slice(1).map(() =>
+                known(2_000_000, {
+                    seconds: ship ? 90 : null,
+                    detour: avoided
+                        ? {
+                              closed: [
+                                  {
+                                      firstGateway: 'Stanton Gate',
+                                      secondGateway: 'Pyro Gate',
+                                      reason: 'AVOIDED_CONNECTION',
+                                  },
+                              ],
+                              extraSeconds: 65,
+                              extraMetres: 5,
+                          }
+                        : null,
+                }),
+            ),
+            drive: ship
+                ? {
+                      gameItemId: ship.quantumDriveId ?? 'beacon',
+                      source: 'FACTORY',
+                      estimates: ['SUBSTITUTE_VALUES'],
+                  }
+                : null,
+        },
+    });
+
+/** Opens the page and measures between two places of the shown system. */
+async function measuring(options = {}) {
+    const page = await open({
+        measure: timed,
+        readShips: () => Promise.resolve(SHIPS),
+        readDrives: () => Promise.resolve(DRIVES),
+        ...options,
+    });
+    await page.click('starmap-list', { mapId: 'stanton' });
+    page.element('starmap-measure-toggle').fire('click');
+    await page.click('starmap-list', { mapId: 'twin-a' });
+    await page.click('starmap-list', { mapId: 'lorville' });
+    return page;
+}
+
+{
+    const page = await measuring();
+    assert.deepEqual(page.conditions.at(-1), {}, 'without a ship only the distance is asked for');
+    assert.doesNotMatch(panelOf(page), /measure\.flightOnly|measure\.drive/);
+    const field = page.element('starmap-measure-ship');
+    assert.equal(field.disabled, false);
+    assert.match(field.markup, /value="own:mine">measure\.ship\.own/);
+    assert.match(field.markup, /value="type:pisces">Pisces/);
+    assert.equal(page.element('starmap-measure-drive-field').hidden, true);
+
+    await page.change('starmap-measure-ship', {
+        id: 'starmap-measure-ship',
+        value: 'type:gladius',
+    });
+    assert.deepEqual(page.conditions.at(-1), { ship: { shipTypeId: 'gladius' } });
+    assert.match(panelOf(page), /1:30 min/);
+    assert.match(panelOf(page), /measure\.flightOnly/);
+    assert.match(panelOf(page), /measure\.drive\.used/);
+    assert.match(panelOf(page), /measure\.drive\.SUBSTITUTE_VALUES/);
+    assert.equal(page.element('starmap-measure-drive-field').hidden, false);
+    assert.match(page.element('starmap-measure-drive').markup, /value="">measure\.drive\.factory/);
+
+    await page.change('starmap-measure-drive', { id: 'starmap-measure-drive', value: 'atlas' });
+    assert.deepEqual(page.conditions.at(-1), {
+        ship: { shipTypeId: 'gladius', quantumDriveId: 'atlas' },
+    });
+    assert.deepEqual(page.remembered().measure.ship, {
+        own: null,
+        type: 'gladius',
+        drive: 'atlas',
+    });
+
+    await page.change('starmap-measure-ship', { id: 'starmap-measure-ship', value: 'own:mine' });
+    assert.deepEqual(page.conditions.at(-1), { ship: { hangarShipId: 'mine' } });
+    await page.change('starmap-measure-ship', { id: 'starmap-measure-ship', value: '' });
+    assert.deepEqual(page.conditions.at(-1), {});
+    assert.equal(page.remembered().measure.ship, null);
+}
+
+{
+    const stored = (ship) => ({ measure: { ship, avoid: false } });
+    const kept = await measuring({ stored: stored({ own: 'mine', drive: 'atlas' }) });
+    assert.deepEqual(kept.conditions[0], {
+        ship: { hangarShipId: 'mine', quantumDriveId: 'atlas' },
+    });
+    const sold = await measuring({ stored: stored({ own: 'sold', drive: 'atlas' }) });
+    assert.deepEqual(sold.conditions[0], {}, 'a remembered ship that is gone is dropped');
+    assert.equal(sold.remembered().measure.ship, null);
+    const misfit = await measuring({ stored: stored({ type: 'pisces', drive: 'large' }) });
+    assert.deepEqual(misfit.conditions[0], { ship: { shipTypeId: 'pisces' } });
+}
+
+{
+    const page = await measuring({ avoided: AVOIDED });
+    assert.deepEqual(page.conditions.at(-1), {}, 'the switch starts off');
+    assert.doesNotMatch(panelOf(page), /measure\.detour/);
+    assert.match(page.element('starmap-measure-avoid-hint').markup, /measure\.avoid\.hint/);
+    const field = page.element('starmap-measure-avoid');
+    field.checked = true;
+    await page.change('starmap-measure-avoid', {});
+    assert.deepEqual(page.conditions.at(-1), { avoided: AVOIDED });
+    assert.match(panelOf(page), /route-warning.*measure\.detour.*measure\.detour\.longer/s);
+    assert.match(panelOf(page), /measure\.closed\.AVOIDED_CONNECTION/);
+    assert.equal(page.remembered().measure.avoid, true);
+    field.checked = false;
+    await page.change('starmap-measure-avoid', {});
+    assert.deepEqual(page.conditions.at(-1), {});
+    assert.doesNotMatch(panelOf(page), /measure\.detour/);
+}
+
+{
+    const page = await measuring();
+    const before = page.measured.length;
+    page.element('starmap-measure-avoid').checked = true;
+    await page.change('starmap-measure-avoid', {});
+    assert.equal(page.measured.length, before, 'nothing avoided changes no value');
+    assert.match(page.element('starmap-measure-avoid-hint').markup, /measure\.avoid\.none/);
+}
+
+{
+    let down = true;
+    const page = await measuring({
+        readShips: () => (down ? Promise.reject(new Error('down')) : Promise.resolve(SHIPS)),
+    });
+    const note = page.element('starmap-measure-ship-note');
+    assert.match(note.markup, /role="alert".*measure\.lost\.ships.*data-measure-reload/s);
+    assert.match(panelOf(page), /about2 Mm/, 'distances are measured without the ships');
+    down = false;
+    await page.click('starmap-measure-ship-note', { measureReload: '' });
+    assert.doesNotMatch(note.markup, /alert/);
+    assert.equal(page.element('starmap-measure-ship').disabled, false);
+}
+
+{
+    const page = await measuring({
+        readDrives: () => Promise.resolve({ fitKnown: false, drives: DRIVES.drives }),
+        measure: ({ points }) =>
+            Promise.resolve({
+                ok: true,
+                status: 200,
+                body: { sections: points.slice(1).map(() => known(5)), drive: null },
+            }),
+        stored: { measure: { ship: { type: 'pisces' } } },
+    });
+    assert.match(page.element('starmap-measure-ship-note').markup, /measure\.drive\.unchecked/);
+    assert.match(panelOf(page), /measure\.drive\.none/);
+}
+
 console.log('ok - measuring on the starmap');

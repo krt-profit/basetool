@@ -23,12 +23,16 @@ import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResp
 
 import de.greluc.krt.profit.basetool.frontend.starmap.client.StarmapPageBackendClient;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasurementRequest;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -55,12 +59,38 @@ public class StarmapMeasurementController {
   @PostMapping
   @NotNull
   public ResponseEntity<Object> measure(@RequestBody @NotNull MeasurementRequest request) {
+    return relay(log, "Measuring on the starmap", () -> notStored(starmapClient.measure(request)));
+  }
+
+  /**
+   * Reads the ships the member can measure with.
+   *
+   * @return their own ships and the offered types, or the backend's failure
+   */
+  @GetMapping("/ships")
+  @NotNull
+  public ResponseEntity<Object> ships() {
+    return relay(
+        log, "Reading the ships of a measurement", () -> notStored(starmapClient.measuringShips()));
+  }
+
+  /**
+   * Reads the quantum drives that can be chosen for a ship type.
+   *
+   * @param shipTypeId the ship type
+   * @return the drives, or the backend's failure
+   */
+  @GetMapping("/ship-types/{shipTypeId}/drives")
+  @NotNull
+  public ResponseEntity<Object> drives(@PathVariable @NotNull UUID shipTypeId) {
     return relay(
         log,
-        "Measuring on the starmap",
-        () ->
-            ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(starmapClient.measure(request)));
+        "Reading the drives of a measurement",
+        () -> notStored(starmapClient.measuringDrives(shipTypeId)));
+  }
+
+  @NotNull
+  private static ResponseEntity<Object> notStored(@Nullable Object body) {
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
   }
 }

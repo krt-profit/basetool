@@ -58,6 +58,7 @@
  *     whole way, or null below two points
  * @property {MeasuringState} state how far the calculation is
  * @property {string | null} reason why the last request was refused, in the words of the backend
+ * @property {ApiDto<'MeasuredDriveDto'> | null} drive the drive the times are computed with, or null
  */
 
 /**
@@ -137,6 +138,8 @@ export class Measurement {
         this.state = 'rest';
         /** @type {string | null} */
         this.reason = null;
+        /** @type {ApiDto<'MeasuredDriveDto'> | null} */
+        this.drive = null;
         this.turn = 0;
         /** Stops the wait for the next request. */
         this.unwait = () => {};
@@ -229,6 +232,13 @@ export class Measurement {
         return loaded ? { ...point, state: 'missing' } : point;
     }
 
+    /** Forgets every value and asks again, because the conditions are others. */
+    renew() {
+        this.values = new Map();
+        this.drive = null;
+        this.measure();
+    }
+
     /** Remembers the chain and asks for what it lacks. */
     changed() {
         this.ports.store(
@@ -277,6 +287,7 @@ export class Measurement {
             answer.measured.sections?.forEach((section, at) =>
                 this.values.set(wayKey(part[at], part[at + 1]), section),
             );
+            this.drive = answer.measured.drive ?? null;
         }
         if (due.length === 0) return;
         this.show('rest');
@@ -364,6 +375,7 @@ export class Measurement {
             total: sections.length > 0 ? totalOf(sections) : null,
             state: this.standing(),
             reason: this.reason,
+            drive: this.drive,
         };
     }
 }

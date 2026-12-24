@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:replace="~{kernel/fragments/layout :: page(pagePickers=false, pageDates=false, pageFocus=false, pageStarmap=true, pageTitle=~{::title}, pageLinks=~{::extraLinks}, pageContent=~{::pageContent}, pageTail=~{::pageTail})}">
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{kernel/fragments/layout :: page(pagePickers=true, pageDates=false, pageFocus=false, pageStarmap=true, pageTitle=~{::title}, pageLinks=~{::extraLinks}, pageContent=~{::pageContent}, pageTail=~{::pageTail})}">
 <head>
     <title th:text="#{starmap.page.title} + ' - ' + ${appTitle}">Sternenkarte - Profit Basetool</title>
     <th:block th:fragment="extraLinks">
@@ -53,6 +53,23 @@
                 <button type="button" class="map-page__grip"><span id="starmap-list-grip"></span><span class="visually-hidden" th:text="#{starmap.page.grip}">Höhe der Liste ändern</span></button>
                 <section class="measure" id="starmap-measure" aria-labelledby="starmap-measure-title" hidden>
                     <h3 class="place-list__title" id="starmap-measure-title" th:text="#{starmap.page.measure}">Messen</h3>
+                    <div class="measure__fields">
+                        <div class="form-group">
+                            <label for="starmap-measure-ship" th:text="#{starmap.page.measure.ship}">Schiff</label>
+                            <select id="starmap-measure-ship" disabled>
+                                <option value="" th:text="#{starmap.page.measure.ship.choose}">Schiff wählen</option>
+                            </select>
+                        </div>
+                        <div class="form-group" id="starmap-measure-drive-field" hidden>
+                            <label for="starmap-measure-drive" th:text="#{starmap.page.measure.drive}">Quantenantrieb</label>
+                            <select id="starmap-measure-drive"></select>
+                        </div>
+                        <div id="starmap-measure-ship-note"></div>
+                        <div class="route-avoid">
+                            <label class="krt-switch"><input type="checkbox" role="switch" id="starmap-measure-avoid" aria-describedby="starmap-measure-avoid-hint"><span th:text="#{starmap.page.measure.avoid}">Gemiedenes beachten</span></label>
+                            <p class="route-avoid__hint" id="starmap-measure-avoid-hint"></p>
+                        </div>
+                    </div>
                     <div id="starmap-measure-body"></div>
                 </section>
                 <div class="map-page__head"><div th:replace="~{kernel/fragments/components :: toolbarSearch('starmap-search', 'q', '', 'starmap.page.search')}"></div></div>
@@ -127,6 +144,25 @@
         'measure.started': /*[[#{starmap.page.measure.started}]]*/ 'Messung gestartet',
         'measure.ended': /*[[#{starmap.page.measure.ended}]]*/ 'Messung beendet',
         'measure.taken': /*[[#{starmap.page.measure.taken}]]*/ 'Letzter Punkt entfernt',
+        'measure.ship.choose': /*[[#{starmap.page.measure.ship.choose}]]*/ 'Schiff wählen',
+        'measure.ship.own': /*[[#{starmap.page.measure.ship.own}]]*/ '{0} (mein Hangar)',
+        'measure.lost.ships': /*[[#{starmap.page.measure.lost.ships}]]*/ 'Die Schiffe konnten nicht geladen werden.',
+        'measure.lost.drives': /*[[#{starmap.page.measure.lost.drives}]]*/ 'Die Quantenantriebe konnten nicht geladen werden.',
+        'measure.drive.own': /*[[#{starmap.page.measure.drive.own}]]*/ 'Antrieb des Schiffs',
+        'measure.drive.factory': /*[[#{starmap.page.measure.drive.factory}]]*/ 'Ab Werk: {0}',
+        'measure.drive.size': /*[[#{starmap.page.measure.drive.size}]]*/ 'Größe {0}',
+        'measure.drive.unchecked': /*[[#{starmap.page.measure.drive.unchecked}]]*/ 'Ob ein Antrieb in dieses Schiff passt, ist nicht bekannt.',
+        'measure.drive.used': /*[[#{starmap.page.measure.drive.used}]]*/ 'Gerechnet mit {0}',
+        'measure.drive.none': /*[[#{starmap.page.measure.drive.none}]]*/ 'Der Antrieb dieses Schiffs ist nicht bekannt, darum fehlt die Flugzeit. Wähle einen Antrieb.',
+        'measure.drive.SUBSTITUTE_VALUES': /*[[#{starmap.page.measure.drive.SUBSTITUTE_VALUES}]]*/ 'Geschätzt: Werte des Antriebs fehlen, der Mittelwert seiner Größe springt ein.',
+        'measure.drive.STALE_LOADOUT_ENTRY': /*[[#{starmap.page.measure.drive.STALE_LOADOUT_ENTRY}]]*/ 'Geschätzt: Der Antrieb im Loadout ist nicht mehr im Spiel, der ab Werk springt ein.',
+        'measure.drive.EMPTY_LOADOUT_SLOT': /*[[#{starmap.page.measure.drive.EMPTY_LOADOUT_SLOT}]]*/ 'Geschätzt: Im Loadout fehlt der Antrieb, der ab Werk springt ein.',
+        'measure.flightOnly': /*[[#{starmap.page.measure.flightOnly}]]*/ 'Flugzeit ohne Start und Landung',
+        'measure.avoid.hint': /*[[#{starmap.page.measure.avoid.hint}]]*/ 'Der Weg führt um Gemiedenes herum ({0}) und kann länger sein.',
+        'measure.avoid.none': /*[[#{starmap.page.measure.avoid.none}]]*/ 'Zurzeit meidest du keine Sprungverbindung und kein System.',
+        'measure.detour': /*[[#{starmap.page.measure.detour}]]*/ 'Umweg um {0}',
+        'measure.detour.longer': /*[[#{starmap.page.measure.detour.longer}]]*/ '{0} länger',
+        'measure.detour.shorter': /*[[#{starmap.page.measure.detour.shorter}]]*/ '{0} kürzer',
         'measure.first': /*[[#{starmap.page.measure.first}]]*/ 'Wähle den ersten Punkt auf der Karte oder in der Liste.',
         'measure.next': /*[[#{starmap.page.measure.next}]]*/ 'Wähle den nächsten Punkt.',
         'measure.same': /*[[#{starmap.page.measure.same}]]*/ '{0} ist schon der letzte Punkt.',

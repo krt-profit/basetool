@@ -22,6 +22,9 @@
  * and details, supplies it to the map as a layer and renders it above the place list.
  */
 
+import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { readRouteAvoidances } from '/js/kernel/krt-route-avoidances.js';
+import { MeasuringConditions } from '/js/starmap/starmap-measure-conditions.js';
 import { isEnterable } from '/js/starmap/starmap-model.js';
 import { Measurement } from '/js/starmap/starmap-measurement.js';
 import { measureLayer } from '/js/starmap/starmap-measure-layer.js';
@@ -32,6 +35,8 @@ import { raiseSheet } from '/js/starmap/starmap-sheet.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 
 /** @import { MapArea } from '/js/starmap/starmap-area.js' */
+/** @import { MeasuringChoice } from '/js/starmap/starmap-choices.js' */
+/** @import { ConditionFields } from '/js/starmap/starmap-measure-conditions.js' */
 /** @import { LayerRegistry } from '/js/starmap/starmap-layers.js' */
 /** @import { StarmapLoader } from '/js/starmap/starmap-loader.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
@@ -45,6 +50,7 @@ import { mapText } from '/js/starmap/starmap-text.js';
  * @property {HTMLElement} toggle the button on the map that starts and ends a measurement
  * @property {HTMLElement} section the part of the panel that shows the measurement
  * @property {HTMLElement} body where the measurement is rendered
+ * @property {Omit<ConditionFields, 'section'>} fields the fields of ship, drive and avoided places
  */
 
 /**
@@ -56,6 +62,8 @@ import { mapText } from '/js/starmap/starmap-text.js';
  * @property {StarmapLoader} loader loads them
  * @property {LayerRegistry} layers the layers of the map
  * @property {string} url where to ask for a measurement
+ * @property {MeasuringChoice} choice what the member measures with
+ * @property {() => void} save remembers it
  * @property {() => void} render renders the page
  */
 
@@ -81,10 +89,23 @@ export class Measuring {
         this.hint = /** @type {string | null} */ (null);
         /** What a screen reader has not heard yet. */
         this.news = '';
-        const { model, loader, layers, url, render } = page;
+        const { model, loader, layers, url, choice, save, render } = page;
         const storage = () => window.sessionStorage;
+        this.conditions = new MeasuringConditions(
+            { ...parts.fields, section: parts.section },
+            {
+                choice,
+                save,
+                readShips: () => krtFetch.getJson(`${url}/ships`),
+                readDrives: (type) =>
+                    krtFetch.getJson(`${url}/ship-types/${encodeURIComponent(type)}/drives`),
+                readAvoided: () => readRouteAvoidances(() => window.localStorage),
+                onChange: () => this.measurement.renew(),
+            },
+        );
         this.measurement = new Measurement({
-            ask: (points) => askMeasurement(url, { points }),
+            ask: async (points) =>
+                askMeasurement(url, { points, ...(await this.conditions.request()) }),
             reread: (systems) => loader.reread(systems),
             stateOf: (id) =>
                 loader.overview === 'ready' ? (loader.systems.get(id) ?? 'gone') : loader.overview,
@@ -138,6 +159,7 @@ export class Measuring {
     /** Lets a choice on the map or in the list extend the measurement instead of opening details. */
     follow() {
         this.hint = null;
+        this.conditions.load();
         this.page.map.navigator.pick = (id) => this.pick(id);
     }
 
@@ -202,7 +224,11 @@ export class Measuring {
         const shown = level && isEnterable(level) ? level : null;
         updateRegion(
             body,
-            renderMeasurement(this.measurement.view(), { hint: this.hint, body: shown }),
+            renderMeasurement(this.measurement.view(), {
+                hint: this.hint,
+                body: shown,
+                flight: this.conditions.timed ? this.conditions : null,
+            }),
         );
     }
 

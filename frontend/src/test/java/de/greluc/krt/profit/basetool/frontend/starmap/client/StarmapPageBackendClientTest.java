@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendClientHarness;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasurementRequest;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasurementResponse;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasuringDrivesDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -113,5 +114,22 @@ class StarmapPageBackendClientTest {
     RecordedRequest request = backend.expect("POST", "/api/v1/starmap/measurements");
     assertThat(request.getBody().readString(StandardCharsets.UTF_8))
         .contains("\"points\":[\"" + STANTON + "\",\"" + lorville + "\"]");
+  }
+
+  @Test
+  void theDrivesOfAShipTypeAreReadFromItsPath() {
+    backend.answerJson(
+        "{\"fitKnown\":false,\"drives\":[{\"id\":\""
+            + STANTON
+            + "\",\"name\":\"Beacon\",\"nameDe\":null,\"size\":1,\"factory\":true}]}");
+
+    MeasuringDrivesDto drives = client.measuringDrives(STANTON);
+
+    assertThat(drives)
+        .isEqualTo(
+            new MeasuringDrivesDto(
+                false,
+                List.of(new MeasuringDrivesDto.OfferedDrive(STANTON, "Beacon", null, 1, true))));
+    backend.expect("GET", "/api/v1/starmap/measurements/ship-types/" + STANTON + "/drives");
   }
 }

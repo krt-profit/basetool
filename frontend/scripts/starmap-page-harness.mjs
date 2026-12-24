@@ -28,6 +28,7 @@ import { flattenModule } from './flatten-module.mjs';
 
 const source = flattenModule('starmap/starmap.js', {
     '/js/kernel/krt-fetch.js': 'const krtFetch = window.krtFetch;',
+    '/js/kernel/krt-searchable-select.js': 'const krtSearchableSelect = () => {};',
     '/js/starmap/starmap-globe-loader.js':
         'const offersGlobe = () => window.loadGlobe !== null; const loadGlobe = () => window.loadGlobe();',
 });
@@ -139,10 +140,13 @@ export async function open({
     readPlace = () => Promise.resolve({}),
     readStock = () => Promise.resolve({ entries: 0, sections: [] }),
     measure = () => Promise.resolve({ ok: false, status: 0, body: null }),
+    readShips = () => Promise.resolve({ own: [], types: [] }),
+    readDrives = () => Promise.resolve({ fitKnown: true, drives: [] }),
     tab = new Map(),
     pageWidth = AREA.width,
     loadGlobe = null,
     stored = null,
+    avoided = null,
 } = {}) {
     const { document, globals } = fakePage({ path: '/starmap' });
     const returning = new Map();
@@ -184,12 +188,20 @@ export async function open({
     const asked = [];
     /** @type {string[][]} */
     const measured = [];
+    /** @type {object[]} */
+    const conditions = [];
+    const kept = new Map([
+        ['starmap_choices', JSON.stringify(stored)],
+        ['trade_route_avoidances', JSON.stringify(avoided)],
+    ]);
     Object.assign(globals.window, {
         krtMapI18n: new Proxy({}, { get: (_target, key) => `${String(key)}{0}` }),
         krtI18nText: (value) => value,
         krtFetch: {
             write: async ({ payload, onError }) => {
-                measured.push([...payload.points]);
+                const { points, ...rest } = JSON.parse(JSON.stringify(payload));
+                measured.push(points);
+                conditions.push(rest);
                 const answer = await measure(payload, measured.length);
                 const headers = new Map(Object.entries(answer.headers ?? {}));
                 if (!answer.ok && answer.status > 0)
@@ -198,6 +210,8 @@ export async function open({
             },
             getJson: (url) => {
                 asked.push(url);
+                if (url.endsWith('/measurements/ships')) return readShips();
+                if (url.includes('/ship-types/')) return readDrives(url.split('/')[4]);
                 return url.endsWith('/overview')
                     ? Promise.resolve({
                           systems: [
@@ -222,7 +236,10 @@ export async function open({
         matchMedia: (query) => ({ matches: query.includes('reduced-motion') }),
         setTimeout: (run) => waiting.timers.push(run),
         clearTimeout: () => waiting.timers.splice(0),
-        localStorage: { getItem: () => JSON.stringify(stored), setItem: () => {} },
+        localStorage: {
+            getItem: (key) => kept.get(key) ?? null,
+            setItem: (key, value) => kept.set(key, value),
+        },
         sessionStorage: {
             getItem: (key) => tab.get(key) ?? null,
             setItem: (key, value) => tab.set(key, value),
@@ -315,6 +332,15 @@ export async function open({
         drawing,
         asked,
         measured,
+        conditions,
+        /** Reads what the browser remembers of the page. */
+        remembered: () => JSON.parse(kept.get('starmap_choices')),
+        /** Changes a field of the measurement. */
+        change: async (id, change) => {
+            const target = Object.assign(element(id), change);
+            element('starmap-measure').fire('change', { target });
+            await rest();
+        },
         rest,
         click,
         type: async (term) => {

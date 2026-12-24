@@ -1268,12 +1268,12 @@ employee selection), Bank-Kontodetail chart range (both detail pages) and the Ko
 detail pages: `bank_account_tab_<user>`, `org_unit_bank_account_tab_<user>`), the bank request
 queue's status segment (one stored segment since 2026-10-03; a stored checkbox list migrates onto
 it, REQ-BANK-023),
-Sternenkarte (view, layers and star field, key `starmap_choices`, REQ-MAP-026/030/031), Admin: Audit-Log event-type (per domain), Missionsdaten + SK include-inactive toggles, and the
+Sternenkarte (view, layers, star field, and for measuring the ship with its drive and *Gemiedenes
+beachten*, key `starmap_choices`, REQ-MAP-004/005/026/030/031), Admin: Audit-Log event-type (per domain), Missionsdaten + SK include-inactive toggles, and the
 member selection of the personal-inventory/blueprints admin pages.
 
-**Specified, not built:** the starmap ([`starmap.md`](starmap.md)) remembers the view, the kinds, the
-equipment filter, the layers with *Nur Orte mit Bestand*, the star field, and for measuring the ship
-with its drive and *Gemiedenes beachten*. Its **commodity or item filter is a named exception** and
+**Specified, not built:** the starmap ([`starmap.md`](starmap.md)) remembers the kinds, the
+equipment filter and *Nur Orte mit Bestand*. Its **commodity or item filter is a named exception** and
 starts empty, because a forgotten one looks like an empty map; a stock source chosen from a celestial
 body is not remembered either.
 

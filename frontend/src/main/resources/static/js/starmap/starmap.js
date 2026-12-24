@@ -149,8 +149,25 @@ function initStarmap() {
             toggle: pageElement('starmap-measure-toggle'),
             section: pageElement('starmap-measure'),
             body: pageElement('starmap-measure-body'),
+            fields: {
+                ship: /** @type {HTMLSelectElement} */ (pageElement('starmap-measure-ship')),
+                driveField: pageElement('starmap-measure-drive-field'),
+                drive: /** @type {HTMLSelectElement} */ (pageElement('starmap-measure-drive')),
+                note: pageElement('starmap-measure-ship-note'),
+                avoid: /** @type {HTMLInputElement} */ (pageElement('starmap-measure-avoid')),
+                avoidHint: pageElement('starmap-measure-avoid-hint'),
+            },
         },
-        { map, model, loader, layers, url: `${PAGE_URL}/measurements`, render },
+        {
+            map,
+            model,
+            loader,
+            layers,
+            url: `${PAGE_URL}/measurements`,
+            choice: choices.measure,
+            save: () => storeChoices(storage, choices),
+            render,
+        },
     );
     window.addEventListener('focus', () => details.refresh());
     document.addEventListener('visibilitychange', () => {

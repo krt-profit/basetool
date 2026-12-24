@@ -35,10 +35,11 @@ import java.util.UUID;
 public record MeasurementRequest(List<UUID> points, MeasuringShip ship, RouteAvoidances avoided) {
 
   /**
-   * The ship of a measurement (REQ-MAP-004).
+   * The ship of a measurement (REQ-MAP-004): one of the member's own or a ship type.
    *
-   * @param shipTypeId its ship type
-   * @param quantumDriveId the drive chosen for it, or {@code null} for the type's factory drive
+   * @param hangarShipId the own ship, or {@code null} for a ship type
+   * @param shipTypeId the ship type, or {@code null} for an own ship
+   * @param quantumDriveId the drive chosen for it, or {@code null} for the ship's own
    */
-  public record MeasuringShip(UUID shipTypeId, UUID quantumDriveId) {}
+  public record MeasuringShip(UUID hangarShipId, UUID shipTypeId, UUID quantumDriveId) {}
 }

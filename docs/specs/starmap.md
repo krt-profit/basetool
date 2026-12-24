@@ -630,16 +630,21 @@ accepted this.
 
 - The member picks one ship: from their own hangar, or from all ship types with a quantum drive,
   also those without cargo space. The effective drive follows REQ-TRADE-019 and can be changed.
+  Another member's ship is refused like one that does not exist.
 - Until then only the distance shows, with "Schiff wählen", and the path has the fewest crossings,
   then the shortest distance (REQ-TRADE-029).
 - With a ship the path is the fastest for its drive. The time is the quantum jumps with their
   overheads (REQ-TRADE-011) plus the constant per jump tunnel (REQ-TRADE-013), labelled "ohne Start
   und Landung". A tunnel too small for the ship is closed (REQ-TRADE-031).
-- The ship and its drive are remembered per browser (REQ-UI-017).
+- The ship and its drive are remembered per browser (REQ-UI-017). A remembered ship that is gone, or
+  a drive that no longer fits, is dropped before the first measurement.
 
 **Acceptance**
 
-- [ ] A ship without cargo space can be chosen and gives a time.
+- [x] A ship without cargo space can be chosen and gives a time (`MeasuringShipChoicesTest`,
+  `MeasuringShipsTest`).
+- [x] Only the member's own ships are offered and accepted (`HangarMemberShipsTest`,
+  `MeasuringShipsTest`).
 - [x] The time of a section equals the travel part of a trade-route leg between the same places with
   the same drive (`MeasurementServiceTest`).
 
@@ -647,14 +652,17 @@ accepted this.
 
 - The switch applies the two lists of the trade-route form (REQ-TRADE-029). It is always visible,
   starts off and is remembered per browser; while on it has a yellow frame and a hint.
+- The form and the switch share the lists through the browser's storage: the key
+  `trade_route_avoidances` holds `{ connections: [{ gatewayOrbitId, otherGatewayOrbitId }],
+  starSystemIds: [] }`, read by `krt-route-avoidances.js`.
 - On, a detoured section names the detour and its extra time, and the map shows a warning at it. A
   point the lists make unreachable reads "nicht erreichbar", never "unbekannt".
 - Off, the fastest path the ship can fly counts.
 
 **Acceptance**
 
-- [ ] With an avoided connection a section shows its detour and extra time only while the switch is
-  on.
+- [x] With an avoided connection a section shows its detour and extra time only while the switch is
+  on (`MeasurementServiceTest`, `starmap-measure.test.mjs`).
 
 #### REQ-MAP-006 — A gap reads "unbekannt", a failure reads as a failure
 

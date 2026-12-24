@@ -34,6 +34,9 @@ import { flightText, wayText } from '/js/starmap/starmap-travel-text.js';
 /** How many points a measurement needs. */
 const LEAST_POINTS = 2;
 
+/** What stands between the two gateways of a tunnel. */
+const TUNNEL_LINK = ' \u2013 ';
+
 /** How a gateway follows another one on a way. */
 const THEN = ' \u203a ';
 
@@ -68,6 +71,30 @@ function factsOf({ straightMetres, steps = [], estimates = [] }) {
 }
 
 /**
+ * Tells how a detoured section differs from the way without closed tunnels.
+ *
+ * @param {MeasuredSection} section the section
+ * @returns {string[]} the tunnels it leaves out with what that costs, and why they are closed
+ */
+function detourTexts({ detour }) {
+    if (!detour) return [];
+    const { closed = [], extraSeconds, extraMetres = 0 } = detour;
+    const timed = typeof extraSeconds === 'number';
+    const extra = timed ? extraSeconds : extraMetres;
+    const size = timed ? flightText(Math.abs(extra)) : wayText(Math.abs(extra));
+    const names = closed.map(({ firstGateway, secondGateway }) =>
+        [firstGateway, secondGateway].join(TUNNEL_LINK),
+    );
+    return [
+        [
+            mapText('measure.detour', names.join(', ')),
+            mapText(extra < 0 ? 'measure.detour.shorter' : 'measure.detour.longer', size),
+        ].join(', '),
+        ...new Set(closed.map(({ reason }) => mapText(`measure.closed.${reason}`))),
+    ];
+}
+
+/**
  * Renders the way to the next point.
  *
  * @param {MeasurementView['sections'][number]} way the section
@@ -77,7 +104,7 @@ function sectionMarkup({ state, section }) {
     if (state === 'known' && section) {
         return krtHtml`<div class="route-leg">${sectionText(section)}${factsOf(section).map(
             (fact) => krtHtml`<span class="route-leg__facts">${fact}</span>`,
-        )}</div>`;
+        )}${detourTexts(section).map(warning)}</div>`;
     }
     const why = section?.gap
         ? warning(mapText(`measure.gap.${section.gap}`))
@@ -115,6 +142,24 @@ export function totalText({ state, metres, seconds }) {
 }
 
 /**
+ * Tells what the flight time of a measurement rests on.
+ *
+ * @param {MeasurementView} view the measurement
+ * @param {MeasuringPage['flight']} flight the chosen ship, or null
+ * @returns {string[]} the drive, what is estimated and what the time leaves out; nothing without a ship
+ */
+function flightFacts({ total, sections, drive }, flight) {
+    if (flight === null || !sections.some(({ state }) => state === 'known')) return [];
+    if (drive === null) return [mapText('measure.drive.none')];
+    const name = flight.driveName(drive.gameItemId);
+    return [
+        ...(total && total.seconds !== null ? [mapText('measure.flightOnly')] : []),
+        ...(name === null ? [] : [mapText('measure.drive.used', name)]),
+        ...(drive.estimates ?? []).map((estimate) => mapText(`measure.drive.${estimate}`)),
+    ];
+}
+
+/**
  * Renders what the member hears beside the values: what to do next, a used up budget or a failure.
  *
  * @param {MeasurementView} view the measurement
@@ -140,14 +185,23 @@ function notesMarkup({ points, state, reason }, hint) {
 }
 
 /**
+ * What the page adds to a measurement.
+ *
+ * @typedef {object} MeasuringPage
+ * @property {string | null} hint what became of the last choice, or null
+ * @property {MapObject | null} body the planet or moon on screen, which can be measured itself
+ * @property {{ driveName: (id: string | null | undefined) => string | null } | null} flight names the
+ *     drives of the chosen ship, or null without a ship
+ */
+
+/**
  * Renders a measurement.
  *
  * @param {MeasurementView} view the measurement
- * @param {{ hint: string | null, body: MapObject | null }} page what became of the last choice, and the
- *     planet or moon on screen, which can be measured itself
+ * @param {MeasuringPage} page what the page adds
  * @returns {KrtHtml} the measurement
  */
-export function renderMeasurement(view, { hint, body }) {
+export function renderMeasurement(view, { hint, body, flight }) {
     const { points, sections, total } = view;
     return krtHtml`${
         points.length === 0
@@ -162,7 +216,9 @@ export function renderMeasurement(view, { hint, body }) {
         total
             ? krtHtml`<p class="measure__total">${mapText('measure.total', totalText(total))}</p>`
             : ''
-    }${notesMarkup(view, hint)}<div class="measure__actions">${
+    }${flightFacts(view, flight).map(
+        (fact) => krtHtml`<p class="measure__note">${fact}</p>`,
+    )}${notesMarkup(view, hint)}<div class="measure__actions">${
         body
             ? krtHtml`<button type="button" class="btn btn-ghost" data-measure-do="body">${mapText(
                   'measure.body',

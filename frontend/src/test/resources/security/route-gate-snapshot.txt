@@ -765,6 +765,8 @@
 /ship-data/ship-types/{id}/visibility POST headers=[X-Requested-With=XMLHttpRequest] -> ShipDataPageController#toggleShipTypeVisibilityAjax gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
 /starmap GET -> StarmapPageController#page gate=class:isAuthenticated() layout=yes
 /starmap/measurements POST -> StarmapMeasurementController#measure gate=class:isAuthenticated() layout=no
+/starmap/measurements/ship-types/{shipTypeId}/drives GET -> StarmapMeasurementController#drives gate=class:isAuthenticated() layout=no
+/starmap/measurements/ships GET -> StarmapMeasurementController#ships gate=class:isAuthenticated() layout=no
 /starmap/overview GET -> StarmapDataController#overview gate=class:isAuthenticated() layout=no
 /starmap/places/{id} GET -> StarmapPlaceDataController#place gate=class:isAuthenticated() layout=no
 /starmap/places/{id}/shops GET -> StarmapPlaceDataController#shops gate=class:isAuthenticated() layout=no

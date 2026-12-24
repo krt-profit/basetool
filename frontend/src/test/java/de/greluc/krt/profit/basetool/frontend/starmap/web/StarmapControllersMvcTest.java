@@ -46,6 +46,8 @@ import de.greluc.krt.profit.basetool.frontend.starmap.model.MapStockRow;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MapTradeTerminal;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasurementRequest;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasurementResponse;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasuringDrivesDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasuringShipsDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapPlaceDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopDto;
@@ -221,6 +223,34 @@ class StarmapControllersMvcTest {
     mockMvc
         .perform(measuring().with(oidcLogin()).with(csrf().useInvalidToken()))
         .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void theShipsAndDrivesOfAMeasurementAreReadFresh() throws Exception {
+    when(backendApiClient.get(BACKEND_MEASUREMENTS + "/ships", MeasuringShipsDto.class))
+        .thenReturn(
+            new MeasuringShipsDto(
+                List.of(new MeasuringShipsDto.OwnShip(LORVILLE, HURSTON, null, "Gladius", null)),
+                List.of()));
+    when(backendApiClient.get(
+            BACKEND_MEASUREMENTS + "/ship-types/{shipTypeId}/drives",
+            MeasuringDrivesDto.class,
+            HURSTON))
+        .thenReturn(
+            new MeasuringDrivesDto(
+                true,
+                List.of(new MeasuringDrivesDto.OfferedDrive(LORVILLE, "Beacon", null, 1, true))));
+
+    mockMvc
+        .perform(get("/starmap/measurements/ships").with(oidcLogin()))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+        .andExpect(jsonPath("$.own[0].typeName").value("Gladius"));
+    mockMvc
+        .perform(get("/starmap/measurements/ship-types/{id}/drives", HURSTON).with(oidcLogin()))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+        .andExpect(jsonPath("$.drives[0].factory").value(true));
   }
 
   @Test

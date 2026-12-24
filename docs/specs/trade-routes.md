@@ -589,8 +589,8 @@ far. One ship's money never funds another ship's purchase. No member balance pre
   any other excluded one; one in an avoided system is unreachable, at a gateway as well.
 - The request names an avoided connection by the orbits of its two gateways. A connection or system
   the graph does not hold is passed over.
-- Both lists are kept per browser like the rest of the form and enter the fingerprint
-  (REQ-TRADE-040).
+- Both lists are kept per browser like the rest of the form, under a key of their own that the
+  starmap reads too (REQ-MAP-005), and enter the fingerprint (REQ-TRADE-040).
 - No jump connection carries a risk value; risk enters only through the two lists.
 
 **Acceptance**
