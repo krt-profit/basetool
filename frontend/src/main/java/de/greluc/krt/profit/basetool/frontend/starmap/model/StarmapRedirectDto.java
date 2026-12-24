@@ -19,12 +19,15 @@
 
 package de.greluc.krt.profit.basetool.frontend.starmap.model;
 
+import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Where a former id of a starmap object leads.
+ * Frontend mirror of the backend {@code StarmapRedirectDto}: where a former id of a starmap object
+ * leads.
  *
  * @param objectId the object
  */
+@DtoMirror
 public record StarmapRedirectDto(@NotNull UUID objectId) {}
