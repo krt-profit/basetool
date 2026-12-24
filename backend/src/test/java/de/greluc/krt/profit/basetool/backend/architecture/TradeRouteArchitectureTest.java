@@ -24,6 +24,7 @@ import static com.tngtech.archunit.base.DescribedPredicate.not;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.belongToAnyOf;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.type;
 import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.name;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
@@ -35,6 +36,7 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.ArchRule;
 import de.greluc.krt.profit.basetool.backend.architecture.fixture.TradeRouteFixtures;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.UexClient;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -60,10 +62,14 @@ class TradeRouteArchitectureTest {
   private static final DescribedPredicate<JavaClass> ENGINE_CORE =
       resideInAPackage(MODULE + ".internal.engine..");
 
-  /** What the core may use: itself, the module's request vocabulary, the JDK and nullity marks. */
+  /**
+   * What the core may use: itself, the module's request vocabulary, the catalogue's age band of a
+   * price, the JDK and nullity marks.
+   */
   private static final DescribedPredicate<JavaClass> CORE_VOCABULARY =
       ENGINE_CORE
           .or(resideInAPackage(MODULE + ".api"))
+          .or(type(TradePriceAge.class))
           .or(resideInAnyPackage("java..", "org.jetbrains.annotations..", "lombok.."));
 
   private static final DescribedPredicate<JavaClass> SOLVER = resideInAPackage("org.ojalgo..");

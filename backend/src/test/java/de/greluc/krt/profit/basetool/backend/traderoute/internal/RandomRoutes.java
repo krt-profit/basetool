@@ -19,8 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopEstimate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopViolation;
@@ -110,7 +110,7 @@ public final class RandomRoutes {
         perShip(),
         amount(),
         random.nextInt(9_000),
-        PriceAge.FRESH,
+        TradePriceAge.FRESH,
         time(),
         true);
   }

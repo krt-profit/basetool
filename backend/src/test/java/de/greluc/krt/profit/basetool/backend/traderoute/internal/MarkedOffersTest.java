@@ -21,7 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceAge;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
@@ -69,6 +69,6 @@ class MarkedOffersTest {
   }
 
   private static RouteOffer offer(TradeSide side, @Nullable Integer scu) {
-    return new RouteOffer(MINE, ORE, side, 100, scu, PriceAge.FRESH, true, Instant.EPOCH);
+    return new RouteOffer(MINE, ORE, side, 100, scu, TradePriceAge.FRESH, true, Instant.EPOCH);
   }
 }

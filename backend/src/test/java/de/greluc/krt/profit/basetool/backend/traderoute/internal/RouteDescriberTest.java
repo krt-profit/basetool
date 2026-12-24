@@ -28,10 +28,10 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpEdge;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpGateway;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueLabels;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeMapLabel;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalLabel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopViolation;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
@@ -131,7 +131,7 @@ class RouteDescriberTest {
                 List.of(100),
                 new BigDecimal("0.10"),
                 500,
-                PriceAge.FRESH,
+                TradePriceAge.FRESH,
                 REPORTED,
                 true));
     assertThat(route.lots())
@@ -287,6 +287,6 @@ class RouteDescriberTest {
   }
 
   private static RouteOffer offer(UUID terminal, TradeSide side, long price) {
-    return new RouteOffer(terminal, ORE, side, price, 500, PriceAge.FRESH, true, REPORTED);
+    return new RouteOffer(terminal, ORE, side, price, 500, TradePriceAge.FRESH, true, REPORTED);
   }
 }

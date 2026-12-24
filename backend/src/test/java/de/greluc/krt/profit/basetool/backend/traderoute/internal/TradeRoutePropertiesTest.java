@@ -21,9 +21,8 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceRules;
-import java.time.Duration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -80,25 +79,12 @@ class TradeRoutePropertiesTest {
   }
 
   @Test
-  @DisplayName("prices are fresh for a week and used for fifteen days by default")
-  void thePriceRulesHaveTheirDefaults() {
+  @DisplayName("a grade from 3 on has stock and one up to 5 has demand by default")
+  void theGradesHaveTheirDefaults() {
     TradeRouteProperties defaults = BoundProperties.defaults(TradeRouteProperties.class);
+    TradePriceLimits limits = new TradePriceLimits(7, 15);
 
-    assertThat(defaults.priceRules())
-        .isEqualTo(new PriceRules(Duration.ofDays(7), Duration.ofDays(15), 3, 5));
-  }
-
-  @Test
-  @DisplayName("startup refuses a price that expires before it turns stale")
-  void startupRefusesAnExpiryBelowTheFreshLimit() {
-    startup
-        .withPropertyValues("traderoute.prices.fresh-days=8", "traderoute.prices.expire-days=7")
-        .run(context ->
-            assertThat(context)
-                .getFailure()
-                .rootCause()
-                .hasMessageContaining(
-                    "traderoute.prices.fresh-days must not exceed traderoute.prices.expire-days"));
+    assertThat(defaults.priceRules(limits)).isEqualTo(new PriceRules(limits, 3, 5));
   }
 
   @ParameterizedTest

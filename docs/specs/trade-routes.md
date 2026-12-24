@@ -109,7 +109,7 @@ sync time.
 
 - [x] A row is classified by `uexUpdatedAt` at both limits; an expired row never reaches the engine.
 
-**Enforced by:** `PriceRulesTest`, `RouteOffersTest`, `TradeRoutePropertiesTest`
+**Enforced by:** `TradePriceLimitsTest`, `RouteOffersTest`
 
 #### REQ-TRADE-005 — "Probably available" is a fresh row whose grade leaves room
 

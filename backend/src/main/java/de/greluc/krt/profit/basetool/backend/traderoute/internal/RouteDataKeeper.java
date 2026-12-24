@@ -19,10 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TradeCatalogueChangedEvent;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.kernel.CanonicalDigest;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceRules;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometrySource;
 import java.time.Clock;
@@ -62,6 +62,7 @@ class RouteDataKeeper implements RouteDataSource {
   private final TradeRouteSwitch tool;
   private final TradeRouteLiveSync liveSync;
   private final TradeRouteProperties properties;
+  private final TradePriceLimits priceLimits;
   private final Clock clock;
   private final TransactionTemplate ownSnapshot;
 
@@ -81,6 +82,7 @@ class RouteDataKeeper implements RouteDataSource {
    * @param tool tells whether the tool is on
    * @param liveSync announces a new data version
    * @param properties the settings
+   * @param priceLimits the age limits of a price
    * @param clock tells the data's age
    * @param transactions opens the reading transaction
    */
@@ -90,6 +92,7 @@ class RouteDataKeeper implements RouteDataSource {
       @NotNull TradeRouteSwitch tool,
       @NotNull TradeRouteLiveSync liveSync,
       @NotNull TradeRouteProperties properties,
+      @NotNull TradePriceLimits priceLimits,
       @NotNull Clock clock,
       @NotNull PlatformTransactionManager transactions) {
     this.reader = reader;
@@ -97,6 +100,7 @@ class RouteDataKeeper implements RouteDataSource {
     this.tool = tool;
     this.liveSync = liveSync;
     this.properties = properties;
+    this.priceLimits = priceLimits;
     this.clock = clock;
     this.ownSnapshot = new TransactionTemplate(transactions);
     this.ownSnapshot.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -173,14 +177,13 @@ class RouteDataKeeper implements RouteDataSource {
   @NotNull
   private RouteData read(@NotNull TravelGeometry geometry) {
     RouteCatalogue catalogue = Objects.requireNonNull(ownSnapshot.execute(_ -> reader.read()));
-    PriceRules rules = properties.priceRules();
+    PriceRules rules = properties.priceRules(priceLimits);
     byte[] digest =
         CanonicalDigest.of(
             List.of(
                 geometry.version(),
                 catalogue,
-                rules.fresh().toSeconds(),
-                rules.expire().toSeconds(),
+                rules.limits(),
                 rules.minBuyGrade(),
                 rules.maxSellGrade()));
     return new RouteData(catalogue, geometry, rules, HexFormat.of().formatHex(digest));

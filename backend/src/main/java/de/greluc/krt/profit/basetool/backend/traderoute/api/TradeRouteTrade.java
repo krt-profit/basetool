@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -49,7 +50,7 @@ public record TradeRouteTrade(
     @NotNull @Unmodifiable List<Integer> scuPerShip,
     @NotNull BigDecimal price,
     @Nullable Integer offeredScu,
-    @NotNull PriceAge age,
+    @NotNull TradePriceAge age,
     @NotNull Instant reportedAt,
     boolean likely) {
 

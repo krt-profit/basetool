@@ -28,6 +28,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.service.RecordingTransactionManager;
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
@@ -60,7 +61,14 @@ class RouteDataKeeperTest {
       BoundProperties.defaults(TradeRouteProperties.class);
   private final RouteDataKeeper keeper =
       new RouteDataKeeper(
-          reader, geometries, tool, liveSync, properties, clock, new RecordingTransactionManager());
+          reader,
+          geometries,
+          tool,
+          liveSync,
+          properties,
+          new TradePriceLimits(7, 15),
+          clock,
+          new RecordingTransactionManager());
 
   @BeforeEach
   void setUp() {
@@ -114,6 +122,7 @@ class RouteDataKeeperTest {
             tool,
             liveSync,
             properties,
+            new TradePriceLimits(7, 15),
             clock,
             new RecordingTransactionManager());
 

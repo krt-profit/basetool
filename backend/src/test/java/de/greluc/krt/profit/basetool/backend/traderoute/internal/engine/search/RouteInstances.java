@@ -19,9 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
@@ -137,7 +137,7 @@ final class RouteInstances {
                 side,
                 Math.round(level * premium * random.nextDouble(0.9, 1.1)),
                 WholeBoxReference.BOX * random.nextInt(1, 4),
-                PriceAge.FRESH,
+                TradePriceAge.FRESH,
                 true,
                 NOW));
       }
@@ -217,7 +217,7 @@ final class RouteInstances {
         side,
         Math.round(level * random.nextDouble(0.93, 1.07)),
         scu,
-        PriceAge.FRESH,
+        TradePriceAge.FRESH,
         true,
         NOW.minusSeconds(random.nextInt(1, 500_000)));
   }

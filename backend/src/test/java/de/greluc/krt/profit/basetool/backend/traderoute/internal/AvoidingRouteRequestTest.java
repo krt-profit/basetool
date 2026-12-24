@@ -29,11 +29,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteRequestResolverTest.Draft;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceRules;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
@@ -46,7 +46,6 @@ import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.StarmapGeo
 import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.TravelFactsBuilder;
 import de.greluc.krt.profit.basetool.backend.travel.internal.time.TravelTimes;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -97,10 +96,7 @@ class AvoidingRouteRequestTest {
 
   private static final RouteData DATA =
       new RouteData(
-          CATALOGUE,
-          GEOMETRY,
-          new PriceRules(Duration.ofDays(7), Duration.ofDays(15), 3, 5),
-          "version");
+          CATALOGUE, GEOMETRY, new PriceRules(new TradePriceLimits(7, 15), 3, 5), "version");
 
   private final RouteShipResolver ships = mock(RouteShipResolver.class);
   private final TradeCatalogueReader catalogue = mock(TradeCatalogueReader.class);

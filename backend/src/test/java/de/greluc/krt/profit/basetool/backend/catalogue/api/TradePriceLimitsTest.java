@@ -20,11 +20,15 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 /** The age bands of a commodity price (REQ-TRADE-004). */
 class TradePriceLimitsTest {
@@ -51,7 +55,44 @@ class TradePriceLimitsTest {
     assertThat(new TradePriceLimits(16, 15).isFreshBeforeExpiry()).isFalse();
   }
 
+  @Test
+  @DisplayName("a report from the future is fresh")
+  void aReportFromTheFutureIsFresh() {
+    assertThat(after(Duration.ofSeconds(-90))).isEqualTo(TradePriceAge.FRESH);
+  }
+
+  @Test
+  @DisplayName("a band ends at the last instant that still belongs to it")
+  void aBandEndsAtTheLastInstantThatBelongsToIt() {
+    for (TradePriceAge age : List.of(TradePriceAge.FRESH, TradePriceAge.STALE)) {
+      Instant end = limits.until(NOW, age);
+
+      assertThat(limits.ageOf(NOW, end)).isEqualTo(age);
+      assertThat(limits.ageOf(NOW, end.plusNanos(1))).isNotEqualTo(age);
+    }
+    assertThatThrownBy(() -> limits.until(NOW, TradePriceAge.EXPIRED))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  @DisplayName("startup refuses a price that expires before it turns stale")
+  void startupRefusesAnExpiryBelowTheFreshLimit() {
+    new ApplicationContextRunner()
+        .withUserConfiguration(BoundLimits.class)
+        .withPropertyValues("traderoute.prices.fresh-days=8", "traderoute.prices.expire-days=7")
+        .run(context ->
+            assertThat(context)
+                .getFailure()
+                .rootCause()
+                .hasMessageContaining(
+                    "traderoute.prices.fresh-days must not exceed traderoute.prices.expire-days"));
+  }
+
   private TradePriceAge after(Duration age) {
     return limits.ageOf(NOW.minus(age), NOW);
   }
+
+  /** Binds the limits the way the application does. */
+  @EnableConfigurationProperties(TradePriceLimits.class)
+  static class BoundLimits {}
 }

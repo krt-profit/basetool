@@ -48,7 +48,6 @@ public final class TradeRouteSettings {
     TradeRouteProperties defaults = BoundProperties.defaults(TradeRouteProperties.class);
     return new TradeRouteProperties(
         new TradeRouteProperties.Limits(search, route),
-        defaults.prices(),
         defaults.availability(),
         defaults.snapshot(),
         defaults.time(),
@@ -67,7 +66,6 @@ public final class TradeRouteSettings {
     TradeRouteProperties.Jobs jobs = defaults.jobs();
     return new TradeRouteProperties(
         defaults.limits(),
-        defaults.prices(),
         defaults.availability(),
         defaults.snapshot(),
         defaults.time(),

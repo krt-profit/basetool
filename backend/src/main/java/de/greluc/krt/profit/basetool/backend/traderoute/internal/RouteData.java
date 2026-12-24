@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceRules;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
@@ -53,7 +52,7 @@ public record RouteData(
   @NotNull
   public Instant currentUntil(@NotNull Stream<RouteOffer> offers) {
     return offers
-        .map(offer -> priceRules.until(offer.reportedAt(), offer.age()))
+        .map(offer -> priceRules.limits().until(offer.reportedAt(), offer.age()))
         .min(Comparator.naturalOrder())
         .orElse(Instant.MAX);
   }

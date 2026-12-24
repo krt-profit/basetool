@@ -20,9 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceAge;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceRules;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -70,8 +69,8 @@ record RouteOffers(@NotNull PriceRules rules, @NotNull Instant now) {
   List<RouteOffer> of(@NotNull List<TradeOfferFacts> rows) {
     List<RouteOffer> offers = new ArrayList<>();
     for (TradeOfferFacts row : rows) {
-      PriceAge age = rules.age(row.reportedAt(), now);
-      if (age != PriceAge.EXPIRED) {
+      TradePriceAge age = rules.limits().ageOf(row.reportedAt(), now);
+      if (age != TradePriceAge.EXPIRED) {
         Stream.of(purchase(row, age), sale(row, age)).filter(Objects::nonNull).forEach(offers::add);
       }
     }
@@ -79,7 +78,7 @@ record RouteOffers(@NotNull PriceRules rules, @NotNull Instant now) {
   }
 
   @Nullable
-  private RouteOffer purchase(@NotNull TradeOfferFacts row, @NotNull PriceAge age) {
+  private RouteOffer purchase(@NotNull TradeOfferFacts row, @NotNull TradePriceAge age) {
     Long price = hundredths(row.purchasePrice());
     Integer stock = reported(row.stock());
     Integer grade = row.stockGrade();
@@ -91,7 +90,7 @@ record RouteOffers(@NotNull PriceRules rules, @NotNull Instant now) {
   }
 
   @Nullable
-  private RouteOffer sale(@NotNull TradeOfferFacts row, @NotNull PriceAge age) {
+  private RouteOffer sale(@NotNull TradeOfferFacts row, @NotNull TradePriceAge age) {
     Long price = hundredths(row.salePrice());
     Integer grade = row.saleGrade();
     if (price == null || (grade != null && (grade == PriceRules.NOT_TRADED || grade >= FULL))) {
@@ -113,7 +112,7 @@ record RouteOffers(@NotNull PriceRules rules, @NotNull Instant now) {
       @NotNull TradeSide side,
       long price,
       @Nullable Integer scu,
-      @NotNull PriceAge age,
+      @NotNull TradePriceAge age,
       boolean likely) {
     return new RouteOffer(
         row.terminalId(),

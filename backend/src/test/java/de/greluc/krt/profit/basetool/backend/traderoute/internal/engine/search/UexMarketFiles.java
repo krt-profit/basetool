@@ -19,9 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
@@ -141,7 +141,8 @@ final class UexMarketFiles {
     if (price > 0) {
       Instant reported = Instant.ofEpochSecond(row.path("date_modified").asLong());
       offers.add(
-          new RouteOffer(terminal, commodity, side, price, scu, PriceAge.FRESH, true, reported));
+          new RouteOffer(
+              terminal, commodity, side, price, scu, TradePriceAge.FRESH, true, reported));
     }
   }
 

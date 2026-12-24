@@ -28,9 +28,10 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
@@ -40,7 +41,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.UnknownRouteReference;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.PriceRules;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
@@ -86,8 +86,7 @@ class RouteRequestResolverTest {
   private static final UUID WITHDRAWN = UUID.randomUUID();
 
   private static final Instant NOW = Instant.parse("2954-06-15T12:00:00Z");
-  private static final PriceRules PRICE_RULES =
-      new PriceRules(Duration.ofDays(7), Duration.ofDays(15), 3, 5);
+  private static final PriceRules PRICE_RULES = new PriceRules(new TradePriceLimits(7, 15), 3, 5);
 
   private static final RouteCatalogue CATALOGUE =
       new RouteCatalogue(
@@ -193,16 +192,16 @@ class RouteRequestResolverTest {
   @Test
   @DisplayName("the prices are judged when the request is made, not when the data was read")
   void thePricesAreJudgedAtTheTimeOfTheRequest() {
-    assertThat(offerAges()).containsExactly(PriceAge.FRESH);
+    assertThat(offerAges()).containsExactly(TradePriceAge.FRESH);
 
     when(clock.instant()).thenReturn(NOW.plus(Duration.ofDays(8)));
-    assertThat(offerAges()).containsExactly(PriceAge.STALE);
+    assertThat(offerAges()).containsExactly(TradePriceAge.STALE);
 
     when(clock.instant()).thenReturn(NOW.plus(Duration.ofDays(16)));
     assertThat(offerAges()).isEmpty();
   }
 
-  private List<PriceAge> offerAges() {
+  private List<TradePriceAge> offerAges() {
     return resolver(10).resolve(new Draft().build(), MEMBER).snapshot().offers().stream()
         .map(RouteOffer::age)
         .toList();
