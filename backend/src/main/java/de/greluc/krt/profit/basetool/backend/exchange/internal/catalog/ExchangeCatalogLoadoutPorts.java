@@ -53,7 +53,8 @@ final class ExchangeCatalogLoadoutPorts {
                 port.types(),
                 port.flags(),
                 port.itemId(),
-                port.itemGuid()))
+                port.itemGuid(),
+                port.slotKind()))
         .toList();
   }
 

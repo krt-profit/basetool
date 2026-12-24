@@ -124,6 +124,7 @@ class ExchangeCatalogItemPortPlacementTest {
         List.of("uneditable"),
         List.of("$tagA"),
         List.of("$compatible"),
+        null,
         origin);
   }
 }

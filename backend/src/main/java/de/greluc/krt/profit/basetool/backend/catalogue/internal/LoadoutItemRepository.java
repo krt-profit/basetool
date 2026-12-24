@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
@@ -79,6 +80,37 @@ public interface LoadoutItemRepository extends Repository<GameItem, UUID> {
   }
 
   /**
+   * Reads the item types of some catalogue items.
+   *
+   * @param itemIds the items; never empty
+   * @return one entry per item found whose type the game files state
+   */
+  @Query(
+      "SELECT g.id AS id, g.p4kType AS type FROM GameItem g"
+          + " WHERE g.id IN :itemIds AND g.p4kType IS NOT NULL")
+  List<ItemType> findItemTypes(@Param("itemIds") Collection<UUID> itemIds);
+
+  /**
+   * Reads the item types of the factory parts on the ports that state no type, in one query.
+   *
+   * @param ports the stored ports
+   * @return the types by item id, empty when every port states one
+   */
+  @NotNull
+  default Map<UUID, String> factoryPartTypes(
+      @NotNull Collection<? extends LoadoutPortColumns> ports) {
+    Set<UUID> parts =
+        ports.stream()
+            .filter(port -> port.getTypes().isEmpty() && port.getGameItemId() != null)
+            .map(LoadoutPortColumns::getGameItemId)
+            .collect(Collectors.toUnmodifiableSet());
+    return parts.isEmpty()
+        ? Map.of()
+        : findItemTypes(parts).stream()
+            .collect(Collectors.toUnmodifiableMap(ItemType::getId, ItemType::getType));
+  }
+
+  /**
    * Reads the items a new reference may take whose type in the game files is one of some types,
    * ignoring case.
    *
@@ -96,6 +128,24 @@ public interface LoadoutItemRepository extends Repository<GameItem, UUID> {
    */
   @Query(ITEM + "WHERE gi.id IN :itemIds")
   List<LoadoutItemRow> findItems(@Param("itemIds") Collection<UUID> itemIds);
+
+  /** The item type of a catalogue item as {@link #findItemTypes} reads it. */
+  interface ItemType {
+
+    /**
+     * Returns the item.
+     *
+     * @return the item's id
+     */
+    UUID getId();
+
+    /**
+     * Returns the item's type.
+     *
+     * @return the type as the game files spell it
+     */
+    String getType();
+  }
 
   /** The name of a catalogue item as {@link #findItemNames} reads it. */
   interface ItemName {

@@ -376,6 +376,9 @@
             "null"
           ],
           "format": "uuid"
+        },
+        "slotKind": {
+          "$ref": "#/$defs/slotKind"
         }
       },
       "required": [
@@ -506,6 +509,9 @@
         },
         "requiredTags": {
           "$ref": "#/$defs/tags"
+        },
+        "slotKind": {
+          "$ref": "#/$defs/slotKind"
         }
       },
       "required": [
@@ -598,6 +604,38 @@
         "vehicleGuid",
         "editable",
         "fixed"
+      ]
+    },
+    "slotKind": {
+      "type": "string",
+      "description": "The kind of loadout slot a port is. A port without it is not offered: a loadout takes no entry on it.",
+      "enum": [
+        "WEAPON_GUN",
+        "TURRET",
+        "TURRET_BASE",
+        "UTILITY_TURRET",
+        "TRACTOR_BEAM",
+        "WEAPON_MINING",
+        "MINING_MODIFIER",
+        "SALVAGE_HEAD",
+        "SALVAGE_MODIFIER",
+        "EMP",
+        "QUANTUM_INTERDICTION_GENERATOR",
+        "MISSILE_LAUNCHER",
+        "GROUND_VEHICLE_MISSILE_LAUNCHER",
+        "BOMB_LAUNCHER",
+        "MISSILE",
+        "BOMB",
+        "SHIELD",
+        "POWER_PLANT",
+        "COOLER",
+        "QUANTUM_DRIVE",
+        "JUMP_DRIVE",
+        "FLIGHT_CONTROLLER",
+        "RADAR",
+        "LIFE_SUPPORT_GENERATOR",
+        "MODULE",
+        "UNKNOWN"
       ]
     }
   }

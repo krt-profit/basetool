@@ -3,6 +3,13 @@
 Changes to the Exchange API contract, newest first. Every change within `v1` is additive, except
 the one narrowing on a transition named in [versioning](versioning.md).
 
+## 2026-12-24
+
+- **New: `slotKind` on the ports of `items` and `loadouts`.** For members, a port of
+  `defaultLoadout[]` and `ports[]` names the kind of loadout slot it is, such as `WEAPON_GUN`; a
+  port without it is not offered as a slot
+  ([catalogue domains](resources/catalog-domains.md)). Additive: one optional field.
+
 ## 2026-12-23
 
 - **Fixed: the standings of a scope in `factions` come lowest first.** The schema

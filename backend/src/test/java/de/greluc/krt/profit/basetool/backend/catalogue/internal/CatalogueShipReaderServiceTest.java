@@ -25,6 +25,7 @@ import static org.mockito.Mockito.when;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueAttested;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueLoadoutPortFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueShipFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
@@ -53,6 +54,7 @@ class CatalogueShipReaderServiceTest {
   @Mock private CatalogueShipFactsRepository ships;
   @Mock private ShipTypeP4kVariantRepository variants;
   @Mock private ShipTypeLoadoutPortRepository ports;
+  @Mock private LoadoutItemRepository loadoutItems;
 
   @InjectMocks private CatalogueShipReaderService service;
 
@@ -234,7 +236,15 @@ class CatalogueShipReaderServiceTest {
   private static CatalogueLoadoutPortFacts portFacts(
       String path, @Nullable UUID item, @Nullable UUID guid, P4kValueOrigin origin) {
     return new CatalogueLoadoutPortFacts(
-        path, 1, 2, List.of("WeaponGun"), List.of(), item, guid, origin);
+        path,
+        1,
+        2,
+        List.of("WeaponGun"),
+        List.of(),
+        item,
+        guid,
+        LoadoutSlotKind.WEAPON_GUN,
+        origin);
   }
 
   private static ShipTypeLoadoutPort port(

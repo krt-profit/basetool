@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
@@ -35,12 +36,14 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatSource;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipComponentClass;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -60,6 +63,7 @@ class CatalogueItemReaderServiceTest {
   @Mock private GameItemDefaultMountRepository mounts;
   @Mock private GameItemPortRepository declaredPorts;
   @Mock private GameItemTagsRepository tags;
+  @Mock private LoadoutItemRepository loadoutItems;
 
   @InjectMocks private CatalogueItemReaderService service;
 
@@ -221,6 +225,7 @@ class CatalogueItemReaderServiceTest {
                 List.of(),
                 null,
                 null,
+                null,
                 P4kValueOrigin.ENCRYPTED),
             new CatalogueLoadoutPortFacts(
                 "hardpoint_weapon",
@@ -228,6 +233,7 @@ class CatalogueItemReaderServiceTest {
                 2,
                 List.of("Battery"),
                 List.of(),
+                null,
                 null,
                 null,
                 P4kValueOrigin.UNENCRYPTED),
@@ -239,7 +245,37 @@ class CatalogueItemReaderServiceTest {
                 List.of(),
                 heldItem,
                 heldGuid,
+                null,
                 P4kValueOrigin.ENCRYPTED));
+  }
+
+  @Test
+  void aPortSaysWhichSlotItIsAndADeclaredPortFollowsTheLoadoutPortOfItsName() {
+    GameItem row = item();
+    stub(row);
+    UUID cooler = UUID.randomUUID();
+    GameItemLoadoutPort gun =
+        port(row.getId(), null, "Hardpoint_Weapon", P4kValueOrigin.UNENCRYPTED);
+    gun.setTypes(List.of("WeaponGun.Gun"));
+    GameItemLoadoutPort typeless = port(row.getId(), null, "cooling", null);
+    typeless.setTypes(List.of());
+    typeless.setGameItemId(cooler);
+    List<GameItemLoadoutPort> stored = List.of(gun, typeless);
+    when(ports.findAll()).thenReturn(stored);
+    when(loadoutItems.factoryPartTypes(stored)).thenReturn(Map.of(cooler, "Cooler"));
+    when(declaredPorts.findAll())
+        .thenReturn(List.of(declaredPort(row.getId(), 0, 0, P4kValueOrigin.UNENCRYPTED)));
+
+    CatalogueItemFacts facts = service.allItems().getFirst();
+
+    assertThat(facts.defaultLoadout())
+        .extracting(CatalogueLoadoutPortFacts::path, CatalogueLoadoutPortFacts::slotKind)
+        .containsExactly(
+            tuple("Hardpoint_Weapon", LoadoutSlotKind.WEAPON_GUN),
+            tuple("cooling", LoadoutSlotKind.COOLER));
+    assertThat(facts.ports())
+        .extracting(CatalogueItemPortFacts::slotKind)
+        .containsExactly(LoadoutSlotKind.WEAPON_GUN);
   }
 
   @Test
@@ -286,6 +322,7 @@ class CatalogueItemReaderServiceTest {
                 List.of("uneditable"),
                 List.of("$tagA"),
                 List.of("$compatible"),
+                null,
                 P4kValueOrigin.ENCRYPTED),
             new CatalogueItemPortFacts(
                 1,
@@ -297,6 +334,7 @@ class CatalogueItemReaderServiceTest {
                 List.of("uneditable"),
                 List.of("$tagA"),
                 List.of("$compatible"),
+                null,
                 P4kValueOrigin.UNENCRYPTED));
   }
 

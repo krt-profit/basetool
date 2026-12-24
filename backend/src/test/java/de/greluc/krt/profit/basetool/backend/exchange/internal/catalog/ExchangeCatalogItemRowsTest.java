@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemStatValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueLoadoutPortFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueRedirectKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCorrectionDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCorrectionPublicDto;
@@ -137,7 +138,8 @@ class ExchangeCatalogItemRowsTest {
                 List.of("Battery"),
                 List.of("uneditable"),
                 HELD_ITEM,
-                HELD_GUID));
+                HELD_GUID,
+                null));
     assertThat(member.defaultMounts())
         .containsExactly(new ExchangeCatalogItemMountDto(VEHICLE, 2, 1));
   }
@@ -652,6 +654,7 @@ class ExchangeCatalogItemRowsTest {
         List.of("uneditable"),
         List.of("$tagA"),
         List.of("$compatible"),
+        LoadoutSlotKind.WEAPON_GUN,
         origin);
   }
 
@@ -665,7 +668,8 @@ class ExchangeCatalogItemRowsTest {
         List.of("WeaponGun.Gun"),
         List.of("uneditable"),
         List.of("$tagA"),
-        List.of("$compatible"));
+        List.of("$compatible"),
+        LoadoutSlotKind.WEAPON_GUN);
   }
 
   private static CatalogueItemFacts withPortsAndTags(
@@ -728,7 +732,7 @@ class ExchangeCatalogItemRowsTest {
 
   private static CatalogueLoadoutPortFacts port(String path, P4kValueOrigin origin) {
     return new CatalogueLoadoutPortFacts(
-        path, 1, 2, List.of("Battery"), List.of("uneditable"), HELD_ITEM, HELD_GUID, origin);
+        path, 1, 2, List.of("Battery"), List.of("uneditable"), HELD_ITEM, HELD_GUID, null, origin);
   }
 
   private static CatalogueItemFacts withId(UUID id, P4kValueOrigin origin) {
