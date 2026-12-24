@@ -98,6 +98,9 @@ class MeasurementServiceTest {
               .unplaced("orbiting", "far orbit")
               .unplaced("circling", "near orbit")
               .unplaced("outpost", null, "moon")
+              .unplaced("depot", "moon orbit", "moon")
+              .unplaced("clinic", "moon orbit", "moon")
+              .unplaced("drifter", "far orbit")
               .unplacedIn("shop", null, List.of("east"), List.of("moon"))
               .terminal("shop desk", null, List.of("shop", "east"), List.of("moon"))
               .terminal("west desk", null, "west")
@@ -392,6 +395,26 @@ class MeasurementServiceTest {
         .containsExactly(TravelEstimate.SURROUNDING_POSITION);
   }
 
+  @ParameterizedTest
+  @CsvSource({"depot, clinic", "clinic, depot", "orbiting, drifter"})
+  @DisplayName("points told apart by nothing are unknown, never zero metres apart")
+  void anUnknownDistanceIsNeverZero(String from, String to) {
+    fliesWith(known(Set.of()), null);
+
+    MeasurementResponse answer = service.measure(new MeasurementRequest(ids(from, to), SHIP, null));
+
+    assertThat(answer.sections().getFirst())
+        .satisfies(section -> {
+          assertThat(section.status()).isEqualTo(MeasuredSectionStatus.UNKNOWN);
+          assertThat(section.gap()).isEqualTo(TravelGap.NO_DISTANCE);
+          assertThat(section.metres()).isNull();
+          assertThat(section.seconds()).isNull();
+        });
+    assertThat(answer.metres()).isNull();
+    assertThat(answer.seconds()).isNull();
+    assertThat(count("unknown")).isOne();
+  }
+
   @Test
   @DisplayName("a drive with stand-in values makes the time an estimate, not the distance")
   void aStandInDriveEstimatesTheTimeAlone() {
@@ -438,6 +461,27 @@ class MeasurementServiceTest {
     assertThat(detoured.detour().extraSeconds())
         .isEqualTo(detoured.seconds() - open.seconds())
         .isPositive();
+  }
+
+  @Test
+  @DisplayName("a detour to a star tells how much farther it is, not how much longer")
+  void aDetourWithoutATimeKeepsItsDistance() {
+    fliesWith(known(Set.of()), null);
+    AvoidedConnection avoided =
+        new AvoidedConnection(id(gate("pyro", "stanton")), id(gate("stanton", "pyro")));
+
+    MeasuredDetourDto detour =
+        service
+            .measure(
+                new MeasurementRequest(
+                    ids("ruin", "sun"), SHIP, new RouteAvoidances(Set.of(avoided), Set.of())))
+            .sections()
+            .getFirst()
+            .detour();
+
+    assertThat(detour).isNotNull();
+    assertThat(detour.extraSeconds()).isNull();
+    assertThat(detour.extraMetres()).isNotZero();
   }
 
   @Test

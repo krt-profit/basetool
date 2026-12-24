@@ -68,16 +68,17 @@ public record MeasuredDetourDto(
    * Takes the detour of a leg.
    *
    * @param detour the detour, or {@code null}
+   * @param timed whether the way has a flight time
    * @return the detour, or {@code null} without one
    */
-  @Contract("null -> null; !null -> !null")
+  @Contract("null, _ -> null; !null, _ -> !null")
   @Nullable
-  static MeasuredDetourDto of(@Nullable Detour detour) {
+  static MeasuredDetourDto of(@Nullable Detour detour, boolean timed) {
     return detour == null
         ? null
         : new MeasuredDetourDto(
             detour.closed().stream().map(LeftOut::of).toList(),
-            detour.extraSeconds(),
+            timed ? detour.extraSeconds() : null,
             detour.extraMetres());
   }
 }

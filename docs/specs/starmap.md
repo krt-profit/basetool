@@ -460,6 +460,7 @@ accepted this.
   that leaves waypoints out (*Schema*) joins the ends instead. A way there and a way back run beside
   each other, and an arc bends over its body.
 - Where a path leaves the level, a mark names the next level and leads there by tap, click or key.
+  Where it enters the level, a mark names the level it comes from in the same way.
 - A layer can keep objects shown whose kind is off, and say which places keep their names.
 - The first layers are the two of REQ-MAP-021; the measurement and the trade route follow.
 - View, layers and star field share one menu on the map, whose button names the current view.
@@ -468,6 +469,8 @@ accepted this.
 
 - [x] A test layer with a path, a badge and a sign appears in all three views without a change in
   them.
+- [x] A path between two systems carries a mark at the gateway of either system
+  (`starmap-ways.test.mjs`).
 
 #### REQ-MAP-032 — The page has three arrangements
 
@@ -625,6 +628,11 @@ accepted this.
 - A place on a body's surface cannot be measured to that body. A ground place without a position
   counts as standing on the body whose position stands in for it (REQ-MAP-006). Example: an outpost on
   Arial is refused to Arial and measured to Hurston.
+- Two points that share one position or orbit, because the own position of at least one is unknown,
+  have an **unknown** distance and time, and so has the total. An unknown value is never shown as 0.
+  Example: a station whose position is unknown and stands in by its planet reads "unbekannt" to that
+  planet, and so do two such stations at one planet to each other. The estimate of 0 m between trade
+  stops in one orbit (REQ-TRADE-010) stays as it is.
 - A section without a time leaves the total without one; the other sections keep theirs. Example:
   Hurston, Everus Harbor, Port Tressler shows the time of the second section and no total time.
 
@@ -632,6 +640,8 @@ accepted this.
 
 - [x] A station in orbit measured to its planet shows the height and no time
   (`MeasurementServiceTest`, `starmap-measure.test.mjs`).
+- [x] Two points only a shared body or orbit places are unknown to each other, never 0 m apart
+  (`MeasurementServiceTest`).
 - [x] An outpost measured to its own moon is refused with the reason (`MeasurementServiceTest`,
   `starmap-measure.test.mjs`).
 

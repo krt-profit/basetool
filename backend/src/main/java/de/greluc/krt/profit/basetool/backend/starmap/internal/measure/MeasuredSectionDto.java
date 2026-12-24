@@ -80,6 +80,8 @@ public record MeasuredSectionDto(
   static MeasuredSectionDto of(
       @NotNull TravelLeg leg, @Nullable UntimedReason untimed, @NotNull Set<UUID> shown) {
     return switch (leg) {
+      case TravelLeg.Known known when isUntold(known) ->
+          withoutWay(MeasuredSectionStatus.UNKNOWN, TravelGap.NO_DISTANCE, Set.of());
       case TravelLeg.Known known ->
           new MeasuredSectionDto(
               MeasuredSectionStatus.KNOWN,
@@ -90,7 +92,7 @@ public record MeasuredSectionDto(
               known.estimates(),
               known.path().stream().map(point -> MeasuredPathPointDto.of(point, shown)).toList(),
               known.sections().stream().map(MeasuredStepDto::of).toList(),
-              MeasuredDetourDto.of(known.detour()),
+              MeasuredDetourDto.of(known.detour(), untimed == null),
               null,
               Set.of());
       case TravelLeg.Unknown unknown ->
@@ -98,6 +100,14 @@ public record MeasuredSectionDto(
       case TravelLeg.Unreachable unreachable ->
           withoutWay(MeasuredSectionStatus.UNREACHABLE, null, unreachable.reasons());
     };
+  }
+
+  /**
+   * Whether a leg has no length only because one position or orbit stands in for both ends
+   * (REQ-MAP-003).
+   */
+  private static boolean isUntold(@NotNull TravelLeg.Known leg) {
+    return leg.metres() == 0 && leg.estimates().stream().anyMatch(TravelEstimate::isOfDistance);
   }
 
   /** Whether a path is one jump at most, so that it is the straight line itself. */
