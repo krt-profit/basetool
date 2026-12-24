@@ -57,6 +57,8 @@ follow_hold() {
   local svc
   local -a units=()
   install_only_hold_active || return 0
+  [[ -r "${INSTALL_ONLY_HOLD_FILE}" && -w "${INSTALL_ONLY_HOLD_FILE}" ]] \
+    || refuse "${INSTALL_ONLY_HOLD_FILE} cannot be read and written by $(id -un), so the units it lists are unknown; nothing was changed. Give it back with chown and chmod 0644, keep its content, then: $(repeat_command)"
   mapfile -t units <"${INSTALL_ONLY_HOLD_FILE}"
   for svc in "${units[@]}"; do
     rt_unit_down "${svc}" || rt_note_changed "${svc}"

@@ -219,6 +219,7 @@ write_deploy_metric() {
     success) prev_success="${now}" ;;
     rollback) prev_rollback="${now}" ;;
     failure) prev_failure="${now}" ;;
+    failure_resolved) prev_failure=0 ;;
     blocked) prev_blocked="${now}" ;;
   esac
   blocked=0

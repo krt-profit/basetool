@@ -5066,6 +5066,12 @@ scenario_install_only_names_the_command_that_goes_on() {
   assert_exit 1 "$rc" "missing mount source: refused"
   assert_contains "then: deploy.sh --tag 1.2.3 --install-only" "missing mount source: the refusal names the command"
   assert_hold no "missing mount source: nothing was changed, so the timer is not held"
+  assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "missing mount source: no failure is stamped"
+  if [[ ! -e "${T_STATE_DIR}/failed.digests" ]]; then
+    record 1 "missing mount source: ...and no backoff is recorded"
+  else
+    record 0 "missing mount source: ...and no backoff is recorded"
+  fi
 
   rm -f "${T_STATE_DIR}/last-deployed.digests"
   : >"${T_STATE_DIR}/install-only.hold"
@@ -5094,6 +5100,8 @@ scenario_install_only_with_other_host_scripts_needs_force() {
   assert_excludes "Install that release's scripts first" "other host scripts: ...and does not ask for the old release's scripts"
   assert_file_says "${T_COMPOSE_DIR}/docker/edge/nginx.conf" "N edge" "other host scripts: nothing is changed"
   assert_hold no "other host scripts: the timer is not held"
+  assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "other host scripts: no failure is stamped"
+  assert_excludes "install the scripts of that release" "other host scripts: ...and nothing advises installing the old ones"
 
   echo "edge" >"${T_STATE_DIR}/install-only.hold"
   rc=0
@@ -5104,10 +5112,15 @@ scenario_install_only_with_other_host_scripts_needs_force() {
   rc=0
   run_deploy --tag 1.2.3 --install-only --force -- "${T_INSTALL_FAKE[@]}" || rc=$?
   assert_exit 0 "$rc" "other host scripts, --force: installed"
+  assert_contains "host scripts: WARN deploy.sh differs" "other host scripts, --force: the difference is logged"
+  assert_excludes "install the scripts of that release" "other host scripts, --force: ...without the advice to install the old ones"
   rc=0
   run_deploy --reapply -- "${T_INSTALL_FAKE[@]}" || rc=$?
   assert_exit 1 "$rc" "other host scripts, --reapply: refused"
   assert_contains "deploy.sh --reapply --force" "other host scripts, --reapply: the refusal names the command"
+  assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "other host scripts, --reapply: no failure is stamped"
+  assert_health_stamp basetool_deploy_last_health_restart_failed_timestamp no "other host scripts, --reapply: ...and no failed restart either"
+  assert_excludes "install the scripts of that release" "other host scripts, --reapply: ...and the old ones are not advised"
   rm -rf "${tmp}"
 }
 
@@ -5124,6 +5137,7 @@ scenario_install_only_of_a_mixed_release_is_no_success() {
   assert_no_docker "podman pull" "mixed set: nothing is pulled"
   assert_marker "${MARKER}" "mixed set: the record is unchanged"
   assert_hold no "mixed set: the timer is not held"
+  assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "mixed set: no failure is stamped"
   rm -rf "${tmp}"
 }
 
@@ -5218,9 +5232,69 @@ scenario_install_only_that_fails_leaves_the_release_before_and_the_hold() {
   assert_marker "${MARKER}" "install fails: the record still names the release before"
   assert_untouched_units "install fails: nothing is started"
   assert_hold yes "install fails: the timer is held"
+  assert_failure_metric "install fails: the failure is stamped"
   rc=0
   run_deploy -- "${T_INSTALL_FAKE[@]}" || rc=$?
   assert_untouched_units "install fails: the next tick starts nothing either"
+
+  : >"${T_DOCKER_LOG}"
+  : >"${T_DOWN}.starts"
+  rc=0
+  mapfile -t fake < <(spi_env)
+  seed_release_tree "${T_BUNDLE}" "N"
+  run_deploy --reapply -- "${fake[@]}" "${NO_APPLICATION_CONTAINERS[@]}" "FAKE_CONFIG_BUNDLE=${T_BUNDLE}" || rc=$?
+  assert_exit 0 "$rc" "install fails, given up: --reapply succeeds"
+  assert_starts backend 1 "install fails, given up: the applications start again"
+  assert_pin_binds backend "${DIG_BACKEND}" "install fails, given up: ...on the release before"
+  assert_marker "${MARKER}" "install fails, given up: ...which the record names"
+  assert_hold no "install fails, given up: the hold ends"
+  assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "install fails, given up: the failure is no longer reported"
+  rm -rf "${tmp}"
+}
+
+scenario_install_only_of_the_recorded_release_that_fails_keeps_its_files() {
+  echo "Scenario: an --install-only of the recorded release that fails keeps what it applied and reports a failed deploy, not a stack that cannot be restored"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" "FAKE_REMOTE_BACKEND=${DIG_BACKEND}" \
+    "FAKE_REMOTE_CONFIG=${DIG_CONFIG}" "FAKE_PULL_RC=1" || rc=$?
+  assert_exit 1 "$rc" "recorded release, install fails: the run fails"
+  assert_file_says "${T_COMPOSE_DIR}/docker/edge/nginx.conf" "N+1 edge" "recorded release, install fails: what was applied stays"
+  assert_contains "what was applied stays" "recorded release, install fails: ...and the log says so"
+  assert_contains "repeat it with: deploy.sh --install-only" "recorded release, install fails: ...and names the command"
+  assert_failure_metric "recorded release, install fails: the failure is stamped"
+  assert_health_stamp basetool_deploy_last_health_restart_failed_timestamp no "recorded release, install fails: no failed restart is stamped"
+  if [[ ! -e "${T_STATE_DIR}/reapply-failed.digests" ]]; then
+    record 1 "recorded release, install fails: no failed re-apply is recorded"
+  else
+    record 0 "recorded release, install fails: no failed re-apply is recorded"
+  fi
+  assert_hold yes "recorded release, install fails: the timer is held"
+  rm -rf "${tmp}"
+}
+
+scenario_install_only_hold_that_lists_a_stopped_or_no_unit() {
+  echo "Scenario: a unit the hold lists that is stopped by now is not re-defined again, and a hold that cannot be read is named"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  seed_release_tree "${T_BUNDLE}" "N"
+  printf '%s\n' edge backend >"${T_STATE_DIR}/install-only.hold"
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" "FAKE_REMOTE_BACKEND=${DIG_BACKEND}" \
+    "FAKE_REMOTE_CONFIG=${DIG_CONFIG}" || rc=$?
+  assert_exit 0 "$rc" "stopped unit in the hold: the install succeeds"
+  assert_contains "unit definitions [edge" "stopped unit in the hold: the running one is taken over"
+  assert_excludes "unit definitions [edge backend" "stopped unit in the hold: ...and the stopped one is not"
+
+  chmod 000 "${T_STATE_DIR}/install-only.hold"
+  rc=0
+  run_deploy --reapply -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  chmod 600 "${T_STATE_DIR}/install-only.hold"
+  assert_exit 1 "$rc" "unreadable hold: refused"
+  assert_contains "FATAL: ${T_STATE_DIR}/install-only.hold cannot be read and written" "unreadable hold: the message names the file"
+  assert_contains "deploy.sh --reapply" "unreadable hold: ...and the command to repeat"
+  assert_health_stamp basetool_deploy_last_health_restart_failed_timestamp no "unreadable hold: no failed restart is stamped"
   rm -rf "${tmp}"
 }
 
@@ -5239,6 +5313,10 @@ scenario_install_only_of_another_database_image_needs_force() {
     assert_contains "deploy.sh --install-only --force" "other database image: ...and the command that installs it"
     assert_hold no "other database image: the timer is not held"
   done
+  rc=0
+  run_deploy --reapply -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "other database image, --reapply: refused"
+  assert_contains "deploy.sh --reapply --force" "other database image, --reapply: the refusal names the command"
   assert_file_says "${T_COMPOSE_DIR}/docker/edge/nginx.conf" "N edge" "other database image: nothing is changed"
   if [[ ! -e "${T_STATE_DIR}/config-blocked.marker" && ! -e "${T_STATE_DIR}/textfile/deploy.prom" ]]; then
     record 1 "other database image: no gate and no metric is recorded"
@@ -5283,6 +5361,8 @@ scenario_install_only_on_a_new_host
 scenario_install_only_stops_only_a_retired_unit
 scenario_install_only_is_refused_before_anything_changes
 scenario_install_only_that_fails_leaves_the_release_before_and_the_hold
+scenario_install_only_of_the_recorded_release_that_fails_keeps_its_files
+scenario_install_only_hold_that_lists_a_stopped_or_no_unit
 scenario_install_only_of_another_database_image_needs_force
 scenario_install_only_check_changes_nothing
 

@@ -347,6 +347,19 @@ repeat_command() {
   printf '%s' "${cmd}"
 }
 
+# Ends the run at a gate the operator can answer, before anything is changed. --install-only and
+# --reapply report no failure: the operator reads the refusal and repeats the command, and neither
+# run stamps the success that ends DeployFailed.
+refuse() {
+  if [[ "${INSTALL_ONLY}" == "true" || "${REAPPLY_REQUESTED}" == "true" ]]; then
+    PRE_GATE_GUARD=false
+    rm -f "${KEYCLOAK_SPI_STAGE_JAR}"
+  elif [[ "${PRE_GATE_GUARD}" != "true" ]]; then
+    write_deploy_metric failure
+  fi
+  fail "$1"
+}
+
 release_parts() {
   local config=no jar=no
   [[ "${CONFIG_CHANGED}" == "true" ]] && config=yes
@@ -406,14 +419,14 @@ explain_gate_failure() {
 }
 
 # Refuses an operator-gated stateful-infra upgrade (REQ-OPS-006): the first tick for a target says
-# why and exits 3, every later tick for the same target skips quietly, and --force applies it. An
-# --install-only run is refused every time and records nothing.
+# why and exits 3, every later tick for the same target skips quietly, and --force applies it.
+# --install-only and --reapply are refused every time and record nothing.
 block_stateful_infra_upgrade() {
   local what="$1" old="$2" new="$3"
   PRE_GATE_GUARD=false
   rm -f "${KEYCLOAK_SPI_STAGE_JAR}"
-  if [[ "${INSTALL_ONLY}" == "true" ]]; then
-    fail "--install-only: ${what} differs (on this host: ${old} — in the release: ${new}); nothing was changed. Install it on purpose with: $(repeat_command --force)"
+  if [[ "${INSTALL_ONLY}" == "true" || "${REAPPLY_REQUESTED}" == "true" ]]; then
+    refuse "${what} differs (on this host: ${old} — in the release: ${new}); nothing was changed. Apply it on purpose with: $(repeat_command --force)"
   fi
   if [[ -f "${CONFIG_BLOCKED_FILE}" ]] && grep -qFx "${EXPECTED_MARKER}" "${CONFIG_BLOCKED_FILE}"; then
     log "stateful-infra upgrade still operator-gated for this target; skipping tick (run the manual upgrade then --force)"
@@ -462,6 +475,11 @@ on_pre_gate_exit() {
   set +e
   log "FATAL: deploy aborted before the health gate — step '${DEPLOY_STEP:-unknown}' failed (exit ${rc})"
 
+  if [[ "${INSTALL_ONLY}" == "true" && "${REAPPLY}" == "true" ]]; then
+    log "--install-only: the recorded release is not completely installed; what was applied stays, since it is that release, and nothing was started. No automatic run repeats it — fix the cause, then repeat it with: $(repeat_command)"
+    write_deploy_metric failure
+    exit "${rc}"
+  fi
   if [[ "${REAPPLY}" == "true" ]]; then
     record_reapply_failure "step '${DEPLOY_STEP:-unknown}' failed"
     exit "${rc}"
@@ -1105,7 +1123,8 @@ if rt_apply_stack; then
     if [[ -f "${FAILED_FILE}" ]] && grep -qF "${EXPECTED_MARKER} " "${FAILED_FILE}"; then
       rm -f "${FAILED_FILE}"
     fi
-    log "deploy successful — the deployed release is re-applied (the promotion-outcome metrics are left as they were)"
+    log "deploy successful — the deployed release is re-applied (a rollback or success recorded before is left as it was)"
+    [[ "${REAPPLY_REQUESTED}" != "true" ]] || write_deploy_metric failure_resolved
   else
     rm -f "${FAILED_FILE}" "${CONFIG_BLOCKED_FILE}" "${REAPPLY_FAILED_FILE}"
     log "deploy successful"

@@ -59,7 +59,7 @@ assert_keycloak_image_resolved() {
   [[ -z "${KEYCLOAK_DIGEST}" && -f "$1" ]] || return 0
   ref="$(sed -n 's/^Image=\([^[:space:]]\{1,\}\)[[:space:]]*$/\1/p' "$1" | tail -n 1)"
   if [[ "${ref}" == "${KEYCLOAK_IMAGE}:"* || "${ref}" == "${KEYCLOAK_IMAGE}@"* ]]; then
-    fail "PRE-FLIGHT: the keycloak unit runs ${KEYCLOAK_IMAGE}, but ${KEYCLOAK_IMAGE}:${TARGET_TAG} is not resolvable — refusing to start an image whose signature was not verified; nothing was changed"
+    refuse "PRE-FLIGHT: the keycloak unit runs ${KEYCLOAK_IMAGE}, but ${KEYCLOAK_IMAGE}:${TARGET_TAG} is not resolvable — refusing to start an image whose signature was not verified; nothing was changed"
   fi
 }
 
@@ -286,7 +286,7 @@ assert_unit_mount_sources_exist() {
     done < <(sed -n -E 's#^Volume=(/[^:]+):.*#\1#p' "${unit}")
   done
   ((${#missing[@]} == 0)) && return 0
-  fail "PRE-FLIGHT: required mount source missing: $(printf '%s, ' "${missing[@]}" | sed 's/, $//') — podman does not create a bind-mount source, so the unit would not start; nothing was changed. Create it on the host, then: $(repeat_command)"
+  refuse "PRE-FLIGHT: required mount source missing: $(printf '%s, ' "${missing[@]}" | sed 's/, $//') — podman does not create a bind-mount source, so the unit would not start; nothing was changed. Create it on the host, then: $(repeat_command)"
 }
 
 assert_config_tree_writable() {
@@ -296,13 +296,13 @@ assert_config_tree_writable() {
   DEPLOY_STEP="pre-flight: the config tree is writable"
   for d in "${COMPOSE_DIR}" "${RT_UNIT_DIR}"; do
     [[ -w "${d}" ]] \
-      || fail "PRE-FLIGHT: ${d} is not writable by $(id -un) — nothing was changed; fix the owner (docs/deployment.md → Troubleshooting, 'deploy stuck on a config apply')"
+      || refuse "PRE-FLIGHT: ${d} is not writable by $(id -un) — nothing was changed; fix the owner (docs/deployment.md → Troubleshooting, 'deploy stuck on a config apply')"
   done
   if [[ -e "${ENV_D_DIR}" ]]; then
     [[ -w "${ENV_D_DIR}" ]] \
-      || fail "PRE-FLIGHT: ${ENV_D_DIR} is not writable by $(id -un) — nothing was changed; the role's --tags directories restores deploy:basetool 2750"
+      || refuse "PRE-FLIGHT: ${ENV_D_DIR} is not writable by $(id -un) — nothing was changed; the role's --tags directories restores deploy:basetool 2750"
   elif [[ -d "${src}/env.d" && ! -w "${ENV_D_DIR%/*}" ]]; then
-    fail "PRE-FLIGHT: ${ENV_D_DIR} does not exist and ${ENV_D_DIR%/*} is not writable by $(id -un), so it cannot be created — nothing was changed; the role's --tags directories creates it"
+    refuse "PRE-FLIGHT: ${ENV_D_DIR} does not exist and ${ENV_D_DIR%/*} is not writable by $(id -un), so it cannot be created — nothing was changed; the role's --tags directories creates it"
   fi
   for sub in monitoring docker/maintenance docker/edge docker/acme docker/redis docker/keycloak docker/postgres keycloak-theme quadlet; do
     [[ -d "${src}/${sub}" ]] || continue
@@ -311,7 +311,7 @@ assert_config_tree_writable() {
       bad="$(find "${d}" -type d \( ! -user "${me}" -o ! -writable \) -print 2>/dev/null || true)"
       if [[ -n "${bad}" ]]; then
         count="$(printf '%s\n' "${bad}" | wc -l | tr -d '[:space:]')"
-        fail "PRE-FLIGHT: $(printf '%s\n' "${bad}" | head -n 1) is not owned or not writable by $(id -un) (${count} such directories under ${d}) — nothing was changed; fix with 'chown -R $(id -un):$(id -un) ${d}' or the role's --tags directories (docs/deployment.md → Troubleshooting)"
+        refuse "PRE-FLIGHT: $(printf '%s\n' "${bad}" | head -n 1) is not owned or not writable by $(id -un) (${count} such directories under ${d}) — nothing was changed; fix with 'chown -R $(id -un):$(id -un) ${d}' or the role's --tags directories (docs/deployment.md → Troubleshooting)"
       fi
     else
       parent="${d%/*}"
@@ -319,7 +319,7 @@ assert_config_tree_writable() {
         parent="${parent%/*}"
       done
       [[ -w "${parent}" ]] \
-        || fail "PRE-FLIGHT: ${parent} is not writable by $(id -un), so ${d} cannot be created — nothing was changed"
+        || refuse "PRE-FLIGHT: ${parent} is not writable by $(id -un), so ${d} cannot be created — nothing was changed"
     fi
   done
   return 0

@@ -4857,8 +4857,22 @@ restarts and rolls back nothing. The only unit it stops is one the release retir
 - **A refusal or failure names the command that repeats the run**, and promises no automatic retry while
   the hold exists or for an installation.
 - **No metric of a deploy outcome or of a healthy stack is written** by a successful installation.
+- **A refusal reports no failure.** When a gate an operator can answer (one release, the host scripts, the
+  Keycloak line, the stateful-infra pins, the pre-flight checks, an unreadable hold) refuses
+  `--install-only` or `--reapply`, nothing was changed, and no metric, backoff or gate marker is written.
+  A signature that does not verify and a step that fails are failures and stamp
+  `basetool_deploy_last_failure_timestamp` (`DeployFailed`), a failed `--reapply` step
+  `basetool_deploy_last_health_restart_failed_timestamp` instead (REQ-OPS-003). A completed `--reapply`
+  ends `DeployFailed`; it leaves a recorded rollback alone.
 - **A failed installation** puts the files of the release before back like any failure before the gate
-  (REQ-OPS-003), starts nothing and leaves the hold.
+  (REQ-OPS-003), starts nothing and leaves the hold. **Exception: the release the host already records.**
+  What was applied of it stays, since it is that release, and the log says so. It stamps `DeployFailed`,
+  records no failed re-apply and does not stamp `DeployHealthRestartFailing`, because the applications are
+  stopped on purpose.
+- **The advice to install a release's host scripts** is not logged by `--install-only` nor while the hold
+  exists: the scripts of an older release know no hold.
+- **A restore can be given up**: after a failed installation with `--reapply`, after a successful one by
+  installing the release wanted and then `--reapply`.
 
 **Acceptance**
 
@@ -4873,7 +4887,13 @@ restarts and rolls back nothing. The only unit it stops is one the release retir
 - [x] `--reapply` restarts a running unit whose definition changed in a first installation that failed
   and was then repeated.
 - [x] An installation refused for other host scripts, a missing mount source, another database image or a
-  mixed release exits 1, changes nothing and leaves no hold.
+  mixed release exits 1, changes nothing, leaves no hold and stamps no failure; so does `--reapply`
+  refused for other host scripts or an unreadable hold.
+- [x] A failed installation of the recorded release keeps what it applied and stamps a failed deploy, not
+  a failed restart.
+- [x] After a failed installation of another release `--reapply` starts the release before, ends the hold
+  and ends `DeployFailed`.
+- [x] The cleanup also removes nothing when the hold appears while it waits for the user manager.
 - [x] A host without any release gets its units and pins.
 - [x] The installation is refused as listed above, and `--check-only --install-only` verifies the release
   under a running stack.

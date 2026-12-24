@@ -33,6 +33,10 @@ therefore deployed onto empty databases first and replaced them afterwards. That
    gate. The timer's run does nothing; `--force` and a `--tag` without `--install-only` are refused.
 5. **The weekly container cleanup skips while the hold exists.** The images and networks of an installed,
    stopped release look unused to it.
+6. **A refusal of `--install-only` or `--reapply` raises no alert.** The operator reads it and repeats the
+   command, and neither run stamps the success that would end `DeployFailed`. One function decides that
+   for all gates an operator can answer. A failed signature or step is still reported, and a completed
+   `--reapply` ends the report.
 
 ## Consequences
 

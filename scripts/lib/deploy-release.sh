@@ -145,19 +145,17 @@ assert_one_release_or_die() {
     return 0
   fi
   if [[ "${INSTALL_ONLY}" == "true" ]]; then
-    fail "--install-only: the ${TARGET_TAG} set is not shown to be one release: ${problem} — nothing was installed. If a promotion is in progress, wait for its end, then: $(repeat_command) (BASETOOL_REQUIRE_ONE_RELEASE=false is the break-glass)"
+    refuse "--install-only: the ${TARGET_TAG} set is not shown to be one release: ${problem} — nothing was installed. If a promotion is in progress, wait for its end, then: $(repeat_command) (BASETOOL_REQUIRE_ONE_RELEASE=false is the break-glass)"
   fi
   if [[ "${rc}" -ne 1 ]]; then
-    write_deploy_metric failure
-    fail "the ${TARGET_TAG} set cannot be shown to be one release: ${problem} — refusing to deploy, the next tick retries (BASETOOL_REQUIRE_ONE_RELEASE=false is the break-glass)"
+    refuse "the ${TARGET_TAG} set cannot be shown to be one release: ${problem} — refusing to deploy, the next tick retries (BASETOOL_REQUIRE_ONE_RELEASE=false is the break-glass)"
   fi
   waited="$(mixed_release_waited_seconds)"
   if ((waited < MIXED_RELEASE_GRACE)); then
     log "the ${TARGET_TAG} set is not one release yet: ${problem} — a promotion is probably in progress; waiting for it to finish (${waited}s/${MIXED_RELEASE_GRACE}s), nothing applied, the next tick retries"
     exit 0
   fi
-  write_deploy_metric failure
-  fail "the ${TARGET_TAG} set has not been one release for ${waited}s: ${problem} — a promotion was probably interrupted; refusing to deploy a mixed release, re-run promote.yml for one version to finish it (BASETOOL_REQUIRE_ONE_RELEASE=false is the break-glass)"
+  refuse "the ${TARGET_TAG} set has not been one release for ${waited}s: ${problem} — a promotion was probably interrupted; refusing to deploy a mixed release, re-run promote.yml for one version to finish it (BASETOOL_REQUIRE_ONE_RELEASE=false is the break-glass)"
 }
 
 check_only_verify_one() {
