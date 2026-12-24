@@ -1795,3 +1795,36 @@ for (const view of ['top', 'schema', 'globe']) {
         assert.match(page.drawing.markup, new RegExp(`map-badge--measure[^]*>${letter}<`), view);
     }
 }
+
+{
+    const page = await open({ address: '?equipment=REFINERY,CLINIC' });
+    const row = page.element('starmap-chips');
+    const names = () => row.seen.splice(0).map(({ name }) => name);
+    assert.deepEqual(names(), [], 'the filters of an address leave the row at its start');
+    const nearest = { block: 'nearest', inline: 'nearest' };
+
+    await page.step('kind:OUTPOST');
+    const [{ name, where }] = row.seen;
+    assert.match(name, /filter\.kinds/);
+    assert.deepEqual({ ...where }, nearest, 'the chip of a new filter comes into view');
+    assert.equal(names().length, 1, 'once');
+    await page.step('equipment:CLINIC');
+    assert.deepEqual(names(), [], 'nothing moves when a chip goes');
+
+    const focusOn = (visible) => {
+        const chip = row.partOf('chip');
+        row.fire('focusin', {
+            target: { ...row.partOf('button'), matches: () => visible, closest: () => chip },
+        });
+        return names();
+    };
+    assert.deepEqual(focusOn(true), ['chip', 'button'], 'by keyboard the chip, then its button');
+    assert.deepEqual(focusOn(false), [], 'a tap moves nothing under the finger');
+    const reset = { ...row.partOf('reset'), matches: () => true, closest: () => null };
+    row.fire('focusin', { target: reset });
+    assert.deepEqual(
+        [...new Set(names())],
+        ['reset'],
+        'the button after the chips stands for itself',
+    );
+}

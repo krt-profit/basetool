@@ -109,7 +109,9 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - Celestial bodies, landing zones, stations and gateways always show their name, shortened or left out
   only where there is no room. Other places show it when chosen or touched, or when there is room.
 - The whole level and the names keep out from under the buttons and the filter chips on the map, on a
-  phone too. What lies over the map is cut off at the side where that costs the least room. Where the
+  phone too. Below 768 px of the page's width the chips are one row that scrolls sideways beside the
+  buttons and fades at a cut edge; from there on they wrap. An added chip comes into view, and so does
+  one with the keyboard focus. What lies over the map is cut off at the side where that costs the least room. Where the
   chips would leave less than 200 × 120 px, the level takes the room beside the buttons alone, and the
   chips may lie over it.
 - A name beside a mark starts 5 px beyond its outermost ring, so nothing touches its first letter.
@@ -136,8 +138,13 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   level lie on no name, marker, badge or button (`starmap-ways.test.mjs`).
 - [x] No button lies on a marker or name of a level as it opens, and no filter chip while enough room
   stays, in all three views (`starmap-scene.test.mjs`, `starmap-steps.test.mjs`).
-- [x] With one, three and five rows of chips on a phone, more than the root of a level has a place on the
-  map beside the buttons, in all three views (`starmap-scene.test.mjs`).
+- [x] However many rows of chips lie over a small map, more than the root of a level has a place beside
+  the buttons, in all three views (`starmap-scene.test.mjs`).
+- [x] The faded edges follow the scroll position and the chips that come and go
+  (`krt-scroll-cue.test.mjs`); an added chip and one with the keyboard focus come into view, one that is
+  tapped does not move (`starmap-steps.test.mjs`).
+- [ ] At the end of the row on a phone, the last chip's button and the reset can be tapped
+  (`StarmapE2eTest`).
 - [x] In *Schema* a badge at the root lies whole on the map, also before a way exists
   (`starmap-ways.test.mjs`).
 

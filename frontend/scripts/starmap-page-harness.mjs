@@ -145,6 +145,23 @@ class SelectPart extends PagePart {
     }
 }
 
+/** The row of filter chips, which remembers what was scrolled into view. */
+class ChipsPart extends PagePart {
+    /** @type {{ name: string, where: object }[]} */
+    seen = [];
+
+    /** Makes a part of the row by its name. */
+    partOf(name) {
+        return { scrollIntoView: (where) => this.seen.push({ name, where }) };
+    }
+
+    get children() {
+        return [...this.markup.matchAll(/<span class="filter-chip[^>]*>(.*?) <button/g)].map(
+            ([, name]) => this.partOf(name),
+        );
+    }
+}
+
 /** The live region, which remembers every text it was given. */
 class VoicePart extends PagePart {
     set textContent(value) {
@@ -276,6 +293,7 @@ export async function open({
     const observers = [];
     const elements = {
         'starmap-voice': new VoicePart('starmap-voice'),
+        'starmap-chips': new ChipsPart('starmap-chips'),
         'starmap-measure-ship': new SelectPart('starmap-measure-ship'),
         'starmap-measure-drive': new SelectPart('starmap-measure-drive'),
         'starmap-menu': new PagePart('starmap-menu', menu),

@@ -6708,13 +6708,13 @@
         padding: 0 12px;
         overflow-x: auto;
     }
-    .tab-nav.is-clipped-start {
+    :is(.tab-nav, .map-top__row--chips).is-clipped-start {
         mask-image: linear-gradient(to right, transparent, var(--color-white) var(--space-8));
     }
-    .tab-nav.is-clipped-end {
+    :is(.tab-nav, .map-top__row--chips).is-clipped-end {
         mask-image: linear-gradient(to left, transparent, var(--color-white) var(--space-8));
     }
-    .tab-nav.is-clipped-start.is-clipped-end {
+    :is(.tab-nav, .map-top__row--chips).is-clipped-start.is-clipped-end {
         mask-image: linear-gradient(
             to right,
             transparent,

@@ -882,6 +882,14 @@
         align-items: center;
         gap: var(--space-2);
     }
+    .map-top__row--chips {
+        max-width: calc(100% + 2 * var(--space-2));
+        margin-inline: calc(-1 * var(--space-2));
+        padding-inline: var(--space-2);
+    }
+    .map-top__row--chips:empty {
+        display: none;
+    }
     .map-top__row > *,
     .map-top > .map-note {
         pointer-events: auto;
@@ -969,6 +977,28 @@
         z-index: auto;
         align-self: center;
         min-height: var(--touch-target);
+    }
+    @container map-page (width < 768px) {
+        .map-top__row--chips {
+            flex-wrap: nowrap;
+            min-height: calc(var(--touch-target) + 2 * var(--space-1));
+            margin-block: calc(-1 * var(--space-1));
+            padding-block: var(--space-1);
+            overflow-x: auto;
+            overscroll-behavior-x: contain;
+            scroll-padding-inline: var(--space-8);
+            scrollbar-width: none;
+        }
+
+        .map-top__row--chips > * {
+            flex: none;
+            white-space: nowrap;
+        }
+    }
+    @container map-page (width < 768px) and (height >= 520px) {
+        .map-top__row--chips {
+            max-width: calc(100% - var(--touch-target));
+        }
     }
     @container map-page (width < 768px) and (height < 520px) {
         .map-top {

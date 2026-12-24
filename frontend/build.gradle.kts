@@ -1046,6 +1046,19 @@ val testSafeUrl =
     inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/safe-url.js"))
   }
 
+val testScrollCue =
+  registerNodeScriptTest(
+    "testScrollCue",
+    "Tests of the faded edges of tab strips and filter chips that scroll sideways.",
+    "scripts/krt-scroll-cue.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-scroll-cue.js"),
+    )
+  }
+
 val testTableSort =
   registerNodeScriptTest(
     "testTableSort",
@@ -2130,6 +2143,7 @@ tasks.named("check").configure {
     testTrustedTypesJs,
     testClientErrorCspJs,
     testSafeUrl,
+    testScrollCue,
     testTableSort,
     testReorderJs,
     testShortcutsJs,

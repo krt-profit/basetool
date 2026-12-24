@@ -95,6 +95,15 @@ import { STOCK_BLOCKS, StockPlaces } from '/js/starmap/starmap-stock-places.js';
 /** How long a chip stands out that a count set, in milliseconds. */
 const ADDED_FOR = 3_000;
 
+/**
+ * Scrolls the row of chips just as far as a part of it needs.
+ *
+ * @param {Element} part the chip or button
+ */
+function bringIntoView(part) {
+    part.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
 /** Holds the filters with everything they read. */
 export class MapFiltering {
     /**
@@ -120,6 +129,12 @@ export class MapFiltering {
         this.told = null;
         /** Whether both stock blocks are needed, whatever layers are on. */
         this.watched = false;
+        /**
+         * The names on the chips as last rendered, or null before the first time.
+         *
+         * @type {string[] | null}
+         */
+        this.rendered = null;
         /** The names of the filters a count just set. */
         this.added = new Set();
         /** What lets the chips of the last count calm down. */
@@ -153,6 +168,15 @@ export class MapFiltering {
         const { model, layers } = this.subject;
         const on = blocksOn(layers).map(layerOf);
         renderFilter(this.parts, this.filter, model, system, on, this.added);
+        this.showNewChip();
+    }
+
+    /** Brings the first chip that was not there at the last rendering into view. */
+    showNewChip() {
+        const names = chipsOf(this.filter).map(({ text }) => text);
+        const added = names.findIndex((name) => !(this.rendered ?? names).includes(name));
+        this.rendered = names;
+        if (added >= 0) bringIntoView(this.parts.chips.children[added]);
     }
 
     /**
@@ -381,6 +405,12 @@ export class MapFiltering {
         });
         this.parts.chips.addEventListener('click', (event) => {
             if (this.step(event) && !this.filter.changed) this.button.focus();
+        });
+        this.parts.chips.addEventListener('focusin', (event) => {
+            const target = /** @type {Element} */ (event.target);
+            if (!target.matches(':focus-visible')) return;
+            bringIntoView(target.closest('.filter-chip') ?? target);
+            bringIntoView(target);
         });
     }
 }
