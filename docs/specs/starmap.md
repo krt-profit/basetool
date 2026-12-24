@@ -26,9 +26,7 @@ Configurable values are Spring properties of the module `starmap`, bound and val
 value given here is the default.
 
 The map is built in two steps and ships in one version. The **base map** (every section below except
-*Measuring*) is finished in all three views first; measuring follows. Until the quick access
-(REQ-UI-033), the map symbols behind place names and the navigation entry land, the page is reachable
-for every signed-in member but linked nowhere.
+*Measuring*) is finished in all three views first; measuring follows.
 
 ## Requirements
 
@@ -533,8 +531,8 @@ accepted this.
 
 **Acceptance**
 
-- [ ] Each listed page shows the symbol at a linked place and none at an unlinked one.
-- [ ] A link from *Bestand* opens a page that lists exactly the section's entries.
+- [x] Each listed page shows the symbol at a linked place and none at an unlinked one.
+- [x] A link from *Bestand* opens a page that lists exactly the section's entries.
 
 #### REQ-MAP-035 — Every signed-in member may open the map
 
@@ -555,7 +553,7 @@ accepted this.
 
 - [ ] A signed-out request is sent to the login; an account without a unit opens the map without the
   block *Einheit*.
-- [x] The 121st filter request within a minute answers `429` with `Retry-After`.
+- [x] A member who has used up the 120 filter requests gets `429` with `Retry-After`.
 
 #### REQ-MAP-036 — The map is measured and watched
 

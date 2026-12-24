@@ -420,7 +420,7 @@
                                 <tbody>
                                 <tr th:each="entry : ${stockEntries}">
                                     <td th:text="${entry.ownerName != null ? entry.ownerName : '—'}"></td>
-                                    <td th:text="${entry.location != null ? entry.location : '—'}"></td>
+                                    <td><span th:replace="~{starmap/fragments/place-map :: name(${entry.locationId}, ${entry.location ?: '—'}, 'stock')}">Ort</span></td>
                                     <td>
                                         <span th:text="|${#numbers.formatInteger(entry.allocatedQuantity, 1)} #{material.quantity.piece}|">1 Stück</span>
                                         <small th:if="${entry.quantity > entry.allocatedQuantity}" class="text-muted"
@@ -556,7 +556,7 @@
                               th:title="#{inventory.stolen.chip.title}" th:text="#{inventory.stolen.chip}">Gestohlen</span>
                     </td>
                     <td th:attr="data-label=#{orders.detail.orphanedInventory.owner}" th:text="${inv.user != null ? inv.user.effectiveName() : '-'}">-</td>
-                    <td th:attr="data-label=#{orders.detail.orphanedInventory.location}" th:text="${inv.location != null ? inv.location.name() : '-'}">-</td>
+                    <td th:attr="data-label=#{orders.detail.orphanedInventory.location}"><span th:replace="~{starmap/fragments/place-map :: name(${inv.location?.id}, ${inv.location?.name ?: '-'}, 'stock')}">-</span></td>
                     <td class="num" th:attr="data-label=#{orders.detail.orphanedInventory.quality}" th:text="${inv.quality}">0</td>
                     <td class="num" th:attr="data-label=#{orders.detail.orphanedInventory.amount}" th:switch="${inv.material != null ? inv.material.quantityType() : 'SCU'}">
                         <span th:case="'PIECE'" th:text="|${#numbers.formatInteger(inv.amount, 1)} #{material.quantity.piece}|"></span>

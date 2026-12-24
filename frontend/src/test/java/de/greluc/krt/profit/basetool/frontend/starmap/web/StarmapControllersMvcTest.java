@@ -58,6 +58,7 @@ import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockPlacesSe
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockSectionDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapTradeDto;
 import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -139,6 +140,28 @@ class StarmapControllersMvcTest {
         .contains("map-page__panel--list", "map-page__stage", "map-page__grip")
         .contains("id=\"krt-map-landing\"")
         .contains("/css/kernel/starmap");
+  }
+
+  @Test
+  void aListLearnsWhichOfItsPlacesTheMapShows() throws Exception {
+    mockMvc
+        .perform(
+            get("/starmap/shown")
+                .param("id", LORVILLE.toString(), UUID.randomUUID().toString())
+                .with(oidcLogin()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0]").value(LORVILLE.toString()));
+    mockMvc
+        .perform(
+            get("/starmap/shown")
+                .param(
+                    "id",
+                    Collections.nCopies(
+                            StarmapDataController.SHOWN_PER_READ + 1, LORVILLE.toString())
+                        .toArray(String[]::new))
+                .with(oidcLogin()))
+        .andExpect(status().isBadRequest());
   }
 
   @Test

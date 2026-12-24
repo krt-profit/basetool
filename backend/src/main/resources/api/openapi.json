@@ -119903,6 +119903,10 @@
           "loaner" : {
             "type" : "boolean"
           },
+          "locationId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "locationName" : {
             "type" : "string"
           },

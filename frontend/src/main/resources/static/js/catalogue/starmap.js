@@ -51,6 +51,7 @@ import {
     bindLinkChoice,
     touchesStoragePlace,
 } from '/js/catalogue/starmap-link-choice.js';
+import { mapName, showMapSymbols } from '/js/catalogue/starmap-map-symbols.js';
 import { bindProposals, loadProposals, reloadProposals } from '/js/catalogue/starmap-proposals.js';
 import { changeOf, selectCurrent, settingSelect } from '/js/catalogue/starmap-settings.js';
 import { bindWaiting, loadWaiting, reloadWaiting } from '/js/catalogue/starmap-waiting.js';
@@ -174,8 +175,9 @@ function objectRow(o) {
             'storageCreate',
         )}</button>`;
     }
-    return krtHtml`<tr data-testid="starmap-object-row" data-object-id="${idOf(o)}"><td><span class="cell-title">${objectName(
-        o,
+    return krtHtml`<tr data-testid="starmap-object-row" data-object-id="${idOf(o)}"><td><span class="cell-title">${mapName(
+        objectName(o),
+        idOf(o),
     )}</span><span class="cell-sub data-value--mono">${o.className || ''}</span></td><td>${
         o.type || ''
     }</td><td>${o.starSystem || ''}</td><td>${yesNo(o.hasPosition)}</td><td>${yesNo(
@@ -215,6 +217,7 @@ function loadObjects(page) {
                 if (body) {
                     krtHtml.set(body, rows.map(objectRow));
                     selectCurrent(body);
+                    showMapSymbols(body);
                 }
                 renderPager($('starmap-objects-pager'), result, pagerLabels(t));
             },
@@ -232,7 +235,9 @@ function showObject(o) {
     const row = document.querySelector(`tr[data-object-id="${CSS.escape(idOf(o))}"]`);
     if (!row) return;
     const fresh = swapRow(row, objectRow(o));
-    if (fresh) selectCurrent(fresh);
+    if (!fresh) return;
+    selectCurrent(fresh);
+    showMapSymbols(fresh);
 }
 
 /**
@@ -396,9 +401,10 @@ function placeRow(p) {
               'actionRelease',
           )}</button>`
         : '';
-    return krtHtml`<tr data-testid="starmap-place-row" data-place-id="${idOf(p)}"><td><span class="cell-title">${
-        p.name || ''
-    }</span></td><td>${p.starSystem || ''}</td><td>${linked}${manual}${storagePlace}</td><td class="cell-actions"><button type="button" class="btn btn-ghost btn-xs" data-link-open>${t(
+    return krtHtml`<tr data-testid="starmap-place-row" data-place-id="${idOf(p)}"><td><span class="cell-title">${mapName(
+        p.name || '',
+        p.starmapObjectId,
+    )}</span></td><td>${p.starSystem || ''}</td><td>${linked}${manual}${storagePlace}</td><td class="cell-actions"><button type="button" class="btn btn-ghost btn-xs" data-link-open>${t(
         'actionLink',
     )}</button>${clear}${release}</td></tr>`;
 }
@@ -435,6 +441,7 @@ function loadPlaces(page) {
             const empty = $('starmap-links-empty');
             if (empty) empty.hidden = rows.length > 0;
             if (body) krtHtml.set(body, rows.map(placeRow));
+            showMapSymbols(body);
             renderPager($('starmap-links-pager'), result, pagerLabels(t));
         }),
     );
@@ -500,7 +507,7 @@ function changeLink(p, action, object, submitter, effect) {
             }
             shownPlaces.set(idOf(updated), updated);
             const row = document.querySelector(`tr[data-place-id="${CSS.escape(idOf(updated))}"]`);
-            if (row) swapRow(row, placeRow(updated));
+            if (row) showMapSymbols(swapRow(row, placeRow(updated)));
         },
     });
 }

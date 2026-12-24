@@ -75,6 +75,7 @@
       "catalogue/shops.js",
       "catalogue/starmap-common.js",
       "catalogue/starmap-link-choice.js",
+      "catalogue/starmap-map-symbols.js",
       "catalogue/starmap-proposals.js",
       "catalogue/starmap-settings.js",
       "catalogue/starmap-waiting.js",

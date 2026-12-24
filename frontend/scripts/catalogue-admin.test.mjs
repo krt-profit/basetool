@@ -96,12 +96,9 @@ const LINK_ADMIN_AS_IMPORTED = [
     '};',
 ].join('\n');
 
-/**
- * The starmap page's stand-ins: the shared helpers, and the transport their reader calls, which the
- * real link-admin module would bring into the page's graph.
- */
+/** The starmap page's stand-ins: the shared helpers. */
 const STARMAP_STUBS = {
-    '/js/catalogue/catalogue-link-admin.js': `${LINK_ADMIN_AS_IMPORTED}\n${STUBS['/js/kernel/krt-fetch.js']}`,
+    '/js/catalogue/catalogue-link-admin.js': LINK_ADMIN_AS_IMPORTED,
 };
 
 /** A fake element with the properties the page modules read and write. */
@@ -326,6 +323,43 @@ await test('the storage cell shows the registration, its noteworthy flags and th
         '',
         'an unregistered object leaves the cell empty',
     );
+});
+
+await test('a name gets the symbol of its place when the map shows it', async () => {
+    const reads = [];
+    const answers = [Promise.resolve(['o-1']), Promise.reject(new Error('down'))];
+    const page = load(
+        'catalogue/starmap.js',
+        {},
+        (url) => {
+            reads.push(url);
+            return answers.shift();
+        },
+        STARMAP_STUBS,
+    );
+    page.ui.labels.mapLink = 'Show {0} on the map';
+    const place = (id, name) =>
+        Object.assign(new FakeElement(''), { dataset: { mapObject: id, mapName: name } });
+    const list = new FakeElement('starmap-objects');
+    const [shown, hidden] = [place('o-1', 'Gold $& Co'), place('o-2', 'Yela')];
+    list.querySelectorAll = () => [shown, hidden];
+
+    await page.fn('showMapSymbols')(list);
+
+    assert.deepEqual(reads, ['/starmap/shown?id=o-1&id=o-2']);
+    assert.match(rendered(shown.markup), /href="\/starmap\?object=o-1&tab=overview"/);
+    assert.match(rendered(shown.markup), /aria-label="Show Gold \$& Co on the map"/);
+    assert.equal(hidden.markup, null, 'an object the map does not show has no symbol');
+
+    shown.markup = null;
+    await page.fn('showMapSymbols')(list);
+    assert.equal(shown.markup, null, 'without the map the list stands without symbols');
+
+    await page.fn('showMapSymbols')(new FakeElement('empty'));
+    assert.equal(reads.length, 2, 'a list without places asks for nothing');
+
+    const row = rendered(page.fn('placeRow')({ id: 'c-1', name: 'Area 18' }));
+    assert.doesNotMatch(row, /data-map-object/, 'an unlinked row has no place');
 });
 
 /** A moon as the object list shows it. */

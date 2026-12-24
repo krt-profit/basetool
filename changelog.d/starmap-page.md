@@ -37,3 +37,6 @@
   Kartendaten holt der Knopf *Neue Kartendaten zeigen*.
 - Der Schnellzugriff findet Orte der Sternenkarte, auch über ihre Terminals und Läden (`ort:`), und
   öffnet die Karte dort.
+- Hinter Ortsnamen in Lager, Hangar, Inventar, Raffinerie, Aufträgen, Einsätzen, Beschaffung und
+  Materialpreisen steht ein Kartensymbol, das den Ort auf der Sternenkarte öffnet. Die Materialseite
+  führt zu allen Verkaufs- und Kauforten auf der Karte.

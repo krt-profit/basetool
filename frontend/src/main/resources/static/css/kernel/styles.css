@@ -8465,6 +8465,10 @@
         inset: 0;
         z-index: 1;
     }
+    .data-table .place-map {
+        position: relative;
+        z-index: 1;
+    }
     .data-table a.row-link:focus-visible {
         outline: none;
     }

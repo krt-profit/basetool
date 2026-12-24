@@ -119,6 +119,16 @@ async function show(tab, stock, place = 'lorville') {
         /href="[^"]*inventory\?storage=all&amp;locationIds=lorville">stock\.UNIT_LAGER/,
     );
     assert.doesNotMatch(markup, /data-more/);
+    const pages = {
+        OWN_INVENTORY: 'personal-inventory\\?locationId=lorville',
+        OWN_SHIPS: 'hangar\\?locationId=lorville',
+        OWN_REFINERY_ORDERS: 'refinery-orders\\?locationId=lorville&amp;onlyMine=true',
+        UNIT_REFINERY_ORDERS: 'refinery-orders\\?locationId=lorville',
+    };
+    for (const [id, page] of Object.entries(pages)) {
+        const one = await show(new StockTab(), { entries: 1, sections: [section(id, [row('A')])] });
+        assert.match(one, new RegExp(`href="[^"]*${page}">stock\\.${id}`));
+    }
     assert.equal(tab.count({}, null), 0);
     assert.equal(tab.count({}, { entries: 5 }), 5);
 
