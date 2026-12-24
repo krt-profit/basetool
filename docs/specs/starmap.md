@@ -151,6 +151,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   catalogue.
 - Stock is read again only while its tab or the details of a star system or celestial body are open, or
   a stock switch is on.
+- Every write that changes a stock the map shows announces the room of its row, whoever makes it: a
+  page, the Exchange, an import, or the erasure or merge of an account.
 - A changed value is highlighted briefly in its row. A list is sorted again only when it is opened or
   searched anew, so no row jumps away under the reader.
 - An account outside the roles of the room `catalogue` sees a change on its next load.
@@ -160,6 +162,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - [x] An admin's visibility change raises the hint on another member's open map, and a price sync does
   not.
 - [x] Applying the hint keeps the selected object, its tab and the filters.
+- [x] Booking in, a handover, a delivery and the erasure or merge of an account update the stock on an
+  open map.
 
 ### Place details
 
