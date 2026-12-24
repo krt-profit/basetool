@@ -106,14 +106,17 @@ class ExchangeLoadoutFeedConcurrencyIntegrationTest {
   @Test
   void aSnapshotTakenWhileAWriteIsOpenIsFollowedByThatWrite() throws Exception {
     ExchangeFeedPosition start;
-    try (Connection slow = dataSource.getConnection()) {
+    try (Connection slow = dataSource.getConnection();
+        Connection fast = dataSource.getConnection()) {
       slow.setAutoCommit(false);
       touch(slow, slowLoadout);
+      touch(fast, fastLoadout);
       start = reader.snapshotStart();
       slow.commit();
     }
 
-    assertThat(drain(start)).containsExactly(slowLoadout.toString());
+    assertThat(drain(start))
+        .containsExactlyInAnyOrder(slowLoadout.toString(), fastLoadout.toString());
   }
 
   @Test
