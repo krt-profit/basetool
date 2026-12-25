@@ -19,9 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine;
 
-import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import java.util.Collection;
 import java.util.Set;
 import java.util.UUID;

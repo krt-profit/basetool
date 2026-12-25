@@ -1,0 +1,223 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
+
+import de.greluc.krt.profit.basetool.backend.kernel.Entities;
+import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightStepRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightTickRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteChange;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDescriber;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.FlightReplanning;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.ConvoyPosition;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlownTrade;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Moves a flight on and records what was traded (REQ-TRADE-138 to REQ-TRADE-140). */
+@Service
+@RequiredArgsConstructor
+public class FlightProgress {
+
+  private final RunningFlights flights;
+  private final EditSteps steps;
+  private final EarlierPlanRepository plans;
+  private final FlightReplanning replanning;
+  private final FlightMetrics metrics;
+  private final FlightViews views;
+
+  /**
+   * Moves the convoy one step. A step that is taken already answers as done.
+   *
+   * @param owner who moves it
+   * @param flightId the flight
+   * @param request the step it is at and the one to take
+   * @return the flight
+   * @throws ObjectOptimisticLockingFailureException when the convoy is at another step
+   * @throws TradeRouteProblemException when the member flies no such route or the step does not
+   *     follow
+   */
+  @NotNull
+  @Transactional
+  public MemberFlight step(
+      @NotNull JobOwner owner, @NotNull UUID flightId, @NotNull FlightStepRequest request) {
+    LoadedFlight loaded = flights.lock(flightId, owner.memberId());
+    Flight flight = loaded.flight();
+    int from = flight.getPositionStep();
+    int to = request.toStep();
+    if (to == from) {
+      return views.of(loaded, null);
+    }
+    if (request.fromStep() != from) {
+      metrics.conflict(FlightMetrics.Part.POSITION);
+      throw new ObjectOptimisticLockingFailureException(Flight.class, flightId);
+    }
+    ConvoyPosition target = new ConvoyPosition(to);
+    boolean on = to == from + 1 && target.openStop() < loaded.terminals().size();
+    boolean back = to == from - 1 && loaded.position().isOnLeg();
+    if (!on && !back) {
+      throw invalidPosition();
+    }
+    flight.setPositionStep(to);
+    if (on) {
+      steps.dropOutrun(loaded);
+    }
+    flights.write(loaded, owner);
+    return views.of(loaded, null);
+  }
+
+  /**
+   * Ticks or unticks a loading job at the stop the convoy is at. A quantity or price other than
+   * planned plans the rest anew; unticking takes that back.
+   *
+   * @param owner who ticks it
+   * @param flightId the flight
+   * @param loadingId the loading job
+   * @param request what was traded and the version of the job the caller sees
+   * @return the flight with the difference a new plan of the rest made
+   * @throws ObjectOptimisticLockingFailureException when the version is stale
+   * @throws TradeRouteProblemException when the member flies no such route, the convoy is not at
+   *     the job's stop, the ship cannot trade that much, or the job budget is used up
+   */
+  @NotNull
+  @Transactional
+  public MemberFlight tick(
+      @NotNull JobOwner owner,
+      @NotNull UUID flightId,
+      @NotNull UUID loadingId,
+      @NotNull FlightTickRequest request) {
+    LoadedFlight loaded = flights.lock(flightId, owner.memberId());
+    FlightLoading loading = Entities.require(loaded.loading(loadingId), "Loading job not found");
+    requireCurrent(loading, request.version());
+    if (loaded.position().isOnLeg() || loading.getStopIndex() != loaded.position().stop()) {
+      throw invalidPosition();
+    }
+    FlownTrade.Actual actual = request.ticked() ? actualOf(request, loading.job()) : null;
+    if (Objects.equals(actual, loading.job().actual())) {
+      return views.of(loaded, null);
+    }
+    final boolean stale = isDeviating(loading.job()) && !isUntickable(loaded.flight(), loadingId);
+    LoadedFlight reverted = untick(loaded, loading);
+    loading.setActual(actual);
+    FlightBounds.requireFits(reverted.state(), loading.key());
+    if (request.ticked()) {
+      steps.clear(reverted.flight());
+    }
+    boolean replans = stale || isDeviating(loading.job());
+    Replanned after =
+        replans
+            ? replan(reverted, actual == null ? null : loadingId, owner)
+            : new Replanned(reverted, null);
+    flights.write(after.flight(), owner);
+    return views.of(after.flight(), after.change());
+  }
+
+  private void requireCurrent(@NotNull FlightLoading loading, long version) {
+    if (!OptimisticLock.isCurrent(loading.getVersion(), version)) {
+      metrics.conflict(FlightMetrics.Part.LOADING);
+      OptimisticLock.checkRequired(
+          loading.getVersion(), version, FlightLoading.class, loading.getId());
+    }
+  }
+
+  /** Whether the route before the job's tick can still come back, since nothing replaced it. */
+  private boolean isUntickable(@NotNull Flight flight, @NotNull UUID loadingId) {
+    return plans
+        .findByLoadingId(loadingId)
+        .filter(before -> before.getRouteCounter() == flight.getRouteCounter())
+        .isPresent();
+  }
+
+  /** Unticks a job; the route before its tick comes back when nothing else changed it since. */
+  @NotNull
+  private LoadedFlight untick(@NotNull LoadedFlight loaded, @NotNull FlightLoading loading) {
+    Optional<EarlierPlan> before = plans.findByLoadingId(loading.getId());
+    boolean returns = isUntickable(loaded.flight(), loading.getId());
+    loading.setActual(null);
+    before.ifPresent(plan -> {
+      plans.delete(plan);
+      plans.flush();
+    });
+    return before
+        .filter(_ -> returns)
+        .map(plan -> flights.replacePlan(loaded, plan.getPlan()))
+        .orElse(loaded);
+  }
+
+  /** Plans the rest anew; without today's data for it the rest stays as planned. */
+  @NotNull
+  private Replanned replan(
+      @NotNull LoadedFlight loaded, @Nullable UUID tickedId, @NotNull JobOwner owner) {
+    return replanning
+        .replan(loaded.base(), owner)
+        .map(result -> {
+          Flight flight = loaded.flight();
+          if (tickedId != null) {
+            plans.save(EarlierPlan.beforeTick(flight, tickedId));
+          }
+          FlightPlan plan =
+              new FlightPlan(
+                  flight.getPlan().getRequest(), result.routes().getFirst(), result.dataVersion());
+          return new Replanned(
+              flights.replacePlan(loaded, plan), result.routes().getFirst().change());
+        })
+        .orElseGet(() -> new Replanned(loaded, null));
+  }
+
+  @NotNull
+  private static FlownTrade.Actual actualOf(
+      @NotNull FlightTickRequest request, @NotNull FlownTrade planned) {
+    return new FlownTrade.Actual(
+        request.scu() == null ? planned.plannedScu() : request.scu(),
+        request.price() == null
+            ? planned.plannedPrice()
+            : RouteDescriber.hundredths(request.price()));
+  }
+
+  private static boolean isDeviating(@NotNull FlownTrade job) {
+    return job.actual() != null
+        && !job.actual().equals(new FlownTrade.Actual(job.plannedScu(), job.plannedPrice()));
+  }
+
+  @NotNull
+  private static TradeRouteProblemException invalidPosition() {
+    return new TradeRouteProblemException(
+        TradeRouteProblemCode.TRADE_ROUTE_POSITION_INVALID, "error.traderoute.flight.position");
+  }
+
+  /**
+   * A flight whose rest may have been planned anew.
+   *
+   * @param flight the flight
+   * @param change what the new plan changed, or {@code null} without one
+   */
+  private record Replanned(@NotNull LoadedFlight flight, @Nullable TradeRouteChange change) {}
+}

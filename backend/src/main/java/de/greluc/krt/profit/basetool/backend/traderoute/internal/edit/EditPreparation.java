@@ -125,8 +125,27 @@ class EditPreparation {
             owner.memberId(),
             standIns,
             _ -> RouteScope.ofStops(stops, draft.marks()));
+    return prepared(draft, draft, resolved, RouteCargoMode.REPLAN, List.of(), new StopAsked(null));
+  }
+
+  /**
+   * Prepares the cargo of a flight's open stops anew.
+   *
+   * @param flight the flight
+   * @param owner who asks
+   * @return the checked edit
+   * @throws TradeRouteProblemException when today's data no longer has a stop, or none is in reach
+   */
+  @NotNull
+  PreparedEdit replanFlight(@NotNull FlightBase flight, @NotNull JobOwner owner) {
+    FlightState state = flight.state();
     return prepared(
-        draft, draft, resolved, RouteCargoMode.REPLAN, List.of(), new StopAsked(null));
+        EditDraft.of(UNCHANGED, state.request(), state.route()).withFlight(flight),
+        owner,
+        RouteCargoMode.REPLAN,
+        List.of(),
+        new StopAsked(null),
+        UnaryOperator.identity());
   }
 
   /**

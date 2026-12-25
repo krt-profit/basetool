@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfit;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
@@ -91,7 +92,7 @@ public class RouteShipResolver {
    */
   @NotNull
   @Unmodifiable
-  @Transactional(readOnly = true)
+  @Transactional(readOnly = true, noRollbackFor = TradeRouteProblemException.class)
   public List<FlyingShip> resolve(
       @NotNull List<RouteShipEntry> entries,
       @NotNull UUID memberId,
@@ -127,6 +128,22 @@ public class RouteShipResolver {
       ships.addAll(Collections.nCopies(entry.ships(), ship));
     }
     return List.copyOf(ships);
+  }
+
+  /**
+   * Tells what ships can do. A refusal leaves the caller's transaction usable.
+   *
+   * @param entries the entries of a stored request
+   * @param memberId the member
+   * @return one ship per ship that flies, in the order of the entries
+   * @throws TradeRouteProblemException as for {@link #resolve}
+   */
+  @NotNull
+  @Unmodifiable
+  @Transactional(readOnly = true, noRollbackFor = TradeRouteProblemException.class)
+  public List<RouteJobShip> describe(
+      @NotNull List<RouteShipEntry> entries, @NotNull UUID memberId) {
+    return resolve(entries, memberId, Set.of()).stream().map(FlyingShip::described).toList();
   }
 
   /**
