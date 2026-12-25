@@ -85,6 +85,7 @@ class LoadoutConditionsTest {
   @Autowired private LoadoutMarksService marks;
   @Autowired private LoadoutEquipmentService equipment;
   @Autowired private LoadoutRepository repository;
+  @Autowired private LoadoutStatusRecheckRepository rechecks;
   @Autowired private ActiveLoadoutRepository activeMarks;
   @Autowired private ApplicationContext context;
   @Autowired private ApplicationEvents events;
@@ -386,7 +387,8 @@ class LoadoutConditionsTest {
         new LoadoutBusinessGauges(
             repository,
             activeMarks,
-            new LoadoutConditionCounts(conditions, time.withZone(ZoneOffset.UTC)));
+            new LoadoutConditionCounts(conditions, time.withZone(ZoneOffset.UTC)),
+            rechecks);
     gauges.register(registry);
     assertThat(gauge(registry, LoadoutMetricNames.STATE_STALE)).isZero();
     gauges.sample();

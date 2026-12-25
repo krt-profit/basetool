@@ -18,6 +18,7 @@ GAUGE|basetool.job.order.invalid.responsibility|{}|null
 GAUGE|basetool.job.order.open.count|{status=IN_PROGRESS}|null
 GAUGE|basetool.job.order.open.count|{status=OPEN}|null
 GAUGE|basetool.job.order.open.oldest.age|{}|seconds
+GAUGE|basetool.loadout.status.recheck.oldest.age|{}|seconds
 GAUGE|basetool.loadouts|{state=active}|null
 GAUGE|basetool.loadouts|{state=dormant}|null
 GAUGE|basetool.loadouts|{state=stale}|null

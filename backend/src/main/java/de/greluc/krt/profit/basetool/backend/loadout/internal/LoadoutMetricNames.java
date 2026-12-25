@@ -34,6 +34,13 @@ public final class LoadoutMetricNames {
    */
   public static final String CALCULATION = "basetool.loadout.calculation";
 
+  /**
+   * Gauge {@code basetool_loadout_status_recheck_oldest_age_seconds} — the age of the oldest
+   * catalogue change whose loadouts wait to be compared once more, {@code 0} when none waits.
+   */
+  public static final String STATUS_RECHECK_OLDEST_AGE =
+      "basetool.loadout.status.recheck.oldest.age";
+
   /** Tag key of {@link #LOADOUTS}: a bounded enumeration of states. */
   public static final String TAG_STATE = "state";
 

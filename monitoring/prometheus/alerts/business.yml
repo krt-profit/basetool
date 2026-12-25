@@ -604,6 +604,15 @@ groups:
           summary: "Job-order exchange feed lags behind by over 5 minutes"
           description: "For 5 minutes the oldest job order marked for a fingerprint recomputation has waited more than 5 minutes, so connected applications see job-order changes late. Either the fingerprint worker stopped (JobOrderFingerprintWorkerStale) or it falls behind the marks (JobOrderFingerprintChurn). Check the backlog and the worker runs in the „Job orders“ row of the Exchange dashboard and the backend log of job_order_exchange_fingerprint; if a client's writes cause it, follow „Faulty release on job orders“ in arc42 §6 (REQ-OXCH-003, REQ-OBS-025)."
 
+      - alert: LoadoutStatusRecheckWaiting
+        expr: max(basetool_loadout_status_recheck_oldest_age_seconds) > 1800
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "A loadout status recheck has waited for over 30 minutes"
+          description: "For 5 minutes the oldest catalogue change whose loadouts wait to be compared once more has waited more than 30 minutes, although the recheck runs right after the change and again every 5 minutes. Connected applications then miss that a loadout saved while the change was open has another status; nothing else is affected. Either one recheck fails on every run (ScheduledJobFailureStreak for loadout_status_recheck) or the job is not running. Read the backend log for „Loadout status recheck“ and the failing run (REQ-LXCH-003, REQ-OBS-030)."
+
       - alert: JobOrderFingerprintWorkerStale
         expr: (time() - (basetool_scheduled_job_last_success_timestamp_seconds{task="job_order_exchange_fingerprint"} > 0)) > 600 or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="job_order_exchange_fingerprint"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 600 and on() (basetool_scheduled_job_enabled{task="job_order_exchange_fingerprint"} == 1))
         labels:

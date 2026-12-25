@@ -19,29 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
-import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * The loadouts that hold items the catalogue started or stopped offering were announced, and the
- * change is about to commit.
+ * A catalogue change noted a recheck and is about to commit.
  *
- * @param itemIds the items
- * @param loadoutIds the announced loadouts
+ * @param recheckId the recheck
  */
-record LoadoutItemsJudged(
-    @NotNull @Unmodifiable Set<UUID> itemIds, @NotNull @Unmodifiable Set<UUID> loadoutIds) {
-
-  /**
-   * Copies the ids.
-   *
-   * @param itemIds the items
-   * @param loadoutIds the loadouts
-   */
-  LoadoutItemsJudged {
-    itemIds = Set.copyOf(itemIds);
-    loadoutIds = Set.copyOf(loadoutIds);
-  }
-}
+record LoadoutStatusRecheckNoted(@NotNull UUID recheckId) {}

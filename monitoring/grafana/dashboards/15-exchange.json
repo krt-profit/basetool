@@ -2090,12 +2090,72 @@
       ]
     },
     {
+      "id": 68,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 174
+      },
+      "type": "timeseries",
+      "title": "Loadout status rechecks",
+      "description": "basetool_loadout_status_recheck_oldest_age_seconds: how long the oldest catalogue change waits for its loadouts to be compared once more, and the runs of the loadout_status_recheck job per hour. More than 30 minutes fires LoadoutStatusRecheckWaiting (REQ-LXCH-003, REQ-OBS-030).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "max(basetool_loadout_status_recheck_oldest_age_seconds)",
+          "refId": "A",
+          "legendFormat": "oldest recheck (s)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "expr": "sum by (outcome) (increase(basetool_scheduled_job_executions_total{task=\"loadout_status_recheck\"}[1h]))",
+          "refId": "B",
+          "legendFormat": "runs {{outcome}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
       "id": 47,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 174
+        "y": 182
       },
       "type": "row",
       "title": "Catalogue",
@@ -2108,7 +2168,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 175
+        "y": 183
       },
       "type": "timeseries",
       "title": "Catalogue snapshot versions by domain and variant",
@@ -2159,7 +2219,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 175
+        "y": 183
       },
       "type": "timeseries",
       "title": "Catalogue snapshot builds/hour by outcome",
@@ -2210,7 +2270,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 183
+        "y": 191
       },
       "type": "timeseries",
       "title": "Largest catalogue page",
@@ -2281,7 +2341,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 183
+        "y": 191
       },
       "type": "timeseries",
       "title": "Catalogue checked vs changed age",
@@ -2341,7 +2401,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 191
+        "y": 199
       },
       "type": "timeseries",
       "title": "Catalogue scope transition uses/day by client",
@@ -2392,7 +2452,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 191
+        "y": 199
       },
       "type": "stat",
       "title": "Catalogue scope transition ends in",
@@ -2453,7 +2513,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 199
+        "y": 207
       },
       "type": "row",
       "title": "Catalogue requests",
@@ -2466,7 +2526,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 200
+        "y": 208
       },
       "type": "timeseries",
       "title": "Catalogue requests/hour by domain and outcome",
@@ -2517,7 +2577,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 200
+        "y": 208
       },
       "type": "timeseries",
       "title": "Catalogue transfers/day per client and domain",
@@ -2568,7 +2628,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 208
+        "y": 216
       },
       "type": "timeseries",
       "title": "Catalogue 304 share per client",
@@ -2620,7 +2680,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 208
+        "y": 216
       },
       "type": "timeseries",
       "title": "Catalogue refusals/hour by reason",
@@ -2671,7 +2731,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 216
+        "y": 224
       },
       "type": "timeseries",
       "title": "Catalogue bytes/hour per client",
@@ -2722,7 +2782,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 224
+        "y": 232
       },
       "type": "row",
       "title": "Public catalogue",
@@ -2735,7 +2795,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 225
+        "y": 233
       },
       "type": "timeseries",
       "title": "Public catalogue requests/min by outcome",
@@ -2786,7 +2846,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 225
+        "y": 233
       },
       "type": "timeseries",
       "title": "Public catalogue transfers/hour by domain",
@@ -2837,7 +2897,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 233
+        "y": 241
       },
       "type": "timeseries",
       "title": "Public catalogue bytes/hour by domain",
@@ -2888,7 +2948,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 233
+        "y": 241
       },
       "type": "stat",
       "title": "Public catalogue route switch",
@@ -2944,7 +3004,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 241
+        "y": 249
       },
       "type": "timeseries",
       "title": "Public catalogue edge cache hit ratio",
@@ -2996,7 +3056,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 241
+        "y": 249
       },
       "type": "timeseries",
       "title": "Public catalogue page answers/hour by cache status",

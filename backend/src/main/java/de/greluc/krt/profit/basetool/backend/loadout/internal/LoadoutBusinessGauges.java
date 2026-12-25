@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.BusinessGaugeSource;
+import de.greluc.krt.profit.basetool.backend.platform.api.BusinessGauges;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.concurrent.atomic.AtomicLong;
@@ -27,7 +28,10 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
-/** Samples how many loadouts members keep and how many are active (REQ-OBS-030). */
+/**
+ * Samples how many loadouts members keep and in which state, and how long a status recheck waits
+ * (REQ-OBS-030).
+ */
 @Component
 @RequiredArgsConstructor
 public class LoadoutBusinessGauges implements BusinessGaugeSource {
@@ -35,6 +39,8 @@ public class LoadoutBusinessGauges implements BusinessGaugeSource {
   private final LoadoutRepository loadouts;
   private final ActiveLoadoutRepository activeLoadouts;
   private final LoadoutConditionCounts conditionCounts;
+  private final LoadoutStatusRecheckRepository rechecks;
+  private final AtomicLong oldestRecheckAge = new AtomicLong();
   private final AtomicLong total = new AtomicLong();
   private final AtomicLong active = new AtomicLong();
   private final AtomicLong stale = new AtomicLong();
@@ -46,6 +52,8 @@ public class LoadoutBusinessGauges implements BusinessGaugeSource {
     registerState(registry, LoadoutMetricNames.STATE_ACTIVE, active);
     registerState(registry, LoadoutMetricNames.STATE_STALE, stale);
     registerState(registry, LoadoutMetricNames.STATE_DORMANT, dormant);
+    BusinessGauges.ageGauge(
+        registry, LoadoutMetricNames.STATUS_RECHECK_OLDEST_AGE, oldestRecheckAge);
   }
 
   @Override
@@ -55,6 +63,7 @@ public class LoadoutBusinessGauges implements BusinessGaugeSource {
     LoadoutConditionCounts.Counts counts = conditionCounts.current();
     stale.set(counts.stale());
     dormant.set(counts.dormant());
+    oldestRecheckAge.set(BusinessGauges.ageSeconds(rechecks.findOldestNotedAt().orElse(null)));
   }
 
   /**

@@ -87,6 +87,9 @@ app:
   hangar:
     loaner-reconcile:
       enabled: false
+  loadouts:
+    status-recheck:
+      enabled: false
   monitoring:
     business-metrics:
       enabled: false

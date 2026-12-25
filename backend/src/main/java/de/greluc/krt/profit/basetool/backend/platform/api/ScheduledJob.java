@@ -101,6 +101,12 @@ public enum ScheduledJob {
   LOANER_RECONCILE("loaner_reconcile"),
 
   /**
+   * The repeat of the loadout status rechecks that failed or never ran after a catalogue change
+   * ({@code LoadoutStatusRecheckTask}, REQ-LXCH-003); its items are the rechecks settled.
+   */
+  LOADOUT_STATUS_RECHECK("loadout_status_recheck"),
+
+  /**
    * The 60-second approval/work-queue depth sampler ({@code BusinessMetricsCollector#refresh}).
    * Wrapped so a wedged sampler surfaces (its {@code last_success} freezes) rather than silently
    * feeding every {@code *ApprovalOverdue} alert stale queue gauges.

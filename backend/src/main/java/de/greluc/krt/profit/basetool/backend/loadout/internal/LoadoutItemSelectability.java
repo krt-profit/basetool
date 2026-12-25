@@ -20,74 +20,34 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ItemSelectabilityObserver;
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
-import java.util.stream.Collectors;
-import java.util.stream.Gatherers;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * Announces the loadouts that hold an item the catalogue started or stopped offering outside an
- * import, and refreshes their owners' pages (REQ-LXCH-003). A loadout saved while that change was
- * open follows after its commit, in a transaction of its own.
+ * import, and refreshes their owners' pages (REQ-LXCH-003). {@link LoadoutStatusRechecks} follows
+ * up on what members save until that change commits.
  */
 @Component
 @RequiredArgsConstructor
 public class LoadoutItemSelectability implements ItemSelectabilityObserver {
 
-  /** How many items one query asks about. */
-  private static final int CHUNK = 500;
-
   private final LoadoutRepository loadouts;
   private final LoadoutStatusAnnouncer announcer;
-  private final ApplicationEventPublisher eventPublisher;
+  private final LoadoutStatusRechecks rechecks;
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public void selectabilityChanged(@NotNull @Unmodifiable Set<UUID> itemIds) {
-    Collection<LoadoutHeader> naming = naming(itemIds);
+    Collection<LoadoutHeader> naming = loadouts.findHeadersNamingAny(itemIds);
     announcer.announceToOwners(naming);
-    eventPublisher.publishEvent(
-        new LoadoutItemsJudged(
-            itemIds,
-            naming.stream().map(LoadoutHeader::loadoutId).collect(Collectors.toUnmodifiableSet())));
-  }
-
-  /**
-   * Announces the loadouts that hold the items and were not visible before the commit.
-   *
-   * @param judged the items and the loadouts announced already
-   */
-  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-  @Transactional(propagation = Propagation.REQUIRES_NEW)
-  public void changeCommitted(@NotNull LoadoutItemsJudged judged) {
-    announcer.announceToOwners(
-        naming(judged.itemIds()).stream()
-            .filter(loadout -> !judged.loadoutIds().contains(loadout.loadoutId()))
-            .toList());
-  }
-
-  private @NotNull Collection<LoadoutHeader> naming(@NotNull Set<UUID> itemIds) {
-    return new ArrayList<>(itemIds)
-        .stream()
-            .gather(Gatherers.windowFixed(CHUNK))
-            .map(loadouts::findHeadersNaming)
-            .flatMap(List::stream)
-            .collect(
-                Collectors.toMap(
-                    LoadoutHeader::loadoutId, Function.identity(), (first, _) -> first))
-            .values();
+    rechecks.note(LoadoutsJudged.naming(itemIds, naming));
   }
 }
