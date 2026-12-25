@@ -60,6 +60,7 @@ class ShopPlacesTest {
         null,
         P4kValueOrigin.ENCRYPTED,
         null,
+        null,
         P4kSourced.absent(),
         P4kSourced.absent(),
         P4kSourced.absent(),

@@ -43,7 +43,8 @@ import org.springframework.stereotype.Component;
  * hidden from players or holds impounded goods. A catalogue that does not state the registrations
  * completely tells only which objects left the game. A place whose object did is checked against
  * the new object it follows its station to, and raises no second case beside its station's
- * (REQ-P4K-116). An APPLY closes the cases it no longer finds among the objects it could check.
+ * (REQ-P4K-116). An APPLY closes the cases it no longer finds among the objects it could check or
+ * that carry no offered place.
  */
 @Component
 @RequiredArgsConstructor
@@ -90,12 +91,17 @@ public class P4kStoragePlaceReview {
     places.moves().forEach(move -> objectById.put(move.placeId(), move.successor()));
     boolean storageStated = catalogue.head().isComplete(P4kCatalogue.STORAGE_REGISTRATIONS);
     Set<P4kRunResolvedCases.Found> found = new HashSet<>();
+    Set<UUID> offered = new HashSet<>();
     for (LocationReferenceDto place : locationRepository.findAllReference()) {
       StarmapObject object = objectById.get(place.id());
-      if (object == null || places.reviewed().contains(place.id())) {
+      if (object == null) {
         continue;
       }
       UUID guid = object.getP4kUuid();
+      offered.add(guid);
+      if (places.reviewed().contains(place.id())) {
+        continue;
+      }
       P4kStarmapObjectDto record = recordByGuid.get(guid);
       if (record == null
           ? absence.gone().contains(guid)
@@ -113,6 +119,9 @@ public class P4kStoragePlaceReview {
           List.of(REASON),
           found,
           guid -> {
+            if (!offered.contains(guid)) {
+              return true;
+            }
             P4kStarmapObjectDto record = recordByGuid.get(guid);
             return record == null
                 ? absence.complete()

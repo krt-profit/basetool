@@ -1463,6 +1463,73 @@ await test('a detail refresh keeps the same preview and clears a stale one', asy
     assert.equal(content.markup, null);
 });
 
+for (const [action, toast] of [
+    ['MOVE_STORAGE_PLACE', 'relinkConflict'],
+    ['LINK_UEX_PLACE', 'conflict'],
+]) {
+    await test(`a refused ${action} tells the reason of that action`, async () => {
+        const panel = new FakeElement('krt-p4k-review-detail');
+        const content = new FakeElement('krt-p4k-review-detail-content');
+        panel.focus = () => {};
+        content.querySelector = () => null;
+        const page = load(
+            'catalogue/p4k-review-detail.js',
+            { [panel.id]: panel, [content.id]: content },
+            () =>
+                Promise.resolve({
+                    status: 200,
+                    ok: true,
+                    json: async () => ({
+                        review: { id: 'c-1', version: 1 },
+                        options: { candidates: [{ action, targetId: 'o-1', targetVersion: 2 }] },
+                    }),
+                }),
+            { '/js/catalogue/catalogue-link-admin.js': LINK_ADMIN_AS_IMPORTED },
+        );
+        let reloads = 0;
+        const pane = page.fn('createReviewDetail')({
+            pageUrl: (path) => path,
+            t: (key) => key,
+            sections: { write: page.fn('krtFetch').write },
+            onConflict: () => {
+                reloads += 1;
+            },
+        });
+        const Button = page.fn('HTMLButtonElement');
+        const click = (attribute) => {
+            const target = new Button(attribute);
+            target.dataset.reviewPreview = '0';
+            target.closest = () => target;
+            target.hasAttribute = (name) => name === attribute;
+            panel.listeners.click({ target });
+        };
+        pane.open('c-1');
+        await settled();
+        click('data-review-preview');
+        click('data-review-confirm');
+
+        assert.equal(page.net.writes[0].onConflict({}), true);
+        assert.deepEqual(page.ui.errors, [toast]);
+        assert.equal(reloads, 1);
+    });
+}
+
+await test('a failed read of the review list has a text of its own', async () => {
+    const report = p4kReport(
+        {},
+        LINK_ADMIN_AS_IMPORTED.replace(
+            /const jsonReader = .*/,
+            'const jsonReader = (label) => (url) => krtFetch.getJson(url).catch(() => { __ui.errors.push(label()); return null; });',
+        ),
+    );
+    report.fn('reviewWorkspace').refresh();
+    await report.answer('/review-workspace?', Promise.reject(new Error('boom')));
+    report.fn('loadRuns')(0);
+    await report.answer('/runs?', Promise.reject(new Error('boom')));
+
+    assert.deepEqual(report.ui.errors, ['reviewLoadError', 'error']);
+});
+
 await test('refreshing a review queue that shrank reloads its last page', async () => {
     const pager = new FakeElement('krt-p4k-cases-pager');
     const cases = new FakeElement('krt-p4k-cases');

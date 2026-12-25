@@ -29,5 +29,14 @@ public enum P4kGap {
   UNREADABLE,
 
   /** The catalogue does not tell about the fact at all, so a stored value stays. */
-  UNKNOWN
+  UNKNOWN;
+
+  /**
+   * Whether a stored value outlives the missing one.
+   *
+   * @return {@code true} unless the source leaves the fact out
+   */
+  public boolean keepsStored() {
+    return this != UNSTATED;
+  }
 }

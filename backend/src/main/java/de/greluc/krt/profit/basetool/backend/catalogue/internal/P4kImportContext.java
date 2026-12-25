@@ -367,6 +367,16 @@ public final class P4kImportContext {
   }
 
   /**
+   * Counts the rows that took another record over in this run.
+   *
+   * @param kind the kind
+   * @return their number
+   */
+  int movedRows(@NotNull P4kKind kind) {
+    return moved.getOrDefault(kind, Set.of()).size();
+  }
+
+  /**
    * Returns what the sweep does with a kind, decided on first use and kept for the rest of the run.
    *
    * @param kind the kind
