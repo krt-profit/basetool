@@ -988,7 +988,7 @@ exhaustive domain switches carry the new case.
 > **Status: in progress** ([`hangar-loadouts.md`](hangar-loadouts.md), REQ-LOADOUT-045,
 > REQ-LOADOUT-046). Recorded today: `LOADOUT_CREATED`, `LOADOUT_DELETED`, `LOADOUT_LABEL_CHANGED`,
 > `LOADOUT_EQUIPMENT_CHANGED`, `LOADOUT_ACTIVE_CHANGED`, `LOADOUT_ACTIVE_CLEARED_BY_PATCH` (`ships`, `members`, `patchChange`),
-> `LOADOUT_SHARED`, `LOADOUT_SHARE_ENDED` (`endedBy`: `OWNER`, `ADMIN` or `BAN`), `LOADOUT_REPORTS_CLOSED` (`kind`, `outcome`, `reports`), `LOADOUT_REPORT_CLEANUP_FINISHED` (`reports`), `SHARING_BAN_SET` (`loadoutShares`, `routeShares`), `SHARING_BAN_LIFTED`, `LOADOUTS_PURGED_ON_USER_DELETION` and the area's export and purge. Every other event joins with the
+> `LOADOUT_SHARED`, `LOADOUT_SHARE_ENDED` (`endedBy`: `OWNER`, `ADMIN` or `BAN`), `LOADOUT_REPORTS_CLOSED` (`kind`, `outcome`, `reports`, and `value` for a value of the calculator), `LOADOUT_REPORT_CLEANUP_FINISHED` (`reports`), `SHARING_BAN_SET` (`loadoutShares`, `routeShares`), `SHARING_BAN_LIFTED`, `LOADOUTS_PURGED_ON_USER_DELETION` and the area's export and purge. Every other event joins with the
 > write it records.
 
 The coverage list gains the **Loadouts** area and entries in three existing areas:

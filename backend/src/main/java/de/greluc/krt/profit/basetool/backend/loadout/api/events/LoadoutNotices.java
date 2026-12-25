@@ -38,6 +38,9 @@ public final class LoadoutNotices {
   /** Loose entity-type tag of a reported loadout; the entity id is the loadout. */
   public static final String REPORTED_ENTITY_TYPE = "LOADOUT_REPORT";
 
+  /** Loose entity-type tag of a disputed value; the entity id is the ship type. */
+  public static final String VALUE_ENTITY_TYPE = "LOADOUT_VALUE";
+
   private static final String SHIP_TYPE = "shipType";
 
   private LoadoutNotices() {}
@@ -141,6 +144,24 @@ public final class LoadoutNotices {
         .entityType(LOADOUTS_ENTITY_TYPE)
         .entityId(memberId)
         .contextRecipientUserId(memberId)
+        .renderParams(Map.of(SHIP_TYPE, shipType))
+        .build();
+  }
+
+  /**
+   * Three members reported the same value of the calculator (REQ-LCALC-011). The rule tells the
+   * administrators.
+   *
+   * @param shipTypeId the ship type
+   * @param shipType its name
+   * @return the event
+   */
+  @NotNull
+  public static NoticeEvent valueDisputed(@NotNull UUID shipTypeId, @NotNull String shipType) {
+    return NoticeEvent.builder()
+        .eventType(NotificationEventType.LOADOUT_VALUE_DISPUTED)
+        .entityType(VALUE_ENTITY_TYPE)
+        .entityId(shipTypeId)
         .renderParams(Map.of(SHIP_TYPE, shipType))
         .build();
   }

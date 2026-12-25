@@ -34,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class LoadoutReportRetentionService {
 
   private final LoadoutShareReportRepository shareReports;
+  private final LoadoutValueReportRepository valueReports;
   private final AuditRecorder auditRecorder;
 
   /**
@@ -44,7 +45,7 @@ public class LoadoutReportRetentionService {
    */
   @Transactional
   public int deleteClosedBefore(@NotNull Instant cutoff) {
-    int deleted = shareReports.deleteClosedBefore(cutoff);
+    int deleted = shareReports.deleteClosedBefore(cutoff) + valueReports.deleteClosedBefore(cutoff);
     if (deleted > 0) {
       auditRecorder.record(
           LoadoutAuditEventType.LOADOUT_REPORT_CLEANUP_FINISHED,

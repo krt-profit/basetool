@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotPartDto;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -39,6 +40,7 @@ import org.jetbrains.annotations.Unmodifiable;
  *     place, then the entries whose slot is gone, without a part
  * @param withoutBlueprint the crafted parts that count at their factory values, since it is not
  *     known which blueprint made them
+ * @param disputed the values three members reported off for this ship type (REQ-LCALC-011)
  * @param values the values, or {@code null} for a dormant loadout
  */
 public record LoadoutCalculationDto(
@@ -49,6 +51,7 @@ public record LoadoutCalculationDto(
     boolean dormant,
     @NotNull @Unmodifiable List<SlotPartDto> standIns,
     @NotNull @Unmodifiable List<SlotPartDto> withoutBlueprint,
+    @NotNull @Unmodifiable Set<LoadoutValueKind> disputed,
     @Nullable LoadoutValuesDto values) {
 
   /**
@@ -61,10 +64,12 @@ public record LoadoutCalculationDto(
    * @param dormant whether nothing is computed
    * @param standIns the slots whose entry does not hold
    * @param withoutBlueprint the crafted parts of an unknown blueprint
+   * @param disputed the disputed values
    * @param values the values
    */
   public LoadoutCalculationDto {
     standIns = List.copyOf(standIns);
     withoutBlueprint = List.copyOf(withoutBlueprint);
+    disputed = Set.copyOf(disputed);
   }
 }

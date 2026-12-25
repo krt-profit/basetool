@@ -65,10 +65,13 @@ import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderRepository;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderStatus;
 import de.greluc.krt.profit.basetool.backend.joborder.internal.JobOrderBusinessGauges;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.ActiveLoadoutRepository;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.DisputedValueRepository;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutBusinessGauges;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutCalculator;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutConditionCounts;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutRepository;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutShareReportRepository;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutValueReportRepository;
 import de.greluc.krt.profit.basetool.backend.materialexchange.api.MaterialExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.materialexchange.internal.MaterialExchangeBusinessGauges;
 import de.greluc.krt.profit.basetool.backend.materialexchange.internal.MaterialExchangeOfferRepository;
@@ -125,6 +128,9 @@ class BusinessMetricsCollectorTest {
   @Mock private LoadoutRepository loadouts;
   @Mock private ActiveLoadoutRepository activeLoadouts;
   @Mock private LoadoutShareReportRepository loadoutShareReports;
+  @Mock private LoadoutValueReportRepository loadoutValueReports;
+  @Mock private DisputedValueRepository disputedValues;
+  @Mock private LoadoutCalculator loadoutCalculator;
   @Mock private LoadoutConditionCounts loadoutConditions;
   @Mock private ShareCodes shareCodes;
   @Mock private SharingBanRepository sharingBans;
@@ -177,6 +183,9 @@ class BusinessMetricsCollectorTest {
                     loadoutConditions,
                     shareCodes,
                     loadoutShareReports,
+                    loadoutValueReports,
+                    disputedValues,
+                    loadoutCalculator,
                     Clock.systemUTC()),
                 new SharingBusinessGauges(sharingBans),
                 new ReputationBusinessGauges(memberReputations, memberReputationSharings),

@@ -5747,7 +5747,7 @@
           }
         }
       ],
-      "description": "Reports members made about shared loadouts, open and closed; closed ones go after 90 days (REQ-LOADOUT-049, REQ-LOADOUT-053)."
+      "description": "Reports members made about shared loadouts and values of the calculator, open and closed; closed ones go after 90 days (REQ-LOADOUT-049, REQ-LOADOUT-053)."
     },
     {
       "id": 121,
@@ -5797,6 +5797,55 @@
         }
       ],
       "description": "How long the oldest open report about a loadout waits; LoadoutReportWaiting fires after 7 days (REQ-LOADOUT-054)."
+    },
+    {
+      "id": 122,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 416
+      },
+      "type": "timeseries",
+      "title": "Disputed calculator values",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "max(basetool_loadout_disputed_values)",
+          "refId": "A",
+          "legendFormat": "disputed",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "description": "Values of the loadout calculator three members reported off in the same direction, for the current Build and formula version (REQ-LCALC-011)."
     }
   ]
 }

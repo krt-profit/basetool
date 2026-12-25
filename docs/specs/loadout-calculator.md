@@ -296,9 +296,15 @@ game showed, with an optional sentence on the setup.
 
 **Acceptance**
 
-- [ ] A report holds what is listed and nothing of the notes, the name or the link.
-- [ ] A calculator value sent along is ignored.
-- [ ] Over the limit, the report is refused with the reason.
+- [x] A report holds what is listed and nothing of the notes, the name or the link.
+- [x] A calculator value sent along is ignored.
+- [x] Over the limit, the report is refused with the reason.
+
+**Tests:** `LoadoutValueReportServiceTest`, `LoadoutValueReportControllerTest`
+
+> Built: `POST /api/v1/loadouts/{loadoutId}/value-reports`, for the sums of REQ-LCALC-003 and the health of
+> the hull (`LoadoutValueKind`). A flow stated in several units has no one number and cannot be
+> reported. The control in the editor is open.
 
 #### REQ-LCALC-010 — Admins close reports as confirmed or rejected
 
@@ -307,8 +313,12 @@ An admin takes a confirmed one to p4kx as an issue by hand; the Basetool sends n
 
 **Acceptance**
 
-- [ ] Only an admin reads and closes reports.
-- [ ] Closing changes no value.
+- [x] Only an admin reads and closes reports.
+- [x] Closing changes no value.
+
+**Tests:** `LoadoutValueReportControllerTest`, `LoadoutValueReportServiceTest`
+
+> Built: `GET /api/v1/loadouts/reported-values`, `GET …/reports` and `POST …/close`. The page is open.
 
 #### REQ-LCALC-011 — Three agreeing reports mark a value as disputed
 
@@ -324,9 +334,14 @@ An admin takes a confirmed one to p4kx as an issue by hand; the Basetool sends n
 
 **Acceptance**
 
-- [ ] Three reports by one member, two above and one below, and three within 2 % set no mark.
+- [x] Three reports by one member, two above and one below, and three within 2 % set no mark.
 - [ ] The mark shows on that ship type only, and goes with a new Build or formula version.
-- [ ] After its confirmed reports are deleted, the mark stays.
+- [x] After its confirmed reports are deleted, the mark stays.
+
+**Tests:** `LoadoutValueReportServiceTest`
+
+> Built: the mark, in the answers of the calculator and of a shared loadout (`disputed`). The pages do not
+> show it yet.
 
 ## Specified elsewhere
 

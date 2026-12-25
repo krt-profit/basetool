@@ -19,8 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * The values of a shared loadout, computed as if no part had a crafting quality (REQ-LOADOUT-038).
@@ -28,7 +30,24 @@ import org.jetbrains.annotations.Nullable;
  * @param buildVersion the version of the Build they are read from, or {@code null} before the first
  *     import
  * @param formulaVersion the version of p4kx's formula contract they are computed by
+ * @param disputed the values three members reported off for this ship type (REQ-LCALC-011)
  * @param values the values
  */
 public record SharedCalculationDto(
-    @Nullable String buildVersion, int formulaVersion, @NotNull LoadoutValuesDto values) {}
+    @Nullable String buildVersion,
+    int formulaVersion,
+    @NotNull @Unmodifiable Set<LoadoutValueKind> disputed,
+    @NotNull LoadoutValuesDto values) {
+
+  /**
+   * Copies the disputed values.
+   *
+   * @param buildVersion the version of the Build
+   * @param formulaVersion the version of the formula contract
+   * @param disputed the disputed values
+   * @param values the values
+   */
+  public SharedCalculationDto {
+    disputed = Set.copyOf(disputed);
+  }
+}

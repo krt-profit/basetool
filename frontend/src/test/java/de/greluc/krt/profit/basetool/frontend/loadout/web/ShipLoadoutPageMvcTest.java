@@ -66,6 +66,7 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPartDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPosition;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -131,7 +132,15 @@ class ShipLoadoutPageMvcTest {
             eq(OF_SHIP + "/calculation"), any(), eq(LoadoutCalculationDto.class), eq(SHIP)))
         .thenReturn(
             new LoadoutCalculationDto(
-                SHIP, SHIP, null, 1, false, List.of(), List.of(), values("hardpoint_nose")));
+                SHIP,
+                SHIP,
+                null,
+                1,
+                false,
+                List.of(),
+                List.of(),
+                Set.of(),
+                values("hardpoint_nose")));
     when(backendApiClient.get(OF_LOADOUT + "/equipment", LoadoutEquipmentDto.class, LOADOUT))
         .thenReturn(
             new LoadoutEquipmentDto(

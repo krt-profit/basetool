@@ -27,7 +27,10 @@ import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Comparator;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
@@ -45,6 +48,9 @@ public class LoadoutBusinessGauges implements BusinessGaugeSource {
   private final LoadoutConditionCounts conditionCounts;
   private final ShareCodes shareCodes;
   private final LoadoutShareReportRepository shareReports;
+  private final LoadoutValueReportRepository valueReports;
+  private final DisputedValueRepository disputedValues;
+  private final LoadoutCalculator calculator;
   private final Clock clock;
   private final AtomicLong total = new AtomicLong();
   private final AtomicLong active = new AtomicLong();
@@ -53,6 +59,9 @@ public class LoadoutBusinessGauges implements BusinessGaugeSource {
   private final AtomicLong dormant = new AtomicLong();
   private final AtomicLong openShareReports = new AtomicLong();
   private final AtomicLong closedShareReports = new AtomicLong();
+  private final AtomicLong openValueReports = new AtomicLong();
+  private final AtomicLong closedValueReports = new AtomicLong();
+  private final AtomicLong disputed = new AtomicLong();
   private final AtomicLong oldestOpenReport = new AtomicLong();
 
   @Override
@@ -65,6 +74,11 @@ public class LoadoutBusinessGauges implements BusinessGaugeSource {
     registerReports(registry, LoadoutReportKind.SHARE, LoadoutMetricNames.OPEN, openShareReports);
     registerReports(
         registry, LoadoutReportKind.SHARE, LoadoutMetricNames.CLOSED, closedShareReports);
+    registerReports(registry, LoadoutReportKind.VALUE, LoadoutMetricNames.OPEN, openValueReports);
+    registerReports(
+        registry, LoadoutReportKind.VALUE, LoadoutMetricNames.CLOSED, closedValueReports);
+    Gauge.builder(LoadoutMetricNames.DISPUTED_VALUES, disputed, AtomicLong::doubleValue)
+        .register(registry);
     Gauge.builder(LoadoutMetricNames.OLDEST_REPORT, oldestOpenReport, AtomicLong::doubleValue)
         .baseUnit(MetricNames.UNIT_SECONDS)
         .register(registry);
@@ -80,9 +94,18 @@ public class LoadoutBusinessGauges implements BusinessGaugeSource {
     dormant.set(counts.dormant());
     openShareReports.set(shareReports.countByClosedAtIsNull());
     closedShareReports.set(shareReports.countByClosedAtIsNotNull());
+    openValueReports.set(valueReports.countByClosedAtIsNull());
+    closedValueReports.set(valueReports.countByClosedAtIsNotNull());
+    String build = calculator.build();
+    disputed.set(
+        build == null
+            ? 0
+            : disputedValues.countByBuildVersionAndFormulaVersion(
+                build, LoadoutCalculator.FORMULA_VERSION));
     oldestOpenReport.set(
-        shareReports
-            .findOldestOpen()
+        Stream.of(shareReports.findOldestOpen(), valueReports.findOldestOpen())
+            .flatMap(Optional::stream)
+            .min(Comparator.naturalOrder())
             .map(oldest -> Duration.between(oldest, clock.instant()).toSeconds())
             .orElse(0L));
   }

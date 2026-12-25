@@ -31,7 +31,7 @@ import org.springframework.stereotype.Component;
 /** Computes the values of a resolved loadout (REQ-LCALC-003). Callers hold a transaction. */
 @Component
 @RequiredArgsConstructor
-class LoadoutCalculator {
+public class LoadoutCalculator {
 
   /** The version of p4kx's formula contract every value follows (REQ-LCALC-002). */
   static final int FORMULA_VERSION = 2;

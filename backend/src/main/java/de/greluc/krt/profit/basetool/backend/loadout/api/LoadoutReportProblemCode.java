@@ -31,6 +31,9 @@ public enum LoadoutReportProblemCode implements ProblemCode {
   /** The member has an open report on the shared loadout. */
   LOADOUT_SHARE_ALREADY_REPORTED(HttpStatus.CONFLICT),
 
+  /** The calculator states no such value for the slots. */
+  LOADOUT_VALUE_NOT_STATED(HttpStatus.CONFLICT),
+
   /**
    * The text is longer than 500 characters or holds a control character but line breaks and tabs.
    */

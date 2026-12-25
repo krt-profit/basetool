@@ -28,7 +28,10 @@ import lombok.RequiredArgsConstructor;
 enum LoadoutReportKind {
 
   /** A shared loadout (REQ-LOADOUT-041). */
-  SHARE("share");
+  SHARE("share"),
+
+  /** A value of the calculator (REQ-LCALC-009). */
+  VALUE("value");
 
   /** The value of the metrics' {@code kind} label. */
   private final String label;

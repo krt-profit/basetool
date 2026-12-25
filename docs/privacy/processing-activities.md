@@ -92,6 +92,10 @@ requires it and duplicating it into further files spreads personal data for no g
   owner is not told who reported or that a report exists; both see their part in the export, the owner
   without the reporter and the sentence; Art. 6(1)(f), the interest in stopping abusive shares, weighed
   by hiding the reporter from the owner and by the deletion period; REQ-LOADOUT-041, REQ-LOADOUT-050),
+  `loadout_value_report` (a member's report about a value of the loadout calculator: the ship type, both
+  numbers, the parts with their qualities and an optional sentence, free text; admins alone read it;
+  exported, erased with the reporter's account; Art. 6(1)(f), the interest in correct values;
+  REQ-LCALC-009), beside `loadout_disputed_value` (which values three members reported, without a member),
   `member_reputation` (the member's standing per game faction and scope as catalogue ids, no free
   text; the members and leaders of the member's org units see it with the member's name, the
   organisation's leadership every member's, REQ-REP-007; exported, erased with the account,
@@ -483,6 +487,7 @@ The single table every other statement about retention must agree with.
 | Account and its owned data              | Life of the account                                                            | Deletion purges, reassigns or unlinks per REQ-DATA-008                     | —                                                       |
 | Loadouts of a hangar ship               | Life of the ship, at most of the account; when a connected application deletes the ship, a copy without the notes stays in the write journal for its **90 days**, at most the life of the account | `ON DELETE CASCADE` from `ship` (REQ-LOADOUT-021)                          | —                                                       |
 | Share codes of a member                 | Until the member ends the share, at most the life of the account               | Deleted with the share, `ON DELETE CASCADE` from `app_user`                | —                                                       |
+| Report about a calculator value         | Until an admin closes it, then **90 days**; at most the life of the reporter's account | `LoadoutReportRetentionTask` (REQ-LOADOUT-049); `ON DELETE CASCADE` from `app_user` | `app.loadouts.report-retention.max-age` |
 | Report about a shared loadout           | Until an admin closes it, then **90 days**; at most the life of the owner's account. When the reporter's account goes, an open report stays without name and sentence | `LoadoutReportRetentionTask` (REQ-LOADOUT-049); `ON DELETE CASCADE` from the owner's `app_user` | `app.loadouts.report-retention.max-age` |
 | Refused registration                    | **90 days** after the refusal                                                  | `RejectedRegistrationRetentionTask` (REQ-SEC-057)                          | `app.registrations.rejected-retention.max-age`          |
 | Read notifications                      | **90 days** after being read                                                   | `NotificationRetentionTask` (REQ-NOTIF-009)                                | `app.notifications.retention.max-age`                   |

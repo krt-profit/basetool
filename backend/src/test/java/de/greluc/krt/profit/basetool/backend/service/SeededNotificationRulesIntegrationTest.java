@@ -302,6 +302,11 @@ class SeededNotificationRulesIntegrationTest {
             false,
             SelectorKind.ROLE),
         rule(
+            NotificationEventType.LOADOUT_VALUE_DISPUTED,
+            NotificationType.LOADOUT_VALUE_DISPUTED,
+            false,
+            SelectorKind.ROLE),
+        rule(
             NotificationEventType.LOADOUT_SHARE_ENDED_BY_ADMIN,
             NotificationType.LOADOUT_SHARE_ENDED_BY_ADMIN,
             false,

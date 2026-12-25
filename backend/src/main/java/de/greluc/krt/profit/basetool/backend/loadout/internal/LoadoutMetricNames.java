@@ -64,6 +64,12 @@ public final class LoadoutMetricNames {
    */
   public static final String OLDEST_REPORT = "basetool.loadout.report.oldest.open";
 
+  /**
+   * Gauge {@code basetool_loadout_disputed_values} — the values three members reported alike, for
+   * the current Build and formula version.
+   */
+  public static final String DISPUTED_VALUES = "basetool.loadout.disputed.values";
+
   /** Tag key of {@link #REPORTS}: what the reports are about. */
   public static final String TAG_KIND = "kind";
 

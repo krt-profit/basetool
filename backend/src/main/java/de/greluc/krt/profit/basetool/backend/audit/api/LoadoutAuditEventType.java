@@ -63,8 +63,9 @@ public enum LoadoutAuditEventType implements AuditEventType {
    */
   LOADOUT_SHARE_ENDED,
   /**
-   * An administrator closed the open reports on a loadout (REQ-LOADOUT-041); the details carry
-   * their kind, the outcome and their number, never a reporter or a text.
+   * An administrator closed the open reports on a loadout or on a value of the calculator
+   * (REQ-LOADOUT-041, REQ-LCALC-010); the details carry their kind, the outcome, their number and
+   * the reported value, never a reporter or a text.
    */
   LOADOUT_REPORTS_CLOSED,
   /** The daily cleanup deleted closed reports (REQ-LOADOUT-049); the details carry their number. */

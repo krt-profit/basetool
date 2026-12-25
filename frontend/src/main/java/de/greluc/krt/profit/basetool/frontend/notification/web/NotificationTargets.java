@@ -85,6 +85,7 @@ final class NotificationTargets {
       Set.of(
           "MISSION_DELETED",
           "LOADOUT_SHARE_REPORTED",
+          "LOADOUT_VALUE_DISPUTED",
           "BANK_GRANT_REVOKED",
           "BANK_PAYOUT_RECEIVED",
           "BANK_HOLDER_TRANSFER_RECEIVED");

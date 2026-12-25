@@ -453,6 +453,12 @@ public enum NotificationType {
   LOADOUT_SHARE_REPORTED,
 
   /**
+   * Three members reported the same value of the loadout calculator (REQ-LCALC-011), rendered with
+   * the name of the ship's type {@code shipType}.
+   */
+  LOADOUT_VALUE_DISPUTED,
+
+  /**
    * An administrator ended the share of the recipient's loadout (REQ-LOADOUT-041), rendered with
    * the name of the ship's type {@code shipType}.
    */
@@ -636,6 +642,7 @@ public enum NotificationType {
           BANK_BOOKING_REQUEST_RESPONSIBLE_REJECTED,
           DISCORD_REGISTRATION_PENDING,
           LOADOUT_SHARE_REPORTED,
+          LOADOUT_VALUE_DISPUTED,
           MATERIAL_EXCHANGE_INTEREST_REGISTERED,
           MATERIAL_REQUEST_FULFILLMENT_SIGNALLED,
           EXCHANGE_BULK_UNDO_APPLIED,

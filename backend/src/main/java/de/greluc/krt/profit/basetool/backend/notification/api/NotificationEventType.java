@@ -534,6 +534,12 @@ public enum NotificationEventType {
   LOADOUT_SHARE_REPORTED,
 
   /**
+   * Three members reported the same value of the loadout calculator (REQ-LCALC-011). The default
+   * rule notifies the admins, the actor included.
+   */
+  LOADOUT_VALUE_DISPUTED,
+
+  /**
    * An administrator ended the share of a member's loadout (REQ-LOADOUT-041). The default rule
    * notifies that member, the actor included.
    */

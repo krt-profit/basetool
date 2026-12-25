@@ -5499,7 +5499,8 @@ split by length and channel, the refusals, the snapshot and price age, the switc
 > `basetool_loadout_calculation_seconds` is timed by `LoadoutCalculationMetrics`, and
 > `basetool_share_code_lookups_total` is counted by `ShareLookupMetrics`, and `basetool_sharing_bans` is
 > sampled by `SharingBusinessGauges`. `LoadoutBusinessGauges` also samples `basetool_loadout_reports` of
-> the kind `share` with the states `open` and `closed`, and the age of the oldest open report;
+> the kinds `share` and `value` with the states `open` and `closed`, the disputed values and the age of the
+> oldest open report;
 > `LoadoutReportWaiting` watches it. The operations dashboard shows the loadouts, the lookups, the bans
 > and the reports. The other states and metrics, the alerts and the dashboard of their
 > own are specified, not implemented. The rules are in

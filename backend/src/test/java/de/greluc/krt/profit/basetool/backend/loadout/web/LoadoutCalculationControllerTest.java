@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutCalculation
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutCalculationRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutCalculationService;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -48,7 +49,7 @@ class LoadoutCalculationControllerTest {
   void aCalculation_isForTheCallersShip() {
     LoadoutCalculationRequest request = new LoadoutCalculationRequest(List.of(), List.of());
     LoadoutCalculationDto answer =
-        new LoadoutCalculationDto(SHIP, SHIP, null, 2, true, List.of(), List.of(), null);
+        new LoadoutCalculationDto(SHIP, SHIP, null, 2, true, List.of(), List.of(), Set.of(), null);
     when(calculations.calculate(CALLER, SHIP, request)).thenReturn(answer);
 
     assertThat(controller.calculateLoadout(SHIP, request, CALLER)).isSameAs(answer);

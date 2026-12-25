@@ -47,6 +47,7 @@ public class LoadoutUserErasure implements UserErasureParticipant {
   private final LoadoutRepository loadouts;
   private final LoadoutShares shares;
   private final LoadoutShareReportRepository reports;
+  private final LoadoutValueReportRepository valueReports;
   private final AuditRecorder auditRecorder;
 
   @Override
@@ -71,6 +72,7 @@ public class LoadoutUserErasure implements UserErasureParticipant {
   public @NotNull Map<Erased, Integer> erase(@NotNull UUID userId, @NotNull UUID fallbackAdminId) {
     reports.deleteAboutAndClosedBy(userId);
     reports.anonymizeBy(userId);
+    valueReports.deleteBy(userId);
     long held = loadouts.countByOwnerId(userId);
     if (held > 0) {
       int ended = shares.endOfOwner(userId).size();

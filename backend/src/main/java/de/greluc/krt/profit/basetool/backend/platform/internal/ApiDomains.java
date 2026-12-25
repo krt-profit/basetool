@@ -148,6 +148,7 @@ public final class ApiDomains {
           Map.entry("LoadoutShareController", "loadout"),
           Map.entry("LoadoutShareReportController", "loadout"),
           Map.entry("LoadoutSlotController", "loadout"),
+          Map.entry("LoadoutValueReportController", "loadout"),
           Map.entry("LocationController", "catalogue"),
           Map.entry("ManufacturerController", "catalogue"),
           Map.entry("ManufacturerWikiIdentityController", "catalogue"),

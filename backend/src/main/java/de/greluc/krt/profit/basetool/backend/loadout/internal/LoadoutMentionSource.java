@@ -47,7 +47,8 @@ public class LoadoutMentionSource implements PersonMentionSource {
         new Target(AREA, TABLE, "erkul_url", "id", null),
         Target.withheld(AREA, NOTE_TABLE, "note", "id"),
         new Target(AREA, REPORT_TABLE, "reported_name", "id", null),
-        new Target(AREA, REPORT_TABLE, "report_text", "id", null));
+        new Target(AREA, REPORT_TABLE, "report_text", "id", null),
+        new Target(AREA, "loadout_value_report", "report_text", "id", null));
   }
 
   @Override
@@ -56,17 +57,22 @@ public class LoadoutMentionSource implements PersonMentionSource {
         "ship_loadout.build_version",
         "ship_loadout_note.slot_path",
         "loadout_share_report.ship_type_name",
-        "loadout_share_report.outcome");
+        "loadout_share_report.outcome",
+        "loadout_value_report.ship_type_name",
+        "loadout_value_report.value_kind",
+        "loadout_value_report.build_version",
+        "loadout_value_report.outcome",
+        "loadout_value_report.setup");
   }
 
   /**
-   * Exempts the slots and the weapon assignments, whose text columns hold port names of the
-   * catalogue and fixed values.
+   * Exempts the slots, the weapon assignments and the disputed values, whose text columns hold port
+   * names of the catalogue and fixed values.
    *
-   * @return the two tables
+   * @return the three tables
    */
   @Override
   public @NotNull Set<String> exemptTables() {
-    return Set.of("ship_loadout_entry", "ship_loadout_weapon_assignment");
+    return Set.of("ship_loadout_entry", "ship_loadout_weapon_assignment", "loadout_disputed_value");
   }
 }

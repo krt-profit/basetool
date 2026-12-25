@@ -36,6 +36,7 @@ public class LoadoutExportSections implements PersonalDataExportSection {
 
   private static final int OWN_REPORTS_POSITION = 121;
   private static final int REPORTS_ABOUT_POSITION = 122;
+  private static final int VALUE_REPORTS_POSITION = 123;
 
   @Override
   public @NotNull List<Section> sections() {
@@ -138,6 +139,23 @@ public class LoadoutExportSections implements PersonalDataExportSection {
                 """)
             .processedAs(Activity.OPERATIONS, Retention.LOADOUT_REPORT, Source.OTHER_MEMBERS)
             .scrubbing("reported_name")
-            .keeping("ship_type", "ship_type.name: a hull from the synced catalogue."));
+            .keeping("ship_type", "ship_type.name: a hull from the synced catalogue."),
+        new Section(
+                VALUE_REPORTS_POSITION,
+                "loadoutValueReports",
+                ART_15_20,
+                "Made by the member about a value of the loadout calculator, with the parts it was"
+                    + " computed from.",
+                """
+                SELECT ship_type_name AS ship_type, value_kind, build_version, formula_version,
+                       calculated, shown, setup, report_text, reported_at
+                FROM loadout_value_report
+                WHERE reporter_id = :userId ORDER BY reported_at, id
+                """)
+            .processedAs(Activity.OPERATIONS, Retention.LOADOUT_REPORT, Source.MEMBER)
+            .scrubbing("report_text")
+            .keeping("ship_type", "ship_type.name: a hull from the synced catalogue.")
+            .keeping("build_version", "The game build of a P4K import, no personal text.")
+            .keeping("setup", "Slots, parts and qualities from the synced catalogue."));
   }
 }

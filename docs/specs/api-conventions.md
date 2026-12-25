@@ -302,8 +302,9 @@ hierarchy (a sealed kernel of kinds plus one `ProblemCode` enum per module) land
   `sharing.api.SharingProblemCode` (`SHARING_BANNED`, `409`, REQ-LOADOUT-042),
   `loadout.api.LoadoutTakeOverProblemCode` (`LOADOUT_SHARE_OF_OTHER_SHIP_TYPE` and
   `LOADOUT_SHARE_STALE`, `409`, REQ-LOADOUT-039),
-  `loadout.api.LoadoutReportProblemCode` (`LOADOUT_SHARE_ALREADY_REPORTED`, `409`, and
-  `LOADOUT_REPORT_TEXT_NOT_ALLOWED`, `400`, REQ-LOADOUT-041),
+  `loadout.api.LoadoutReportProblemCode` (`LOADOUT_SHARE_ALREADY_REPORTED` and
+  `LOADOUT_VALUE_NOT_STATED`, `409`, and `LOADOUT_REPORT_TEXT_NOT_ALLOWED`, `400`, REQ-LOADOUT-041,
+  REQ-LCALC-009),
   `loadout.api.LoadoutProblemCode` (`LOADOUT_LIMIT_REACHED`, `LOADOUT_NAME_TAKEN`, REQ-LOADOUT-001;
   `LOADOUT_SHIP_TYPE_CARRIES_NONE`, REQ-LOADOUT-014; the limits `LOADOUT_NAME_NOT_ALLOWED`,
   `LOADOUT_LINK_NOT_ALLOWED`, `LOADOUT_NOTE_NOT_ALLOWED`, `LOADOUT_VERSION_MISSING`,

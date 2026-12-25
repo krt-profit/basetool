@@ -221,6 +221,11 @@ exempt-column|job_type.description
 exempt-column|job_type.name
 exempt-column|loadout_share_report.outcome
 exempt-column|loadout_share_report.ship_type_name
+exempt-column|loadout_value_report.build_version
+exempt-column|loadout_value_report.outcome
+exempt-column|loadout_value_report.setup
+exempt-column|loadout_value_report.ship_type_name
+exempt-column|loadout_value_report.value_kind
 exempt-column|material_category.class_name
 exempt-column|material_category.name
 exempt-column|material_category.name_de
@@ -401,6 +406,7 @@ exempt-table|game_item_weapon_mode
 exempt-table|issued_share_code
 exempt-table|jump_point_edge
 exempt-table|jurisdiction
+exempt-table|loadout_disputed_value
 exempt-table|loadout_factory_part
 exempt-table|loaner_matrix_application
 exempt-table|loaner_matrix_revision

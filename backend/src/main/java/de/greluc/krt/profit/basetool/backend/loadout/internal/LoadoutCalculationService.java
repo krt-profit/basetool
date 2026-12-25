@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotPartDto;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -44,6 +45,7 @@ public class LoadoutCalculationService {
   private final LoadoutShips ships;
   private final ShipLoadoutReader reader;
   private final LoadoutCalculator calculator;
+  private final LoadoutDisputes disputes;
   private final LoadoutCalculationMetrics metrics;
 
   /**
@@ -72,6 +74,7 @@ public class LoadoutCalculationService {
             true,
             List.of(),
             List.of(),
+            Set.of(),
             null);
       }
       LoadoutEquipment equipment =
@@ -86,6 +89,7 @@ public class LoadoutCalculationService {
           false,
           standIns(resolved),
           parts.stream().filter(CountedPart::blueprintUnknown).map(CountedPart::named).toList(),
+          disputes.of(type.getId(), calculator.build()),
           calculator.values(type, equipment, resolved, parts));
     });
   }

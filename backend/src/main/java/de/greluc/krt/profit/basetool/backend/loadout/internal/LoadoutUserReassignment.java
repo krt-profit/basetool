@@ -40,6 +40,7 @@ public class LoadoutUserReassignment extends OwnedRowsReassignment {
   static final int POSITION = 240;
 
   private static final String SHARE_REPORTS = "loadout_share_report";
+  private static final String VALUE_REPORTS = "loadout_value_report";
 
   /**
    * Declares the module's columns.
@@ -52,7 +53,8 @@ public class LoadoutUserReassignment extends OwnedRowsReassignment {
         POSITION,
         List.of(
             OwnedRows.of(SHARE_REPORTS, "owner_id"),
-            OwnedRows.deduped(SHARE_REPORTS, "reporter_id", "loadout_id", "closed_at")),
+            OwnedRows.deduped(SHARE_REPORTS, "reporter_id", "loadout_id", "closed_at"),
+            OwnedRows.of(VALUE_REPORTS, "reporter_id")),
         List.of());
   }
 }

@@ -49,6 +49,7 @@ public class SharedLoadoutService {
   private final ShipLoadoutReader reader;
   private final LoadoutCalculator calculator;
   private final LoadoutCalculationMetrics metrics;
+  private final LoadoutDisputes disputes;
   private final LoadoutShareReportRepository reports;
 
   /**
@@ -110,6 +111,7 @@ public class SharedLoadoutService {
         new SharedCalculationDto(
             calculator.build(),
             LoadoutCalculator.FORMULA_VERSION,
+            disputes.of(type.getId(), calculator.build()),
             calculator.values(type, equipment, resolved, calculator.parts(resolved))));
   }
 

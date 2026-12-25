@@ -1122,7 +1122,8 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
 > `SeededNotificationRulesIntegrationTest`), and `HANGAR_LOADOUTS_LOST` of REQ-LOADOUT-055, which the
 > hangar sends, and the notices of a sharing ban, `SHARING_BAN_SET` and `SHARING_BAN_LIFTED`
 > (`SharingBanControllerTest`), and those of a reported share and of a share an admin ended,
-> `LOADOUT_SHARE_REPORTED` and `LOADOUT_SHARE_ENDED_BY_ADMIN`. The other two come with what they report.
+> `LOADOUT_SHARE_REPORTED` and `LOADOUT_SHARE_ENDED_BY_ADMIN`, and that of a disputed value,
+> `LOADOUT_VALUE_DISPUTED`. The notice of a loadout an admin deleted comes with the deletion.
 
 **Acceptance**
 
@@ -1178,12 +1179,10 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
 
 **Acceptance**
 
-- [ ] The eleventh report within an hour is refused, whatever the mix of kinds.
+- [x] The eleventh report within an hour is refused, whatever the mix of kinds.
 - [x] The job deletes a report closed 91 days ago and no open one.
 
-**Tests:** `LoadoutReportRetentionTest`, `LoadoutShareReportServiceTest`
-
-> Built: the limit and the cleanup for reports about shares; those about values join them.
+**Tests:** `LoadoutReportRetentionTest`, `LoadoutShareReportServiceTest`, `LoadoutValueReportServiceTest`
 
 #### REQ-LOADOUT-050 — Export, account deletion and merge cover loadouts, shares, reports and the ban
 
