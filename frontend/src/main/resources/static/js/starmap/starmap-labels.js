@@ -59,7 +59,13 @@ const COUNT_WIDTH = 24;
 /** The gap between the outermost ring or the marks of a node and its name, in pixels. */
 const LABEL_GAP = 5;
 
-/** Names of this order or below always show; the chosen object comes first. */
+/** The room at both ends of a name, so that a wide one does not touch what is beside it, in pixels. */
+const END_ROOM = 4;
+
+/** How far the name of the chosen object moves away from it to find a free spot, in pixels. */
+const CHOSEN_STEPS = [0, 8, 16, 24, 32, 40, 48];
+
+/** The order in which the names take their spots. */
 const ORDER = { selected: 0, body: 1, single: 2, other: 3 };
 
 /** Matches the short code a Lagrange point's name begins with. */
@@ -99,8 +105,8 @@ function boxesOf(node, marks) {
 }
 
 /**
- * Lists the four spots of a name around its node. One that a badge or sign of the node is in the way
- * of lies beyond it.
+ * Lists the spots of a name around its node. One that a badge or sign of the node is in the way of
+ * lies beyond it.
  *
  * @param {MapNode} node the node
  * @param {string} text the name
@@ -108,7 +114,7 @@ function boxesOf(node, marks) {
  * @param {number} outer the radius of the node with its rings
  * @param {ScreenBox[]} beside the boxes of its badges and signs
  * @returns {{ x: number, y: number, anchor: MapLabel['anchor'], text: string, box: ScreenBox }[]} right,
- *     left, below and above
+ *     left, below and above, then below and above to either side
  */
 function spotsAround(node, text, fontSize, outer, beside) {
     const width = text.length * fontSize * CHARACTER + (node.count === null ? 0 : COUNT_WIDTH);
@@ -129,13 +135,17 @@ function spotsAround(node, text, fontSize, outer, beside) {
         [left, line, 'end', left - width],
         [middle, below, 'middle', middle - width / 2],
         [middle, above, 'middle', middle - width / 2],
+        [middle, below, 'start', middle],
+        [middle, below, 'end', middle - width],
+        [middle, above, 'start', middle],
+        [middle, above, 'end', middle - width],
     ];
     return spots.map(([x, y, anchor, from]) => ({
         x,
         y,
         anchor,
         text,
-        box: [from, y - half, from + width, y + half],
+        box: [from - END_ROOM, y - half, from + width + END_ROOM, y + half],
     }));
 }
 
@@ -182,9 +192,10 @@ export function placeRowLabels(nodes, width, { selected, cursor, front, named },
 }
 
 /**
- * Places the names of a level. The chosen object, the bodies and the places that stay single always
- * show theirs, shortened or over something else when there is no free spot; any other place shows it
- * only when there is one. Among the free spots one that no way runs through comes first.
+ * Places the names of a level: the chosen object's first, then those of the bodies, of the places that
+ * stay single and of the others. A name without a free spot is shortened or left out. Only the chosen
+ * object's always shows: farther away from it when nothing nearer is free, else where it covers least.
+ * Among the free spots equally near one that no way runs through comes first.
  *
  * @param {MapNode[]} nodes the nodes on screen
  * @param {MapSize} size the map area
@@ -225,18 +236,20 @@ export function placeLabels(
         const fontSize = body ? FONT_SIZE.body : FONT_SIZE.place;
         const outer = outerRadius(node, { selected, cursor });
         const beside = boxesOf(node, marks);
-        const free = [node.name, shortName(node.name)]
-            .flatMap((text) => spotsAround(node, text, fontSize, outer, beside))
-            .filter(({ box }) => fit(box) < 1);
-        const spot =
-            free.find(({ box }) => !lines.some((line) => runsThrough(line, box))) ??
-            free[0] ??
-            (orderOf(node) < ORDER.other
-                ? leastCovered(
-                      spotsAround(node, shortName(node.name), fontSize, outer, beside),
-                      fit,
-                  )
-                : null);
+        const isChosen = node.id === selected;
+        const rounds = (isChosen ? CHOSEN_STEPS : [0]).map((step) =>
+            [node.name, shortName(node.name)].flatMap((text) =>
+                spotsAround(node, text, fontSize, outer + step, beside),
+            ),
+        );
+        const free = rounds
+            .map((spots) => spots.filter(({ box }) => fit(box) < 1))
+            .find((spots) => spots.length > 0);
+        const spot = free
+            ? (free.find(({ box }) => !lines.some((line) => runsThrough(line, box))) ?? free[0])
+            : isChosen
+              ? leastCovered(rounds.flat(), fit)
+              : null;
         if (!spot) continue;
         taken.push(spot.box);
         const { x, y, anchor, text, box } = spot;
@@ -249,7 +262,7 @@ export function placeLabels(
             box,
             count: node.count,
             body,
-            selected: node.id === selected,
+            selected: isChosen,
         });
     }
     return labels;

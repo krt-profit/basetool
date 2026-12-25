@@ -1632,6 +1632,19 @@ val testStarmapSceneJs =
     )
   }
 
+val testStarmapNamesJs =
+  registerNodeScriptTest(
+    "testStarmapNamesJs",
+    "Tests of the names on the crowded levels of an export: clear of names, markers, buttons and rings.",
+    "scripts/starmap-names.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/starmap-figures.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testStarmapGlobeJs =
   registerNodeScriptTest(
     "testStarmapGlobeJs",
@@ -2198,6 +2211,7 @@ tasks.named("check").configure {
     testStarmapLiveJs,
     testStarmapMenuJs,
     testStarmapMovesJs,
+    testStarmapNamesJs,
     testStarmapPageJs,
     testStarmapSceneJs,
     testStarmapSearchJs,
