@@ -105,6 +105,25 @@ import { mapText } from '/js/starmap/starmap-text.js';
  */
 
 /**
+ * A way led over the level, before its text and signs have a place.
+ *
+ * @typedef {object} LedWay
+ * @property {LayerPath} path the way of the layer
+ * @property {WayRun[]} runs its lines
+ * @property {ScreenPoint[]} longest its longest line
+ * @property {PlacedWay['middle']} middle the middle of that line
+ */
+
+/**
+ * The ways led over the level.
+ *
+ * @typedef {object} LedWays
+ * @property {LedWay[]} drawn the ways that have a line on the level
+ * @property {PlacedWays['points']} points the waypoints
+ * @property {WayCrossing[]} crossings where ways cross the edge of the level
+ */
+
+/**
  * Where a way crosses the edge of the level.
  *
  * @typedef {object} WayCrossing
@@ -251,7 +270,7 @@ function beyond(near, line, taken) {
  *
  * @param {ScreenPoint[]} line the line
  * @param {string} text the text
- * @param {WayGround} ground the level
+ * @param {Pick<WayGround, 'size' | 'taken'>} ground the level
  * @returns {{ at: ScreenPoint, text: string, box: ScreenBox } | null} the placed text, or null
  *     without a free spot
  */
@@ -301,7 +320,7 @@ function boxAround(x, y, width, height) {
  * Places the signs that stand in the middle of a way. A ship turns with it.
  *
  * @param {{ path: LayerPath, middle: PlacedWay['middle'] }[]} ways the drawn ways
- * @param {WayGround} ground the level
+ * @param {Pick<WayGround, 'signs' | 'taken'>} ground the level
  * @returns {PlacedSign[]} the signs
  */
 function placeWaySigns(ways, { signs, taken }) {
@@ -328,7 +347,7 @@ function placeWaySigns(ways, { signs, taken }) {
  * level in the same direction share one.
  *
  * @param {WayCrossing[]} crossings where ways cross the edge
- * @param {WayGround} ground the level
+ * @param {Pick<WayGround, 'model' | 'size' | 'taken'>} ground the level
  * @returns {WayExit[]} the marks
  */
 function placeExits(crossings, { model, size, taken }) {
@@ -376,14 +395,13 @@ function placeExits(crossings, { model, size, taken }) {
 }
 
 /**
- * Places the ways on a level.
+ * Leads the ways over a level.
  *
  * @param {LayerPath[]} paths the ways
- * @param {WayGround} ground the level
- * @returns {PlacedWays} what the level draws of them
+ * @param {Pick<WayGround, 'anchor' | 'frame' | 'model' | 'focus'>} ground the level
+ * @returns {LedWays} their lines, waypoints and crossings
  */
-export function placeWays(paths, ground) {
-    const { anchor, frame, model, focus } = ground;
+export function leadWays(paths, { anchor, frame, model, focus }) {
     /** @type {WayCrossing[]} */
     const crossings = [];
     /** @type {Map<string, PlacedWays['points'][number]>} */
@@ -421,11 +439,22 @@ export function placeWays(paths, ground) {
             .reduce((a, b) => (lengthOf(b) > lengthOf(a) ? b : a));
         return [{ path, runs, longest, middle: pointAlong(longest, 0.5) }];
     });
+    return { drawn, points: [...points.values()], crossings };
+}
+
+/**
+ * Places the texts, signs and marks of led ways.
+ *
+ * @param {LedWays} led the ways
+ * @param {Omit<WayGround, 'anchor' | 'focus'>} ground the level
+ * @returns {PlacedWays} what the level draws of them
+ */
+export function placeWays({ drawn, points, crossings }, ground) {
     const signs = placeWaySigns(drawn, ground);
     const exits = placeExits(crossings, ground);
     return {
         paths: drawn.map(({ path, runs, longest, middle }) => {
-            const text = (frame.direct ? path.direct : undefined) ?? path.label;
+            const text = (ground.frame.direct ? path.direct : undefined) ?? path.label;
             return {
                 runs,
                 state: path.state,
@@ -435,7 +464,7 @@ export function placeWays(paths, ground) {
                 path,
             };
         }),
-        points: [...points.values()],
+        points,
         exits,
         signs,
     };

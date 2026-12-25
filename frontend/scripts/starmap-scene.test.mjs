@@ -215,11 +215,17 @@ for (const size of [PHONE, MOUSE]) {
     const singles = scene.nodes.filter(({ type }) => type === 'place').map(({ id }) => id);
     for (const id of ['lorville', 'teasa', 'everus']) {
         assert.ok(singles.includes(id), `${id} is never grouped`);
+        const chosen = { selected: id, cursor: null };
+        const { labels } = compose(view.frame(under, 'hurston', size), size, chosen);
         assert.ok(
-            scene.labels.some((label) => label.id === id),
-            `${id} always shows its name`,
+            labels.some((label) => label.id === id),
+            `${id} shows its name when it is chosen`,
         );
     }
+    assert.ok(
+        scene.labels.some(({ id }) => id === 'everus'),
+        'a station with room beside it shows its name',
+    );
     const pair = ['lorville', 'teasa'].map((id) => scene.nodes.find((node) => node.id === id));
     assert.ok(Math.hypot(pair[0].x - pair[1].x, pair[0].y - pair[1].y) > 12);
     assert.ok(
@@ -956,7 +962,7 @@ for (const size of [PHONE, MOUSE]) {
             [{ ...planet, r, surface: 'DESERT' }],
             MOUSE,
             { ...NOTHING, single: new Set(), front: null },
-            [],
+            { marks: [], lines: [] },
         )[0].x - planet.x;
     near(nameOf(20), 25, 'a small body is its disc');
     near(nameOf(26), 35, 'a painted body has a light edge');

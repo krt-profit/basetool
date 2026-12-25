@@ -66,6 +66,9 @@ class NavigationFavouritesMvcTest {
 
   private static final String PREFERENCES = "/api/v1/navigation/preferences";
 
+  private static final String HEADER_STAR_NAME =
+      "data-testid=\"nav-star\"[^>]*aria-label=\"\u201e[^\"]+\u201c als Favorit\"";
+
   @Autowired private WebApplicationContext context;
 
   @MockitoBean private BackendApiClient backendApiClient;
@@ -209,7 +212,25 @@ class NavigationFavouritesMvcTest {
 
     assertThat(html)
         .containsPattern("<button[^>]*data-favourite-toggle[^>]*data-entry-key=\"missions.list\"")
-        .containsPattern("data-entry-key=\"missions.list\"[^>]*aria-pressed=\"true\"");
+        .containsPattern("data-entry-key=\"missions.list\"[^>]*aria-pressed=\"true\"")
+        .containsPattern(HEADER_STAR_NAME);
+  }
+
+  @Test
+  @DisplayName("the star of a page that is no favourite has the same name as a pressed one")
+  void theStarKeepsItsNameInBothStates() throws Exception {
+    stored(2);
+
+    String html =
+        mockMvc
+            .perform(get("/missions").with(member()))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .containsPattern("data-entry-key=\"missions.list\"[^>]*aria-pressed=\"false\"")
+        .containsPattern(HEADER_STAR_NAME);
   }
 
   @Test
@@ -237,7 +258,9 @@ class NavigationFavouritesMvcTest {
             .getResponse()
             .getContentAsString();
 
-    assertThat(html).containsPattern("<button[^>]*data-entry-key=\"missions.list\"[^>]*disabled");
+    assertThat(html)
+        .containsPattern("<button[^>]*data-entry-key=\"missions.list\"[^>]*disabled")
+        .containsPattern(HEADER_STAR_NAME + "[^>]*title=\"Es sind h\u00f6chstens 12 Favoriten");
   }
 
   @Test
