@@ -47,7 +47,7 @@ class TradeRouteBackendClientTest {
 
   @Test
   void theStateIsReadFromTheMembersEndpoint() {
-    backend.answerJson("{\"enabled\":true}");
+    backend.answerJson("{\"enabled\":true,\"savedRouteLimit\":50}");
 
     assertThat(client.state()).isEqualTo(new TradeRouteStateResponse(true, 50));
 
