@@ -124,3 +124,23 @@ ignore. The file is never on a build classpath and is never resolved by a comman
 it is trusted by pattern (`group="gradle" name="gradle" file="gradle-.*-src[.]zip"`), not by
 checksum: a checksum would have to change with every wrapper bump and could only be generated from
 an IDE sync, which `--write-verification-metadata` does not perform.
+
+## Amendment 2 (2026-12-24) — CI enforces the signature of the JDK it downloads
+
+Decision 2 leaves out PGP signatures for what Gradle resolves. The JDK is not among it:
+`actions/setup-java` downloads it before Gradle starts, takes the newest release of the major
+version and compares it with a checksum from the same Adoptium API that names the download. No
+reviewed checksum covers that step, so there the signature is the only check against a key from
+outside the API. By default the action only warns when it does not match.
+
+Every use of `actions/setup-java` therefore sets `verify-signature: true`, and also
+`force-download: true`: the action checks only what it downloads, and a JDK of the right version in
+the runner's tool cache would be installed unchecked. `check_setup_java_signature.py` keeps both
+inputs in place (REQ-OPS-034). The key is the one the pinned action bundles, which avoids the
+keyserver that decision 2 rejects. The cost is accepted: every job downloads the JDK, and a change of
+Adoptium's key stops every job that sets up Java until the pin or the key has moved
+([`dependency-pins.md`](../dependency-pins.md#when-adoptium-changes-its-signing-key)).
+
+Two limits remain. The signature protects only as long as Adoptium's private key does. And it proves
+that Adoptium's key signed the file, not which release the file is: an altered API answer could
+still offer an older, genuinely signed JDK.
