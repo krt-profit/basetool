@@ -21,7 +21,13 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
-import { decimal, duration, money, rate, signed } from '/js/traderoute/route-format.js';
+import {
+    decimal,
+    estimatedDuration,
+    estimatedRate,
+    money,
+    signed,
+} from '/js/traderoute/route-format.js';
 import { label } from '/js/traderoute/route-markers.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -111,7 +117,7 @@ export function routeTile(route, { index, count, manageable, open }) {
                 krtHtml`<li class="chip${ship.aboard ? ' chip--data' : ''}">${unitShipName(ship)}</li>`,
         )}</ul>
         <div class="route-marks">${tileMarks(route)}</div>
-        <div class="route-bar"><strong>${money(profit)}</strong><span>${duration(seconds)}</span><span>${rate(
+        <div class="route-bar"><strong>${money(profit)}</strong><span>${estimatedDuration(seconds)}</span><span>${estimatedRate(
             profitPerHour,
         )}</span><button type="button" class="btn btn-outline mission-route__open" data-mission-open aria-expanded="${open}">${routeText(
             open ? 'mission.close' : 'mission.open',

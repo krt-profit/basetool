@@ -82,6 +82,37 @@ export function duration(seconds) {
 }
 
 /**
+ * Writes a duration that is an estimate, as that of every route is (REQ-TRADE-009).
+ *
+ * @param {number | null | undefined} seconds the duration
+ * @returns {string} the duration with its mark, or that it is unknown
+ */
+export function estimatedDuration(seconds) {
+    return estimate(seconds, duration);
+}
+
+/**
+ * Writes the rate that follows from an estimated duration.
+ *
+ * @param {number | null | undefined} value the profit per hour in aUEC
+ * @returns {string} the rate with its mark, or a dash for none
+ */
+export function estimatedRate(value) {
+    return estimate(value, rate);
+}
+
+/**
+ * Marks a value as an estimate.
+ *
+ * @param {number | null | undefined} value the value
+ * @param {(value: number | null | undefined) => string} write writes it
+ * @returns {string} the marked value, or what stands for none
+ */
+function estimate(value, write) {
+    return value === null || value === undefined ? write(value) : `≈ ${write(value)}`;
+}
+
+/**
  * Writes a distance.
  *
  * @param {number | null | undefined} metres the distance

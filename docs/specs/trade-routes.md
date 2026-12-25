@@ -1753,9 +1753,11 @@ new state changes only what differs, so the focus and opened parts stay (REQ-FE-
   the actions CTA "Speichern" (then "Gespeichert"), outline "Losfliegen", ghost "Teilen", ghost "Für
   Einheit". Their dialogs and pages are in the saved, shared, unit-route and flight sections.
 - Six key-figure tiles: Gewinn (with revenue), Pro Stunde, Dauer (with "n Stopps" and round trip),
-  Kapital nötig (peak outlay), Bestand reicht ~n× (with planned runs), Datenstand (age of the oldest
-  price, "ältester Preis veraltet"). The objective's tile is accented; "≈" prefixes an estimated
-  value. On phones two tiles per row.
+  Kapital nötig (peak outlay), Bestand reicht ~n× (with planned runs), Ältester Preis (its age, with
+  "veraltet" when it is stale; the status line above names the time of the last price sync as
+  Datenstand). The objective's tile is accented; "≈" prefixes every duration and every rate of a
+  route, here as in the mission tab, on the operation and in the lists of routes. On phones two tiles
+  per row.
 - A warning list under the tiles: detours with their total extra time, high danger (mean ≥ 3.5 from
   the minimum count), sales with unknown demand, stale prices, warning commodities aboard, the
   estimated duration with its reasons, active marks, missing forced terminals, and the deadline or

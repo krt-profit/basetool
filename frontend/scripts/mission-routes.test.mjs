@@ -312,19 +312,43 @@ test('only a computed route can be stored', () => {
     );
 });
 
+/** What a plan of a quarter of an hour shows. */
+const FLOWN = { seconds: 900, profitPerHour: 4000 };
+
+test('a tile marks the duration and the rate as estimates', () => {
+    const shown = { id: 'r1', name: 'Gold run', title: 'a → b', profit: 1000 };
+    const place = { index: 0, count: 1, manageable: false, open: false };
+
+    assert.match(
+        String(routeTile({ ...shown, ...FLOWN }, place)),
+        /<span>≈ 15 min<\/span><span>≈ 4\.000 aUEC/,
+    );
+    assert.match(String(routeTile(shown, place)), /<span>duration\.unknown&lt;.*<span>–/s);
+});
+
 test('an operation links each route to its mission and offers no write', () => {
     const markup = String(
         operationRoutes([
             {
                 missionId: 'm1',
                 missionName: '<b>Haul</b>',
-                routes: [{ id: 'r1', name: 'Gold run', title: 'a → b', ships: 2, profit: 1000 }],
+                routes: [
+                    {
+                        id: 'r1',
+                        name: 'Gold run',
+                        title: 'a → b',
+                        ships: 2,
+                        profit: 1000,
+                        ...FLOWN,
+                    },
+                ],
             },
         ]),
     );
 
     assert.ok(markup.includes('href="/missions/m1?tab=routes"') && markup.includes('Gold run'));
     assert.ok(!markup.includes('<b>') && !markup.includes('<button'));
+    assert.match(markup, /≈ 15 min.*≈ 4\.000 aUEC/s);
 });
 
 test('each stored route has its own address', () => {

@@ -141,8 +141,9 @@ test('the tile of the objective is accented and every duration is marked as an e
 
     assert.match(figures('MAX_PROFIT'), /route-figure--about" data-figure="profit"/);
     assert.match(figures('FASTEST'), /route-figure--about" data-figure="duration"/);
-    assert.match(figures('FASTEST', { estimated: true }), /≈ 15 min/);
-    assert.match(figures('FASTEST', { seconds: null }), /duration\.unknown/);
+    assert.match(figures('FASTEST'), /≈ 15 min/);
+    assert.match(figures('FASTEST', { profitPerHour: 4000 }), /≈ 4\.000 aUEC/);
+    assert.match(figures('FASTEST', { seconds: null }), /value">duration\.unknown/);
 });
 
 test('a convoy adds a table per ship with its total, a single ship none', () => {

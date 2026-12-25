@@ -20,7 +20,7 @@
 /** The result of a route job: tabs, route card, key figures, warnings and convoy (REQ-TRADE-075). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { age, duration, money, rate } from '/js/traderoute/route-format.js';
+import { age, estimatedDuration, estimatedRate, money } from '/js/traderoute/route-format.js';
 import { changeBlock } from '/js/traderoute/route-changes.js';
 import { label, marker } from '/js/traderoute/route-markers.js';
 import { comparedFigures, deviationBox, refusalBox } from '/js/traderoute/route-deviations.js';
@@ -82,8 +82,8 @@ export function routeTabs(routes, shown, edited = [], built = false) {
             )}</span>${edited.includes(index) && !built ? krtHtml` ${marker('edited')}` : ''} <span class="route-tabs__figures">${
                 profitPerHour === null || profitPerHour === undefined
                     ? money(profit)
-                    : rate(profitPerHour)
-            } · ${duration(seconds)}</span> <span class="tab-count">${countText(
+                    : estimatedRate(profitPerHour)
+            } · ${estimatedDuration(seconds)}</span> <span class="tab-count">${countText(
                 'stops',
                 stops.length,
             )}</span></button>`;
@@ -99,18 +99,17 @@ export function routeTabs(routes, shown, edited = [], built = false) {
  */
 export function keyFigures({ route, job }) {
     const { profit, revenue, profitPerHour, seconds, stops = [], roundTrip, capital } = route;
-    const { estimated, runsCovered, oldestPriceAt } = route;
+    const { runsCovered, oldestPriceAt } = route;
     const about = FIGURE_OF[job.request?.objective ?? 'PROFIT_PER_HOUR'];
-    const guess = estimated && typeof seconds === 'number' ? '≈ ' : '';
     const stale = stops.some(({ trades = [] }) => trades.some((trade) => trade.age === 'STALE'));
     const planned = job.request?.plannedRuns ?? 1;
     /** @type {[string, string, string | KrtHtml][]} */
     const figures = [
         ['profit', money(profit), routeText('figure.revenue', money(revenue))],
-        ['perHour', `${guess}${rate(profitPerHour)}`, ''],
+        ['perHour', estimatedRate(profitPerHour), ''],
         [
             'duration',
-            `${guess}${duration(seconds)}`,
+            estimatedDuration(seconds),
             countText('stops', stops.length) + (roundTrip ? ` · ${routeText('roundTrip')}` : ''),
         ],
         ['capital', money(capital), routeText('figure.capital.hint')],
@@ -155,7 +154,7 @@ function convoyTable(source) {
             money(share.capital),
             money(share.revenue),
             money(share.profit),
-            rate(share.profitPerHour),
+            estimatedRate(share.profitPerHour),
         ];
         return krtHtml`<tr${role ? krtHtml` class="${role}"` : ''}><td>${name}</td>${values.map(
             (value, index) => krtHtml`<td data-label="${columns[index]}">${value}</td>`,
