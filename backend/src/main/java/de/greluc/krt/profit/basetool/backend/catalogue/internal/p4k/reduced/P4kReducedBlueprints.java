@@ -35,7 +35,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -43,8 +42,8 @@ import tools.jackson.databind.JsonNode;
 /**
  * Builds the blueprints, the blueprint categories and the crafting records the blueprints refer to.
  * A blueprint is {@code definitions.blueprints} joined by record index with {@code
- * projections.blueprintPresentation} and its {@code configurations.blueprintTiers}; a tier's cost
- * tree is rebuilt from its flat {@code costs}, each addressed by its position.
+ * projections.blueprintPresentation} and its {@code configurations.blueprintTiers}; {@link
+ * P4kReducedCostTree} rebuilds a tier's costs.
  */
 final class P4kReducedBlueprints {
 
@@ -73,9 +72,6 @@ final class P4kReducedBlueprints {
   static final Set<String> PATHS =
       Set.of(BLUEPRINTS, PRESENTATION, TIERS, CATEGORIES, PROPERTIES, PROCESSES, GLOBAL);
 
-  /** The graph a tier's cost walk covers, named when it refuses the catalogue. */
-  private static final String COST_TREE = "The cost tree of a blueprint tier";
-
   /** The field holding a record's GUID. */
   private static final String GUID = "guid";
 
@@ -90,9 +86,6 @@ final class P4kReducedBlueprints {
 
   /** The field holding a record index. */
   private static final String RECORD_INDEX = "recordIndex";
-
-  /** The field of a cost or a tier holding its options. */
-  private static final String OPTIONS = "options";
 
   private final List<Identity> blueprints = new ArrayList<>();
   private final Map<Long, JsonNode> presentations = new HashMap<>();
@@ -284,7 +277,7 @@ final class P4kReducedBlueprints {
   }
 
   /**
-   * Reads one tier row and rebuilds its cost tree from the costs it addresses by position.
+   * Reads one tier row with the resource each of its costs names.
    *
    * @param row the {@code configurations.blueprintTiers} row
    * @return the tier
@@ -294,140 +287,14 @@ final class P4kReducedBlueprints {
    */
   @NotNull
   private static ReadTier tier(@NotNull JsonNode row) {
-    Map<JsonNode, JsonNode> costs = new HashMap<>();
     Map<JsonNode, String> resources = new HashMap<>();
-    for (JsonNode cost : P4kReducedCells.list(row.get("costs"))) {
-      JsonNode position = P4kReducedCells.value(cost.get("position"));
-      costs.put(position, cost);
+    for (JsonNode cost : P4kReducedCells.list(row.get(P4kReducedCostTree.COSTS))) {
       resources.put(
-          position,
+          P4kReducedCells.value(cost.get("position")),
           P4kReducedCells.link(P4kReducedCells.value(cost.get("meaning")).get("resourceGuid")));
     }
-    P4kReducedGraphWalk<JsonNode> walk = new P4kReducedGraphWalk<>(COST_TREE);
-    List<P4kBlueprintDto.CostLine> optional = new ArrayList<>();
-    P4kReducedCells.list(row.get("optional"))
-        .forEach(position -> optional.add(costLine(position, costs, walk)));
-    JsonNode mandatoryPosition = P4kReducedCells.value(row.get("mandatory"));
-    P4kBlueprintDto.CostLine mandatory = costLine(mandatoryPosition, costs, walk);
-    boolean readable =
-        Stream.of("costs", "mandatory", "optional")
-                .allMatch(cell -> P4kReducedCells.unreadable(row.get(cell), "").isEmpty())
-            && (!mandatoryPosition.isObject() || isWhole(mandatory))
-            && optional.stream().allMatch(P4kReducedBlueprints::isWhole);
     return new ReadTier(
-        P4kReducedCells.whole(row.get("tierIndex")),
-        new P4kBlueprintDto.Tier(
-            P4kReducedCells.sourcedInteger(row.get("craftTimeSeconds")),
-            mandatory,
-            optional,
-            P4kReducedCells.strictest(row),
-            readable),
-        resources);
-  }
-
-  /**
-   * Whether a cost line and those below it are all there and each resource and item line names what
-   * it costs.
-   *
-   * @param line the cost line, or {@code null} for a position without one
-   * @return {@code false} when the tier states a cost the catalogue does not give
-   */
-  private static boolean isWhole(@Nullable P4kBlueprintDto.CostLine line) {
-    if (line == null) {
-      return false;
-    }
-    boolean named =
-        switch (line.kind()) {
-          case "resource" -> line.resourceGuid() != null;
-          case "item" -> line.itemGuid() != null;
-          case null, default -> true;
-        };
-    return named
-        && (line.options() == null
-            || line.options().stream().allMatch(P4kReducedBlueprints::isWhole));
-  }
-
-  /**
-   * Builds the cost line at a position with its options.
-   *
-   * @param position the position
-   * @param costs the tier's costs by position
-   * @param walk the walk over the tier's cost tree
-   * @return the cost line, or {@code null} when the tier has no cost there or the walk does not
-   *     enter it
-   */
-  @Nullable
-  private static P4kBlueprintDto.CostLine costLine(
-      @NotNull JsonNode position,
-      @NotNull Map<JsonNode, JsonNode> costs,
-      @NotNull P4kReducedGraphWalk<JsonNode> walk) {
-    JsonNode cost = costs.get(position);
-    if (cost == null || !walk.enter(position)) {
-      return null;
-    }
-    JsonNode meaning = P4kReducedCells.value(cost.get("meaning"));
-    List<P4kBlueprintDto.CostLine> options = new ArrayList<>();
-    P4kReducedCells.list(meaning.get(OPTIONS))
-        .forEach(option -> options.add(costLine(option, costs, walk)));
-    walk.leave(position);
-    JsonNode context = P4kReducedCells.value(cost.get("context"));
-    List<P4kBlueprintDto.Modifier> modifiers = new ArrayList<>();
-    P4kReducedCells.list(context.get("modifiers")).forEach(m -> modifiers.add(modifier(m)));
-    JsonNode debugName = P4kReducedCells.value(meaning.get("debugName"));
-    return new P4kBlueprintDto.CostLine(
-        P4kReducedCells.text(meaning.get("type")),
-        P4kReducedCells.integer(meaning.get("count")),
-        debugName.isObject() ? P4kReducedCells.text(debugName.get("sourceText")) : null,
-        options,
-        P4kReducedCells.link(meaning.get("resourceGuid")),
-        P4kReducedCells.link(meaning.get("itemGuid")),
-        P4kReducedCells.number(meaning.get("quantityScu")),
-        P4kReducedCells.integer(meaning.get("quantityUnits")),
-        P4kReducedCells.integer(meaning.get("minQuality")),
-        P4kReducedCells.number(context.get("quantityMultiplier")),
-        modifiers,
-        position(position));
-  }
-
-  /**
-   * Reads a cost position, {@code {tierIndex, root: {type, index?}, options: [...]}}.
-   *
-   * @param position the position
-   * @return the position
-   */
-  @NotNull
-  private static P4kBlueprintDto.Position position(@NotNull JsonNode position) {
-    JsonNode root = P4kReducedCells.field(position, "root");
-    List<Integer> options = new ArrayList<>();
-    for (JsonNode option : P4kReducedCells.list(position.get(OPTIONS))) {
-      options.add(P4kReducedCells.integer(option));
-    }
-    return new P4kBlueprintDto.Position(
-        P4kReducedCells.integer(position.get("tierIndex")),
-        P4kReducedCells.text(root.get("type")),
-        P4kReducedCells.integer(root.get("index")),
-        options);
-  }
-
-  /**
-   * Reads one quality modifier of a cost.
-   *
-   * @param modifier the modifier
-   * @return the modifier with its ranges
-   */
-  @NotNull
-  private static P4kBlueprintDto.Modifier modifier(@NotNull JsonNode modifier) {
-    List<P4kBlueprintDto.Range> ranges = new ArrayList<>();
-    for (JsonNode range : P4kReducedCells.list(modifier.get("ranges"))) {
-      ranges.add(
-          new P4kBlueprintDto.Range(
-              P4kReducedCells.text(range.get("kind")),
-              P4kReducedCells.number(range.get("startQuality")),
-              P4kReducedCells.number(range.get("endQuality")),
-              P4kReducedCells.number(range.get("atStart")),
-              P4kReducedCells.number(range.get("atEnd"))));
-    }
-    return new P4kBlueprintDto.Modifier(P4kReducedCells.link(modifier.get("propertyGuid")), ranges);
+        P4kReducedCells.whole(row.get("tierIndex")), P4kReducedCostTree.tier(row), resources);
   }
 
   /**

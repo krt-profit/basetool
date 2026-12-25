@@ -35,8 +35,8 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * The corrections of one record laid over it together (REQ-P4K-092). What a correction leads to is
  * judged on the record with all of them, so the outcome does not depend on the order they were made
- * in: one that reaches nothing, feeds a value another source leaves unknown, or gives a list its
- * table refuses is left out, and the rest is judged again.
+ * in: one that reaches nothing, feeds a value another source leaves unknown, lies in a tier whose
+ * costs stay unread, or gives a list its table refuses is left out, and the rest is judged again.
  */
 final class P4kLaidCorrections {
 
@@ -169,7 +169,8 @@ final class P4kLaidCorrections {
         .filter(correction ->
             !P4kUnreadStats.settled(corrected(), corrections, correction.path().place())
                 || !kept.holds(correction.path(), corrected)
-                || leavesListUnread(correction))
+                || leavesListUnread(correction)
+                || leavesCostsUnread(correction))
         .forEach(unfit::add);
     if (unfit.isEmpty()) {
       lists.forEach(list -> unfit.addAll(refused(list)));
@@ -187,6 +188,40 @@ final class P4kLaidCorrections {
   private boolean leavesListUnread(@NotNull P4kPlannedCorrection correction) {
     return correction.index() != null
         && P4kRecordPaths.hasUnreadEntry(corrected, correction.path());
+  }
+
+  /**
+   * Tells whether the costs of the tier a correction reaches cannot be stored and it is to blame:
+   * the corrections without which they could be stored; when none is, those that spoil readable
+   * costs on their own; when none is either, all of the tier.
+   *
+   * @param correction the correction
+   * @return {@code true} when the run leaves the correction out
+   */
+  private boolean leavesCostsUnread(@NotNull P4kPlannedCorrection correction) {
+    if (P4kTierCosts.storable(withEveryTier(applied), correction)) {
+      return false;
+    }
+    List<P4kPlannedCorrection> causing =
+        select(applied, other -> P4kTierCosts.storable(withEveryTier(without(other)), correction));
+    if (causing.isEmpty() && P4kTierCosts.storable((Record) raw, correction)) {
+      causing =
+          select(
+              applied, other -> !P4kTierCosts.storable(withEveryTier(List.of(other)), correction));
+    }
+    return causing.isEmpty() || causing.contains(correction);
+  }
+
+  /**
+   * Lays corrections over the record but for those that remove a tier, so a path still finds its
+   * tier by position.
+   *
+   * @param corrections the corrections
+   * @return the corrected record
+   */
+  @NotNull
+  private Record withEveryTier(@NotNull List<P4kPlannedCorrection> corrections) {
+    return with(select(corrections, other -> !P4kTierCosts.removesTier(other))).corrected;
   }
 
   /**

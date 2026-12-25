@@ -126,7 +126,13 @@ public class BlueprintPool extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Override
   public void withdrawP4kOrigins() {
     P4kKeyedRow.super.withdrawP4kOrigins();
-    slots = slots.stream().map(entry -> entry.withP4kValueOrigin(null)).toList();
-    rewardSources = rewardSources.stream().map(entry -> entry.withP4kValueOrigin(null)).toList();
+    slots =
+        P4kEntryOrigins.withdrawn(
+            slots, BlueprintPoolSlot::p4kValueOrigin, BlueprintPoolSlot::withP4kValueOrigin);
+    rewardSources =
+        P4kEntryOrigins.withdrawn(
+            rewardSources,
+            BlueprintPoolRewardSource::p4kValueOrigin,
+            BlueprintPoolRewardSource::withP4kValueOrigin);
   }
 }
