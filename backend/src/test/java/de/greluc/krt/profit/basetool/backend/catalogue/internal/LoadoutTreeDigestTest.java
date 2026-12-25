@@ -24,6 +24,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortEditability;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortVisibility;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
@@ -67,6 +69,13 @@ class LoadoutTreeDigestTest {
           entry("maxSize", port -> port.setMaxSize(3)),
           entry("types", port -> port.setTypes(List.of("WeaponGun"))),
           entry("flags", port -> port.setFlags(List.of())),
+          entry(
+              "mountEditability", port -> port.setMountEditability(P4kPortEditability.CONFLICTING)),
+          entry("mountSwapOnly", port -> port.setMountSwapOnly(true)),
+          entry("visibility", port -> port.setVisibility(P4kPortVisibility.INVISIBLE)),
+          entry(
+              "visibilityValueOrigin",
+              port -> port.setVisibilityValueOrigin(P4kValueOrigin.UNENCRYPTED)),
           entry("portTags", port -> port.setPortTags(List.of("$AEGS_Avenger_Base"))),
           entry("requiredTags", port -> port.setRequiredTags(List.of("Paint_Avenger"))),
           entry("displayNameKey", port -> port.setDisplayNameKey(null)),
@@ -123,6 +132,10 @@ class LoadoutTreeDigestTest {
     gun.setMaxSize(2);
     gun.setTypes(List.of("WeaponGun.Gun"));
     gun.setFlags(List.of("uneditable"));
+    gun.setMountEditability(P4kPortEditability.UNEDITABLE);
+    gun.setMountSwapOnly(false);
+    gun.setVisibility(P4kPortVisibility.VISIBLE);
+    gun.setVisibilityValueOrigin(P4kValueOrigin.ENCRYPTED);
     gun.setPortTags(List.of());
     gun.setRequiredTags(List.of());
     gun.setDisplayNameKey("@itemport_slot");

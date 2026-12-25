@@ -19,14 +19,24 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponModeDetails;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * The stats of a catalogue item, the fields the contract's table "From a gameplay property to a
@@ -50,10 +60,12 @@ import org.jetbrains.annotations.Nullable;
  *     item's rows in it, of the linked row for {@link P4kStatSource#AMMUNITION} and {@link
  *     P4kStatSource#DAMAGE_RESISTANCE} (REQ-P4K-085); {@code null} or a missing source reads {@link
  *     P4kValueOrigin#ENCRYPTED}
+ * @param unreadable the dataset and path of each cell of the item's rows the catalogue cannot read,
+ *     by stat source; the import keeps every stored value a source with one feeds (REQ-P4K-003)
  */
 public record P4kItemStats(
     @Nullable Double health,
-    @Nullable Weapon weapon,
+    @Valid @Nullable Weapon weapon,
     @Nullable Shield shield,
     @Nullable QuantumDrive quantumDrive,
     @Nullable PowerPlant powerPlant,
@@ -64,7 +76,18 @@ public record P4kItemStats(
     @Nullable TractorBeam tractorBeam,
     @Nullable WeaponModifier weaponModifier,
     @Nullable Set<P4kStatGap> gaps,
-    @Nullable Map<P4kStatSource, P4kValueOrigin> origins) {
+    @Nullable Map<P4kStatSource, P4kValueOrigin> origins,
+    @NotNull @Unmodifiable Map<P4kStatSource, Set<String>> unreadable) {
+
+  /**
+   * Whether the catalogue cannot read a cell of one of some datasets.
+   *
+   * @param sources the datasets
+   * @return {@code true} when one of them holds such a cell
+   */
+  public boolean isUnreadable(@NotNull Set<P4kStatSource> sources) {
+    return !Collections.disjoint(unreadable.keySet(), sources);
+  }
 
   /**
    * Whether the catalogue lacks the values of one of the item's stat sources.
@@ -86,11 +109,21 @@ public record P4kItemStats(
    */
   @NotNull
   public P4kValueOrigin originOf(@NotNull P4kStatSource source, @NotNull P4kStatSource... more) {
-    P4kValueOrigin origin = recorded(source);
-    for (P4kStatSource next : more) {
-      origin = origin.and(recorded(next));
-    }
-    return origin;
+    return originOf(EnumSet.of(source, more));
+  }
+
+  /**
+   * Returns the origin of a value read from the given datasets: the strictest of theirs.
+   *
+   * @param sources the datasets the value is read from
+   * @return {@link P4kValueOrigin#ENCRYPTED} when one of them has no recorded origin, else the
+   *     strictest of their origins
+   */
+  @NotNull
+  public P4kValueOrigin originOf(@NotNull Set<P4kStatSource> sources) {
+    return sources.stream()
+        .map(this::recorded)
+        .reduce(P4kValueOrigin.UNENCRYPTED, P4kValueOrigin::and);
   }
 
   /**
@@ -123,7 +156,7 @@ public record P4kItemStats(
   public record Weapon(
       @Nullable List<FireAction> fireActions,
       @Nullable Ammo ammo,
-      @Nullable List<FireMode> fireModes) {}
+      @Nullable List<@Valid FireMode> fireModes) {}
 
   /**
    * The base values of one fire mode and ammunition.
@@ -141,17 +174,19 @@ public record P4kItemStats(
    *     none or one that states no value
    * @param flightDistance the metres a projectile flies before it expires, its speed times its
    *     lifetime, or {@code null} when unstated
+   * @param details what the mode states besides, or {@code null} for nothing
    */
   public record FireMode(
-      int modeIndex,
-      @NotNull WeaponFireModeKind kind,
+      @PositiveOrZero int modeIndex,
+      @jakarta.validation.constraints.NotNull @NotNull WeaponFireModeKind kind,
       @Nullable WeaponAmmunitionRole ammunitionRole,
-      @Nullable Integer pellets,
-      @Nullable Double damagePerPellet,
-      @Nullable Double fireRate,
-      @Nullable Beam beam,
-      @Nullable Tool tool,
-      @Nullable Double flightDistance) {}
+      @Positive @Nullable Integer pellets,
+      @Positive @Nullable Double damagePerPellet,
+      @Positive @Nullable Double fireRate,
+      @Valid @Nullable Beam beam,
+      @Valid @Nullable Tool tool,
+      @Positive @Nullable Double flightDistance,
+      @Nullable WeaponModeDetails details) {}
 
   /**
    * The values of one tool beam: a salvage or repair beam's two repair rates and its material
@@ -166,11 +201,11 @@ public record P4kItemStats(
    * @param collectionRate a gathering beam's {@code collectionRate}
    */
   public record Tool(
-      @Nullable Double healthRepairRate,
-      @Nullable Double damageMapRepairRate,
-      @Nullable Double materialEfficiency,
-      @Nullable Double healingDoseRate,
-      @Nullable Double collectionRate) {}
+      @Positive @Nullable Double healthRepairRate,
+      @Positive @Nullable Double damageMapRepairRate,
+      @Positive @Nullable Double materialEfficiency,
+      @Positive @Nullable Double healingDoseRate,
+      @Positive @Nullable Double collectionRate) {}
 
   /**
    * The values of one beam.
@@ -183,9 +218,23 @@ public record P4kItemStats(
    *     {@code fullDamageRange}, or {@code null} when unstated
    */
   public record Beam(
-      @Nullable Double damagePerSecond,
-      @Nullable Double fullDamageRange,
-      @Nullable Double zeroDamageRange) {}
+      @Positive @Nullable Double damagePerSecond,
+      @Positive @Nullable Double fullDamageRange,
+      @Positive @Nullable Double zeroDamageRange) {
+
+    /**
+     * Whether the beam loses its damage no nearer than it starts to fade.
+     *
+     * @return {@code false} when both ranges are stated and {@code zeroDamageRange} is the shorter
+     */
+    @AssertTrue(message = "zeroDamageRange must not be below fullDamageRange")
+    @JsonIgnore
+    public boolean isRangeOrdered() {
+      return fullDamageRange == null
+          || zeroDamageRange == null
+          || zeroDamageRange >= fullDamageRange;
+    }
+  }
 
   /**
    * One fire mode.
@@ -196,32 +245,16 @@ public record P4kItemStats(
    * @param damagePerSecond the beam's damage per second, the power of a mining laser
    */
   public record FireAction(
-      @Nullable Double fireRate, @Nullable String hitType, @Nullable Damage damagePerSecond) {}
+      @Nullable Double fireRate,
+      @Nullable String hitType,
+      @Nullable DamageByType damagePerSecond) {}
 
   /**
    * The ammunition of a weapon.
    *
    * @param damage the damage of one projectile
    */
-  public record Ammo(@Nullable Damage damage) {}
-
-  /**
-   * A damage object, one amount per damage type.
-   *
-   * @param physical {@code DamagePhysical}
-   * @param energy {@code DamageEnergy}
-   * @param distortion {@code DamageDistortion}
-   * @param thermal {@code DamageThermal}
-   * @param biochemical {@code DamageBiochemical}
-   * @param stun {@code DamageStun}
-   */
-  public record Damage(
-      @Nullable Double physical,
-      @Nullable Double energy,
-      @Nullable Double distortion,
-      @Nullable Double thermal,
-      @Nullable Double biochemical,
-      @Nullable Double stun) {}
+  public record Ammo(@Nullable DamageByType damage) {}
 
   /**
    * The shield block.

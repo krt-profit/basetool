@@ -36,6 +36,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -146,8 +148,18 @@ public class GameItemWeaponMode extends AbstractEntity<UUID> {
   @Column(name = "collection_rate")
   private Double collectionRate;
 
-  /** The origin of the entry's values, that of the item's stats (REQ-P4K-085). */
+  /** What the entry states besides its base values (REQ-P4K-119), or {@code null} for nothing. */
+  @Nullable
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(name = "details", columnDefinition = "jsonb")
+  private WeaponModeDetails details;
+
+  /**
+   * The origin of the entry's values, that of the item's stats, or {@code null} while unattested
+   * (REQ-P4K-085).
+   */
+  @Nullable
   @Enumerated(EnumType.STRING)
-  @Column(name = "p4k_value_origin", nullable = false, length = 16)
+  @Column(name = "p4k_value_origin", length = 16)
   private P4kValueOrigin p4kValueOrigin;
 }

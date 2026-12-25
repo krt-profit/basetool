@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import jakarta.persistence.EntityManager;
@@ -54,12 +53,7 @@ class P4kFuelCapacityReconciler
   P4kFuelCapacityReconciler(
       @NotNull GameItemFuelCapacityRepository capacityRepository,
       @NotNull EntityManager entityManager) {
-    super(capacityRepository, entityManager, "fuel tank capacities");
-  }
-
-  @Override
-  boolean listsEveryValue(@NotNull P4kCatalogueHead head) {
-    return head.isComplete(P4kCatalogue.FUEL_TANKS);
+    super(GameItemFuelCapacity.class, capacityRepository, entityManager, P4kCatalogue.FUEL_TANKS);
   }
 
   @Override

@@ -304,7 +304,7 @@ a row cost their loading only, no second overhead.
 
 **Acceptance**
 
-- [ ] A complete freight total wins; an incomplete one falls back with the mining exclusion.
+- [x] A complete freight total wins; an incomplete one falls back with the mining exclusion.
 - [ ] The reserve lowers the planned capacity and cannot exceed it.
 - [ ] A loadout that changes no cargo grid leaves the type's value, its fallback included.
 
@@ -507,12 +507,14 @@ far. One ship's money never funds another ship's purchase. No member balance pre
   the gateway orbit; else the gateway station's position; else UEX `/orbits_distances` with the
   gateway orbit as an end, marked estimated; else the leg is unknown.
 - When both are known, a jump point's `largestShipSizeCode` is compared with each ship's `pad_type`
-  (XS < S < M < L < XL). A larger ship closes the tunnel, not the gateway stations, for the request;
-  in a convoy the largest ship decides. A missing value leaves the tunnel open.
+  (TINY < XS < S < M < L < XL). A larger ship closes the tunnel, not the gateway stations, for the
+  request; in a convoy the largest ship decides. No ship has the pad type `TINY`, so a `TINY` tunnel is
+  closed to every ship. A missing value leaves the tunnel open.
 
 **Acceptance**
 
-- [ ] Each step of the chain is taken in order; an XL ship at an L gate gets the closure marker.
+- [ ] Each step of the chain is taken in order; an XL ship at an L gate gets the closure marker, and
+  so does every ship at a `TINY` gate.
 
 ### Engine
 
@@ -784,7 +786,7 @@ Each value keeps its provenance (REQ-P4K-085).
 
 **Acceptance**
 
-- [ ] An import stores each value; an absent radius stays unknown, an explicit zero stays zero.
+- [x] An import stores each value; an absent radius stays unknown, an explicit zero stays zero.
 
 #### REQ-TRADE-047 — The trading lists filter and group commodities by their category
 

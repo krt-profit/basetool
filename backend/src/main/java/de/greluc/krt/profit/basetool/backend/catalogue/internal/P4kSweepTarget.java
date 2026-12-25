@@ -129,7 +129,11 @@ enum P4kSweepTarget {
       P4kKind.CONTRACT_SCENARIO, "GameContractScenario", "e.className", "e.className", "1 = 0"),
 
   /** {@code resource_type}: no other source lists a resource type. */
-  RESOURCE_TYPE(P4kKind.RESOURCE_TYPE, "ResourceType", "e.className", "e.className", "1 = 0");
+  RESOURCE_TYPE(P4kKind.RESOURCE_TYPE, "ResourceType", "e.className", "e.className", "1 = 0"),
+
+  /** {@code cargo_loading_rule}: no other source lists a cargo loading record. */
+  CARGO_LOADING_RULE(
+      P4kKind.CARGO_LOADING_RULE, "CargoLoadingRule", "e.className", "e.className", "1 = 0");
 
   /** The kind. */
   @NotNull private final P4kKind kind;
@@ -174,6 +178,7 @@ enum P4kSweepTarget {
       case CONTRACT -> CONTRACT;
       case CONTRACT_SCENARIO -> CONTRACT_SCENARIO;
       case RESOURCE_TYPE -> RESOURCE_TYPE;
+      case CARGO_LOADING_RULE -> CARGO_LOADING_RULE;
     };
   }
 
@@ -200,13 +205,25 @@ enum P4kSweepTarget {
 
   /**
    * The JPQL that reads the kind's live P4K-known rows, those no sweep stamped, as {@link
-   * P4kKnownRow}s: the base of the sweep and its mass guard (REQ-P4K-012).
+   * P4kKnownRow}s: the rows the sweep checks (REQ-P4K-011).
    *
    * @return the query text
    */
   @NotNull
   String liveRowsQuery() {
     return knownRowsQuery() + " AND e.p4kDeletedAt IS NULL";
+  }
+
+  /**
+   * The JPQL that counts the rows of {@link #liveRowsQuery()}.
+   *
+   * @return the query text, selecting one {@code Long}
+   */
+  @NotNull
+  String liveRowsCountQuery() {
+    return "SELECT COUNT(e) FROM "
+        + entity
+        + " e WHERE e.p4kUuid IS NOT NULL AND e.p4kDeletedAt IS NULL";
   }
 
   /**

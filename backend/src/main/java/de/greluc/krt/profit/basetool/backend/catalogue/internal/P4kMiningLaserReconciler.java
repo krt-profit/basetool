@@ -24,7 +24,6 @@ import static java.util.stream.Collectors.toUnmodifiableSet;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemMiningLaser;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemMiningLaserRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kMiningLaser;
 import jakarta.persistence.EntityManager;
@@ -56,12 +55,7 @@ class P4kMiningLaserReconciler extends P4kItemRowReconciler<GameItemMiningLaser,
   P4kMiningLaserReconciler(
       @NotNull GameItemMiningLaserRepository laserRepository,
       @NotNull EntityManager entityManager) {
-    super(laserRepository, entityManager, "mining lasers");
-  }
-
-  @Override
-  boolean listsEveryValue(@NotNull P4kCatalogueHead head) {
-    return head.isComplete(P4kCatalogue.MINING_LASERS);
+    super(GameItemMiningLaser.class, laserRepository, entityManager, P4kCatalogue.MINING_LASERS);
   }
 
   @Override

@@ -37,9 +37,6 @@ final class P4kFields {
   /** The shape of a stored name key: no {@code @}, no whitespace. */
   private static final Pattern NAME_KEY = Pattern.compile("^[^@\\s]+$");
 
-  /** The prefix the game's localisation writes in place of a missing translation. */
-  static final String MISSING_TRANSLATION = "!";
-
   /** Non-instantiable holder of static helpers. */
   private P4kFields() {}
 
@@ -115,8 +112,7 @@ final class P4kFields {
    * Returns the usable German name of a record.
    *
    * @param name the record's localised name, or {@code null}
-   * @return the stripped German text, or {@code null} when it is absent, blank or the game's
-   *     missing-translation marker (a text starting with {@value #MISSING_TRANSLATION})
+   * @return the stripped German text, or {@code null} when it is absent or blank
    */
   @Nullable
   static String germanName(@Nullable P4kLocalisedText name) {
@@ -125,7 +121,7 @@ final class P4kFields {
       return null;
     }
     String stripped = de.strip();
-    return stripped.isEmpty() || stripped.startsWith(MISSING_TRANSLATION) ? null : stripped;
+    return stripped.isEmpty() ? null : stripped;
   }
 
   /**

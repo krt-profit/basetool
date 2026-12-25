@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepositor
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
 import java.util.Optional;
@@ -41,7 +42,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -116,7 +116,7 @@ class P4kFuelCapacityImportTest {
     ObjectNode second = tankInShip();
     container(second, TANK, "20");
 
-    runs.apply(P4kTestCatalogues.bytes(second), true);
+    runs.apply(P4kTestCatalogues.bytes(second), true, true);
 
     assertThat(capacity(TANK).orElseThrow().getCapacityScu()).isEqualTo(20.0);
     assertThat(capacity(SALVAGE_HEAD)).isEmpty();
@@ -138,11 +138,27 @@ class P4kFuelCapacityImportTest {
         .filteredOn(change -> P4kFuelCapacityReconciler.FIELD.equals(change.getFieldName()))
         .extracting(
             P4kImportChange::getKind, P4kImportChange::getChangeType, P4kImportChange::getNewValue)
-        .containsExactly(
-            tuple(P4kKind.ITEM, P4kChangeType.UNKNOWN_VALUE, P4kFuelCapacityReconciler.UNREADABLE));
+        .containsExactly(tuple(P4kKind.ITEM, P4kChangeType.UNKNOWN_VALUE, "unreadable"));
     assertThat(capacity(TANK).orElseThrow().getCapacityScu()).isEqualTo(14.3);
     assertThat(shipTypeRepository.findByP4kUuid(SHIP).orElseThrow().getFuelHydrogen())
         .isEqualTo(14.3);
+  }
+
+  @Test
+  void rowsPastTheMassGuard_areKept_andReported() {
+    GameItem unlisted = saved("Krt Guarded Item");
+    capacityRepository.save(new GameItemFuelCapacity(unlisted.getId(), 3.0, null));
+    byte[] catalogue = P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE);
+
+    UUID runId = runs.apply(catalogue, true).runId();
+
+    assertThat(capacityRepository.findById(unlisted.getId())).isPresent();
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .filteredOn(change ->
+            change.getChangeType() == P4kChangeType.SWEEP_SKIPPED
+                && P4kCatalogue.FUEL_TANKS.equals(change.getClassName()))
+        .extracting(P4kImportChange::getFieldName)
+        .containsExactly(P4kSweepOutcome.SKIPPED_MASS_GUARD.name());
   }
 
   @Test
@@ -152,7 +168,7 @@ class P4kFuelCapacityImportTest {
     ObjectNode root = tankInShip();
     container(root, TANK, "14.3");
 
-    runs.apply(P4kTestCatalogues.bytes(root), true);
+    runs.apply(P4kTestCatalogues.bytes(root), true, true);
 
     assertThat(capacityRepository.findById(unlisted.getId())).isEmpty();
   }
@@ -249,8 +265,7 @@ class P4kFuelCapacityImportTest {
   }
 
   /**
-   * Builds the reduced fixture with {@link #TANK} a hydrogen fuel tank on the ship's tank port and
-   * an empty, fully selected container dataset.
+   * Builds the reduced fixture with {@link #TANK} a hydrogen fuel tank on the ship's tank port.
    *
    * @return the envelope
    */
@@ -262,13 +277,6 @@ class P4kFuelCapacityImportTest {
         P4kReducedRecords.port(P4kReducedRecords.loadout(root, SHIP), TANK_PORT),
         "itemGuid",
         TANK.toString());
-    ObjectNode catalog = P4kReducedRecords.catalog(root);
-    ((ObjectNode) catalog.get("configurations")).putArray("resourceContainers");
-    ((ArrayNode) catalog.get("completeness"))
-        .addObject()
-        .put("path", CONTAINERS)
-        .put("rows", 0)
-        .put("selection", "fuelTankOwners");
     return root;
   }
 

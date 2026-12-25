@@ -26,12 +26,15 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFactGroup;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatSource;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.assertj.core.data.Offset;
@@ -445,6 +448,39 @@ class P4kReducedItemFactsTest {
                 + "','states':["
                 + String.join(",", states)
                 + "]}"));
+  }
+
+  @Test
+  void aRowWithAnUnreadableCell_givesNoFactOfItsGroup_andNamesTheCell() {
+    shield(
+        "'spare':{'state':'unreadable','value':null,'containsEncryptedSource':false},",
+        ranges(0, 6));
+    quantumDrive("100000", "");
+
+    P4kItemFacts facts = facts();
+
+    assertThat(facts.unstated()).containsAll(GameItemFactGroup.SHIELD.facts());
+    assertThat(facts.values().keySet())
+        .doesNotContainAnyElementsOf(GameItemFactGroup.SHIELD.facts())
+        .contains(GameItemFact.QUANTUM_JUMP_RANGE);
+    assertThat(Objects.requireNonNull(stats.build(OWNER, "Shield")).unreadable())
+        .containsExactly(Map.entry(P4kStatSource.SHIELD, Set.of("shieldGenerators.spare")));
+  }
+
+  @Test
+  void aSuitArmourWhoseMacroLinkIsNoGuid_leavesItsFactsUnstated_andNamesTheCell() {
+    stats.accept(
+        P4kReducedItemStats.Paths.SUIT_ARMOR,
+        json(
+            "{'ownerGuid':'"
+                + OWNER
+                + "','damageResistance':{'state':'present','containsEncryptedSource':false,"
+                + "'value':{'guid':'HeavyArmor','status':'present'}}}"));
+
+    assertThat(facts().unstated()).containsAll(GameItemFactGroup.SUIT_ARMOR.facts());
+    assertThat(Objects.requireNonNull(stats.build(OWNER, "Char_Armor_Torso")).unreadable())
+        .containsExactly(
+            Map.entry(P4kStatSource.SUIT_ARMOR, Set.of("suitArmor.damageResistance.guid")));
   }
 
   @Test

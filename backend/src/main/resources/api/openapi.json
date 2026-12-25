@@ -12064,7 +12064,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE", "CARGO_LOADING_RULE" ]
           }
         }, {
           "in" : "query",
@@ -13330,7 +13330,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE", "CARGO_LOADING_RULE" ]
           }
         }, {
           "in" : "query",
@@ -13972,7 +13972,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE", "CARGO_LOADING_RULE" ]
           }
         }, {
           "in" : "query",
@@ -14777,7 +14777,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE", "CARGO_LOADING_RULE" ]
           }
         }, {
           "in" : "query",
@@ -102535,6 +102535,22 @@
         },
         "required" : [ "keys", "version" ]
       },
+      "Hold" : {
+        "type" : "object",
+        "properties" : {
+          "dataset" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE", "CARGO_LOADING_RULE" ]
+          },
+          "known" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "HomeLocationOptionDto" : {
         "type" : "object",
         "properties" : {
@@ -105549,7 +105565,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE", "CARGO_LOADING_RULE" ]
           },
           "matched" : {
             "type" : "integer",
@@ -110643,7 +110659,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE", "CARGO_LOADING_RULE" ]
           },
           "listIndex" : {
             "type" : "integer",
@@ -110693,7 +110709,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE", "CARGO_LOADING_RULE" ]
           },
           "lastAppliedRunId" : {
             "type" : "string",
@@ -110788,7 +110804,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE", "CARGO_LOADING_RULE" ]
           },
           "matchKey" : {
             "type" : "string",
@@ -110835,6 +110851,9 @@
       "P4kImportJobDto" : {
         "type" : "object",
         "properties" : {
+          "applied" : {
+            "type" : "boolean"
+          },
           "buildCheck" : {
             "$ref" : "#/components/schemas/BuildCheck"
           },
@@ -110847,6 +110866,10 @@
           },
           "errorMessage" : {
             "type" : "string"
+          },
+          "failureReason" : {
+            "type" : "string",
+            "enum" : [ "INTERRUPTED", "CATALOGUE_LOCKED", "OLDER_BUILD", "SAME_BUILD", "UNREADABLE", "TOO_LARGE", "UNSUPPORTED" ]
           },
           "fileSizeBytes" : {
             "type" : "integer",
@@ -110863,6 +110886,9 @@
           "kind" : {
             "type" : "string",
             "enum" : [ "PREVIEW", "APPLY" ]
+          },
+          "outdated" : {
+            "type" : "boolean"
           },
           "overrideAppliedBuild" : {
             "type" : "boolean"
@@ -110893,6 +110919,10 @@
       "P4kImportResultDto" : {
         "type" : "object",
         "properties" : {
+          "basedOnRunId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "blueprintCategories" : {
             "$ref" : "#/components/schemas/Counts"
           },
@@ -110904,6 +110934,9 @@
           },
           "build" : {
             "$ref" : "#/components/schemas/Build"
+          },
+          "cargoLoadingRules" : {
+            "$ref" : "#/components/schemas/Counts"
           },
           "commodities" : {
             "$ref" : "#/components/schemas/Counts"
@@ -110935,6 +110968,10 @@
           },
           "manufacturers" : {
             "$ref" : "#/components/schemas/Counts"
+          },
+          "massGuardIgnored" : {
+            "type" : "string",
+            "enum" : [ "PREVIEW_OUTDATED", "PREVIEW_UNREADABLE", "REMOVAL_GREW" ]
           },
           "massGuardPercent" : {
             "type" : "integer",
@@ -110970,6 +111007,12 @@
           },
           "shops" : {
             "$ref" : "#/components/schemas/Counts"
+          },
+          "standingHolds" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Hold"
+            }
           },
           "starmapObjects" : {
             "$ref" : "#/components/schemas/Counts"
@@ -111163,7 +111206,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE", "CARGO_LOADING_RULE" ]
           },
           "lastRunId" : {
             "type" : "string",
@@ -111224,7 +111267,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE", "CARGO_LOADING_RULE" ]
           },
           "name" : {
             "type" : "string"
@@ -116472,7 +116515,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE", "CARGO_LOADING_RULE" ]
           },
           "reason" : {
             "type" : "string"
@@ -118124,9 +118167,12 @@
       "Sweep" : {
         "type" : "object",
         "properties" : {
+          "dataset" : {
+            "type" : "string"
+          },
           "kind" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE", "CARGO_LOADING_RULE" ]
           },
           "known" : {
             "type" : "integer",
@@ -118137,6 +118183,10 @@
             "enum" : [ "SWEPT", "SKIPPED_PARTIAL", "SKIPPED_EMPTY", "SKIPPED_DUPLICATE_GUID", "SKIPPED_MASS_GUARD" ]
           },
           "reappeared" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stored" : {
             "type" : "integer",
             "format" : "int32"
           },

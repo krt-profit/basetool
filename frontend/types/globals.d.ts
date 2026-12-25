@@ -250,6 +250,8 @@ interface KrtReadOpts {
     signal?: AbortSignal;
     /** Supersede key: a later read with the same key aborts the earlier one still in flight. */
     key?: string;
+    /** Called when the login or a session gate handled the answer. */
+    onGate?: () => void;
 }
 
 /**

@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kRecordCorrections;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
@@ -44,6 +45,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 import org.jetbrains.annotations.NotNull;
@@ -68,6 +70,11 @@ public final class P4kImportContext {
 
   /** Whether unmatched playable items and ships are created (REQ-P4K-009). */
   @Getter private final boolean createItemsAndShips;
+
+  /** What the run's removals are measured against, and which of them the admin released. */
+  @Getter(AccessLevel.PACKAGE)
+  @Setter(AccessLevel.PACKAGE)
+  private P4kMassGuard massGuard = P4kMassGuard.idle();
 
   /** The admin categories the APPLY deleted once no material referenced them (REQ-P4K-025). */
   @Getter @Setter private int adminCategoriesRetired;
@@ -128,6 +135,9 @@ public final class P4kImportContext {
    */
   private final P4kPreviewKeys previewKeys = new P4kPreviewKeys();
 
+  /** The corrections the run laid over its catalogue, by kind and P4K GUID. */
+  private Map<P4kKind, Map<UUID, P4kRecordCorrections>> corrections = Map.of();
+
   /** The row ids by P4K GUID the cross-kind references of the run read, per kind. */
   private final Map<P4kKind, P4kRowIds> rowIds = new EnumMap<>(P4kKind.class);
 
@@ -145,8 +155,8 @@ public final class P4kImportContext {
   public record NameClaim(@Nullable UUID rowId) {}
 
   /**
-   * Creates the context of a preview: it writes nothing, has no run and counts what "create new
-   * items and ships" would create (REQ-P4K-009).
+   * Creates the context of a preview: it writes nothing, has no run, counts what "create new items
+   * and ships" would create (REQ-P4K-009) and overrides no mass guard.
    *
    * @param catalogue the catalogue, scanned for repeated class names and names
    * @param now the time the preview runs at
@@ -158,7 +168,8 @@ public final class P4kImportContext {
       @NotNull P4kCatalogue catalogue,
       @NotNull Instant now,
       @NotNull Set<P4kReviewKey> adminClosed) {
-    return new P4kImportContext(catalogue, false, now, null, true, adminClosed);
+    return new P4kImportContext(
+        catalogue, false, now, null, new P4kApplyChoices(true, false, false), adminClosed);
   }
 
   /**
@@ -167,7 +178,7 @@ public final class P4kImportContext {
    * @param catalogue the catalogue, scanned for repeated class names and names
    * @param now the apply time stamped on matched rows
    * @param runId the run being recorded
-   * @param createItemsAndShips whether unmatched playable items and ships are created
+   * @param choices the boxes the admin ticked
    * @param adminClosed the stored review cases an admin closed, which the run does not report again
    * @return the context
    */
@@ -176,9 +187,9 @@ public final class P4kImportContext {
       @NotNull P4kCatalogue catalogue,
       @NotNull Instant now,
       @NotNull UUID runId,
-      boolean createItemsAndShips,
+      @NotNull P4kApplyChoices choices,
       @NotNull Set<P4kReviewKey> adminClosed) {
-    return new P4kImportContext(catalogue, true, now, runId, createItemsAndShips, adminClosed);
+    return new P4kImportContext(catalogue, true, now, runId, choices, adminClosed);
   }
 
   /**
@@ -188,7 +199,7 @@ public final class P4kImportContext {
    * @param apply whether the run writes
    * @param now the apply time
    * @param runId the run of an APPLY, {@code null} for a preview
-   * @param createItemsAndShips whether unmatched playable items and ships are created
+   * @param choices the boxes the run follows
    * @param adminClosed the stored review cases an admin closed
    */
   private P4kImportContext(
@@ -196,12 +207,12 @@ public final class P4kImportContext {
       boolean apply,
       @NotNull Instant now,
       @Nullable UUID runId,
-      boolean createItemsAndShips,
+      @NotNull P4kApplyChoices choices,
       @NotNull Set<P4kReviewKey> adminClosed) {
     this.apply = apply;
     this.now = now;
     this.runId = runId;
-    this.createItemsAndShips = createItemsAndShips;
+    this.createItemsAndShips = choices.createItemsAndShips();
     this.report = new P4kImportReport(adminClosed);
     indexRepeated(P4kKind.ITEM, catalogue.items());
     indexRepeated(P4kKind.SHIP, catalogue.ships());
@@ -209,6 +220,30 @@ public final class P4kImportContext {
     indexRepeated(P4kKind.BLUEPRINT, catalogue.blueprints());
     indexRepeated(P4kKind.RESOURCE_GROUP, catalogue.resourceGroups());
     indexRepeated(P4kKind.BLUEPRINT_CATEGORY, catalogue.blueprintCategories());
+  }
+
+  /**
+   * Keeps the corrections laid over the catalogue for the run's reconcilers.
+   *
+   * @param applied the corrections by kind and P4K GUID
+   */
+  void indexCorrections(@NotNull Map<P4kKind, Map<UUID, P4kRecordCorrections>> applied) {
+    corrections = Map.copyOf(applied);
+  }
+
+  /**
+   * Returns the corrections laid over a record.
+   *
+   * @param kind the kind
+   * @param guid the record's GUID text, or {@code null}
+   * @return its corrections, {@link P4kRecordCorrections#NONE} without any
+   */
+  @NotNull
+  P4kRecordCorrections corrections(@NotNull P4kKind kind, @Nullable String guid) {
+    UUID parsed = P4kGuids.parse(guid);
+    return parsed == null
+        ? P4kRecordCorrections.NONE
+        : corrections.getOrDefault(kind, Map.of()).getOrDefault(parsed, P4kRecordCorrections.NONE);
   }
 
   /**

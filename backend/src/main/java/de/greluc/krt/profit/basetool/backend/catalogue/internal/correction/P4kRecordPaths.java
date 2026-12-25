@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.correction;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
@@ -33,6 +34,7 @@ import java.util.Set;
 import java.util.function.UnaryOperator;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 import org.jetbrains.annotations.UnmodifiableView;
 
 /**
@@ -69,8 +71,16 @@ final class P4kRecordPaths {
    *
    * @param type the generic Java type of the value
    * @param gameText whether the value is or lies in a game text other than a display name
+   * @param holder the record class whose component holds the value, or the list with it
+   * @param component the component's name
+   * @param entry whether the value is an entry of the component's list
    */
-  record Target(@NotNull Type type, boolean gameText) {}
+  record Target(
+      @NotNull Type type,
+      boolean gameText,
+      @NotNull Class<?> holder,
+      @NotNull String component,
+      boolean entry) {}
 
   /**
    * Resolves what a path reaches in a record class, without a record.
@@ -93,9 +103,11 @@ final class P4kRecordPaths {
           "The record's GUID is its address, not a corrected value.");
     }
     Type type = root;
+    Class<?> holder = root;
     boolean gameText = false;
     for (P4kCorrectionPath.Segment segment : path.segments()) {
-      RecordComponent component = component(recordClass(type, segment), segment.component());
+      holder = recordClass(type, segment);
+      RecordComponent component = component(holder, segment.component());
       if (component.getType() == P4kValueOrigin.class) {
         throw new IllegalArgumentException("An origin is no corrected value: " + path.text());
       }
@@ -121,7 +133,12 @@ final class P4kRecordPaths {
     if (!SCALARS.contains(leaf) && !leaf.isRecord()) {
       throw new IllegalArgumentException("No correction holds a " + leaf.getSimpleName() + ".");
     }
-    return new Target(type, gameText);
+    return new Target(
+        type,
+        gameText,
+        holder,
+        path.segments().getLast().component(),
+        index != null || path.endsAtEntry());
   }
 
   /**
@@ -172,6 +189,7 @@ final class P4kRecordPaths {
    * @param index the list entry, or {@code null} for the value itself
    * @param value the new value, of the path's {@link Target} type
    * @return the record with the value replaced
+   * @throws IllegalArgumentException when a record on the way cannot hold the value
    */
   @NotNull
   static Record replace(
@@ -195,6 +213,58 @@ final class P4kRecordPaths {
   @NotNull
   static Record remove(@NotNull Record root, @NotNull P4kCorrectionPath path, int index) {
     return rebuild(root, path.segments(), 0, list -> edited((List<?>) list, index, null, true));
+  }
+
+  /**
+   * A value a path reaches in an entry of a list.
+   *
+   * @param list the list
+   * @param entry the entry
+   * @param rest the path from the entry to the value, which leads through no further list
+   */
+  record InEntry(
+      @NotNull List<Record> list, @NotNull Record entry, @NotNull P4kCorrectionPath rest) {}
+
+  /**
+   * Finds the entry of a list a path leads into.
+   *
+   * @param root the record
+   * @param path the path
+   * @param place the list's place, its components joined by {@code .}
+   * @return the entry, or {@code null} when the path does not lead to a value of one entry
+   */
+  @Nullable
+  static InEntry inEntry(
+      @NotNull Record root, @NotNull P4kCorrectionPath path, @NotNull String place) {
+    List<P4kCorrectionPath.Segment> segments = path.segments();
+    int depth = P4kCorrectionPath.parse(place).segments().size();
+    if (segments.size() <= depth || !path.place(depth).equals(place)) {
+      return null;
+    }
+    P4kCorrectionPath.Selector selector = segments.get(depth - 1).selector();
+    P4kCorrectionPath rest = new P4kCorrectionPath(segments.subList(depth, segments.size()));
+    if (selector == null || rest.segments().stream().anyMatch(below -> below.selector() != null)) {
+      return null;
+    }
+    List<Record> entries = entries(root, place);
+    int position = position(entries, selector);
+    return position < 0 ? null : new InEntry(entries, entries.get(position), rest);
+  }
+
+  /**
+   * Reads the entries of a list of records.
+   *
+   * @param root the record
+   * @param place the list's place, its components joined by {@code .}
+   * @return the entries, empty when the record holds no such list
+   */
+  @NotNull
+  @Unmodifiable
+  static List<Record> entries(@NotNull Record root, @NotNull String place) {
+    Located located = read(root, P4kCorrectionPath.parse(place), null);
+    return located != null && located.value() instanceof List<?> list
+        ? list.stream().map(P4kRecordPaths::unwrapValue).map(Record.class::cast).toList()
+        : List.of();
   }
 
   /**
@@ -314,6 +384,7 @@ final class P4kRecordPaths {
    * @param replacedComponent the component
    * @param value its new value
    * @return the copy, built through the canonical constructor
+   * @throws IllegalArgumentException when the record cannot hold the value
    */
   @NotNull
   private static Record with(
@@ -330,6 +401,12 @@ final class P4kRecordPaths {
     }
     try {
       return node.getClass().getDeclaredConstructor(types).newInstance(values);
+    } catch (InvocationTargetException e) {
+      throw new IllegalArgumentException(
+          node.getClass().getSimpleName()
+              + " cannot hold the value of "
+              + replacedComponent.getName(),
+          e);
     } catch (ReflectiveOperationException e) {
       throw new IllegalStateException("Cannot rebuild " + node.getClass().getSimpleName(), e);
     }

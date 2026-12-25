@@ -89,13 +89,9 @@ class P4kPledgeReconciler {
    *
    * @param catalogue the catalogue
    * @param context the run, already reconciled and swept
-   * @param overrideMassGuard whether the admin ticked "apply marking anyway"
    * @return whether the dataset part applied only because of the override
    */
-  boolean reconcile(
-      @NotNull P4kCatalogue catalogue,
-      @NotNull P4kImportContext context,
-      boolean overrideMassGuard) {
+  boolean reconcile(@NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
     List<ShipType> rows = shipTypes.findAll();
     Map<Integer, ShipTypeRsiIdentity> stored = new HashMap<>();
     identities.findAll().forEach(identity -> stored.put(identity.getRsiId(), identity));
@@ -105,7 +101,11 @@ class P4kPledgeReconciler {
     P4kShipStorePledges pledges = catalogue.shipStorePledges();
     P4kImportReport report = context.getReport();
     if (!pledges.isPresent()) {
-      report.sweep(P4kKind.SHIP_PLEDGE, P4kSweepOutcome.SKIPPED_EMPTY, listed.size(), 0);
+      report.sweep(
+          P4kKind.SHIP_PLEDGE,
+          P4kSweepOutcome.SKIPPED_EMPTY,
+          P4kMassGuard.Base.of(listed.size()),
+          0);
       return false;
     }
     boolean complete = catalogue.head().isComplete(P4kKind.SHIP_PLEDGE);
@@ -120,15 +120,18 @@ class P4kPledgeReconciler {
     boolean guarded =
         removesMoreThanHalf(listed.size(), removed.size())
             || newGuidMarks(plan, listed) > MASS_GUARD_NEW_MARKS;
-    if (guarded && !overrideMassGuard) {
+    if (guarded && !context.getMassGuard().releases(P4kKind.SHIP_PLEDGE, null, removed.size())) {
       report.sweep(
-          P4kKind.SHIP_PLEDGE, P4kSweepOutcome.SKIPPED_MASS_GUARD, listed.size(), removed.size());
+          P4kKind.SHIP_PLEDGE,
+          P4kSweepOutcome.SKIPPED_MASS_GUARD,
+          P4kMassGuard.Base.of(listed.size()),
+          removed.size());
       return false;
     }
     report.sweep(
         P4kKind.SHIP_PLEDGE,
         complete ? P4kSweepOutcome.SWEPT : P4kSweepOutcome.SKIPPED_PARTIAL,
-        listed.size(),
+        P4kMassGuard.Base.of(listed.size()),
         removed.size());
     apply(plan, rows, stored, removed, context);
     return guarded;

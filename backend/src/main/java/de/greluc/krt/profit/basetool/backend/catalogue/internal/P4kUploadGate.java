@@ -40,7 +40,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * The synchronous upload gate (REQ-P4K-001, REQ-P4K-002, ADR-0335, ADR-0446): it accepts only a
- * complete LIVE export of the reduced Basetool catalogue of p4kx 0.5.2 or later that names its
+ * complete LIVE export of the reduced Basetool catalogue of p4kx 0.5.6 or later that names its
  * Build, as plain, gzip or zstd JSON within the size limits of the upload, its decompressed
  * content, its held part and each of its loadout rows. The Channel rule is hard-wired; no property
  * or profile changes it.
@@ -123,11 +123,15 @@ public class P4kUploadGate {
       if (headRefusal != null) {
         return Inspection.refused(headRefusal);
       }
-      try (InputStream in = P4kCompression.openDecompressed(upload, limit)) {
+      try (P4kUnstorableTextScan in =
+          new P4kUnstorableTextScan(P4kCompression.openDecompressed(upload, limit))) {
         reader.drain(
             in,
             properties.heldLimitBytes(),
             new P4kStreamedRowLimit(properties.loadoutRowLimitBytes()));
+        if (in.isFound()) {
+          return Inspection.refused(P4kRejectionReason.UNSTORABLE_TEXT);
+        }
       }
       return new Inspection(null, head.build());
     } catch (P4kContentTooLargeException _) {

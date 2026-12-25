@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKindCompleteness;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -34,7 +35,8 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * Maps the selections of the reduced catalogue's {@code completeness} rows onto the completeness
  * per kind of the model: a kind is complete when the export is complete and every dataset it is
- * built from is listed with the full selection.
+ * built from holds rows and is listed with the full selection. The selection alone does not tell:
+ * p4kx states {@code all} for a dataset whose component type the game no longer has as well.
  */
 final class P4kReducedCompleteness {
 
@@ -45,8 +47,8 @@ final class P4kReducedCompleteness {
    * The restricted selections that still list every record a kind is built from: the loadouts of
    * ship and vehicle roots are every loadout the import stores, the placements of bound starmap
    * objects are every placement an object the import stores can have, the containers of fuel tank
-   * owners are every container a fuel tank holds, and the lasers of exported items are every laser
-   * an item can have.
+   * owners are every container a fuel tank holds, the lasers of exported items are every laser an
+   * item can have, and the explosives of missiles are every explosion a missile item can have.
    */
   private static final Map<String, String> SUFFICIENT_SELECTIONS =
       Map.of(
@@ -57,7 +59,9 @@ final class P4kReducedCompleteness {
           P4kReducedFuelTanks.CONTAINERS,
           P4kReducedFuelTanks.SELECTION,
           P4kReducedMiningLasers.LASERS,
-          P4kReducedMiningLasers.SELECTION);
+          P4kReducedMiningLasers.SELECTION,
+          P4kReducedLoadoutValues.EXPLOSIVES,
+          P4kReducedLoadoutValues.EXPLOSIVES_SELECTION);
 
   /**
    * The datasets each kind of the model and the items' default mounts are built from; a kind counts
@@ -111,6 +115,7 @@ final class P4kReducedCompleteness {
               P4kKind.CONTRACT_SCENARIO.getCatalogueField(), P4kReducedContractScenarios.PATHS),
           Map.entry(P4kCatalogue.PAINTS, Set.of(P4kReducedListings.PAINTS)),
           Map.entry(P4kKind.RESOURCE_TYPE.getCatalogueField(), Set.of(P4kReducedResources.TYPES)),
+          Map.entry(P4kKind.CARGO_LOADING_RULE.getCatalogueField(), P4kReducedCargoLoading.PATHS),
           Map.entry(P4kCatalogue.LOADOUTS, Set.of(P4kCatalogue.LOADOUTS)),
           Map.entry(P4kCatalogue.DEFAULT_MOUNTS, Set.of(P4kCatalogue.LOADOUTS)),
           Map.entry(P4kCatalogue.FUEL_TANKS, Set.of(P4kReducedFuelTanks.CONTAINERS)),
@@ -124,6 +129,16 @@ final class P4kReducedCompleteness {
                   P4kReducedCargoGrids.FACILITIES,
                   P4kReducedCargoGrids.MOUNTS,
                   P4kReducedItems.DEFINITIONS)),
+          Map.entry(
+              P4kCatalogue.CARGO_GRIDS,
+              Set.of(P4kReducedCargoGrids.FACILITIES, P4kReducedItems.DEFINITIONS)),
+          Map.entry(P4kCatalogue.MISSILES, Set.of(P4kReducedLoadoutValues.EXPLOSIVES)),
+          Map.entry(
+              P4kCatalogue.RESOURCE_OUTPUT, Set.of(P4kReducedItemStats.Paths.RESOURCE_COMPONENTS)),
+          Map.entry(P4kCatalogue.SIGNATURES, Set.of(P4kReducedItemStats.Paths.RESOURCE_COMPONENTS)),
+          Map.entry(
+              P4kCatalogue.FLIGHT_CONTROLLERS, Set.of(P4kReducedLoadoutValues.FLIGHT_CONTROL)),
+          Map.entry(P4kCatalogue.PILOT_CONTROL, Set.of(P4kReducedLoadoutValues.TURRETS)),
           Map.entry(P4kCatalogue.STORAGE_REGISTRATIONS, Set.of(P4kReducedStorage.INVENTORIES)),
           Map.entry(P4kCatalogue.EARNED_SCOPES, Set.of(P4kReducedReputation.CONTRACTS)));
 
@@ -169,25 +184,61 @@ final class P4kReducedCompleteness {
    * Maps the selections of the completeness rows onto the kinds.
    *
    * @param selections the selection of each dataset, from its first completeness row
+   * @param filled the datasets the export could read and lists at least one row of
    * @param exportComplete whether the export read every entry it asked for
    * @return the completeness per catalogue field of the model
    */
   @NotNull
   @Unmodifiable
   static Map<String, P4kKindCompleteness> of(
-      @NotNull Map<String, String> selections, boolean exportComplete) {
+      @NotNull Map<String, String> selections,
+      @NotNull Set<String> filled,
+      boolean exportComplete) {
     Map<String, P4kKindCompleteness> out = new HashMap<>();
     SOURCES.forEach((field, paths) -> {
       boolean allRows = ALL_ROWS.contains(field);
-      boolean complete =
+      boolean full =
           exportComplete
               && paths.stream().allMatch(path -> isFull(path, selections.get(path), allRows));
-      out.put(
-          field,
-          new P4kKindCompleteness(
-              complete ? P4kKindCompleteness.COMPLETE : P4kKindCompleteness.PARTIAL, null));
+      out.put(field, new P4kKindCompleteness(status(filled.containsAll(paths), full), null));
     });
     return Map.copyOf(out);
+  }
+
+  /**
+   * Takes away the completeness of everything built from datasets that do not tell of every record.
+   *
+   * @param completeness the completeness per catalogue field
+   * @param datasets the dataset paths
+   * @return the completeness with each complete field built from one of them partial
+   */
+  @NotNull
+  @Unmodifiable
+  static Map<String, P4kKindCompleteness> without(
+      @NotNull Map<String, P4kKindCompleteness> completeness, @NotNull Set<String> datasets) {
+    Map<String, P4kKindCompleteness> out = new HashMap<>(completeness);
+    out.replaceAll((field, stated) -> {
+      boolean touched = !Collections.disjoint(SOURCES.getOrDefault(field, Set.of()), datasets);
+      return touched && stated.isComplete()
+          ? new P4kKindCompleteness(P4kKindCompleteness.PARTIAL, null)
+          : stated;
+    });
+    return Map.copyOf(out);
+  }
+
+  /**
+   * Names the completeness of a kind.
+   *
+   * @param filled whether every dataset of the kind holds rows
+   * @param full whether the export lists every row of them
+   * @return the status
+   */
+  @NotNull
+  private static String status(boolean filled, boolean full) {
+    if (!filled) {
+      return P4kKindCompleteness.EMPTY;
+    }
+    return full ? P4kKindCompleteness.COMPLETE : P4kKindCompleteness.PARTIAL;
   }
 
   /**

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPortTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameTexts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
@@ -26,8 +27,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutPortDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kMountFlags;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortEditability;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortSource;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortTypeDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortVisibility;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import jakarta.persistence.EntityManager;
@@ -40,10 +44,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnmodifiableView;
+import org.springframework.util.StringUtils;
 
 /**
  * One run's pass over the loadouts of one kind of owner, ships or items (REQ-P4K-040, REQ-P4K-101):
@@ -59,6 +66,12 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
 
   /** The catalogue field reported for an unknown port {@code source}. */
   private static final String SOURCE = "source";
+
+  /** The catalogue field reported for a port's unknown {@code editability}. */
+  private static final String EDITABILITY = "mountFlags.editability";
+
+  /** The catalogue field reported for a port's unknown {@code visibility}. */
+  private static final String VISIBILITY = "visibility";
 
   /** The separator between an item type and its subtype in {@code types}. */
   private static final String SUB_TYPE_SEPARATOR = ".";
@@ -98,6 +111,18 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
 
   /** The new digests of the trees to rewrite that are not written yet, by owner. */
   private final Map<UUID, byte[]> pendingDigests = new LinkedHashMap<>();
+
+  /** The flags p4kx does not interpret, each with the ports that carry it. */
+  private final Map<String, PortCount> unknownFlags = new TreeMap<>();
+
+  /** The unknown closed-set values already reported, each once per owner. */
+  private final Set<UnknownValue> unknownValues = new HashSet<>();
+
+  /** The owners whose loadout was checked for what kept it from being read in full. */
+  private final Set<String> checkedForIssues = new HashSet<>();
+
+  /** The port types on neither list of REQ-LOADOUT-029, each with the ports that carry it. */
+  private final Map<String, PortCount> unknownTypes = new TreeMap<>();
 
   /** The trees the run rewrote. */
   private int rewritten;
@@ -191,32 +216,138 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
   abstract void counted(int ports);
 
   /**
-   * Builds and, on an APPLY, queues the tree of one loadout when it belongs to an owner the run
-   * knows; a repeated owner keeps its first tree.
+   * Reports what the import does not know about the ports of one loadout, whoever owns it, then
+   * builds and, on an APPLY, queues its tree when it belongs to an owner the run knows; a repeated
+   * owner keeps its first tree.
    *
    * @param loadout the loadout
    */
   final void accept(@NotNull P4kLoadoutDto loadout) {
+    reportUnknown(listOf(loadout.ports()), loadout.entityGuid());
+    reportIssues(loadout);
     UUID ownerId = owners.id(loadout.entityGuid());
     if (ownerId == null || !stored.add(ownerId)) {
       return;
     }
-    P4kRecord owner = record(loadout.entityGuid());
-    Tree tree = new Tree(ownerId, owner);
+    Tree tree = new Tree(ownerId);
     tree.add(listOf(loadout.ports()), null);
-    List<String> issues = listOf(loadout.issues());
-    if (!issues.isEmpty() || tree.unresolved > 0) {
-      context.getReport().loadoutIssues(kind, owner, issues, tree.unresolved);
-    }
     counted(tree.ports.size());
     if (context.isApply()) {
       rewriteIfChanged(ownerId, tree.ports);
     }
   }
 
-  /** Writes the trees still queued. */
+  /**
+   * Writes the trees still queued and reports each unknown flag and each port type the loadouts do
+   * not know once.
+   */
   final void finish() {
     writePending();
+    report(P4kImportReport.PORT_FLAG_FIELD, unknownFlags);
+    report(P4kImportReport.PORT_TYPE_FIELD, unknownTypes);
+  }
+
+  /**
+   * Reports a loadout that was not read in full, the first one of each owner.
+   *
+   * @param loadout the loadout
+   */
+  private void reportIssues(@NotNull P4kLoadoutDto loadout) {
+    if (!checkedForIssues.add(loadout.entityGuid())) {
+      return;
+    }
+    List<String> issues = listOf(loadout.issues());
+    int unresolved = unresolved(listOf(loadout.ports()));
+    if (!issues.isEmpty() || unresolved > 0) {
+      context.getReport().loadoutIssues(kind, record(loadout.entityGuid()), issues, unresolved);
+    }
+  }
+
+  /**
+   * Counts the ports whose attachment could not be resolved, nested ones included.
+   *
+   * @param ports the ports
+   * @return the unresolved ports
+   */
+  private static int unresolved(@NotNull List<P4kLoadoutPortDto> ports) {
+    int unresolved = 0;
+    for (P4kLoadoutPortDto port : ports) {
+      unresolved += (port.unresolved() == null ? 0 : 1) + unresolved(listOf(port.ports()));
+    }
+    return unresolved;
+  }
+
+  /**
+   * Reports the closed-set values the import does not know, and counts the flags neither p4kx nor
+   * {@link P4kPortFlagWords} knows and the types the loadouts neither offer nor leave out, nested
+   * ports included.
+   *
+   * @param ports the ports
+   * @param ownerGuid the GUID text of their owner
+   */
+  private void reportUnknown(@NotNull List<P4kLoadoutPortDto> ports, @Nullable String ownerGuid) {
+    for (P4kLoadoutPortDto port : ports) {
+      P4kMountFlags flags = port.mountFlags();
+      if (flags != null) {
+        reportUnknown(P4kPortEditability.class, EDITABILITY, flags.editability(), ownerGuid);
+        flags.unknownWords().stream()
+            .filter(word -> !P4kPortFlagWords.isKnown(word))
+            .forEach(word -> count(unknownFlags, word, ownerGuid));
+      }
+      reportUnknown(P4kPortSource.class, SOURCE, port.source(), ownerGuid);
+      reportUnknown(P4kPortVisibility.class, VISIBILITY, port.visibility().value(), ownerGuid);
+      listOf(port.types()).stream()
+          .map(P4kPortTypeDto::type)
+          .filter(StringUtils::hasText)
+          .filter(type -> !LoadoutPortTypes.isKnown(type))
+          .distinct()
+          .forEach(type -> count(unknownTypes, type, ownerGuid));
+      reportUnknown(listOf(port.ports()), ownerGuid);
+    }
+  }
+
+  /**
+   * Reports a closed-set value the import does not know, once per owner.
+   *
+   * @param type the enum of the set
+   * @param field the catalogue field to report
+   * @param raw the wire value, or {@code null}
+   * @param ownerGuid the GUID text of the port's owner
+   * @param <V> the enum type
+   */
+  private <V extends Enum<V> & P4kClosedSet> void reportUnknown(
+      @NotNull Class<V> type,
+      @NotNull String field,
+      @Nullable String raw,
+      @Nullable String ownerGuid) {
+    if (raw != null
+        && P4kClosedSet.parse(type, raw) == null
+        && unknownValues.add(new UnknownValue(ownerGuid, field, raw))) {
+      context.getReport().unknownValue(kind, record(ownerGuid), field, raw);
+    }
+  }
+
+  /**
+   * Counts one more port with a value.
+   *
+   * @param counts the counts by value
+   * @param value the value
+   * @param ownerGuid the GUID text of the port's owner
+   */
+  private void count(
+      @NotNull Map<String, PortCount> counts, @NotNull String value, @Nullable String ownerGuid) {
+    counts.computeIfAbsent(value, _ -> new PortCount(record(ownerGuid))).ports++;
+  }
+
+  /**
+   * Reports the unknown values of one port field.
+   *
+   * @param field the catalogue field
+   * @param values the values with the ports that carry them
+   */
+  private void report(@NotNull String field, @NotNull Map<String, PortCount> values) {
+    values.forEach((value, count) ->
+        context.getReport().unknownPortValue(kind, count.firstOwner, field, value, count.ports));
   }
 
   /**
@@ -377,33 +508,50 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
     return List.copyOf(flat);
   }
 
+  /**
+   * Reads flattened item types back into the catalogue's, the reverse of {@link #types(List)}.
+   *
+   * @param flat the stored types, in stored order
+   * @return the types, neighbouring subtypes of one type joined
+   */
+  @NotNull
+  static List<P4kPortTypeDto> portTypes(@NotNull List<String> flat) {
+    List<P4kPortTypeDto> types = new ArrayList<>();
+    for (String stored : flat) {
+      int separator = stored.indexOf(SUB_TYPE_SEPARATOR);
+      if (separator < 0) {
+        types.add(new P4kPortTypeDto(stored, List.of()));
+        continue;
+      }
+      String type = stored.substring(0, separator);
+      List<String> subTypes = new ArrayList<>();
+      if (!types.isEmpty()
+          && type.equals(types.getLast().type())
+          && !listOf(types.getLast().subTypes()).isEmpty()) {
+        subTypes.addAll(listOf(types.removeLast().subTypes()));
+      }
+      subTypes.add(stored.substring(separator + SUB_TYPE_SEPARATOR.length()));
+      types.add(new P4kPortTypeDto(type, List.copyOf(subTypes)));
+    }
+    return List.copyOf(types);
+  }
+
   /** The ports of one owner's tree while it is built. */
   private final class Tree {
 
     /** The owner. */
     private final UUID ownerId;
 
-    /** The owner's catalogue record, for the report rows. */
-    private final P4kRecord owner;
-
     /** The ports in insertion order: every parent before its children. */
     private final List<P> ports = new ArrayList<>();
-
-    /** The unknown {@code source} values already reported for the owner. */
-    private final Set<String> unknownSources = new HashSet<>();
-
-    /** The ports whose attachment could not be resolved. */
-    private int unresolved;
 
     /**
      * Starts the tree of one owner.
      *
      * @param ownerId the owner
-     * @param owner the owner's catalogue record
      */
-    private Tree(@NotNull UUID ownerId, @NotNull P4kRecord owner) {
+    private Tree(@NotNull UUID ownerId) {
       this.ownerId = ownerId;
-      this.owner = owner;
     }
 
     /**
@@ -431,9 +579,6 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
      */
     @NotNull
     private P port(@NotNull P4kLoadoutPortDto dto, @Nullable UUID parentId, int position) {
-      if (dto.unresolved() != null) {
-        unresolved++;
-      }
       P port = newPort(ownerId);
       port.setId(UUID.randomUUID());
       port.setParentId(parentId);
@@ -443,6 +588,10 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
       port.setMaxSize(P4kFields.nonNegative(dto.maxSize()));
       port.setTypes(types(listOf(dto.types())));
       port.setFlags(List.copyOf(listOf(dto.flags())));
+      port.setVisibility(P4kClosedSet.parse(P4kPortVisibility.class, dto.visibility().value()));
+      port.setVisibilityValueOrigin(
+          port.getVisibility() == null ? null : dto.visibility().origin());
+      mountFlags(port, dto.mountFlags());
       port.setPortTags(List.copyOf(listOf(dto.portTags())));
       port.setRequiredTags(List.copyOf(listOf(dto.requiredTags())));
       port.setDisplayNameKey(StringNormalization.blankToNull(dto.displayNameKey()));
@@ -456,7 +605,21 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
     }
 
     /**
-     * Reads a port's {@code source}, reporting a value the import does not know once per owner.
+     * Sets what a port's flags say about mounting an item.
+     *
+     * @param port the port
+     * @param flags the mount flags, or {@code null} when the catalogue states none
+     */
+    private void mountFlags(@NotNull P port, @Nullable P4kMountFlags flags) {
+      if (flags == null) {
+        return;
+      }
+      port.setMountEditability(P4kClosedSet.parse(P4kPortEditability.class, flags.editability()));
+      port.setMountSwapOnly(flags.swapOnly());
+    }
+
+    /**
+     * Reads a port's {@code source}.
      *
      * @param raw the wire value, or {@code null}
      * @return the stored source, or {@code null} for {@code null} and an unknown value
@@ -464,9 +627,6 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
     @Nullable
     private LoadoutPortSource source(@Nullable String raw) {
       P4kPortSource source = P4kClosedSet.parse(P4kPortSource.class, raw);
-      if (raw != null && source == null && unknownSources.add(raw)) {
-        context.getReport().unknownValue(kind, owner, SOURCE, raw);
-      }
       if (source == null) {
         return null;
       }
@@ -478,6 +638,27 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
         case VEHICLE -> LoadoutPortSource.VEHICLE;
       };
     }
+  }
+
+  /**
+   * An unknown closed-set value of an owner's ports.
+   *
+   * @param ownerGuid the GUID text of the owner
+   * @param field the catalogue field
+   * @param value the wire value
+   */
+  private record UnknownValue(
+      @Nullable String ownerGuid, @NotNull String field, @NotNull String value) {}
+
+  /** The ports that carry one value the run reports once. */
+  @RequiredArgsConstructor
+  private static final class PortCount {
+
+    /** The owner of the first port that carries it, for the report row. */
+    @NotNull private final P4kRecord firstOwner;
+
+    /** How many ports carry it. */
+    private int ports;
   }
 
   /**

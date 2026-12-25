@@ -52,16 +52,22 @@ final class P4kReducedParts {
   /** The datasets read in part, with the union of the fields every part keeps of a row. */
   private static final Map<String, Set<String>> KEPT_FIELDS = keptFieldsByPath();
 
+  private final P4kReducedRowKeys rowKeys = new P4kReducedRowKeys();
   private final P4kReducedTexts texts = new P4kReducedTexts();
   private final P4kReducedItems items = new P4kReducedItems();
   private final P4kReducedItemStats stats = new P4kReducedItemStats();
   private final P4kReducedFuelTanks fuelTanks = new P4kReducedFuelTanks();
   private final P4kReducedMiningLasers miningLasers = new P4kReducedMiningLasers();
   private final P4kReducedItemPorts itemPorts = new P4kReducedItemPorts();
+  private final P4kReducedLoadoutValues loadoutValues = new P4kReducedLoadoutValues();
+  private final P4kReducedPowerPools powerPools = new P4kReducedPowerPools();
   private final P4kReducedCargoGrids cargoGrids = new P4kReducedCargoGrids();
   private final P4kReducedShips ships = new P4kReducedShips();
   private final P4kReducedResources resources = new P4kReducedResources();
+  private final P4kReducedCargoLoading cargoLoading = new P4kReducedCargoLoading();
   private final P4kReducedStarmap starmap = new P4kReducedStarmap();
+  private final P4kReducedJumpPoints jumpPoints = new P4kReducedJumpPoints();
+  private final P4kReducedStarmapAmenities starmapAmenities = new P4kReducedStarmapAmenities();
   private final P4kReducedStorage storage = new P4kReducedStorage();
   private final P4kReducedBlueprints blueprints = new P4kReducedBlueprints();
   private final P4kReducedListings listings = new P4kReducedListings();
@@ -122,10 +128,18 @@ final class P4kReducedParts {
    * @param row the row; for a dataset read in part, its {@link #keptFields} only
    */
   void accept(@NotNull String path, @NotNull JsonNode row) {
+    rowKeys.accept(path, row);
     if (PUBLIC_NAMES.equals(path) || GAME_TEXTS.equals(path)) {
       texts.accept(row);
     } else if (P4kReducedItems.PATHS.contains(path)) {
       items.accept(path, row);
+    } else if (P4kReducedItemStats.Paths.RESOURCE_COMPONENTS.equals(path)) {
+      stats.accept(path, row);
+      loadoutValues.accept(path, row);
+    } else if (P4kReducedLoadoutValues.PATHS.contains(path)) {
+      loadoutValues.accept(path, row);
+    } else if (P4kReducedPowerPools.NETWORKS.equals(path)) {
+      powerPools.accept(row);
     } else if (P4kReducedItemStats.PATHS.contains(path)
         || P4kReducedItemStats.Paths.VEHICLE_ARMOR.equals(path)) {
       stats.accept(path, row);
@@ -141,8 +155,14 @@ final class P4kReducedParts {
       ships.accept(path, row);
     } else if (P4kReducedResources.PATHS.contains(path)) {
       resources.accept(path, row);
+    } else if (P4kReducedCargoLoading.PATHS.contains(path)) {
+      cargoLoading.accept(row);
     } else if (P4kReducedStarmap.PATHS.contains(path)) {
       starmap.accept(path, row);
+    } else if (P4kReducedJumpPoints.PATHS.contains(path)) {
+      jumpPoints.accept(path, row);
+    } else if (P4kReducedStarmapAmenities.AMENITIES.equals(path)) {
+      starmapAmenities.accept(row);
     } else if (P4kReducedStorage.INVENTORIES.equals(path)) {
       storage.accept(row);
     } else if (P4kReducedBlueprints.PATHS.contains(path)) {
@@ -170,13 +190,15 @@ final class P4kReducedParts {
 
   /**
    * Assembles the catalogue; the head gains the completeness of the pledge dataset, which the file
-   * states in the dataset itself rather than in its completeness rows (REQ-P4K-087).
+   * states in the dataset itself rather than in its completeness rows (REQ-P4K-087), and loses that
+   * of every kind built from rows whose key cannot be read (REQ-P4K-003).
    *
-   * @param head the head
+   * @param stated the head as the file states it
    * @return the catalogue
    */
   @NotNull
-  P4kCatalogue build(@NotNull P4kCatalogueHead head) {
+  P4kCatalogue build(@NotNull P4kCatalogueHead stated) {
+    P4kCatalogueHead head = rowKeys.narrow(stated);
     P4kShipStorePledges shipStorePledges = pledges.build();
     Map<P4kCargoShape, P4kValueOrigin> containerShapes = items.containerShapes();
     boolean cargoComplete = head.isComplete(P4kCatalogue.CARGO_CONTAINERS);
@@ -184,17 +206,29 @@ final class P4kReducedParts {
         head.withCompleteness(
             P4kKind.SHIP_PLEDGE, shipStorePledges.isComplete(head.exportComplete())),
         listings.manufacturers(texts),
-        items.build(texts, stats, fuelTanks, miningLasers, itemPorts),
-        ships.build(texts, guid -> cargoGrids.containerSizes(guid, containerShapes, cargoComplete)),
+        items.build(
+            texts,
+            stats,
+            fuelTanks,
+            miningLasers,
+            itemPorts,
+            head.isComplete(P4kKind.ITEM),
+            guid -> loadoutValues.of(guid, cargoGrids.grid(guid, containerShapes))),
+        ships.build(
+            texts,
+            guid -> cargoGrids.containerSizes(guid, containerShapes, cargoComplete),
+            powerPools),
         resources.commodities(texts),
         blueprints.blueprints(texts),
-        starmap.build(texts, storage),
+        starmap.build(
+            texts, storage, jumpPoints, starmapAmenities, head.isComplete(P4kKind.STARMAP_OBJECT)),
         listings.shops(),
         listings.storeSlugs(),
         shipStorePledges,
         listings.paints(),
-        resources.groups(texts),
+        resources.groups(texts, head.isComplete(P4kKind.RESOURCE_GROUP)),
         resources.types(texts),
+        cargoLoading.build(),
         blueprints.categories(texts),
         blueprintPools.build(texts),
         blueprints.references(texts),
@@ -230,12 +264,17 @@ final class P4kReducedParts {
     held.add(P4kReducedItemStats.Paths.VEHICLE_ARMOR);
     held.add(P4kReducedFuelTanks.CONTAINERS);
     held.add(P4kReducedMiningLasers.LASERS);
+    held.addAll(P4kReducedLoadoutValues.PATHS);
+    held.add(P4kReducedPowerPools.NETWORKS);
     held.add(P4kReducedItemPorts.PORTS);
     held.addAll(P4kReducedCargoGrids.PATHS);
     held.addAll(P4kReducedShips.PATHS);
     held.addAll(P4kReducedPledges.PATHS);
     held.addAll(P4kReducedResources.PATHS);
+    held.addAll(P4kReducedCargoLoading.PATHS);
     held.addAll(P4kReducedStarmap.PATHS);
+    held.addAll(P4kReducedJumpPoints.PATHS);
+    held.add(P4kReducedStarmapAmenities.AMENITIES);
     held.add(P4kReducedStorage.INVENTORIES);
     held.addAll(P4kReducedBlueprints.PATHS);
     held.addAll(P4kReducedListings.PATHS);

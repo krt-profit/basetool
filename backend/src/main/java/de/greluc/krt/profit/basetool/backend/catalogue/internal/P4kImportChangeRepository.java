@@ -47,6 +47,25 @@ public interface P4kImportChangeRepository extends JpaRepository<P4kImportChange
       UUID runId, P4kKind kind, P4kChangeType changeType, String fieldName);
 
   /**
+   * Counts the distinct values one field of a run's report rows of one change type names, over all
+   * kinds (REQ-OBS-030).
+   *
+   * @param runId the run
+   * @param changeType the change type
+   * @param fieldName the field name
+   * @return the number of distinct {@code new_value}s
+   */
+  @Query(
+      """
+      SELECT COUNT(DISTINCT c.newValue) FROM P4kImportChange c
+      WHERE c.runId = :runId AND c.changeType = :changeType AND c.fieldName = :fieldName
+      """)
+  long countDistinctNewValues(
+      @Param("runId") UUID runId,
+      @Param("changeType") P4kChangeType changeType,
+      @Param("fieldName") String fieldName);
+
+  /**
    * Lists the report rows of one change type among some runs and GUIDs, for the review list's
    * record names.
    *
@@ -57,6 +76,23 @@ public interface P4kImportChangeRepository extends JpaRepository<P4kImportChange
    */
   List<P4kImportChange> findByChangeTypeAndRunIdInAndGuidIn(
       P4kChangeType changeType, Collection<UUID> runIds, Collection<UUID> guids);
+
+  /**
+   * Lists the rows of one change type the newest applied run reported for some fields.
+   *
+   * @param changeType the change type
+   * @param fieldNames the {@code field_name}s that count
+   * @return the rows, in no particular order
+   */
+  @Query(
+      """
+      SELECT c FROM P4kImportChange c JOIN P4kImportRun r ON r.id = c.runId
+      WHERE c.changeType = :changeType AND c.fieldName IN :fieldNames
+      AND NOT EXISTS (SELECT l.id FROM P4kImportRun l WHERE l.appliedAt > r.appliedAt)
+      """)
+  List<P4kImportChange> findNewestRunsChanges(
+      @Param("changeType") P4kChangeType changeType,
+      @Param("fieldNames") Collection<String> fieldNames);
 
   /**
    * Deletes the rows of one change type and some kinds that every run but one wrote (REQ-P4K-014);

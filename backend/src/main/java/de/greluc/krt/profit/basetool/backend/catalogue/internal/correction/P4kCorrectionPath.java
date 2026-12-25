@@ -41,7 +41,7 @@ public record P4kCorrectionPath(@NotNull @Unmodifiable List<Segment> segments) {
   public static final int MAX_LENGTH = 255;
 
   /** The separator between two segments. */
-  private static final char SEPARATOR = '.';
+  static final char SEPARATOR = '.';
 
   /** Opens a segment's selector. */
   private static final char OPEN = '[';
@@ -127,6 +127,29 @@ public record P4kCorrectionPath(@NotNull @Unmodifiable List<Segment> segments) {
   }
 
   /**
+   * Returns the place of the value: the components without their selectors.
+   *
+   * @return the components joined by {@code .}, e.g. {@code tiers.craftTimeSeconds}
+   */
+  @NotNull
+  public String place() {
+    return place(segments.size());
+  }
+
+  /**
+   * Returns the place the first segments lead to.
+   *
+   * @param length the number of segments
+   * @return their components joined by {@code .}
+   */
+  @NotNull
+  String place(int length) {
+    return segments.subList(0, length).stream()
+        .map(Segment::component)
+        .collect(Collectors.joining(String.valueOf(SEPARATOR)));
+  }
+
+  /**
    * Returns the last segment.
    *
    * @return the segment that names the corrected value
@@ -134,6 +157,15 @@ public record P4kCorrectionPath(@NotNull @Unmodifiable List<Segment> segments) {
   @NotNull
   public Segment last() {
     return segments.getLast();
+  }
+
+  /**
+   * Tells whether the path ends at a list entry its last segment selects.
+   *
+   * @return {@code true} when the corrected value is the entry itself
+   */
+  boolean endsAtEntry() {
+    return last().selector() != null;
   }
 
   /**

@@ -38,7 +38,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The synchronous upload gate accepts only a complete LIVE export of the reduced Basetool catalogue
- * of p4kx 0.5.2 or later that names its Build, within its size limits and the loadout row limit
+ * of p4kx 0.5.6 or later that names its Build, within its size limits and the loadout row limit
  * (REQ-P4K-001, REQ-P4K-002).
  */
 class P4kUploadGateTest {
@@ -47,7 +47,7 @@ class P4kUploadGateTest {
   private static final long DECOMPRESSED_LIMIT = 1_000_000_000L;
 
   /** A held limit the fixtures stay below. */
-  private static final long HELD_LIMIT = 256_000_000L;
+  private static final long HELD_LIMIT = 512_000_000L;
 
   /** A loadout row limit far above the reduced fixture's largest loadout row. */
   private static final int ROW_LIMIT = 100_000;
@@ -236,8 +236,8 @@ class P4kUploadGateTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"0.5.1", "0.5.2-rc.1", "0.4.9", "0.5", "v0.5.2", ""})
-  void anExportOfAP4kxBefore052OrOfNoVersion_isRefusedAsSchemaVersion(String toolVersion) {
+  @ValueSource(strings = {"0.5.5", "0.5.2", "0.5.6-rc.1", "0.4.9", "0.5", "v0.5.6", ""})
+  void anExportOfAP4kxBefore056OrOfNoVersion_isRefusedAsSchemaVersion(String toolVersion) {
     ObjectNode root = P4kTestCatalogues.tree();
     source(root).put("toolVersion", toolVersion);
 
@@ -253,7 +253,7 @@ class P4kUploadGateTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"0.5.3", "0.6.0", "1.0.0+build.7"})
+  @ValueSource(strings = {"0.5.7", "0.6.0", "1.0.0+build.7"})
   void anExportOfALaterP4kx_isAccepted(String toolVersion) {
     ObjectNode root = P4kTestCatalogues.tree();
     source(root).put("toolVersion", toolVersion);
@@ -305,6 +305,25 @@ class P4kUploadGateTest {
     exportHealth(root).put("status", "partial");
 
     assertRefused(root, P4kRejectionReason.INCOMPLETE_EXPORT);
+  }
+
+  @Test
+  void aTextWithTheCharacterZero_isRefused_whereverItStands() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    exportHealth(root).put("krtNote", "Krt\u0000Note");
+
+    assertThatThrownBy(() -> gate().check(P4kTestCatalogues.bytes(root)))
+        .isInstanceOfSatisfying(
+            P4kUploadRejectedException.class,
+            e -> assertThat(e.getReason().tagValue()).isEqualTo("unstorable_text"));
+  }
+
+  @Test
+  void aTextThatSpellsTheEscapeOfTheCharacterZero_isAccepted() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    exportHealth(root).put("krtNote", "Krt\\u0000Note");
+
+    assertThat(gate().check(P4kTestCatalogues.bytes(root))).isNotNull();
   }
 
   @Test

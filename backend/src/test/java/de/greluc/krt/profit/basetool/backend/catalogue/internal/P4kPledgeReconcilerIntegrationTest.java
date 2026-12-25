@@ -111,7 +111,7 @@ class P4kPledgeReconcilerIntegrationTest {
     P4kCatalogue catalogue = catalogue(List.of(entry), true);
     P4kImportContext context = apply(catalogue, false);
 
-    assertThat(pledgeReconciler.reconcile(catalogue, context, false)).isFalse();
+    assertThat(pledgeReconciler.reconcile(catalogue, context)).isFalse();
 
     assertThat(mark(row)).isEqualTo(new Mark(true, "IN_PRODUCTION"));
     assertThat(identityRepository.findByShipTypeIdOrderByRsiId(row.getId()))
@@ -136,10 +136,10 @@ class P4kPledgeReconcilerIntegrationTest {
   void aSecondRunOfTheSameDataset_findsTheRowByItsRsiId_andChangesNothing() {
     ShipType row = row("Again");
     P4kCatalogue catalogue = catalogue(List.of(entry(slug("Again"), null, null, IN_CONCEPT)), true);
-    pledgeReconciler.reconcile(catalogue, apply(catalogue, false), false);
+    pledgeReconciler.reconcile(catalogue, apply(catalogue, false));
     P4kImportContext second = apply(catalogue, false);
 
-    assertThat(pledgeReconciler.reconcile(catalogue, second, false)).isFalse();
+    assertThat(pledgeReconciler.reconcile(catalogue, second)).isFalse();
 
     assertThat(reported(second)).isEmpty();
     assertThat(mark(row)).isEqualTo(new Mark(true, "IN_CONCEPT"));
@@ -155,7 +155,7 @@ class P4kPledgeReconcilerIntegrationTest {
     P4kCatalogue catalogue = catalogue(List.of(produced, concept), true);
     P4kImportContext context = apply(catalogue, false);
 
-    pledgeReconciler.reconcile(catalogue, context, false);
+    pledgeReconciler.reconcile(catalogue, context);
 
     assertThat(mark(row)).isEqualTo(new Mark(true, "IN_CONCEPT"));
     assertThat(identityRepository.findByShipTypeIdOrderByRsiId(row.getId()))
@@ -172,7 +172,7 @@ class P4kPledgeReconcilerIntegrationTest {
     P4kCatalogue catalogue = catalogue(List.of(bySlug, byName), true);
     P4kImportContext context = apply(catalogue, false);
 
-    pledgeReconciler.reconcile(catalogue, context, false);
+    pledgeReconciler.reconcile(catalogue, context);
 
     assertThat(context.getReport().reviews())
         .containsExactly(finding(byName, P4kReviewReason.PLEDGE_AMBIGUOUS, row));
@@ -205,7 +205,7 @@ class P4kPledgeReconcilerIntegrationTest {
             true);
     P4kImportContext context = apply(catalogue, false);
 
-    assertThat(pledgeReconciler.reconcile(catalogue, context, false)).isFalse();
+    assertThat(pledgeReconciler.reconcile(catalogue, context)).isFalse();
 
     assertThat(context.getReport().reviews())
         .containsExactly(finding(playableEntry, P4kReviewReason.PLEDGE_PLAYABLE_SHIP, playable));
@@ -233,7 +233,7 @@ class P4kPledgeReconcilerIntegrationTest {
     P4kCatalogue catalogue = catalogue(List.of(deletedEntry, hiddenEntry), true);
     P4kImportContext context = apply(catalogue, false);
 
-    pledgeReconciler.reconcile(catalogue, context, false);
+    pledgeReconciler.reconcile(catalogue, context);
 
     assertThat(context.getReport().reviews())
         .containsExactlyInAnyOrder(
@@ -254,7 +254,7 @@ class P4kPledgeReconcilerIntegrationTest {
     P4kCatalogue catalogue = catalogue(List.of(entry), true);
     P4kImportContext context = apply(catalogue, false);
 
-    pledgeReconciler.reconcile(catalogue, context, false);
+    pledgeReconciler.reconcile(catalogue, context);
 
     assertThat(context.getReport().reviews())
         .containsExactly(finding(entry, P4kReviewReason.PLEDGE_AMBIGUOUS, null));
@@ -274,7 +274,7 @@ class P4kPledgeReconcilerIntegrationTest {
         catalogue(List.of(byRsiId(staysIdentity, IN_CONCEPT), first, second), true);
     P4kImportContext context = apply(catalogue, false);
 
-    pledgeReconciler.reconcile(catalogue, context, false);
+    pledgeReconciler.reconcile(catalogue, context);
 
     assertThat(context.getReport().reviews())
         .containsExactlyInAnyOrder(
@@ -298,7 +298,7 @@ class P4kPledgeReconcilerIntegrationTest {
         catalogue(List.of(byRsiId(staysIdentity, IN_CONCEPT), ambiguous), true);
     P4kImportContext context = apply(catalogue, false);
 
-    pledgeReconciler.reconcile(catalogue, context, false);
+    pledgeReconciler.reconcile(catalogue, context);
 
     assertThat(context.getReport().reviews())
         .containsExactly(finding(ambiguous, P4kReviewReason.PLEDGE_AMBIGUOUS, null));
@@ -317,7 +317,7 @@ class P4kPledgeReconcilerIntegrationTest {
     P4kCatalogue catalogue = catalogue(List.of(entry), true);
     P4kImportContext context = apply(catalogue, true);
 
-    assertThat(pledgeReconciler.reconcile(catalogue, context, false)).isFalse();
+    assertThat(pledgeReconciler.reconcile(catalogue, context)).isFalse();
 
     ShipType created = shipTypeRepository.findByNameIgnoreCase(name).orElseThrow();
     assertThat(created.isRsiPledgeCreated()).isTrue();
@@ -350,7 +350,7 @@ class P4kPledgeReconcilerIntegrationTest {
     P4kCatalogue catalogue = catalogue(List.of(unknownCode, sharedCode, first, second), true);
     P4kImportContext context = apply(catalogue, true);
 
-    pledgeReconciler.reconcile(catalogue, context, false);
+    pledgeReconciler.reconcile(catalogue, context);
 
     assertThat(context.getReport().reviews())
         .containsExactlyInAnyOrder(
@@ -373,7 +373,7 @@ class P4kPledgeReconcilerIntegrationTest {
     P4kCatalogue catalogue = catalogue(List.of(absent, withoutId), true);
     P4kImportContext context = apply(catalogue, false);
 
-    pledgeReconciler.reconcile(catalogue, context, false);
+    pledgeReconciler.reconcile(catalogue, context);
 
     assertThat(reported(context))
         .containsExactlyInAnyOrder(
@@ -392,7 +392,7 @@ class P4kPledgeReconcilerIntegrationTest {
     P4kCatalogue catalogue = catalogue(List.of(entry), true);
     P4kImportContext context = apply(catalogue, false);
 
-    pledgeReconciler.reconcile(catalogue, context, false);
+    pledgeReconciler.reconcile(catalogue, context);
 
     UUID guid = guid(entry);
     assertThat(reported(context))
@@ -423,7 +423,7 @@ class P4kPledgeReconcilerIntegrationTest {
         catalogue(List.of(byRsiId(identityA, IN_CONCEPT), byRsiId(identityB, IN_CONCEPT)), true);
     P4kImportContext context = apply(catalogue, false);
 
-    assertThat(pledgeReconciler.reconcile(catalogue, context, false)).isFalse();
+    assertThat(pledgeReconciler.reconcile(catalogue, context)).isFalse();
 
     assertThat(mark(leaving)).isEqualTo(new Mark(false, null));
     assertThat(mark(staysA)).isEqualTo(new Mark(true, "IN_CONCEPT"));
@@ -457,7 +457,7 @@ class P4kPledgeReconcilerIntegrationTest {
         catalogue(List.of(byRsiId(identityA, IN_CONCEPT), byRsiId(identityB, IN_CONCEPT)), false);
     P4kImportContext context = apply(catalogue, false);
 
-    assertThat(pledgeReconciler.reconcile(catalogue, context, false)).isFalse();
+    assertThat(pledgeReconciler.reconcile(catalogue, context)).isFalse();
 
     assertThat(mark(unlisted)).isEqualTo(new Mark(true, "IN_CONCEPT"));
     assertThat(reported(context)).isEmpty();
@@ -506,7 +506,7 @@ class P4kPledgeReconcilerIntegrationTest {
     P4kCatalogue catalogue = catalogue(entries, true);
     P4kImportContext context = apply(catalogue, false);
 
-    pledgeReconciler.reconcile(catalogue, context, false);
+    pledgeReconciler.reconcile(catalogue, context);
 
     assertThat(pledgeRows(context))
         .filteredOn(change -> change.getChangeType() == P4kChangeType.VANISHED)
@@ -535,7 +535,7 @@ class P4kPledgeReconcilerIntegrationTest {
         catalogue(List.of(entry(slug("Fresh"), null, null, IN_PRODUCTION)), true);
     P4kImportContext context = apply(catalogue, false);
 
-    assertThat(pledgeReconciler.reconcile(catalogue, context, false)).isFalse();
+    assertThat(pledgeReconciler.reconcile(catalogue, context)).isFalse();
 
     assertThat(mark(markedA)).isEqualTo(new Mark(true, "IN_CONCEPT"));
     assertThat(mark(markedB)).isEqualTo(new Mark(true, "IN_CONCEPT"));
@@ -556,8 +556,11 @@ class P4kPledgeReconcilerIntegrationTest {
     P4kCatalogue catalogue =
         catalogue(List.of(entry(slug("Fresh"), null, null, IN_PRODUCTION)), true);
     P4kImportContext context = apply(catalogue, false);
+    context.setMassGuard(
+        new P4kMassGuard(
+            Map.of(), Map.of(), Map.of(new P4kMassGuard.Guarded(P4kKind.SHIP_PLEDGE, null), 2)));
 
-    assertThat(pledgeReconciler.reconcile(catalogue, context, true)).isTrue();
+    assertThat(pledgeReconciler.reconcile(catalogue, context)).isTrue();
 
     assertThat(mark(markedA)).isEqualTo(new Mark(false, null));
     assertThat(mark(markedB)).isEqualTo(new Mark(false, null));
@@ -571,7 +574,7 @@ class P4kPledgeReconcilerIntegrationTest {
     P4kCatalogue catalogue = catalogue(slugEntries(rows), true);
     P4kImportContext context = apply(catalogue, false);
 
-    assertThat(pledgeReconciler.reconcile(catalogue, context, false)).isFalse();
+    assertThat(pledgeReconciler.reconcile(catalogue, context)).isFalse();
 
     assertThat(rows.stream().map(this::mark)).containsOnly(new Mark(false, null));
     assertThat(sweep(context)).isEqualTo(sweep(P4kSweepOutcome.SKIPPED_MASS_GUARD, 0, 0, 0));
@@ -583,7 +586,7 @@ class P4kPledgeReconcilerIntegrationTest {
     P4kCatalogue catalogue = catalogue(slugEntries(rows), true);
     P4kImportContext context = apply(catalogue, false);
 
-    assertThat(pledgeReconciler.reconcile(catalogue, context, false)).isFalse();
+    assertThat(pledgeReconciler.reconcile(catalogue, context)).isFalse();
 
     assertThat(rows.stream().map(this::mark)).containsOnly(new Mark(true, "IN_CONCEPT"));
     assertThat(sweep(context)).isEqualTo(sweep(P4kSweepOutcome.SWEPT, 0, 0, 0));
@@ -606,7 +609,7 @@ class P4kPledgeReconcilerIntegrationTest {
             false);
     P4kImportContext context = apply(catalogue, false);
 
-    assertThat(pledgeReconciler.reconcile(catalogue, context, false)).isFalse();
+    assertThat(pledgeReconciler.reconcile(catalogue, context)).isFalse();
 
     assertThat(identityRepository.findByShipTypeIdOrderByRsiId(bound.getId()))
         .singleElement()
@@ -654,7 +657,7 @@ class P4kPledgeReconcilerIntegrationTest {
             false);
     P4kImportContext context = apply(catalogue, false);
 
-    pledgeReconciler.reconcile(catalogue, context, false);
+    pledgeReconciler.reconcile(catalogue, context);
 
     assertThat(identityRepository.findByShipTypeIdOrderByRsiId(former.getId()))
         .extracting(ShipTypeRsiIdentity::getRsiId)
@@ -674,7 +677,7 @@ class P4kPledgeReconcilerIntegrationTest {
         catalogue(List.of(), List.of(binding(rsiId, guid, false)), dataset(List.of(entry)), true);
     P4kImportContext context = apply(catalogue, false);
 
-    pledgeReconciler.reconcile(catalogue, context, false);
+    pledgeReconciler.reconcile(catalogue, context);
 
     assertThat(identityRepository.findByShipTypeIdOrderByRsiId(bound.getId()))
         .extracting(ShipTypeRsiIdentity::getRsiId, ShipTypeRsiIdentity::getSource)
@@ -718,7 +721,7 @@ class P4kPledgeReconcilerIntegrationTest {
             true);
     P4kImportContext preview = P4kImportContext.forPreview(catalogue, NOW, Set.of());
 
-    assertThat(pledgeReconciler.reconcile(catalogue, preview, false)).isFalse();
+    assertThat(pledgeReconciler.reconcile(catalogue, preview)).isFalse();
 
     assertThat(mark(fresh)).isEqualTo(new Mark(false, null));
     assertThat(mark(restaged)).isEqualTo(new Mark(true, "IN_PRODUCTION"));
@@ -730,7 +733,7 @@ class P4kPledgeReconcilerIntegrationTest {
         .containsExactly(moved.getRsiId());
     assertThat(shipTypeRepository.findByNameIgnoreCase(TAG + " Nowhere")).isEmpty();
     P4kImportContext applied = apply(catalogue, true);
-    pledgeReconciler.reconcile(catalogue, applied, false);
+    pledgeReconciler.reconcile(catalogue, applied);
     assertThat(reported(preview)).isEqualTo(reported(applied)).isNotEmpty();
     assertThat(preview.getReport().reviews()).isEqualTo(applied.getReport().reviews());
     assertThat(counts(preview)).isEqualTo(counts(applied));
@@ -749,11 +752,11 @@ class P4kPledgeReconcilerIntegrationTest {
         catalogue(List.of(entry(slug("Previewed"), name, code, IN_CONCEPT)), true);
     P4kImportContext preview = P4kImportContext.forPreview(catalogue, NOW, Set.of());
 
-    pledgeReconciler.reconcile(catalogue, preview, false);
+    pledgeReconciler.reconcile(catalogue, preview);
 
     assertThat(shipTypeRepository.findByNameIgnoreCase(name)).isEmpty();
     P4kImportContext applied = apply(catalogue, true);
-    pledgeReconciler.reconcile(catalogue, applied, false);
+    pledgeReconciler.reconcile(catalogue, applied);
     assertThat(shipTypeRepository.findByNameIgnoreCase(name)).isPresent();
     assertThat(reported(preview)).isEqualTo(reported(applied));
     assertThat(counts(preview)).isEqualTo(counts(applied));
@@ -962,6 +965,7 @@ class P4kPledgeReconcilerIntegrationTest {
         List.of(),
         List.of(),
         List.of(),
+        List.of(),
         P4kCraftingReferences.of(List.of(), List.of(), null),
         P4kReputationCatalogue.EMPTY,
         P4kContractCatalogue.EMPTY,
@@ -972,7 +976,11 @@ class P4kPledgeReconcilerIntegrationTest {
   private static P4kImportContext apply(
       @NotNull P4kCatalogue catalogue, boolean createItemsAndShips) {
     return P4kImportContext.forApply(
-        catalogue, NOW, UUID.randomUUID(), createItemsAndShips, Set.of());
+        catalogue,
+        NOW,
+        UUID.randomUUID(),
+        new P4kApplyChoices(createItemsAndShips, false, false),
+        Set.of());
   }
 
   @NotNull
@@ -1023,7 +1031,7 @@ class P4kPledgeReconcilerIntegrationTest {
   @NotNull
   private static Sweep sweep(
       @NotNull P4kSweepOutcome outcome, int known, int toStamp, int vanished) {
-    return new Sweep(P4kKind.SHIP_PLEDGE, outcome, known, toStamp, vanished, 0);
+    return new Sweep(P4kKind.SHIP_PLEDGE, null, outcome, known, toStamp, vanished, 0, null);
   }
 
   @NotNull

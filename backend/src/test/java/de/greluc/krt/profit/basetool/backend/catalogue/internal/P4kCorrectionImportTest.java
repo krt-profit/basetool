@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepositor
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrection;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionSource;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCompression;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
@@ -61,9 +62,6 @@ class P4kCorrectionImportTest {
 
   /** Gorgon Defender Industries, code {@code GODI} in the fixture. */
   private static final UUID GORGON = UUID.fromString("57bfcf3d-13f6-4c2c-b7c7-6bf8eacb8a24");
-
-  /** The curator every correction of these tests is made by. */
-  private static final UUID CURATOR = UUID.fromString("00000000-0000-0000-0000-00000000c0de");
 
   /** The manufacturer code the fixture lists for Gorgon, as stored JSON. */
   private static final String RAW_CODE = "\"GODI\"";
@@ -114,18 +112,11 @@ class P4kCorrectionImportTest {
       @Nullable Integer index,
       @NotNull String value,
       @NotNull P4kCorrectionSource source) {
-    P4kCorrection correction = new P4kCorrection();
-    correction.setKind(kind);
-    correction.setRecordGuid(guid);
-    correction.setFieldPath(path);
-    correction.setListIndex(index);
-    correction.setSource(source);
-    correction.setCorrectedValue(value);
-    if (source == P4kCorrectionSource.CURATOR) {
-      correction.setCreatedBy(CURATOR);
-      correction.setReasonDe("Der Spielwert ist falsch.");
-      correction.setReasonEn("The game value is wrong.");
-    } else {
+    P4kCorrection correction = P4kTestCorrections.curators(kind, guid, path, index, value);
+    if (source != P4kCorrectionSource.CURATOR) {
+      correction.setSource(source);
+      correction.setCreatedBy(null);
+      correction.setReasonDe(null);
       correction.setReasonEn("scmdb note");
     }
     return correctionRepository.saveAndFlush(correction);
@@ -347,7 +338,7 @@ class P4kCorrectionImportTest {
 
     P4kCorrection lifted = reload(correction);
     lifted.setLiftedAt(Instant.now());
-    lifted.setLiftedBy(CURATOR);
+    lifted.setLiftedBy(P4kTestCorrections.CURATOR);
     correctionRepository.saveAndFlush(lifted);
     apply();
 
@@ -384,6 +375,52 @@ class P4kCorrectionImportTest {
     apply(root);
 
     assertThat(itemsOf(dumpers)).doesNotContain(shield.getId(), armour.getId());
+  }
+
+  @Test
+  void aNullAtAListEntrysPlace_opensTargetMissing_andTheRunGoesOn() {
+    GameItem shield = item(P4kTestCatalogues.SHIELD, "Krt AllStop");
+    ObjectNode root = P4kTestCatalogues.tree();
+    UUID dumpers = P4kShopFixtures.guid(root, P4kShopFixtures.DUMPERS_DEPOT);
+    int shieldAt = indexOf(P4kShopFixtures.itemGuids(root, P4kShopFixtures.DUMPERS_DEPOT), shield);
+    P4kCorrection correction =
+        correction(
+            P4kKind.SHOP,
+            dumpers,
+            "itemGuids[" + shieldAt + "]",
+            null,
+            "null",
+            P4kCorrectionSource.CURATOR);
+
+    apply(root);
+
+    assertThat(itemsOf(dumpers)).contains(shield.getId());
+    assertThat(casesOf(correction))
+        .singleElement()
+        .extracting(P4kReviewCase::getReason)
+        .isEqualTo(P4kReviewReason.CORRECTION_TARGET_MISSING);
+  }
+
+  @Test
+  void anEntryTheExportCannotRead_takesTheValueOfItsCorrection() {
+    GameItem shield = item(P4kTestCatalogues.SHIELD, "Krt AllStop");
+    GameItem armour = item(P4kShopFixtures.HEAVY_ARMOUR, "Krt Heavy Arms");
+    ObjectNode root = P4kTestCatalogues.tree();
+    UUID dumpers = P4kShopFixtures.guid(root, P4kShopFixtures.DUMPERS_DEPOT);
+    ArrayNode guids = P4kShopFixtures.itemGuids(root, P4kShopFixtures.DUMPERS_DEPOT);
+    int shieldAt = indexOf(guids, shield);
+    guids.set(shieldAt, P4kCells.withState("unreadable"));
+    correction(
+        P4kKind.SHOP,
+        dumpers,
+        "itemGuids",
+        shieldAt,
+        "\"" + P4kShopFixtures.HEAVY_ARMOUR + "\"",
+        P4kCorrectionSource.CURATOR);
+
+    apply(root);
+
+    assertThat(itemsOf(dumpers)).contains(armour.getId());
   }
 
   @Test

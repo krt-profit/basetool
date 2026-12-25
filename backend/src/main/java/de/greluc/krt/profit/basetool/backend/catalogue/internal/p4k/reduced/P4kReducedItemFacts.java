@@ -20,9 +20,11 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFactGroup;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatSource;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced.P4kReducedStatEvidence.Evidence;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -355,83 +357,66 @@ final class P4kReducedItemFacts {
 
   /**
    * Builds the facts of one item; each group keeps the origin of the rows it is read from, a suit
-   * armour's that of its rows and the linked macro's.
+   * armour's that of its rows and the linked macro's. A group with a cell the catalogue cannot read
+   * is unstated as a whole.
    *
    * @param guid the item's GUID
    * @param macroGuid the GUID of the damage resistance macro the item's suit armour links, or
    *     {@code null}
-   * @param owned the strictest origin of the rows the item owns in each stat source
-   * @param macroOrigin the strictest origin of the linked macro's rows
+   * @param owned the evidence of the rows the item owns by stat source
+   * @param macro the evidence of the linked macro's rows
    * @return the facts, or {@code null} when the item has none
    */
   @Nullable
   P4kItemFacts build(
       @NotNull String guid,
       @Nullable String macroGuid,
-      @NotNull Map<P4kStatSource, P4kValueOrigin> owned,
-      @NotNull P4kValueOrigin macroOrigin) {
+      @NotNull Map<P4kStatSource, Evidence> owned,
+      @NotNull Evidence macro) {
     Map<GameItemFact, Double> values = new EnumMap<>(GameItemFact.class);
     Map<GameItemFact, P4kValueOrigin> origins = new EnumMap<>(GameItemFact.class);
     Set<GameItemFact> unstated = EnumSet.noneOf(GameItemFact.class);
-    add(shields.get(guid), originOf(owned, P4kStatSource.SHIELD), values, origins, unstated);
-    add(
-        quantumDrives.get(guid),
-        originOf(owned, P4kStatSource.QUANTUM_DRIVE),
-        values,
-        origins,
-        unstated);
-    add(
-        macroGuid == null ? null : macros.get(macroGuid),
-        originOf(owned, P4kStatSource.SUIT_ARMOR).and(macroOrigin),
-        values,
-        origins,
-        unstated);
-    add(flows.get(guid), originOf(owned, P4kStatSource.RESOURCE_FLOWS), values, origins, unstated);
-    add(
-        vehicleArmors.get(guid),
-        originOf(owned, P4kStatSource.VEHICLE_ARMOR),
-        values,
-        origins,
-        unstated);
+    Map<GameItemFactGroup, Read> reads = new EnumMap<>(GameItemFactGroup.class);
+    reads.put(GameItemFactGroup.SHIELD, shields.get(guid));
+    reads.put(GameItemFactGroup.QUANTUM_DRIVE, quantumDrives.get(guid));
+    reads.put(GameItemFactGroup.SUIT_ARMOR, macroGuid == null ? null : macros.get(macroGuid));
+    reads.put(GameItemFactGroup.RESOURCE_FLOWS, flows.get(guid));
+    reads.put(GameItemFactGroup.VEHICLE_ARMOR, vehicleArmors.get(guid));
+    reads.forEach((group, read) -> {
+      Evidence evidence = evidenceOf(group, owned, macro);
+      if (!evidence.unreadable().isEmpty()) {
+        unstated.addAll(group.facts());
+      } else if (read != null) {
+        values.putAll(read.values());
+        read.values().keySet().forEach(fact -> origins.put(fact, evidence.origin()));
+        unstated.addAll(read.unstated());
+      }
+    });
     return values.isEmpty() && unstated.isEmpty()
         ? null
         : new P4kItemFacts(values, origins, unstated);
   }
 
   /**
-   * Returns the origin of an item's rows in one stat source.
+   * Returns the evidence of the rows a group of facts is read from.
    *
-   * @param owned the strictest origin of the item's rows by stat source
-   * @param source the stat source
-   * @return its origin; {@link P4kValueOrigin#ENCRYPTED} when the item owns no row in it
+   * @param group the group
+   * @param owned the evidence of the item's rows by stat source
+   * @param macro the evidence of the linked macro's rows
+   * @return the evidence, {@link Evidence#NONE} when the item owns no row of the group
    */
   @NotNull
-  private static P4kValueOrigin originOf(
-      @NotNull Map<P4kStatSource, P4kValueOrigin> owned, @NotNull P4kStatSource source) {
-    return owned.getOrDefault(source, P4kValueOrigin.ENCRYPTED);
-  }
-
-  /**
-   * Adds the facts of one row with the origin of its rows.
-   *
-   * @param read the facts of the row, or {@code null} when the item has none
-   * @param origin the origin of the row
-   * @param values receives the values
-   * @param origins receives the origin of each value
-   * @param unstated receives the unstated facts
-   */
-  private static void add(
-      @Nullable Read read,
-      @NotNull P4kValueOrigin origin,
-      @NotNull Map<GameItemFact, Double> values,
-      @NotNull Map<GameItemFact, P4kValueOrigin> origins,
-      @NotNull Set<GameItemFact> unstated) {
-    if (read == null) {
-      return;
-    }
-    values.putAll(read.values());
-    read.values().keySet().forEach(fact -> origins.put(fact, origin));
-    unstated.addAll(read.unstated());
+  private static Evidence evidenceOf(
+      @NotNull GameItemFactGroup group,
+      @NotNull Map<P4kStatSource, Evidence> owned,
+      @NotNull Evidence macro) {
+    return switch (group) {
+      case SHIELD -> owned.getOrDefault(P4kStatSource.SHIELD, Evidence.NONE);
+      case QUANTUM_DRIVE -> owned.getOrDefault(P4kStatSource.QUANTUM_DRIVE, Evidence.NONE);
+      case SUIT_ARMOR -> owned.getOrDefault(P4kStatSource.SUIT_ARMOR, Evidence.NONE).and(macro);
+      case RESOURCE_FLOWS -> owned.getOrDefault(P4kStatSource.RESOURCE_FLOWS, Evidence.NONE);
+      case VEHICLE_ARMOR -> owned.getOrDefault(P4kStatSource.VEHICLE_ARMOR, Evidence.NONE);
+    };
   }
 
   /**

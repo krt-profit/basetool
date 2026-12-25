@@ -103,7 +103,7 @@ public class AdminP4kImportController {
     @ApiResponse(
         responseCode = "400",
         description =
-            "Refused by the gate (P4K_UPLOAD_REJECTED): no reduced catalogue of p4kx 0.5.2 or"
+            "Refused by the gate (P4K_UPLOAD_REJECTED): no reduced catalogue of p4kx 0.5.6 or"
                 + " later, not LIVE, no Build, an incomplete export, or too large."),
     @ApiResponse(responseCode = "403", description = "Caller is not an administrator.")
   })
@@ -161,9 +161,8 @@ public class AdminP4kImportController {
    * @param id the SUCCEEDED preview job to apply
    * @param createItemsAndShips {@code true} to create unmatched playable items and ships
    *     (REQ-P4K-009); {@code false} (default) creates nothing
-   * @param overrideMassGuard {@code true} to sweep a kind even when the sweep would stamp more of
-   *     it than the mass guard allows (REQ-P4K-012); {@code false} (default) skips that kind's
-   *     sweep
+   * @param overrideMassGuard {@code true} to release the kinds and tables the preview named as held
+   *     by the mass guard (REQ-P4K-012); {@code false} (default) keeps every hold
    * @param overrideAppliedBuild {@code true} to apply the newest applied run's Build again
    *     (REQ-P4K-107); {@code false} (default) lets the APPLY job fail on that Build
    * @param adminUserId the authenticated administrator (for the audit {@code created_by})
@@ -178,7 +177,10 @@ public class AdminP4kImportController {
         responseCode = "400",
         description = "Referenced job is not a finished preview, or its upload is gone."),
     @ApiResponse(responseCode = "403", description = "Caller is not an administrator."),
-    @ApiResponse(responseCode = "404", description = "No job with the given id.")
+    @ApiResponse(responseCode = "404", description = "No job with the given id."),
+    @ApiResponse(
+        responseCode = "409",
+        description = "An APPLY of this preview already waits or runs.")
   })
   @NotNull
   public ResponseEntity<P4kImportJobDto> enqueueApply(

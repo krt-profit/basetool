@@ -19,21 +19,20 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFactGroup;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatSource;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kRecordCorrections;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -44,23 +43,34 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.ToIntFunction;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
  * Writes the blueprint stat base values of every catalogue item the run matched or created from the
  * item's {@code stats} (REQ-P4K-030, ADR-0342), each with the origin of the datasets it is read
- * from (REQ-P4K-085), a weapon's base values per fire mode and ammunition (ADR-0449) and the item's
- * facts (REQ-P4K-111); runs after the items are reconciled and only on an APPLY. A GUID the
- * catalogue repeats is written from its first record. A stored P4K value the item no longer carries
- * is removed only when the catalogue's items are complete and the item's stats or facts do not
- * leave it unstated; a weapon whose ammunition the catalogue lacks keeps its stored fire modes.
+ * from (REQ-P4K-085), and the item's facts (REQ-P4K-111); runs after the items are reconciled and
+ * writes only on an APPLY. A GUID the catalogue repeats is written from its first record.
+ *
+ * <p>Every run reports the cells of an item's rows the catalogue cannot read (REQ-P4K-003) and what
+ * it does with the values the items no longer carry: they go only when the catalogue's items are
+ * complete and the mass guard or its override allows it (REQ-P4K-012). A value the item's stats or
+ * facts leave unstated stays. A corrected value is stored either way (REQ-P4K-092). A value that
+ * stays without the catalogue's confirmation loses its origin.
  */
 @Component
 @RequiredArgsConstructor
 public class P4kItemStatReconciler {
+
+  /** The name of the blueprint stat base values in the report. */
+  static final String STATS = "itemStats";
+
+  /** The name of the item facts in the report, the vehicle armour's left out. */
+  static final String FACTS = "itemFacts";
 
   /** The most item ids one read of the stored values names. */
   static final int READ_CHUNK = 1_000;
@@ -71,118 +81,176 @@ public class P4kItemStatReconciler {
   /** Stores the values with the P4K as their source. */
   private final GameItemStatWriter statWriter;
 
-  /** Reads the stored fire modes of the run's items. */
-  private final GameItemWeaponModeRepository weaponModeRepository;
-
-  /** Stores the fire modes. */
-  private final GameItemWeaponModeWriter weaponModeWriter;
-
   /** Reads the stored item facts of the run's items. */
   private final GameItemFactValueRepository factRepository;
 
   /** Stores the item facts. */
   private final GameItemFactWriter factWriter;
 
+  /** The run's entity manager. */
+  private final EntityManager entityManager;
+
   /**
-   * Writes the values of every item the run matched or created.
+   * Reports what the catalogue cannot read and what the run removes, then writes the values of
+   * every item the run matched or created.
    *
    * @param catalogue the catalogue
    * @param context the run, whose items are reconciled
    */
   public void reconcile(@NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
+    catalogue.items().forEach(item -> reportUnreadable(item, context));
+    List<P4kItemStatChange> changes = changes(catalogue, context);
+    P4kTableSweep sweep = new P4kTableSweep(catalogue.head(), context);
+    boolean removesStats =
+        sweep.removes(
+            STATS,
+            P4kKind.ITEM.getCatalogueField(),
+            rows(
+                Math.toIntExact(statRepository.countBySource(GameItemStatSource.P4K)),
+                changes,
+                change -> change.vanishedStats().size(),
+                P4kItemStatChange::judgedStats));
+    Set<GameItemFactGroup> removedFacts = removedFactGroups(changes, catalogue.head(), sweep);
     if (!context.isApply()) {
       return;
     }
-    boolean removeMissing = catalogue.head().isComplete(P4kKind.ITEM);
-    Set<GameItemFactGroup> completeFacts = completeFactGroups(catalogue.head(), removeMissing);
+    for (P4kItemStatChange change : changes) {
+      if (!change.stats().values().isEmpty() || !change.storedStats().isEmpty()) {
+        statWriter.writeP4k(
+            change.row(),
+            change.stats().values(),
+            change.stats().origins(),
+            change.keptStats(removesStats),
+            change.storedStats());
+      }
+      if (change.facts() != null || !change.storedFacts().isEmpty()) {
+        factWriter.write(change.row(), change.facts(), change.storedFacts(), removedFacts);
+      }
+    }
+    Set<UUID> listed =
+        changes.stream().map(change -> change.row().getId()).collect(Collectors.toSet());
+    Stream.of(GameItemStat.class, GameItemFactValue.class)
+        .map(entity -> new P4kItemAttestations(entityManager, entity, "gameItem.id"))
+        .forEach(attestations -> attestations.withdrawUnlisted(listed));
+  }
+
+  /**
+   * Reads what the catalogue says about each item the run matched or created, beside the item's
+   * stored rows.
+   *
+   * @param catalogue the catalogue
+   * @param context the run
+   * @return the items in catalogue order
+   */
+  @NotNull
+  private List<P4kItemStatChange> changes(
+      @NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
     Map<UUID, P4kKeyedRow> rows = context.stampedRows(P4kKind.ITEM);
     List<UUID> ids = itemIds(rows);
-    Map<UUID, List<GameItemStat>> stored =
+    Map<UUID, List<GameItemStat>> storedStats =
         byItem(ids, statRepository::findByGameItemIdIn, stat -> stat.getGameItem().getId());
-    Map<UUID, List<GameItemWeaponMode>> storedModes =
-        byItem(ids, weaponModeRepository::findByGameItemIdIn, mode -> mode.getGameItem().getId());
     Map<UUID, List<GameItemFactValue>> storedFacts =
         byItem(ids, factRepository::findByGameItemIdIn, fact -> fact.getGameItem().getId());
-    Set<UUID> written = new HashSet<>();
+    List<P4kItemStatChange> changes = new ArrayList<>();
+    Set<UUID> seen = new HashSet<>();
     for (P4kItemDto item : catalogue.items()) {
       UUID guid = P4kGuids.parse(item.guid());
-      if (guid == null || !(rows.get(guid) instanceof GameItem row) || !written.add(guid)) {
+      if (guid == null
+          || !(rows.get(guid) instanceof GameItem row)
+          || row.getId() == null
+          || !seen.add(guid)) {
         continue;
       }
-      P4kItemStats stats = item.stats();
-      Map<BlueprintStatProperty, Double> values = P4kItemStatExtractor.extract(stats);
-      Set<BlueprintStatProperty> unstated = P4kItemStatExtractor.unstated(stats);
-      List<GameItemStat> current = storedOf(stored, row);
-      if (!values.isEmpty() || !current.isEmpty()) {
-        statWriter.writeP4k(
-            row, values, P4kItemStatExtractor.origins(stats), unstated, current, removeMissing);
-      }
-      P4kValueOrigin origin = stats == null ? P4kValueOrigin.ENCRYPTED : stats.origin();
-      writeFireModes(row, stats, origin, storedOf(storedModes, row), removeMissing);
-      List<GameItemFactValue> currentFacts = storedOf(storedFacts, row);
-      if (item.facts() != null || !currentFacts.isEmpty()) {
-        factWriter.write(row, item.facts(), currentFacts, completeFacts);
-      }
+      P4kRecordCorrections corrections = context.corrections(P4kKind.ITEM, item.guid());
+      changes.add(
+          new P4kItemStatChange(
+              row,
+              P4kItemStatExtractor.read(item.stats(), corrections),
+              item.facts(),
+              storedStats.getOrDefault(row.getId(), List.of()),
+              storedFacts.getOrDefault(row.getId(), List.of())));
+    }
+    return changes;
+  }
+
+  /**
+   * Reports each cell of an item's stat sources the catalogue cannot read.
+   *
+   * @param item the item
+   * @param context the run
+   */
+  private static void reportUnreadable(
+      @NotNull P4kItemDto item, @NotNull P4kImportContext context) {
+    if (item.stats() != null) {
+      item.stats().unreadable().values().stream()
+          .flatMap(Set::stream)
+          .distinct()
+          .sorted()
+          .forEach(path -> context.getReport().unreadable(P4kKind.ITEM, item, path));
     }
   }
 
   /**
-   * Names the fact groups whose missing values are facts: every group when the items are complete,
-   * the vehicle armour only when its own dataset is complete as well.
+   * Decides which fact groups lose the facts the catalogue no longer carries: the vehicle armour
+   * and the other groups each as one table, the armour only while its own dataset is complete as
+   * well.
    *
+   * @param changes the run's items
    * @param head the catalogue's head
-   * @param itemsComplete whether the catalogue's items are complete
-   * @return the complete groups
+   * @param sweep decides and reports
+   * @return the groups whose missing facts go
    */
   @NotNull
-  static Set<GameItemFactGroup> completeFactGroups(
-      @NotNull P4kCatalogueHead head, boolean itemsComplete) {
-    Set<GameItemFactGroup> complete = EnumSet.noneOf(GameItemFactGroup.class);
-    if (itemsComplete) {
-      complete.addAll(EnumSet.allOf(GameItemFactGroup.class));
-      if (!head.isComplete(P4kCatalogue.VEHICLE_ARMOR)) {
-        complete.remove(GameItemFactGroup.VEHICLE_ARMOR);
-      }
+  private Set<GameItemFactGroup> removedFactGroups(
+      @NotNull List<P4kItemStatChange> changes,
+      @NotNull P4kCatalogueHead head,
+      @NotNull P4kTableSweep sweep) {
+    EnumSet<GameItemFactGroup> armor = EnumSet.of(GameItemFactGroup.VEHICLE_ARMOR);
+    EnumSet<GameItemFactGroup> others = EnumSet.complementOf(armor);
+    String items = P4kKind.ITEM.getCatalogueField();
+    Set<GameItemFactGroup> removed = EnumSet.noneOf(GameItemFactGroup.class);
+    if (sweep.removes(FACTS, items, factRows(changes, others))) {
+      removed.addAll(others);
     }
-    return complete;
+    String armorKey = head.isComplete(items) ? P4kCatalogue.VEHICLE_ARMOR : items;
+    if (sweep.removes(P4kCatalogue.VEHICLE_ARMOR, armorKey, factRows(changes, armor))) {
+      removed.addAll(armor);
+    }
+    return removed;
+  }
+
+  @NotNull
+  private P4kTableSweep.Rows factRows(
+      @NotNull List<P4kItemStatChange> changes, @NotNull Set<GameItemFactGroup> groups) {
+    Set<GameItemFact> facts =
+        groups.stream().flatMap(group -> group.facts().stream()).collect(Collectors.toSet());
+    return rows(
+        Math.toIntExact(factRepository.countByFactIn(facts)),
+        changes,
+        change -> change.vanishedFacts(groups),
+        change -> change.judgedFacts(groups));
   }
 
   /**
-   * Writes a weapon's fire modes with the strictest origin of its stats, unless the stats leave
-   * them unstated.
+   * Adds up what the run found out about the rows of a table; a row of no item of the run is not
+   * judged.
    *
-   * @param row the item's row
-   * @param stats the item's stats, or {@code null} when the catalogue states none
-   * @param origin the strictest origin of every stat source of the item (REQ-P4K-085)
-   * @param current the row's stored fire modes
-   * @param removeMissing whether the catalogue's items are complete
-   */
-  private void writeFireModes(
-      @NotNull GameItem row,
-      @Nullable P4kItemStats stats,
-      @NotNull P4kValueOrigin origin,
-      @NotNull List<GameItemWeaponMode> current,
-      boolean removeMissing) {
-    if (P4kItemStatExtractor.fireModesUnstated(stats)) {
-      return;
-    }
-    List<P4kItemStats.FireMode> modes = P4kItemStatExtractor.fireModes(stats);
-    if (!modes.isEmpty() || !current.isEmpty()) {
-      weaponModeWriter.write(row, modes, origin, current, removeMissing);
-    }
-  }
-
-  /**
-   * Returns the stored rows of one item.
-   *
-   * @param stored the stored rows by item id
-   * @param row the item's row
-   * @param <T> the row type
-   * @return the item's rows, empty for a row without an id
+   * @param known the table's rows
+   * @param changes the run's items
+   * @param vanished counts an item's rows the catalogue no longer carries
+   * @param judged counts an item's rows the catalogue tells about
+   * @return the rows
    */
   @NotNull
-  private static <T> List<T> storedOf(@NotNull Map<UUID, List<T>> stored, @NotNull GameItem row) {
-    return row.getId() == null ? List.of() : stored.getOrDefault(row.getId(), List.of());
+  private static P4kTableSweep.Rows rows(
+      int known,
+      @NotNull List<P4kItemStatChange> changes,
+      @NotNull ToIntFunction<P4kItemStatChange> vanished,
+      @NotNull ToIntFunction<P4kItemStatChange> judged) {
+    return new P4kTableSweep.Rows(
+        known,
+        changes.stream().mapToInt(vanished).sum(),
+        known - changes.stream().mapToInt(judged).sum());
   }
 
   /**

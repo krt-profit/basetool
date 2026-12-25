@@ -20,14 +20,13 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -43,10 +42,24 @@ import tools.jackson.databind.JsonNode;
 final class P4kReducedFlowFacts {
 
   /** The state of a switched-on component. */
-  private static final String ONLINE = "Online";
+  static final String ONLINE = "Online";
 
   /** The state of a quantum drive while it travels. */
-  private static final String TRAVELLING = "Travelling";
+  static final String TRAVELLING = "Travelling";
+
+  /** The field of a resource component holding its states. */
+  static final String STATES = "states";
+
+  /** The paths that tell the states apart. */
+  private static final Set<String> STATE_KEYS = Set.of(STATES, STATES + ".name");
+
+  /** The paths that tell which resource a state generates. */
+  private static final Set<String> GENERATION_KEYS =
+      Set.of(
+          STATES,
+          STATES + ".deltas",
+          STATES + ".deltas.generation",
+          STATES + ".deltas.generation.resource");
 
   /** The power resource. */
   private static final String POWER = "Power";
@@ -63,19 +76,32 @@ final class P4kReducedFlowFacts {
   /** The consumptions read, each by its state, resource and unit. */
   private static final List<Draw> DRAWS =
       List.of(
-          new Draw(ONLINE, POWER, Unit.SEGMENTS, GameItemFact.POWER_CONSUMPTION_SEGMENTS),
-          new Draw(ONLINE, POWER, Unit.STANDARD, GameItemFact.POWER_CONSUMPTION_SRU),
-          new Draw(ONLINE, "Coolant", Unit.STANDARD, GameItemFact.COOLANT_CONSUMPTION),
-          new Draw(ONLINE, FUEL, Unit.STANDARD, GameItemFact.FUEL_CONSUMPTION),
-          new Draw(ONLINE, FUEL, Unit.CENTI, GameItemFact.FUEL_CONSUMPTION_CENTI_SRU),
           new Draw(
-              TRAVELLING, POWER, Unit.SEGMENTS, GameItemFact.POWER_CONSUMPTION_TRAVELLING_SEGMENTS),
-          new Draw(TRAVELLING, POWER, Unit.STANDARD, GameItemFact.POWER_CONSUMPTION_TRAVELLING_SRU),
-          new Draw(TRAVELLING, QUANTUM_FUEL, Unit.STANDARD, GameItemFact.QUANTUM_FUEL_CONSUMPTION),
+              ONLINE, POWER, P4kReducedFlowUnit.SEGMENTS, GameItemFact.POWER_CONSUMPTION_SEGMENTS),
+          new Draw(ONLINE, POWER, P4kReducedFlowUnit.STANDARD, GameItemFact.POWER_CONSUMPTION_SRU),
+          new Draw(
+              ONLINE, "Coolant", P4kReducedFlowUnit.STANDARD, GameItemFact.COOLANT_CONSUMPTION),
+          new Draw(ONLINE, FUEL, P4kReducedFlowUnit.STANDARD, GameItemFact.FUEL_CONSUMPTION),
+          new Draw(ONLINE, FUEL, P4kReducedFlowUnit.CENTI, GameItemFact.FUEL_CONSUMPTION_CENTI_SRU),
+          new Draw(
+              TRAVELLING,
+              POWER,
+              P4kReducedFlowUnit.SEGMENTS,
+              GameItemFact.POWER_CONSUMPTION_TRAVELLING_SEGMENTS),
+          new Draw(
+              TRAVELLING,
+              POWER,
+              P4kReducedFlowUnit.STANDARD,
+              GameItemFact.POWER_CONSUMPTION_TRAVELLING_SRU),
           new Draw(
               TRAVELLING,
               QUANTUM_FUEL,
-              Unit.MICRO,
+              P4kReducedFlowUnit.STANDARD,
+              GameItemFact.QUANTUM_FUEL_CONSUMPTION),
+          new Draw(
+              TRAVELLING,
+              QUANTUM_FUEL,
+              P4kReducedFlowUnit.MICRO,
               GameItemFact.QUANTUM_FUEL_CONSUMPTION_MICRO_SRU));
 
   /** The power ranges of the online state. */
@@ -90,26 +116,6 @@ final class P4kReducedFlowFacts {
           new Range(
               "high", GameItemFact.POWER_RANGE_HIGH_START, GameItemFact.POWER_RANGE_HIGH_MODIFIER));
 
-  /** An amount union of a resource flow, named by its {@code kind}. */
-  @Getter
-  @RequiredArgsConstructor
-  private enum Unit {
-    /** Whole power segments. */
-    SEGMENTS("powerSegmentResourceUnit", "units"),
-    /** Standard resource units per second. */
-    STANDARD("standardResourceUnit", "standardResourceUnits"),
-    /** Hundredths of a standard resource unit per second. */
-    CENTI("centiResourceUnit", "centiResourceUnits"),
-    /** Millionths of a standard resource unit per second. */
-    MICRO("microResourceUnit", "microResourceUnits");
-
-    /** The union's {@code kind}. */
-    @NotNull private final String kind;
-
-    /** The union's field holding the amount. */
-    @NotNull private final String amount;
-  }
-
   /**
    * One consumption read into a fact.
    *
@@ -121,7 +127,7 @@ final class P4kReducedFlowFacts {
   private record Draw(
       @NotNull String state,
       @NotNull String resource,
-      @NotNull Unit unit,
+      @NotNull P4kReducedFlowUnit unit,
       @NotNull GameItemFact fact) {}
 
   /**
@@ -148,7 +154,7 @@ final class P4kReducedFlowFacts {
     Map<GameItemFact, Double> values = new EnumMap<>(GameItemFact.class);
     Set<GameItemFact> taken = EnumSet.noneOf(GameItemFact.class);
     Set<String> seen = new HashSet<>();
-    for (JsonNode state : P4kReducedCells.list(row.get("states"))) {
+    for (JsonNode state : P4kReducedCells.list(row.get(STATES))) {
       String name = P4kReducedCells.text(state.get("name"));
       if (name == null || !(ONLINE.equals(name) || TRAVELLING.equals(name)) || !seen.add(name)) {
         continue;
@@ -161,6 +167,61 @@ final class P4kReducedFlowFacts {
       }
     }
     return values;
+  }
+
+  /**
+   * Lists what keeps the import from telling the states of a resource component apart.
+   *
+   * @param row the {@code configurations.resourceComponents} row
+   * @return the paths that cannot be read
+   */
+  @NotNull
+  static Set<String> unreadStates(@NotNull JsonNode row) {
+    return unread(row, STATE_KEYS);
+  }
+
+  /**
+   * Lists what keeps the import from telling which resources a component generates.
+   *
+   * @param row the {@code configurations.resourceComponents} row
+   * @return the paths that cannot be read
+   */
+  @NotNull
+  static Set<String> unreadGeneration(@NotNull JsonNode row) {
+    return unread(row, GENERATION_KEYS);
+  }
+
+  @NotNull
+  private static Set<String> unread(@NotNull JsonNode row, @NotNull Set<String> keys) {
+    JsonNode states = row.get(STATES);
+    Set<String> paths = P4kReducedCells.unreadable(states, STATES);
+    paths.retainAll(keys);
+    if (!P4kReducedCells.value(states).isArray()
+        && P4kReducedCells.gap(states) != P4kGap.UNSTATED) {
+      paths.add(STATES);
+    }
+    return paths;
+  }
+
+  /**
+   * Finds the first generation flow of one resource.
+   *
+   * @param row the {@code configurations.resourceComponents} row
+   * @param resource the resource, e.g. {@code Power}
+   * @return the cell of the flow's amount union, or {@code null} when nothing generates the
+   *     resource
+   */
+  @Nullable
+  static JsonNode generated(@NotNull JsonNode row, @NotNull String resource) {
+    for (JsonNode state : P4kReducedCells.list(row.get(STATES))) {
+      for (JsonNode delta : P4kReducedCells.list(state.get("deltas"))) {
+        JsonNode generation = P4kReducedCells.field(delta, "generation");
+        if (resource.equals(P4kReducedCells.text(generation.get("resource")))) {
+          return generation.get("resourceAmountPerSecond");
+        }
+      }
+    }
+    return null;
   }
 
   /**

@@ -25,12 +25,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kRecordCorrections;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatSource;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -52,7 +55,7 @@ class P4kItemStatExtractorTest {
       """;
 
   private static Map<BlueprintStatProperty, Double> extract(String json) {
-    return P4kItemStatExtractor.extract(MAPPER.readValue(json, P4kItemStats.class));
+    return P4kItemStatExtractor.extract(stats(json));
   }
 
   @Test
@@ -193,7 +196,7 @@ class P4kItemStatExtractorTest {
                 P4kStatSource.SUIT_ARMOR, UNENCRYPTED,
                 P4kStatSource.DAMAGE_RESISTANCE, ENCRYPTED));
 
-    assertThat(P4kItemStatExtractor.origins(stats))
+    assertThat(P4kItemStatExtractor.read(stats, P4kRecordCorrections.NONE).origins())
         .containsExactlyInAnyOrderEntriesOf(
             Map.of(
                 BlueprintStatProperty.WEAPON_DAMAGE, ENCRYPTED,
@@ -206,29 +209,64 @@ class P4kItemStatExtractorTest {
   @Test
   void aMiningBeamsDamage_takesTheOriginOfTheActions_andAValueWithoutOneIsEncrypted() {
     assertThat(
-            P4kItemStatExtractor.origins(
-                withOrigins(stats(ARC_GUN), Map.of(P4kStatSource.WEAPON_ACTIONS, UNENCRYPTED))))
+            P4kItemStatExtractor.read(
+                    withOrigins(stats(ARC_GUN), Map.of(P4kStatSource.WEAPON_ACTIONS, UNENCRYPTED)),
+                    P4kRecordCorrections.NONE)
+                .origins())
         .containsExactlyEntriesOf(Map.of(BlueprintStatProperty.WEAPON_DAMAGE, UNENCRYPTED));
-    assertThat(P4kItemStatExtractor.origins(stats(ARC_GUN)))
+    assertThat(P4kItemStatExtractor.read(stats(ARC_GUN), P4kRecordCorrections.NONE).origins())
         .containsExactlyEntriesOf(Map.of(BlueprintStatProperty.WEAPON_DAMAGE, ENCRYPTED));
-    assertThat(P4kItemStatExtractor.origins(null)).isEmpty();
+    assertThat(P4kItemStatExtractor.read(null, P4kRecordCorrections.NONE).origins()).isEmpty();
+  }
+
+  @Test
+  void aSourceWithAnUnreadableCell_leavesEachValueItFeedsUnstated_andNoOther() {
+    P4kItemStats stats =
+        withUnreadable(
+            stats("{\"shield\":{\"maxHealth\":1500.0},\"health\":550.0}"),
+            Map.of(P4kStatSource.SHIELD, Set.of("shieldGenerators.maxRegen")));
+
+    assertThat(P4kItemStatExtractor.extract(stats))
+        .containsExactlyEntriesOf(Map.of(BlueprintStatProperty.HEALTH_MAX_HEALTH, 550.0));
+    assertThat(P4kItemStatExtractor.unstated(stats))
+        .containsExactly(BlueprintStatProperty.SHIELD_MAX_HEALTH);
+    assertThat(P4kItemStatExtractor.fireModesUnstated(stats)).isFalse();
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = P4kStatSource.class,
+      names = {"WEAPON_ACTIONS", "AMMO_SELECTIONS", "COMBAT_BASES", "AMMUNITION"})
+  void anUnreadableCellOfASourceOfTheFireModes_leavesThemUnstated(P4kStatSource source) {
+    P4kItemStats stats = withUnreadable(stats(ARC_GUN), Map.of(source, Set.of("row.cell")));
+
+    assertThat(P4kItemStatExtractor.fireModesUnstated(stats)).isTrue();
   }
 
   private static P4kItemStats stats(String json) {
-    return MAPPER.readValue(json, P4kItemStats.class);
+    P4kItemStats read = MAPPER.readValue(json, P4kItemStats.class);
+    return withUnreadable(read, Map.of());
+  }
+
+  private static P4kItemStats withUnreadable(
+      P4kItemStats stats, Map<P4kStatSource, Set<String>> unreadable) {
+    return copy(stats, stats.gaps(), stats.origins(), unreadable);
   }
 
   private static P4kItemStats withGaps(P4kItemStats stats, P4kStatGap... gaps) {
-    return copy(stats, Set.of(gaps), stats.origins());
+    return copy(stats, Set.of(gaps), stats.origins(), stats.unreadable());
   }
 
   private static P4kItemStats withOrigins(
       P4kItemStats stats, Map<P4kStatSource, P4kValueOrigin> origins) {
-    return copy(stats, stats.gaps(), origins);
+    return copy(stats, stats.gaps(), origins, stats.unreadable());
   }
 
   private static P4kItemStats copy(
-      P4kItemStats stats, Set<P4kStatGap> gaps, Map<P4kStatSource, P4kValueOrigin> origins) {
+      P4kItemStats stats,
+      Set<P4kStatGap> gaps,
+      Map<P4kStatSource, P4kValueOrigin> origins,
+      Map<P4kStatSource, Set<String>> unreadable) {
     return new P4kItemStats(
         stats.health(),
         stats.weapon(),
@@ -242,6 +280,7 @@ class P4kItemStatExtractorTest {
         stats.tractorBeam(),
         stats.weaponModifier(),
         gaps,
-        origins);
+        origins,
+        unreadable);
   }
 }

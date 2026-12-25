@@ -27,7 +27,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * A starmap object of the catalogue, with the fields the import writes or links shops by. The name
- * is a game text, so it never reaches the change report (REQ-P4K-033).
+ * and the description are game texts, so they never reach the change report (REQ-P4K-033).
  *
  * @param guid the Record GUID
  * @param className the Record name
@@ -43,6 +43,10 @@ import org.jetbrains.annotations.Nullable;
  *     the coordinates
  * @param entityName the name of the entity that places the object, e.g. {@code
  *     jumppoint_stanton_pyro}, which a shop's containers name; {@code null} when unplaced
+ * @param travel what the catalogue states about quantum travel to and past the object
+ * @param largestShipSizeCode the size code of the largest ship the object's jump gate admits, the
+ *     absent value for an object without a joined jump configuration
+ * @param profile the object's amenities, faction, jurisdiction, body radius and description
  * @param storage the player storage the game registers for the object, the absent value for none;
  *     only the reduced catalogue states it (REQ-P4K-083)
  * @param storageInventoryGuid the GUID of the object whose storage this one uses
@@ -59,6 +63,9 @@ public record P4kStarmapObjectDto(
     @NotNull P4kSourced<String> system,
     @NotNull P4kSourced<List<Double>> position,
     @Nullable String entityName,
+    @NotNull P4kStarmapTravel travel,
+    @NotNull P4kSourced<String> largestShipSizeCode,
+    @NotNull P4kStarmapProfile profile,
     @NotNull P4kSourced<P4kStorageRegistration> storage,
     @NotNull P4kSourced<String> storageInventoryGuid)
     implements P4kRecord {
@@ -99,22 +106,14 @@ public record P4kStarmapObjectDto(
   }
 
   /**
-   * Returns one coordinate of a complete, finite position.
+   * Returns one coordinate of the position.
    *
    * @param axis {@code 0}, {@code 1} or {@code 2} for x, y and z
-   * @return the coordinate, or {@code null} when the position is absent or incomplete
+   * @return the coordinate, or the position's gap; a position of another number of axes cannot be
+   *     read
    */
-  @Nullable
-  public Double coordinate(int axis) {
-    List<Double> coordinates = position.value();
-    if (coordinates == null || coordinates.size() != AXES || coordinates.contains(null)) {
-      return null;
-    }
-    for (Double value : coordinates) {
-      if (!Double.isFinite(value)) {
-        return null;
-      }
-    }
-    return coordinates.get(axis);
+  @NotNull
+  public P4kSourced<Double> coordinate(int axis) {
+    return position.map(coordinates -> coordinates.size() == AXES ? coordinates.get(axis) : null);
   }
 }

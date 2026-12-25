@@ -241,8 +241,7 @@ REQ-P4K-040, REQ-P4K-041, REQ-P4K-101, ADR-0457), and the orphan sweep `P4kSweep
 reports and the review list; its model of the catalogue is `catalogue.internal.p4k`
 (REQ-P4K-001…016), and the streaming reader of p4kx's reduced Basetool catalogue, the one format
 the import reads, is `catalogue.internal.p4k.reduced` (REQ-P4K-082, ADR-0446). Beside the stat
-base values, `P4kItemStatReconciler` writes a weapon's values per fire mode and ammunition through
-`GameItemWeaponModeWriter` into `game_item_weapon_mode` (REQ-P4K-030, ADR-0449). It writes an item's shield, quantum drive, suit and vehicle armour and resource flow facts through `GameItemFactWriter` into `game_item_fact` (REQ-P4K-111). `P4kItemPortReconciler` stores the ports an item's definition declares in `game_item_port` (REQ-P4K-112). The grouped review workspace and per-kind proposal providers are described in REQ-P4K-049. The starmap tree (`StarmapObject`) is imported by `P4kStarmapReconciler`,
+base values, `P4kItemStatReconciler` writes an item's shield, quantum drive, suit and vehicle armour and resource flow facts through `GameItemFactWriter` into `game_item_fact` (REQ-P4K-111). The lists of an item follow one rule in `P4kItemListReconciler` (REQ-P4K-003): `P4kFireModeReconciler` stores a weapon's values per fire mode and ammunition in `game_item_weapon_mode` (REQ-P4K-030, ADR-0449), `P4kDefaultMountReconciler` the default mounts in `game_item_default_mount` (REQ-P4K-084) and `P4kItemPortReconciler` the ports an item's definition declares in `game_item_port` (REQ-P4K-112). The grouped review workspace and per-kind proposal providers are described in REQ-P4K-049. The starmap tree (`StarmapObject`) is imported by `P4kStarmapReconciler`,
 with the player storage the game registers for each object (`P4kReducedStorage`, REQ-P4K-083),
 `P4kStarmapLinker` links the nine UEX location tables to it through `StarmapPlaceRows`, each row as
 `StarmapLinkRun` and `StarmapCandidates` decide (REQ-P4K-060 names the rows that open no case), and
@@ -278,6 +277,8 @@ REQ-INV-029). `P4kFuelCapacityReconciler` stores each fuel tank's capacity
 over the tanks of its default loadout before the ships are reconciled (REQ-P4K-031).
 `P4kMiningLaserReconciler` stores each mining laser's throttle minimum and modifiers
 (`GameItemMiningLaser`, REQ-P4K-105), which a mining laser blueprint's recipe shows.
+`P4kLoadoutValueReconciler` keeps one table per kind of value a ship loadout adds up, such as a
+cargo grid's capacity (`GameItemCargoGrid`, REQ-P4K-119), each through a `P4kItemValueReconciler`.
 `P4kReducedCargoGrids` derives the container sizes a ship's cargo grids take from the grids it
 mounts and the freight containers `P4kCargoContainers` picks from the space the cargo items occupy
 (`P4kCargoBox`, REQ-P4K-104, ADR-0459).
@@ -288,6 +289,8 @@ with their texts, rules and lists, and the contract scenarios with their reward 
 (`GameContract`, `GameContractScenario`, REQ-P4K-109).
 `P4kResourceTypeReconciler` stores the resource types with their default cargo containers
 (`ResourceType`, REQ-P4K-113).
+`P4kCargoLoadingReconciler` stores the game's cargo loading times and fees (`CargoLoadingRule`,
+REQ-P4K-120).
 `P4kItemTagReconciler` stores the tags of each item's attachment (`GameItemTags`), and the loadout
 ports keep the tags they offer beside those they require (REQ-P4K-102).
 These three keep one row per item and share `P4kItemRowReconciler`, which owns the unknown-value

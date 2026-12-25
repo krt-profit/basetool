@@ -20,11 +20,15 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -59,6 +63,9 @@ final class P4kReducedCells {
 
   /** The field holding a record link's GUID. */
   private static final String GUID = "guid";
+
+  /** The end of the name of a field that holds a GUID. */
+  private static final String GUID_SUFFIX = "Guid";
 
   /** The field telling whether a record link's target exists. */
   private static final String STATUS = "status";
@@ -129,6 +136,106 @@ final class P4kReducedCells {
   }
 
   /**
+   * Reads a number in a sourced container with the stricter origin of the number and the container.
+   *
+   * @param container the container's cell, or {@code null}
+   * @param name the number's field
+   * @return the number; without one, the gap of the container or of the number
+   */
+  @NotNull
+  static P4kSourced<Double> sourcedNumberIn(@Nullable JsonNode container, @NotNull String name) {
+    return value(container).isMissingNode()
+        ? P4kSourced.missing(gap(container))
+        : sourcedNumber(child(container, name)).and(origin(container));
+  }
+
+  /**
+   * Tells why a node states no value: a cell in the state {@code absent} or {@code null} and an
+   * explicit JSON {@code null} leave it out, a cell in another state and a value of another type
+   * cannot be read, and about a field its row lacks the catalogue does not tell.
+   *
+   * @param node the node without a readable value, or {@code null}
+   * @return the gap
+   */
+  @NotNull
+  static P4kGap gap(@Nullable JsonNode node) {
+    JsonNode current = node;
+    while (current != null && isCell(current)) {
+      if (isUnstated(current)) {
+        return P4kGap.UNSTATED;
+      }
+      if (!PRESENT.equals(current.path(STATE).stringValue())) {
+        return P4kGap.UNREADABLE;
+      }
+      current = current.path(VALUE);
+    }
+    if (current == null || current.isMissingNode()) {
+      return P4kGap.UNKNOWN;
+    }
+    return current.isNull() ? P4kGap.UNSTATED : P4kGap.UNREADABLE;
+  }
+
+  /**
+   * Lists the cells of a subtree the catalogue cannot read; a text under a field named for a GUID
+   * that is none counts as one.
+   *
+   * @param node the subtree's root, or {@code null}
+   * @param path the root's path
+   * @return the paths of the cells in another state than {@code present}, {@code absent} and {@code
+   *     null}, the elements of an array under the array's path
+   */
+  @NotNull
+  static Set<String> unreadable(@Nullable JsonNode node, @NotNull String path) {
+    Set<String> paths = new TreeSet<>();
+    collectUnreadable(node, path, paths);
+    return paths;
+  }
+
+  /**
+   * Whether a path of {@link #unreadable} is another one or leads below it.
+   *
+   * @param path the path
+   * @param outer the other path
+   * @return {@code true} when it is
+   */
+  static boolean isWithin(@NotNull String path, @NotNull String outer) {
+    return path.equals(outer) || path.startsWith(outer + '.');
+  }
+
+  private static void collectUnreadable(
+      @Nullable JsonNode node, @NotNull String path, @NotNull Set<String> paths) {
+    if (node == null) {
+      return;
+    }
+    if (isCell(node) && !PRESENT.equals(node.path(STATE).stringValue())) {
+      if (!isUnstated(node)) {
+        paths.add(path);
+      }
+    } else if (isCell(node)) {
+      collectUnreadable(node.get(VALUE), path, paths);
+    } else if (node.isArray()) {
+      node.values().forEach(element -> collectUnreadable(element, path, paths));
+    } else {
+      node.properties()
+          .forEach(field -> {
+            String inner = path + '.' + field.getKey();
+            if (isBrokenGuid(field.getKey(), field.getValue())) {
+              paths.add(inner);
+            }
+            collectUnreadable(field.getValue(), inner, paths);
+          });
+    }
+  }
+
+  private static boolean isBrokenGuid(@NotNull String field, @NotNull JsonNode node) {
+    if (!field.equals(GUID) && !field.endsWith(GUID_SUFFIX)) {
+      return false;
+    }
+    String text = text(node);
+    return text != null && guidText(text) == null;
+  }
+
+  /**
    * Returns the origin of a value: the marker of the innermost sourced cell that holds it
    * (REQ-P4K-085).
    *
@@ -147,6 +254,18 @@ final class P4kReducedCells {
       innermost = innermost.path(VALUE);
     }
     return P4kValueOrigin.ofMarker(marker(innermost));
+  }
+
+  /**
+   * Returns the origin a plain object states for its own values.
+   *
+   * @param node the object
+   * @return {@link P4kValueOrigin#UNENCRYPTED} when it states {@code containsEncryptedSource:
+   *     false}, else {@link P4kValueOrigin#ENCRYPTED}
+   */
+  @NotNull
+  static P4kValueOrigin markedOrigin(@NotNull JsonNode node) {
+    return P4kValueOrigin.ofMarker(marker(node));
   }
 
   /**
@@ -298,12 +417,32 @@ final class P4kReducedCells {
    *
    * @param node the node, or {@code null}
    * @return the GUID and the origin of the cell holding it; the absent value for no link, a
-   *     dangling link and a non-record tag
+   *     dangling link and a non-record tag, {@link P4kGap#UNREADABLE} for a text that is no GUID
    */
   @NotNull
   static P4kSourced<String> sourcedLink(@Nullable JsonNode node) {
     JsonNode guid = linkGuid(node);
-    return sourced(text(guid), guid);
+    if (guid != null) {
+      return sourced(text(guid), guid).map(P4kReducedCells::guidText);
+    }
+    return value(node).isObject() ? P4kSourced.absent() : P4kSourced.missing(gap(node));
+  }
+
+  /**
+   * Reads the name of a linked record, the last segment of its path, with the stricter origin of
+   * the path and the link.
+   *
+   * @param node the link, or {@code null}
+   * @return the record name; the absent value for no link and a dangling link
+   */
+  @NotNull
+  static P4kSourced<String> sourcedLinkName(@Nullable JsonNode node) {
+    P4kSourced<String> link = sourcedLink(node);
+    return link.value() == null
+        ? link
+        : sourcedText(child(node, "recordPath"))
+            .map(path -> path.substring(path.lastIndexOf('/') + 1))
+            .and(origin(node));
   }
 
   /**
@@ -312,17 +451,17 @@ final class P4kReducedCells {
    * @param value the value, or {@code null}
    * @param node the node the value was read from
    * @param <T> the value type
-   * @return the value with its origin, the absent value for {@code null}
+   * @return the value with its origin, a missing value with the node's gap for {@code null}
    */
   @NotNull
   private static <T> P4kSourced<T> sourced(@Nullable T value, @Nullable JsonNode node) {
-    return P4kSourced.of(value, origin(node));
+    return value == null ? P4kSourced.missing(gap(node)) : new P4kSourced<>(value, origin(node));
   }
 
   /**
-   * Reads the {@code containsEncryptedSource} marker of a sourced cell.
+   * Reads the {@code containsEncryptedSource} marker of an object.
    *
-   * @param cell the cell
+   * @param cell the sourced cell or marked object
    * @return the marker, or {@code null} when it is {@code null} or not a boolean
    */
   @Nullable
@@ -351,6 +490,23 @@ final class P4kReducedCells {
   static String text(@Nullable JsonNode node) {
     JsonNode value = value(node);
     return value.isString() ? value.stringValue() : null;
+  }
+
+  /**
+   * Reads a GUID.
+   *
+   * @param node the node, or {@code null}
+   * @return the GUID as the catalogue writes it, or {@code null} when the value is none
+   */
+  @Nullable
+  static String guid(@Nullable JsonNode node) {
+    String text = text(node);
+    return text == null ? null : guidText(text);
+  }
+
+  @Nullable
+  private static String guidText(@NotNull String text) {
+    return P4kGuids.parse(text) == null ? null : text;
   }
 
   /**
@@ -443,11 +599,12 @@ final class P4kReducedCells {
    * or a tagged link ({@code {kind: "record", value: link}}).
    *
    * @param node the node, or {@code null}
-   * @return the GUID, or {@code null} for no link, a dangling link and a non-record tag
+   * @return the GUID, or {@code null} for no link, a dangling link, a non-record tag and a text
+   *     that is no GUID
    */
   @Nullable
   static String link(@Nullable JsonNode node) {
-    return text(linkGuid(node));
+    return guid(linkGuid(node));
   }
 
   /**
@@ -547,8 +704,8 @@ final class P4kReducedCells {
    * Reads an array of record links.
    *
    * @param node the node, or {@code null}
-   * @return the GUIDs in stored order, a dangling link read as {@code null}; {@code null} when the
-   *     value is no array
+   * @return the GUIDs in stored order, an element {@link #link} reads none from as {@code null};
+   *     {@code null} when the value is no array
    */
   @Nullable
   static List<String> links(@Nullable JsonNode node) {
@@ -593,7 +750,7 @@ final class P4kReducedCells {
    * @return {@code true} for an object with a text {@code state} and a {@code
    *     containsEncryptedSource} field
    */
-  private static boolean isCell(@NotNull JsonNode node) {
+  static boolean isCell(@NotNull JsonNode node) {
     return node.isObject() && node.path(STATE).isString() && node.has(ENCRYPTED);
   }
 }

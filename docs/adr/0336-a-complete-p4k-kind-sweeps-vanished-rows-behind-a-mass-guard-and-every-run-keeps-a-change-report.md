@@ -2,7 +2,8 @@
 
 - **Status:** Accepted (implemented for the five base kinds; the category, starmap and shop tables
   join the sweep with their areas). Amendment 1 (2026-12-18): a later complete run replaces a
-  kind's `UNMATCHED` report rows.
+  kind's `UNMATCHED` report rows. Amendment 2 (2026-12-23): the mass guard covers the tables of item
+  values. Amendment 3 (2026-12-23): a held run does not raise the number the guard measures against.
 - **Date:** 2026-11-05
 - **Deciders:** @greluc
 - **Related:** the P4K catalogue spec (REQ-P4K-011…016), [`docs/specs/p4k-catalogue.md`](../specs/p4k-catalogue.md) ·
@@ -97,3 +98,54 @@ records the number of rows dropped. `V517` applies the rule to the runs before i
 **Consequences.** The report grows by a run's changes only, about 1 MB per APPLY instead of 5 MB.
 An older run's report no longer lists its unmatched records, while its counts still show how many
 there were.
+
+## Amendment 2 (2026-12-23) — the mass guard covers the tables of item values
+
+**Context.** A complete catalogue that no longer states an item's stat, fact, fire mode, default
+mount or port removes the stored row. A dataset that p4kx reads only in part without saying so would
+empty such a table, and nothing in the preview or the report would show it.
+
+**Decision.** Each table of item values is guarded like a kind, with its own share: removing more
+than 5 % of its rows needs the box "apply marking anyway", the result lists the table with its rows
+and the rows to remove, and a table whose rows were kept is a `SWEEP_SKIPPED` row, in a preview as
+in an APPLY (REQ-P4K-012). The vehicle armour facts are a table of their own, because they come from
+a dataset with its own completeness. In a list of an item, a weapon's fire modes included, the rows
+the guard holds back stay beside the written ones; they are counted per key, because the catalogue may
+repeat one. What a correction removes is an admin's decision already: it is neither counted nor held.
+
+**Consequences.** A change in the game that removes many values at once needs the box once. The rows
+a guard keeps lose their attestation (ADR-0448 Amendment 7).
+
+## Amendment 3 (2026-12-23) — a held run does not raise the number the guard measures against
+
+**Context.** The share was taken of the rows stored after the reconcilers. Of 100 rows a catalogue drops
+6 and adds 30: the preview, which adds nothing, counted 6 of 100 and showed the kind as held, while the
+APPLY counted 6 of 130, less than 5 %, and swept it. Counting before the run writes is not enough: a
+held run still adds its rows, so the second APPLY of the same catalogue would pass the guard.
+
+**Decision.** A kind's live rows are counted before the run writes. While a hold stands, the guard
+measures against the smaller of the stored rows and the number the last held APPLY measured against,
+per kind and per table (REQ-P4K-012). One rule ends a hold: the admin released it with the box, or
+the run judged every stored row and its removal was within the guard. A run that keeps a row for
+another reason than the guard, because its owner is not listed or its list or value cannot be read,
+has not judged it, so the hold and its number stand. The reconcilers count those rows. `P4kSweeper`
+decides for a kind and `P4kTableSweep` for a table. The box releases the kinds and tables the
+applied preview named, read from that preview's stored result, never the guard as a whole. Two
+conditions limit it. It releases nothing once a run was applied after the preview was computed: the
+numbers the admin confirmed are then no longer those the run would remove, even under the same name.
+And it lets a named kind or table go only while the removal is not larger than the preview showed,
+because merges, corrections and assigned review cases change the stored rows without a run.
+`P4kImportService` records the released holds the run did not judge. Each run reports the holds it
+leaves, and the dialog lists them. So the number is read from the `SWEEP_SKIPPED` rows of the newest
+applied run, which are kept; it needs no column of its own. The page names the number and why it is
+smaller than the stored rows.
+
+**Rejected.** Comparing only the numbers of the preview with those of the APPLY: equal counts may
+stand for other rows, and the admin would still have to be told what changed. Counting the rows a
+held run added and subtracting them: the rows carry no run, and the result would differ from the
+number the admin saw. A column on the run: the report already holds it. A list of the outcomes that
+leave a hold: each new reason to keep a row would need an entry, and one without it deletes held
+rows without the box.
+
+**Consequences.** The guard gets stricter only while a hold stands. An admin who neither ticks the box
+nor uploads a catalogue that removes less keeps being asked.

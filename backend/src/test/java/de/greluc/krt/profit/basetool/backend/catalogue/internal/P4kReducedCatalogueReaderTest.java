@@ -26,6 +26,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.sun.management.ThreadMXBean;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintPoolDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintPoolSlot;
@@ -33,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprint
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormat;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContentTooLargeException;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractScenarioDto;
@@ -65,7 +67,6 @@ import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -226,8 +227,52 @@ class P4kReducedCatalogueReaderTest {
     P4kCatalogueHead head = read(root).head();
 
     assertThat(head.isComplete(P4kKind.ITEM)).isFalse();
-    assertThat(Arrays.stream(P4kKind.values()).filter(kind -> kind != P4kKind.ITEM))
+    assertThat(P4kKind.values())
+        .filteredOn(kind -> kind != P4kKind.ITEM)
         .allSatisfy(kind -> assertThat(head.isComplete(kind)).as(kind.name()).isTrue());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"available", "absent", "unavailable"})
+  void aDatasetWithoutRows_isEmpty_whateverItsSelectionSays(String availability) {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(root, "configurations.ifcs").removeAll();
+    P4kReducedRecords.available(root, "configurations.ifcs", availability);
+
+    P4kCatalogueHead head = read(root).head();
+
+    assertThat(head.isComplete(P4kCatalogue.FLIGHT_CONTROLLERS)).isFalse();
+    assertThat(head.isComplete(P4kCatalogue.PILOT_CONTROL)).isTrue();
+  }
+
+  @Test
+  void aDatasetTheExportCouldNotRead_isNotComplete_evenWithRows() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.available(root, "configurations.ifcs", "unavailable");
+
+    assertThat(read(root).head().isComplete(P4kCatalogue.FLIGHT_CONTROLLERS)).isFalse();
+  }
+
+  @Test
+  void aKindWithAnEmptySource_isNotComplete() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(root, "configurations.quantumDrives").removeAll();
+
+    P4kCatalogueHead head = read(root).head();
+
+    assertThat(head.isComplete(P4kKind.ITEM)).isFalse();
+    assertThat(head.isComplete(P4kKind.SHIP)).isTrue();
+  }
+
+  @Test
+  void loadoutsWithoutARow_areNotComplete() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(root, P4kReducedRecords.LOADOUTS).removeAll();
+
+    P4kCatalogueHead head = read(root).head();
+
+    assertThat(head.isComplete(P4kCatalogue.LOADOUTS)).isFalse();
+    assertThat(head.isComplete(P4kCatalogue.DEFAULT_MOUNTS)).isFalse();
   }
 
   @Test
@@ -305,7 +350,8 @@ class P4kReducedCatalogueReaderTest {
 
     assertThat(catalogue.shipStorePledges().rows()).hasSize(27);
     assertThat(catalogue.head().isComplete(P4kKind.SHIP_PLEDGE)).isFalse();
-    assertThat(Arrays.stream(P4kKind.values()).filter(kind -> kind != P4kKind.SHIP_PLEDGE))
+    assertThat(P4kKind.values())
+        .filteredOn(kind -> kind != P4kKind.SHIP_PLEDGE)
         .allSatisfy(kind -> assertThat(catalogue.head().isComplete(kind)).as(kind.name()).isTrue());
   }
 
@@ -367,8 +413,7 @@ class P4kReducedCatalogueReaderTest {
             .orElseThrow();
 
     assertThat(Objects.requireNonNull(weapon).ammo())
-        .isEqualTo(
-            new P4kItemStats.Ammo(new P4kItemStats.Damage(10.0, null, null, null, null, null)));
+        .isEqualTo(new P4kItemStats.Ammo(new DamageByType(10.0, null, null, null, null, null)));
   }
 
   @Test
@@ -494,6 +539,49 @@ class P4kReducedCatalogueReaderTest {
     assertThat(P4kLocalisedText.enOf(helmet.description())).isNull();
     assertThat(helmet.rewardItemGuid()).isEqualTo("6e0b78ef-3bab-49d1-abb0-aa8f092918de");
     assertThat(helmet.origin()).isEqualTo(UNENCRYPTED);
+  }
+
+  @Test
+  void aPerksOrigin_leavesOutAMissingReward_butNotOneItCannotRead() {
+    assertThat(wikelosPerkWithReward(encryptedCell("absent")))
+        .extracting(P4kReputationPerk::rewardItemGuid, P4kReputationPerk::origin)
+        .containsExactly(null, UNENCRYPTED);
+    assertThat(wikelosPerkWithReward(encryptedCell("unreadable")))
+        .extracting(P4kReputationPerk::rewardItemGuid, P4kReputationPerk::origin)
+        .containsExactly(null, P4kValueOrigin.ENCRYPTED);
+  }
+
+  /**
+   * Builds a cell without a value whose source is encrypted.
+   *
+   * @param state the cell's state
+   * @return the cell
+   */
+  private static ObjectNode encryptedCell(String state) {
+    return P4kCells.withState(state).put("containsEncryptedSource", true);
+  }
+
+  /**
+   * Reads the first perk of Wikelo's list with another reward cell.
+   *
+   * @param reward the reward cell
+   * @return the perk
+   */
+  private P4kReputationPerk wikelosPerkWithReward(ObjectNode reward) {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ObjectNode list =
+        P4kReducedRecords.row(
+            root, "definitions.reputationPerks", "className", "PerkReputationList_Wikelo");
+    ObjectNode entry =
+        (ObjectNode) P4kReducedRecords.value(P4kReducedRecords.value(list.get("perks")).get(0));
+    ((ObjectNode) P4kReducedRecords.value(entry.get("perk")).get("details"))
+        .set("rewardItem", reward);
+    return read(root).reputation().perkLists().stream()
+        .filter(perks -> "PerkReputationList_Wikelo".equals(perks.className()))
+        .findFirst()
+        .orElseThrow()
+        .perks()
+        .getFirst();
   }
 
   @Test

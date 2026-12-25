@@ -23,8 +23,10 @@ import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin.UNENCRYPTED;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.Arrays;
+import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -141,9 +143,11 @@ class P4kReducedCellsTest {
         json(
             "["
                 + cell("'" + GUID + "'", false)
-                + ",{'guid':'x','status':'dangling'},{'kind':'record','value':'y'}]");
+                + ",{'guid':'x','status':'dangling'},{'kind':'record','value':'"
+                + GUID
+                + "'}]");
 
-    assertThat(P4kReducedCells.links(links)).containsExactly(GUID, null, "y");
+    assertThat(P4kReducedCells.links(links)).containsExactly(GUID, null, GUID);
     assertThat(P4kReducedCells.links(json("'" + GUID + "'"))).isNull();
   }
 
@@ -211,6 +215,66 @@ class P4kReducedCellsTest {
         .isEqualTo(P4kSourced.absent());
     assertThat(P4kReducedCells.sourcedLink(json("{'guid':'" + GUID + "','status':'dangling'}")))
         .isEqualTo(P4kSourced.absent());
+  }
+
+  @Test
+  void aLinkWhoseTextIsNoGuid_cannotBeRead() {
+    P4kSourced<String> unreadable = P4kSourced.missing(P4kGap.UNREADABLE);
+
+    assertThat(P4kReducedCells.sourcedLink(json(cell("'Aurora'", false)))).isEqualTo(unreadable);
+    assertThat(P4kReducedCells.sourcedLink(json("{'guid':'1-2-3-4-5','status':'present'}")))
+        .isEqualTo(unreadable);
+    assertThat(P4kReducedCells.link(json("{'guid':'1-2-3-4-5','status':'present'}"))).isNull();
+    assertThat(P4kReducedCells.links(json("['Aurora']"))).containsExactly((String) null);
+  }
+
+  @Test
+  void aTextUnderAGuidField_thatIsNoGuid_isAnUnreadableCell() {
+    assertThat(
+            P4kReducedCells.unreadable(
+                json(
+                    "{'macro':"
+                        + cell("{'guid':" + cell("'Aurora'", false) + ",'name':'Aurora'}", false)
+                        + ",'ownerGuid':'1-2-3-4-5','itemGuid':'"
+                        + GUID
+                        + "','otherGuid':null}"),
+                "row"))
+        .containsExactly("row.macro.guid", "row.ownerGuid");
+  }
+
+  @Test
+  void aMissingValue_saysWhetherTheSourceLeavesItOut_orItCannotBeRead_orNobodyTells() {
+    assertThat(List.of("absent", "null"))
+        .allSatisfy(state -> assertThat(gapOf(state)).isEqualTo(P4kGap.UNSTATED));
+    assertThat(List.of("unreadable", "unsupported", "invalid"))
+        .allSatisfy(state -> assertThat(gapOf(state)).isEqualTo(P4kGap.UNREADABLE));
+    assertThat(P4kReducedCells.gap(json(cell("'text'", false)))).isEqualTo(P4kGap.UNREADABLE);
+    assertThat(P4kReducedCells.gap(null)).isEqualTo(P4kGap.UNKNOWN);
+  }
+
+  @Test
+  void theUnreadableCells_areListedByTheirPath_nestedOnesAndArrayElementsIncluded() {
+    String unreadable = "{'state':'unreadable','value':null,'" + MARKER + "':false}";
+    String absent = "{'state':'absent','value':null,'" + MARKER + "':false}";
+
+    assertThat(
+            P4kReducedCells.unreadable(
+                json(
+                    "{'a':"
+                        + cell("{'b':[" + absent + "," + unreadable + "]}", false)
+                        + ",'c':"
+                        + unreadable
+                        + ",'d':"
+                        + absent
+                        + "}"),
+                "row"))
+        .containsExactly("row.a.b", "row.c");
+    assertThat(P4kReducedCells.unreadable(null, "row")).isEmpty();
+  }
+
+  private static P4kGap gapOf(String state) {
+    return P4kReducedCells.gap(
+        json("{'state':'" + state + "','value':null,'" + MARKER + "':false}"));
   }
 
   @Test

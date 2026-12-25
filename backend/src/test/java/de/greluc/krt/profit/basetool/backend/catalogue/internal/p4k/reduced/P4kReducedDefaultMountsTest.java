@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDefaultMounts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kVehicleMounts;
 import org.jetbrains.annotations.NotNull;
@@ -83,6 +84,32 @@ class P4kReducedDefaultMountsTest {
   }
 
   @Test
+  void aVehicleWithoutAGuid_leavesNoVehicleItsPlace() {
+    P4kDefaultMounts mounts =
+        P4kReducedDefaultMounts.read(
+            present(
+                "{'byVehicle':[{'vehicleGuid':null,'editable':1},{'vehicleGuid':'"
+                    + HORNET
+                    + "','editable':2}]}"));
+
+    assertThat(mounts).isNotNull();
+    assertThat(mounts.unreadable()).isTrue();
+    assertThat(mounts.vehicles()).isEmpty();
+  }
+
+  @Test
+  void aCountThatIsNoNumber_isUnreadable_andTheVehicleKeepsItsPlace() {
+    P4kDefaultMounts mounts =
+        P4kReducedDefaultMounts.read(
+            present(
+                "{'byVehicle':[{'vehicleGuid':'" + HORNET + "','editable':'x','uneditable':2}]}"));
+
+    assertThat(mounts).isNotNull();
+    assertThat(mounts.unreadable()).isTrue();
+    assertThat(mounts.vehicles()).containsExactly(new P4kVehicleMounts(HORNET, 0, 2));
+  }
+
+  @Test
   void anUnknownCountField_isAnUnknownState_onlyWhileItCountsAMount() {
     P4kDefaultMounts mounts =
         P4kReducedDefaultMounts.read(
@@ -93,8 +120,8 @@ class P4kReducedDefaultMountsTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"absent", "null", "unreadable"})
-  void aCellWhoseStateIsNotPresent_statesNoMounts(String state) {
+  @ValueSource(strings = {"absent", "null"})
+  void aCellTheSourceLeavesOut_statesNoMounts(String state) {
     JsonNode cell =
         json(
             "{'state':'"
@@ -105,5 +132,15 @@ class P4kReducedDefaultMountsTest {
 
     assertThat(P4kReducedDefaultMounts.read(cell)).isNull();
     assertThat(P4kReducedDefaultMounts.read(null)).isNull();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"unreadable", "unsupported", "invalid"})
+  void aCellTheCatalogueCannotRead_isNoMissingValue(String state) {
+    P4kDefaultMounts mounts = P4kReducedDefaultMounts.read(P4kCells.withState(state));
+
+    assertThat(mounts).isNotNull();
+    assertThat(mounts.unreadable()).isTrue();
+    assertThat(mounts.vehicles()).isEmpty();
   }
 }

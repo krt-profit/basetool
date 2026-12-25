@@ -283,6 +283,7 @@ exempt-column|p4k_correction.last_seen_raw_value
 exempt-column|p4k_correction.raw_value
 exempt-column|p4k_correction.source
 exempt-column|p4k_import_job.error_message
+exempt-column|p4k_import_job.failure_reason
 exempt-column|p4k_import_job.kind
 exempt-column|p4k_import_job.result_json
 exempt-column|p4k_import_job.source_filename
@@ -346,6 +347,7 @@ exempt-table|blueprint_former_name
 exempt-table|blueprint_pool
 exempt-table|blueprint_pool_reward_source
 exempt-table|blueprint_pool_slot
+exempt-table|cargo_loading_rule
 exempt-table|city
 exempt-table|faction
 exempt-table|faction_reputation
@@ -368,15 +370,21 @@ exempt-table|game_faction_ally
 exempt-table|game_faction_enemy
 exempt-table|game_faction_friendly_fire
 exempt-table|game_item
+exempt-table|game_item_cargo_grid
 exempt-table|game_item_default_mount
 exempt-table|game_item_fact
+exempt-table|game_item_flight_controller
 exempt-table|game_item_fuel_capacity
 exempt-table|game_item_loadout_digest
 exempt-table|game_item_loadout_port
 exempt-table|game_item_mining_laser
+exempt-table|game_item_missile
+exempt-table|game_item_pilot_control
 exempt-table|game_item_port
 exempt-table|game_item_price
 exempt-table|game_item_redirect
+exempt-table|game_item_resource_output
+exempt-table|game_item_signature
 exempt-table|game_item_stat
 exempt-table|game_item_tags
 exempt-table|game_item_weapon_mode

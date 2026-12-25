@@ -40,7 +40,7 @@ record P4kToolVersion(int major, int minor, int patch, boolean preRelease)
     implements Comparable<P4kToolVersion> {
 
   /** The oldest p4kx version whose reduced catalogue the import reads. */
-  static final P4kToolVersion OLDEST_READ = new P4kToolVersion(0, 5, 2, false);
+  static final P4kToolVersion OLDEST_READ = new P4kToolVersion(0, 5, 6, false);
 
   /** A semantic version: three numbers, an optional pre-release and optional build metadata. */
   private static final Pattern FORMAT =

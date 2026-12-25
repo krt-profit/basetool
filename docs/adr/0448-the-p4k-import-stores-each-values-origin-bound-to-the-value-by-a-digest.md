@@ -139,3 +139,21 @@ p4kx 0.5.2 states `containsEncryptedSource` on every present value of the starma
 shops and the cargo facts (p4kx-org/p4kx#1207, closed); on the LIVE Build every value that had no
 marker is unencrypted. Those values now take the origin p4kx states instead of `ENCRYPTED`. A value p4kx leaves absent or unreadable still has no
 marker and reads `ENCRYPTED`, but the import stores no value for it. Nothing in the import changes.
+
+## Amendment 7 (2026-12-23) — a value the current catalogue does not confirm has no origin
+
+**Context.** Decision 3 withdraws the attestation of a column the record states otherwise. The rows
+with a plain origin column (decision 4, Amendments 1 and 3) kept the origin of an earlier run when an
+APPLY kept the row without reading its value: an unreadable cell, a dataset that is not complete, an
+item the catalogue does not list, or a removal the mass guard holds. The public exchange went on
+showing such a value as unencrypted.
+
+**Decision.** One rule holds for a stat, a fire mode, an item fact, a default mount, a declared port
+and a row of a value table: an APPLY withdraws the origin of every row it keeps without the catalogue
+stating it alike, and the next APPLY that states it attests it again. The origin columns of these
+tables are therefore nullable (`V554`), and no origin counts as `ENCRYPTED`. A kept list that a
+correction changes has none.
+
+**Consequences.** Such a value leaves the public exchange until an export confirms it, and stays for
+members. An export with an incomplete dataset hides that dataset's values until a complete one is
+applied.
