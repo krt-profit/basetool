@@ -7,7 +7,7 @@ import { openReport, refreshAfterApply } from '/js/catalogue/p4k-report.js';
 import { formatTimestamp } from '/js/catalogue/catalogue-time.js';
 import { createJobPoll } from '/js/catalogue/p4k-job-poll.js';
 
-/** @import { ApplyAttempt, JobAttempt, JobPollEnd } from '/js/catalogue/p4k-job-poll.js' */
+/** @import { ApplyAttempt, JobAttempt, JobKind, JobPollEnd } from '/js/catalogue/p4k-job-poll.js' */
 
 /** @typedef {ApiDto<'P4kImportJobDto'>} P4kJob */
 /** @typedef {ApiDto<'P4kImportResultDto'>} P4kResult */
@@ -27,6 +27,8 @@ let fileInput = null;
 let filenameEl = null;
 /** @type {HTMLButtonElement | null} */
 let uploadBtn = null;
+/** @type {HTMLButtonElement | null} */
+let pickBtn = null;
 /** @type {HTMLElement | null} */
 let jobsBody = null;
 /** @type {HTMLElement | null} */
@@ -55,24 +57,31 @@ let applyTargetId = null;
 
 let gated = false;
 
+/** Whether an upload is under way. */
+let uploading = false;
+
 /**
- * What the upload waits for: nothing, its answer, or a read of the job list after an answer that
- * did not arrive.
+ * The file of an upload without an answer while its job is awaited.
  *
- * @type {'ready' | 'sending' | 'unconfirmed'}
+ * @type {File | null}
  */
-let uploadState = 'ready';
+let unconfirmedFile = null;
 
 const jobPoll = createJobPoll({
     read: () => readJobs(jobsUrl()),
     onJobs(jobs) {
         lastJobs = jobs;
         renderJobs(jobs);
-        if (uploadState === 'unconfirmed') setUploadState('ready');
+        if (unconfirmedFile && jobPoll.waitFor('PREVIEW') === 'none') uploadArrived();
+        syncWaits();
         if (jobPoll.state() !== 'idle') showPollEnd(null);
     },
     onApplied: refreshAfterApply,
-    onEnd: showPollEnd,
+    onEnd(end) {
+        unconfirmedFile = null;
+        syncWaits();
+        showPollEnd(end);
+    },
 });
 
 /**
@@ -169,7 +178,7 @@ function init() {
     reapplyEl = /** @type {HTMLInputElement | null} */ ($('krt-p4k-reapply'));
     if (reapplyEl) reapplyEl.addEventListener('change', syncApplyConfirm);
 
-    const pickBtn = $('krt-p4k-pick');
+    pickBtn = /** @type {HTMLButtonElement | null} */ ($('krt-p4k-pick'));
     const detailsCloseBtn = $('krt-p4k-details-close');
     const applyCancelBtn = $('krt-p4k-apply-cancel');
     if (pickBtn) pickBtn.addEventListener('click', pickFile);
@@ -200,18 +209,48 @@ function onFileChosen() {
 }
 
 /**
- * Moves the upload on and shows it on the button.
+ * Notes whether an upload is under way; meanwhile no other file can be chosen.
  *
- * @param {'ready' | 'sending' | 'unconfirmed'} next the new state
+ * @param {boolean} sending whether it is
  */
-function setUploadState(next) {
-    uploadState = next;
+function setUploading(sending) {
+    uploading = sending;
+    if (pickBtn) pickBtn.disabled = sending;
     syncUploadButton();
 }
 
-/** Turns the upload button on for a chosen file while no other upload is open. */
+/** Turns the upload button on for a chosen file while no upload is under way or awaited. */
 function syncUploadButton() {
-    if (uploadBtn) uploadBtn.disabled = uploadState !== 'ready' || !selectedFile();
+    if (!uploadBtn) return;
+    uploadBtn.disabled = uploading || jobPoll.waitFor('PREVIEW') === 'open' || !selectedFile();
+}
+
+/**
+ * Shows the notes on requests without an answer while their jobs are awaited, and holds the upload
+ * button accordingly. They are part of the page because error toasts stay silent while the
+ * maintenance mode is on (REQ-FE-040).
+ */
+function syncWaits() {
+    showWait('krt-p4k-upload-note', 'PREVIEW');
+    showWait('krt-p4k-apply-note', 'APPLY');
+    syncUploadButton();
+}
+
+/**
+ * Shows a note while the jobs of a kind are awaited.
+ *
+ * @param {string} id the note's element id
+ * @param {JobKind} kind the kind
+ */
+function showWait(id, kind) {
+    const note = $(id);
+    if (note) note.hidden = jobPoll.waitFor(kind) === 'none';
+}
+
+/** Drops the file of an upload without an answer whose job appeared, unless another is chosen. */
+function uploadArrived() {
+    if (selectedFile() === unconfirmedFile) resetFile();
+    unconfirmedFile = null;
 }
 
 function resetFile() {
@@ -249,7 +288,7 @@ function upload() {
 
     const attempt = jobPoll.uploadAttempt();
     showPollEnd(null);
-    setUploadState('sending');
+    setUploading(true);
     const fd = new FormData();
     fd.append('file', file);
     let reported = false;
@@ -275,10 +314,11 @@ function upload() {
         })
         .then((result) => {
             if (unconfirmed) {
-                awaitUpload(attempt);
-                return;
+                unconfirmedFile = file;
+                awaitJob(attempt);
             }
-            setUploadState('ready');
+            setUploading(false);
+            if (unconfirmed) return;
             const job = jobFromWrite(result, reported);
             if (!job) {
                 if (result.ok && !gated) toastError();
@@ -307,18 +347,13 @@ function uploadRefused(status, body) {
 }
 
 /**
- * Reports an upload without an answer, drops its file and watches the list for the job that may
- * still appear; the button stays off until the list was read.
+ * Says that the job of a request without an answer may exist, and watches the list for it.
  *
- * @param {JobAttempt} attempt the upload
+ * @param {JobAttempt} attempt the request
  */
-function awaitUpload(attempt) {
-    setUploadState('unconfirmed');
-    resetFile();
+function awaitJob(attempt) {
     jobPoll.awaitUnconfirmed(attempt);
-    showFrontendErrorToast(
-        krtI18nText(i18n().uploadUnconfirmed, 'krtP4kImportI18n.uploadUnconfirmed'),
-    );
+    syncWaits();
 }
 
 /**
@@ -1124,10 +1159,7 @@ function applyRefused(status, attempt) {
     if (running) {
         showFrontendErrorToast(krtI18nText(i18n().applyActive, 'krtP4kImportI18n.applyActive'));
     } else if (unconfirmed) {
-        jobPoll.awaitUnconfirmed(attempt);
-        showFrontendErrorToast(
-            krtI18nText(i18n().applyUnconfirmed, 'krtP4kImportI18n.applyUnconfirmed'),
-        );
+        awaitJob(attempt);
     } else {
         toastError();
     }

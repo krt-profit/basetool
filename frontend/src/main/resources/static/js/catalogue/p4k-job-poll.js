@@ -33,12 +33,21 @@
  * @typedef {'UNCONFIRMED' | 'UNREADABLE'} JobPollEnd
  */
 
+/** @typedef {'PREVIEW' | 'APPLY'} JobKind */
+
+/**
+ * How far the wait for a job without an answer is: `open` while it may still appear, `overdue`
+ * once its time is over but `onEnd` has not told so, `none` otherwise.
+ *
+ * @typedef {'none' | 'open' | 'overdue'} JobWait
+ */
+
 /**
  * A job about to be requested.
  *
  * @typedef {object} JobAttempt
  * @property {string | null} previewId the preview an APPLY applies, null for an upload
- * @property {Set<string>} listed the jobs listed when it was sent
+ * @property {number} asked the number of the last read asked for before it was sent
  */
 
 /** @typedef {JobAttempt & { previewId: string }} ApplyAttempt */
@@ -72,16 +81,13 @@ function isActiveJob(job) {
 }
 
 /**
- * Tells whether a job can be the one an attempt created.
+ * Names the kind of job an attempt creates.
  *
- * @param {PolledJob} job the listed job
  * @param {JobAttempt} attempt the attempt
- * @returns {boolean} true for a job of the attempt's kind that was not listed when it was sent
+ * @returns {JobKind} the kind
  */
-function answersAttempt(job, attempt) {
-    if (attempt.listed.has(job.id || '')) return false;
-    if (attempt.previewId === null) return job.kind === 'PREVIEW';
-    return job.kind === 'APPLY' && job.previewJobId === attempt.previewId;
+function kindOf(attempt) {
+    return attempt.previewId === null ? 'PREVIEW' : 'APPLY';
 }
 
 /**
@@ -98,8 +104,14 @@ export function createJobPoll(config) {
     let failedReads = 0;
     /** @type {(JobAttempt & { until: number })[]} */
     let awaited = [];
+    /**
+     * The number of the earliest read that listed a job, by job id.
+     *
+     * @type {Map<string, number>}
+     */
+    const firstListed = new Map();
     /** @type {Set<string>} */
-    let listedJobs = new Set();
+    const settledBy = new Set();
     /** @type {Set<string> | null} */
     let finishedApplies = null;
     let asked = 0;
@@ -112,7 +124,17 @@ export function createJobPoll(config) {
      */
     function state() {
         if (active && failedReads < JOB_POLL_MAX_FAILED_READS) return 'active';
-        return awaited.some((attempt) => now() < attempt.until) ? 'awaiting' : 'idle';
+        return awaited.some(isOpen) ? 'awaiting' : 'idle';
+    }
+
+    /**
+     * Tells whether the time of an awaited attempt is not over.
+     *
+     * @param {{ until: number }} attempt the awaited attempt
+     * @returns {boolean} true while its job may still appear
+     */
+    function isOpen(attempt) {
+        return now() < attempt.until;
     }
 
     function startPolling() {
@@ -157,7 +179,9 @@ export function createJobPoll(config) {
      * @param {unknown} jobs the list, or anything else for a failed read
      */
     function receive(number, jobs) {
-        if (left || number <= outdatedUpTo) return;
+        if (left) return;
+        if (Array.isArray(jobs)) noteListed(number, jobs);
+        if (number <= outdatedUpTo) return;
         outdatedUpTo = number;
         if (!Array.isArray(jobs)) {
             failedReads += 1;
@@ -174,6 +198,20 @@ export function createJobPoll(config) {
     }
 
     /**
+     * Notes which read listed a job first; an outdated list counts, too, since it tells what
+     * existed before a later attempt.
+     *
+     * @param {number} number the read's number
+     * @param {PolledJob[]} jobs the listed jobs
+     */
+    function noteListed(number, jobs) {
+        jobs.forEach((job) => {
+            const id = job.id || '';
+            firstListed.set(id, Math.min(number, firstListed.get(id) ?? number));
+        });
+    }
+
+    /**
      * Moves the state on by a list.
      *
      * @param {PolledJob[]} jobs the listed jobs
@@ -181,7 +219,6 @@ export function createJobPoll(config) {
      */
     function follow(jobs) {
         const applies = jobs.filter((job) => job.kind === 'APPLY');
-        listedJobs = new Set(jobs.map((job) => job.id || ''));
         active = jobs.some(isActiveJob);
         jobs.forEach(settleOldest);
         const finished = applies.filter((job) => !isActiveJob(job)).map((job) => job.id || '');
@@ -196,10 +233,26 @@ export function createJobPoll(config) {
      * @param {PolledJob} job a listed job
      */
     function settleOldest(job) {
-        const oldest = awaited.findIndex((attempt) => answersAttempt(job, attempt));
+        const id = job.id || '';
+        if (settledBy.has(id)) return;
+        const oldest = awaited.findIndex((attempt) => canAnswer(job, attempt));
         if (oldest < 0) return;
         awaited.splice(oldest, 1);
-        awaited.forEach((attempt) => attempt.listed.add(job.id || ''));
+        settledBy.add(id);
+    }
+
+    /**
+     * Tells whether a listed job can be the one an attempt created.
+     *
+     * @param {PolledJob} job the listed job
+     * @param {JobAttempt} attempt the attempt
+     * @returns {boolean} true for a job of the attempt's kind and preview that no read asked for
+     *     before the attempt has listed
+     */
+    function canAnswer(job, attempt) {
+        if ((firstListed.get(job.id || '') ?? 0) <= attempt.asked) return false;
+        if (job.kind !== kindOf(attempt)) return false;
+        return attempt.previewId === null || job.previewJobId === attempt.previewId;
     }
 
     /** Arms the timer and reads the list anew; an answer still under way predates the news. */
@@ -222,22 +275,22 @@ export function createJobPoll(config) {
         },
 
         /**
-         * Notes what is listed before an APPLY is requested.
+         * Notes which reads were asked for before an APPLY is requested.
          *
          * @param {string} previewId the preview it applies
          * @returns {ApplyAttempt} the attempt
          */
         attempt(previewId) {
-            return { previewId, listed: new Set(listedJobs) };
+            return { previewId, asked };
         },
 
         /**
-         * Notes what is listed before a catalogue is uploaded.
+         * Notes which reads were asked for before a catalogue is uploaded.
          *
          * @returns {JobAttempt} the attempt
          */
         uploadAttempt() {
-            return { previewId: null, listed: new Set(listedJobs) };
+            return { previewId: null, asked };
         },
 
         /**
@@ -249,6 +302,18 @@ export function createJobPoll(config) {
         awaitUnconfirmed(attempt) {
             awaited.push({ ...attempt, until: now() + JOB_POLL_WAIT_MS });
             expect();
+        },
+
+        /**
+         * Tells how far the wait for the jobs of a kind is.
+         *
+         * @param {JobKind} kind the kind
+         * @returns {JobWait} `open` while one of them may still appear
+         */
+        waitFor(kind) {
+            const waits = awaited.filter((attempt) => kindOf(attempt) === kind);
+            if (waits.length === 0) return 'none';
+            return waits.some(isOpen) ? 'open' : 'overdue';
         },
 
         /** Ends the poll for good, because the page is being left. */

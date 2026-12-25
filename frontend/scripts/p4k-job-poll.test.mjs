@@ -228,10 +228,39 @@ test('the wait for an unconfirmed upload ends with a new preview, not with a lis
     page.poll.awaitUnconfirmed(page.poll.uploadAttempt());
     await page.answer([DONE, earlier]);
     assert.equal(page.poll.state(), 'awaiting');
+    assert.equal(page.poll.waitFor('PREVIEW'), 'open');
+    assert.equal(page.poll.waitFor('APPLY'), 'none');
     page.tick();
     await page.answer([{ ...earlier, id: 'p-2' }, DONE, earlier]);
     assert.equal(page.poll.state(), 'idle');
+    assert.equal(page.poll.waitFor('PREVIEW'), 'none');
     assert.deepEqual(page.ends, []);
+});
+
+test('a preview of a list asked for before the upload is known, also when the list comes late', async () => {
+    const earlier = { id: 'p-1', kind: 'PREVIEW', status: 'SUCCEEDED' };
+    for (const lost of [false, true]) {
+        const page = new Page();
+        page.poll.refresh();
+        const attempt = page.poll.uploadAttempt();
+        if (!lost) await page.answer([earlier]);
+        page.poll.awaitUnconfirmed(attempt);
+        if (lost) await page.answer([earlier]);
+        await page.answer([earlier]);
+        assert.equal(page.poll.waitFor('PREVIEW'), 'open');
+    }
+});
+
+test('an expired wait is overdue until it is told', async () => {
+    const page = new Page();
+    page.poll.awaitUnconfirmed(page.poll.uploadAttempt());
+    await page.answer([RUNNING]);
+    page.time = WAIT_MS;
+    assert.equal(page.poll.waitFor('PREVIEW'), 'overdue');
+    page.tick();
+    await page.answer([DONE]);
+    assert.deepEqual(page.ends, ['UNCONFIRMED']);
+    assert.equal(page.poll.waitFor('PREVIEW'), 'none');
 });
 
 test('a preview does not end the wait for an APPLY', async () => {

@@ -3237,6 +3237,8 @@ member knowing that, rather than reading "save failed" and reloading the page aw
   member can close the banner; the next failure shows it again.
 - **Nothing is resent.** A write that met the window is not repeated automatically: a `502` or `504`
   can hit a request the server already processed. The member saves again once the banner says so.
+  A page whose repeated write would do harm says so in the page itself, not as a toast, for as long
+  as that holds (the P4K import, REQ-P4K-122).
 - **The page knows early.** The frontend closes every `/ws/sync` socket with `1012 Service Restart`
   before the web server's graceful shutdown (`LiveSyncRestartNotice`, a `SmartLifecycle` in the
   default phase) and refuses a new socket with the same code until it stops; `krt-live-sync.js`
