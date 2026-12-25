@@ -360,7 +360,7 @@ The navigation preference store is the module `navigation`:
 
 **Acceptance**
 
-- [ ] The domain map and `ModularityTest` hold both modules, and neither depends on a module that
+- [x] The domain map and `ModularityTest` hold both modules, and neither depends on a module that
       holds stock, prices for routes or ratings.
 
 ## Out of scope

@@ -4,7 +4,7 @@
 > [ADR-0482](../adr/0482-the-starmap-draws-three-views-from-one-scene.md),
 > [ADR-0483](../adr/0483-the-starmap-draws-stock-route-and-measurement-as-layers-that-supply-data-only.md),
 > [ADR-0484](../adr/0484-three-js-is-the-frontends-first-third-party-library-minified-by-us-and-loaded-for-3d-only.md)
-> **Status:** Implementation in progress; a ticked acceptance item is built. The decisions come from the wayfinder map
+> **Status:** Implemented; an open acceptance item still lacks its proof. The decisions come from the wayfinder map
 > [#4338](https://github.com/krt-profit/basetool/issues/4338); the roadmap item is
 > [#2827](https://github.com/krt-profit/basetool/issues/2827).
 
@@ -566,7 +566,7 @@ accepted this.
   Where it enters the level, a mark names the level it comes from in the same way. The mark stands at
   the gateway; in *Schema*, when the gateway is not shown, at the nearest object of the way that is.
 - A layer can keep objects shown whose kind is off, and say which places keep their names.
-- The first layers are the two of REQ-MAP-021; the measurement and the trade route follow.
+- The first layers are the two of REQ-MAP-021; the measurement is the third, and the trade route follows.
 - View, layers and star field share one menu on the map, whose button names the current view.
 
 **Acceptance**
@@ -610,7 +610,7 @@ accepted this.
   (`StarmapMeasuringE2eTest`).
 - [x] A long name of a ship or drive ends in an ellipsis (`StarmapPatternsTest`).
 - [x] The measurement fades where it is cut (`krt-scroll-cue.test.mjs`).
-- [ ] On a tablet the fade gives way to the open list of ships (`StarmapMeasuringE2eTest`).
+- [x] On a tablet the fade gives way to the open list of ships (`StarmapMeasuringE2eTest`).
 - [x] The search keeps its field while it is used, whatever the height of the sheet; a hit that became
   a point clears it, a refused one does not (`starmap-measure.test.mjs`).
 - [x] The page scrolls only in a low window, and there the map can be scrolled out from under the
