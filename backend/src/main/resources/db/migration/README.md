@@ -193,6 +193,12 @@ so does an entry that a migration claims after all or that lies above the tip.
 - **V557** — kept free and given up with V556.
 - **V558** — kept free and given up with V556.
 - **V559** — kept free and given up with V556.
+- **V565** — kept free for the storage-place migrations of #4375, which ended below it; the
+  starmap migrations already started at V570.
+- **V566** — kept free and given up with V565.
+- **V567** — kept free and given up with V565.
+- **V568** — kept free and given up with V565.
+- **V569** — kept free and given up with V565.
 
 A pull request that gives up a number after a higher one has merged adds the number here,
 with its reason, in the same change.
