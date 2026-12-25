@@ -42,6 +42,7 @@ public class TradeRouteLiveSync {
   private static final String SAVED = "saved";
   private static final String SHARES = "shares";
   private static final String REPORTS = "reports";
+  private static final String LIST = "list";
 
   private final LiveSyncPublisher publisher;
   private final TradeRouteSwitch tool;
@@ -102,6 +103,18 @@ public class TradeRouteLiveSync {
     if (tool.isEnabled()) {
       publisher.publishAfterCommit(
           LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_OWN, memberId), List.of(SHARES));
+    }
+  }
+
+  /**
+   * Announces that an org unit's route list changed, once the transaction is committed.
+   *
+   * @param orgUnitId the org unit
+   */
+  public void unitRoutesChanged(@NotNull UUID orgUnitId) {
+    if (tool.isEnabled()) {
+      publisher.publishAfterCommit(
+          LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_UNIT, orgUnitId), List.of(LIST));
     }
   }
 

@@ -113,7 +113,10 @@ public enum TradeRouteProblemCode implements ProblemCode {
   TRADE_ROUTE_HOLD_NOT_ALLOWED(HttpStatus.BAD_REQUEST),
 
   /** The member keeps as many saved routes as a member may. */
-  TRADE_ROUTE_SAVED_LIMIT_REACHED(HttpStatus.CONFLICT);
+  TRADE_ROUTE_SAVED_LIMIT_REACHED(HttpStatus.CONFLICT),
+
+  /** The org unit keeps as many routes as a unit may (REQ-TRADE-093). */
+  TRADE_ROUTE_UNIT_LIMIT_REACHED(HttpStatus.CONFLICT);
 
   /** The status the code is answered with. */
   private final HttpStatus status;

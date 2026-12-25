@@ -38,6 +38,9 @@ public class TradeRouteMentionSource implements PersonMentionSource {
   /** The table of the shared routes. */
   public static final String SHARED_TABLE = "trade_route_shared";
 
+  /** The table of the unit routes. */
+  public static final String UNIT_TABLE = "trade_route_unit";
+
   private static final String RATING_TABLE = "trade_route_stop_rating";
 
   private static final String AREA = "TRADE_ROUTE";
@@ -47,7 +50,9 @@ public class TradeRouteMentionSource implements PersonMentionSource {
     return List.of(
         new Target(AREA, SAVED_TABLE, "name", "id", null),
         Target.withheld(AREA, SAVED_TABLE, "note", "id"),
-        new Target(AREA, SHARED_TABLE, "name", "id", null));
+        new Target(AREA, SHARED_TABLE, "name", "id", null),
+        new Target(AREA, UNIT_TABLE, "name", "id", null),
+        new Target(AREA, UNIT_TABLE, "note", "id", null));
   }
 
   /**
@@ -64,6 +69,8 @@ public class TradeRouteMentionSource implements PersonMentionSource {
         SAVED_TABLE + ".last_open",
         SHARED_TABLE + ".title",
         SHARED_TABLE + ".data_version",
+        UNIT_TABLE + ".title",
+        UNIT_TABLE + ".data_version",
         RATING_TABLE + ".rated_object",
         RATING_TABLE + ".origin",
         RATING_TABLE + ".scale",

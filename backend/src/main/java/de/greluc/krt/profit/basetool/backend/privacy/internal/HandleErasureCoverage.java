@@ -273,6 +273,8 @@ public final class HandleErasureCoverage {
           byHand("mission_objective.title", "Prose on a surviving mission."),
           byHand("mission_step.title", "Prose on a surviving mission."),
           byHand("mission_step.meta", "Prose on a surviving mission."),
+          byHand("trade_route_unit.name", "Name on a route owned by an org unit."),
+          byHand("trade_route_unit.note", "Note on a route owned by an org unit."),
           byHand("mission_template.name", "Name on a template owned by an org unit."),
           byHand("mission_template.description", "Prose on an org unit's mission template."),
           byHand("mission_template.meeting_point", "Prose on an org unit's mission template."),

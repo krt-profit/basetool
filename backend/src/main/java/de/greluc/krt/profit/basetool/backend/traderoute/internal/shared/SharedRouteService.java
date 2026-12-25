@@ -33,7 +33,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteService;
 import java.util.List;
@@ -173,8 +172,7 @@ public class SharedRouteService implements MemberRoutes {
     if (request.source() == null) {
       return saved.read(owner.memberId(), Objects.requireNonNull(request.savedRouteId())).content();
     }
-    JobRoute found = computed.read(request.source(), owner);
-    return new RouteContent(found.request(), found.ships(), found.route(), found.dataVersion());
+    return computed.contentOf(request.source(), owner);
   }
 
   @NotNull

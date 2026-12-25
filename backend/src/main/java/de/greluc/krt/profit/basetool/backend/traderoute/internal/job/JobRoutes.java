@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
@@ -57,5 +58,19 @@ public class JobRoutes {
     }
     return new JobRoute(
         job.request(), job.ships(), result.routes().get(base.routeIndex()), result.dataVersion());
+  }
+
+  /**
+   * Reads one route of a job as a stored route keeps it.
+   *
+   * @param base names the job and the route in it
+   * @param owner who asks
+   * @return the request and the snapshot
+   * @throws TradeRouteProblemException as {@link #read} does
+   */
+  @NotNull
+  public RouteContent contentOf(@NotNull RouteBase base, @NotNull JobOwner owner) {
+    JobRoute found = read(base, owner);
+    return new RouteContent(found.request(), found.ships(), found.route(), found.dataVersion());
   }
 }

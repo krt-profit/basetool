@@ -106,6 +106,8 @@ target|REGISTRATION|user_approval_event|reason|id|null
 target|TRADE_ROUTE|trade_route_saved|name|id|null
 target|TRADE_ROUTE|trade_route_saved|note|id|null|withheld
 target|TRADE_ROUTE|trade_route_shared|name|id|null
+target|TRADE_ROUTE|trade_route_unit|name|id|null
+target|TRADE_ROUTE|trade_route_unit|note|id|null
 exempt-column|app_user.approval_status
 exempt-column|app_user.discord_user_id
 exempt-column|audit_event.client_id
@@ -353,6 +355,8 @@ exempt-column|trade_route_stop_rating.origin
 exempt-column|trade_route_stop_rating.rated_object
 exempt-column|trade_route_stop_rating.scale
 exempt-column|trade_route_stop_rating.side
+exempt-column|trade_route_unit.data_version
+exempt-column|trade_route_unit.title
 exempt-column|user_approval_event.decision
 exempt-name-holder|p4k_import_job.error_message
 exempt-name-holder|p4k_import_job.result_json

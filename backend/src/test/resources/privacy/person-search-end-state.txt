@@ -106,3 +106,5 @@ REGISTRATION|user_approval_event|reason|null|Vor ZzzMentionZzz nach
 TRADE_ROUTE|trade_route_saved|name|MEMBER|Vor ZzzMentionZzz nach
 TRADE_ROUTE|trade_route_saved|note|MEMBER|null
 TRADE_ROUTE|trade_route_shared|name|null|Vor ZzzMentionZzz nach
+TRADE_ROUTE|trade_route_unit|name|null|Vor ZzzMentionZzz nach
+TRADE_ROUTE|trade_route_unit|note|null|Vor ZzzMentionZzz nach

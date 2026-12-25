@@ -24,7 +24,6 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.TradeRouteAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.MemberRoutes;
@@ -33,7 +32,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveS
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.ReopenedRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
 import java.time.Clock;
 import java.time.Instant;
@@ -112,7 +110,7 @@ public class SavedRouteService implements MemberRoutes {
     route.setName(request.name());
     route.setNote(request.note());
     route.setLastOpenedAt(now());
-    route.setContent(contentOf(request.source(), owner));
+    route.setContent(computed.contentOf(request.source(), owner));
     return written(route, TradeRouteAuditEventType.SAVED_ROUTE_CREATED, route.getContentVersion());
   }
 
@@ -162,7 +160,7 @@ public class SavedRouteService implements MemberRoutes {
     SavedRoute route = lockOwn(owner.memberId(), routeId);
     OptimisticLock.checkRequired(
         route.getContentVersion(), request.contentVersion(), SavedRoute.class, routeId);
-    route.setContent(contentOf(request.source(), owner));
+    route.setContent(computed.contentOf(request.source(), owner));
     route.setContentVersion(route.getContentVersion() + 1);
     route.setLastOpen(ReopenedRoute.State.COMPUTABLE);
     return written(
@@ -249,12 +247,6 @@ public class SavedRouteService implements MemberRoutes {
   @NotNull
   private Instant now() {
     return clock.instant().truncatedTo(ChronoUnit.MICROS);
-  }
-
-  @NotNull
-  private RouteContent contentOf(@NotNull RouteBase source, @NotNull JobOwner owner) {
-    JobRoute found = computed.read(source, owner);
-    return new RouteContent(found.request(), found.ships(), found.route(), found.dataVersion());
   }
 
   @NotNull

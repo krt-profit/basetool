@@ -276,6 +276,13 @@ class PersonalDataExportColumnCoverageTest {
           Map.entry(
               "trade_route_shared.route",
               "The computed stops and cargo; the section exports the request and the figures."),
+          Map.entry("trade_route_unit.owning_org_unit_id", UNIT_ID),
+          Map.entry(
+              "trade_route_unit.route",
+              "The computed stops and cargo; the section exports the request and the figures."),
+          Map.entry(
+              "trade_route_unit.ships",
+              "What the computation counted with for each ship of the exported request."),
           Map.entry(
               "trade_route_stop_rating.rated_object",
               "Derived from the scale, the ids and the side the section exports."),

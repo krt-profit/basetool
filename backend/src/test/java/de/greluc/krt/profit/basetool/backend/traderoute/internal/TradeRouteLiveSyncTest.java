@@ -73,12 +73,25 @@ class TradeRouteLiveSyncTest {
   }
 
   @Test
+  void aUnitsChangedRouteListIsAnnouncedInTheUnitsRoom() {
+    UUID unit = UUID.randomUUID();
+    when(tool.isEnabled()).thenReturn(true);
+
+    liveSync.unitRoutesChanged(unit);
+
+    verify(publisher)
+        .publishAfterCommit(
+            LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_UNIT, unit), List.of("list"));
+  }
+
+  @Test
   void nothingIsPublishedWhileTheToolIsOff() {
     when(tool.isEnabled()).thenReturn(false);
 
     liveSync.dataVersionBuilt();
     liveSync.overheadsChanged(MEMBER);
     liveSync.savedChanged(MEMBER);
+    liveSync.unitRoutesChanged(MEMBER);
 
     verifyNoInteractions(publisher);
   }
