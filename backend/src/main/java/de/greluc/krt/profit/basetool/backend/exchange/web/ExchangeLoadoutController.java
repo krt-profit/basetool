@@ -23,11 +23,15 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCaller;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapability;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeGate;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutFeedService;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutNoteService;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutReader;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutWriteService;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeResolvedLoadoutService;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutChangeSet;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutNoteChangeSet;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutNoteListDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutNotesChange;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolvedLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.MemberLoadoutReader;
@@ -65,6 +69,7 @@ public class ExchangeLoadoutController {
   private final ExchangeLoadoutFeedService feedService;
   private final ExchangeResolvedLoadoutService resolvedService;
   private final ExchangeLoadoutWriteService writeService;
+  private final ExchangeLoadoutNoteService noteService;
   private final ExchangeGate gate;
 
   /**
@@ -143,6 +148,57 @@ public class ExchangeLoadoutController {
       @NotNull Authentication authentication) {
     return ResponseEntity.ok(
         writeService.apply(ExchangeCaller.of((SubjectAuthentication) authentication), changeSet));
+  }
+
+  /**
+   * Returns the private notes of one loadout.
+   *
+   * @param id the loadout
+   * @param authentication the relayed acting member the gate admitted
+   * @return its notes
+   */
+  @NotNull
+  @GetMapping("/{id}/notes")
+  @PreAuthorize("@exchangeGate.allows('exchange.loadouts.notes', authentication)")
+  @Operation(
+      summary = "Exchange: the notes of one of my loadouts",
+      description = "Gateway-only. Notes whose slot is gone are included.")
+  @ApiResponse(responseCode = "200", description = "The notes")
+  @ApiResponse(responseCode = "404", description = "Unknown or another member's (NOT_FOUND)")
+  public ResponseEntity<ExchangeLoadoutNoteListDto> loadoutNotes(
+      @NotNull @PathVariable UUID id, @NotNull Authentication authentication) {
+    return ResponseEntity.ok(
+        noteService.read(ExchangeCaller.of((SubjectAuthentication) authentication), id));
+  }
+
+  /**
+   * Applies a change set to the private notes of one loadout.
+   *
+   * @param id the loadout
+   * @param changeSet the writes and deletes
+   * @param authentication the relayed acting member the gate admitted
+   * @return the result
+   */
+  @NotNull
+  @PostMapping("/{id}/notes/changes")
+  @PreAuthorize("@exchangeGate.allows('exchange.loadouts.notes', authentication)")
+  @Operation(
+      summary = "Exchange: change the notes of one of my loadouts",
+      description = "Gateway-only. 409 MASS_CHANGE_CONFIRMATION_REQUIRED writes nothing.")
+  @ApiResponse(responseCode = "200", description = "The result")
+  @ApiResponse(responseCode = "400", description = "An op lacks a field")
+  @ApiResponse(responseCode = "404", description = "Unknown or another member's (NOT_FOUND)")
+  @ApiResponse(
+      responseCode = "409",
+      description = "The mass-change guard holds the batch back; nothing was written")
+  public ResponseEntity<ExchangeChangeResultDto> loadoutNoteChanges(
+      @NotNull @PathVariable UUID id,
+      @NotNull @Valid @RequestBody ExchangeLoadoutNoteChangeSet changeSet,
+      @NotNull Authentication authentication) {
+    return ResponseEntity.ok(
+        noteService.apply(
+            ExchangeCaller.of((SubjectAuthentication) authentication),
+            new ExchangeLoadoutNotesChange(id, changeSet.ops(), changeSet.dryRun())));
   }
 
   private @NotNull ExchangeLoadoutReader reader(@NotNull Authentication authentication) {

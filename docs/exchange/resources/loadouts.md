@@ -5,7 +5,8 @@ got them, the paint and who fires a top mount. A ship or a loaner has up to ten,
 them is its active one. Reading needs `exchange.loadouts.read`, which is granted only with
 `exchange.hangar.read`. Changing needs `exchange.loadouts.write`. Two further capabilities add to
 what the read shows: `exchange.loadouts.notes` the mark of the private notes,
-`exchange.loadouts.share` the code of a share.
+`exchange.loadouts.share` the code of a share. The notes themselves have
+[two routes of their own](#private-notes--get-and-post-exchangev1meloadoutsidnotes).
 
 ## A loadout
 
@@ -216,16 +217,66 @@ guard.
 **Undo.** The member can undo your loadout writes under *Connected applications*. A deleted loadout
 comes back under a new `loadoutId` with its slots and its active mark, without its notes and its share.
 
+## Private notes — `GET` and `POST /exchange/v1/me/loadouts/{id}/notes`
+
+A member can keep one private note on every slot of a loadout. Both routes need
+`exchange.loadouts.notes`; `exchange.loadouts.write` is not needed and does not replace it.
+
+`GET …/notes` answers `{loadoutId, notes}`, every note of the loadout:
+
+| Field | Meaning |
+| --- | --- |
+| `noteId` | Opaque identifier of the note. |
+| `slot` | The slot's path. |
+| `text` | The note, at most 2,000 characters. |
+| `version` | The counter to send back with a change. |
+| `slotGone` | Whether the ship has no such slot at present; always `true` for a dormant loadout. |
+
+`POST …/notes/changes` takes an `Idempotency-Key` and a change set of 1 to 100 ops, `dryRun`
+optional; a larger one is refused `413 BATCH_TOO_LARGE`. It costs one write of the daily quota.
+
+```json
+{
+  "ops": [
+    {"op": "set", "slot": "hardpoint_missile_rack", "text": "Swap before the escort run."},
+    {
+      "op": "set",
+      "noteId": "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+      "version": 2,
+      "text": "Bought at Lorville."
+    },
+    {"op": "delete", "noteId": "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e", "version": 0}
+  ]
+}
+```
+
+A `set` with `slot` writes a new note, for a slot without an entry as well. A `set` with `noteId` and
+`version` changes the text, and a `delete` takes the note away. The ops are decided in order and
+each on its own.
+
+| Case | `result` | `reason` |
+| --- | --- | --- |
+| The note already has this text | `unchanged` | — |
+| A `noteId` this loadout does not have | `unmatched` | `UNMATCHED` |
+| A `version` the note no longer has, or a new note for a slot that has one | `rejected` | `VERSION_CONFLICT` |
+| A slot the ship does not offer | `rejected` | `SLOT_NOT_OFFERED` |
+| A text over 2,000 characters, or with a control character | `rejected` | `NOTE_TOO_LONG` |
+
+**A note you overwrite or delete is gone.** The Basetool keeps no copy of its text, and the member's
+undo leaves notes alone. A `delete` counts as a removal for the
+[mass-change guard](../sync-guide.md#the-mass-change-guard), against the member's notes on all
+loadouts.
+
 ## Errors
 
 | Code | When |
 | --- | --- |
 | `400 SCHEMA_INVALID` | `limit` is not an integer from 1 to 100, or the id in the path is no loadout id. |
-| `403 SCOPE_MISSING` | The token or the client lacks `exchange.loadouts.read`, for a change set `exchange.loadouts.write`. |
+| `403 SCOPE_MISSING` | The token or the client lacks `exchange.loadouts.read`, for a change set `exchange.loadouts.write`, for the notes `exchange.loadouts.notes`. |
 | `404 NOT_FOUND` | The member has no loadout with this id. |
 | `409 LOADOUT_DORMANT` | The ship's type carries no loadouts at present, so there is no resolved view. |
 | `409 MASS_CHANGE_CONFIRMATION_REQUIRED` | The guard holds the change set back until the member confirms it. |
 | `410 CURSOR_EXPIRED` | The cursor is older than the tombstones, or not one the server issued. |
-| `413 BATCH_TOO_LARGE` | A change set has more than 100 ops or more than 2,000 slot changes. |
+| `413 BATCH_TOO_LARGE` | A change set has more than 100 ops, or one of loadouts more than 2,000 slot changes. |
 
 The full list is the [error registry](../errors.md).

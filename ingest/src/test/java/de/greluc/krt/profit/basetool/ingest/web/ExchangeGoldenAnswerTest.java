@@ -571,6 +571,13 @@ class ExchangeGoldenAnswerTest {
             "/me/loaners/changes",
             fixture("change-set--loanerChangeSet/valid/update-hide-show.json")));
     routes.put(
+        "route-get-loadout-notes", get("/me/loadouts/9b1d6a52-0c3e-4f7a-8d21-5e6f7a8b9c01/notes"));
+    routes.put(
+        "route-post-loadout-note-changes",
+        post(
+            "/me/loadouts/9b1d6a52-0c3e-4f7a-8d21-5e6f7a8b9c01/notes/changes",
+            fixture("change-set--loadoutNoteChangeSet/valid/add-change-delete.json")));
+    routes.put(
         "route-post-loadout-changes",
         post(
             "/me/loadouts/changes",
@@ -744,6 +751,10 @@ class ExchangeGoldenAnswerTest {
             "{\"dryRun\":false,\"applied\":3,\"unchanged\":1,\"notApplied\":0,"
                 + "\"results\":[{\"index\":3,\"result\":\"unchanged\"}],"
                 + "\"detachedFromMissions\":1}";
+        case "GET /api/v1/exchange/me/loadouts/{id}/notes" ->
+            fixture("loadout-notes/valid/one-gone-slot.json");
+        case "POST /api/v1/exchange/me/loadouts/{id}/notes/changes" ->
+            "{\"dryRun\":false,\"applied\":3,\"unchanged\":0,\"notApplied\":0,\"results\":[]}";
         case "POST /api/v1/exchange/me/loadouts/changes" ->
             fixture("change-result/valid/loadout-slots-refused.json");
         case "GET /api/v1/exchange/me/refinery-orders" ->

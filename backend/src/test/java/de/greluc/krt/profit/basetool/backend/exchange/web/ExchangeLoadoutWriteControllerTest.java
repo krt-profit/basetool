@@ -23,19 +23,25 @@ import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeLoadout
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeLoadoutStage.NOSE;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeLoadoutStage.TAIL;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ConnectedAppMassChangeRequestDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapability;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLiveSync;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeMassChangeService;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -51,6 +57,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.web.FilterChainProxy;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -67,8 +74,11 @@ class ExchangeLoadoutWriteControllerTest {
   private static final String RESULT_SCHEMA = "change-result.schema.json";
   private static final String FIRST = "$.results[0]";
 
+  @MockitoSpyBean private ExchangeLiveSync liveSync;
+
   @Autowired private WebApplicationContext context;
   @Autowired private LoadoutCommands commands;
+  @Autowired private ExchangeMassChangeService massChangeService;
   @Autowired private JdbcTemplate jdbc;
 
   @RegisterExtension final CommittedRows committed = new CommittedRows();
@@ -546,6 +556,17 @@ class ExchangeLoadoutWriteControllerTest {
   }
 
   @Test
+  void aWriteReachesTheMembersOpenPages_aRefusedOneAndADryRunDoNot() throws Exception {
+    refused(slots(0, "\"slots\":[{\"slot\":\"wing\"}]"), "rejected", "SLOT_NOT_OFFERED");
+    send(create("a", "shipId", ship, "Dry"), true).andExpect(jsonPath("$.applied").value(1));
+    verify(liveSync, never()).loadoutsChanged(member);
+
+    applied(create("a", "shipId", ship, "Wet"));
+
+    verify(liveSync).loadoutsChanged(member);
+  }
+
+  @Test
   void deletingMoreThan25InOneDay_isHeld_whileEmptyingSlotsIsNot() throws Exception {
     List<UUID> many =
         IntStream.range(0, 26)
@@ -564,6 +585,21 @@ class ExchangeLoadoutWriteControllerTest {
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("MASS_CHANGE_CONFIRMATION_REQUIRED"));
     assertThat(names()).hasSize(27);
+
+    stage.installation(member);
+    var confirmed =
+        massChangeService.confirm(
+            member,
+            new ConnectedAppMassChangeRequestDto(
+                stage.client,
+                ExchangeLoadoutStage.KEY,
+                "loadouts",
+                "{\"ops\":["
+                    + many.stream().map(id -> delete(id, 0, 1)).collect(Collectors.joining(","))
+                    + "]}",
+                Instant.now()));
+    assertThat(confirmed.applied()).isEqualTo(26);
+    assertThat(names()).containsExactly("Escort");
   }
 
   @Test

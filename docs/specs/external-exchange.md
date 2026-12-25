@@ -72,6 +72,8 @@ The [bank contract](bank-exchange.md) specifies its accounts, bookings, requests
 | `GET /exchange/v1/me/ships` · `POST …/changes` | `exchange.hangar.read` / `.write` | REQ-XCH-017 |
 | `GET /exchange/v1/me/loaners` · `POST …/changes` | `exchange.hangar.read` / `.write` | REQ-XCH-058, REQ-XCH-060 |
 | `GET /exchange/v1/me/loadouts` · `GET …/{id}/resolved` | `exchange.loadouts.read` | REQ-LXCH-003, REQ-LXCH-004 |
+| `POST /exchange/v1/me/loadouts/changes` | `exchange.loadouts.write` | REQ-LXCH-006 |
+| `GET /exchange/v1/me/loadouts/{id}/notes` · `POST …/notes/changes` | `exchange.loadouts.notes` | REQ-LXCH-007 |
 | `GET /exchange/v1/me/refinery-orders` · `POST …/changes` | `exchange.refinery.read` / `.write` (+ `exchange.refinery.store` for store lines) | REQ-XCH-051, REQ-XCH-052, REQ-XCH-053 |
 | `GET /exchange/v1/me/store-choices/receivers` · `…/job-orders?material=` | `exchange.refinery.store` | REQ-XCH-054 |
 | `GET /exchange/v1/me/org-demand` | `exchange.demand.read` (+ `exchange.demand.details`) | REQ-XCH-018, REQ-XCH-047 |
@@ -1775,8 +1777,9 @@ orders only a `delete` is a removal; `cancel` and `good-remove` never count (REQ
 loaners a `hide` is a removal, counted against the member's shown loaners, and an `update` or a
 `show` never is (REQ-XCH-060); a held-back loaner batch is confirmed like a ship batch, under the
 resource name `loaners`. No job-order write counts for the guard: each is a single route on one
-order and none removes it (REQ-OXCH-005). For loadouts and for their notes only a delete will count,
-each against its own number (REQ-LXCH-008) (specified, not implemented).
+order and none removes it (REQ-OXCH-005). For loadouts and for their notes only a delete counts,
+each against its own number (REQ-LXCH-008); a held-back batch is confirmed under the resource name
+`loadouts` or `loadout-notes`.
 
 **Acceptance**
 
@@ -1894,9 +1897,9 @@ journaled and undone section by section (REQ-XCH-056). Bank requests (ADR-0354) 
 writes (REQ-OXCH-005, ADR-0407) are the two exceptions: they are neither journaled nor undone, and a
 wrong job-order write is repaired in the web, found through the audit viewer's client filter.
 Both undo pages say so: the member's names bank requests and job orders as not undone, and the
-admin's bulk undo names both with the audit viewer's client filter (REQ-OXCH-005). Loadout writes will
-be journaled and undone, notes without their text and without an undo, and an undo ends the shares
-the client made (REQ-LXCH-008) (specified, not implemented).
+admin's bulk undo names both with the audit viewer's client filter (REQ-OXCH-005). Loadout writes
+are journaled and undone, notes journaled without their text and never undone (REQ-LXCH-008). An undo
+ends the shares the client made (specified, not implemented).
 
 A stock journal without recoverable physical quantity identity still supports the same ordinary
 quantity undo. Its restored unknown portion contributes to current stock coverage, but cannot
@@ -1943,7 +1946,8 @@ of the writer. It is written in the write's own transaction, purged with the
 change feed after 90 days by `exchange_change_retention`, exported under Art. 15, stays with the
 source account on a merge, and its states are searched by the Personensuche.
 The journaled resources are `ExchangeResource` — blueprints, stock, ships, org stock, refinery
-orders, loaners and loadouts (REQ-LXCH-008) — the same ones the mass-change guard and the undo cover; a bank booking request
+orders, loaners, loadouts and loadout notes (REQ-LXCH-008) — the same ones the mass-change guard
+and, but for the notes, the undo cover; a bank booking request
 has a feed but no journal and no undo (ADR-0354).
 
 A loaner (`LOANER`, keyed by its `loanerId`, REQ-XCH-060) journals its type, location, fitted mark,
@@ -2019,8 +2023,9 @@ Responses carry `RateLimit` and `Retry-After` headers. The account check has its
 
 The write routes are the seven `…/changes` and `…/drafts/…` routes, the three bank request
 writes of REQ-BXCH-004 and the job-order create of REQ-OXCH-004, one unit each (`ExchangeRoutes`); the org
-stock's change set counts once more for every op after its first (REQ-XCH-045). The five write routes of the loadouts will count one unit each
-(REQ-LXCH-001, REQ-LXCH-006) (specified, not implemented). The refinery-order
+stock's change set counts once more for every op after its first (REQ-XCH-045). The write routes of the loadouts and of
+their notes count one unit each (REQ-LXCH-006, REQ-LXCH-007), as those of the shares will
+(REQ-LXCH-001) (specified, not implemented). The refinery-order
 change set (REQ-XCH-052) counts **once per request**, however many
 ops it holds, as the blueprint, stock and ship sets do (ADR-0351). A request over
 a per-period limit is `429 RATE_LIMITED`, over the quota `429 QUOTA_EXCEEDED`, each with
@@ -2997,8 +3002,7 @@ it changed, and is audited and instrumented. Re-activating the client stays a se
 `since`, clamped to the configured retention (`app.exchange.change-retention.max-age`), that are not
 undone yet, the org-stock writes of every writer included (REQ-XCH-046); `resource` is `BLUEPRINT`,
 `STOCK`, `SHIP`, `ORG_STOCK`, `REFINERY_ORDER`, `LOANER` (REQ-XCH-060) or `LOADOUT`,
-`installationId` one installation of that client. Entries of loadout notes (specified, not
-implemented) stay out of the preview's counts, the installations and the skipped entries, so that an
+`installationId` one installation of that client. Entries of loadout notes stay out of the preview's counts, the installations and the skipped entries, so that an
 admin does not learn of them (REQ-LXCH-008). A `since` in the future is `400`. `…/undo/preview` answers the members and entries in scope
 and whether the client is still active, writing nothing; `…/undo/installations?since=` lists the
 client's installations with writes in the span (member name, last seen, disconnected, count — never
@@ -3188,8 +3192,8 @@ it, so a rename on one side alone fails that side's build:
   prefix (`ExchangeRelaySeamParityTest` in both modules), and the paths the relay actually calls
   (`ExchangeGoldenAnswerTest`);
 - the five relay headers, the thirty-nine capability scopes (`exchange.orgstock.details` and
-  `exchange.demand.details` the two that gate no route of their own; `exchange.loadouts.notes`
-  and `.share` without a route), the gate codes with their statuses, the
+  `exchange.demand.details` the two that gate no route of their own;
+  `exchange.loadouts.share` without a route), the gate codes with their statuses, the
   codes the gateway passes through (the shared `NOT_FOUND` of REQ-BXCH-002 and `NOT_BANK_STAFF` of REQ-BXCH-005 among them) and the
   four backend codes it translates;
 - the registry mirror document: the backend's writer must produce the seam's sample document, and

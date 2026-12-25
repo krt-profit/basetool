@@ -2386,7 +2386,7 @@ reports.
   the member's synced data and to the org stock, by registered client, resource (`blueprint` /
   `stock` / `ship` / `org_stock` / `refinery_order` / `loaner`, `refinery_order` for the
   refinery-order writes of REQ-XCH-052 and their undo, `loaner` for the loaner change sets of
-  REQ-XCH-060) and outcome (`applied` / `unchanged` / `unmatched` / `ambiguous` /
+  REQ-XCH-060, `loadout` and `loadout_note` for those of REQ-LXCH-006 and REQ-LXCH-007) and outcome (`applied` / `unchanged` / `unmatched` / `ambiguous` /
   `rejected`), plus `held` per change set the mass-change guard held back, an org-stock set once however
   many of its pools are over the threshold; shown per day on panel 80 of the operations dashboard
   (REQ-XCH-015…-017, REQ-XCH-021, REQ-XCH-045, REQ-XCH-046). `ExchangeGuardStorm`
@@ -2427,7 +2427,8 @@ reports.
 - `basetool_exchange_hangar_reads_total{client_id,route}` counter — hangar pages the backend served
   through the exchange, by registered client and route (`ships`: the snapshot and the feed of the
   member's own ships; `loaners`: those of the member's loaners, REQ-XCH-058; `loadouts`: those of
-  the member's loadouts, REQ-LXCH-003; `loadout_resolved`: one resolved loadout, REQ-LXCH-004; `loaner_matrix`: the
+  the member's loadouts, REQ-LXCH-003; `loadout_resolved`: one resolved loadout, REQ-LXCH-004;
+  `loadout_notes`: the private notes of one loadout, REQ-LXCH-007; `loaner_matrix`: the
   loaner matrix, one per answer, REQ-XCH-059), counted by
   `ExchangeHangarMetrics`; shown per hour in the row „Hangar" of the „Exchange" dashboard. No
   alert: refusals stay with `basetool_exchange_gate_refused_total`, and a step after a ship type's

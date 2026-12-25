@@ -61,6 +61,7 @@ public class MemberLoadoutService implements MemberLoadoutReader, LoadoutStateRe
   private final LoadoutShipTypes shipTypes;
   private final LoadoutCatalogueReader catalogueReader;
   private final LoadoutNoteMarks noteMarks;
+  private final LoadoutNoteRepository notes;
 
   @Override
   @Transactional(readOnly = true)
@@ -100,6 +101,12 @@ public class MemberLoadoutService implements MemberLoadoutReader, LoadoutStateRe
   @Transactional(readOnly = true)
   public long count(@NotNull UUID memberId) {
     return held.countHeldBy(memberId);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public long countNotes(@NotNull UUID memberId) {
+    return notes.countOwnedBy(memberId);
   }
 
   @Override

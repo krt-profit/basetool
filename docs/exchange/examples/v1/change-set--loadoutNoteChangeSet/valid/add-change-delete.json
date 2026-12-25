@@ -1,0 +1,23 @@
+{
+  "ops": [
+    {
+      "opId": "1",
+      "op": "set",
+      "slot": "hardpoint_missile_rack",
+      "text": "Swap before the escort run."
+    },
+    {
+      "opId": "2",
+      "op": "set",
+      "noteId": "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+      "version": 2,
+      "text": "Bought at Lorville."
+    },
+    {
+      "opId": "3",
+      "op": "delete",
+      "noteId": "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e",
+      "version": 0
+    }
+  ]
+}

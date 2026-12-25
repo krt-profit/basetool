@@ -137,7 +137,8 @@ writes and after its last write; `LoadoutImportObserver` compares the loadouts w
 feed entries (REQ-LXCH-003). The exchange (rank 12) reads loadouts through `loadout.api` alone:
 `MemberLoadoutReader` for the pages, `ResolvedLoadoutReader` for one resolved loadout,
 `LoadoutStateReader` for the counters a write compares, `LoadoutNoteReader` for the notes, and
-`sharing.api.ShareCodes.codesOf` for the running shares; it writes through `LoadoutBatch`. For the calculator it reads the values of the parts through
+`sharing.api.ShareCodes.codesOf` for the running shares; it writes through `LoadoutBatch`
+and puts an undone write back through `LoadoutRestorer`. For the calculator it reads the values of the parts through
 `catalogue.api.LoadoutItemValuesReader` and the effect of a crafted part's qualities through
 `blueprint.api.CraftedItemValues` (REQ-LCALC-003). It asks `catalogue.api.LoadoutShipTypes` which ship types carry loadouts and reads and locks a
 member's ship through `hangar.api.ShipRepository`; the hangar names none of its types and reports ship

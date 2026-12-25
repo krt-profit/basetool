@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemExcepti
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBlueprintChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutChangeSet;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutNotesChange;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgStockChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeRefineryOrderChangeSet;
@@ -85,6 +86,7 @@ public class ExchangeMassChangeService {
   private final ExchangeRefineryOrderWriteService refineryOrderWriteService;
   private final ExchangeLoanerWriteService loanerWriteService;
   private final ExchangeLoadoutWriteService loadoutWriteService;
+  private final ExchangeLoadoutNoteService loadoutNoteService;
   private final AuditRecorder auditRecorder;
   private final ExchangeActingMemberScope actingMemberScope;
   private final MeterRegistry meterRegistry;
@@ -117,7 +119,8 @@ public class ExchangeMassChangeService {
 
   /**
    * Applies a staged change set the member confirmed in one transaction, recorded as the client's
-   * own write and audited with it.
+   * own write and audited with it, except for loadout notes, of which no audit row tells
+   * (REQ-LXCH-007).
    *
    * @param member the member
    * @param request the staged change set
@@ -142,13 +145,15 @@ public class ExchangeMassChangeService {
             () ->
                 transaction.execute(_ -> {
                   ExchangeChangeResultDto applied = run(caller, client, request, false);
-                  auditRecorder.record(
-                      ConnectedAppsAuditEventType.EXCHANGE_MASS_CHANGE_CONFIRMED,
-                      client.getId(),
-                      client.getClientId(),
-                      member,
-                      AuditDetails.of("resource", request.resource())
-                          .with("applied", applied.applied()));
+                  if (resourceOf(request) != ExchangeResource.LOADOUT_NOTE) {
+                    auditRecorder.record(
+                        ConnectedAppsAuditEventType.EXCHANGE_MASS_CHANGE_CONFIRMED,
+                        client.getId(),
+                        client.getClientId(),
+                        member,
+                        AuditDetails.of("resource", request.resource())
+                            .with("applied", applied.applied()));
+                  }
                   return applied;
                 }));
     if (result == null) {
@@ -300,6 +305,14 @@ public class ExchangeMassChangeService {
         yield dryRun
             ? loadoutWriteService.apply(caller, changeSet)
             : loadoutWriteService.applyConfirmed(caller, changeSet);
+      }
+      case LOADOUT_NOTE -> {
+        ExchangeLoadoutNotesChange read = read(request, ExchangeLoadoutNotesChange.class);
+        ExchangeLoadoutNotesChange changes =
+            new ExchangeLoadoutNotesChange(read.loadoutId(), read.ops(), dryRun);
+        yield dryRun
+            ? loadoutNoteService.apply(caller, changes)
+            : loadoutNoteService.applyConfirmed(caller, changes);
       }
     };
   }

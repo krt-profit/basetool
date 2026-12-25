@@ -3,8 +3,8 @@
 > [ADR-0216](../adr/0216-the-exchange-api-is-a-separate-contract-on-the-ingest-gateway.md),
 > [ADR-0219](../adr/0219-the-exchange-contract-grows-additively-under-a-path-major-version.md),
 > [ADR-0494](../adr/0494-shared-loadouts-are-live-and-one-module-owns-every-share-code.md)
-> **Status:** Partly implemented: the slot kinds, the scopes, the feed, the resolved view, the change sets and
-> their undo. The decisions come from the wayfinder map
+> **Status:** Partly implemented: the slot kinds, the scopes, the feed, the resolved view, the change sets,
+> their undo and the private notes. The decisions come from the wayfinder map
 > [#4316](https://github.com/krt-profit/basetool/issues/4316); building them belongs to the roadmap
 > item [#2820](https://github.com/krt-profit/basetool/issues/2820).
 
@@ -192,13 +192,15 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 
 - `GET …/notes` answers the notes of one loadout, those of gone slots included, each with its version.
   `POST …/notes/changes` sets and deletes them, version-checked, for slots without an entry as well.
+  A set holds at most 100 ops and costs one unit of the daily quota.
 - A note's text never enters the journal, the audit or a log. A note write leaves no audit row
   (REQ-LOADOUT-046).
 - **Accepted risk:** a client with `.notes` can overwrite every note, and nothing brings the text back.
 
 **Acceptance**
 
-- [ ] After a note was written and deleted by a client, its text is nowhere but in backups.
+- [x] After a note was written and deleted by a client, its text is nowhere but in backups.
+  *`ExchangeLoadoutNoteControllerTest` searches every text column of the database.*
 
 #### REQ-LXCH-008 — Loadout writes can be undone, notes and shares cannot
 
@@ -209,7 +211,7 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   loadout whose name, link, slots, paint or assignment changed since, whose name or place on the ship is
   taken, and a mark set since; as `GONE` one whose ship is gone.
 - Note writes are journaled as resource `LOADOUT_NOTE` without their text, since the mass-change guard
-  counts from the journal. The undo skips them.
+  counts from the journal. The undo leaves them alone and does not mention them.
 - **The guard counts deletes only** (REQ-XCH-021), of loadouts and of notes, each against its own number.
 - **Undoing a client's writes ends the shares it created** in that span, for the member's undo and the
   admin's. A share stores the client that made it. Disconnecting a client ends none, but names their
@@ -219,9 +221,12 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 
 **Acceptance**
 
-- [ ] A deleted loadout returns with entries and active mark, without notes and share.
-- [ ] A client whose only writes were notes does not appear in the admin's preview or picker.
-- [ ] Deleting 26 loadouts in a day is held for confirmation; emptying their slots is not.
+- [x] A deleted loadout returns with entries and active mark, without notes and share.
+  *`ExchangeLoadoutUndoTest`*
+- [x] A client whose only writes were notes does not appear in the admin's preview or picker.
+  *`ExchangeLoadoutNoteControllerTest`*
+- [x] Deleting 26 loadouts in a day is held for confirmation; emptying their slots is not.
+  *`ExchangeLoadoutWriteControllerTest`*
 
 ### Sharing
 

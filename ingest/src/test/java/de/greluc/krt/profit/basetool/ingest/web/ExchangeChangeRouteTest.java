@@ -69,6 +69,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.JsonNode;
 
 /**
  * The change routes through both gates, with the backend relay, the idempotency store and the
@@ -108,7 +109,7 @@ class ExchangeChangeRouteTest {
     member = UUID.randomUUID().toString();
     String scopes =
         "exchange.connect exchange.blueprints.write exchange.stock.write exchange.hangar.write"
-            + " exchange.orgstock.write exchange.loadouts.write";
+            + " exchange.orgstock.write exchange.loadouts.write exchange.loadouts.notes";
     when(jwtDecoder.decode(TOKEN))
         .thenReturn(
             ExchangeTestSupport.token(
@@ -200,6 +201,45 @@ class ExchangeChangeRouteTest {
   }
 
   @Test
+  void aHeldBackSetOfLoadoutNotesIsStagedWithItsLoadout() throws Exception {
+    when(relay.forward(any(), anyString(), any(), any(), any()))
+        .thenReturn(new ExchangeRelay.Result(409, null, "MASS_CHANGE_CONFIRMATION_REQUIRED", ""));
+    when(stagingService.stageMassChange(eq("versekit"), eq(member), anyString(), anyLong()))
+        .thenReturn(new HandoffStagingService.Staged("hid-3", "ingest:handoff:x:hid-3", 123L));
+    when(stagingService.stagedBytes(eq(HandoffKind.MASS_CHANGE), anyString())).thenReturn(123L);
+    String loadout = UUID.randomUUID().toString();
+
+    post(
+            "/exchange/v1/me/loadouts/" + loadout + "/notes/changes",
+            example("change-set--loadoutNoteChangeSet/valid/add-change-delete.json"))
+        .andExpect(status().isConflict());
+
+    verify(relay)
+        .forward(
+            eq(HttpMethod.POST),
+            eq("/api/v1/exchange/me/loadouts/" + loadout + "/notes/changes"),
+            any(),
+            any(),
+            any());
+    ArgumentCaptor<String> staged = ArgumentCaptor.forClass(String.class);
+    verify(stagingService).stageMassChange(eq("versekit"), eq(member), staged.capture(), anyLong());
+    JsonNode document = MAPPER.readTree(staged.getValue());
+    assertThat(document.get("resource").stringValue()).isEqualTo("loadout-notes");
+    assertThat(document.get("changeSet").get("loadoutId").stringValue()).isEqualTo(loadout);
+  }
+
+  @Test
+  void aSetOfNotesForMalformedLoadoutIdIsRefusedBeforeTheRelay() throws Exception {
+    post(
+            "/exchange/v1/me/loadouts/not-an-id/notes/changes",
+            example("change-set--loadoutNoteChangeSet/valid/add-change-delete.json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].pointer").value("/id"));
+
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
+  }
+
+  @Test
   void aLoadoutChangeSetOverItsLimitsIsTooLarge() throws Exception {
     String op = "{\"op\":\"link\",\"externalId\":\"a\",\"loadoutId\":\"b\"}";
     post(
@@ -213,6 +253,12 @@ class ExchangeChangeRouteTest {
             + "],\"resetSlots\":["
             + String.join(",", Collections.nCopies(501, "\"b\""))
             + "]}";
+    String note = "{\"op\":\"set\",\"slot\":\"a\",\"text\":\"b\"}";
+    post(
+            "/exchange/v1/me/loadouts/" + UUID.randomUUID() + "/notes/changes",
+            "{\"ops\":[" + String.join(",", Collections.nCopies(101, note)) + "]}")
+        .andExpect(status().isContentTooLarge())
+        .andExpect(jsonPath("$.code").value("BATCH_TOO_LARGE"));
     post("/exchange/v1/me/loadouts/changes", "{\"ops\":[" + half + "," + half + "]}")
         .andExpect(status().isContentTooLarge())
         .andExpect(jsonPath("$.code").value("BATCH_TOO_LARGE"));

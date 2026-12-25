@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.ingest.relay.ExchangeRelay;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeCatalogTransfers;
 import de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport;
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -167,9 +168,11 @@ class ExchangeLoadoutRouteTest {
 
   @Test
   void aMalformedLoadoutIdIsRefusedBeforeTheRelay() throws Exception {
-    call("/exchange/v1/me/loadouts/not-an-id/resolved")
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.errors[0].pointer").value("/id"));
+    for (String view : List.of("resolved", "notes")) {
+      call("/exchange/v1/me/loadouts/not-an-id/" + view)
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.errors[0].pointer").value("/id"));
+    }
 
     verify(relay, never()).forward(any(), anyString(), any(), any(), any());
   }
@@ -179,6 +182,16 @@ class ExchangeLoadoutRouteTest {
     grant(Set.of("exchange.connect"));
 
     call("/exchange/v1/me/loadouts").andExpect(status().isForbidden());
+
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
+  }
+
+  @Test
+  void theNotesNeedTheirOwnCapability() throws Exception {
+    grant(Set.of("exchange.connect", "exchange.loadouts.read"));
+
+    call("/exchange/v1/me/loadouts/" + UUID.randomUUID() + "/notes")
+        .andExpect(status().isForbidden());
 
     verify(relay, never()).forward(any(), anyString(), any(), any(), any());
   }

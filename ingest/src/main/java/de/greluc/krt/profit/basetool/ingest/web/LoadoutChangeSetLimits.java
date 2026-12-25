@@ -25,12 +25,18 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
-/** The size limits of a loadout change set, below those of the other resources (REQ-LXCH-006). */
+/**
+ * The size limits of a change set of loadouts or of their notes, below those of the other resources
+ * (REQ-LXCH-006, REQ-LXCH-007).
+ */
 @UtilityClass
 class LoadoutChangeSetLimits {
 
-  /** The change-set definition the limits belong to. */
+  /** The change-set definition of the loadouts. */
   static final String DEFINITION = "loadoutChangeSet";
+
+  /** The change-set definition of the private notes. */
+  static final String NOTES_DEFINITION = "loadoutNoteChangeSet";
 
   /** The most ops a set holds. */
   static final int MAX_OPS = 100;
@@ -40,6 +46,16 @@ class LoadoutChangeSetLimits {
 
   private static final List<String> SLOT_LISTS =
       List.of("slots", "resetSlots", "assignments", "resetAssignments");
+
+  /**
+   * Whether the limits belong to a change set.
+   *
+   * @param definition the set's definition
+   * @return {@code true} for loadouts and their notes
+   */
+  static boolean appliesTo(@NotNull String definition) {
+    return DEFINITION.equals(definition) || NOTES_DEFINITION.equals(definition);
+  }
 
   /**
    * Checks the size of a loadout change set before its schema.

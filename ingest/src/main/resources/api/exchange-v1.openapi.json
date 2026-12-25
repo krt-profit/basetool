@@ -4239,6 +4239,125 @@
         }
       }
     },
+    "/exchange/v1/me/loadouts/{id}/notes": {
+      "get": {
+        "operationId": "loadout_notes_read",
+        "summary": "The member's private notes on one loadout.",
+        "tags": [
+          "loadouts"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.loadouts.notes"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/loadout-notes.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The loadoutId.",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ]
+      }
+    },
+    "/exchange/v1/me/loadouts/{id}/notes/changes": {
+      "post": {
+        "operationId": "loadout_notes_write",
+        "summary": "Set and delete the member's private notes on one loadout.",
+        "tags": [
+          "loadouts"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.loadouts.notes"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/change-result.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The loadoutId.",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/change-set.schema.json#/$defs/loadoutNoteChangeSet"
+              }
+            }
+          }
+        }
+      }
+    },
     "/exchange/v1/me/loadouts/{id}/resolved": {
       "get": {
         "operationId": "loadout_resolved_read",

@@ -981,7 +981,9 @@ exhaustive domain switches carry the new case.
 > **Status: in progress** ([`hangar-loadouts.md`](hangar-loadouts.md), REQ-LOADOUT-045,
 > REQ-LOADOUT-046). Recorded today: `LOADOUT_CREATED`, `LOADOUT_DELETED`, `LOADOUT_LABEL_CHANGED`,
 > `LOADOUT_EQUIPMENT_CHANGED`, `LOADOUT_ACTIVE_CHANGED`, `LOADOUT_ACTIVE_CLEARED_BY_PATCH` (`ships`, `members`, `patchChange`),
-> `LOADOUTS_PURGED_ON_USER_DELETION` and the area's export and purge. Every other event joins with the
+> `LOADOUTS_PURGED_ON_USER_DELETION` and the area's export and purge. A connected
+> application's change set records the same events, each naming the client, and an undo those of the
+> writes it makes; what it writes to private notes records none (REQ-LXCH-006 to REQ-LXCH-008). Every other event joins with the
 > write it records.
 
 The coverage list gains the **Loadouts** area and entries in three existing areas:

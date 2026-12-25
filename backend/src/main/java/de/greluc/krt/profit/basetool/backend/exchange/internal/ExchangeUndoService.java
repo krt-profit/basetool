@@ -265,6 +265,7 @@ public class ExchangeUndoService {
       case REFINERY_ORDER -> refineryOrderJournal;
       case LOANER -> loanerJournal;
       case LOADOUT -> loadoutJournal;
+      case LOADOUT_NOTE -> throw new IllegalStateException("A note is never undone");
     };
   }
 
@@ -281,7 +282,7 @@ public class ExchangeUndoService {
       case BLUEPRINT -> liveSync.blueprintsChanged(member);
       case STOCK, ORG_STOCK -> liveSync.stockChanged(false);
       case SHIP, LOANER -> liveSync.hangarChanged(member);
-      case LOADOUT -> liveSync.loadoutsChanged(member);
+      case LOADOUT, LOADOUT_NOTE -> liveSync.loadoutsChanged(member);
       case REFINERY_ORDER -> refineryOrderJournal.announce(member, refineryOrders);
       case null -> throw new NullPointerException("resource");
     }

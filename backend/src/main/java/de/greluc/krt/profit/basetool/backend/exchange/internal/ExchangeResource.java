@@ -53,13 +53,19 @@ public enum ExchangeResource {
    * The loadouts of the member's ships and loaners, keyed by loadout id; a ship's active mark by a
    * key of its own (REQ-LXCH-006).
    */
-  LOADOUT;
+  LOADOUT,
+
+  /**
+   * The private notes of the member's loadouts, keyed by note id and journaled without their text;
+   * no undo covers them, and no admin learns of them (REQ-LXCH-008).
+   */
+  LOADOUT_NOTE;
 
   /**
    * The resource's name in a staged mass change ({@code ConnectedAppMassChangeRequestDto}).
    *
    * @return {@code blueprints}, {@code stock}, {@code ships}, {@code org-stock}, {@code
-   *     refinery-orders}, {@code loaners} or {@code loadouts}
+   *     refinery-orders}, {@code loaners}, {@code loadouts} or {@code loadout-notes}
    */
   @NotNull
   public String massChangeName() {
@@ -71,6 +77,7 @@ public enum ExchangeResource {
       case REFINERY_ORDER -> "refinery-orders";
       case LOANER -> "loaners";
       case LOADOUT -> "loadouts";
+      case LOADOUT_NOTE -> "loadout-notes";
     };
   }
 
@@ -88,6 +95,7 @@ public enum ExchangeResource {
       case ORG_STOCK -> ExchangeCapability.ORGSTOCK_WRITE;
       case REFINERY_ORDER -> ExchangeCapability.REFINERY_WRITE;
       case LOADOUT -> ExchangeCapability.LOADOUTS_WRITE;
+      case LOADOUT_NOTE -> ExchangeCapability.LOADOUTS_NOTES;
     };
   }
 
@@ -95,7 +103,7 @@ public enum ExchangeResource {
    * The value of the {@code resource} tag on the resource's mass-change metric.
    *
    * @return {@code blueprint}, {@code stock}, {@code ship}, {@code org_stock}, {@code
-   *     refinery_order}, {@code loaner} or {@code loadout}
+   *     refinery_order}, {@code loaner}, {@code loadout} or {@code loadout_note}
    */
   @NotNull
   public String metricTag() {
@@ -107,6 +115,7 @@ public enum ExchangeResource {
       case REFINERY_ORDER -> "refinery_order";
       case LOANER -> "loaner";
       case LOADOUT -> "loadout";
+      case LOADOUT_NOTE -> "loadout_note";
     };
   }
 
@@ -125,6 +134,7 @@ public enum ExchangeResource {
       case REFINERY_ORDER -> ExchangeFeedResource.REFINERY_ORDER;
       case LOANER -> ExchangeFeedResource.LOANER;
       case LOADOUT -> ExchangeFeedResource.LOADOUT;
+      case LOADOUT_NOTE -> ExchangeFeedResource.LOADOUT_NOTE;
     };
   }
 

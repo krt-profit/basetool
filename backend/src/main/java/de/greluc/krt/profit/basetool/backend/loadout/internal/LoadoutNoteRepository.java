@@ -78,6 +78,21 @@ public interface LoadoutNoteRepository extends JpaRepository<LoadoutNote, UUID> 
       """)
   List<NoteVersion> readVersionsOf(@Param("loadoutIds") Collection<UUID> loadoutIds);
 
+  /**
+   * Counts the notes on a member's loadouts.
+   *
+   * @param ownerId the member's {@code app_user.id}
+   * @return the number of notes
+   */
+  @Query(
+      """
+      SELECT COUNT(n) FROM LoadoutNote n
+        JOIN Loadout l ON l.id = n.loadoutId
+        JOIN Ship s ON s.id = l.shipId
+      WHERE s.owner.id = :ownerId
+      """)
+  long countOwnedBy(@Param("ownerId") UUID ownerId);
+
   /** A note and its owner. */
   interface NoteOwner {
 

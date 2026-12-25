@@ -39,6 +39,9 @@ public enum HangarExchangeReadRoute {
   /** One of the member's loadouts, resolved (REQ-LXCH-004). */
   LOADOUT_RESOLVED("loadout_resolved"),
 
+  /** The private notes of one of the member's loadouts (REQ-LXCH-007). */
+  LOADOUT_NOTES("loadout_notes"),
+
   /** The loaner matrix, the same for every member (REQ-XCH-059). */
   LOANER_MATRIX("loaner_matrix");
 

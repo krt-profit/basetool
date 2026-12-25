@@ -62,7 +62,10 @@ public enum ExchangeJournalAction {
   LOADOUT_UPDATE(ExchangeResource.LOADOUT),
   LOADOUT_SLOTS(ExchangeResource.LOADOUT),
   LOADOUT_ACTIVATE(ExchangeResource.LOADOUT),
-  LOADOUT_DELETE(ExchangeResource.LOADOUT);
+  LOADOUT_DELETE(ExchangeResource.LOADOUT),
+
+  LOADOUT_NOTE_SET(ExchangeResource.LOADOUT_NOTE),
+  LOADOUT_NOTE_DELETE(ExchangeResource.LOADOUT_NOTE);
 
   /** The resource the action belongs to. */
   @NotNull private final ExchangeResource resource;

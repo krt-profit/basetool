@@ -423,6 +423,22 @@ public final class ExchangeSeam {
               "change-result.schema.json"),
           new RelayOperation(
               "GET",
+              "/me/loadouts/{id}/notes",
+              "/me/loadouts/{id}/notes",
+              "exchange.loadouts.notes",
+              false,
+              null,
+              "loadout-notes.schema.json"),
+          new RelayOperation(
+              "POST",
+              "/me/loadouts/{id}/notes/changes",
+              "/me/loadouts/{id}/notes/changes",
+              "exchange.loadouts.notes",
+              false,
+              "change-set.schema.json#/$defs/loadoutNoteChangeSet",
+              "change-result.schema.json"),
+          new RelayOperation(
+              "GET",
               "/me/org-demand",
               "/me/org-demand",
               "exchange.demand.read",
@@ -731,7 +747,7 @@ public final class ExchangeSeam {
 
   /** The capability scopes the registry can grant although no route serves them (REQ-LXCH-002). */
   public static final @Unmodifiable Set<String> SCOPES_WITHOUT_ROUTE =
-      Set.of("exchange.loadouts.notes", "exchange.loadouts.share");
+      Set.of("exchange.loadouts.share");
 
   /**
    * The registry gate's codes, each with the only status either side answers it with (REQ-XCH-025).

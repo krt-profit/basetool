@@ -264,6 +264,7 @@ What counts as a removal:
 | Ships | a `remove`, and an `upsert` that changes both the name and the ship type; a loaner that ends because of the batch never counts |
 | Loaners | a `hide`, against the member's shown loaners; an `update` and a `show` never count |
 | Loadouts | a `delete` of a stored loadout with its current counters; emptying or resetting slots never counts |
+| Loadout notes | a `delete` of a stored note with its current `version`, against the member's notes on all loadouts; a changed text never counts |
 | Stock | a lot set to 0, or cut to at most a tenth of what it held before your client's first change to it within the 24 hours — unless the batch's rises of the same material or item cover the fall (a move) |
 | Org stock | a `book-out`, `sell`, `move-pool` or `move-holder` into another pool, counted per pool instead of per resource, against the pool's entries ([org stock](resources/org-stock.md#the-mass-change-guard)) |
 | Refinery orders | a `delete` of an order of the member that exists and is not stored, once per order; a `delete` that names no such order, a `cancel`, a `good-remove` and a `pickup` never count |

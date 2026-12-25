@@ -126,6 +126,12 @@ public class ExchangeEntryLabels {
             labels.put(entry.getId(), name);
           }
         }
+        case LOADOUT_NOTE -> {
+          String name = text(state, ExchangeLoadoutJournal.NAME);
+          if (name != null) {
+            labels.put(entry.getId(), name);
+          }
+        }
         case null -> throw new NullPointerException("resource");
       }
     }

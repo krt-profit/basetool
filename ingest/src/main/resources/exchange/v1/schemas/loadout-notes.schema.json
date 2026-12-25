@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ingest.profit-base.online/exchange/v1/schemas/loadout-notes.schema.json",
+  "title": "Loadout notes",
+  "description": "The member's private notes on the slots of one loadout.",
+  "type": "object",
+  "properties": {
+    "loadoutId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Opaque identifier issued by the Basetool. Clients store and echo it, never parse it."
+    },
+    "notes": {
+      "type": "array",
+      "description": "The notes by slot, at most one a slot.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "noteId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The note."
+          },
+          "slot": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "The slot's path."
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "The note as the member wrote it."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The counter to echo in a set or delete."
+          },
+          "slotGone": {
+            "type": "boolean",
+            "description": "Whether the ship has no such slot at present; true for every note of a dormant loadout."
+          }
+        },
+        "required": [
+          "noteId",
+          "slot",
+          "text",
+          "version",
+          "slotGone"
+        ]
+      }
+    }
+  },
+  "required": [
+    "loadoutId",
+    "notes"
+  ]
+}

@@ -82,7 +82,8 @@ public interface ExchangeJournalRepository extends JpaRepository<ExchangeJournal
 
   /**
    * Lists a client's writes to a member's entries since a point in time that are not undone, newest
-   * first, the order an undo walks them.
+   * first, the order an undo walks them. Writes of loadout notes are left out, since no undo covers
+   * them (REQ-LXCH-008).
    *
    * @param userId the member
    * @param clientId the client
@@ -94,6 +95,7 @@ public interface ExchangeJournalRepository extends JpaRepository<ExchangeJournal
       SELECT j FROM ExchangeJournalEntry j
       WHERE j.userId = :userId AND j.clientId = :clientId AND j.undoneAt IS NULL
         AND j.recordedAt >= :since
+        AND j.resource <> ExchangeResource.LOADOUT_NOTE
       ORDER BY j.tx DESC, j.recordedAt DESC, j.id DESC
       """)
   List<ExchangeJournalEntry> findUndoable(
@@ -156,11 +158,15 @@ public interface ExchangeJournalRepository extends JpaRepository<ExchangeJournal
       findFirstByUserIdAndClientIdAndResourceAndEntityKeyAndRecordedAtAfterOrderByRecordedAtAsc(
           UUID userId, String clientId, ExchangeResource resource, String entityKey, Instant since);
 
-  /** The scope filter the bulk undo queries share; a {@code null} parameter matches everything. */
+  /**
+   * The scope filter the bulk undo queries share; a {@code null} parameter matches everything but
+   * the loadout notes, which an admin does not learn of (REQ-LXCH-008).
+   */
   String BULK_SCOPE =
       """
       FROM exchange_journal
       WHERE client_id = :clientId AND undone_at IS NULL AND recorded_at >= :since
+        AND resource <> 'LOADOUT_NOTE'
         AND (CAST(:installationKey AS VARCHAR) IS NULL OR installation_key = :installationKey)
         AND (CAST(:resource AS VARCHAR) IS NULL OR resource = :resource)
       """;
@@ -211,6 +217,7 @@ public interface ExchangeJournalRepository extends JpaRepository<ExchangeJournal
           SELECT user_id AS userId, installation_key AS installationKey, COUNT(*) AS entries
           FROM exchange_journal
           WHERE client_id = :clientId AND undone_at IS NULL AND recorded_at >= :since
+            AND resource <> 'LOADOUT_NOTE'
           GROUP BY user_id, installation_key
           ORDER BY COUNT(*) DESC, user_id, installation_key
           LIMIT 500

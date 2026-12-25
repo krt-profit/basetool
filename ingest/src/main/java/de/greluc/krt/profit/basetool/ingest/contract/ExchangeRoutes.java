@@ -79,6 +79,9 @@ public final class ExchangeRoutes {
   /** The member's loadout feed below {@link #GATEWAY} (REQ-LXCH-003). */
   public static final String MEMBER_LOADOUTS = MEMBER + "loadouts";
 
+  /** The private notes of a loadout below its id (REQ-LXCH-007). */
+  public static final String NOTES = "/notes";
+
   /** The resolved view of a loadout below its id (REQ-LXCH-004). */
   public static final String RESOLVED = "/resolved";
 
@@ -363,6 +366,14 @@ public final class ExchangeRoutes {
               GATEWAY + MEMBER_LOADOUTS + "/{id}" + RESOLVED,
               "exchange.loadouts.read"),
           write(HttpMethod.POST, GATEWAY + MEMBER_LOADOUTS + CHANGES, "exchange.loadouts.write"),
+          route(
+              HttpMethod.GET,
+              GATEWAY + MEMBER_LOADOUTS + "/{id}" + NOTES,
+              "exchange.loadouts.notes"),
+          write(
+              HttpMethod.POST,
+              GATEWAY + MEMBER_LOADOUTS + "/{id}" + NOTES + CHANGES,
+              "exchange.loadouts.notes"),
           route(HttpMethod.GET, GATEWAY + MEMBER_REFINERY_ORDERS, "exchange.refinery.read"),
           write(
               HttpMethod.POST,

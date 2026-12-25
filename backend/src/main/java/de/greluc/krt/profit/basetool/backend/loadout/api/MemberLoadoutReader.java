@@ -70,4 +70,12 @@ public interface MemberLoadoutReader {
    * @return the number of loadouts on the member's ships and loaners
    */
   long count(@NotNull UUID memberId);
+
+  /**
+   * Counts the private notes on a member's loadouts, for a caller with the right to them.
+   *
+   * @param memberId the member's {@code app_user.id}
+   * @return the number of notes, those of dormant loadouts and gone slots included
+   */
+  long countNotes(@NotNull UUID memberId);
 }

@@ -94,6 +94,22 @@
         }
       }
     },
+    "loadoutNoteChangeSet": {
+      "allOf": [
+        {
+          "$ref": "#"
+        }
+      ],
+      "properties": {
+        "ops": {
+          "maxItems": 100,
+          "description": "At most 100 ops.",
+          "items": {
+            "$ref": "#/$defs/loadoutNoteOp"
+          }
+        }
+      }
+    },
     "orgStockChangeSet": {
       "allOf": [
         {
@@ -1514,6 +1530,7 @@
             "name": {
               "type": "string",
               "maxLength": 1000,
+              "pattern": "\\S",
               "description": "At most 60 characters. A longer one, one that shows nothing or one with a control character is refused NAME_NOT_ALLOWED. Absent keeps the name."
             },
             "erkulUrl": {
@@ -1787,6 +1804,111 @@
       "required": [
         "slot",
         "assignment"
+      ]
+    },
+    "loadoutNoteOp": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "opId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Echoed in the result."
+            },
+            "op": {
+              "const": "set"
+            },
+            "slot": {
+              "$ref": "#/$defs/loadoutSlotPath"
+            },
+            "noteId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$",
+              "description": "The note, from the loadout's notes."
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The version of the note the client last saw."
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "pattern": "\\S",
+              "description": "The note. One over 2000 characters or with a control character is refused NOTE_TOO_LONG."
+            }
+          },
+          "required": [
+            "op",
+            "text"
+          ],
+          "oneOf": [
+            {
+              "required": [
+                "slot"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "noteId"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "version"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "required": [
+                "noteId",
+                "version"
+              ],
+              "not": {
+                "required": [
+                  "slot"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "opId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Echoed in the result."
+            },
+            "op": {
+              "const": "delete"
+            },
+            "noteId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$",
+              "description": "The note, from the loadout's notes."
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The version of the note the client last saw."
+            }
+          },
+          "required": [
+            "op",
+            "noteId",
+            "version"
+          ]
+        }
       ]
     },
     "refineryMethodRef": {

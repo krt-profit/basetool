@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.ingest.web;
 
 import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.GATEWAY;
 import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.MEMBER_LOADOUTS;
+import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.NOTES;
 import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.RESOLVED;
 
 import de.greluc.krt.profit.basetool.ingest.contract.ExchangeSchemas;
@@ -54,6 +55,13 @@ public class ExchangeLoadoutController {
 
   /** The schema of a resolved loadout. */
   static final String RESOLVED_LOADOUT = "resolved-loadout.schema.json";
+
+  /** The schema of a loadout's notes. */
+  static final String LOADOUT_NOTES = "loadout-notes.schema.json";
+
+  /** What a path without a loadout's id violates. */
+  static final List<ExchangeSchemas.Violation> NO_LOADOUT_ID =
+      List.of(new ExchangeSchemas.Violation("/id", "must be a loadout id"));
 
   /** The largest page of the loadout feed. */
   static final int MAX_LOADOUTS = 100;
@@ -104,13 +112,40 @@ public class ExchangeLoadoutController {
       @NotNull HttpServletRequest request,
       @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
           String acceptLanguage) {
+    return one(id, RESOLVED, RESOLVED_LOADOUT, request, acceptLanguage);
+  }
+
+  /**
+   * Returns the member's private notes on one loadout (REQ-LXCH-007). The gate checks the route
+   * scope {@code exchange.loadouts.notes} before the handler runs.
+   *
+   * @param id the loadout's id
+   * @param request the admitted request
+   * @param acceptLanguage the caller's language
+   * @return the notes or a problem
+   */
+  @GetMapping(GATEWAY + MEMBER_LOADOUTS + "/{id}" + NOTES)
+  @PreAuthorize("isAuthenticated()")
+  public @NotNull ResponseEntity<?> loadoutNotes(
+      @NotNull @PathVariable String id,
+      @NotNull HttpServletRequest request,
+      @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
+          String acceptLanguage) {
+    return one(id, NOTES, LOADOUT_NOTES, request, acceptLanguage);
+  }
+
+  private @NotNull ResponseEntity<?> one(
+      @NotNull String id,
+      @NotNull String view,
+      @NotNull String schema,
+      @NotNull HttpServletRequest request,
+      @Nullable String acceptLanguage) {
     if (!ExchangeController.UUID_SHAPE.matcher(id).matches()) {
-      return responses.schemaInvalid(
-          List.of(new ExchangeSchemas.Violation("/id", "must be a loadout id")));
+      return responses.schemaInvalid(NO_LOADOUT_ID);
     }
     return responses.read(
-        MEMBER_LOADOUTS + "/" + id.toLowerCase(Locale.ROOT) + RESOLVED,
-        RESOLVED_LOADOUT,
+        MEMBER_LOADOUTS + "/" + id.toLowerCase(Locale.ROOT) + view,
+        schema,
         request,
         acceptLanguage);
   }

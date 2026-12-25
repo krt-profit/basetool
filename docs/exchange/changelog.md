@@ -22,6 +22,11 @@ the one narrowing on a transition named in [versioning](versioning.md).
   item names every slot concerned in the new optional field `slots`. Deletes count for the
   mass-change guard. Additive: a new route, the change set `loadoutChangeSet`, one optional result
   field and twelve per-op reasons ([changing loadouts](resources/loadouts.md#changing-loadouts--post-exchangev1meloadoutschanges)).
+- **New: private notes on loadouts.** `GET /exchange/v1/me/loadouts/{id}/notes` answers the notes of
+  one loadout, and `POST /exchange/v1/me/loadouts/{id}/notes/changes` sets and deletes them, at most
+  100 ops a set, both under `exchange.loadouts.notes`. Deletes count for the mass-change guard; no
+  undo brings a text back. Additive: two routes, the schema `loadout-notes`, the change set
+  `loadoutNoteChangeSet` and the reason `NOTE_TOO_LONG` ([loadouts](resources/loadouts.md)).
 - **New: four scopes for the member's loadouts.** `exchange.loadouts.read`, granted only with
   `exchange.hangar.read`, and `exchange.loadouts.write`, `.notes` and `.share`, each granted
   only with `exchange.loadouts.read` ([capabilities](README.md#capabilities)). No client has

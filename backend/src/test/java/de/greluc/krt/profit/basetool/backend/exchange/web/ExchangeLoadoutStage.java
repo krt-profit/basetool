@@ -53,7 +53,10 @@ final class ExchangeLoadoutStage {
   static final String NOSE = "nose";
   static final String TAIL = "tail";
   private static final String GATEWAY = "55555555-5555-5555-5555-555555555555";
-  private static final String KEY = "Kx9_" + "l".repeat(39);
+
+  /** The calling installation's key. */
+  static final String KEY = "Kx9_" + "l".repeat(39);
+
   private static final EnumSet<ExchangeCapability> ALL =
       EnumSet.of(
           ExchangeCapability.CONNECT,
@@ -269,6 +272,22 @@ final class ExchangeLoadoutStage {
    */
   void linkElsewhere(@NotNull UUID member, @NotNull UUID loadout, @NotNull String externalId) {
     linkAs("Other_" + "k".repeat(37), member, loadout, externalId);
+  }
+
+  /**
+   * Registers the calling installation for a member, as its first request through the gateway does.
+   *
+   * @param member the member
+   */
+  void installation(@NotNull UUID member) {
+    jdbc.update(
+        "INSERT INTO exchange_installation (id, exchange_client_id, user_id, key_thumbprint,"
+            + " first_seen_at, last_seen_at) SELECT ?, id, ?, ?, now(), now() FROM exchange_client"
+            + " WHERE client_id = ?",
+        UUID.randomUUID(),
+        member,
+        KEY,
+        client);
   }
 
   private void linkAs(
