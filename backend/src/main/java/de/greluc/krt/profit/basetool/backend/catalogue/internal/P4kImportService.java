@@ -543,8 +543,7 @@ public class P4kImportService {
   private void auditOverrides(
       @NotNull P4kImportRun run, @NotNull List<P4kKind> kinds, @NotNull P4kImportContext context) {
     P4kImportReport report = context.getReport();
-    kinds.forEach(
-        kind -> auditOverride(run, report.sweepResult(kind), context.movedInsteadOfMarked(kind)));
+    kinds.forEach(kind -> auditOverride(run, report.sweepResult(kind), context.movedRows(kind)));
     report.tableSweeps().stream()
         .filter(sweep ->
             sweep.outcome() == P4kSweepOutcome.SWEPT

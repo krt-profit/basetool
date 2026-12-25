@@ -154,10 +154,6 @@ public class P4kStarmapLinker {
       runResolvedCases.settleWithin(
           KIND, REASONS, pass.found(), guid -> !pass.undecided().contains(guid), context.getNow());
     }
-    for (P4kStoragePlaceFollower.Move move : outcome.moves()) {
-      placeByGuid.remove(move.object().getP4kUuid());
-      placeByGuid.put(move.successor().getP4kUuid(), move.placeId());
-    }
     return new StoragePlaces(
         outcome.moves(),
         outcome.reviewed(),

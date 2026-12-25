@@ -920,7 +920,7 @@ ticks a separate "apply marking anyway" box. Without it the import runs normally
 sweep is skipped, and the report records it. Each override is an audit event
 (`CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN`, REQ-P4K-046) with the number the dialog showed; rows that
 took a new object over instead of being stamped (REQ-P4K-116) count in it and are named beside it. A
-row an earlier sweep stamped counts in neither number, whether it moved or not.
+row an earlier sweep stamped counts in neither number.
 
 **A held run does not make room for what it held back.** Once the guard held a kind back, the share
 is taken of the smaller of two numbers: the live rows, and the rows the last APPLY that was held

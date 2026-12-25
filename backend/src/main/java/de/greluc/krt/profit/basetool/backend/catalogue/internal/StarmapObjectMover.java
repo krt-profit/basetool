@@ -49,10 +49,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class StarmapObjectMover {
 
-  /**
-   * The columns of {@code starmap_object} the P4K import writes, and when it first stored the
-   * object, by which a later run tells a new object from a known one.
-   */
+  /** The columns of {@code starmap_object} the P4K import writes. */
   static final List<String> GAME_COLUMNS =
       List.of(
           "p4k_uuid",
@@ -88,8 +85,7 @@ class StarmapObjectMover {
           "p4k_value_origins",
           "p4k_synced_at",
           "p4k_seen_run_id",
-          "p4k_deleted_at",
-          "created_at");
+          "p4k_deleted_at");
 
   /** The columns of {@code starmap_object} an administrator writes. */
   static final List<String> ADMIN_COLUMNS = List.of("visibility_override", "p4k_hidden_at");
