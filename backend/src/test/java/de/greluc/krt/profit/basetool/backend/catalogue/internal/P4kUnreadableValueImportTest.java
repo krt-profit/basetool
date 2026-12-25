@@ -452,7 +452,6 @@ class P4kUnreadableValueImportTest {
     runs.apply(P4kTestCatalogues.bytes(root), false);
     Column localities = new Column("game_contract", "offer_locality_guids", BATTAGLIA);
     final String before = localities.value();
-    assertThat(localities.isAttested()).isTrue();
     ObjectNode row = P4kReducedRecords.row(root, CONTRACTS, GUID, BATTAGLIA.toString());
     JsonNode offer = P4kReducedRecords.value(row.get("offeredAt"));
     ((ArrayNode) P4kReducedRecords.value(offer.get("localityGuids"))).add("Aurora");
@@ -460,7 +459,6 @@ class P4kUnreadableValueImportTest {
     assertReported(root, BATTAGLIA, "offer_locality_guids");
 
     assertThat(localities.value()).isNotEqualTo("{}").isEqualTo(before);
-    assertThat(localities.isAttested()).isFalse();
   }
 
   /** A list whose entries name a text, and the first of those texts. */

@@ -418,12 +418,15 @@ public class GameContract extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Override
   public void withdrawP4kOrigins() {
     P4kKeyedRow.super.withdrawP4kOrigins();
-    pickupPlaces.replaceAll(entry -> entry.withP4kValueOrigin(null));
-    offerPlaces.replaceAll(entry -> entry.withP4kValueOrigin(null));
-    blueprintRewards.replaceAll(entry -> entry.withP4kValueOrigin(null));
-    reputationGains.replaceAll(entry -> entry.withP4kValueOrigin(null));
-    standingRequirements.replaceAll(entry -> entry.withP4kValueOrigin(null));
-    fixedRewards.replaceAll(entry -> entry.withP4kValueOrigin(null));
+    pickupPlaces = pickupPlaces.stream().map(entry -> entry.withP4kValueOrigin(null)).toList();
+    offerPlaces = offerPlaces.stream().map(entry -> entry.withP4kValueOrigin(null)).toList();
+    blueprintRewards =
+        blueprintRewards.stream().map(entry -> entry.withP4kValueOrigin(null)).toList();
+    reputationGains =
+        reputationGains.stream().map(entry -> entry.withP4kValueOrigin(null)).toList();
+    standingRequirements =
+        standingRequirements.stream().map(entry -> entry.withP4kValueOrigin(null)).toList();
+    fixedRewards = fixedRewards.stream().map(entry -> entry.withP4kValueOrigin(null)).toList();
     locationQueries = locationQueries.stream().map(entry -> entry.withOrigin(null)).toList();
     locationPrerequisites =
         locationPrerequisites.stream().map(entry -> entry.withOrigin(null)).toList();
