@@ -20,9 +20,11 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -30,6 +32,11 @@ import org.jetbrains.annotations.Nullable;
 
 /** Indexes the current starmap and UEX links once for one review request. */
 final class P4kStarmapReviewIndex {
+
+  /** Orders objects by their label, and by their id among equals. */
+  static final Comparator<StarmapObject> BY_LABEL =
+      Comparator.comparing(P4kStarmapTree::objectLabel, String.CASE_INSENSITIVE_ORDER)
+          .thenComparing(object -> Objects.requireNonNull(object.getId()));
 
   private final P4kStarmapTree tree;
   private final Map<UUID, StarmapPlaceRow> subjects = new HashMap<>();
@@ -114,6 +121,47 @@ final class P4kStarmapReviewIndex {
         : byName.getOrDefault(name, List.of()).stream()
             .filter(object -> compatible(row, ancestor, object))
             .toList();
+  }
+
+  /**
+   * Finds the objects the import matches a row with, by another spelling or type as well
+   * (REQ-P4K-035).
+   *
+   * @param row the UEX source
+   * @return the objects by their label
+   */
+  @NotNull
+  List<StarmapObject> matches(@NotNull StarmapPlaceRow row) {
+    return new StarmapCandidates(tree, Set.of())
+        .find(row, row.linkedParents(links)).stream()
+            .map(tree.objects()::get)
+            .sorted(BY_LABEL)
+            .toList();
+  }
+
+  /**
+   * Names what speaks for linking a row to an object.
+   *
+   * @param row the UEX source
+   * @param ancestor the scope, or null for a star system
+   * @param object the proposed object
+   * @return the scope, the type and the name, each when it fits
+   */
+  @NotNull
+  List<P4kReviewEvidence> evidence(
+      @NotNull StarmapPlaceRow row, @Nullable UUID ancestor, @NotNull StarmapObject object) {
+    List<P4kReviewEvidence> evidence = new ArrayList<>();
+    if (ancestor != null && tree.isBelow(object.getP4kUuid(), ancestor)) {
+      evidence.add(P4kReviewEvidence.PARENT_LINK);
+    }
+    if (row.kind().accepts(object.getType())) {
+      evidence.add(P4kReviewEvidence.SAME_TYPE);
+    }
+    String name = StarmapNames.normalise(row.name());
+    if (name != null && name.equals(StarmapNames.normalise(object.getName()))) {
+      evidence.add(P4kReviewEvidence.SAME_NAME);
+    }
+    return List.copyOf(evidence);
   }
 
   /**
