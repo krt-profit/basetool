@@ -36,6 +36,7 @@ import { startBuilding, stateOf } from '/js/traderoute/route-work.js';
 /** @import { RouteJob } from '/js/traderoute/route-job.js' */
 /** @import { TradeAtStop } from '/js/traderoute/route-marks.js' */
 /** @import { RouteDraft } from '/js/traderoute/route-request.js' */
+/** @import { RouteRatingPorts } from '/js/traderoute/route-ratings.js' */
 /** @import { ViewParts } from '/js/traderoute/route-view.js' */
 /** @import { Conflict } from '/js/traderoute/route-source.js' */
 /** @import { ComputedRoute, RouteSource, RouteWork } from '/js/traderoute/route-work.js' */
@@ -77,6 +78,7 @@ const GROUP_OF_GAP = /** @type {const} */ ({
  *     marked trade
  * @property {(title: string, text: string, label: string) => Promise<boolean>} confirm asks the
  *     member
+ * @property {RouteRatingPorts} ratings reads and takes the member's reports
  * @property {() => void} follow marks the stop at the top of the timeline after a redraw
  */
 
@@ -122,6 +124,7 @@ export class RoutePlanner {
             buttons: plannerButtons,
             onAction: (action) => this.act(action),
             follow: ports.follow,
+            ratings: ports.ratings,
             editor: this.editor,
             onDrawn: () => {
                 this.renderChanged();

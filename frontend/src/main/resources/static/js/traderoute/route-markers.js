@@ -31,6 +31,7 @@ const TINTS = {
     stale: 'warning',
     violates: 'warning',
     fewReports: 'muted',
+    own: 'info',
     forced: 'accent',
     illegal: 'danger',
     soldOut: 'danger',

@@ -56,6 +56,7 @@ public record RouteChoicesResponse(
    * @param routeStops the most stops any route holds
    * @param ships the most ships of a request
    * @param savedRoutes the most routes a member keeps
+   * @param historySteps how many edit steps a tab of the planner keeps
    * @param deadlineSeconds how long a computation may take
    */
   public record Limits(
@@ -64,6 +65,7 @@ public record RouteChoicesResponse(
       int routeStops,
       int ships,
       int savedRoutes,
+      int historySteps,
       long deadlineSeconds) {}
 
   /**

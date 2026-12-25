@@ -25,6 +25,7 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { time } from '/js/traderoute/route-format.js';
 import { isEnded, RouteJobs } from '/js/traderoute/route-job.js';
+import { RouteRatings } from '/js/traderoute/route-ratings.js';
 import { routeCard, routeTabs } from '/js/traderoute/route-result.js';
 import {
     jobStatus,
@@ -38,6 +39,7 @@ import { computedRoute, keyOf, stateOf } from '/js/traderoute/route-work.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { JobRefusal, RouteJob } from '/js/traderoute/route-job.js' */
+/** @import { RouteRatingPorts } from '/js/traderoute/route-ratings.js' */
 /** @import { RouteButton } from '/js/traderoute/route-result.js' */
 /** @import { RouteEditor } from '/js/traderoute/route-editor.js' */
 /** @import { ComputedRoute, RouteWork, ShownState } from '/js/traderoute/route-work.js' */
@@ -64,6 +66,7 @@ const TICK = 1_000;
  *     main one first
  * @property {(action: string) => void} onAction hears a pressed action
  * @property {() => void} follow marks the stop at the top of the timeline after a redraw
+ * @property {RouteRatingPorts} ratings reads and takes the member's reports
  * @property {RouteEditor} [editor] edits the routes, left out where nobody does
  * @property {() => void} [onDrawn] hears that the result was drawn
  * @property {(refusal: JobRefusal) => boolean} [onRefused] hears why a job did not start; true when
@@ -86,6 +89,9 @@ export class RouteView {
         /** Asks for the last job once more. */
         this.again = () => {};
         this.ticking = /** @type {number | null} */ (null);
+        this.ratings = new RouteRatings(parts.result, choices, ports.ratings, () =>
+            this.renderResult(),
+        );
         this.jobs = new RouteJobs({
             fetch: ports.fetch,
             later: (run, delay) => window.setTimeout(run, delay),
@@ -388,17 +394,24 @@ export class RouteView {
             krtHtml.set(
                 result,
                 krtHtml`${routeTabs(routes, shown, editor?.edited(), this.work.built !== null)}${stopIndex(route)}${routeCard(
-                    { route, job, choices: this.choices, editing: editor?.controls() },
+                    {
+                        route,
+                        job,
+                        choices: this.choices,
+                        ratings: this.ratings,
+                        editing: editor?.controls(),
+                    },
                     this.ports.buttons(this.work),
                 )}`,
             ),
         );
+        this.ratings.follow(route.stops ?? []);
         this.ports.follow();
         this.ports.onDrawn?.();
     }
 
     /**
-     * Draws the result and gives the focus back to the edit button that had it.
+     * Draws the result and gives the focus back to the button of a stop that had it.
      *
      * @param {() => void} draw draws the result
      */
@@ -407,12 +420,16 @@ export class RouteView {
         const held = result.contains(document.activeElement)
             ? /** @type {HTMLElement} */ (document.activeElement)
             : null;
-        const { routeEdit, terminal } = held?.dataset ?? {};
+        const { routeEdit, routeRate, terminal } = held?.dataset ?? {};
         draw();
-        if (!routeEdit) return;
+        if (!routeEdit && !routeRate) return;
         const at = terminal ? `[data-terminal="${terminal}"]` : '';
         const again = /** @type {HTMLButtonElement | null} */ (
-            result.querySelector(`[data-route-edit="${routeEdit}"]${at}`)
+            result.querySelector(
+                routeRate
+                    ? `[data-route-rate="${routeRate}"]`
+                    : `[data-route-edit="${routeEdit}"]${at}`,
+            )
         );
         const next = again && !again.disabled ? again : result.querySelector('#route-card');
         /** @type {HTMLElement | null} */ (next)?.focus();

@@ -21,7 +21,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { load, route, stop, trade } from './route-harness.mjs';
+import { load, NO_RATINGS, route, stop, trade } from './route-harness.mjs';
 
 const { RouteHistory, boughtAt, crowdedOut, editMarkup, timeline, withMark, withoutMark } = load(
     ['route-history', 'route-marks', 'route-timeline', 'route-edit-controls'],
@@ -94,6 +94,7 @@ test('each trade can be marked, and a mark shows what is left and its ways out',
         route: shown,
         job: { request: {}, ships: [], result: {} },
         choices: { terminal: () => undefined, commodity: () => undefined, shipName: () => null },
+        ratings: NO_RATINGS,
     };
     const text = String(timeline({ ...source, editing }));
 

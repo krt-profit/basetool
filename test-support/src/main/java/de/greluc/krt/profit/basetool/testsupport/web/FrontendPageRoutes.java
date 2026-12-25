@@ -84,6 +84,7 @@ public final class FrontendPageRoutes {
           "/starmap",
           "/trade-routes",
           "/trade-routes/routes",
+          "/trade-routes/ratings",
           "/blueprint-overview",
           "/personal-inventory",
           "/personal-inventory/blueprints",

@@ -21,7 +21,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CHOICES, job, load, route, SHIPS, stop, trade } from './route-harness.mjs';
+import { CHOICES, job, load, NO_RATINGS, route, SHIPS, stop, trade } from './route-harness.mjs';
 
 const { RouteChoices, RouteEditor, draftOf, stateOf, timeline, workOf } = load(
     ['route-choices', 'route-editor', 'route-timeline'],
@@ -298,6 +298,7 @@ test('the timeline marks what an edit changed and strikes what it lost', () => {
             route: shown,
             job: job([shown]),
             choices: new RouteChoices(CHOICES, SHIPS),
+            ratings: NO_RATINGS,
         }),
     );
 

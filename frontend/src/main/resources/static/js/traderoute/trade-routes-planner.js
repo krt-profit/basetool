@@ -27,7 +27,13 @@ import { openCodeDialog, openSaveDialog, openShareDialog } from '/js/traderoute/
 import { hearRoutes } from '/js/traderoute/route-live.js';
 import { MarkDialog } from '/js/traderoute/route-mark-dialog.js';
 import { RoutePlanner } from '/js/traderoute/route-planner.js';
-import { countSavedRoutes, readDrives, readRouteChoices } from '/js/traderoute/route-reads.js';
+import { openReportDialog } from '/js/traderoute/rating-report.js';
+import {
+    countSavedRoutes,
+    readDrives,
+    readRatings,
+    readRouteChoices,
+} from '/js/traderoute/route-reads.js';
 import { StopDialog } from '/js/traderoute/route-stop-dialog.js';
 import { bindStopIndex } from '/js/traderoute/route-stop-index.js';
 import { openStopTimes } from '/js/traderoute/route-stop-times.js';
@@ -217,6 +223,7 @@ async function start() {
             conflicted: askAboutConflict,
             share,
             follow: bindStopIndex(result),
+            ratings: { read: readRatings, report: openReportDialog },
         },
     );
     part('route-content').hidden = false;
@@ -233,6 +240,7 @@ async function start() {
     hearRoutes(liveSyncTopic, {
         onOwn: (sections) => {
             if (sections.includes('jobs')) planner.signalled();
+            if (sections.includes('reports')) planner.view.ratings.refresh();
             if (sections.includes('saved')) showSavedCount();
         },
         onResync: () => {

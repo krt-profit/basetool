@@ -24,7 +24,17 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CHOICES, job, leg, load, route, SHIPS, stop, trade } from './route-harness.mjs';
+import {
+    CHOICES,
+    job,
+    leg,
+    load,
+    NO_RATINGS,
+    route,
+    SHIPS,
+    stop,
+    trade,
+} from './route-harness.mjs';
 
 const {
     RouteChoices,
@@ -124,7 +134,12 @@ test('a convoy adds a table per ship with its total, a single ship none', () => 
     const share = { capital: 1, revenue: 2, profit: 1, profitPerHour: 1 };
     const convoy = route(plain().stops, { ships: [share, share] });
     const card = (shown, ships) =>
-        String(routeCard({ route: shown, job: job([shown], { ships }), choices }, []));
+        String(
+            routeCard(
+                { route: shown, job: job([shown], { ships }), choices, ratings: NO_RATINGS },
+                [],
+            ),
+        );
 
     assert.match(
         card(convoy, [{ shipTypeId: 'cutlass' }, { shipTypeId: 'cutlass' }]),
@@ -148,7 +163,9 @@ test('a stop shows its way of loading, its missing symbols and the fee that is n
         stop('a', [trade('PURCHASE')], { autoLoadFee: 1234 }),
         stop('b', [trade('SALE')], { loadingModes: [] }),
     ]);
-    const text = String(timeline({ route: shown, job: job([shown]), choices }));
+    const text = String(
+        timeline({ route: shown, job: job([shown]), choices, ratings: NO_RATINGS }),
+    );
 
     assert.match(text, /time\.loading&lt;1 min\|mode\.AUTO_LOAD/);
     assert.match(text, /time\.fee&lt;1\.234 aUEC/);
@@ -182,7 +199,9 @@ test('a detour names the closed connection, the way flown and what it costs', ()
             }),
         ],
     });
-    const text = String(timeline({ route: shown, job: job([shown]), choices }));
+    const text = String(
+        timeline({ route: shown, job: job([shown]), choices, ratings: NO_RATINGS }),
+    );
 
     assert.match(text, /detour\.not&lt;Stanton – Pyro/);
     assert.match(text, /detour\.via&lt;Nyx/);
@@ -229,6 +248,7 @@ function opened(deviations) {
         route: shown,
         job: job([shown], { result: { routes: [shown], deviations }, vanished: 0 }),
         choices,
+        ratings: NO_RATINGS,
     };
 }
 

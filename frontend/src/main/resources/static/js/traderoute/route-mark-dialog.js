@@ -21,6 +21,9 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
+import { showFrontendSuccessToast } from '/js/kernel/toast.js';
+import { availabilityOf } from '/js/traderoute/rating-objects.js';
+import { sendReports } from '/js/traderoute/rating-report.js';
 import { decimal, money } from '/js/traderoute/route-format.js';
 import { isEnded, RouteJobs } from '/js/traderoute/route-job.js';
 import { boughtAt, crowdedOut } from '/js/traderoute/route-marks.js';
@@ -96,6 +99,10 @@ export class MarkDialog {
             krtModal.close(OTHER_WAY);
             if (this.trade) this.insert(this.trade.stop + 1, this.trade.commodityId);
         });
+        markPart('route-other-way-report').addEventListener('click', (event) => {
+            const button = /** @type {Element} */ (event.target).closest('button');
+            if (button) this.report(button, ports.fetch.write);
+        });
         markPart(OTHER_WAY).addEventListener('close', () => this.jobs.leave());
     }
 
@@ -144,6 +151,7 @@ export class MarkDialog {
         this.trade = trade;
         this.alternatives = [];
         this.chosen.clear();
+        markPart('route-other-way-report').hidden = false;
         const sale = trade.side === 'SALE';
         markPart('route-other-way-what').textContent = routeText(
             `way.${trade.side}`,
@@ -162,6 +170,24 @@ export class MarkDialog {
         }
         this.renderChoice();
         krtModal.open(OTHER_WAY, { focus: markPart('route-other-way-replan') });
+    }
+
+    /**
+     * Reports what the member found instead of the shown availability. The mark itself stays with
+     * the route (REQ-TRADE-059).
+     *
+     * @param {HTMLButtonElement} button the button that names the value
+     * @param {KrtFetchApi['write']} write sends the report
+     */
+    async report(button, write) {
+        if (!this.trade) return;
+        const { stop, commodityId, side } = this.trade;
+        const { terminalId = '' } = this.editor.route().stops?.[stop] ?? {};
+        const value = Number(button.dataset.ratingValue);
+        const object = availabilityOf(terminalId, commodityId, side);
+        if ((await sendReports(write, [{ object, value }], button)) === 0) return;
+        markPart('route-other-way-report').hidden = true;
+        showFrontendSuccessToast(countText('report.done', 1));
     }
 
     /**

@@ -26,6 +26,7 @@ import { commodityMarkers, label, marker } from '/js/traderoute/route-markers.js
 import { countText, routeText } from '/js/traderoute/route-text.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
+/** @import { RouteRatings } from '/js/traderoute/route-ratings.js' */
 /** @import { TradeAtStop } from '/js/traderoute/route-marks.js' */
 
 /** @typedef {ApiDto<'TradeRoute'>} Route */
@@ -34,7 +35,6 @@ import { countText, routeText } from '/js/traderoute/route-text.js';
 /** @typedef {NonNullable<Trade['side']>} TradeSide */
 /** @typedef {ApiDto<'TradeRouteLeg'>} Leg */
 /** @typedef {ApiDto<'RouteJob'>} RouteJob */
-/** @typedef {ApiDto<'RatingAggregate'>} Rating */
 /** @typedef {ApiDto<'TradeRouteTradeDeviation'>} TradeDeviation */
 
 /**
@@ -44,6 +44,7 @@ import { countText, routeText } from '/js/traderoute/route-text.js';
  * @property {Route} route the route
  * @property {RouteJob} job its job, with the request and the ships
  * @property {RouteChoices} choices the choices, which know the terminals and commodities
+ * @property {Pick<RouteRatings, 'at'>} ratings the ratings of its stops
  * @property {EditMarkup} [editing] the controls that change the route, left out where nobody edits it
  */
 
@@ -76,26 +77,6 @@ export function shipLabel({ job, choices }, index) {
     const ships = job.ships ?? [];
     const name = choices.shipName(ships[index] ?? {}) ?? routeText('ship.unknown');
     return ships.length > 1 ? `${index + 1} · ${name}` : name;
-}
-
-/**
- * Renders a member rating.
- *
- * @param {'danger' | 'bugs'} scale what is rated
- * @param {Rating | null | undefined} rating the rating
- * @returns {KrtHtml} the mean with its members, or that there is no report
- */
-function rated(scale, rating) {
-    if (!rating) {
-        return krtHtml`<span class="text-muted">${routeText(`rating.${scale}`)}: ${routeText('rating.none')}</span>`;
-    }
-    const { value = 0, members = 0, conclusive, ageDays = 0 } = rating;
-    return krtHtml`<span>${routeText(`rating.${scale}`)}: <strong>${decimal(value, 1)}</strong> <span class="text-muted">(${countText(
-        'rating.members',
-        members,
-    )}, ${countText('rating.age', ageDays)})</span>${
-        conclusive ? '' : krtHtml` ${marker('fewReports')}`
-    }</span>`;
 }
 
 /**
@@ -343,7 +324,7 @@ function stopTile(stop, index, source) {
     const last = index === (route.stops ?? []).length - 1;
     const back = last && route.roundTrip === true;
     const { terminalId, terminalName, locationKind, bodyName, starSystemName } = stop;
-    const { violations = [], trades = [], danger, bugs } = stop;
+    const { violations = [], trades = [] } = stop;
     const terminal = choices.terminal(terminalId);
     /** @type {Partial<ApiDto<'RouteRequest'>>} */
     const request = job.request ?? {};
@@ -398,7 +379,7 @@ function stopTile(stop, index, source) {
                 : ''
         }
         ${deviation?.obstacle ? krtHtml`<p class="text-danger">${routeText(`obstacle.${deviation.obstacle}`)}</p>` : ''}
-        <p class="route-ratings">${rated('danger', danger)}${rated('bugs', bugs)}</p>
+        ${source.ratings.at(stop, index)}
         ${
             trades.length + vanished.length + marked.length > 0
                 ? krtHtml`<ul class="route-cargos">${trades.map((trade) => cargo(trade, { index, terminalId }, became(trade), source))}${vanished}${marked}</ul>`

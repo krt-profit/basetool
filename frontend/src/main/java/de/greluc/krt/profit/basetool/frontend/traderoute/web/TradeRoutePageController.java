@@ -42,9 +42,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 
 /**
- * The pages of the route tool: the planner, the list "Routen" and the page of a shared route
- * (REQ-TRADE-072, REQ-TRADE-107, REQ-TRADE-108). While the tool is switched off each of them
- * answers 404 with the reason (REQ-TRADE-168).
+ * The pages of the route tool: the planner, the list "Routen", the page of a shared route and the
+ * stop ratings (REQ-TRADE-072, REQ-TRADE-107, REQ-TRADE-108, REQ-TRADE-129). While the tool is
+ * switched off each of them answers 404 with the reason (REQ-TRADE-168).
  */
 @Controller
 @UsesLayoutModel
@@ -58,6 +58,12 @@ public class TradeRoutePageController {
 
   /** The tab with the member's saved routes, shown first. */
   static final String TAB_SAVED = "saved";
+
+  /** The tab with the rated places, shown first. */
+  static final String TAB_PLACES = "places";
+
+  /** The tab with the member's own reports. */
+  static final String TAB_MINE = "mine";
 
   private final StoredRouteBackendClient routes;
   private final TradeRouteFeatureState featureState;
@@ -127,6 +133,35 @@ public class TradeRoutePageController {
   public String shared(@PathVariable @NotNull String code, @NotNull Model model) {
     model.addAttribute("shareCode", code);
     return "traderoute/shared-route";
+  }
+
+  /**
+   * Renders the stop ratings; the page reads the places and the reports itself.
+   *
+   * @param tab {@code mine} for the member's own reports, anything else for the places
+   * @param model the model
+   * @return the {@code traderoute/ratings} view
+   */
+  @NotNull
+  @GetMapping("/ratings")
+  public String ratings(
+      @RequestParam(required = false) @Nullable String tab, @NotNull Model model) {
+    model.addAttribute("activeTab", TAB_MINE.equals(tab) ? TAB_MINE : TAB_PLACES);
+    return "traderoute/ratings";
+  }
+
+  /**
+   * Renders the reports about one place and its terminals.
+   *
+   * @param placeId the place, or the terminal when it stands at no known place
+   * @param model the model
+   * @return the {@code traderoute/rating-place} view
+   */
+  @NotNull
+  @GetMapping("/ratings/places/{placeId}")
+  public String ratedPlace(@PathVariable @NotNull UUID placeId, @NotNull Model model) {
+    model.addAttribute("placeId", placeId);
+    return "traderoute/rating-place";
   }
 
   /**

@@ -33,11 +33,25 @@ const TEXTS = new Proxy({}, { get: (_target, key) => `${String(key)}<{0}|{1}>` }
  * @returns {Record<string, any>} the exports by name
  */
 export function load(modules, names) {
-    globalThis.window = { krtRouteI18n: TEXTS, krtI18nText: (value) => value };
-    globalThis.document = { documentElement: { lang: 'de' }, addEventListener: () => {} };
+    globalThis.MutationObserver = class {
+        observe() {}
+    };
+    globalThis.window = {
+        krtRouteI18n: TEXTS,
+        krtI18nText: (value) => value,
+        addEventListener: () => {},
+    };
+    globalThis.document = {
+        documentElement: { lang: 'de' },
+        addEventListener: () => {},
+        querySelectorAll: () => [],
+    };
     const source = flattenModule(modules.map((name) => `traderoute/${name}.js`));
     return vm.runInThisContext(`(() => { ${source}\nreturn { ${names.join(', ')} }; })()`);
 }
+
+/** Ratings of a route's stops that show nothing. */
+export const NO_RATINGS = { at: () => '' };
 
 /** The limits of a request. */
 export const LIMITS = {

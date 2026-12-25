@@ -23,7 +23,7 @@ import { routeText } from '/js/traderoute/route-text.js';
 
 export const SECONDS_PER_MINUTE = 60;
 const MINUTES_PER_HOUR = 60;
-const HOURS_PER_DAY = 24;
+export const HOURS_PER_DAY = 24;
 const MILLIS_PER_MINUTE = 60_000;
 const METRES_PER_KILOMETRE = 1_000;
 const METRES_PER_GIGAMETRE = 1_000_000_000;

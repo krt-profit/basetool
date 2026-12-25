@@ -1,0 +1,381 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** Tests of the member ratings on their pages and at the stops (REQ-TRADE-115 to REQ-TRADE-131). */
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { CHOICES, load, stop, trade } from './route-harness.mjs';
+
+const {
+    RatingAnswers,
+    RouteChoices,
+    RoutePicks,
+    RouteRatings,
+    StopRatings,
+    askMarkup,
+    asksOfStop,
+    compareSortValues,
+    ownReport,
+    placeCards,
+    placeRows,
+    placesOf,
+    rated,
+    reportRows,
+    sendReports,
+    shownPlaces,
+    sortValue,
+    stackedBar,
+} = load(
+    ['rating-pages', 'route-ratings', 'route-choices', 'route-picks', '../kernel/krt-table-sort'],
+    [
+        'RatingAnswers',
+        'RouteChoices',
+        'RoutePicks',
+        'RouteRatings',
+        'StopRatings',
+        'askMarkup',
+        'asksOfStop',
+        'compareSortValues',
+        'ownReport',
+        'placeCards',
+        'placeRows',
+        'placesOf',
+        'rated',
+        'reportRows',
+        'sendReports',
+        'shownPlaces',
+        'sortValue',
+        'stackedBar',
+    ],
+);
+
+const NOW = Date.parse('2026-05-10T08:00:00Z');
+
+/** Builds a terminal of the choices. */
+const terminal = (id, extra = {}) => ({
+    id,
+    name: `Terminal ${id}`,
+    placeId: `place-${id}`,
+    placeName: `Place ${id}`,
+    bodyName: 'Hurston',
+    starSystemId: 'stanton',
+    starSystemName: 'Stanton',
+    locationKind: 'CITY',
+    ...extra,
+});
+
+/** Builds an aggregate. */
+const aggregate = (object, value, extra = {}) => ({
+    object,
+    value,
+    members: 4,
+    conclusive: true,
+    ageDays: 2,
+    distribution: [],
+    ...extra,
+});
+
+const DANGER_A = { scale: 'DANGER', placeId: 'place-a' };
+const BUGS_A = { scale: 'BUGS', terminalId: 'a' };
+const GOLD_A = { scale: 'AVAILABILITY', terminalId: 'a', commodityId: 'gold', side: 'PURCHASE' };
+
+/** Lists where the links of a markup lead. */
+const addresses = (text) =>
+    [...text.matchAll(/href="([^"]*)"/g)].map(([, href]) => href.replaceAll('&#x2F;', '/'));
+
+/** Builds the choices over terminals. */
+const choicesOf = (terminals) => new RouteChoices({ ...CHOICES, terminals }, {});
+
+test('two terminals of one place are one row, an unlinked terminal is a place of its own', () => {
+    const places = placesOf([
+        terminal('a'),
+        terminal('b', { placeId: 'place-a', placeName: 'Place a' }),
+        terminal('c', { placeId: null, placeName: null }),
+    ]);
+
+    assert.deepEqual(
+        places.map(({ key, name, terminals }) => [key, name, terminals.length]),
+        [
+            ['place-a', 'Place a', 2],
+            ['c', 'Terminal c', 1],
+        ],
+    );
+    const text = String(
+        placeRows(places, new StopRatings({ ratings: [aggregate(DANGER_A, 3.5)] })),
+    );
+    assert.equal(text.match(/data-testid="rated-place"/g).length, 2);
+    assert.match(text, /3,5/);
+    assert.match(text, /rating\.unplaced/);
+    assert.ok(addresses(text).includes('/trade-routes/ratings/places/c'));
+});
+
+test('a place without a counting report sorts last in both directions', () => {
+    const places = placesOf([terminal('a'), terminal('b'), terminal('c')]);
+    const ratings = new StopRatings({
+        ratings: [aggregate(DANGER_A, 2), aggregate({ scale: 'DANGER', placeId: 'place-c' }, 4)],
+    });
+    const sorted = (dir) =>
+        places
+            .toSorted((left, right) =>
+                compareSortValues(
+                    sortValue(left, 'danger', ratings),
+                    sortValue(right, 'danger', ratings),
+                    dir,
+                ),
+            )
+            .map(({ key }) => key.replace('place-', ''))
+            .join('');
+
+    assert.equal(sorted('desc'), 'cab');
+    assert.equal(sorted('asc'), 'acb');
+});
+
+test('a place sorts by the worst terminal, and the toggles pick by system and kind', () => {
+    const places = placesOf([
+        terminal('a'),
+        terminal('b', { placeId: 'place-a' }),
+        terminal('c', { starSystemId: 'pyro', locationKind: 'OUTPOST' }),
+    ]);
+    const ratings = new StopRatings({
+        ratings: [aggregate(BUGS_A, 2), aggregate({ scale: 'BUGS', terminalId: 'b' }, 5)],
+    });
+
+    assert.equal(sortValue(places[0], 'bugs', ratings), 5);
+    assert.equal(sortValue(places[1], 'bugs', ratings), null);
+    const keys = (systems, kinds) =>
+        shownPlaces(places, { systems: new Set(systems), kinds: new Set(kinds) }).map(
+            ({ key }) => key,
+        );
+    assert.deepEqual(keys([], []), ['place-a', 'place-c']);
+    assert.deepEqual(keys(['pyro'], []), ['place-c']);
+    assert.deepEqual(keys(['pyro'], ['CITY']), []);
+});
+
+test('an aggregate shows its members, its age in days and whether they are few', () => {
+    const text = String(rated('danger', aggregate(DANGER_A, 3.25, { conclusive: false })));
+
+    assert.match(text, /3,3|3,2/);
+    assert.match(text, /rating\.members&lt;4\||rating\.members<4\|/);
+    assert.match(text, /marker\.fewReports/);
+    assert.match(String(rated('bugs', null)), /rating\.none/);
+    assert.match(String(rated('danger', aggregate(DANGER_A, 3, { ageDays: 0 }))), /rating\.today/);
+});
+
+test('the shares of an availability follow each other in one bar', () => {
+    const text = String(
+        stackedBar(
+            aggregate(GOLD_A, 60, {
+                distribution: [
+                    { value: 100, percent: 50 },
+                    { value: 50, percent: 20 },
+                    { value: 0, percent: 30 },
+                ],
+            }),
+        ),
+    );
+
+    assert.deepEqual(
+        [...text.matchAll(/x="(\d+)" y="0" width="(\d+)"/g)].map(([, x, width]) => [x, width]),
+        [
+            ['0', '50'],
+            ['50', '20'],
+            ['70', '30'],
+        ],
+    );
+});
+
+test('the own report shows its value with its age in calendar days', () => {
+    const report = { object: DANGER_A, value: 4, reportedAt: '2026-05-09T23:30:00Z' };
+
+    const text = String(ownReport(report, '', NOW));
+    assert.match(text, /marker\.own/);
+    assert.match(text, /scale\.DANGER\.4/);
+    assert.match(text, /rating\.age\.one/);
+    assert.equal(ownReport(null), null);
+});
+
+test('the page of a place shows an own report before an aggregate counts it', () => {
+    const [place] = placesOf([terminal('a')]);
+    const view = (admin) => ({
+        ratings: new StopRatings({
+            own: [{ object: BUGS_A, value: 5, reportedAt: '2026-05-10T07:00:00Z' }],
+            ratings: [aggregate(DANGER_A, 3)],
+            reportable: [GOLD_A],
+        }),
+        choices: choicesOf([terminal('a')]),
+        admin,
+    });
+    const text = String(placeCards(place, view(false)));
+
+    assert.match(text, /marker\.own[^]*scale\.BUGS\.5/);
+    assert.match(text, /data-rating-goods="a"/);
+    assert.doesNotMatch(text, /data-rating-reset/);
+    const admin = String(placeCards(place, view(true)));
+    assert.deepEqual(
+        [...admin.matchAll(/data-rating-reset="([^"]*)"/g)].map(([, key]) => key),
+        ['DANGER:place-a:::'],
+    );
+});
+
+test('an unlinked terminal takes no danger report', () => {
+    const lone = terminal('a', { placeId: null, placeName: null });
+    const text = String(
+        placeCards(placesOf([lone])[0], {
+            ratings: new StopRatings({}),
+            choices: choicesOf([lone]),
+            admin: true,
+        }),
+    );
+
+    assert.match(text, /place\.unplaced/);
+    assert.doesNotMatch(text, /data-rating-report="DANGER/);
+});
+
+test('a row of the own reports names the object, the weight and the button that deletes it', () => {
+    const text = String(
+        reportRows([
+            {
+                id: 'r1',
+                object: GOLD_A,
+                objectName: 'Terminal a',
+                commodityName: 'Gold',
+                value: 50,
+                reportedAt: '2026-05-09T10:00:00Z',
+                weightPercent: 82,
+                countsUntil: '2026-06-06T10:00:00Z',
+            },
+        ]),
+    );
+
+    assert.match(text, /Terminal a · Gold · report\.side\.PURCHASE/);
+    assert.match(text, /82 %/);
+    assert.match(text, /data-rating-delete="r1"/);
+});
+
+/** A stop at terminal a that buys gold. */
+const SHOWN = stop('a', [trade('PURCHASE')]);
+
+test('rating a stop asks for danger, bugs and each planned commodity, each optional', () => {
+    const asks = asksOfStop(SHOWN, terminal('a'));
+
+    assert.deepEqual(
+        asks.map(({ objects }) => objects[0].scale),
+        ['DANGER', 'BUGS', 'AVAILABILITY'],
+    );
+    const unlinked = asksOfStop(SHOWN, terminal('a', { placeId: null }));
+    assert.deepEqual(
+        unlinked.map(({ objects }) => objects[0].scale),
+        ['BUGS', 'AVAILABILITY'],
+    );
+    const answers = new RatingAnswers(asks);
+    assert.deepEqual(answers.reports(), []);
+    answers.toggle(0, 4);
+    answers.toggle(0, 4);
+    answers.toggle(2, 0);
+    assert.deepEqual(answers.reports(), [{ object: GOLD_A, value: 0 }]);
+    assert.equal(String(askMarkup(answers)).match(/aria-pressed="true"/g).length, 1);
+});
+
+test('two filled scales send two reports, and a refused one is kept', async () => {
+    const answers = new RatingAnswers(asksOfStop(SHOWN, terminal('a')));
+    answers.toggle(0, 4);
+    answers.toggle(1, 2);
+    const sent = [];
+    const write =
+        (refusedAt) =>
+        async ({ url, payload }) => {
+            sent.push([url, payload.object.scale, payload.value]);
+            return { ok: sent.length !== refusedAt };
+        };
+
+    assert.equal(await sendReports(write(0), answers.reports(), false), 2);
+    assert.deepEqual(sent, [
+        ['/api/proxy/trade-routes/ratings', 'DANGER', 4],
+        ['/api/proxy/trade-routes/ratings', 'BUGS', 2],
+    ]);
+    sent.length = 0;
+    const stored = await sendReports(write(2), answers.reports(), false);
+    answers.forget(stored);
+    assert.deepEqual(
+        answers.reports().map(({ object }) => object.scale),
+        ['BUGS'],
+    );
+});
+
+test('a picked commodity is the one that is reported', () => {
+    const spice = { ...GOLD_A, commodityId: 'spice' };
+    const answers = new RatingAnswers([
+        { title: 'x', objects: [GOLD_A, spice], nameOf: ({ commodityId }) => commodityId },
+    ]);
+    answers.pick(0, 1);
+    answers.toggle(0, 100);
+
+    assert.deepEqual(answers.reports(), [{ object: spice, value: 100 }]);
+    assert.match(String(askMarkup(answers)), /<option value="1" selected>spice/);
+});
+
+test('a route stop shows the own report once it was read, and reads once per set of stops', async () => {
+    const reads = [];
+    let drawn = 0;
+    const own = { object: GOLD_A, value: 0, reportedAt: new Date().toISOString() };
+    const ratings = new RouteRatings(
+        { addEventListener: () => {} },
+        choicesOf([terminal('a')]),
+        {
+            read: async (ids) => {
+                reads.push(ids);
+                return new StopRatings({ own: [own] });
+            },
+            report: () => {},
+        },
+        () => {
+            drawn += 1;
+            ratings.follow([SHOWN]);
+        },
+    );
+    ratings.follow([SHOWN]);
+    assert.doesNotMatch(String(ratings.at(SHOWN, 0)), /marker\.own/);
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.deepEqual(reads, [['a']]);
+    assert.equal(drawn, 1);
+    const text = String(ratings.at(SHOWN, 0));
+    assert.match(text, /marker\.own[^]*Gold: scale\.AVAILABILITY\.0/);
+    assert.match(text, /data-route-rate="0"/);
+    assert.deepEqual(addresses(text), ['/trade-routes/ratings/places/place-a']);
+});
+
+test('a chosen terminal of the request leads to the page of its place, a commodity nowhere', () => {
+    const chips = ['forced', 'included'].map((name) => ({ getAttribute: () => name }));
+    const form = { querySelectorAll: () => chips };
+    const picks = new RoutePicks(form, choicesOf([terminal('a')]));
+
+    picks.renderChips({
+        forcedTerminalIds: ['a', 'gone'],
+        commodities: { includedIds: ['gold'] },
+    });
+
+    assert.deepEqual(addresses(String(chips[0].innerHTML)), [
+        '/trade-routes/ratings/places/place-a',
+        '#krt-icon-close',
+        '#krt-icon-close',
+    ]);
+    assert.deepEqual(addresses(String(chips[1].innerHTML)), ['#krt-icon-close']);
+});

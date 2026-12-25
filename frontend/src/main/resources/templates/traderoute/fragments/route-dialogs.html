@@ -80,6 +80,11 @@
                 <p id="route-other-way-what"></p>
                 <p id="route-other-way-free" class="form-hint" aria-live="polite"></p>
                 <div id="route-other-way-list" data-testid="route-other-way-list"></div>
+                <div class="route-actions" id="route-other-way-report" data-testid="route-other-way-report">
+                    <span th:text="#{traderoute.page.mark.report}">Den anderen melden</span>
+                    <button type="button" class="btn btn-ghost btn-xs" data-rating-value="0" th:text="#{traderoute.page.scale.AVAILABILITY.0}">nichts da</button>
+                    <button type="button" class="btn btn-ghost btn-xs" data-rating-value="50" th:text="#{traderoute.page.scale.AVAILABILITY.50}">weniger als angezeigt</button>
+                </div>
             </div>
             <div class="krt-modal-foot">
                 <button type="button" class="btn btn-ghost" id="route-other-way-insert" data-testid="route-other-way-insert" th:text="#{traderoute.way.insert}">Neuen Stopp einf&uuml;gen</button>

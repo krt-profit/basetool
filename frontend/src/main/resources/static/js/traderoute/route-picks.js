@@ -21,6 +21,7 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtSearchableSelect } from '/js/kernel/krt-searchable-select.js';
+import { placeAddress } from '/js/traderoute/rating-objects.js';
 import { keep } from '/js/traderoute/route-request.js';
 import { terminalLabel } from '/js/traderoute/route-terminal-label.js';
 import { routeText } from '/js/traderoute/route-text.js';
@@ -174,11 +175,15 @@ export class RoutePicks {
             const label = (/** @type {string} */ id) =>
                 (of === 'terminal' ? this.choices.terminal(id) : this.choices.commodity(id))
                     ?.name ?? routeText('chip.gone');
+            const shown = (/** @type {string} */ id, /** @type {string} */ text) => {
+                const terminal = of === 'terminal' ? this.choices.terminal(id) : undefined;
+                return terminal ? krtHtml`<a href="${placeAddress(terminal)}">${text}</a>` : text;
+            };
             krtHtml.set(
                 place,
                 krtHtml`${ids(draft).map((id) => {
                     const text = label(id);
-                    return krtHtml`<li class="chip chip--data chip-picker__chip">${text}<button type="button" class="chip-picker__remove" data-route-unpick="${name}" data-id="${id}" aria-label="${routeText(
+                    return krtHtml`<li class="chip chip--data chip-picker__chip">${shown(id, text)}<button type="button" class="chip-picker__remove" data-route-unpick="${name}" data-id="${id}" aria-label="${routeText(
                         'chip.remove',
                         text,
                     )}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-close"/></svg></button></li>`;

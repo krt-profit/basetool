@@ -25,7 +25,8 @@ import { groupedCode } from '/js/kernel/krt-share-code.js';
 import { bindCodeForm, openSaveDialog } from '/js/traderoute/route-dialogs.js';
 import { isEnded } from '/js/traderoute/route-job.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
-import { countSavedRoutes, readRouteChoices } from '/js/traderoute/route-reads.js';
+import { openReportDialog } from '/js/traderoute/rating-report.js';
+import { countSavedRoutes, readRatings, readRouteChoices } from '/js/traderoute/route-reads.js';
 import { draftOf } from '/js/traderoute/route-request.js';
 import { sharedSource } from '/js/traderoute/route-source.js';
 import { bindStopIndex } from '/js/traderoute/route-stop-index.js';
@@ -131,6 +132,7 @@ async function start() {
                 if (action === 'ship') toPlanner(`${PLANNER}#ships`);
             },
             follow: bindStopIndex(result),
+            ratings: { read: readRatings, report: openReportDialog },
             onRefused: ({ status }) => {
                 if (status !== NOT_FOUND) return false;
                 showUnknown();
@@ -141,6 +143,7 @@ async function start() {
     hearRoutes(liveSyncTopic, {
         onOwn: (sections) => {
             if (sections.includes('jobs')) view.jobs.signalled();
+            if (sections.includes('reports')) view.ratings.refresh();
         },
         onResync: () => view.jobs.signalled(),
         onData: () => view.showNews(),

@@ -24,6 +24,7 @@ import static de.greluc.krt.profit.basetool.frontend.support.ResponseTypeMatcher
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -54,8 +55,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * The pages of the route tool: planner, "Routen" and a shared route (REQ-TRADE-072, REQ-TRADE-107,
- * REQ-TRADE-108, REQ-TRADE-168).
+ * The pages of the route tool: planner, "Routen", a shared route and the stop ratings
+ * (REQ-TRADE-072, REQ-TRADE-107, REQ-TRADE-108, REQ-TRADE-120, REQ-TRADE-129, REQ-TRADE-168).
  */
 @SpringBootTest
 @WithMockUser(roles = "KRT_MEMBER")
@@ -165,6 +166,38 @@ class TradeRoutePageRenderTest {
   }
 
   @Test
+  void theStopRatingsShowTheirPlacesOrTheOwnReports() throws Exception {
+    assertThat(page("/trade-routes/ratings"))
+        .contains("id=\"rating-page\"")
+        .contains("id=\"rating-places\"")
+        .doesNotContain("id=\"rating-reports\"")
+        .contains("id=\"rating-report-modal\"")
+        .doesNotContain("??");
+    assertThat(page("/trade-routes/ratings?tab=mine"))
+        .contains("id=\"rating-reports\"")
+        .doesNotContain("id=\"rating-places\"")
+        .doesNotContain("??");
+  }
+
+  @Test
+  void onlyAnAdminsPlacePageOffersTheReset() throws Exception {
+    String path = "/trade-routes/ratings/places/" + ROUTE;
+
+    assertThat(page(path))
+        .contains("data-place=\"" + ROUTE + "\"")
+        .contains("data-admin=\"false\"")
+        .doesNotContain("??");
+    assertThat(
+            mockMvc
+                .perform(get(path).with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+        .contains("data-admin=\"true\"");
+  }
+
+  @Test
   void everyPageRendersInEnglish() throws Exception {
     stored(List.of(saved("Morning", "NOT_COMPUTABLE")), List.of(shared()));
 
@@ -173,13 +206,23 @@ class TradeRoutePageRenderTest {
             "/trade-routes",
             "/trade-routes/routes",
             "/trade-routes/routes?tab=shared",
-            "/trade-routes/code/R7KQ2M9XPD")) {
+            "/trade-routes/code/R7KQ2M9XPD",
+            "/trade-routes/ratings",
+            "/trade-routes/ratings?tab=mine",
+            "/trade-routes/ratings/places/" + ROUTE)) {
       assertThat(page(path, Locale.ENGLISH)).as(path).doesNotContain("??");
     }
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"/trade-routes", "/trade-routes/routes", "/trade-routes/code/R7KQ2M9XPD"})
+  @ValueSource(
+      strings = {
+        "/trade-routes",
+        "/trade-routes/routes",
+        "/trade-routes/code/R7KQ2M9XPD",
+        "/trade-routes/ratings",
+        "/trade-routes/ratings/places/00000000-0000-0000-0000-000000000001"
+      })
   void whileTheToolIsOffEveryPageIsA404WithTheReason(String path) throws Exception {
     switched(false);
 
@@ -189,12 +232,19 @@ class TradeRoutePageRenderTest {
         .andExpect(result ->
             assertThat(result.getResponse().getContentAsString())
                 .contains("Der Routenplaner ist derzeit nicht eingeschaltet.")
-                .doesNotContain("id=\"route-")
+                .doesNotContain("id=\"route-", "id=\"rating-")
                 .doesNotContain("??"));
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"/trade-routes", "/trade-routes/routes", "/trade-routes/code/R7KQ2M9XPD"})
+  @ValueSource(
+      strings = {
+        "/trade-routes",
+        "/trade-routes/routes",
+        "/trade-routes/code/R7KQ2M9XPD",
+        "/trade-routes/ratings",
+        "/trade-routes/ratings/places/00000000-0000-0000-0000-000000000001"
+      })
   @WithMockUser(roles = "GUEST")
   void aGuestReachesNoPage(String path) throws Exception {
     mockMvc.perform(get(path)).andExpect(status().isForbidden());

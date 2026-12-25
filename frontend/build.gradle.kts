@@ -1623,6 +1623,136 @@ val testRouteResultJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
+val testRouteAddStopJs =
+  registerNodeScriptTest(
+    "testRouteAddStopJs",
+    "Tests of adding a stop to a route.",
+    "scripts/route-add-stop.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testRouteBuildJs =
+  registerNodeScriptTest(
+    "testRouteBuildJs",
+    "Tests of building a route stop by stop.",
+    "scripts/route-build.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testRouteCandidatesJs =
+  registerNodeScriptTest(
+    "testRouteCandidatesJs",
+    "Tests of the ranked terminals for one more stop.",
+    "scripts/route-candidates.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testRouteChangesJs =
+  registerNodeScriptTest(
+    "testRouteChangesJs",
+    "Tests of what an edit step changed.",
+    "scripts/route-changes.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testRouteEditorJs =
+  registerNodeScriptTest(
+    "testRouteEditorJs",
+    "Tests of the edit steps of a route.",
+    "scripts/route-editor.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testRouteHistoryJs =
+  registerNodeScriptTest(
+    "testRouteHistoryJs",
+    "Tests of the edit history of a tab.",
+    "scripts/route-history.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testRouteMarksJs =
+  registerNodeScriptTest(
+    "testRouteMarksJs",
+    "Tests of the marks at a stop and its other commodities.",
+    "scripts/route-marks.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testRouteRatingsJs =
+  registerNodeScriptTest(
+    "testRouteRatingsJs",
+    "Tests of the members' reports about stops.",
+    "scripts/route-ratings.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testRouteSourceJs =
+  registerNodeScriptTest(
+    "testRouteSourceJs",
+    "Tests of writing an edited route back to its source.",
+    "scripts/route-source.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testRouteStopsJs =
+  registerNodeScriptTest(
+    "testRouteStopsJs",
+    "Tests of the operations on a route's stops.",
+    "scripts/route-stops.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testStarmapDataJs =
   registerNodeScriptTest(
     "testStarmapDataJs",
@@ -2141,9 +2271,19 @@ tasks.named("check").configure {
     testPersonalInventoryWritesJs,
     testRefineryOrdersFilterJs,
     testReputationUnitJs,
+    testRouteAddStopJs,
+    testRouteBuildJs,
+    testRouteCandidatesJs,
+    testRouteChangesJs,
+    testRouteEditorJs,
+    testRouteHistoryJs,
     testRouteJobJs,
+    testRouteMarksJs,
+    testRouteRatingsJs,
     testRouteRequestJs,
     testRouteResultJs,
+    testRouteSourceJs,
+    testRouteStopsJs,
     testStarmapDataJs,
     testStarmapGlobeJs,
     testStarmapMenuJs,

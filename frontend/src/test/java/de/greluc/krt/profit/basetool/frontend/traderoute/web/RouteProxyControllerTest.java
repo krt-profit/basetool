@@ -27,9 +27,14 @@ import de.greluc.krt.profit.basetool.frontend.sharing.model.ShareLookupRequest;
 import de.greluc.krt.profit.basetool.frontend.sharing.web.ShareCodeProxyController;
 import de.greluc.krt.profit.basetool.frontend.support.RealBackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.RouteJobBackendClient;
+import de.greluc.krt.profit.basetool.frontend.traderoute.client.StopRatingBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.StoredRouteBackendClient;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.RatingObject;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SharedRouteOpenRequest;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.StopRatingRequest;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.StopRatingResetResult;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
@@ -49,12 +54,14 @@ import org.springframework.web.reactive.function.client.WebClient;
 class RouteProxyControllerTest {
 
   private static final UUID ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
+  private static final UUID OTHER = UUID.fromString("00000000-0000-0000-0000-000000000002");
   private static final String CODE = "R7KQ2M9XPD";
 
   private MockWebServer server;
   private RouteJobProxyController jobs;
   private StoredRouteProxyController stored;
   private ShareCodeProxyController codes;
+  private StopRatingProxyController ratings;
 
   @BeforeEach
   void setUp() throws Exception {
@@ -65,6 +72,7 @@ class RouteProxyControllerTest {
     jobs = new RouteJobProxyController(new RouteJobBackendClient(backend));
     stored = new StoredRouteProxyController(new StoredRouteBackendClient(backend));
     codes = new ShareCodeProxyController(new ShareCodeBackendClient(backend));
+    ratings = new StopRatingProxyController(new StopRatingBackendClient(backend));
   }
 
   @AfterEach
@@ -133,6 +141,56 @@ class RouteProxyControllerTest {
       assertThat(request.getPath()).doesNotContain(CODE);
       assertThat(request.getBody().readUtf8()).contains(CODE);
     }
+  }
+
+  @Test
+  void theRatingsOfARouteNameItsTerminals() throws Exception {
+    server.enqueue(json(200, "{\"dataVersion\":\"v1\"}"));
+    server.enqueue(json(200, "{\"dataVersion\":\"v1\"}"));
+
+    assertThat(ratings.ratings(Set.of()).getHeaders().getCacheControl()).isEqualTo("no-store");
+    assertThat(asked()).isEqualTo("GET /api/v1/trade-routes/ratings");
+
+    ratings.ratings(Set.of(ID, OTHER));
+    assertThat(asked())
+        .isEqualTo("GET /api/v1/trade-routes/ratings?terminalId=" + ID + "%2C" + OTHER);
+  }
+
+  @Test
+  void aReportReachesTheBackendAsItWasMade() throws Exception {
+    server.enqueue(new MockResponse().setResponseCode(204));
+
+    ResponseEntity<Object> answer =
+        ratings.report(new StopRatingRequest(new RatingObject("BUGS", null, ID, null, null), 4));
+
+    assertThat(answer.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+    RecordedRequest request = server.takeRequest(1, TimeUnit.SECONDS);
+    assertThat(request).isNotNull();
+    assertThat(request.getPath()).isEqualTo("/api/v1/trade-routes/ratings");
+    assertThat(request.getBody().readUtf8())
+        .contains("\"scale\":\"BUGS\"", "\"terminalId\":\"" + ID, "\"value\":4");
+  }
+
+  @Test
+  void theOwnReportsAreListedAndDeletedOneByOne() throws Exception {
+    server.enqueue(json(200, "[]"));
+    server.enqueue(new MockResponse().setResponseCode(204));
+    server.enqueue(problem(404, "NOT_FOUND"));
+
+    assertThat(ratings.own().getBody()).isEqualTo(List.of());
+    assertThat(asked()).isEqualTo("GET /api/v1/trade-routes/ratings/mine");
+    assertThat(ratings.delete(ID).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+    assertThat(asked()).isEqualTo("DELETE /api/v1/trade-routes/ratings/mine/" + ID);
+    assertThat(ratings.delete(ID).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+  }
+
+  @Test
+  void aResetSaysHowManyReportsItRemoved() throws Exception {
+    server.enqueue(json(200, "{\"removed\":3}"));
+
+    assertThat(ratings.reset(new RatingObject("DANGER", ID, null, null, null)).getBody())
+        .isEqualTo(new StopRatingResetResult(3));
+    assertThat(asked()).isEqualTo("POST /api/v1/trade-routes/ratings/reset");
   }
 
   private String asked() throws InterruptedException {
