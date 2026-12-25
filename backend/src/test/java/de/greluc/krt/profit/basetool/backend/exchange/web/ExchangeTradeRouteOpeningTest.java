@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
@@ -290,6 +291,43 @@ class ExchangeTradeRouteOpeningTest {
             202);
     assertThat(plain.path("frozenShipValues").isBoolean()).isTrue();
     assertThat(plain.path("frozenShipValues").asBoolean()).isFalse();
+  }
+
+  @Test
+  void aShareCodeTellsNoStartingCapital_andTheMembersOwnRouteKeepsIt() throws Exception {
+    String capital = "8765432";
+    RouteRequest limited =
+        JobsForSaving.REQUEST.withShips(
+            List.of(
+                new RouteShipEntry(
+                    world.shipType(96), null, null, null, 0, Long.valueOf(capital), null, null)));
+
+    MockHttpServletResponse opened =
+        world.send(OPEN_SHARED, sharedBody(shared(limited, JobsForSaving.SHIPS).code()), PLAN);
+
+    String id = assertAnswers(opened, 202).path("id").asString();
+    MockHttpServletResponse read = world.read("/jobs/" + id, PLAN);
+    assertAnswers(read, 200);
+    String kept =
+        assertAnswers(
+                world.send(
+                    "/saved-routes",
+                    "{\"jobId\":\"%s\",\"routeIndex\":0,\"name\":\"Kept\"}".formatted(id),
+                    WRITE),
+                201)
+            .path("id")
+            .asString();
+    MockHttpServletResponse copy = world.read("/saved-routes/" + kept, READ);
+    assertAnswers(copy, 200);
+    assertThat(opened.getContentAsString() + read.getContentAsString() + copy.getContentAsString())
+        .doesNotContain(capital);
+
+    UUID own = saved(JobsForSaving.ended(jobs, owner(), found, limited, JobsForSaving.SHIPS));
+    assertThat(
+            assertAnswers(world.read("/saved-routes/" + own, READ), 200)
+                .at("/request/ships/0/startingCapital")
+                .asString())
+        .isEqualTo(capital);
   }
 
   @Test
