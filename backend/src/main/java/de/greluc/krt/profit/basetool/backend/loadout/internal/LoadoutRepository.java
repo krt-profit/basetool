@@ -79,6 +79,15 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
   @Query("SELECT DISTINCT s.owner.id FROM Ship s WHERE s.id IN :shipIds")
   List<UUID> findOwnersOf(@Param("shipIds") Collection<UUID> shipIds);
 
+  /**
+   * Lists who holds a ship of some types.
+   *
+   * @param shipTypeIds the ship types
+   * @return each owner once
+   */
+  @Query("SELECT DISTINCT s.owner.id FROM Ship s WHERE s.shipType.id IN :shipTypeIds")
+  List<UUID> findOwnersOfTypes(@Param("shipTypeIds") Collection<UUID> shipTypeIds);
+
   /** One header per loadout aliased {@code l} on a ship aliased {@code s}. */
   String HEADERS =
       """

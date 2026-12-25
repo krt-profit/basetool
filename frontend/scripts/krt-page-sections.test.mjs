@@ -43,6 +43,10 @@ const STUBS = {
         '    return {',
         '      apply(keys) { cfg.refresh(keys && keys.length ? keys : Object.keys(cfg.sections)); },',
         '      retarget() {},',
+        '      beginRefresh() {',
+        '        const at = __live.refreshes.push(null) - 1;',
+        '        return (keys) => { __live.refreshes[at] = keys; };',
+        '      },',
         '    };',
         '  },',
         '};',
@@ -108,15 +112,16 @@ function fakeElement(id, children = 0) {
  * @param {Array<Response>} writes the responses to hand the PATCHes, one per call
  * @param {Record<string, string>} serverKeys the rendered section keys by topic class, as the head's
  *     meta elements carry them
+ * @param {string[]} failing the fragments the server cannot render
  */
-function harness(writes = [], serverKeys = {}) {
+function harness(writes = [], serverKeys = {}, failing = []) {
     const calls = [];
     const elements = {
         '#a': fakeElement('a', 2),
         '#b': fakeElement('b', 1),
     };
     const ui = { errors: [], successes: [], confirms: [] };
-    const live = { sent: [], receivers: [] };
+    const live = { sent: [], receivers: [], refreshes: [] };
     const reports = { warnings: [], errors: [] };
     const context = {
         console: {
@@ -161,7 +166,8 @@ function harness(writes = [], serverKeys = {}) {
             calls.push({ url, method: init.method });
             if (init.method === 'GET') {
                 const fragment = new URL(url, 'https://example.test').searchParams.get('fragment');
-                return Promise.resolve(new Response(`fresh ${fragment}`, { status: 200 }));
+                const status = failing.includes(fragment) ? 500 : 200;
+                return Promise.resolve(new Response(`fresh ${fragment}`, { status }));
             }
             return Promise.resolve(writes.shift());
         },
@@ -308,6 +314,43 @@ await test('a peer frame re-renders only the named section and does not echo', a
     assert.equal(h.elements['#a'].innerHTML, 'old a');
     assert.equal(h.elements['#b'].innerHTML, 'fresh frag-b');
     assert.equal(h.live.sent.length, 0);
+});
+
+await test('a refresh tells the receiver which sections are current once they are', async () => {
+    const h = harness([], {}, ['frag-b']);
+    const sections = h.krtPageSections.create(declaration({ receiver: {} }));
+    const refresh = sections.refresh(['a', 'b'], { broadcast: false });
+    assert.deepEqual(plain(h.live.refreshes), [null]);
+    assert.deepEqual(plain(await refresh), [true, false]);
+    assert.deepEqual(plain(h.live.refreshes), [['a']]);
+});
+
+await test('a conflict handler that waits keeps the write waiting', async () => {
+    const h = harness([
+        new Response('{"code":"OPTIMISTIC_LOCK"}', { status: 409, headers: PROBLEM_TYPE }),
+    ]);
+    const sections = h.krtPageSections.create(declaration());
+    let release = () => {};
+    let done = false;
+    const write = sections
+        .write({
+            method: 'PATCH',
+            url: '/api/x',
+            payload: {},
+            onConflict: () =>
+                new Promise((resolve) => {
+                    release = () => resolve(false);
+                }),
+        })
+        .then(() => {
+            done = true;
+        });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(done, false);
+    assert.deepEqual(h.ui.confirms, []);
+    release();
+    await write;
+    assert.deepEqual(h.ui.confirms, ['Conflict']);
 });
 
 await test('the receiver hands a fallback-first room on to its subscription', async () => {

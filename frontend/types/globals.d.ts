@@ -542,6 +542,11 @@ interface KrtLiveSyncSubscribeOptions {
 interface KrtReceiver {
     /** Applies the changed sections, or every section when the list is empty or absent. */
     apply(incomingSections: string[] | null | undefined): void;
+    /**
+     * Call when the page starts to re-render sections by itself; the returned function takes the
+     * sections that were re-rendered and drops the changes known at the start.
+     */
+    beginRefresh(): (refreshed: string[]) => void;
     /** Moves the receiver to another topic room, or to none when the topic is empty. */
     retarget(topic: string | null | undefined): void;
 }

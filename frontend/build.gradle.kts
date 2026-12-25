@@ -1331,6 +1331,32 @@ val testRowFocusJs =
     )
   }
 
+val testTabStripsJs =
+  registerNodeScriptTest(
+    "testTabStripsJs",
+    "Regression tests for the tab strips: the current tab in view, wide tabs and scroll cues, also after a swap.",
+    "scripts/krt-tab-strips.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-tab-strips.js"),
+    )
+  }
+
+val testShipLoadoutsJs =
+  registerNodeScriptTest(
+    "testShipLoadoutsJs",
+    "Regression tests for the loadout page: the name dialog after a conflict, the focus and the heading.",
+    "scripts/ship-loadouts.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/loadout/ship-loadouts.js"),
+    )
+  }
+
 val testRefusedShipTypesJs =
   registerNodeScriptTest(
     "testRefusedShipTypesJs",
@@ -2073,6 +2099,8 @@ tasks.named("check").configure {
     testNumberInputSwapJs,
     testLocalisedNameJs,
     testRowFocusJs,
+    testTabStripsJs,
+    testShipLoadoutsJs,
     testRefusedShipTypesJs,
     testMissionTemplateSourceJs,
     testNotificationBellLabelJs,

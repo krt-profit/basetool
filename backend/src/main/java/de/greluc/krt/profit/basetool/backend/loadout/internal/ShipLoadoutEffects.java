@@ -52,7 +52,10 @@ public class ShipLoadoutEffects implements ShipLoadoutObserver {
 
   @Override
   public @NotNull ShipLoadoutCount typeChanged(@NotNull UUID shipId) {
-    return clearMarks(List.of(shipId)).getOrDefault(shipId, ShipLoadoutCount.NONE);
+    List<UUID> ship = List.of(shipId);
+    Map<UUID, ShipLoadoutCount> counts = clearMarks(ship);
+    loadouts.findOwnersOf(ship).forEach(liveSync::loadoutsChanged);
+    return counts.getOrDefault(shipId, ShipLoadoutCount.NONE);
   }
 
   @Override
@@ -86,7 +89,7 @@ public class ShipLoadoutEffects implements ShipLoadoutObserver {
   }
 
   /**
-   * Leaves the ships without an active loadout and tells their owners' open pages.
+   * Leaves the ships without an active loadout.
    *
    * @param shipIds the ships, locked or just written by the caller
    * @return the loadouts and the cleared marks of every ship that has a loadout
@@ -104,7 +107,6 @@ public class ShipLoadoutEffects implements ShipLoadoutObserver {
           mark.getId(), (_, count) -> new ShipLoadoutCount(count.loadouts(), 1));
     }
     marks.saveAllAndFlush(cleared);
-    loadouts.findOwnersOf(shipIds).forEach(liveSync::loadoutsChanged);
     return Map.copyOf(counts);
   }
 }

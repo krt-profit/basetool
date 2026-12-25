@@ -237,7 +237,7 @@
       "kernel/krt-searchable-select.js",
       "kernel/krt-shortcuts.js",
       "kernel/krt-sticky-actions.js",
-      "kernel/krt-tab-scroll-cue.js",
+      "kernel/krt-tab-strips.js",
       "kernel/krt-table-sort.js",
       "kernel/krt-unsaved-marks.js",
       "kernel/krt-user-search.js",

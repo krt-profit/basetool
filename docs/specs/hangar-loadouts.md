@@ -687,8 +687,13 @@ bar on a phone, icons for copying and sharing) are added to it by the change tha
 - [x] A ship without loadouts opens on the default loadout, and taking it over makes an inactive one.
 - [ ] The delete confirmation names the unfinished missions with that choice, and none without.
 - [x] The page of another member's ship is refused.
+- [x] After a conflict the name dialog keeps the typed text, names what is stored only when it could be
+  read, and saves with the next press; a loadout that can no longer be named closes it with a message.
+- [x] The focus moves above the editor only when the loadout was shown, and the heading of a ship without
+  a name follows its type.
 
-**Tests:** `ShipLoadoutPageMvcTest`, `LoadoutBackendClientTest`, `LoadoutServiceTest`
+**Tests:** `ShipLoadoutPageMvcTest`, `LoadoutBackendClientTest`, `LoadoutServiceTest`,
+`ship-loadouts.test.mjs`, `ShipLoadoutsE2eTest`
 
 #### REQ-LOADOUT-028 — The editor is one table of slots with the values beside it
 
@@ -1093,8 +1098,9 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
   stops hearing the room. The read itself refuses at once.
 - The id in `loadout-share:{id}` is random and never the code.
 - A client's write, an import and a patch change announce like a web write. An import announces to every
-  member with a loadout that it made stale, healed, put to rest or woke up; a type change and a concept mark
-  announce to the ship's owner.
+  member with a loadout that it made stale, healed, put to rest or woke up, or whose stored quality it
+  flagged or cleared. A type change announces to the ship's owner, and a concept mark to every owner of a
+  ship of that type, when it is set and when it is lifted.
 
 **Acceptance**
 

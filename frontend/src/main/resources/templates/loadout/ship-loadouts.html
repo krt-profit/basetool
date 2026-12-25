@@ -10,7 +10,7 @@
 <th:block th:fragment="pageContent">
 <main data-testid="loadout-page">
     <th:block th:replace="~{kernel/fragments/page-head :: pageHead(eyebrowKey='hangar.title', eyebrowHref=@{/hangar},
-        titleText=${#messages.msg('loadout.page.heading', #strings.isEmpty(shipLoadouts.shipName()) ? shipLoadouts.shipTypeName() : shipLoadouts.shipName())})}"></th:block>
+        titleText=${#messages.msg('loadout.page.heading', shipLoadouts.shownName())})}"></th:block>
     <p id="loadout-shown" class="visually-hidden" tabindex="-1" data-testid="loadout-shown"></p>
 
     <div id="loadout-editor" data-testid="loadout-editor"
