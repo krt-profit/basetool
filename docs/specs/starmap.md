@@ -571,6 +571,9 @@ accepted this.
   search. While the member searches there, so while the search has the focus or a term, search and hits
   take the place of the measurement. A hit that becomes a point ends the search, and the list shows the
   level of the point.
+- The first way fits there without scrolling on a page from 667 px height and 375 px width, as long as it
+  has no warning. With warnings, more ways or less room the measurement scrolls, and *Letzten Punkt
+  entfernen* and *Beenden* stay in place below it.
 - The head and the tabs stay in place while three rows of 44 px fit under them; on a lower page the
   whole panel scrolls. It starts at its top when another place opens and at the least height.
 - These widths are those of the page itself, not of the window, so a pinned navigation rail counts. The
