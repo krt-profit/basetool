@@ -159,6 +159,33 @@ class ExchangeLoadoutUndoTest {
   }
 
   @Test
+  void severalWritesOfOneSet_areTakenBackToTheFirst_whateverTheIdsOfTheJournal() throws Exception {
+    applied(
+        "{\"op\":\"update\",\"loadoutId\":\"%s\",\"version\":0,\"name\":\"First\"}"
+                .formatted(escort)
+            + ",{\"op\":\"update\",\"loadoutId\":\"%s\",\"version\":1,\"name\":\"Second\"}"
+                .formatted(escort),
+        2);
+    journalId("First", new UUID(escort.getMostSignificantBits(), 2L));
+    journalId("Second", new UUID(escort.getMostSignificantBits(), 1L));
+
+    assertThat(undo().restored()).isOne();
+
+    assertThat(row(escort)).containsEntry("name", "Escort");
+  }
+
+  private void journalId(String name, UUID id) {
+    assertThat(
+            jdbc.update(
+                "UPDATE exchange_journal SET id = ? WHERE user_id = ?"
+                    + " AND CAST(after_state AS jsonb) ->> 'name' = ?",
+                id,
+                member,
+                name))
+        .isOne();
+  }
+
+  @Test
   void labelSlotsAndLink_returnTogether() throws Exception {
     applied(
         "{\"op\":\"link\",\"externalId\":\"mine\",\"loadoutId\":\"%s\"}".formatted(escort)

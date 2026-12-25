@@ -96,7 +96,7 @@ public interface ExchangeJournalRepository extends JpaRepository<ExchangeJournal
       WHERE j.userId = :userId AND j.clientId = :clientId AND j.undoneAt IS NULL
         AND j.recordedAt >= :since
         AND j.resource <> ExchangeResource.LOADOUT_NOTE
-      ORDER BY j.tx DESC, j.recordedAt DESC, j.id DESC
+      ORDER BY j.tx DESC, j.seq DESC
       """)
   List<ExchangeJournalEntry> findUndoable(
       @Param("userId") UUID userId,

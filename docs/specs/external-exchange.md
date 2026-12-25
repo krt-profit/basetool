@@ -1925,6 +1925,8 @@ action and preserves the existing public skip reasons.
   holds it and nothing changed it since; one changed afterwards is `CHANGED_AFTERWARDS`, one no
   longer held `GONE`; the admin's bulk undo limited to `LOANER` shows a hidden loaner again.
   *`ExchangeLoanerWriteControllerTest`, `ExchangeBulkUndoControllerTest`.*
+- [x] Several writes of one change set to one entry are taken back to the state before the first.
+  *`ExchangeLoadoutUndoTest`.*
 - [x] An entry without a change-log entry is skipped, the reach follows the configured retention, a
   removed ship of a member of several units comes back without a unit, and a replaced link is not
   put back on another member's ship. *`ExchangeUndoControllerTest`.*
@@ -1938,8 +1940,9 @@ action and preserves the existing public skip reasons.
 
 The journal is `exchange_journal`: one row per written entry with the client, installation, change
 set, resource, key, action, whether it counts as a removal, the entry before and after as JSON, the
-writing transaction's id and the time. Each resource's state is a typed record that one class per
-resource writes, reads back and restores (`ExchangeBlueprintJournal`, `ExchangeStockJournal`,
+writing transaction's id, the time and a sequence number. An undo walks the entries of one change
+set in the order they were written, which the sequence number holds. Each resource's state is a typed
+record that one class per resource writes, reads back and restores (`ExchangeBlueprintJournal`, `ExchangeStockJournal`,
 `ExchangeShipJournal`, `ExchangeOrgStockJournal`, `ExchangeRefineryOrderJournal`,
 `ExchangeLoanerJournal`, `ExchangeLoadoutJournal`; ADR-0285), in the same JSON keys for every version
 of the writer. It is written in the write's own transaction, purged with the

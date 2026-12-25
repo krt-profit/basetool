@@ -97,6 +97,10 @@ public class ExchangeJournalEntry {
   @Column(name = "tx", nullable = false, updatable = false, insertable = false)
   private long tx;
 
+  /** The place of the write among all writes, which orders those of one transaction. */
+  @Column(name = "seq", nullable = false, updatable = false, insertable = false)
+  private long seq;
+
   /** When the write happened. */
   @Column(name = "recorded_at", nullable = false, updatable = false, insertable = false)
   private Instant recordedAt;
