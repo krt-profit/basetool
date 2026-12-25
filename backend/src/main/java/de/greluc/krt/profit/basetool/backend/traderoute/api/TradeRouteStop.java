@@ -47,6 +47,9 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param surchargeSeconds what further ships that load or unload add
  * @param loadingSeconds how long the slowest ship loads and unloads
  * @param estimates why the loading time is an estimate, empty when it is none
+ * @param loadingModes the ways the ships load and unload here, each the fastest allowed one
+ * @param autoLoadFee the aUEC the terminal asks for loading and unloading on its own, no part of
+ *     the profit; {@code null} without such a job
  */
 public record TradeRouteStop(
     @NotNull UUID terminalId,
@@ -65,12 +68,15 @@ public record TradeRouteStop(
     double overheadSeconds,
     double surchargeSeconds,
     double loadingSeconds,
-    @NotNull @Unmodifiable Set<StopEstimate> estimates) {
+    @NotNull @Unmodifiable Set<StopEstimate> estimates,
+    @NotNull @Unmodifiable Set<LoadingMode> loadingModes,
+    @Nullable Long autoLoadFee) {
 
   /** Copies the collections. */
   public TradeRouteStop {
     violations = Set.copyOf(violations);
     trades = List.copyOf(trades);
     estimates = Set.copyOf(estimates);
+    loadingModes = Set.copyOf(loadingModes);
   }
 }
