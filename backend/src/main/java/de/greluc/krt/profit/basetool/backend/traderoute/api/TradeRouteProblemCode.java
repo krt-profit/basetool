@@ -116,7 +116,16 @@ public enum TradeRouteProblemCode implements ProblemCode {
   TRADE_ROUTE_SAVED_LIMIT_REACHED(HttpStatus.CONFLICT),
 
   /** The org unit keeps as many routes as a unit may (REQ-TRADE-093). */
-  TRADE_ROUTE_UNIT_LIMIT_REACHED(HttpStatus.CONFLICT);
+  TRADE_ROUTE_UNIT_LIMIT_REACHED(HttpStatus.CONFLICT),
+
+  /** The mission holds as many routes as a mission may (REQ-TRADE-097). */
+  TRADE_ROUTE_MISSION_LIMIT_REACHED(HttpStatus.CONFLICT),
+
+  /** A mission unit without a ship cannot join a route's fleet (REQ-TRADE-099). */
+  TRADE_ROUTE_FLEET_UNIT_WITHOUT_SHIP(HttpStatus.BAD_REQUEST),
+
+  /** The fleet's ships are no longer the ones the route was computed for (REQ-TRADE-099). */
+  TRADE_ROUTE_FLEET_CHANGED(HttpStatus.CONFLICT);
 
   /** The status the code is answered with. */
   private final HttpStatus status;

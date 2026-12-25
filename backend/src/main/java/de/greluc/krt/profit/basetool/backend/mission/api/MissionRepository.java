@@ -342,6 +342,22 @@ public interface MissionRepository
   int bumpObjectivesVersionIfMatches(@Param("id") UUID id, @Param("expected") long expected);
 
   /**
+   * Atomically bumps {@code routesVersion} iff it still equals {@code expected}; the guard of the
+   * mission's route order.
+   *
+   * @param id the mission id.
+   * @param expected the route-order version the caller echoed back.
+   * @return {@code 1} when the counter matched and was incremented, {@code 0} on a stale echo.
+   */
+  @Modifying
+  @Query(
+      """
+      UPDATE Mission m SET m.routesVersion = m.routesVersion + 1 WHERE m.id = :id
+      AND m.routesVersion = :expected
+      """)
+  int bumpRoutesVersionIfMatches(@Param("id") UUID id, @Param("expected") long expected);
+
+  /**
    * Atomically bumps {@code owningOrgUnitVersion} iff it still equals {@code expected}; the
    * owning-org-unit reassignment guard.
    *

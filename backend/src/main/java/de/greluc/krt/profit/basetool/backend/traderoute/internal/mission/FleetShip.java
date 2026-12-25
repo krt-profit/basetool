@@ -1,0 +1,129 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.internal.mission;
+
+import de.greluc.krt.profit.basetool.backend.mission.api.RouteUnit;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
+import java.util.Objects;
+import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The ship a mission unit would fly a route with today.
+ *
+ * @param unit the unit
+ * @param typeName the name of its ship type, or {@code null} without a ship
+ * @param typeNameDe the German name of the type, or {@code null} without one
+ * @param hangarShipId the hangar ship whose loadout counts, or {@code null} when the ship counts as
+ *     its type
+ * @param values what the ship can do with its loadout, or {@code null} for a type
+ * @param scu its whole hold
+ * @param obstacle why the unit cannot join a fleet, or {@code null} when it can
+ */
+record FleetShip(
+    @NotNull RouteUnit unit,
+    @Nullable String typeName,
+    @Nullable String typeNameDe,
+    @Nullable UUID hangarShipId,
+    @Nullable RouteShipValues values,
+    int scu,
+    @Nullable FleetObstacle obstacle) {
+
+  /**
+   * Turns the ship into an entry of a route request, which names no hangar ship.
+   *
+   * @param startingCapital the aUEC it starts with, or {@code null} for unlimited
+   * @param reservedScu the SCU it keeps free
+   * @param quantumDriveId the chosen drive, or {@code null} for the ship's own
+   * @return the entry
+   */
+  @NotNull
+  RouteShipEntry entry(
+      @Nullable Long startingCapital, int reservedScu, @Nullable UUID quantumDriveId) {
+    return new RouteShipEntry(
+        Objects.requireNonNull(unit.shipTypeId()),
+        null,
+        null,
+        quantumDriveId,
+        reservedScu,
+        startingCapital,
+        null,
+        values);
+  }
+
+  /**
+   * Whether an entry a job computed with is this ship as it is today.
+   *
+   * @param entry the entry
+   * @return {@code false} when the type, the hold or the ship's own drive differs
+   */
+  boolean isIn(@NotNull RouteShipEntry entry) {
+    RouteShipValues asked = entry.values();
+    if (entry.ships() != 1 || !Objects.equals(unit.shipTypeId(), entry.shipTypeId())) {
+      return false;
+    }
+    if (values == null || asked == null) {
+      return values == null && asked == null;
+    }
+    return holdsLike(asked)
+        && (entry.quantumDriveId() != null || Objects.equals(values.drive(), asked.drive()));
+  }
+
+  /**
+   * Whether the ship holds what some values say, in the same boxes. A type always does.
+   *
+   * @param planned the values
+   * @return {@code false} when the size of the hold or the box sizes differ
+   */
+  boolean holdsLike(@NotNull RouteShipValues planned) {
+    return values == null
+        || (values.scu() == planned.scu()
+            && values.containerSizes().equals(planned.containerSizes()));
+  }
+
+  /**
+   * Whether the ship's own drive flies like the one some values name. A type always does.
+   *
+   * @param planned the values
+   * @return {@code false} when another drive or other values count today
+   */
+  boolean fliesLike(@NotNull RouteShipValues planned) {
+    return values == null || Objects.equals(values.drive(), planned.drive());
+  }
+
+  /**
+   * Makes the unit a member of a fleet with what the mission manager set for it.
+   *
+   * @param entry the entry the plan was computed with
+   * @return the member
+   */
+  @NotNull
+  FleetMember member(@NotNull RouteShipEntry entry) {
+    return new FleetMember(
+        unit.id(),
+        unit.name(),
+        hangarShipId,
+        entry.startingCapital(),
+        entry.reservedScu(),
+        entry.quantumDriveId());
+  }
+}

@@ -106,6 +106,12 @@ public enum LiveSyncTopicClass {
    */
   MISSION("mission", true, "mission"),
 
+  /**
+   * An operation's detail page, keyed by the operation's id; the backend pokes {@code missions}
+   * when the trade routes of one of its missions changed (REQ-TRADE-185).
+   */
+  OPERATION("operation", true, "operation"),
+
   /** Global Materialbörse room; the backend pokes {@code board} when a book-out changed offers. */
   MATERIALBOARD("materialboard", false, "materialboard"),
 
@@ -245,7 +251,8 @@ public enum LiveSyncTopicClass {
       case BLUEPRINTS_OWN -> BLUEPRINTS_OWN_SECTIONS;
       case REPUTATION_OWN, REPUTATION_UNITS -> Set.of("standings");
       case MISSION_TEMPLATES -> Set.of("list");
-      case MISSION -> Set.of("crew", "finance");
+      case MISSION -> Set.of("crew", "finance", "routes");
+      case OPERATION -> Set.of("missions");
       case MATERIALBOARD -> MATERIALBOARD_SECTIONS;
       case REFINERY -> Set.of("queue");
       case REFINERY_ORDER -> Set.of("order", "store", "deleted");

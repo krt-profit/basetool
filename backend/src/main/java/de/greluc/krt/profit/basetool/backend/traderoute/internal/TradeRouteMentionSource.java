@@ -26,8 +26,8 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /**
- * The trade routes' part of the person search: the names of saved and shared routes, and the
- * private note of a saved one, whose text no hit shows (REQ-SEC-060, REQ-TRADE-081).
+ * The trade routes' part of the person search: the names of stored routes, and the private note of
+ * a saved one, whose text no hit shows (REQ-SEC-060, REQ-TRADE-081).
  */
 @Component
 public class TradeRouteMentionSource implements PersonMentionSource {
@@ -41,6 +41,9 @@ public class TradeRouteMentionSource implements PersonMentionSource {
   /** The table of the unit routes. */
   public static final String UNIT_TABLE = "trade_route_unit";
 
+  /** The table of the mission routes. */
+  public static final String MISSION_TABLE = "trade_route_mission";
+
   private static final String RATING_TABLE = "trade_route_stop_rating";
 
   private static final String AREA = "TRADE_ROUTE";
@@ -52,7 +55,9 @@ public class TradeRouteMentionSource implements PersonMentionSource {
         Target.withheld(AREA, SAVED_TABLE, "note", "id"),
         new Target(AREA, SHARED_TABLE, "name", "id", null),
         new Target(AREA, UNIT_TABLE, "name", "id", null),
-        new Target(AREA, UNIT_TABLE, "note", "id", null));
+        new Target(AREA, UNIT_TABLE, "note", "id", null),
+        new Target(AREA, MISSION_TABLE, "name", "id", null),
+        new Target(AREA, MISSION_TABLE, "note", "id", null));
   }
 
   /**
@@ -71,6 +76,8 @@ public class TradeRouteMentionSource implements PersonMentionSource {
         SHARED_TABLE + ".data_version",
         UNIT_TABLE + ".title",
         UNIT_TABLE + ".data_version",
+        MISSION_TABLE + ".title",
+        MISSION_TABLE + ".data_version",
         RATING_TABLE + ".rated_object",
         RATING_TABLE + ".origin",
         RATING_TABLE + ".scale",

@@ -57,11 +57,17 @@ public class JobRoutes {
           TradeRouteProblemCode.TRADE_ROUTE_BASE_NOT_USABLE, "error.traderoute.edit.base");
     }
     return new JobRoute(
-        job.request(), job.ships(), result.routes().get(base.routeIndex()), result.dataVersion());
+        job.kind(),
+        result.refusal() == null,
+        job.request(),
+        job.ships(),
+        result.routes().get(base.routeIndex()),
+        result.dataVersion());
   }
 
   /**
-   * Reads one route of a job as a stored route keeps it.
+   * Reads one route of a job as a member's or a unit's stored route keeps it, which is without stop
+   * times: whoever opens it computes with their own (REQ-TRADE-086).
    *
    * @param base names the job and the route in it
    * @param owner who asks
@@ -71,6 +77,7 @@ public class JobRoutes {
   @NotNull
   public RouteContent contentOf(@NotNull RouteBase base, @NotNull JobOwner owner) {
     JobRoute found = read(base, owner);
-    return new RouteContent(found.request(), found.ships(), found.route(), found.dataVersion());
+    return new RouteContent(
+        found.request().withStopTimes(null), found.ships(), found.route(), found.dataVersion());
   }
 }

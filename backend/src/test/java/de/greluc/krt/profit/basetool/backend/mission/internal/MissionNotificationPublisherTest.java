@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionCrew;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipant;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnit;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionWithdrawalObserver;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.ActorRef;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NotificationEvent;
@@ -61,6 +62,7 @@ class MissionNotificationPublisherTest {
   @Mock private UserService userService;
   @Mock private MissionRecipientDirectoryImpl missionRecipients;
   @Mock private ShipRepository shipRepository;
+  @Mock private MissionWithdrawalObserver withdrawal;
 
   private MissionNotificationPublisher publisher;
   private Mission mission;
@@ -70,7 +72,7 @@ class MissionNotificationPublisherTest {
   void setUp() {
     publisher =
         new MissionNotificationPublisher(
-            eventPublisher, userService, missionRecipients, shipRepository);
+            eventPublisher, userService, missionRecipients, shipRepository, withdrawal);
     lenient().when(userService.currentActor()).thenAnswer(invocation -> actor);
     mission = new Mission();
     mission.setId(UUID.randomUUID());
@@ -100,6 +102,30 @@ class MissionNotificationPublisherTest {
     participant.setUser(userId == null ? null : user(userId));
     participant.setPayoutPreference(PayoutPreference.DONATE);
     return participant;
+  }
+
+  @Test
+  void aCancelledMissionLetsTheOtherModulesTakeTheirNoticesBack() {
+    mission.setStatus("CANCELLED");
+
+    publisher.statusChanged(mission, "PLANNED");
+
+    verify(withdrawal).missionWithdrawn(mission.getId());
+  }
+
+  @Test
+  void aChangedRoutePlanNamesTheRoutesPlaceAndReachesTheGivenMembersOnly() {
+    UUID route = UUID.randomUUID();
+
+    publisher.routePlanChanged(mission, route, 2, Set.of(MEMBER));
+
+    NotificationEvent event = published();
+    assertThat(event.eventType()).isEqualTo(NotificationEventType.MISSION_ROUTE_PLAN_CHANGED);
+    assertThat(event.entityId()).isEqualTo(route);
+    assertThat(event.contextRecipientUserIds()).containsExactly(MEMBER);
+    assertThat(event.renderParams())
+        .containsEntry("position", "2")
+        .containsEntry("missionId", mission.getId().toString());
   }
 
   @Test
@@ -153,6 +179,7 @@ class MissionNotificationPublisherTest {
     publisher.statusChanged(mission, "PLANNED");
 
     assertThat(published().eventType()).isEqualTo(NotificationEventType.MISSION_CANCELLED);
+    verify(withdrawal).missionWithdrawn(mission.getId());
   }
 
   @Test

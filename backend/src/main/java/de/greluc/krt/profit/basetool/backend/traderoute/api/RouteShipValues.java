@@ -25,6 +25,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import lombok.With;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -44,7 +45,7 @@ public record RouteShipValues(
         List<@NotNull @Min(1) @Max(RouteRequestLimits.LARGEST_CONTAINER_SCU) Integer>
             containerSizes,
     boolean scuEstimated,
-    @Nullable @Valid RouteShipDrive drive) {
+    @With @Nullable @Valid RouteShipDrive drive) {
 
   /** Copies the sizes; missing ones are none. */
   public RouteShipValues {

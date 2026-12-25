@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -43,6 +44,8 @@ public class TradeRouteLiveSync {
   private static final String SHARES = "shares";
   private static final String REPORTS = "reports";
   private static final String LIST = "list";
+  private static final String ROUTES = "routes";
+  private static final String MISSIONS = "missions";
 
   private final LiveSyncPublisher publisher;
   private final TradeRouteSwitch tool;
@@ -115,6 +118,25 @@ public class TradeRouteLiveSync {
     if (tool.isEnabled()) {
       publisher.publishAfterCommit(
           LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_UNIT, orgUnitId), List.of(LIST));
+    }
+  }
+
+  /**
+   * Announces that a mission's routes changed, to the pages of the mission and of its operation,
+   * once the transaction is committed.
+   *
+   * @param missionId the mission
+   * @param operationId its operation, or {@code null}
+   */
+  public void missionRoutesChanged(@NotNull UUID missionId, @Nullable UUID operationId) {
+    if (!tool.isEnabled()) {
+      return;
+    }
+    publisher.publishAfterCommit(
+        LiveSyncTopic.of(LiveSyncTopicClass.MISSION, missionId), List.of(ROUTES));
+    if (operationId != null) {
+      publisher.publishAfterCommit(
+          LiveSyncTopic.of(LiveSyncTopicClass.OPERATION, operationId), List.of(MISSIONS));
     }
   }
 

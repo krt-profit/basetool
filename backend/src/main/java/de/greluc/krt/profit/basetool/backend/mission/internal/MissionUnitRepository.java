@@ -33,6 +33,21 @@ import org.springframework.data.repository.query.Param;
 
 /** Spring Data repository for Mission Unit. */
 public interface MissionUnitRepository extends JpaRepository<MissionUnit, UUID> {
+  /**
+   * Reads the units of a mission with their ships, the ships' owners and the crews in one query.
+   *
+   * @param missionId the mission
+   * @return its units
+   */
+  @Query(
+      """
+      SELECT DISTINCT u FROM MissionUnit u LEFT JOIN FETCH u.shipType
+      LEFT JOIN FETCH u.ship s LEFT JOIN FETCH s.shipType LEFT JOIN FETCH s.owner
+      LEFT JOIN FETCH u.crew c LEFT JOIN FETCH c.participant p LEFT JOIN FETCH p.user
+      WHERE u.mission.id = :missionId
+      """)
+  List<MissionUnit> findBoardByMissionId(@Param("missionId") UUID missionId);
+
   /** Derived Spring-Data query - returns entities matching {@code ShipId}. */
   List<MissionUnit> findByShipId(UUID shipId);
 

@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
@@ -85,6 +86,35 @@ class TradeRouteLiveSyncTest {
   }
 
   @Test
+  void aMissionsChangedRoutesAreAnnouncedToItsPageAndToItsOperation() {
+    UUID mission = UUID.randomUUID();
+    UUID operation = UUID.randomUUID();
+    when(tool.isEnabled()).thenReturn(true);
+
+    liveSync.missionRoutesChanged(mission, operation);
+
+    verify(publisher)
+        .publishAfterCommit(
+            LiveSyncTopic.of(LiveSyncTopicClass.MISSION, mission), List.of("routes"));
+    verify(publisher)
+        .publishAfterCommit(
+            LiveSyncTopic.of(LiveSyncTopicClass.OPERATION, operation), List.of("missions"));
+  }
+
+  @Test
+  void aMissionWithoutAnOperationIsAnnouncedToItsOwnPageOnly() {
+    UUID mission = UUID.randomUUID();
+    when(tool.isEnabled()).thenReturn(true);
+
+    liveSync.missionRoutesChanged(mission, null);
+
+    verify(publisher)
+        .publishAfterCommit(
+            LiveSyncTopic.of(LiveSyncTopicClass.MISSION, mission), List.of("routes"));
+    verifyNoMoreInteractions(publisher);
+  }
+
+  @Test
   void nothingIsPublishedWhileTheToolIsOff() {
     when(tool.isEnabled()).thenReturn(false);
 
@@ -92,6 +122,7 @@ class TradeRouteLiveSyncTest {
     liveSync.overheadsChanged(MEMBER);
     liveSync.savedChanged(MEMBER);
     liveSync.unitRoutesChanged(MEMBER);
+    liveSync.missionRoutesChanged(MEMBER, MEMBER);
 
     verifyNoInteractions(publisher);
   }

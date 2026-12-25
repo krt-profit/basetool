@@ -263,6 +263,19 @@ public class UnitRouteService implements MemberRoutes {
   }
 
   /**
+   * Reads what a unit route consists of, to copy it elsewhere.
+   *
+   * @param memberId the caller
+   * @param routeId the unit route
+   * @return its content
+   */
+  @NotNull
+  @Transactional(readOnly = true)
+  public RouteContent contentOf(@NotNull UUID memberId, @NotNull UUID routeId) {
+    return read(memberId, routeId).stored().content();
+  }
+
+  /**
    * Deletes a unit route for good.
    *
    * @param memberId the caller

@@ -43,6 +43,16 @@ public record RouteJobShip(
     @Nullable RouteJobLoadout loadout) {
 
   /**
+   * Leaves out which drive the route counts with.
+   *
+   * @return the same ship without its drive
+   */
+  @NotNull
+  public RouteJobShip withoutDrive() {
+    return new RouteJobShip(shipTypeId, hangarShipId, plannedScu, values.withDrive(null), loadout);
+  }
+
+  /**
    * Names its quantum drive.
    *
    * @return the drive's item, or {@code null} when nothing names one
