@@ -288,6 +288,23 @@
         font-size: var(--fs-sm);
         overflow-wrap: anywhere;
     }
+    .lo-part-values > summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2);
+        min-height: 44px;
+        color: var(--color-text-strong);
+        cursor: pointer;
+        list-style: none;
+        overflow-wrap: anywhere;
+    }
+    .lo-part-values > summary::-webkit-details-marker {
+        display: none;
+    }
+    .lo-part-values[open] > summary > .krt-icon {
+        transform: rotate(180deg);
+    }
     .lo-phonebar {
         display: none;
     }

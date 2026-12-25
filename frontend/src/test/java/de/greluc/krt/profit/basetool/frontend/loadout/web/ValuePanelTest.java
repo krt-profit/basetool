@@ -228,7 +228,9 @@ class ValuePanelTest {
   }
 
   private ValuePanel panel() {
-    return new ValuePanel(quantities, messages());
+    DamageTypes damageTypes = new DamageTypes(messages());
+    return new ValuePanel(
+        quantities, damageTypes, new PartDetails(quantities, damageTypes, messages()), messages());
   }
 
   private ValuesView view(

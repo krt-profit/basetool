@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.loadout.model;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -30,6 +31,8 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param groups the values under their headings
  * @param weaponGroups the weapons by who fires them, empty when the pilot fires them all
+ * @param parts the values that stay with a part
+ * @param powerPools the power pools of the ship
  * @param standIns the slots where the factory part counts in place of an entry that does not hold
  * @param withoutBlueprint the crafted parts that count at their factory values, since their
  *     blueprint is not known
@@ -39,6 +42,8 @@ import org.jetbrains.annotations.Unmodifiable;
 public record ValuesView(
     @NotNull @Unmodifiable List<ValueGroup> groups,
     @NotNull @Unmodifiable List<WeaponGroupValues> weaponGroups,
+    @NotNull @Unmodifiable List<PartValues> parts,
+    @NotNull @Unmodifiable List<PartValueLine> powerPools,
     @NotNull @Unmodifiable List<String> standIns,
     @NotNull @Unmodifiable List<String> withoutBlueprint,
     @Nullable String buildVersion,
@@ -53,6 +58,8 @@ public record ValuesView(
    *
    * @param groups the values under their headings
    * @param weaponGroups the weapons by who fires them
+   * @param parts the values that stay with a part
+   * @param powerPools the power pools of the ship
    * @param standIns the slots where the factory part counts
    * @param withoutBlueprint the crafted parts of an unknown blueprint
    * @param buildVersion the Build the values are read from
@@ -61,6 +68,8 @@ public record ValuesView(
   public ValuesView {
     groups = List.copyOf(groups);
     weaponGroups = List.copyOf(weaponGroups);
+    parts = List.copyOf(parts);
+    powerPools = List.copyOf(powerPools);
     standIns = List.copyOf(standIns);
     withoutBlueprint = List.copyOf(withoutBlueprint);
   }
@@ -81,6 +90,20 @@ public record ValuesView(
    */
   public @NotNull @Unmodifiable List<ValueLine> reportable() {
     return lines().filter(ValueLine::reportable).toList();
+  }
+
+  /**
+   * Lists what the values of the parts rest on.
+   *
+   * @return each assumption once
+   */
+  public @NotNull @Unmodifiable List<ValueAssumption> partAssumptions() {
+    return parts.stream()
+        .flatMap(part -> part.lines().stream())
+        .map(PartValueLine::assumption)
+        .filter(Objects::nonNull)
+        .distinct()
+        .toList();
   }
 
   private @NotNull Stream<ValueLine> lines() {

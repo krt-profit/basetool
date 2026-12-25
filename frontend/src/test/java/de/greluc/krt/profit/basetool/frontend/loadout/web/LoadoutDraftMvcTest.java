@@ -182,6 +182,9 @@ class LoadoutDraftMvcTest {
         .contains("Panther")
         .contains("data-testid=\"loadout-part-open\"")
         .contains("data-testid=\"loadout-value\"")
+        .contains("data-testid=\"loadout-assumptions\"")
+        .contains("data-testid=\"loadout-part-details\"")
+        .contains("data-testid=\"loadout-values-toggle\"")
         .doesNotContain("data-testid=\"loadout-tabs\"");
   }
 

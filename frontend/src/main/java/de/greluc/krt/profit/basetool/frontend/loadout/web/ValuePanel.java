@@ -54,11 +54,12 @@ import org.springframework.stereotype.Component;
 class ValuePanel {
 
   private static final String LABEL = "loadout.value.";
-  private static final String DAMAGE_TYPE = "loadout.damageType.";
   private static final String SEPARATOR = " + ";
   private static final char MINUS = '−';
 
   private final Quantities quantities;
+  private final DamageTypes damageTypes;
+  private final PartDetails partDetails;
   private final MessageSource messages;
 
   /**
@@ -84,6 +85,8 @@ class ValuePanel {
     return new ValuesView(
         groups(values, basis, writing),
         weaponGroups(values, basis, writing),
+        partDetails.of(values, locale),
+        partDetails.powerPools(values.resources().powerPools(), locale),
         calculated.standIns().stream()
             .filter(slot -> slot.part() != null)
             .map(slot -> slotName(slot, writing))
@@ -110,6 +113,8 @@ class ValuePanel {
     return new ValuesView(
         groups(calculated.values(), null, writing),
         weaponGroups(calculated.values(), null, writing),
+        partDetails.of(calculated.values(), locale),
+        partDetails.powerPools(calculated.values().resources().powerPools(), locale),
         List.of(),
         List.of(),
         calculated.buildVersion(),
@@ -265,18 +270,12 @@ class ValuePanel {
     dealt.values().removeIf(amount -> amount == 0.0d);
     return dealt.entrySet().stream()
         .map(amount -> {
-          String type = typeName(amount.getKey(), locale);
+          String type = damageTypes.name(amount.getKey(), locale);
           return dealt.size() == 1
               ? type
               : type + " " + quantities.plain(amount.getValue(), locale);
         })
         .toList();
-  }
-
-  private @NotNull String typeName(@NotNull String channel, @NotNull Locale locale) {
-    String name =
-        messages.getMessage(DAMAGE_TYPE + channel.toLowerCase(Locale.ROOT), null, channel, locale);
-    return name == null ? channel : name;
   }
 
   private @NotNull List<String> partNames(

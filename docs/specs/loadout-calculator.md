@@ -58,14 +58,14 @@ the page is in REQ-LOADOUT-028 and REQ-LOADOUT-035.
 - [x] A gun that fires a sequence shows its DPS as estimated, with the assumption, and so does each
   sum that holds it; its alpha stays evidenced.
 - [x] A drawn sum of a ship with a part the export does not define carries that assumption.
-- [ ] The page shows the assumption beside the sum, in German and in English.
+- [x] The page shows the assumption beside the sum, in German and in English.
 - [x] A value without a rule is absent from the answer, not empty or zero.
 
 The answer carries the assumptions of a value; an empty list means evidenced. The recipe view shows the
 same mark on one crafted ship weapon (REQ-INV-075).
 
 **Tests:** `RecipeQualitiesTest`, `CraftedItemValueServiceTest`, `GameItemFactTest`,
-`LoadoutCalculationServiceTest`
+`LoadoutCalculationServiceTest`, `ValuePanelTest`, `LoadoutDraftMvcTest`
 
 #### REQ-LCALC-002 — Every formula is p4kx's
 
@@ -125,9 +125,11 @@ one at a time, quantum range first, each after its measurements and its rule in 
 - [x] The default loadout of a ship gives the values of the vectors' rules for its parts.
 - [x] None of the values named as not in the first release appears.
 
-The sums per weapon group come with REQ-LCALC-006.
+The sums per weapon group come with REQ-LCALC-006. On the page, values that no rule adds up, such as
+ballistics, resistances and signatures, stand per part below the sums, equal parts once with their
+number.
 
-**Tests:** `LoadoutCalculationServiceTest`, `LoadoutFormulaParityTest`
+**Tests:** `LoadoutCalculationServiceTest`, `LoadoutFormulaParityTest`, `PartDetailsTest`
 
 #### REQ-LCALC-004 — A sum says what it adds and what it lacks
 

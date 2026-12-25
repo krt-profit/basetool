@@ -237,6 +237,25 @@
                         <dl><th:block th:each="line : ${fired.lines()}"><div th:replace="~{loadout/fragments/editor :: valueLine(${line})}"></div></th:block></dl>
                     </th:block>
                 </section>
+                <section th:if="${!#lists.isEmpty(values.powerPools())}" class="lo-values" data-testid="loadout-power-pools">
+                    <h3 th:text="#{loadout.values.powerPools}">Energie-Pools</h3>
+                    <dl><div th:each="pool : ${values.powerPools()}" class="lo-value"><dt th:text="${pool.label()}">Waffen</dt><dd th:text="${pool.text()}">4 Segmente</dd></div></dl>
+                </section>
+                <section th:if="${!#lists.isEmpty(values.parts())}" class="lo-values" data-testid="loadout-part-values">
+                    <h3 th:text="#{loadout.values.parts}">Werte je Teil</h3>
+                    <details th:each="part : ${values.parts()}" class="lo-part-values" data-testid="loadout-part-details">
+                        <summary><span th:text="${part.count() == 1} ? ${part.name()} : |${part.count()}× ${part.name()}|">2&times; Attrition-3</span><svg
+                            class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-down"/></svg></summary>
+                        <dl><div th:each="line : ${part.lines()}" class="lo-value">
+                            <dt><span th:text="${line.label()}">Flugweite</span>
+                                <span th:if="${line.assumption() != null}" class="chip chip--info" th:text="#{loadout.chip.estimated}">Gesch&auml;tzt</span></dt>
+                            <dd th:text="${line.text()}">2.400 m</dd></div></dl>
+                    </details>
+                    <ul th:if="${!#lists.isEmpty(values.partAssumptions())}" class="lo-assumptions">
+                        <li th:each="assumption : ${values.partAssumptions()}"><strong th:text="|#{loadout.chip.estimated}:|">Gesch&auml;tzt:</strong>
+                            <span th:text="#{__${'loadout.assumption.' + assumption.name()}__}">Die Annahme.</span></li>
+                    </ul>
+                </section>
                 <div class="lo-values">
                     <p th:if="${!#lists.isEmpty(values.standIns())}" class="lo-assumptions" data-testid="loadout-stand-ins"
                        th:text="#{loadout.values.standIns(${#strings.listJoin(values.standIns(), ', ')})}">Hier z&auml;hlt das Werksteil: Waffenplatz Nase.</p>
