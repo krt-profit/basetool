@@ -7,7 +7,7 @@ import { openReport, refreshAfterApply } from '/js/catalogue/p4k-report.js';
 import { formatTimestamp } from '/js/catalogue/catalogue-time.js';
 import { createJobPoll } from '/js/catalogue/p4k-job-poll.js';
 
-/** @import { ApplyAttempt, JobPollEnd } from '/js/catalogue/p4k-job-poll.js' */
+/** @import { ApplyAttempt, JobAttempt, JobPollEnd } from '/js/catalogue/p4k-job-poll.js' */
 
 /** @typedef {ApiDto<'P4kImportJobDto'>} P4kJob */
 /** @typedef {ApiDto<'P4kImportResultDto'>} P4kResult */
@@ -18,7 +18,7 @@ import { createJobPoll } from '/js/catalogue/p4k-job-poll.js';
 
 const APPLY_MODAL = 'krt-p4k-apply-modal';
 
-/** The statuses that leave open whether the APPLY job was created: the answer came too late. */
+/** The statuses that leave open whether the job was created: the answer came too late. */
 const UNCONFIRMED_STATUSES = [502, 504];
 
 /** @type {HTMLInputElement | null} */
@@ -55,11 +55,20 @@ let applyTargetId = null;
 
 let gated = false;
 
+/**
+ * What the upload waits for: nothing, its answer, or a read of the job list after an answer that
+ * did not arrive.
+ *
+ * @type {'ready' | 'sending' | 'unconfirmed'}
+ */
+let uploadState = 'ready';
+
 const jobPoll = createJobPoll({
     read: () => readJobs(jobsUrl()),
     onJobs(jobs) {
         lastJobs = jobs;
         renderJobs(jobs);
+        if (uploadState === 'unconfirmed') setUploadState('ready');
         if (jobPoll.state() !== 'idle') showPollEnd(null);
     },
     onApplied: refreshAfterApply,
@@ -186,13 +195,29 @@ function selectedFile() {
 function onFileChosen() {
     const file = selectedFile();
     if (filenameEl) filenameEl.textContent = file ? file.name : '';
-    if (uploadBtn) uploadBtn.disabled = !file;
+    syncUploadButton();
+    if (file) jobPoll.refresh();
+}
+
+/**
+ * Moves the upload on and shows it on the button.
+ *
+ * @param {'ready' | 'sending' | 'unconfirmed'} next the new state
+ */
+function setUploadState(next) {
+    uploadState = next;
+    syncUploadButton();
+}
+
+/** Turns the upload button on for a chosen file while no other upload is open. */
+function syncUploadButton() {
+    if (uploadBtn) uploadBtn.disabled = uploadState !== 'ready' || !selectedFile();
 }
 
 function resetFile() {
     if (fileInput) fileInput.value = '';
     if (filenameEl) filenameEl.textContent = '';
-    if (uploadBtn) uploadBtn.disabled = true;
+    syncUploadButton();
 }
 
 /**
@@ -222,9 +247,13 @@ function upload() {
         return;
     }
 
+    const attempt = jobPoll.uploadAttempt();
+    showPollEnd(null);
+    setUploadState('sending');
     const fd = new FormData();
     fd.append('file', file);
     let reported = false;
+    let unconfirmed = false;
     krtFetch
         .submitForm({
             url: jobsUrl(),
@@ -234,24 +263,22 @@ function upload() {
             toast: false,
             onError(status, body) {
                 reported = true;
-                if (status === 400) {
-                    toastRejected(body);
-                } else if (status === 413) {
-                    showFrontendErrorToast(
-                        krtI18nText(i18n().tooLarge, 'krtP4kImportI18n.tooLarge'),
-                    );
-                } else {
-                    toastError();
-                }
+                unconfirmed = UNCONFIRMED_STATUSES.includes(status);
+                if (!unconfirmed) uploadRefused(status, body);
                 return true;
             },
             onNetworkError() {
                 reported = true;
-                toastError();
+                unconfirmed = true;
                 return true;
             },
         })
         .then((result) => {
+            if (unconfirmed) {
+                awaitUpload(attempt);
+                return;
+            }
+            setUploadState('ready');
             const job = jobFromWrite(result, reported);
             if (!job) {
                 if (result.ok && !gated) toastError();
@@ -261,6 +288,37 @@ function upload() {
             resetFile();
             followNewJob();
         });
+}
+
+/**
+ * Reports an upload the server refused; the file stays chosen.
+ *
+ * @param {number} status the HTTP status
+ * @param {unknown} body the parsed problem body
+ */
+function uploadRefused(status, body) {
+    if (status === 400) {
+        toastRejected(body);
+    } else if (status === 413) {
+        showFrontendErrorToast(krtI18nText(i18n().tooLarge, 'krtP4kImportI18n.tooLarge'));
+    } else {
+        toastError();
+    }
+}
+
+/**
+ * Reports an upload without an answer, drops its file and watches the list for the job that may
+ * still appear; the button stays off until the list was read.
+ *
+ * @param {JobAttempt} attempt the upload
+ */
+function awaitUpload(attempt) {
+    setUploadState('unconfirmed');
+    resetFile();
+    jobPoll.awaitUnconfirmed(attempt);
+    showFrontendErrorToast(
+        krtI18nText(i18n().uploadUnconfirmed, 'krtP4kImportI18n.uploadUnconfirmed'),
+    );
 }
 
 /**

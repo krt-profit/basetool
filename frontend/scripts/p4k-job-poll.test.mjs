@@ -29,7 +29,7 @@ import { createJobPoll } from '../src/main/resources/static/js/catalogue/p4k-job
 /** The reads in a row after which the poll gives up on an active job. */
 const MAX_FAILED = 20;
 
-/** The time the poll waits for an unconfirmed APPLY, in ms. */
+/** The time the poll waits for an unconfirmed job, in ms. */
 const WAIT_MS = 120_000;
 
 const RUNNING = { id: 'a-1', kind: 'APPLY', status: 'RUNNING', previewJobId: 'p-1' };
@@ -219,6 +219,26 @@ test('a job ends the wait of one attempt of its preview only, also in later list
     await page.answer([{ ...DONE, id: 'a-2', previewJobId: 'p-1' }, first]);
     assert.equal(page.poll.state(), 'idle');
     assert.deepEqual(page.ends, []);
+});
+
+test('the wait for an unconfirmed upload ends with a new preview, not with a listed one or an APPLY', async () => {
+    const page = new Page();
+    const earlier = { id: 'p-1', kind: 'PREVIEW', status: 'SUCCEEDED' };
+    await page.list([earlier]);
+    page.poll.awaitUnconfirmed(page.poll.uploadAttempt());
+    await page.answer([DONE, earlier]);
+    assert.equal(page.poll.state(), 'awaiting');
+    page.tick();
+    await page.answer([{ ...earlier, id: 'p-2' }, DONE, earlier]);
+    assert.equal(page.poll.state(), 'idle');
+    assert.deepEqual(page.ends, []);
+});
+
+test('a preview does not end the wait for an APPLY', async () => {
+    const page = new Page();
+    page.poll.awaitUnconfirmed(page.poll.attempt('p-1'));
+    await page.answer([{ id: 'p-2', kind: 'PREVIEW', status: 'SUCCEEDED' }]);
+    assert.equal(page.poll.state(), 'awaiting');
 });
 
 test('the wait expires, stops the poll and says so', async () => {

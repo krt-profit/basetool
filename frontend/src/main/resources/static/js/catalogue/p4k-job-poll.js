@@ -19,27 +19,29 @@
 
 /**
  * The poll of the P4K import's job list (REQ-P4K-122). It is `active` while a listed job waits or
- * runs and until a first list tells, `awaiting` while an APPLY without an answer may still appear,
- * and `idle` otherwise; only the first two read the list on their own.
+ * runs and until a first list tells, `awaiting` while a job whose request got no answer may still
+ * appear, and `idle` otherwise; only the first two read the list on their own.
  */
 
 /** @typedef {ApiDto<'P4kImportJobDto'>} PolledJob */
 /** @typedef {'idle' | 'awaiting' | 'active'} JobPollState */
 
 /**
- * Why the poll gave up: the awaited APPLY did not appear in time, or the list could not be read
+ * Why the poll gave up: the awaited job did not appear in time, or the list could not be read
  * while a job was active or before it was read once.
  *
  * @typedef {'UNCONFIRMED' | 'UNREADABLE'} JobPollEnd
  */
 
 /**
- * An APPLY about to be requested.
+ * A job about to be requested.
  *
- * @typedef {object} ApplyAttempt
- * @property {string} previewId the preview it applies
- * @property {Set<string>} listed the APPLY jobs listed when it was sent
+ * @typedef {object} JobAttempt
+ * @property {string | null} previewId the preview an APPLY applies, null for an upload
+ * @property {Set<string>} listed the jobs listed when it was sent
  */
+
+/** @typedef {JobAttempt & { previewId: string }} ApplyAttempt */
 
 /**
  * @typedef {object} JobPollConfig
@@ -53,7 +55,7 @@
 /** The time between two reads, in ms. */
 const JOB_POLL_INTERVAL_MS = 3000;
 
-/** How long the poll waits for an APPLY whose answer did not arrive, in ms. */
+/** How long the poll waits for a job whose request got no answer, in ms. */
 const JOB_POLL_WAIT_MS = 120_000;
 
 /** The failed reads in a row after which the poll gives up on an active or unknown job. */
@@ -70,6 +72,19 @@ function isActiveJob(job) {
 }
 
 /**
+ * Tells whether a job can be the one an attempt created.
+ *
+ * @param {PolledJob} job the listed job
+ * @param {JobAttempt} attempt the attempt
+ * @returns {boolean} true for a job of the attempt's kind that was not listed when it was sent
+ */
+function answersAttempt(job, attempt) {
+    if (attempt.listed.has(job.id || '')) return false;
+    if (attempt.previewId === null) return job.kind === 'PREVIEW';
+    return job.kind === 'APPLY' && job.previewJobId === attempt.previewId;
+}
+
+/**
  * Creates the poll of a page; it reads nothing before its first `refresh`.
  *
  * @param {JobPollConfig} config how it reads and whom it tells
@@ -81,10 +96,10 @@ export function createJobPoll(config) {
     let left = false;
     let active = true;
     let failedReads = 0;
-    /** @type {(ApplyAttempt & { until: number })[]} */
+    /** @type {(JobAttempt & { until: number })[]} */
     let awaited = [];
     /** @type {Set<string>} */
-    let listedApplies = new Set();
+    let listedJobs = new Set();
     /** @type {Set<string> | null} */
     let finishedApplies = null;
     let asked = 0;
@@ -166,9 +181,9 @@ export function createJobPoll(config) {
      */
     function follow(jobs) {
         const applies = jobs.filter((job) => job.kind === 'APPLY');
-        listedApplies = new Set(applies.map((job) => job.id || ''));
+        listedJobs = new Set(jobs.map((job) => job.id || ''));
         active = jobs.some(isActiveJob);
-        applies.forEach(settleOldest);
+        jobs.forEach(settleOldest);
         const finished = applies.filter((job) => !isActiveJob(job)).map((job) => job.id || '');
         const known = finishedApplies || new Set(finished);
         finishedApplies = new Set([...known, ...finished]);
@@ -178,16 +193,13 @@ export function createJobPoll(config) {
     /**
      * Ends the wait of the oldest attempt a job answers; the job answers no other one.
      *
-     * @param {PolledJob} job a listed APPLY
+     * @param {PolledJob} job a listed job
      */
     function settleOldest(job) {
-        const id = job.id || '';
-        const oldest = awaited.findIndex(
-            (attempt) => job.previewJobId === attempt.previewId && !attempt.listed.has(id),
-        );
+        const oldest = awaited.findIndex((attempt) => answersAttempt(job, attempt));
         if (oldest < 0) return;
         awaited.splice(oldest, 1);
-        awaited.forEach((attempt) => attempt.listed.add(id));
+        awaited.forEach((attempt) => attempt.listed.add(job.id || ''));
     }
 
     /** Arms the timer and reads the list anew; an answer still under way predates the news. */
@@ -216,14 +228,23 @@ export function createJobPoll(config) {
          * @returns {ApplyAttempt} the attempt
          */
         attempt(previewId) {
-            return { previewId, listed: new Set(listedApplies) };
+            return { previewId, listed: new Set(listedJobs) };
         },
 
         /**
-         * Waits for an APPLY nobody confirmed, beside those already awaited; a job of its preview
-         * the list did not hold when it was sent ends the wait of the oldest such attempt.
+         * Notes what is listed before a catalogue is uploaded.
          *
-         * @param {ApplyAttempt} attempt the attempt
+         * @returns {JobAttempt} the attempt
+         */
+        uploadAttempt() {
+            return { previewId: null, listed: new Set(listedJobs) };
+        },
+
+        /**
+         * Waits for a job nobody confirmed, beside those already awaited; a job that can answer an
+         * attempt ends the wait of the oldest one it can answer.
+         *
+         * @param {JobAttempt} attempt the attempt
          */
         awaitUnconfirmed(attempt) {
             awaited.push({ ...attempt, until: now() + JOB_POLL_WAIT_MS });

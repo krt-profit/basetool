@@ -1336,7 +1336,7 @@ await test('a job without a Build has no Build label in the stacked list', () =>
     assert.match(JSON.stringify(rows.markup), /"values":\["Build",/);
 });
 
-/** The lost answers of an APPLY request: a gateway timeout, and none at all. */
+/** The lost answers of a request that creates a job: a gateway error, and none at all. */
 const LOST_ANSWERS = [502, 504, null];
 
 /**
@@ -1495,6 +1495,136 @@ await test('an APPLY refused beside a running one says so and reads the list; an
     assert.equal(failed.ui.closed.length, 0);
     assert.equal(failed.ui.reads, 1);
     assert.equal(pollState(failed), 'idle');
+});
+
+/** A file input, whose files go when its value is emptied. */
+class FakeFileInput extends FakeInput {
+    get value() {
+        return this.files.length > 0 ? this.files[0].name : '';
+    }
+
+    set value(value) {
+        assert.equal(value, '', 'a page can only empty a file input');
+        this.files = [];
+    }
+}
+
+/** The upload's elements, without a chosen file. */
+function uploadElements() {
+    const input = new FakeFileInput('krt-p4k-file');
+    const button = new FakeElement('krt-p4k-upload-btn');
+    button.disabled = true;
+    return { input, button, name: new FakeElement('krt-p4k-filename') };
+}
+
+/**
+ * Opens the page, chooses a file and uploads it; the request behaves like `krtFetch.submitForm`,
+ * which turns its submitter on again when it ends.
+ *
+ * @param {object[]} [before] the jobs the page lists when the file is uploaded
+ */
+async function uploadPage(before = []) {
+    const elements = uploadElements();
+    const page = p4kImport(
+        [
+            'const krtFetch = {',
+            '  submitForm(opts) { __net.writes.push(opts); opts.submitter.disabled = true;',
+            '    return new Promise((resolve) => { __net.settle = (result) => {',
+            '      opts.submitter.disabled = false; resolve(result); }; }); },',
+            '  get(url, opts) { __ui.reads = (__ui.reads || 0) + 1; return __net.read(url, opts); },',
+            '};',
+        ].join('\n'),
+        Object.fromEntries(Object.values(elements).map((element) => [element.id, element])),
+    );
+    page.fn('init')();
+    await readList(page, before);
+    page.net.read = () => new Promise(() => {});
+    chooseFile(elements);
+    page.fn('upload')();
+    page.ui.reads = 0;
+    return { page, ...elements };
+}
+
+/**
+ * Chooses a file as the browser does.
+ *
+ * @param {{ input: FakeFileInput }} elements the upload's elements
+ */
+function chooseFile({ input }) {
+    input.files = [{ name: 'catalogue.json.zst' }];
+    input.listeners.change();
+}
+
+await test('an upload without an answer says so and keeps its button off until the list was read', async () => {
+    const older = { id: 'p-0', kind: 'PREVIEW', status: 'SUCCEEDED' };
+    for (const status of LOST_ANSWERS) {
+        const { page, input, button } = await uploadPage([older]);
+        await fail(page, status);
+        assert.deepEqual(page.ui.errors, ['krtP4kImportI18n.uploadUnconfirmed']);
+        assert.equal(page.ui.reads, 1, 'the list is read at once');
+        assert.equal(input.value, '', 'the file is no longer chosen');
+        assert.equal(button.disabled, true);
+
+        chooseFile({ input });
+        assert.equal(button.disabled, true, 'a new choice does not turn it on');
+        page.net.read = () => Promise.resolve({ ok: false });
+        page.fn('jobPoll').refresh();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        assert.equal(button.disabled, true, 'nor does a failed read');
+
+        await readList(page, [older]);
+        assert.equal(button.disabled, false);
+        assert.equal(pollState(page), 'awaiting', 'the page keeps looking for the job');
+        await readList(page, [{ ...older, id: 'p-1' }, older]);
+        assert.equal(pollState(page), 'idle');
+    }
+});
+
+await test('the read of the list turns the button on only for a chosen file', async () => {
+    const { page, button } = await uploadPage();
+    await fail(page, 504);
+    await readList(page, []);
+    assert.equal(button.disabled, true);
+});
+
+await test('choosing a file or reading the list during an upload does not allow a second one', async () => {
+    const { page, input, button } = await uploadPage();
+    chooseFile({ input });
+    assert.equal(button.disabled, true);
+    await readList(page, []);
+    assert.equal(button.disabled, true);
+});
+
+await test('a refused upload keeps its file and can be sent again', async () => {
+    const { page, input, button } = await uploadPage();
+    await fail(page, 500);
+    assert.deepEqual(page.ui.errors, ['krtP4kImportI18n.error']);
+    assert.equal(input.value, 'catalogue.json.zst');
+    assert.equal(button.disabled, false);
+    assert.equal(page.ui.reads, 0);
+});
+
+await test('a confirmed upload clears the file and follows its job', async () => {
+    const { page, input, button } = await uploadPage();
+    page.net.settle({ ok: true, body: { id: 'p-1', kind: 'PREVIEW', status: 'PENDING' } });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepEqual(page.ui.successes, ['krtP4kImportI18n.toastUploaded']);
+    assert.equal(input.value, '');
+    assert.equal(button.disabled, true);
+    assert.equal(pollState(page), 'active');
+});
+
+await test('choosing a file reads the list, so that the upload knows the earlier previews', async () => {
+    const elements = uploadElements();
+    const page = p4kImport(undefined, { [elements.input.id]: elements.input });
+    page.fn('init')();
+    const urls = [];
+    page.net.read = (url) => {
+        urls.push(url);
+        return new Promise(() => {});
+    };
+    chooseFile(elements);
+    assert.deepEqual(urls, ['/admin/p4k-import/jobs']);
 });
 
 await test('an upload above the multipart limit names the size limit', async () => {
