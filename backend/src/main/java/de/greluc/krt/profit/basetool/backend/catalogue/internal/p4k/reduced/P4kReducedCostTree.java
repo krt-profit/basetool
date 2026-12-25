@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -28,17 +29,15 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.Unmodifiable;
 import tools.jackson.databind.JsonNode;
 
 /**
  * Rebuilds the cost tree of a {@code configurations.blueprintTiers} row from its flat {@code
- * costs}, each addressed by its position. A value the catalogue states but cannot read is named in
- * the part it belongs to, a list entry it does not give is {@code null}, so a correction can supply
- * either (REQ-P4K-003, REQ-P4K-092).
+ * costs}, each addressed by its position. A value the catalogue states but the import cannot use is
+ * named in the part it belongs to, a list entry it does not give is {@code null}, so a correction
+ * can supply either (REQ-P4K-003, REQ-P4K-092).
  */
 final class P4kReducedCostTree {
 
@@ -54,28 +53,92 @@ final class P4kReducedCostTree {
   private static final String MODIFIERS = "modifiers";
   private static final String RANGES = "ranges";
   private static final String POSITION = "position";
+  private static final String ROOT = "root";
+  private static final String DEBUG_NAME = "debugName";
+  private static final String SOURCE_TEXT = "sourceText";
 
-  /** The fields of a cost's {@code meaning} by the component of the line they fill. */
-  private static final Map<String, String> MEANING =
-      Map.of(
-          "kind", "type",
-          "count", "count",
-          "slot", "debugName",
-          "resourceGuid", "resourceGuid",
-          "itemGuid", "itemGuid",
-          "quantityScu", "quantityScu",
-          "quantityUnits", "quantityUnits",
-          "minQuality", "minQuality");
+  /**
+   * A field of the catalogue that fills a component of a part.
+   *
+   * @param component the component's name
+   * @param name the field's name
+   * @param reader reads the field's cell, {@code null} for a value of another form
+   */
+  private record Field(
+      @NotNull String component, @NotNull String name, @NotNull Function<JsonNode, ?> reader) {
 
-  /** The fields of a cost's {@code context} by the component of the line they fill. */
-  private static final Map<String, String> CONTEXT = sameName("quantityMultiplier");
+    @NotNull
+    static Field text(@NotNull String component, @NotNull String name) {
+      return new Field(component, name, P4kReducedCells::text);
+    }
 
-  /** The fields of a modifier by its component. */
-  private static final Map<String, String> MODIFIER = sameName("propertyGuid");
+    @NotNull
+    static Field number(@NotNull String name) {
+      return new Field(name, name, P4kReducedCells::number);
+    }
 
-  /** The fields of a modifier's range by its component. */
-  private static final Map<String, String> RANGE =
-      sameName("kind", "startQuality", "endQuality", "atStart", "atEnd");
+    @NotNull
+    static Field integer(@NotNull String name) {
+      return new Field(name, name, P4kReducedCells::integer);
+    }
+
+    /**
+     * A link; one that names no record is a value of its form, so only its text decides.
+     *
+     * @param name the field's and the component's name
+     * @return the field
+     */
+    @NotNull
+    static Field link(@NotNull String name) {
+      return new Field(name, name, Function.identity());
+    }
+
+    /**
+     * Whether the field of a part holds a value the import cannot use.
+     *
+     * @param part the part's cell
+     * @param paths the unreadable cells of the part
+     * @return {@code true} when it or a cell inside cannot be read or has another form
+     */
+    boolean isUnread(@Nullable JsonNode part, @NotNull Set<String> paths) {
+      return paths.stream().anyMatch(path -> P4kReducedCells.isWithin(path, "." + name))
+          || P4kReducedCells.isUnusable(P4kReducedCells.child(part, name), reader);
+    }
+  }
+
+  /** The fields of a cost's {@code meaning}. */
+  private static final List<Field> MEANING =
+      List.of(
+          Field.text("kind", "type"),
+          Field.integer("count"),
+          new Field("slot", DEBUG_NAME, P4kReducedCostTree::usableSlot),
+          Field.link("resourceGuid"),
+          Field.link("itemGuid"),
+          Field.number("quantityScu"),
+          Field.integer("quantityUnits"),
+          Field.integer("minQuality"));
+
+  /** The fields of a cost's {@code context}. */
+  private static final List<Field> CONTEXT = List.of(Field.number("quantityMultiplier"));
+
+  /** The fields of a modifier. */
+  private static final List<Field> MODIFIER = List.of(Field.link("propertyGuid"));
+
+  /** The fields of a modifier's range. */
+  private static final List<Field> RANGE =
+      List.of(
+          Field.text("kind", "kind"),
+          Field.number("startQuality"),
+          Field.number("endQuality"),
+          Field.number("atStart"),
+          Field.number("atEnd"));
+
+  /** The fields of a cost's position. */
+  private static final List<Field> PLACE = List.of(Field.integer("tierIndex"));
+
+  /** The fields of the root in a cost's position. */
+  private static final List<Field> PLACE_ROOT =
+      List.of(Field.text("type", "type"), Field.integer("index"));
 
   /** The costs of the tier by position. */
   private final Map<JsonNode, JsonNode> costs = new HashMap<>();
@@ -97,7 +160,8 @@ final class P4kReducedCostTree {
   }
 
   /**
-   * Reads a tier.
+   * Reads a tier. One that gives no recipe counts as encrypted, since a correction has to supply
+   * what it lacks and no export confirms that value (REQ-P4K-085).
    *
    * @param row the {@code configurations.blueprintTiers} row
    * @return the tier with its costs
@@ -111,19 +175,24 @@ final class P4kReducedCostTree {
     List<P4kBlueprintDto.CostLine> optional = tree.lines(row.get(OPTIONAL));
     JsonNode position = P4kReducedCells.value(row.get(MANDATORY));
     P4kBlueprintDto.CostLine mandatory = tree.line(position);
-    Set<String> unread = unread(row, Map.of(), OPTIONAL);
+    Set<String> unread = unread(row, List.of(), OPTIONAL);
     if (mandatory == null
         && (position.isObject()
-            || P4kReducedCells.isUnreadable(row.get(MANDATORY))
-            || P4kReducedCells.isUnreadable(row.get(COSTS)))) {
+            || P4kReducedCells.isNoObject(row.get(MANDATORY))
+            || P4kReducedCells.isNoList(row.get(COSTS)))) {
       unread.add(MANDATORY);
     }
-    return new P4kBlueprintDto.Tier(
-        P4kReducedCells.sourcedInteger(row.get("craftTimeSeconds")),
-        mandatory,
-        optional,
-        P4kReducedCells.strictest(row),
-        unread);
+    P4kBlueprintDto.Tier tier =
+        new P4kBlueprintDto.Tier(
+            P4kReducedCells.sourcedInteger(row.get("craftTimeSeconds")),
+            mandatory,
+            optional,
+            P4kReducedCells.strictest(row),
+            unread);
+    return tier.givesRecipe()
+        ? tier
+        : new P4kBlueprintDto.Tier(
+            tier.craftTimeSeconds(), mandatory, optional, P4kValueOrigin.ENCRYPTED, unread);
   }
 
   /**
@@ -156,16 +225,15 @@ final class P4kReducedCostTree {
     final List<P4kBlueprintDto.CostLine> options = lines(meaning.get(OPTIONS));
     walk.leave(position);
     JsonNode context = P4kReducedCells.value(cost.get("context"));
-    JsonNode debugName = P4kReducedCells.value(meaning.get("debugName"));
     Set<String> unread = unread(cost.get("meaning"), MEANING, OPTIONS);
     unread.addAll(unread(cost.get("context"), CONTEXT, MODIFIERS));
-    if (!P4kReducedCells.unreadable(position, "").isEmpty()) {
+    if (isUnreadPlace(position)) {
       unread.add(POSITION);
     }
     return new P4kBlueprintDto.CostLine(
         P4kReducedCells.text(meaning.get("type")),
         P4kReducedCells.integer(meaning.get("count")),
-        debugName.isObject() ? P4kReducedCells.text(debugName.get("sourceText")) : null,
+        P4kReducedCells.text(P4kReducedCells.child(meaning.get(DEBUG_NAME), SOURCE_TEXT)),
         options,
         P4kReducedCells.link(meaning.get("resourceGuid")),
         P4kReducedCells.link(meaning.get("itemGuid")),
@@ -186,7 +254,7 @@ final class P4kReducedCostTree {
    */
   @NotNull
   private static P4kBlueprintDto.Position position(@NotNull JsonNode position) {
-    JsonNode root = P4kReducedCells.field(position, "root");
+    JsonNode root = P4kReducedCells.field(position, ROOT);
     List<Integer> options = new ArrayList<>();
     for (JsonNode option : P4kReducedCells.list(position.get(OPTIONS))) {
       options.add(P4kReducedCells.integer(option));
@@ -196,6 +264,35 @@ final class P4kReducedCostTree {
         P4kReducedCells.text(root.get("type")),
         P4kReducedCells.integer(root.get("index")),
         options);
+  }
+
+  /**
+   * Whether a cost position holds a value the import cannot use.
+   *
+   * @param position the position
+   * @return {@code true} when a cell of it cannot be read or has another form
+   */
+  private static boolean isUnreadPlace(@NotNull JsonNode position) {
+    return !P4kReducedCells.unreadable(position, "").isEmpty()
+        || !unread(position, PLACE, OPTIONS).isEmpty()
+        || !unread(position.get(ROOT), PLACE_ROOT, null).isEmpty()
+        || P4kReducedCells.elements(position.get(OPTIONS)).stream()
+            .anyMatch(option -> P4kReducedCells.isUnusable(option, P4kReducedCells::integer));
+  }
+
+  /**
+   * Reads the cell of a selection's name as the import can use it.
+   *
+   * @param debugName the cell
+   * @return the cell, or {@code null} when it holds no game text or a text of another form
+   */
+  @Nullable
+  private static JsonNode usableSlot(@NotNull JsonNode debugName) {
+    return P4kReducedCells.isNoObject(debugName)
+            || P4kReducedCells.isUnusable(
+                P4kReducedCells.child(debugName, SOURCE_TEXT), P4kReducedCells::text)
+        ? null
+        : debugName;
   }
 
   /**
@@ -229,14 +326,14 @@ final class P4kReducedCostTree {
    * @param list the cell of the list, or {@code null}
    * @param reader reads an entry
    * @param <T> the entry type
-   * @return the entries in stored order, {@code null} for one the catalogue cannot read
+   * @return the entries in stored order, {@code null} for one that is no readable object
    */
   @NotNull
   private static <T> List<T> parts(@Nullable JsonNode list, @NotNull Function<JsonNode, T> reader) {
     List<T> parts = new ArrayList<>();
     for (JsonNode element : P4kReducedCells.elements(list)) {
       parts.add(
-          P4kReducedCells.isUnreadable(element)
+          P4kReducedCells.isNoObject(element)
               ? null
               : reader.apply(P4kReducedCells.value(element)));
     }
@@ -244,35 +341,27 @@ final class P4kReducedCostTree {
   }
 
   /**
-   * Names the components of a part whose cells cannot be read. An unreadable entry of the part's
-   * list is no finding here, since the entry says so itself.
+   * Names the components of a part whose cells hold no value the import can use. An unreadable
+   * entry of the part's list is no finding here, since the entry says so itself.
    *
    * @param node the cell the part is read from, or {@code null}
-   * @param fields the fields by the component they fill
+   * @param fields the fields of the part
    * @param list the field and component of the part's list, or {@code null}
    * @return the components, all of them when the part itself cannot be read
    */
   @NotNull
   private static Set<String> unread(
-      @Nullable JsonNode node, @NotNull Map<String, String> fields, @Nullable String list) {
-    boolean none = P4kReducedCells.isUnreadable(node);
+      @Nullable JsonNode node, @NotNull List<Field> fields, @Nullable String list) {
+    boolean none = P4kReducedCells.isNoObject(node);
     Set<String> paths = P4kReducedCells.unreadable(node, "");
-    Set<String> unread = new HashSet<>();
-    fields.forEach((component, field) -> {
-      if (none || paths.stream().anyMatch(path -> P4kReducedCells.isWithin(path, "." + field))) {
-        unread.add(component);
-      }
-    });
-    if (list != null && (none || P4kReducedCells.isUnreadable(P4kReducedCells.child(node, list)))) {
+    Set<String> unread =
+        fields.stream()
+            .filter(field -> none || field.isUnread(node, paths))
+            .map(Field::component)
+            .collect(Collectors.toCollection(HashSet::new));
+    if (list != null && (none || P4kReducedCells.isNoList(P4kReducedCells.child(node, list)))) {
       unread.add(list);
     }
     return unread;
-  }
-
-  @NotNull
-  @Unmodifiable
-  private static Map<String, String> sameName(@NotNull String... components) {
-    return Stream.of(components)
-        .collect(Collectors.toUnmodifiableMap(Function.identity(), Function.identity()));
   }
 }

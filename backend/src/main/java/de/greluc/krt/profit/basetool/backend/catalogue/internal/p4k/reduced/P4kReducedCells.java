@@ -320,14 +320,35 @@ final class P4kReducedCells {
   }
 
   /**
-   * Whether a cell itself states a value the catalogue cannot read, whatever the cells inside a
-   * readable one hold.
+   * Whether a cell holds something the import cannot use: a value the catalogue cannot read, or one
+   * its reader refuses, such as a number that is not finite.
    *
    * @param node the cell, or {@code null}
-   * @return {@code false} for a value and for one the source leaves out
+   * @param reader reads the value, {@code null} when it has another form
+   * @return {@code false} for a usable value and for one the source leaves out
    */
-  static boolean isUnreadable(@Nullable JsonNode node) {
-    return value(node).isMissingNode() && gap(node) == P4kGap.UNREADABLE;
+  static boolean isUnusable(@Nullable JsonNode node, @NotNull Function<JsonNode, ?> reader) {
+    return gap(node) == P4kGap.UNREADABLE && reader.apply(node) == null;
+  }
+
+  /**
+   * Whether a cell holds something other than an object.
+   *
+   * @param node the cell, or {@code null}
+   * @return {@code false} for an object and for a value the source leaves out
+   */
+  static boolean isNoObject(@Nullable JsonNode node) {
+    return isUnusable(node, cell -> value(cell).isObject() ? cell : null);
+  }
+
+  /**
+   * Whether a cell holds something other than a list.
+   *
+   * @param node the cell, or {@code null}
+   * @return {@code false} for a list and for a value the source leaves out
+   */
+  static boolean isNoList(@Nullable JsonNode node) {
+    return isUnusable(node, cell -> value(cell).isArray() ? cell : null);
   }
 
   private static boolean isBrokenGuid(@NotNull String field, @NotNull JsonNode node) {
