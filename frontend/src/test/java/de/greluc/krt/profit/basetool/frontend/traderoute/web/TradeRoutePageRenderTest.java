@@ -30,6 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.OrgUnitReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteSummary;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SharedRouteSummary;
@@ -293,6 +294,20 @@ class TradeRoutePageRenderTest {
   @WithMockUser(roles = "GUEST")
   void aGuestReachesNoPage(String path) throws Exception {
     mockMvc.perform(get(path)).andExpect(status().isForbidden());
+  }
+
+  @Test
+  void whileNobodyKnowsTheSwitchAPageShowsTheOutage() throws Exception {
+    featureState.evict();
+    when(backendApiClient.get(eq("/api/v1/trade-routes/state"), anyClass()))
+        .thenThrow(new BackendServiceException("down", null, 503));
+
+    mockMvc
+        .perform(get("/trade-routes").locale(Locale.GERMAN))
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(result ->
+            assertThat(result.getResponse().getContentAsString())
+                .doesNotContain("nicht eingeschaltet", "id=\"route-"));
   }
 
   private void switched(boolean on) {

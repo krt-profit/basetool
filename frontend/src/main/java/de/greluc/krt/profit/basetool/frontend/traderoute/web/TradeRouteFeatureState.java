@@ -32,8 +32,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Whether the route tool is switched on (REQ-TRADE-168), read from the backend and remembered for a
- * short while, because the sidebar asks on every page. A failed read answers {@code false} and is
- * not remembered.
+ * short while, because the sidebar asks on every page. A failed read is not remembered.
  */
 @Component
 @RequiredArgsConstructor
@@ -43,26 +42,43 @@ public class TradeRouteFeatureState {
   /** How long a successful answer is kept. */
   static final Duration TTL = Duration.ofSeconds(30);
 
-  /** What a failed read answers. */
-  private static final TradeRouteStateResponse UNKNOWN = new TradeRouteStateResponse(false, 0);
+  /** The status that stands for an answer without a body. */
+  private static final int BAD_GATEWAY = 502;
 
   private final TradeRouteBackendClient tradeRoutes;
 
   private volatile Remembered remembered;
 
   /**
-   * Tells whether the pages of the route tool are shown.
+   * Tells whether other pages offer the route tool. A failed read hides it.
    *
    * @return {@code true} while the backend says the tool is on
    */
   public boolean enabled() {
+    try {
+      return isOn();
+    } catch (BackendServiceException e) {
+      SectionFallback.rethrowIfReauthenticationRequired(e);
+      log.debug("Trade route state unavailable: {}", e.getMessage());
+      return false;
+    }
+  }
+
+  /**
+   * Tells whether the pages of the route tool open.
+   *
+   * @return {@code true} while the backend says the tool is on
+   * @throws BackendServiceException when nobody knows, which is an outage and no switched-off tool
+   */
+  boolean isOn() {
     return current().enabled();
   }
 
   /**
    * Tells how many saved routes a member may have.
    *
-   * @return the limit, 0 while the state cannot be read
+   * @return the limit
+   * @throws BackendServiceException when the state cannot be read
    */
   public int savedRouteLimit() {
     return current().savedRouteLimit();
@@ -73,18 +89,13 @@ public class TradeRouteFeatureState {
     if (last != null && last.until().isAfter(Instant.now())) {
       return last.state();
     }
-    try {
-      TradeRouteStateResponse state = tradeRoutes.state();
-      if (state == null) {
-        return UNKNOWN;
-      }
-      remembered = new Remembered(state, Instant.now().plus(TTL));
-      return state;
-    } catch (BackendServiceException e) {
-      SectionFallback.rethrowIfReauthenticationRequired(e);
-      log.debug("Trade route state unavailable: {}", e.getMessage());
-      return UNKNOWN;
+    TradeRouteStateResponse state = tradeRoutes.state();
+    if (state == null) {
+      throw new BackendServiceException(
+          "The trade route state came without a body", null, BAD_GATEWAY);
     }
+    remembered = new Remembered(state, Instant.now().plus(TTL));
+    return state;
   }
 
   /** Forgets the remembered answer, as an admin has just changed the switch. */

@@ -86,7 +86,7 @@ public class TradeRoutePageController {
    */
   @ModelAttribute("routesLiveSyncTopic")
   public @Nullable String liveSyncTopic(@AuthenticationPrincipal @Nullable OidcUser principal) {
-    if (!featureState.enabled()) {
+    if (!featureState.isOn()) {
       throw new TradeRoutesSwitchedOffException();
     }
     String memberId = CurrentUser.userIdText(principal);
