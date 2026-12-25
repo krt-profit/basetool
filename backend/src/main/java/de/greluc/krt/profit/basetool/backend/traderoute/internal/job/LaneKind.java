@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequestLimits;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import java.time.Duration;
@@ -44,9 +45,6 @@ enum LaneKind {
       TradeRouteProblemCode.TRADE_ROUTE_FAST_LANE_BUSY,
       "error.traderoute.jobs.fastLaneBusy",
       Duration.ofSeconds(2));
-
-  /** From more stops on a job is a long one. */
-  private static final int MOST_STOPS_OF_A_SHORT_JOB = 5;
 
   private final TradeRouteProblemCode refusal;
   private final String messageKey;
@@ -74,7 +72,7 @@ enum LaneKind {
    * @return whether it is a long one
    */
   static boolean isLong(int stops) {
-    return stops > MOST_STOPS_OF_A_SHORT_JOB;
+    return stops > RouteRequestLimits.SHORT_SEARCH_STOPS;
   }
 
   /**

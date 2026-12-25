@@ -116,14 +116,18 @@ final class JobLane {
   }
 
   private synchronized void enqueue(@NotNull Place place) {
+    waiting.add(positionFor(place), place);
+    dispatch();
+  }
+
+  private int positionFor(@NotNull Place place) {
     int position = waiting.size();
     if (rules.webFirst() && !place.isOfExchange()) {
       while (position > 0 && waiting.get(position - 1).isOfExchange()) {
         position--;
       }
     }
-    waiting.add(position, place);
-    dispatch();
+    return position;
   }
 
   private synchronized boolean leave(@NotNull Place place) {
@@ -132,6 +136,14 @@ final class JobLane {
       present.remove(place);
     }
     return waited;
+  }
+
+  private synchronized int aheadOf(@NotNull Place place) {
+    if (place.started) {
+      return 0;
+    }
+    int waits = waiting.indexOf(place);
+    return running + (waits < 0 ? positionFor(place) : waits);
   }
 
   private void dispatch() {
@@ -211,6 +223,15 @@ final class JobLane {
      */
     boolean giveUp() {
       return leave(this);
+    }
+
+    /**
+     * Counts the jobs that run or wait before this one.
+     *
+     * @return their number, 0 once the job has begun
+     */
+    int ahead() {
+      return aheadOf(this);
     }
 
     private boolean isOfExchange() {

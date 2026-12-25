@@ -35,7 +35,7 @@ class LocalRunTest {
 
   private final LocalRun run =
       new LocalRun(
-          RouteRun.queued(TestTasks.NEVER),
+          RouteRun.queued(TestTasks.NEVER, 0),
           mock(JobTicket.class),
           mock(RouteWork.class),
           mock(JobLane.Place.class));
