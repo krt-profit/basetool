@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.CommodityAdmission;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RatingAdmission;
@@ -28,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQue
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.TerminalAdmission;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.Underway;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.CargoPlan;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -41,7 +43,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
@@ -72,8 +76,9 @@ public record RouteMarket(
   @NotNull
   public static RouteMarket of(@NotNull RouteQuery query, @NotNull RouteSnapshot snapshot) {
     List<RouteTerminal> terminals = admittedTerminals(query, snapshot);
-    List<RouteOffer> rows = admittedRows(query, snapshot, terminals);
-    List<RouteCommodity> commodities = tradableBothWays(rows, snapshot);
+    Set<UUID> aboard = aboard(query.underway());
+    List<RouteOffer> rows = admittedRows(query, snapshot, terminals, aboard);
+    List<RouteCommodity> commodities = tradableBothWays(rows, snapshot, aboard);
     Map<UUID, Integer> numbers = new HashMap<>();
     for (RouteCommodity commodity : commodities) {
       numbers.put(commodity.id(), numbers.size());
@@ -86,13 +91,50 @@ public record RouteMarket(
       }
     }
     Set<UUID> named = query.namedTerminalIds();
-    List<StopCandidate> stops =
+    Stream<StopCandidate> stops =
         terminals.stream()
             .filter(stop -> byTerminal.containsKey(stop.id()) || named.contains(stop.id()))
             .map(stop ->
-                byTerminal.getOrDefault(stop.id(), new Rows()).candidate(stop, query.plannedRuns()))
-            .toList();
-    return new RouteMarket(stops, commodities);
+                byTerminal
+                    .getOrDefault(stop.id(), new Rows())
+                    .candidate(stop, query.plannedRuns()));
+    return new RouteMarket(
+        Stream.concat(stops, Stream.ofNullable(query.underway()).map(RouteMarket::cargoAboard))
+            .toList(),
+        commodities);
+  }
+
+  @NotNull
+  private static Set<UUID> aboard(@Nullable Underway underway) {
+    return underway == null
+        ? Set.of()
+        : underway.cargo().stream()
+            .map(Underway.Cargo::commodityId)
+            .collect(Collectors.toUnmodifiableSet());
+  }
+
+  /** Stands in for the terminal a flight under way starts at. */
+  @NotNull
+  private static StopCandidate cargoAboard(@NotNull Underway underway) {
+    return StopCandidate.of(
+        new RouteTerminal(
+            Underway.ABOARD,
+            null,
+            underway.placeId(),
+            LocationKind.OTHER,
+            Set.of(),
+            null,
+            false,
+            null,
+            null),
+        Map.of(),
+        Map.of(),
+        1);
+  }
+
+  /** Whether a stop stands for the cargo aboard. */
+  boolean isAboard(int stop) {
+    return stops.get(stop).terminal().id().equals(Underway.ABOARD);
   }
 
   /**
@@ -177,12 +219,16 @@ public record RouteMarket(
         .toList();
   }
 
-  /** Finds the rows of the admitted terminals; one without a loading mode trades nothing. */
+  /**
+   * Finds the rows of the admitted terminals; one without a loading mode trades nothing. What is
+   * aboard may be sold whatever the commodity filters.
+   */
   @NotNull
   private static List<RouteOffer> admittedRows(
       @NotNull RouteQuery query,
       @NotNull RouteSnapshot snapshot,
-      @NotNull List<RouteTerminal> terminals) {
+      @NotNull List<RouteTerminal> terminals,
+      @NotNull Set<UUID> aboard) {
     Set<UUID> trading =
         terminals.stream()
             .filter(stop -> !stop.loadingModes().isEmpty())
@@ -196,7 +242,9 @@ public record RouteMarket(
             .map(RouteCommodity::id)
             .collect(Collectors.toSet());
     return snapshot.offers().stream()
-        .filter(row -> commodities.contains(row.commodityId()))
+        .filter(row ->
+            commodities.contains(row.commodityId())
+                || (row.side() == TradeSide.SALE && aboard.contains(row.commodityId())))
         .filter(row -> trading.contains(row.terminalId()))
         .filter(row -> row.likely() || !query.offers().probablyAvailableOnly())
         .filter(row -> thresholds.admitsAvailability(snapshot.ratings().availabilityOf(row)))
@@ -206,8 +254,10 @@ public record RouteMarket(
 
   @NotNull
   private static List<RouteCommodity> tradableBothWays(
-      @NotNull Collection<RouteOffer> rows, @NotNull RouteSnapshot snapshot) {
-    Set<UUID> bought = new HashSet<>();
+      @NotNull Collection<RouteOffer> rows,
+      @NotNull RouteSnapshot snapshot,
+      @NotNull Set<UUID> aboard) {
+    Set<UUID> bought = new HashSet<>(aboard);
     Set<UUID> sold = new HashSet<>();
     for (RouteOffer row : rows) {
       (row.side() == TradeSide.PURCHASE ? bought : sold).add(row.commodityId());
