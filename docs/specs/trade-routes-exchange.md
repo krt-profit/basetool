@@ -330,6 +330,7 @@ marks that come from a loadout; for one without, that hangar ships count with th
   (`.plan`) carries a share code. Each starts a re-plan-cargo job on the stored stops with current
   data (fast lane), with the deviations against the stored snapshot marked, as the web opens them.
 - An optional ship list replaces the stored one ("compute with my ship"); it changes no stop.
+- A job the client may not read is stopped, and the route does not count as opened.
 - A saved route in which a stored loadout counts needs `exchange.loadouts.read` (REQ-LXCH-010).
 - Opening a saved route refreshes its snapshot and "last opened" with the conditional write-back of
   REQ-TRADE-086; opening a shared route writes nothing.

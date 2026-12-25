@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.api;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -55,6 +56,8 @@ public interface RoutePlanning {
    * @param channel the channel the job belongs to
    * @param routeId the saved route
    * @param ships the ships to count with, empty for the route's own
+   * @param admission looks at the job before the route counts as opened; what it throws stops the
+   *     job and reaches the caller
    * @return the job, whose result names the deviations from the snapshot
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the member has no
    *     such route
@@ -66,7 +69,8 @@ public interface RoutePlanning {
       @NotNull UUID memberId,
       @NotNull RouteJobChannel channel,
       @NotNull UUID routeId,
-      @NotNull List<RouteShipEntry> ships);
+      @NotNull List<RouteShipEntry> ships,
+      @NotNull Consumer<RouteJob> admission);
 
   /**
    * Computes a shared route anew on its stops and stores nothing (REQ-TRADE-091).

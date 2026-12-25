@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRout
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.shared.SharedRouteOpening;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Service;
@@ -69,12 +70,24 @@ class ChannelRoutePlanning implements RoutePlanning {
       @NotNull UUID memberId,
       @NotNull RouteJobChannel channel,
       @NotNull UUID routeId,
-      @NotNull List<RouteShipEntry> ships) {
+      @NotNull List<RouteShipEntry> ships,
+      @NotNull Consumer<RouteJob> admission) {
     JobOwner owner = new JobOwner(memberId, channel);
+    Consumer<RouteJob> stopping = job -> admit(job, owner, admission);
     return (ships.isEmpty()
-            ? savedRoutes.open(owner, routeId)
-            : savedRoutes.openWith(owner, routeId, ships))
+            ? savedRoutes.open(owner, routeId, stopping)
+            : savedRoutes.openWith(owner, routeId, ships, stopping))
         .job();
+  }
+
+  private void admit(
+      @NotNull RouteJob job, @NotNull JobOwner owner, @NotNull Consumer<RouteJob> admission) {
+    try {
+      admission.accept(job);
+    } catch (RuntimeException refused) {
+      jobs.stop(job.id(), owner);
+      throw refused;
+    }
   }
 
   @NotNull
