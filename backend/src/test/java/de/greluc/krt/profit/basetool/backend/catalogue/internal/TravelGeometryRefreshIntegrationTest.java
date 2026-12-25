@@ -78,6 +78,7 @@ class TravelGeometryRefreshIntegrationTest {
     object.setPositionX(1.0);
     object.setPositionY(2.0);
     object.setPositionZ(3.0);
+    object.setVisibilityOverride(StarmapVisibilityOverride.VISIBLE);
     StarmapObject stored = objects.saveAndFlush(object);
     committed.place(stored.getId());
     return stored;
