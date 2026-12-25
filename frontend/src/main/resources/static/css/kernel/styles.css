@@ -3528,9 +3528,7 @@
     }
 
     .nav-star:hover:not(:disabled),
-    .nav-star[aria-pressed='true'],
-    .nav-start-page:hover:not(:disabled),
-    .nav-start-page[aria-pressed='true'] {
+    .nav-star[aria-pressed='true'] {
         border-color: var(--color-primary);
         color: var(--color-primary);
     }
@@ -5831,6 +5829,7 @@
 
     a:focus-visible,
     .btn:focus-visible,
+    .krt-toggle:focus-visible,
     input:focus-visible,
     select:focus-visible,
     textarea:focus-visible,
@@ -8141,6 +8140,72 @@
         }
     }
 
+    .krt-toggles {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+        margin: 0;
+        padding: 0;
+    }
+    .krt-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--space-2);
+        box-sizing: border-box;
+        max-width: 100%;
+        min-height: var(--touch-target);
+        padding: var(--space-1) var(--space-3);
+        background-color: var(--control-bg);
+        border: 1px solid var(--control-border);
+        color: var(--control-fg);
+        font: inherit;
+        font-size: var(--fs-sm);
+        font-weight: var(--fw-bold);
+        line-height: 1.25;
+        overflow-wrap: anywhere;
+        cursor: pointer;
+        transition:
+            background-color 0.2s ease,
+            color 0.2s ease;
+    }
+    .krt-toggle:hover {
+        background-color: var(--control-bg-hover);
+        color: var(--color-white);
+    }
+    .krt-toggle:disabled {
+        background-color: var(--control-bg);
+        color: var(--control-fg);
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
+    :is(.krt-toggle, .btn:not(.nav-star))[aria-pressed='true'] {
+        background-color: var(--control-bg);
+        background-image: linear-gradient(var(--control-selected-bg) 0 0);
+        border-color: var(--control-selected-border);
+        box-shadow: inset 0 -3px 0 0 var(--control-selected-border);
+        color: var(--control-selected-fg);
+    }
+    :is(.krt-toggle, .btn:not(.nav-star))[aria-pressed='true']:hover:not(:disabled) {
+        --control-selected-border: var(--color-accent-light);
+
+        background-color: var(--control-bg-hover);
+        color: var(--color-white);
+    }
+    @media (forced-colors: active) {
+        :is(.krt-toggle, .btn:not(.nav-star))[aria-pressed='true'] {
+            border-bottom: 4px solid Highlight;
+        }
+
+        .btn:not(.nav-star)[aria-pressed='true'] {
+            padding-bottom: calc(var(--space-2) - 3px);
+        }
+
+        :is(.krt-toggle, .btn-xs, .btn-icon:not(.nav-star))[aria-pressed='true'] {
+            padding-bottom: calc(var(--space-1) - 3px);
+        }
+    }
+
     .btn.is-filtered {
         border-color: var(--color-primary);
         color: var(--color-accent-light);
@@ -9374,6 +9439,7 @@
     select,
     textarea,
     .krt-segmented,
+    .krt-toggle,
     .pagination .page-btn,
     .chip-select,
     .multi-select-header,

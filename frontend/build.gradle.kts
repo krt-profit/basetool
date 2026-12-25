@@ -1266,12 +1266,28 @@ val testShortcutsJs =
 val testNavRailJs =
   registerNodeScriptTest(
     "testNavRailJs",
-    "Regression tests for the icon rail: a rail item that survives a navigation refresh is bound once.",
+    "Regression tests for the icon rail: a rail item that survives a navigation refresh is bound once, the shield keeps its name.",
     "scripts/nav-rail.test.mjs",
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
     inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/nav-rail.js"))
+  }
+
+val testNavToggleNamesJs =
+  registerNodeScriptTest(
+    "testNavToggleNamesJs",
+    "Tests for the star and the start-page button: a press changes the state, never the name.",
+    "scripts/nav-toggle-names.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/nav-favourites.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/nav-start-page.js"),
+    )
   }
 
 val testSearchJs =
@@ -2173,6 +2189,7 @@ tasks.named("check").configure {
     testReorderJs,
     testShortcutsJs,
     testNavRailJs,
+    testNavToggleNamesJs,
     testFavouriteOrderJs,
     testBoardSyncJs,
     testBankLiveSyncJs,

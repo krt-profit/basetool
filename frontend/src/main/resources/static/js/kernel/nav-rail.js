@@ -247,10 +247,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         if (adminButton instanceof HTMLElement) {
             adminButton.setAttribute('aria-pressed', String(admin));
-            adminButton.setAttribute(
-                'aria-label',
-                (admin ? adminButton.dataset.labelLeave : adminButton.dataset.labelEnter) || '',
-            );
         }
         close(false);
     };
