@@ -761,7 +761,7 @@ class P4kPledgeReconcilerIntegrationTest {
 
     pledgeReconciler.reconcile(catalogue, preview);
 
-    P4kImportContext applied = apply(catalogue, true);
+    P4kImportContext applied = applyOfAStoredRun(catalogue);
     applied.stamp(P4kKind.SHIP, record, stamped, guid);
     pledgeReconciler.reconcile(catalogue, applied);
     assertThat(applied.getReport().reviews())
@@ -788,7 +788,7 @@ class P4kPledgeReconcilerIntegrationTest {
     pledgeReconciler.reconcile(catalogue, preview);
 
     assertThat(shipTypeRepository.findByNameIgnoreCase(TAG + " Created")).isEmpty();
-    P4kImportContext applied = apply(catalogue, true);
+    P4kImportContext applied = applyOfAStoredRun(catalogue);
     ShipType created = newShip("Created");
     applied.stamp(P4kKind.SHIP, record, created, guid);
     shipTypeRepository.saveAndFlush(created);
@@ -1097,12 +1097,31 @@ class P4kPledgeReconcilerIntegrationTest {
   @NotNull
   private static P4kImportContext apply(
       @NotNull P4kCatalogue catalogue, boolean createItemsAndShips) {
+    return apply(catalogue, UUID.randomUUID(), createItemsAndShips);
+  }
+
+  /**
+   * Starts an apply that creates and whose run is stored, as a stamped row refers to it.
+   *
+   * @param catalogue the catalogue
+   * @return the run's context
+   */
+  @NotNull
+  private P4kImportContext applyOfAStoredRun(@NotNull P4kCatalogue catalogue) {
+    UUID runId = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO p4k_import_run (id, channel, build_branch, build_version, change_number,"
+            + " build_id, created_by, applied_at) VALUES (?, 'LIVE', 'sc-alpha-4.4', '4.4.0', 1,"
+            + " 'pledge-test', 'pledge-test', now())",
+        runId);
+    return apply(catalogue, runId, true);
+  }
+
+  @NotNull
+  private static P4kImportContext apply(
+      @NotNull P4kCatalogue catalogue, @NotNull UUID runId, boolean createItemsAndShips) {
     return P4kImportContext.forApply(
-        catalogue,
-        NOW,
-        UUID.randomUUID(),
-        new P4kApplyChoices(createItemsAndShips, false, false),
-        Set.of());
+        catalogue, NOW, runId, new P4kApplyChoices(createItemsAndShips, false, false), Set.of());
   }
 
   @NotNull

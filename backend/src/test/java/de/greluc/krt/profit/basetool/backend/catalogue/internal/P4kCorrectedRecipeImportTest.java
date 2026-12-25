@@ -320,10 +320,10 @@ class P4kCorrectedRecipeImportTest {
     final List<P4kImportChange> preview =
         runs.previewWithReport(P4kTestCatalogues.bytes(root)).changes();
 
-    final List<P4kImportChange> first = P4kImportRuns.report(changeRepository, apply());
+    final List<P4kImportChange> first = P4kImportRuns.report(changeRepository, apply(true));
     final P4kValueOrigins origins = blueprint.getP4kValueOrigins();
     final P4kBlueprintRecipe stored = stored();
-    final List<P4kImportChange> second = P4kImportRuns.report(changeRepository, apply());
+    final List<P4kImportChange> second = P4kImportRuns.report(changeRepository, apply(true));
 
     assertThat(P4kImportRuns.lines(ofArms(first), P4kKind.BLUEPRINT))
         .isEqualTo(P4kImportRuns.lines(ofArms(preview), P4kKind.BLUEPRINT));
@@ -368,7 +368,13 @@ class P4kCorrectedRecipeImportTest {
 
   @NotNull
   private UUID apply() {
-    return Objects.requireNonNull(runs.apply(P4kTestCatalogues.bytes(root), false).runId());
+    return apply(false);
+  }
+
+  @NotNull
+  private UUID apply(boolean createItemsAndShips) {
+    return Objects.requireNonNull(
+        runs.apply(P4kTestCatalogues.bytes(root), createItemsAndShips).runId());
   }
 
   @NotNull
