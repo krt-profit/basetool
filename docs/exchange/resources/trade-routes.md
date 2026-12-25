@@ -108,7 +108,7 @@ the value of a fresh form in the Basetool, never of the member's last one.
 - A hangar ship counts with its **default loadout**, and `defaultLoadouts` in the job says so.
   Asking for `ACTIVE` or a stored loadout is `403 SCOPE_MISSING`.
 - `maxStops` is 2 up to the search limit, 10 by default; above it:
-  `400 TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT`.
+  `400 TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT`, above 100 `400 SCHEMA_INVALID`.
 - `objective` is `MAX_PROFIT`, with an optional `timeLimitMinutes`, `PROFIT_PER_HOUR`, or
   `FASTEST`, which needs `minimumProfit`. Left out, it is profit per hour, or maximum profit while
   a ship has no known quantum drive.

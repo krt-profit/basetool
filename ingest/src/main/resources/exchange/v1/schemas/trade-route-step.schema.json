@@ -31,7 +31,7 @@
         },
         "stops": {
           "type": "array",
-          "maxItems": 200,
+          "maxItems": 100,
           "items": {
             "$ref": "#/$defs/stop"
           },
@@ -87,7 +87,7 @@
         },
         "stops": {
           "type": "array",
-          "maxItems": 200,
+          "maxItems": 100,
           "items": {
             "$ref": "#/$defs/stop"
           },
@@ -134,7 +134,7 @@
         },
         "stops": {
           "type": "array",
-          "maxItems": 200,
+          "maxItems": 100,
           "items": {
             "$ref": "#/$defs/stop"
           },
@@ -151,7 +151,7 @@
         "position": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 200,
+          "maximum": 100,
           "description": "The index the new stop would have."
         },
         "priorCargo": {
@@ -186,7 +186,7 @@
         },
         "stops": {
           "type": "array",
-          "maxItems": 200,
+          "maxItems": 100,
           "items": {
             "$ref": "#/$defs/stop"
           },
@@ -203,7 +203,7 @@
         "stop": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 200,
+          "maximum": 100,
           "description": "The index of the stop to load at."
         }
       },
@@ -294,13 +294,13 @@
         "buyStop": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 200,
+          "maximum": 100,
           "description": "The index of the stop it is bought at."
         },
         "sellStop": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 200,
+          "maximum": 100,
           "description": "The index of the later stop it is sold at."
         },
         "scu": {

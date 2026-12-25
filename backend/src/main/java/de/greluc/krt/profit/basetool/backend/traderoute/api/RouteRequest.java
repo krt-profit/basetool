@@ -65,12 +65,13 @@ import org.jetbrains.annotations.Unmodifiable;
 public record RouteRequest(
     @With @NotNull @NotEmpty @Size(max = RouteRequestLimits.MAX_SHIPS)
         List<@NotNull @Valid RouteShipEntry> ships,
-    @Nullable @Min(RouteRequestLimits.MIN_STOPS) Integer maxStops,
+    @Nullable @Min(RouteRequestLimits.MIN_STOPS) @Max(RouteRequestLimits.MAX_STOPS)
+        Integer maxStops,
     boolean roundTrip,
     @With @Nullable UUID startTerminalId,
     @With @Nullable UUID endTerminalId,
     @With @Nullable RouteObjective objective,
-    @Nullable @Min(1) Integer timeLimitMinutes,
+    @Nullable @Min(1) @Max(RouteRequestLimits.MAX_TIME_LIMIT_MINUTES) Integer timeLimitMinutes,
     @Nullable @Min(1) @Max(RouteRequestLimits.MAX_AUEC) Long minimumProfit,
     @Valid RoutePlaceFilters places,
     @With @Unmodifiable @Size(max = DtoConstraints.MAX_LISTED) Set<@NotNull UUID> forcedTerminalIds,

@@ -39,10 +39,10 @@ schemas refuse them.
 
 ## Stops and marks
 
-- `stops` is the whole new sequence in flying order, a round trip without its return, each terminal
-  once. The server works out what was removed, inserted and moved. A removed start, end or forced
-  terminal leaves the request; an inserted terminal the filters exclude is let in and marked
-  `FAILS_FILTER`. A sequence that breaks a rule is `400 TRADE_ROUTE_STOPS_INVALID`.
+- `stops` is the whole new sequence in flying order, at most 100, a round trip without its return,
+  each terminal once. The server works out what was removed, inserted and moved. A removed start,
+  end or forced terminal leaves the request; an inserted terminal the filters exclude is let in and
+  marked `FAILS_FILTER`. A sequence that breaks a rule is `400 TRADE_ROUTE_STOPS_INVALID`.
 - `pinned` keeps a stop at its position when the rest is optimised. Left out, it stays as in the
   base; a terminal the base does not have is pinned.
 - `marks` holds everything the member found at the terminals: what is left of a commodity to buy or
@@ -92,5 +92,5 @@ A position outside the route is `400 TRADE_ROUTE_POSITION_INVALID`.
 ## Loading more at a stop
 
 `alternatives` needs a base and the index of the `stop`. Each entry names a commodity, the later
-stop that buys it, how much fits beside the plan and what it adds. Take some with `replan` and
-`taken`.
+stop that buys it, how much fits beside the plan and what it adds, the one that adds most first and
+at most 1000. Take some with `replan` and `taken`.

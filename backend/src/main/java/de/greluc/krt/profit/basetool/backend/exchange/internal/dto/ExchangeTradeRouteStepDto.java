@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import de.greluc.krt.profit.basetool.backend.kernel.DtoConstraints;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequestLimits;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -36,9 +38,6 @@ import org.jetbrains.annotations.Nullable;
  * sends only what changes; one without a base sends the request and the stops.
  */
 public sealed interface ExchangeTradeRouteStepDto {
-
-  /** The longest list a step carries. */
-  int MAX_LISTED = 500;
 
   /**
    * Names the route the step starts from.
@@ -150,11 +149,14 @@ public sealed interface ExchangeTradeRouteStepDto {
   record ExchangeTradeRouteReplanDto(
       @Nullable @Valid ExchangeTradeRouteBaseDto base,
       @Nullable @Valid ExchangeTradeRouteRequestDto request,
-      @Nullable @Size(max = MAX_LISTED) List<@NotNull @Valid ExchangeTradeStepStopDto> stops,
-      @Nullable @Size(max = MAX_LISTED) List<@NotNull @Valid ExchangeTradeStepMarkDto> marks,
+      @Nullable @Size(max = RouteRequestLimits.MAX_STOPS)
+          List<@NotNull @Valid ExchangeTradeStepStopDto> stops,
+      @Nullable @Size(max = DtoConstraints.MAX_LISTED)
+          List<@NotNull @Valid ExchangeTradeStepMarkDto> marks,
       @Nullable PlanMode mode,
       @Nullable PriorCargo priorCargo,
-      @Nullable @Size(min = 1, max = MAX_LISTED) List<@NotNull @Valid ExchangeTradeTakenDto> taken)
+      @Nullable @Size(min = 1, max = DtoConstraints.MAX_LISTED)
+          List<@NotNull @Valid ExchangeTradeTakenDto> taken)
       implements ExchangeTradeRouteStepDto {
 
     /**
@@ -184,8 +186,10 @@ public sealed interface ExchangeTradeRouteStepDto {
   record ExchangeTradeRouteOptimiseDto(
       @NotNull @Valid ExchangeTradeRouteBaseDto base,
       @Nullable @Valid ExchangeTradeRouteRequestDto request,
-      @Nullable @Size(max = MAX_LISTED) List<@NotNull @Valid ExchangeTradeStepStopDto> stops,
-      @Nullable @Size(max = MAX_LISTED) List<@NotNull @Valid ExchangeTradeStepMarkDto> marks)
+      @Nullable @Size(max = RouteRequestLimits.MAX_STOPS)
+          List<@NotNull @Valid ExchangeTradeStepStopDto> stops,
+      @Nullable @Size(max = DtoConstraints.MAX_LISTED)
+          List<@NotNull @Valid ExchangeTradeStepMarkDto> marks)
       implements ExchangeTradeRouteStepDto {}
 
   /**
@@ -202,8 +206,10 @@ public sealed interface ExchangeTradeRouteStepDto {
   record ExchangeTradeRouteCandidatesDto(
       @Nullable @Valid ExchangeTradeRouteBaseDto base,
       @Nullable @Valid ExchangeTradeRouteRequestDto request,
-      @Nullable @Size(max = MAX_LISTED) List<@NotNull @Valid ExchangeTradeStepStopDto> stops,
-      @Nullable @Size(max = MAX_LISTED) List<@NotNull @Valid ExchangeTradeStepMarkDto> marks,
+      @Nullable @Size(max = RouteRequestLimits.MAX_STOPS)
+          List<@NotNull @Valid ExchangeTradeStepStopDto> stops,
+      @Nullable @Size(max = DtoConstraints.MAX_LISTED)
+          List<@NotNull @Valid ExchangeTradeStepMarkDto> marks,
       @NotNull @Min(0) Integer position,
       @Nullable PriorCargo priorCargo,
       @Nullable @Valid ExchangeTradeRefDto soldCommodity)
@@ -221,8 +227,10 @@ public sealed interface ExchangeTradeRouteStepDto {
   record ExchangeTradeRouteAlternativesDto(
       @NotNull @Valid ExchangeTradeRouteBaseDto base,
       @Nullable @Valid ExchangeTradeRouteRequestDto request,
-      @Nullable @Size(max = MAX_LISTED) List<@NotNull @Valid ExchangeTradeStepStopDto> stops,
-      @Nullable @Size(max = MAX_LISTED) List<@NotNull @Valid ExchangeTradeStepMarkDto> marks,
+      @Nullable @Size(max = RouteRequestLimits.MAX_STOPS)
+          List<@NotNull @Valid ExchangeTradeStepStopDto> stops,
+      @Nullable @Size(max = DtoConstraints.MAX_LISTED)
+          List<@NotNull @Valid ExchangeTradeStepMarkDto> marks,
       @NotNull @Min(0) Integer stop)
       implements ExchangeTradeRouteStepDto {}
 }

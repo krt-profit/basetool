@@ -190,7 +190,7 @@
               "type": "null"
             }
           ],
-          "description": "What else the stop can load, the best first; null for every other kind of job."
+          "description": "What else the stop can load, the best first, at most 1000; null for every other kind of job."
         }
       },
       "required": [
