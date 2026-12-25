@@ -274,7 +274,7 @@ function cargo(trade, { index, terminalId }, deviation, source) {
 function perShip({ trades = [] }, source) {
     const ships = source.job.ships ?? [];
     if (ships.length < 2) return null;
-    return krtHtml`<details class="route-per-ship"><summary>${routeText('perShip')}</summary><ul>${ships.map(
+    return krtHtml`<details class="route-group route-per-ship"><summary><span class="route-group__name">${routeText('perShip')}</span></summary><ul>${ships.map(
         (_ship, index) => {
             const own = trades.filter(({ scuPerShip = [] }) => (scuPerShip[index] ?? 0) > 0);
             const jobs = own

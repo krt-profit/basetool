@@ -109,7 +109,7 @@ function reasons({ stop, onward, movedSales = [], addedPurchases = [], changedLi
         : changedLines > 0
           ? [countText('candidate.changes', changedLines)]
           : [];
-    return krtHtml`<details class="route-candidate__reasons"><summary>${routeText('candidate.reasons')}</summary>
+    return krtHtml`<details class="route-group route-candidate__reasons"><summary><span class="route-group__name">${routeText('candidate.reasons')}</span></summary>
         ${sales.length > 0 ? krtHtml`<h5>${routeText('candidate.sells')}</h5><ul>${sales.map(line)}</ul>` : ''}
         ${purchases.length > 0 ? krtHtml`<h5>${routeText('candidate.buys')}</h5><ul>${purchases.map(line)}</ul>` : ''}
         ${

@@ -61,7 +61,9 @@
                     <tbody></tbody>
                 </table>
             </div>
-            <p id="rating-none" class="text-muted" role="status" hidden th:text="#{traderoute.ratings.mine.empty}">Du hast keine Meldung, die noch z&auml;hlt.</p>
+            <div id="rating-none" role="status" hidden>
+                <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='traderoute.ratings.mine.empty.title', textKey='traderoute.ratings.mine.empty.text')}"></th:block>
+            </div>
         </th:block>
 
         <div class="form-hint rating-hint">
