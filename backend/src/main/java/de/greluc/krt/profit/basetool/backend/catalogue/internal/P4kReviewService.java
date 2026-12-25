@@ -90,6 +90,11 @@ public class P4kReviewService {
   /** This service's proxy, so a resolution's transaction runs inside the lock. */
   private final ObjectProvider<P4kReviewService> self;
 
+  /** The refusal while another run or admin holds the lock. */
+  static final String BUSY =
+      "A P4K import, a Wiki or UEX sync or another admin's change is running;"
+          + " review once it has finished.";
+
   /** The holder name a resolution shows in the {@link SyncCoordinator} log lines. */
   static final String RESOLVE_LOCK_LABEL = "P4K review resolution";
 
@@ -176,8 +181,7 @@ public class P4kReviewService {
                         .resolveWithinLock(
                             caseId, resolution, categoryId, materialId, version, adminId)));
     if (!ran) {
-      throw new BusinessConflictException(
-          "A P4K import or a Wiki or UEX sync is running; resolve the case once it has finished.");
+      throw new BusinessConflictException(BUSY);
     }
     return Objects.requireNonNull(resolved.get());
   }

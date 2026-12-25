@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -100,6 +101,22 @@ final class StarmapLinkRun {
         found.isEmpty()
             ? P4kReviewReason.STARMAP_LINK_NOT_FOUND
             : P4kReviewReason.STARMAP_LINK_AMBIGUOUS);
+  }
+
+  /**
+   * Returns the objects that may be further candidates of a row but lack a fact the catalogue may
+   * state.
+   *
+   * @param row a city or space station; the rows of the kinds before it must be recorded
+   * @return their GUIDs, none for a row whose star system links to no object
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> doubtful(@NotNull StarmapPlaceRow row) {
+    Map<StarmapPlaceKind, Map<String, UUID>> links = linked.byKind();
+    return row.starSystemLink(links) == null
+        ? Set.of()
+        : candidates.doubtful(row, row.linkedParents(links));
   }
 
   /**

@@ -97,7 +97,8 @@ class StarmapConnectionsTest {
             new StarmapProperties(
                 new StarmapProperties.Grouping(100_000),
                 new StarmapProperties.Measure(10, 60),
-                new StarmapProperties.Shops(30)),
+                new StarmapProperties.Shops(30),
+                new StarmapProperties.Filter(120)),
             JsonMapper.builder().build())
         .read();
   }

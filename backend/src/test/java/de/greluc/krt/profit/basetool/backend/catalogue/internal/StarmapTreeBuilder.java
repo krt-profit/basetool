@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -35,6 +36,7 @@ final class StarmapTreeBuilder {
 
   private final Map<UUID, StarmapObject> objects = new HashMap<>();
   private final Map<UUID, UUID> parents = new HashMap<>();
+  private final Map<UUID, StarmapMatchFacts> facts = new HashMap<>();
 
   /**
    * Adds a placed object.
@@ -62,7 +64,7 @@ final class StarmapTreeBuilder {
    * @return the object
    */
   @NotNull
-  StarmapObject unplaced(@NotNull String name, @NotNull String type, @Nullable UUID parent) {
+  StarmapObject unplaced(@Nullable String name, @Nullable String type, @Nullable UUID parent) {
     StarmapObject object = new StarmapObject();
     object.setId(UUID.randomUUID());
     object.setP4kUuid(UUID.randomUUID());
@@ -74,6 +76,20 @@ final class StarmapTreeBuilder {
     }
     objects.put(object.getP4kUuid(), object);
     return object;
+  }
+
+  /**
+   * Lets the run list an added object without a fact the catalogue may state.
+   *
+   * @param guid the object's GUID
+   * @param fact the fact, which the object must lack
+   */
+  void unread(@NotNull UUID guid, @NotNull StarmapMatchFacts.Fact fact) {
+    StarmapMatchFacts stored = StarmapMatchFacts.stored(objects.get(guid));
+    facts.put(
+        guid,
+        new StarmapMatchFacts(
+            guid, stored.name(), stored.type(), stored.placed(), stored.retired(), Set.of(fact)));
   }
 
   /**
@@ -104,6 +120,6 @@ final class StarmapTreeBuilder {
    */
   @NotNull
   P4kStarmapTree build() {
-    return new P4kStarmapTree(objects, parents);
+    return P4kStarmapTree.of(objects, parents, facts);
   }
 }

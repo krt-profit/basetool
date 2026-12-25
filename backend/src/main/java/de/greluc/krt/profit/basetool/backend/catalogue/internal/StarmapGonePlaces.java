@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository.St
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -84,12 +85,14 @@ final class StarmapGonePlaces {
     }
     Held entry =
         held.computeIfAbsent(
-            place.getLocationId(), _ -> new Held(place, new ArrayList<>(), new TreeSet<>()));
+            place.getLocationId(),
+            _ -> new Held(place, new ArrayList<>(), new TreeSet<>(), new HashSet<>()));
     entry.rows().add(row);
     if (!row.manual()) {
       run.decide(row).found().stream()
           .filter(guid -> !gone.contains(guid))
           .forEach(entry.matches()::add);
+      entry.doubtful().addAll(run.doubtful(row));
     }
     return true;
   }
@@ -107,7 +110,8 @@ final class StarmapGonePlaces {
 
   /**
    * Finds the new object each place follows its station to: the only one its rows match, when it
-   * carries no storage place and no other place matches it.
+   * carries no storage place, no other place matches it and no other object may match the rows by a
+   * fact the catalogue does not give.
    *
    * @param carriers the GUIDs of the objects a storage place sits on
    * @return the new object's GUID by place
@@ -135,11 +139,13 @@ final class StarmapGonePlaces {
    * @param place the place
    * @param rows its city and space-station rows, the city first
    * @param matches the GUIDs of the objects the rows match
+   * @param doubtful the GUIDs of the objects that may match by a fact the catalogue does not give
    */
   record Held(
       @NotNull StationStoragePlaceRow place,
       @NotNull List<StarmapPlaceRow> rows,
-      @NotNull Set<UUID> matches) {
+      @NotNull Set<UUID> matches,
+      @NotNull Set<UUID> doubtful) {
 
     /**
      * Returns the object the rows agree on; the link of a row an admin linked stays the admin's.
@@ -148,7 +154,9 @@ final class StarmapGonePlaces {
      */
     @Nullable
     private UUID onlyMatch() {
-      return matches.size() == 1 && rows.stream().noneMatch(StarmapPlaceRow::manual)
+      return matches.size() == 1
+              && matches.containsAll(doubtful)
+              && rows.stream().noneMatch(StarmapPlaceRow::manual)
           ? matches.iterator().next()
           : null;
     }

@@ -128,6 +128,7 @@
                                      hull=${#strings.trim(makerName + ' ' + typeName)},
                                      named=${ship.name != null and !#strings.isEmpty(#strings.trim(ship.name))},
                                      ins=${ship.insurance},
+                                     locId=${ship.location != null ? ship.location.id : null},
                                      locName=${ship.location != null ? ship.location.name : null},
                                      loaner=${ship.loaner()},
                                      grants=${ship.loanerLinks() != null and !#lists.isEmpty(ship.loanerLinks().grants())}"
@@ -150,13 +151,13 @@
                                         <th:block th:replace="~{catalogue/fragments/type-status :: chips(${ship.shipType})}"></th:block>
                                         <th:block th:if="${loaner}"><span th:replace="~{hangar/fragments/loaner :: tag(${ship})}"></span></th:block>
                                         <span th:unless="${loaner}" class="cell-sub"><span th:text="${named ? hull : #messages.msg('hangar.ship.unnamed')}">Drake Cutlass Black</span><span
-                                              class="hangar-row__loc" th:if="${locName != null}" th:text="' · ' + ${locName}"> · Area18</span></span>
+                                              class="hangar-row__loc" th:if="${locName != null}"> · <span th:replace="~{starmap/fragments/place-map :: name(${locId}, ${locName}, 'stock')}">Area18</span></span></span>
                                         <th:block th:replace="~{hangar/fragments/ship-meta :: shipMeta(${ship})}"></th:block>
                                         <span th:replace="~{hangar/fragments/loaner :: grants(${ship})}"></span>
                                     </span>
                                 </div>
                             </td>
-                            <td class="hangar-cell-loc" th:text="${locName != null ? locName : '–'}">Area18</td>
+                            <td class="hangar-cell-loc"><span th:replace="~{starmap/fragments/place-map :: name(${locId}, ${locName ?: '–'}, 'stock')}">Area18</span></td>
                             <td class="hangar-cell-ins">
                                 <span th:if="${ins == 'LTI'}" class="chip chip--primary" th:text="#{hangar.ship.insurance.lti}">LTI</span>
                                 <span th:if="${ins == '0'}" class="chip chip--muted" th:text="#{hangar.ship.insurance.none}">Keine</span>
@@ -304,7 +305,7 @@
                                         <span class="hangar-fit" th:classappend="${detail.fitted} ? 'hangar-fit--ready'"
                                               ><span class="status-dot" th:classappend="${detail.fitted} ? 'status-dot--on'" aria-hidden="true"></span><span
                                               class="hangar-fit__label" th:text="${detail.fitted} ? #{hangar.status.ready} : #{hangar.status.notReady}">Bereit</span></span>
-                                        <span class="hangar-tree__owner-loc" th:text="${detail.locationName != null ? detail.locationName : '–'}">Area18</span>
+                                        <span class="hangar-tree__owner-loc"><span th:replace="~{starmap/fragments/place-map :: name(${detail.locationId}, ${detail.locationName ?: '–'}, 'stock')}">Area18</span></span>
                                     </div>
                                 </td>
                             </tr>
@@ -370,7 +371,7 @@
                                     <td>
                                         <div class="hangar-tree__owner-meta">
                                             <span class="hangar-concepts__no-status" th:text="#{hangar.squadron.concepts.noStatus}">kein Einsatzstatus</span>
-                                            <span class="hangar-tree__owner-loc" th:text="${detail.locationName != null ? detail.locationName : '–'}">Area18</span>
+                                            <span class="hangar-tree__owner-loc"><span th:replace="~{starmap/fragments/place-map :: name(${detail.locationId}, ${detail.locationName ?: '–'}, 'stock')}">Area18</span></span>
                                         </div>
                                     </td>
                                 </tr>

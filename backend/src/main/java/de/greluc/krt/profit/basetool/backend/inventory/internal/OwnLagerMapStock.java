@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.inventory.internal;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
+import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockCount;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockPage;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockSection;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockSource;
@@ -27,6 +28,7 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 class OwnLagerMapStock implements MapStockSource {
 
   private final InventoryAggregationService lager;
+  private final LagerPlaceRepository lagerPlaces;
   private final AuthHelperService authHelperService;
 
   @Override
@@ -59,5 +62,13 @@ class OwnLagerMapStock implements MapStockSource {
                 page,
                 false))
         .orElse(MapStockPage.EMPTY);
+  }
+
+  @Override
+  @NotNull
+  @Unmodifiable
+  @Transactional(readOnly = true)
+  public List<MapStockCount> places() {
+    return authHelperService.currentUserId().map(lagerPlaces::countOwn).orElse(List.of());
   }
 }

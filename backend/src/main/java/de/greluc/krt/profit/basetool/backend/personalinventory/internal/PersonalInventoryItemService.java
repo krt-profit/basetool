@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.LikePatterns;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
+import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockCount;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -108,6 +109,16 @@ public class PersonalInventoryItemService {
    */
   public @NotNull List<LocationReferenceDto> listItemLocations(@NotNull UUID ownerUserId) {
     return repository.findItemLocations(ownerUserId);
+  }
+
+  /**
+   * Counts the caller's items by the storage place they lie at (REQ-MAP-021).
+   *
+   * @param ownerUserId {@code app_user.id} of the caller
+   * @return each place with an item once
+   */
+  public @NotNull List<MapStockCount> countByLocation(@NotNull UUID ownerUserId) {
+    return repository.countByLocation(ownerUserId);
   }
 
   /**

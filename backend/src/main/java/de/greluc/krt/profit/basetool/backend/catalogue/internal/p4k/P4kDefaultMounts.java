@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
@@ -38,7 +39,7 @@ import org.jetbrains.annotations.Unmodifiable;
  *     them (REQ-P4K-085)
  */
 public record P4kDefaultMounts(
-    @NotNull @Unmodifiable List<P4kVehicleMounts> vehicles,
+    @NotNull @Unmodifiable List<@Valid P4kVehicleMounts> vehicles,
     @NotNull @Unmodifiable Set<String> unknownStates,
     boolean unreadable,
     @NotNull P4kValueOrigin origin) {

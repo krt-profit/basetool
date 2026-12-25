@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportFailure;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJob;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.scmdb.ScmdbProperties;
@@ -32,10 +33,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.ObjectMapper;
 
 /**
  * Runs an enqueued {@link de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJob} on the
@@ -64,7 +65,7 @@ public class P4kImportJobRunner {
   private final P4kImportService importService;
   private final P4kPreviewReportCodec reportCodec;
   private final P4kCatalogueChange catalogueChange;
-  private final ObjectMapper objectMapper;
+  private final P4kImportResultCodec resultCodec;
   private final AuthHelperService authHelperService;
   private final SyncCoordinator syncCoordinator;
   private final CatalogueAdminLiveSync adminLiveSync;
@@ -104,8 +105,11 @@ public class P4kImportJobRunner {
       settle(
           jobId,
           kind,
-          () -> jobService.markSucceeded(jobId, objectMapper.writeValueAsString(result)),
+          () -> jobService.markSucceeded(jobId, resultCodec.encode(result)),
           "succeeded");
+    } catch (P4kImportRefusedException e) {
+      log.warn("P4K import job {} ({}) refused: {}", jobId, kind, e.getMessage());
+      settle(jobId, kind, () -> jobService.markFailed(jobId, e.getReason()), "failed");
     } catch (BadRequestException e) {
       log.warn("P4K import job {} ({}) failed: {}", jobId, kind, e.getMessage());
       settle(jobId, kind, () -> jobService.markFailed(jobId, describe(e)), "failed");
@@ -140,12 +144,40 @@ public class P4kImportJobRunner {
       P4kImportJob job = jobService.getJob(jobId);
       return applyExclusively(
           bytes,
-          new P4kImportService.P4kApplyRequest(jobId, job.getCreatedBy(), P4kApplyChoices.of(job)));
+          new P4kImportService.P4kApplyRequest(
+              jobId, job.getCreatedBy(), P4kApplyChoices.of(job), previewOf(job)));
     }
     P4kImportService.P4kPreview preview = importService.previewImport(bytes);
     jobService.storePreviewReport(
         jobId, reportCodec.encode(preview.changes().stream().map(P4kImportChangeDto::of).toList()));
     return preview.result();
+  }
+
+  /**
+   * Reads the result of the preview an APPLY job applies, and logs when the job's mass-guard box
+   * has no effect without it.
+   *
+   * @param job the APPLY job
+   * @return the result, or {@code null} when the preview is gone or its result cannot be read
+   */
+  @Nullable
+  private P4kImportResultDto previewOf(@NotNull P4kImportJob job) {
+    UUID previewJobId = job.getPreviewJobId();
+    P4kImportResultDto preview =
+        previewJobId == null
+            ? null
+            : jobService
+                .findJob(previewJobId)
+                .map(found -> resultCodec.decode(found.getResultJson()))
+                .orElse(null);
+    if (preview == null && job.isOverrideMassGuard()) {
+      log.warn(
+          "P4K import job {}: the result of preview {} cannot be read, so the mass-guard box"
+              + " releases nothing.",
+          job.getId(),
+          previewJobId);
+    }
+    return preview;
   }
 
   /**
@@ -186,7 +218,7 @@ public class P4kImportJobRunner {
    * @param bytes the payload
    * @param request the APPLY parameters
    * @return the result of the APPLY
-   * @throws SyncLockUnavailableException if a sync held the lock past the coordinator's wait cap
+   * @throws P4kImportRefusedException if a sync held the lock past the coordinator's wait cap
    */
   @NotNull
   private P4kImportResultDto applyExclusively(
@@ -208,7 +240,9 @@ public class P4kImportJobRunner {
             });
     P4kImportResultDto result = applied.get();
     if (!ran || result == null) {
-      throw new SyncLockUnavailableException();
+      throw new P4kImportRefusedException(
+          P4kImportFailure.CATALOGUE_LOCKED,
+          "a Wiki or UEX sync held the catalogue lock past the wait limit");
     }
     return result;
   }
@@ -250,18 +284,6 @@ public class P4kImportJobRunner {
     }
   }
 
-  /** The APPLY could not take the catalogue sync lock within the coordinator's wait cap. */
-  static final class SyncLockUnavailableException extends RuntimeException {
-    private static final long serialVersionUID = 1L;
-
-    /** Creates the exception with the message stored on the failed job. */
-    SyncLockUnavailableException() {
-      super(
-          "A Wiki or UEX sync held the catalogue lock past the wait limit; the APPLY did not run."
-              + " Start it again later.");
-    }
-  }
-
   /**
    * Renders a concise failure reason for the job row: a {@link BadRequestException} carries a
    * user-meaningful message (empty / invalid catalog), anything else is summarized by its type so
@@ -273,8 +295,7 @@ public class P4kImportJobRunner {
   @NotNull
   private String describe(@NotNull Exception e) {
     String message = e.getMessage();
-    if ((e instanceof BadRequestException || e instanceof SyncLockUnavailableException)
-        && message != null) {
+    if (e instanceof BadRequestException && message != null) {
       return message;
     }
     String simple = e.getClass().getSimpleName();

@@ -23,8 +23,11 @@ import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRows;
 import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRowsMover;
 import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRowsReassignment;
 import java.util.List;
+import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 /** The refinery's part of the account merge: the refinery orders follow the member. */
 @Component
@@ -32,12 +35,34 @@ public class RefineryUserReassignment extends OwnedRowsReassignment {
 
   static final int POSITION = 30;
 
+  private final RefineryQueueLiveSync liveSync;
+
   /**
    * Declares the module's columns.
    *
    * @param mover the engine that runs the statements
+   * @param liveSync announces the moved rows
    */
-  public RefineryUserReassignment(@NotNull OwnedRowsMover mover) {
+  public RefineryUserReassignment(
+      @NotNull OwnedRowsMover mover, @NotNull RefineryQueueLiveSync liveSync) {
     super(mover, POSITION, List.of(OwnedRows.of("refinery_order", "owner_id")), List.of());
+    this.liveSync = liveSync;
+  }
+
+  /**
+   * Moves the source's refinery orders onto the target and announces them after the commit.
+   *
+   * @param source the account being emptied
+   * @param target the account being kept
+   * @return what moved, empty when nothing did
+   */
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public @NotNull List<Moved> reassign(@NotNull UUID source, @NotNull UUID target) {
+    List<Moved> moved = super.reassign(source, target);
+    if (!moved.isEmpty()) {
+      liveSync.ordersChanged();
+    }
+    return moved;
   }
 }

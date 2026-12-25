@@ -84,6 +84,32 @@ class P4kReducedDefaultMountsTest {
   }
 
   @Test
+  void aVehicleWithoutAGuid_leavesNoVehicleItsPlace() {
+    P4kDefaultMounts mounts =
+        P4kReducedDefaultMounts.read(
+            present(
+                "{'byVehicle':[{'vehicleGuid':null,'editable':1},{'vehicleGuid':'"
+                    + HORNET
+                    + "','editable':2}]}"));
+
+    assertThat(mounts).isNotNull();
+    assertThat(mounts.unreadable()).isTrue();
+    assertThat(mounts.vehicles()).isEmpty();
+  }
+
+  @Test
+  void aCountThatIsNoNumber_isUnreadable_andTheVehicleKeepsItsPlace() {
+    P4kDefaultMounts mounts =
+        P4kReducedDefaultMounts.read(
+            present(
+                "{'byVehicle':[{'vehicleGuid':'" + HORNET + "','editable':'x','uneditable':2}]}"));
+
+    assertThat(mounts).isNotNull();
+    assertThat(mounts.unreadable()).isTrue();
+    assertThat(mounts.vehicles()).containsExactly(new P4kVehicleMounts(HORNET, 0, 2));
+  }
+
+  @Test
   void anUnknownCountField_isAnUnknownState_onlyWhileItCountsAMount() {
     P4kDefaultMounts mounts =
         P4kReducedDefaultMounts.read(

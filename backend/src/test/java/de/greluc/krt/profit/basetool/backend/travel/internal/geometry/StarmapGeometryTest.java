@@ -75,6 +75,23 @@ class StarmapGeometryTest {
   }
 
   @Test
+  @DisplayName("a body is near a placed object, never near another body or by a stand-in position")
+  void onlyAPlacedObjectHasABodyNear() {
+    StarmapGeometry geometry =
+        StarmapGeometry.of(
+            new TravelFactsBuilder()
+                .moon("rock", new StarmapPosition(0, 0, 0), 1.0, 1.0)
+                .station("orbiter", 10, 0)
+                .unplaced("depot", null, "rock")
+                .build(),
+            new TravelTimes(10, 300));
+
+    assertThat(geometry.bodyNear(id("orbiter"), 10)).isEqualTo(id("rock"));
+    assertThat(geometry.bodyNear(id("depot"), 10)).isNull();
+    assertThat(geometry.bodyNear(id("rock"), 10)).isNull();
+  }
+
+  @Test
   @DisplayName("equal data has the same version and moved data another")
   void theVersionFollowsTheData() {
     String version = geometry(new TravelFactsBuilder().planet("a", 1, 1.0).build()).version();

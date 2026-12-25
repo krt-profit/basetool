@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryOrderDto;
 import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryOrderProvenanceDto;
 import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryOrderStatus;
 import de.greluc.krt.profit.basetool.frontend.support.LayoutResponses;
+import de.greluc.krt.profit.basetool.frontend.support.StarmapPlaces;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Collections;
@@ -80,6 +81,8 @@ class RefineryOrderDetailPatternRenderTest {
 
   /** The order under test. */
   private static final UUID ORDER_ID = UUID.fromString("00000000-0000-0000-0000-000000001042");
+
+  private static final UUID REFINERY = UUID.fromString("00000000-0000-0000-0000-000000001043");
 
   @Autowired private WebApplicationContext context;
 
@@ -217,8 +220,7 @@ class RefineryOrderDetailPatternRenderTest {
         new RefineryOrderDto(
             ORDER_ID,
             new UserReferenceDto(OWNER, "greluc", null, "greluc", 0),
-            new LocationDto(
-                UUID.randomUUID(), "ARC-L1 Wide Forest Station", null, false, false, 1L),
+            new LocationDto(REFINERY, "ARC-L1 Wide Forest Station", null, false, false, 1L),
             new MissionReferenceDto(UUID.randomUUID(), "Quantanium-Abbau", "ACTIVE", null),
             startedAt,
             durationMinutes,
@@ -429,5 +431,17 @@ class RefineryOrderDetailPatternRenderTest {
     assertThat(html)
         .containsPattern("class=\"status-badge status-planned\"[^>]*>L\u00e4uft<")
         .doesNotContain("refinery-picked-up-via");
+  }
+
+  /** The order links its refinery on the starmap once the starmap shows it. */
+  @Test
+  void theRefineryLinksToTheStarmap() throws Exception {
+    assertThat(render(RefineryOrderStatus.OPEN, Instant.now(), 60L))
+        .doesNotContain(StarmapPlaces.SYMBOL);
+
+    StarmapPlaces.show(backendApiClient, REFINERY);
+
+    assertThat(render(RefineryOrderStatus.OPEN, Instant.now(), 60L))
+        .contains(StarmapPlaces.link(REFINERY, "stock"));
   }
 }

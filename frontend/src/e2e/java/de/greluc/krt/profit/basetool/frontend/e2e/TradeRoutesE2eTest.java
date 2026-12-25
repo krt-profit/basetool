@@ -54,6 +54,7 @@ class TradeRoutesE2eTest {
 
   private static final String SHIP_TYPE = "0e2e0000-0000-4000-8000-000000009250";
   private static final String SYSTEM = "0e2e0000-0000-4000-8000-000000009200";
+  private static final String MINE = "0e2e0000-0000-4000-8000-000000009201";
   private static final int PHONE_WIDTH = 360;
   private static final int PHONE_HEIGHT = 780;
 
@@ -69,6 +70,7 @@ class TradeRoutesE2eTest {
     BackendSeeder seeder = new BackendSeeder();
     seeder.ensureIridiumMembership(USERNAME, PASSWORD);
     seeder.seedSql("/trade-routes-e2e-seed.sql");
+    seeder.showSeededMapObject(USERNAME, PASSWORD, MINE);
     seeder.switchTradeRoutesOn(USERNAME, PASSWORD);
   }
 

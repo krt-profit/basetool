@@ -2529,6 +2529,9 @@ in ADR-0209 — with nothing failing. The check rules in both directions.
   the image build fails. Until 2026-09-23 the AppCDS run was best-effort (`|| true`, an entrypoint
   that only tested whether the archive *existed*), and the backend and frontend training runs had in
   fact been dying at the missing keystore for as long as that code existed, unnoticed.
+- **Before an image is built, for the backend.** A test starts the backend in a JVM of its own with the
+  training run's options, read from `docker/app/Dockerfile`, and fails when the refresh needs a live
+  service.
 - **At run time.** A deployment that starts with a different layout — including the documented
   rollback `BASETOOL_EXTRA_JAVA_OPTS=-XX:-UseCompactObjectHeaders` — writes the lines above to its
   `<svc>-stdout` stream, and the Loki rule **`JvmStartupCacheRejected`** (warning) fires on them.
@@ -2552,6 +2555,8 @@ on two different collectors).
   (verified 2026-09-23 with two deliberately broken ingest builds — a verifying start under the
   other layout, and a training run without its JWK-set stub — each failed with its `[AOT] FAILED`
   message).
+- [x] A backend bean that needs a live service while the context refreshes fails a test, not first the
+  image build.
 - [x] The training run succeeds under the release builder (a `docker-container` BuildKit), not only
   under the local default one: every `OTEL_*` variable BuildKit injects into the `RUN` step is unset
   before the JVM starts (ADR-0209 Amendment 1; verified 2026-09-23 by building the ingest image with

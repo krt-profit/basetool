@@ -45,12 +45,14 @@ class P4kReducedRowKeysTest {
   private static final P4kKindCompleteness COMPLETE =
       new P4kKindCompleteness(P4kKindCompleteness.COMPLETE, null);
 
+  private static final String GUID = "00335844-8889-4c40-b4c5-e4d8496838cf";
+
   private final P4kReducedRowKeys keys = new P4kReducedRowKeys();
 
   @Test
   void readableKeys_leaveTheHeadAsItIs() {
     P4kCatalogueHead head = head(P4kKind.ITEM.getCatalogueField());
-    keys.accept(P4kReducedItems.DEFINITIONS, row().put("guid", "a"));
+    keys.accept(P4kReducedItems.DEFINITIONS, row().put("guid", GUID));
 
     assertThat(keys.narrow(head)).isSameAs(head);
   }
@@ -76,7 +78,22 @@ class P4kReducedRowKeysTest {
     "projections.commodityPresentation,commodityGuid,commodities",
     "projections.resourceGroupParents,guid,resourceGroups",
     "definitions.starmapTypes,guid,starmapObjects",
-    "placements.starmapPlacements,objectGuid,starmapObjects"
+    "placements.starmapPlacements,objectGuid,starmapObjects",
+    "definitions.blueprints,guid,blueprints",
+    "definitions.blueprintCategories,guid,blueprintCategories",
+    "configurations.cargoLoadingGlobals,guid,cargoLoadingRules",
+    "configurations.shopCommodityGlobals,guid,cargoLoadingRules",
+    "definitions.resourceTypes,guid,resourceTypes",
+    "shops,key,shops",
+    "definitions.blueprintPools,guid,blueprintPools",
+    "projections.contracts,guid,contracts",
+    "contractScenarios,guid,contractScenarios",
+    "definitions.factions,guid,factions",
+    "definitions.factionReputations,guid,factionReputations",
+    "definitions.reputationStandings,guid,reputationStandings",
+    "definitions.reputationScopes,guid,reputationScopes",
+    "definitions.reputationContexts,guid,reputationContexts",
+    "definitions.reputationPerks,guid,reputationPerks"
   })
   void aRowWithoutAReadableKey_makesWhatIsBuiltFromItsDatasetPartial_andIsCounted(
       @NotNull String path, @NotNull String field, @NotNull String catalogueField) {
@@ -102,6 +119,39 @@ class P4kReducedRowKeysTest {
     assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys())
         .containsExactly(
             new P4kUnreadKey(P4kKind.ITEM, P4kReducedItemStats.Paths.DURABILITY, "ownerGuid", 2));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "1-2-3-4-5", "Aurora"})
+  void aTextThatIsNoGuid_namesNoRecord(@NotNull String text) {
+    ObjectNode macro = row();
+    macro.putObject("source").put("guid", text);
+    keys.accept(P4kReducedItems.DEFINITIONS, row().put("guid", text));
+    keys.accept(P4kReducedItemStats.Paths.DURABILITY, row().put("ownerGuid", text));
+    keys.accept(P4kReducedItemStats.Paths.RESISTANCE_MACROS, macro);
+
+    assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys())
+        .containsExactlyInAnyOrder(
+            new P4kUnreadKey(P4kKind.ITEM, P4kReducedItems.DEFINITIONS, "guid", 1),
+            new P4kUnreadKey(P4kKind.ITEM, P4kReducedItemStats.Paths.DURABILITY, "ownerGuid", 1),
+            new P4kUnreadKey(
+                P4kKind.ITEM, P4kReducedItemStats.Paths.RESISTANCE_MACROS, "source.guid", 1));
+  }
+
+  @Test
+  void aSubContractWithoutAReadableGuid_isNotTakenForItsContract() {
+    keys.accept(P4kReducedContracts.CONTRACTS, row().put("guid", GUID));
+    assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys()).isEmpty();
+    ObjectNode sub = row().put("guid", GUID);
+    sub.set("subContractGuid", P4kCells.withState("unreadable"));
+
+    keys.accept(P4kReducedContracts.CONTRACTS, sub);
+    keys.accept(
+        P4kReducedContracts.CONTRACTS, row().put("guid", GUID).put("subContractGuid", "no-guid"));
+
+    assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys())
+        .containsExactly(
+            new P4kUnreadKey(P4kKind.CONTRACT, P4kReducedContracts.CONTRACTS, "guid", 2));
   }
 
   @Test

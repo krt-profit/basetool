@@ -230,8 +230,12 @@ public final class FrontendPageRoutes {
           "/personal-inventory/blueprints/craftability",
           "/personal-inventory/blueprints/search",
           "/personal-inventory/location-search",
+          "/starmap/matches/commodity",
+          "/starmap/matches/item",
+          "/starmap/matches/stock",
           "/starmap/measurements/ships",
           "/starmap/overview",
+          "/starmap/shown",
           "/users/search",
           "/users/search-bank",
           "/notifications/stream");

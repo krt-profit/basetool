@@ -52,6 +52,7 @@ import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipTypeLoanersDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
+import de.greluc.krt.profit.basetool.frontend.support.StarmapPlaces;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
@@ -515,5 +516,37 @@ class HangarLoanerPagesTest {
 
   private static <T> @NotNull PageResponse<T> page(@NotNull List<T> rows, long total) {
     return new PageResponse<>(rows, 0, 50, total, 1, List.of());
+  }
+
+  /** The hangar of another member and its loaners link the places the starmap shows. */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void aLoanerInAnotherMembersHangarLinksItsPlaceOnTheStarmap() throws Exception {
+    ShipDto loaner = loaner(List.of(name("Kraken")));
+    when(backendApiClient.get(eq(MEMBER_SHIPS), anyTypeRef(), eq(MEMBER)))
+        .thenReturn(page(List.of(loaner), 1L));
+    String path = "/admin/members/" + MEMBER + "/hangar";
+
+    assertThat(render(path)).contains("Area18").doesNotContain(StarmapPlaces.SYMBOL);
+
+    StarmapPlaces.show(backendApiClient, loaner.location().id());
+
+    assertThat(render(path)).contains(StarmapPlaces.link(loaner.location().id(), "stock"));
+  }
+
+  /** A loaner in the own hangar links its place on the starmap. */
+  @Test
+  @WithMockUser
+  void anOwnLoanerLinksItsPlaceOnTheStarmap() throws Exception {
+    ShipDto loaner = loaner(List.of(name("Kraken")));
+    when(backendApiClient.get(startsWith(MY_SHIPS), anyTypeRef()))
+        .thenReturn(page(List.of(loaner), 1L));
+    when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef())).thenReturn(page(List.of(), 0L));
+
+    assertThat(render("/hangar")).contains("Area18").doesNotContain(StarmapPlaces.SYMBOL);
+
+    StarmapPlaces.show(backendApiClient, loaner.location().id());
+
+    assertThat(render("/hangar")).contains(StarmapPlaces.link(loaner.location().id(), "stock"));
   }
 }

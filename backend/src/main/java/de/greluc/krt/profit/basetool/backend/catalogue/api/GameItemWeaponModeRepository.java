@@ -23,7 +23,9 @@ import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -48,6 +50,15 @@ public interface GameItemWeaponModeRepository extends JpaRepository<GameItemWeap
    * @return the entries in no particular order, empty when none is stored
    */
   List<GameItemWeaponMode> findByGameItemIdIn(Collection<UUID> gameItemIds);
+
+  /**
+   * Deletes every entry of some weapons in one statement.
+   *
+   * @param gameItemIds the weapons whose entries go; never empty
+   */
+  @Modifying(flushAutomatically = true)
+  @Query("DELETE FROM GameItemWeaponMode m WHERE m.gameItem.id IN :gameItemIds")
+  void deleteByItems(@Param("gameItemIds") Collection<UUID> gameItemIds);
 
   /**
    * Counts the weapons with at least one entry that states a projectile's or a beam's value; a tool

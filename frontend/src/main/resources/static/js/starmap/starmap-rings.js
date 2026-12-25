@@ -25,6 +25,7 @@
 import { isLarge } from '/js/starmap/starmap-frame.js';
 
 /** @import { MapNode } from '/js/starmap/starmap-frame.js' */
+/** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
 /** @import { SceneState } from '/js/starmap/starmap-scene.js' */
 
 /** The radius of the ring behind a chosen place, in pixels. */
@@ -54,4 +55,27 @@ export function outerRadius(node, { selected, cursor }) {
     if (node.id === cursor) return node.r + CURSOR_GAP + HALF_LINE.marker;
     if (node.id === selected) return CHOSEN_RADIUS + HALF_LINE.marker;
     return node.r;
+}
+
+/**
+ * Boxes a node with its rings.
+ *
+ * @param {MapNode} node the node
+ * @param {Pick<SceneState, 'selected' | 'cursor'>} state the chosen object and the keyboard's node
+ * @returns {ScreenBox} the box
+ */
+function nodeBox(node, state) {
+    const r = outerRadius(node, state);
+    return [node.x - r, node.y - r, node.x + r, node.y + r];
+}
+
+/**
+ * Boxes the markers of a level with their rings. Its own body has none.
+ *
+ * @param {MapNode[]} nodes all nodes on screen
+ * @param {Pick<SceneState, 'selected' | 'cursor'>} state the chosen object and the keyboard's node
+ * @returns {{ node: MapNode, box: ScreenBox }[]} the markers with their boxes
+ */
+export function markerBoxes(nodes, state) {
+    return nodes.filter(({ own }) => !own).map((node) => ({ node, box: nodeBox(node, state) }));
 }

@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceExcep
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.ParallelPageLoader;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.ReauthenticationRequiredException;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.QuickAccessHit;
+import de.greluc.krt.profit.basetool.frontend.kernel.layout.QuickAccessHit.FoundBy;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.QuickAccessSearchContributor;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.QuickAccessSearchKind;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
@@ -91,6 +92,7 @@ public class QuickAccessSearchController {
    * @param href the page the hit opens
    * @param label the entity's name
    * @param crumb the type's name, shown as the breadcrumb
+   * @param foundBy the part of the entity whose name matched, or {@code null}
    * @param icon the sprite symbol without its {@code krt-icon-} prefix
    * @param status the entity's status, or {@code null}
    * @param date the entity's date, or {@code null}
@@ -100,6 +102,7 @@ public class QuickAccessSearchController {
       @NotNull String href,
       @NotNull String label,
       @NotNull String crumb,
+      @Nullable String foundBy,
       @NotNull String icon,
       @Nullable String status,
       @Nullable Instant date) {}
@@ -224,11 +227,19 @@ public class QuickAccessSearchController {
                 h.href(),
                 h.name(),
                 crumb,
+                foundBy(h.foundBy(), locale),
                 kind.icon(),
                 h.statusKey() == null
                     ? null
                     : messageSource.getMessage(h.statusKey(), null, h.statusKey(), locale),
                 h.date()))
         .toList();
+  }
+
+  private @Nullable String foundBy(@Nullable FoundBy part, @NotNull Locale locale) {
+    return part == null
+        ? null
+        : messageSource.getMessage(
+            part.labelKey(), new Object[] {part.name()}, part.name(), locale);
   }
 }
