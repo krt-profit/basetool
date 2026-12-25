@@ -107,7 +107,7 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - Celestial bodies, gateways, landing zones, stations and the selected place are never grouped; one
   that would overlap is pushed aside with a thin line to its true spot.
 - No name lies on another name, a marker, a body or a button. Only the name of the chosen object always
-  shows: up to 36 px farther away when nothing beside it is free, else where it covers least.
+  shows: up to 48 px farther away when nothing beside it is free, else where it covers least.
 - Celestial bodies, landing zones, stations and gateways always show their name, shortened or left out
   only where there is no room. Other places show it when chosen or touched, or when there is room.
 - The whole level and the names keep out from under the buttons on the map, on a phone too.

@@ -167,9 +167,12 @@ for (const { window, size, roomy } of SIZES) {
             [quietPyro, 'pyro', [null, 'Bloom', 'Pyro I', 'Pyro']],
             [hurston, HURSTON, [null, 'Lorville', 'HDMS-Edmond', 'Arial']],
         ]) {
-            for (const id of chosen) {
-                const scene = draw(new View(), model, focus, size, { selected: id, cursor: id });
-                const at = `${window}, ${name}, ${focus}, ${id}, ${model.objects.size} objects`;
+            for (const [id, cursor] of chosen.flatMap((one) => [
+                [one, null],
+                [one, one],
+            ])) {
+                const scene = draw(new View(), model, focus, size, { selected: id, cursor });
+                const at = `${window}, ${name}, ${focus}, ${id}, ${cursor}, ${model.objects.size} objects`;
                 assertNamesStandFree(scene, size, at);
                 const named = new Set(scene.labels.map((label) => label.id));
                 assert.ok(id === null || named.has(id), `${at}: the chosen one has its name`);

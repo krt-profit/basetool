@@ -60,7 +60,7 @@ const LABEL_GAP = 5;
 const END_ROOM = 4;
 
 /** How far the name of the chosen object moves away from it to find a free spot, in pixels. */
-const CHOSEN_STEPS = [0, 12, 24, 36];
+const CHOSEN_STEPS = [0, 8, 16, 24, 32, 40, 48];
 
 /** The order in which the names take their spots. */
 const ORDER = { selected: 0, body: 1, single: 2, other: 3 };
