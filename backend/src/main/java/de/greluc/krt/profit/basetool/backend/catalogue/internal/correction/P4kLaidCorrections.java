@@ -96,7 +96,8 @@ final class P4kLaidCorrections {
 
   /**
    * Lays the next correction. The catalogue counts as fixed only when it states the corrected
-   * value: a value it cannot read is replaced even by an equal one.
+   * value: a value it cannot read is replaced even by an equal one, and an entry it names but does
+   * not give is removed.
    *
    * @param correction the correction
    */
@@ -106,6 +107,7 @@ final class P4kLaidCorrections {
       unreached.add(correction);
     } else if (Objects.equals(correction.raw(), correction.value())
         && (correction.removal() || next.equals(corrected))
+        && !correction.removesUnread()
         && !kept.reachedBy(correction.path())
         && !P4kUnreadStats.cover(raw, correction.path().place())) {
       fixed.add(correction);

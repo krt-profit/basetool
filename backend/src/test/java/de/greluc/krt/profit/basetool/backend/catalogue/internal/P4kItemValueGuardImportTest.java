@@ -197,7 +197,7 @@ class P4kItemValueGuardImportTest {
     byte[] catalogue = P4kTestCatalogues.bytes(root);
 
     List<P4kImportChange> preview = runs.previewWithReport(catalogue).changes();
-    UUID runId = runs.apply(catalogue, false).runId();
+    UUID runId = runs.apply(catalogue, true).runId();
 
     assertThat(modes(smg)).extracting(GameItemWeaponMode::getModeIndex).isEqualTo(before);
     assertThat(gameItemRepository.findById(smg.getId()).orElseThrow().getP4kDeletedAt())
