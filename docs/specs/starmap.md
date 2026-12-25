@@ -148,6 +148,7 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   (`krt-scroll-cue.test.mjs`); an added chip and one with the keyboard focus come into view, one that is
   tapped does not move, and the focus stays in the row when a chip is taken away
   (`starmap-steps.test.mjs`).
+- [x] A lone chip shows its whole text on one line on a phone (`StarmapE2eTest`).
 - [x] At the end of the row on a phone, upright or sideways, the last chip's button and the reset can be tapped
   (`StarmapE2eTest`).
 - [x] In *Schema* a badge at the root lies whole on the map, also before a way exists

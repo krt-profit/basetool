@@ -364,6 +364,33 @@ class StarmapE2eTest {
     }
   }
 
+  /** A lone filter chip shows its whole text beside its button on a phone (REQ-MAP-012). */
+  @Test
+  void onAPhoneALoneFilterChipShowsItsWholeText() {
+    String baseUrl = STACK.baseUrl();
+    Path storageState = E2eSupport.authenticatedStorageState(browser, baseUrl, USERNAME, PASSWORD);
+    try (BrowserContext context =
+        browser.newContext(
+            new Browser.NewContextOptions()
+                .setIgnoreHTTPSErrors(true)
+                .setViewportSize(375, 812)
+                .setStorageStatePath(storageState))) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, baseUrl + "/starmap?equipment=FREIGHT_ELEVATOR");
+        Locator text = page.locator("#starmap-chips .filter-chip__text");
+        assertThat(text).hasCount(1);
+        Assertions.assertEquals(
+            true, text.evaluate("text => text.scrollWidth <= text.clientWidth"), "uncut");
+        Assertions.assertEquals(
+            middleY(text), middleY(page.locator("#starmap-chips .filter-chip__remove")), 1);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "starmap-lone-chip");
+        throw failure;
+      }
+    }
+  }
+
   /** Every tile of the filter holds its name beside a number of three digits in both languages. */
   @ParameterizedTest
   @CsvSource({"de, 1280, 800", "de, 375, 812", "en, 1280, 800", "en, 375, 812"})

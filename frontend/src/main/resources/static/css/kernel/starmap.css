@@ -908,6 +908,7 @@
     }
     .map-top .filter-chip {
         display: inline-flex;
+        flex-wrap: nowrap;
         align-items: center;
         gap: 0.45rem;
         min-height: 28px;
@@ -1016,7 +1017,7 @@
             white-space: nowrap;
         }
 
-        .map-top__row--chips > .filter-chip {
+        .map-top__row--chips > .filter-chip:not(:only-child) {
             max-width: calc(100% + 2 * var(--space-2) - 2 * var(--clip-fade));
         }
     }
