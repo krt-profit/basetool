@@ -96,7 +96,7 @@ class MissionRoutesTabRenderTest {
     assertThat(page("KRT_MEMBER", Locale.GERMAN))
         .contains(TAB, "id=\"pane-routes\"", SCRIPT)
         .contains("data-mission-id=\"" + MISSION + "\"")
-        .contains("data-live-sync-topic=\"traderoutes-own:" + MEMBER + "\"")
+        .contains("data-live-sync-topic=\"traderoutes:" + MEMBER + "\"")
         .contains("id=\"mission-route-add-modal\"")
         .contains("id=\"route-save-modal\"", "id=\"route-share-modal\"")
         .contains("id=\"route-rename-modal\"", "id=\"route-unit-modal\"")
@@ -133,7 +133,7 @@ class MissionRoutesTabRenderTest {
     return mockMvc
         .perform(
             get("/missions/" + MISSION)
-                .locale(locale)
+                .param("lang", locale.getLanguage())
                 .with(
                     oidcLogin()
                         .idToken(token -> token.subject(MEMBER.toString()))

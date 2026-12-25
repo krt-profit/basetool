@@ -254,7 +254,10 @@ class TradeRoutePageRenderTest {
             "/trade-routes/ratings",
             "/trade-routes/ratings?tab=mine",
             "/trade-routes/ratings/places/" + ROUTE)) {
-      assertThat(page(path, Locale.ENGLISH)).as(path).doesNotContain("??");
+      assertThat(page(path, Locale.ENGLISH))
+          .as(path)
+          .contains("<html lang=\"en\">")
+          .doesNotContain("??");
     }
   }
 
@@ -386,7 +389,7 @@ class TradeRoutePageRenderTest {
 
   private String page(String path, Locale locale) throws Exception {
     return mockMvc
-        .perform(get(path).locale(locale))
+        .perform(get(path).param("lang", locale.getLanguage()))
         .andExpect(status().isOk())
         .andReturn()
         .getResponse()

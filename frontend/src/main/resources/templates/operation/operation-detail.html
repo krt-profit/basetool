@@ -7,7 +7,8 @@
     </th:block>
 </head>
 <body>
-<th:block th:fragment="pageContent" th:with="operationRoutesShown=${tradeRoutesEnabled and #authorization.expression('hasAnyRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).KRT_MEMBER,T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)')}">
+<th:block th:fragment="pageContent">
+<th:block th:with="operationRoutesShown=${tradeRoutesEnabled and #authorization.expression('hasAnyRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).KRT_MEMBER,T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)')}">
 <main class="op-detail">
     <div class="page-head" data-testid="page-head">
         <div class="page-head__main">
@@ -446,6 +447,7 @@
 </script>
 <th:block th:if="${operationRoutesShown}"><th:block th:replace="~{traderoute/fragments/operation-routes :: operationRouteScripts}"></th:block></th:block>
 <script type="module" th:src="@{/js/operation/operation-detail.js}" th:attr="nonce=${cspNonce}"></script>
+</th:block>
 </th:block>
 </body>
 </html>

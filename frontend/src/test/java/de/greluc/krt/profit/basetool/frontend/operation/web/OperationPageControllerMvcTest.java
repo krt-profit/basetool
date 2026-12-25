@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.operation.web;
 
 import static de.greluc.krt.profit.basetool.frontend.support.ResponseTypeMatchers.anyTypeRef;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -59,6 +60,8 @@ import de.greluc.krt.profit.basetool.frontend.operation.model.OperationPayoutDto
 import de.greluc.krt.profit.basetool.frontend.operation.model.OperationPayoutStatusDto;
 import de.greluc.krt.profit.basetool.frontend.operation.model.OperationPayoutSummaryDto;
 import de.greluc.krt.profit.basetool.frontend.support.LayoutResponses;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeRouteStateResponse;
+import de.greluc.krt.profit.basetool.frontend.traderoute.web.TradeRouteFeatureState;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -89,6 +92,7 @@ class OperationPageControllerMvcTest {
       "Der Abschnitt konnte nicht aktualisiert werden.";
 
   @Autowired private WebApplicationContext context;
+  @Autowired private TradeRouteFeatureState routeToolState;
 
   private MockMvc mockMvc;
 
@@ -356,6 +360,39 @@ class OperationPageControllerMvcTest {
         .get(uriCaptor.capture(), anyTypeRef(), termCaptor.capture(), eq(0), eq(20));
     assertTrue(uriCaptor.getValue().contains("query={query}"), uriCaptor.getValue());
     assertEquals(term, termCaptor.getValue());
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void operationDetail_showsTheRoutesOfItsMissionsWhileTheToolIsOn() throws Exception {
+    assertThat(detailWithRouteTool(true))
+        .contains("id=\"operation-routes\"", "/js/traderoute/operation-routes")
+        .doesNotContain("??");
+    assertThat(detailWithRouteTool(false)).doesNotContain("operation-routes");
+  }
+
+  @Test
+  @WithMockUser(roles = "GUEST")
+  void operationDetail_hidesTheRoutesFromAGuest() throws Exception {
+    assertThat(detailWithRouteTool(true)).doesNotContain("operation-routes");
+  }
+
+  private String detailWithRouteTool(boolean on) throws Exception {
+    UUID opId = UUID.randomUUID();
+    routeToolState.evict();
+    when(backendApiClient.get("/api/v1/trade-routes/state", TradeRouteStateResponse.class))
+        .thenReturn(new TradeRouteStateResponse(on, 1));
+    stubDetailEndpoints(
+        opId, new OperationDto(opId, "Op Haul", "ore", "PLANNED", null, 0L, null, null, null));
+    String html =
+        mockMvc
+            .perform(get("/operations/" + opId).locale(Locale.GERMAN))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    routeToolState.evict();
+    return html;
   }
 
   @Test

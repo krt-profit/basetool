@@ -477,8 +477,10 @@ class MissionRoutesControllerTest {
   @Test
   void theFleetNamesAnOwnerExactlyAsTheCrewBoardDoes() throws Exception {
     User owner = accounts.member("owner");
+    owner.setDisplayName("Pilot");
     participate(owner);
     unit("Alpha", owner);
+    entityManager.flush();
     entityManager.clear();
 
     for (User caller : List.of(reader, manager, owner)) {
@@ -486,7 +488,9 @@ class MissionRoutesControllerTest {
       Map<String, Object> onTheBoard = JsonPath.read(board, "$.assignedUnits[0].ship.owner");
 
       list(caller).andExpect(jsonPath("$.units[0].owner").value(onTheBoard));
-      assertThat(onTheBoard).containsEntry("id", owner.getId().toString());
+      assertThat(onTheBoard)
+          .containsEntry("displayName", "Pilot")
+          .doesNotContainValue(owner.getUsername());
     }
   }
 
