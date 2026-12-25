@@ -31,14 +31,30 @@ globalThis.window = {
     krtMapI18n: new Proxy({}, { get: (_target, key) => String(key) }),
     krtI18nText: (value) => value,
 };
-const source = flattenModule([
-    'starmap/starmap-view-top.js',
-    'starmap/starmap-view-schema.js',
-    'starmap/starmap-view-globe.js',
-    'starmap/starmap-scene.js',
-    'starmap/starmap-svg.js',
-    'starmap/starmap-layers.js',
-]);
+globalThis.triedSpots = 0;
+/** The module that prices a spot, with a count of the spots priced. */
+const ROOM = flattenModule('starmap/starmap-room.js').replace(
+    'function roomCost(',
+    `function roomCost(size, taken) {
+    const cost = pricedRoom(size, taken);
+    return (box) => {
+        globalThis.triedSpots += 1;
+        return cost(box);
+    };
+}
+function pricedRoom(`,
+);
+const source = flattenModule(
+    [
+        'starmap/starmap-view-top.js',
+        'starmap/starmap-view-schema.js',
+        'starmap/starmap-view-globe.js',
+        'starmap/starmap-scene.js',
+        'starmap/starmap-svg.js',
+        'starmap/starmap-layers.js',
+    ],
+    { '/js/starmap/starmap-room.js': ROOM },
+);
 const {
     StarmapModel,
     TopView,
@@ -95,10 +111,10 @@ const hurston = modelOf('stanton', [
     ...AROUND_HURSTON.map((figure) => toDto(figure, HURSTON)),
 ]);
 
-/** Draws a level. */
-function draw(view, model, focus, size, chosen = NOTHING) {
+/** Draws a level, with the names as they stood in the drawing before when one is given. */
+function draw(view, model, focus, size, chosen = NOTHING, names = undefined) {
     const over = { layers: new LayerRegistry().collect(model), model };
-    return composeScene(view.frame(model, focus, size), size, chosen, over);
+    return composeScene(view.frame(model, focus, size), size, chosen, over, names);
 }
 
 /** The buttons over the map: its menus in rows at the top left, and four in a column at the lower right. */
@@ -195,10 +211,10 @@ function cross(one, other) {
 }
 
 /** Whether a node is a star, a planet or a moon that a name may belong to. */
-const isBody = ({ own, type }) => !own && ['star', 'planet', 'moon'].includes(type);
+const isBody = ({ type }) => ['star', 'planet', 'moon'].includes(type);
 
 /** Checks that a name has a line exactly when it stands apart, and that the line leads to its mark. */
-function assertLeadersLead({ nodes, labels, state }, { covered }, at) {
+function assertLeadersLead({ nodes, labels, state }, { width, height, covered }, at) {
     for (const label of labels) {
         const node = nodes.find(({ id }) => id === label.id);
         const reach = outerRadius(node, state);
@@ -216,8 +232,9 @@ function assertLeadersLead({ nodes, labels, state }, { covered }, at) {
         assert.ok(start >= 0 && start <= 2, `${named} has a line from its own ring`);
         assert.ok(toBox(to, letters(label)) <= 3 + NARROWER, `${named} has a line to its name`);
         for (const point of pointsOf(label.leader)) {
+            assert.ok(toBox(point, [0, 0, width, height]) === 0, `${named} has a line outside`);
             for (const other of nodes) {
-                if (other.own || other === node || label.selected) continue;
+                if (other === node || label.selected || (other.own && !isBody(node))) continue;
                 const drawn = outerRadius(other, state) - (isBody(other) ? 0 : SYMBOL_EDGE);
                 const away = Math.hypot(point[0] - other.x, point[1] - other.y);
                 assert.ok(
@@ -241,7 +258,7 @@ function assertLeadersLead({ nodes, labels, state }, { covered }, at) {
         for (const line of lines) {
             assert.ok(!cross(label.leader, line), `${named} has a line across another`);
         }
-        for (const other of nodes.filter((one) => isBody(one) && one !== node)) {
+        for (const other of nodes.filter((one) => isBody(one) && !one.own && one !== node)) {
             const away = toBox([other.x, other.y], letters(label)) - other.r;
             assert.ok(away > BESIDE, `${named} reads as the name of ${other.id}`);
         }
@@ -283,6 +300,43 @@ for (const { window, size, roomy } of SIZES) {
     }
 }
 
+/** Checks that only the chosen object has a name when it lies wholly outside the map. */
+function assertNamedAreSeen({ nodes, labels, state }, { width, height }, at) {
+    for (const label of labels) {
+        const node = nodes.find(({ id }) => id === label.id);
+        const seen = toBox([node.x, node.y], [0, 0, width, height]) < outerRadius(node, state);
+        assert.ok(seen || label.selected, `${at}: ${label.text} is out of sight`);
+    }
+}
+
+const TURN = Math.PI / 180;
+
+for (const { window, size } of SIZES) {
+    for (const [name, View] of Object.entries({ TopView, GlobeView })) {
+        for (const [model, focus] of [
+            [pyro, 'pyro'],
+            [hurston, HURSTON],
+        ]) {
+            for (const scale of [1, 1.5, 3, 6]) {
+                for (const degrees of name === 'GlobeView' ? [0, 45, 60, 135, 200, 290] : [0]) {
+                    for (const [x, y] of [
+                        [0, 0],
+                        [0.5, 0],
+                        [0, -0.5],
+                    ]) {
+                        const view = new View();
+                        view.lookAt({ centre: { x, y, yaw: degrees * TURN, pitch: 0.6 }, scale });
+                        const scene = draw(view, model, focus, size);
+                        const at = `${window}, ${name}, ${focus}, ${scale}, ${degrees}, ${x}, ${y}`;
+                        assertLeadersLead(scene, size, at);
+                        assertNamedAreSeen(scene, size, at);
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** How many of the seven bodies of Pyro have a name at least, among all its stations. */
 const NAMED_BODIES = {
     '375x812': { TopView: 5, GlobeView: 5 },
@@ -303,6 +357,53 @@ for (const { window, size } of SIZES) {
         const moved = scene.nodes.filter(({ from }) => from);
         assert.equal(drawn.length, lines.length + moved.length, 'every line is drawn');
     }
+}
+
+/** How much of the marks, names and buttons the letters of a name cover, in square pixels. */
+function coveredBy(label, { nodes, labels }, { covered }) {
+    const others = labels.filter((other) => other !== label).map(letters);
+    const marks = nodes
+        .filter(({ own, id }) => !own && id !== label.id)
+        .map(({ x, y, r }) => [x - r, y - r, x + r, y + r]);
+    return [...others, ...marks, ...covered].reduce(
+        (sum, box) => sum + overlap(letters(label), box),
+        0,
+    );
+}
+
+/** Whether a line runs over the symbol of a place or over a body. */
+const runsOverMark = (leader, id, { nodes, state }) =>
+    pointsOf(leader).some(([x, y]) =>
+        nodes.some((node) => {
+            const drawn = outerRadius(node, state) - (isBody(node) ? 0 : SYMBOL_EDGE);
+            return !node.own && node.id !== id && Math.hypot(x - node.x, y - node.y) < drawn - 1e-6;
+        }),
+    );
+
+/** How far a chosen name may touch a mark before a line over one is better, in square pixels. */
+const TOUCH = 60;
+
+{
+    for (const { size } of SIZES) {
+        for (const View of [TopView, GlobeView]) {
+            for (const [name] of PYRO) {
+                const scene = draw(new View(), pyro, 'pyro', size, {
+                    selected: name,
+                    cursor: null,
+                });
+                const label = scene.labels.find(({ selected }) => selected);
+                if (!label) continue;
+                assert.ok(coveredBy(label, scene, size) <= TOUCH, `${name} covers little`);
+            }
+        }
+    }
+    const { size } = SIZES.find(({ window }) => window === '844x390');
+    const scene = draw(new GlobeView(), pyro, 'pyro', size, { selected: 'Pyro I', cursor: null });
+    const { leader } = scene.labels.find(({ selected }) => selected);
+    assert.ok(
+        leader === null || !runsOverMark(leader, 'Pyro I', scene),
+        'a chosen name rather touches a mark than has a line over one',
+    );
 }
 
 /** The outermost circle the drawing puts around the chosen body, its stroke included. */

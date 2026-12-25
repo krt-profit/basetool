@@ -25,7 +25,7 @@ import { isMarker, staysSingle, stepsBack } from '/js/starmap/starmap-crowding.j
 import { MARKER_RADIUS } from '/js/starmap/starmap-frame.js';
 import { leaderTo, leadsHome, spotsApart } from '/js/starmap/starmap-leaders.js';
 import { runsThrough } from '/js/starmap/starmap-lines.js';
-import { nodeBox, outerRadius } from '/js/starmap/starmap-rings.js';
+import { isSeen, nodeBox, outerRadius } from '/js/starmap/starmap-rings.js';
 import { roomCost } from '/js/starmap/starmap-room.js';
 
 /** @import { MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
@@ -68,6 +68,9 @@ const LABEL_GAP = 5;
 
 /** The room at both ends of a name, so that a wide one does not touch what is beside it, in pixels. */
 const END_ROOM = 4;
+
+/** What a line over something else costs the chosen name, as covered square pixels. */
+const LINE_OVER = 60;
 
 /** The order in which the names take their spots. */
 const ORDER = { selected: 0, body: 1, single: 2, other: 3 };
@@ -215,6 +218,18 @@ export function placeRowLabels(nodes, width, { selected, cursor, front }, signs)
 }
 
 /**
+ * Finds the spot that costs least.
+ *
+ * @param {LabelSpot[]} spots the spots, at least one
+ * @param {(spot: LabelSpot) => number} costOf what a spot costs
+ * @returns {LabelSpot} the first of the cheapest
+ */
+function cheapest(spots, costOf) {
+    const costs = spots.map(costOf);
+    return spots[costs.indexOf(Math.min(...costs))];
+}
+
+/**
  * Places the names of a level: the chosen object's first, then those of the bodies, of the places that
  * stay single and of the others. When nothing beside it is free, the name of a body or of the chosen
  * object stands apart, joined by a line. A name without a free spot is shortened or left out. Only the
@@ -241,7 +256,7 @@ export function placeLabels(nodes, size, { selected, cursor, single, front }, si
     const boxes = [...signs.values(), ...(size.covered ?? [])];
     /** @type {MapLeader[]} */
     const lines = [];
-    const around = { nodes, boxes, lines, state: { selected, cursor } };
+    const around = { nodes, boxes, lines, state: { selected, cursor }, size };
     /** @type {MapLabel[]} */
     const labels = [];
     const isFree = (/** @type {LabelSpot} */ { box }) =>
@@ -251,26 +266,31 @@ export function placeLabels(nodes, size, { selected, cursor, single, front }, si
             !node.own &&
             node.type !== 'group' &&
             node.type !== 'system' &&
-            !stepsBack(node, front, selected),
+            !stepsBack(node, front, selected) &&
+            (node.id === selected || isSeen(node, { selected, cursor }, size)),
     );
     for (const node of named.sort((a, b) => orderOf(a) - orderOf(b))) {
         const body = !isMarker(node);
         const fontSize = body ? FONT_SIZE.body : FONT_SIZE.place;
         const outer = outerRadius(node, { selected, cursor });
         const isChosen = node.id === selected;
-        const texts = [node.name, shortName(node.name)];
+        const texts = [...new Set([node.name, shortName(node.name)])];
         const beside = texts.flatMap((text) =>
             spotsAround(node, text, fontSize, outer, signs.get(node)),
         );
-        const apart = () => texts.flatMap((text) => spotsWithLeader(node, text, fontSize, outer));
+        const besideIt = beside.find(isFree);
+        const apart =
+            !besideIt && (body || isChosen)
+                ? texts.flatMap((text) => spotsWithLeader(node, text, fontSize, outer))
+                : [];
         const isClear = (/** @type {LabelSpot} */ { leader, letters }) =>
             leadsHome(leader, node, letters, around);
+        const costOf = (/** @type {LabelSpot} */ one) =>
+            fit(one.box) + (one.leader && !isClear(one) ? LINE_OVER : 0);
         const spot =
-            beside.find(isFree) ??
-            (body || isChosen ? apart().find((one) => isFree(one) && isClear(one)) : null) ??
-            (isChosen
-                ? [...beside, ...apart()].reduce((a, b) => (fit(b.box) < fit(a.box) ? b : a))
-                : null);
+            besideIt ??
+            apart.find((one) => isFree(one) && isClear(one)) ??
+            (isChosen ? cheapest([...beside, ...apart], costOf) : null);
         if (!spot) continue;
         taken.push(spot.box);
         boxes.push(spot.box);

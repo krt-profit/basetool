@@ -26,7 +26,7 @@ import { isMarker } from '/js/starmap/starmap-crowding.js';
 import { crosses, distanceTo, runsThrough } from '/js/starmap/starmap-lines.js';
 import { outerRadius } from '/js/starmap/starmap-rings.js';
 
-/** @import { MapNode, ScreenPoint } from '/js/starmap/starmap-frame.js' */
+/** @import { MapNode, MapSize, ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { MapLabel } from '/js/starmap/starmap-labels.js' */
 /** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
 /** @import { SceneState } from '/js/starmap/starmap-scene.js' */
@@ -43,6 +43,7 @@ import { outerRadius } from '/js/starmap/starmap-rings.js';
  * @property {ScreenBox[]} boxes the names and signs placed so far, and the buttons
  * @property {MapLeader[]} lines the lines of the names placed so far
  * @property {Pick<SceneState, 'selected' | 'cursor'>} state the chosen object and the keyboard's node
+ * @property {MapSize} size the map area
  */
 
 /** How far apart from the outermost ring of its object a name may stand, in pixels. */
@@ -130,7 +131,8 @@ export function leaderTo(node, outer, letters) {
 
 /**
  * Whether nobody takes a name for that of a neighbour: it stands beside no other body, and its line
- * keeps clear of everything else on the map.
+ * begins on the map and keeps clear of everything else there. The line of a place may run over the
+ * level's own body, on which the place stands.
  *
  * @param {MapLeader | null} leader the line
  * @param {MapNode} node the node of the name
@@ -138,16 +140,25 @@ export function leaderTo(node, outer, letters) {
  * @param {Surroundings} around what is on the map
  * @returns {boolean} true when the name is clearly that of its node
  */
-export function leadsHome(leader, node, letters, { nodes, boxes, lines, state }) {
-    const others = nodes.filter((other) => other !== node && !other.own);
+export function leadsHome(leader, node, letters, { nodes, boxes, lines, state, size }) {
+    const others = nodes.filter((other) => other !== node);
     const isBeside = others.some(
-        (other) => !isMarker(other) && nearestOf(other, letters).distance <= other.r + BESIDE_BODY,
+        (other) =>
+            !other.own &&
+            !isMarker(other) &&
+            nearestOf(other, letters).distance <= other.r + BESIDE_BODY,
     );
     if (isBeside || !leader) return !isBeside;
+    const [[x, y]] = leader;
     return (
+        x >= 0 &&
+        y >= 0 &&
+        x <= size.width &&
+        y <= size.height &&
         !boxes.some((box) => runsThrough(leader, box)) &&
         !lines.some((line) => crosses(leader, line)) &&
         others.every((other) => {
+            if (other.own && isMarker(node)) return true;
             const drawn = outerRadius(other, state) - (isMarker(other) ? EMPTY_EDGE : 0);
             return distanceTo([other.x, other.y], leader) >= drawn;
         })
