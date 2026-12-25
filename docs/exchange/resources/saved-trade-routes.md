@@ -42,9 +42,11 @@ In the request a client reads, every hangar ship carries `"loadout": {"kind": "D
 
 ### Routes with a hangar ship
 
-Reading a route whose ship list holds a hangar ship also needs scope `exchange.hangar.read`,
-otherwise `403 SCOPE_MISSING`; [opening it](trade-routes.md#opening-a-saved-or-a-shared-route) does
-as well. The list names ships by type only and stays open.
+A route whose ship list holds a hangar ship also needs scope `exchange.hangar.read`, otherwise
+`403 SCOPE_MISSING`: to read it, to change or delete it and to
+[open it](trade-routes.md#opening-a-saved-or-a-shared-route), and so does saving the route of a job
+with such a ship. The list shows it like a route with a stored loadout, with `figuresWithheld: true`
+and its ships by type.
 
 ### Routes saved from a shared one
 

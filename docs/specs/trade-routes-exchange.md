@@ -94,10 +94,14 @@ The guiding rules:
 - **Routes needing two scopes.** Opening a saved route needs `.plan` and `.read`; an edit step whose
   base is the flight needs `.plan` and `.fly`; a ship list with a hangar ship also needs
   `exchange.hangar.read`; one that names a stored loadout, and a saved route or flight in which one
-  counts, also `exchange.loadouts.read` (REQ-LXCH-010). The backend checks the second scope where the body decides it, with the
-  same `403 SCOPE_MISSING`. A ship list the Basetool holds counts like a sent one: that of a job, of
-  a saved route that is read or opened, of the flight for every read and write of it, and the one a
-  step takes over from its base.
+  counts, also `exchange.loadouts.read` (REQ-LXCH-010). The backend checks the second scope where the
+  body decides it, with the same `403 SCOPE_MISSING`.
+- **What the Basetool holds counts like what a client sends.** A job, a saved route, a flight and a
+  history entry with a hangar ship or a counting loadout are closed without the further scope: to
+  read, to change, to delete, to open, to save or fly from, and as the base of a step, also when the
+  client sends ships of its own, since the answer shows the stored figures beside the new ones. The
+  lists of saved routes and ended flights show such an entry with its stops and ship types and
+  withhold its figures. One class of the backend hands out what is held, after this check.
 - No client is granted a trade-route scope before its approval amendment in
   `docs/legal/approved-clients.md` (REQ-TXCH-019). The one exception is `sandbox-client` of the
   sandbox realm: it is nobody's approved client, runs only on a developer's own machine and holds
@@ -115,6 +119,11 @@ The guiding rules:
 - [x] Opening a saved route without `.read`, a flight base without `.fly` and a hangar ship without
   `exchange.hangar.read` each answer `403 SCOPE_MISSING`.
   *`ExchangeTradeRouteOpeningTest`, `ExchangeTradeFlightsTest`, `ExchangeTradeRouteJobsTest`.*
+- [x] Every operation on a held job, saved route, flight or history entry with a hangar ship or a
+  stored loadout is refused without the further scope and changes nothing; the lists withhold its
+  figures.
+  *`ExchangeTradeRouteHoldingsTest` runs every operation of the family; `TradeRouteHoldingsRuleTest`
+  lets no other class read them.*
 
 #### REQ-TXCH-003 — A channel is one client; route jobs belong to the channel, stored state to the member
 
@@ -340,8 +349,10 @@ the shown request cannot carry; a client never sends such values.
   (`.plan`) carries a share code. Each starts a re-plan-cargo job on the stored stops with current
   data (fast lane), with the deviations against the stored snapshot marked, as the web opens them.
 - An optional ship list replaces the stored one ("compute with my ship"); it changes no stop.
-- A job the client may not read is stopped, and the route does not count as opened.
-- A saved route in which a stored loadout counts needs `exchange.loadouts.read` (REQ-LXCH-010).
+- A job the client may not read is stopped, and the route does not count as opened and keeps its
+  snapshot.
+- A saved route in which a stored loadout counts needs `exchange.loadouts.read` (REQ-LXCH-010), one
+  with a hangar ship `exchange.hangar.read`, with a replaced ship list as well (REQ-TXCH-002).
 - Opening a saved route refreshes its snapshot and "last opened" with the conditional write-back of
   REQ-TRADE-086; opening a shared route writes nothing.
 - The share-code lookup budget is shared by the web and the exchange. An unknown or revoked code
@@ -433,8 +444,9 @@ one search), `…/jobs/candidates` (candidates for a position, optionally for on
 - **Content only from a job result.** A save or a content replacement names a job and a route index
   while the job is readable; the server takes request, stops and snapshot from it. This is also how
   a shared route opened by its code, an edited result (index 0) or a build becomes the member's.
-- **Without `exchange.loadouts.read`** a saved route in which a stored loadout counts stands in the list
-  without figures; every other route on it answers `403 SCOPE_MISSING` (REQ-LXCH-010).
+- **Without `exchange.loadouts.read`** a saved route in which a stored loadout counts, and **without
+  `exchange.hangar.read`** one with a hangar ship, stands in the list without figures; every other
+  route on it, and a save from such a job, answers `403 SCOPE_MISSING` (REQ-LXCH-010, REQ-TXCH-002).
 - The member's limit of 50 saved routes answers `409 TRADE_ROUTE_SAVED_LIMIT_REACHED`. Name and note are
   member free text and never enter audit details or logs.
 - Audited in the `TRADE_ROUTE` domain with the client id (REQ-AUDIT-005).
@@ -489,8 +501,8 @@ Under `exchange.traderoutes.fly`, for the member's personal flight
   exchange.
 - **A flight in which a stored loadout counts** answers `403 SCOPE_MISSING` without
   `exchange.loadouts.read`, for reads, writes and its history entry (REQ-LXCH-010).
-- **A flight with a hangar ship** needs `exchange.hangar.read` in the same places (REQ-TXCH-002);
-  its history entry names ships by type and stays open.
+- **A flight with a hangar ship** needs `exchange.hangar.read` in the same places (REQ-TXCH-002).
+  The history lists either kind with its ships by type and without figures.
 - **Writes.** Each carries an `Idempotency-Key` and counts one unit of the daily write quota (a
   five-stop flight takes about 30 to 60); no exchange journal and no undo in „Verbundene
   Anwendungen". Versions travel in the body: a stale row version or route counter is
@@ -505,7 +517,8 @@ Under `exchange.traderoutes.fly`, for the member's personal flight
 - **Edits in flight** are the route jobs of REQ-TXCH-015 with the flight as base (`.plan` and
   `.fly`). The server applies the result to the flight when the job ends, if the route counter and
   the rows it changes are unchanged; otherwise the job ends `FLIGHT_CHANGED` and the client offers
-  to run it again. Undo and redo of edits in flight live on the server and are the two flight
+  to run it again. What a stopped, replaced or aborted job does to the flight stands in
+  REQ-TRADE-146; a client reads the flight again after every end of an edit. Undo and redo of edits in flight live on the server and are the two flight
   writes above.
 - **Live.** Every flight write publishes the sections `flight` and `flight-history` of
   `traderoutes:{userId}`, so the member's web pages follow (REQ-XCH-030); clients poll.
@@ -517,14 +530,18 @@ Under `exchange.traderoutes.fly`, for the member's personal flight
   `409 TRADE_ROUTE_FLIGHT_RUNNING`. *`ExchangeTradeFlightsTest`.*
 - [x] Two clients ticking different rows both succeed; the same row twice gives one
   `409 VERSION_CONFLICT`; a repeated position step is `200`. *`ExchangeTradeFlightsTest`.*
+- [x] Two starts at the same time leave one flight and one `409 TRADE_ROUTE_FLIGHT_RUNNING`.
+  *`ExchangeTradeFlightsTest`.*
 - [x] An edit job on a flight changed meanwhile ends `FLIGHT_CHANGED` and leaves the flight as it is.
   *`ExchangeTradeFlightsTest`, `FlightEditApplyTest`.*
 - [x] Undo and redo through a client move the same server-held history the web uses.
   *`ExchangeTradeFlightsTest`.*
 - [x] A flight in which a stored loadout counts is closed to every read and write of a client without
-  the loadout scope; its history entry carries no figures. *`ExchangeTradeFlightsTest`.*
+  the loadout scope; its history entry carries no figures.
+  *`ExchangeTradeFlightsTest`, `ExchangeTradeRouteHoldingsTest`.*
 - [x] A flight with a hangar ship answers `403 SCOPE_MISSING` without `exchange.hangar.read`, and a
-  refused start leaves no flight. *`ExchangeTradeFlightsTest`.*
+  refused start leaves no flight.
+  *`ExchangeTradeFlightsTest`, `ExchangeTradeRouteHoldingsTest`.*
 
 ### Contract and rollout
 

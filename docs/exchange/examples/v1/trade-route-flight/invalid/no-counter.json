@@ -317,7 +317,7 @@
       "ship": 0,
       "commodity": {
         "bt": "3c8ec04f-5d61-4e70-9f82-9d0e1f2a3b04",
-        "uexId": 42,
+        "uexId": 41,
         "name": "Iron"
       },
       "side": "PURCHASE",
@@ -333,7 +333,7 @@
       "ship": 1,
       "commodity": {
         "bt": "3c8ec04f-5d61-4e70-9f82-9d0e1f2a3b04",
-        "uexId": 42,
+        "uexId": 41,
         "name": "Iron"
       },
       "side": "PURCHASE",
@@ -349,7 +349,7 @@
       "ship": 0,
       "commodity": {
         "bt": "3c8ec04f-5d61-4e70-9f82-9d0e1f2a3b04",
-        "uexId": 42,
+        "uexId": 41,
         "name": "Iron"
       },
       "side": "SALE",
@@ -365,7 +365,7 @@
       "ship": 1,
       "commodity": {
         "bt": "3c8ec04f-5d61-4e70-9f82-9d0e1f2a3b04",
-        "uexId": 42,
+        "uexId": 41,
         "name": "Iron"
       },
       "side": "SALE",

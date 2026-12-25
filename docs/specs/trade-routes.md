@@ -2954,13 +2954,16 @@ and channel shows the same state. The decision is recorded in
 
 - A tick whose actual quantity or price differs from the plan re-plans the rest (re-plan cargo,
   fast lane) with the frozen part, the cargo aboard and the cash at hand fixed, and shows the diff.
-- The tick and its re-plan are one step: unticking at the stop takes both back.
+- The tick and its re-plan are one step: unticking at the stop takes both back. When another loading
+  job changed since, unticking plans the rest anew instead, so that no cargo aboard loses its sale.
 - A purchase below the plan also offers "Ausverkauft markieren" with its alternatives
   (REQ-TRADE-059).
 
 **Acceptance**
 
 - [x] A purchase 10 SCU below plan re-plans the later sales; unticking restores the earlier plan.
+  *`FlightsTest`.*
+- [x] Unticking it after another loading job was ticked keeps a sale for what that one loaded.
   *`FlightsTest`.*
 
 #### REQ-TRADE-141 — Marks and the new-prices recheck work in a flight as flight state
@@ -2999,8 +3002,10 @@ Einkaufswert" beside it.
 
 **Acceptance**
 
-- [ ] Ticking two different loading jobs from two devices at once both succeed.
-- [ ] A position step and a concurrent mark both succeed.
+- [x] Ticking two different loading jobs from two devices at once both succeed.
+  *`ExchangeTradeFlightsTest`.*
+- [x] A position step and a concurrent mark both succeed.
+  *`ExchangeTradeFlightsTest`.*
 - [x] Two writes of one loading-job row on one version: one answers `409`.
   *`FlightsTest`.*
 
@@ -3042,13 +3047,30 @@ Einkaufswert" beside it.
 - Otherwise the job ends as **"Flug inzwischen geändert"** and applies nothing; the device names
   what changed and offers "Erneut ausführen" and "Verwerfen".
 - No device sends an apply call.
+- **What an end does to the flight.** An edit that ran to its end or to the deadline is applied. A
+  stopped one keeps the best found (REQ-TRADE-058): the flight gets exactly the route the stopped job
+  shows, or the job shows that the flight changed. A replaced or aborted one is never applied.
+- A computation writes only while a job still waits for it and it counts as alive, both asked of the
+  shared store after the flight is locked; when the store does not answer, it does not write. Of two
+  equal edits that share a computation each is judged on its own: once one is stopped and applied, the
+  other finds the flight changed.
+- **The flight is the truth, the job is not:** a device reads the flight again after every end of an
+  edit. Two windows are accepted. The computation can write just before a stop takes its job off, and
+  the stop then shows that the flight changed. A replica can fail between the write and the stored
+  end, and the job then shows as aborted.
 
 **Acceptance**
 
 - [x] An edit job whose base route counter moved meanwhile applies nothing.
   *`FlightEditApplyTest`.*
-- [x] A tick of an unrelated loading job during an edit job does not stop its apply.
+- [x] A tick of an unrelated loading job during an edit job does not stop its apply; one with a
+  deviating quantity does.
   *`FlightEditApplyTest`.*
+- [x] A replaced edit writes nothing and the newer one is applied; a stopped one writes exactly what
+  it shows, or shows that the flight changed; the deadline applies the best found.
+  *`RouteJobTargetTest`.*
+- [x] A computation that lost its job or its lease to another replica writes nothing.
+  *`RouteJobTargetTest`, `FlightEditApplyTest`.*
 
 #### REQ-TRADE-147 — Undo in a flight lives on the server until the next tick
 
@@ -3100,15 +3122,15 @@ route under its rights; a shared route only "Als meine Route speichern"; a missi
   "abgebrochen an Stopp n", "abgelaufen an Stopp n"), the earned profit beside the planned one and
   the date it ended. It holds **no stop, leg or duration times**.
 - An entry is kept 90 days (`traderoute.flight.history-retention`), at most 100 per member (a named
-  constant; the oldest goes). Its member deletes it at once.
+  constant; the oldest goes), also after two accounts were merged. Its member deletes it at once.
 - Only its member reads an entry; another member's id answers `404`.
 
 **Acceptance**
 
 - [x] The 101st entry deletes the oldest.
-  *`FlightsTest`.*
+  *`FlightsTest`, `FlightUserReassignmentTest`.*
 - [x] An entry holds no stop, leg or duration time.
-  *`FlightsTest``, ``UntimedRouteTest`.*
+  *`FlightsTest`, `UntimedRouteTest`.*
 
 #### REQ-TRADE-151 — A history entry is flown again through the planner or saved as a route
 
@@ -3148,13 +3170,15 @@ ship); it enters no pilot's history and is deleted with its mission route or its
 #### REQ-TRADE-154 — A daily job ends expired flights and deletes old history entries
 
 The scheduled job `traderoute_flight_cleanup` runs daily, whatever the switch: it ends the flights
-past their expiry and deletes the history entries past their retention. Its monitoring is
-REQ-TRADE-177.
+past their expiry and deletes the history entries past their retention. A flight that cannot be ended
+holds up nothing else; the run then counts as failed. Its monitoring is REQ-TRADE-177.
 
 **Acceptance**
 
 - [x] One run ends every expired flight and deletes every entry older than 90 days.
   *`FlightsTest`.*
+- [x] A flight that cannot be ended holds up neither the others nor the entries, and the run fails.
+  *`FlightCleanupTest`.*
 
 ### Flight surfaces
 
@@ -3635,7 +3659,7 @@ Each reports executions, duration, last success, items, step failures and `enabl
 #### REQ-TRADE-180 — Flights are counted by kind and outcome, their conflicts by part
 
 - `basetool_traderoute_flights_total{kind,outcome}`, `kind` = `personal`, `mission`, `outcome` =
-  `started`, `finished`, `abandoned`, `expired`.
+  `started`, `finished`, `abandoned`, `expired`, counted once they are committed.
 - `basetool_traderoute_flight_conflicts_total{part}`, `part` = `position`, `loading`, `route`, one
   per `409` of REQ-TRADE-143 and REQ-TRADE-146.
 - No new alert.

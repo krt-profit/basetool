@@ -36,8 +36,9 @@ member keeps the last 100, for 90 days. No entry holds a time of a stop, a leg o
 ### Flights with a hangar ship
 
 A flight whose ship list holds a hangar ship also needs scope `exchange.hangar.read`, for the read,
-for every write and as the base of an edit step, otherwise `403 SCOPE_MISSING`. The history names
-ships by type only and stays open.
+for the start, for every write and as the base of an edit step, otherwise `403 SCOPE_MISSING`. Its
+history entry names the ships by type, comes with `figuresWithheld: true` and `null` for the money,
+and cannot be deleted through the client.
 
 When `frozenShipValues` is `true`, a ship counts with the values it was shared with, which `request`
 cannot carry.
@@ -74,7 +75,9 @@ Every write takes an `Idempotency-Key` and one unit of the daily write quota
   `400 TRADE_ROUTE_POSITION_INVALID`.
 - A tick without `actualScu` and `actualPrice` takes the plan. A price equal to the shown
   `plannedPrice` counts as planned. `actualScu: 0` says the trade did not happen.
-- A tick that differs from the plan plans the rest anew. The answer's `change` then names what it
+- A tick that differs from the plan plans the rest anew, and so may unticking it. That costs one unit
+  of the member's job budget; once it is used up, the tick is `429 RATE_LIMITED` with `Retry-After`
+  and nothing is recorded. The answer's `change` then names what it
   altered. A quantity or price the ship cannot trade is `400 TRADE_ROUTE_TICK_OUT_OF_BOUNDS`.
 - A mark list replaces every mark of the flight. It counts in the next plan; start a re-plan to use
   it at once.
@@ -88,8 +91,22 @@ Every write takes an `Idempotency-Key` and one unit of the daily write quota
 
 The [edit jobs](trade-routes.md) take the flight as their base:
 `"base": {"flightId": "…", "routeCounter": 3}`. They need `exchange.traderoutes.plan` and
-`exchange.traderoutes.fly`. What is done stays, and the result is applied to the flight when the job
-ends; read the flight again then.
+`exchange.traderoutes.fly`. What is done stays, and the server applies the result to the flight.
+
+**After every end of an edit in flight, read the flight again.** The flight is the truth, the job is
+not:
+
+| End of the job | The flight |
+| --- | --- |
+| `COMPLETED`, `DEADLINE` | flies the route in the result |
+| `STOPPED` with a route in the result | flies exactly that route, the best found until the stop |
+| `STOPPED` without one | is unchanged |
+| `DISCARDED`, because a newer search of the member on this client replaced it | is unchanged |
+| `FLIGHT_CHANGED` | was changed by something else and keeps that change |
+| `ABORTED` | as a rule unchanged; the server failed, in the worst case just after the change |
+
+A stop that comes in the moment the job ends can answer `FLIGHT_CHANGED` although the change is the
+job's own result.
 
 A counter that is not the current one is `409 TRADE_ROUTE_BASE_NOT_USABLE`. When the flight changes
 while the job runs, the job ends with status `FLIGHT_CHANGED` and applies nothing; read the flight

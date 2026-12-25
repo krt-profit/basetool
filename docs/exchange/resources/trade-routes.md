@@ -137,8 +137,9 @@ that says why, and `unknownReferenceBt` the id that names nothing any more, if t
 - An unknown or foreign saved route is `404 TRADE_ROUTE_NOT_FOUND`, a code that is unknown, revoked
   or no trade route's `404 TRADE_ROUTE_SHARE_NOT_FOUND`.
 - A saved route in which one of the member's stored loadouts counts is `403 SCOPE_MISSING`, with
-  other ships as well. One that flies a hangar ship needs scope `exchange.hangar.read` too, unless
-  `ships` replaces its ships. A refused opening leaves no job and `lastOpenedAt` as it was.
+  other ships as well. One that flies a hangar ship needs scope `exchange.hangar.read` too, also
+  when `ships` replaces its ships, since the job shows the stored figures beside the new ones. A
+  refused opening leaves no job and the route as it was.
 - The ships of a shared route are its owner's: they keep the hold, drive and box sizes they were
   shared with, and `frozenShipValues` in the job is `true` ([the result](#the-result)).
 - Every use of a code costs one of the member's code lookups, which the web shares. Once they are
