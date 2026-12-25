@@ -2474,7 +2474,9 @@ in both message bundles. Phone means up to 768 px.
 
 **Acceptance**
 
-- [ ] "Im Planer bearbeiten" opens a working state whose source is the route.
+- [x] "Im Planer bearbeiten" opens a working state whose source is the route.
+
+**Enforced by:** `:frontend:testRouteStoredPageJs`
 
 #### REQ-TRADE-109 — An opened route's result shows its deviation view
 

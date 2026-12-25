@@ -76,6 +76,16 @@ test('the page says when the route was shared', async () => {
     assert.match(page.document.getElementById('route-facts').textContent, /facts\.sharedAt/);
 });
 
+test('editing takes the route and its source to the planner', async () => {
+    const page = await sharedPage();
+    await page.press('[data-route-action="edit"]');
+
+    assert.deepEqual(page.did.addresses, ['/trade-routes']);
+    assert.equal(page.kept().source.kind, 'shared');
+    assert.equal(page.kept().source.name, 'Shared gold');
+    assert.equal(page.kept().job.id, 'open1');
+});
+
 test('an expired route is opened anew before it is saved', async () => {
     const page = await sharedPage({
         [`GET ${ROUTES}/jobs/open1`]: () => EXPIRED,
