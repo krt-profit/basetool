@@ -123,6 +123,9 @@ public class ResourceType extends AbstractEntity<UUID> implements P4kKeyedRow {
   public void withdrawP4kOrigins() {
     P4kKeyedRow.super.withdrawP4kOrigins();
     cargoContainers =
-        cargoContainers.stream().map(entry -> entry.withP4kValueOrigin(null)).toList();
+        P4kEntryOrigins.withdrawn(
+            cargoContainers,
+            ResourceTypeCargoContainer::p4kValueOrigin,
+            ResourceTypeCargoContainer::withP4kValueOrigin);
   }
 }

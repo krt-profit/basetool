@@ -187,6 +187,10 @@ public class GameFaction extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Override
   public void withdrawP4kOrigins() {
     P4kKeyedRow.super.withdrawP4kOrigins();
-    friendlyFire = friendlyFire.stream().map(entry -> entry.withP4kValueOrigin(null)).toList();
+    friendlyFire =
+        P4kEntryOrigins.withdrawn(
+            friendlyFire,
+            GameFactionFriendlyFire::p4kValueOrigin,
+            GameFactionFriendlyFire::withP4kValueOrigin);
   }
 }

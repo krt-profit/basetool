@@ -11,4 +11,6 @@
   als entfernt. Items, Schiffe und Loadouts, die ein unvollständiger Export nicht nennt, fehlen im
   öffentlichen Katalog, bis ein Import sie wieder bestätigt.
 - **P4K-Import.** Kann p4kx eine Zutat eines Blueprints nicht lesen, behält der Import das ganze
-  Rezept und die Rückgabe beim Zerlegen und meldet beides, statt die Zutat wegzulassen.
+  Rezept und die Rückgabe beim Zerlegen und meldet beides, statt die Zutat wegzulassen. Liefert eine
+  Korrektur den fehlenden Wert, übernimmt der Import das Rezept; fehlt noch ein weiterer, öffnet die
+  Korrektur einen Prüffall.

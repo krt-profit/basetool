@@ -31,6 +31,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -77,13 +79,13 @@ class P4kRecordPathsTest {
                 first,
                 null,
                 P4kValueOrigin.UNENCRYPTED,
-                true),
+                Set.of()),
             new P4kBlueprintDto.Tier(
                 new P4kSourced<>(20, P4kValueOrigin.UNENCRYPTED),
                 null,
                 List.of(first, second),
                 P4kValueOrigin.UNENCRYPTED,
-                true)),
+                Set.of())),
         new P4kSourced<>(true, P4kValueOrigin.UNENCRYPTED),
         P4kSourced.absent());
   }
@@ -97,7 +99,19 @@ class P4kRecordPathsTest {
    */
   private static P4kBlueprintDto.CostLine line(String slot, int count) {
     return new P4kBlueprintDto.CostLine(
-        "item", count, slot, null, null, null, null, null, null, null, null, null);
+        "item",
+        count,
+        slot,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        Set.of("itemGuid", "minQuality"));
   }
 
   @Test
@@ -165,6 +179,18 @@ class P4kRecordPathsTest {
         .isEqualTo(new P4kRecordPaths.Located(7));
     assertThat(corrected.tiers()).first().isEqualTo(blueprint.tiers().getFirst());
     assertThat(corrected.tiers().get(1).optional()).first().extracting("count").isEqualTo(1);
+  }
+
+  @Test
+  void aReplacedValue_isNoLongerUnread_andTheOthersOfItsPartStayUnread() {
+    P4kCorrectionPath path = P4kCorrectionPath.parse("tiers[0].mandatory.itemGuid");
+
+    P4kBlueprintDto corrected =
+        (P4kBlueprintDto) P4kRecordPaths.replace(blueprint(), path, null, null);
+
+    P4kBlueprintDto.Tier tier = Objects.requireNonNull(corrected.tiers()).getFirst();
+    assertThat(Objects.requireNonNull(tier.mandatory()).unread()).containsExactly("minQuality");
+    assertThat(tier.whole()).isFalse();
   }
 
   @Test

@@ -72,7 +72,7 @@ abstract class P4kItemListReconciler<E extends Record, R> {
    * @param place the place of the list in the catalogue's item, its components joined by {@code .}
    * @param entry the entries' class
    * @param outlivesItem whether the rows of an item a complete catalogue does not list stay; those
-   *     of a stamped item then do not count for the mass guard
+   *     of a stamped one then do not count for the mass guard
    * @param <E> the entry type
    */
   record Table<E extends Record>(
@@ -89,7 +89,7 @@ abstract class P4kItemListReconciler<E extends Record, R> {
    * @param stored the stored rows
    * @param wanted the rows the item should hold
    * @param vanished the stored rows the catalogue no longer lists
-   * @param judged whether the catalogue tells about the stored rows
+   * @param standing how the stored rows count for the mass guard
    * @param <R> the row type
    */
   private record Change<R>(
@@ -97,7 +97,20 @@ abstract class P4kItemListReconciler<E extends Record, R> {
       @NotNull List<R> stored,
       @NotNull List<R> wanted,
       @NotNull List<R> vanished,
-      boolean judged) {}
+      @NotNull Standing standing) {}
+
+  /** How the stored rows of an item count for the mass guard. */
+  private enum Standing {
+
+    /** The catalogue tells which of the rows are gone. */
+    JUDGED,
+
+    /** The catalogue does not tell about the rows. */
+    UNJUDGED,
+
+    /** The rows outlive a stamped item the catalogue does not list, so they do not count. */
+    RETIRED
+  }
 
   /**
    * Reconciles the lists of a run; items must be reconciled first.
@@ -109,23 +122,17 @@ abstract class P4kItemListReconciler<E extends Record, R> {
     catalogue.items().forEach(item -> report(item, context));
     P4kRowIds items = P4kRowIds.load(entityManager, P4kKind.ITEM, context);
     Map<UUID, List<R>> stored = storedRows();
-    if (table.outlivesItem()) {
-      stored.keySet().removeIf(items::isRetired);
-    }
     P4kTableSweep sweep = new P4kTableSweep(P4kKind.ITEM, catalogue.head(), context);
     P4kSweepOutcome unlistedKept =
         sweep.keepsUnlisted(P4kKind.ITEM.getCatalogueField(), !catalogue.items().isEmpty());
     List<Change<R>> changes =
         changes(catalogue, stored, items, unlistedKept == null && !table.outlivesItem(), context);
     boolean complete = isComplete(catalogue.head());
-    int known = stored.values().stream().mapToInt(List::size).sum();
     int vanished = changes.stream().mapToInt(change -> change.vanished().size()).sum();
-    int unjudged =
-        changes.stream()
-            .filter(change -> !change.judged())
-            .mapToInt(change -> change.stored().size())
-            .sum();
-    P4kTableSweep.Rows rows = new P4kTableSweep.Rows(known, vanished, unjudged);
+    int unjudged = countStored(changes, Standing.UNJUDGED);
+    P4kTableSweep.Rows rows =
+        new P4kTableSweep.Rows(
+            countStored(changes, Standing.JUDGED) + unjudged, vanished, unjudged);
     boolean removes =
         complete
             ? sweep.removesListed(table.name(), unlistedKept, rows)
@@ -133,6 +140,13 @@ abstract class P4kItemListReconciler<E extends Record, R> {
     if (context.isApply()) {
       write(changes, complete, removes);
     }
+  }
+
+  private int countStored(@NotNull List<Change<R>> changes, @NotNull Standing standing) {
+    return changes.stream()
+        .filter(change -> change.standing() == standing)
+        .mapToInt(change -> change.stored().size())
+        .sum();
   }
 
   /**
@@ -169,8 +183,15 @@ abstract class P4kItemListReconciler<E extends Record, R> {
       if (!listed.contains(itemId)) {
         changes.add(
             unlistedGo
-                ? new Change<>(itemId, current, List.of(), current, true)
-                : new Change<>(itemId, current, withoutOrigins(current), List.of(), false));
+                ? new Change<>(itemId, current, List.of(), current, Standing.JUDGED)
+                : new Change<>(
+                    itemId,
+                    current,
+                    withoutOrigins(current),
+                    List.of(),
+                    table.outlivesItem() && items.isStillStamped(itemId)
+                        ? Standing.RETIRED
+                        : Standing.UNJUDGED));
       }
     });
     return changes;
@@ -196,10 +217,10 @@ abstract class P4kItemListReconciler<E extends Record, R> {
     if (uncorrected == null || read == null) {
       List<E> kept = corrections.kept(table.place(), table.entry(), itemId);
       List<R> rows = kept == null ? withoutOrigins(stored) : unattestedRows(kept);
-      return new Change<>(itemId, stored, rows, List.of(), false);
+      return new Change<>(itemId, stored, rows, List.of(), Standing.UNJUDGED);
     }
     return new Change<>(
-        itemId, stored, read, vanished(stored, read, removed(uncorrected, read)), true);
+        itemId, stored, read, vanished(stored, read, removed(uncorrected, read)), Standing.JUDGED);
   }
 
   /**

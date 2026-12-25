@@ -319,6 +319,17 @@ final class P4kReducedCells {
     }
   }
 
+  /**
+   * Whether a cell itself states a value the catalogue cannot read, whatever the cells inside a
+   * readable one hold.
+   *
+   * @param node the cell, or {@code null}
+   * @return {@code false} for a value and for one the source leaves out
+   */
+  static boolean isUnreadable(@Nullable JsonNode node) {
+    return value(node).isMissingNode() && gap(node) == P4kGap.UNREADABLE;
+  }
+
   private static boolean isBrokenGuid(@NotNull String field, @NotNull JsonNode node) {
     if (!field.equals(GUID) && !field.endsWith(GUID_SUFFIX)) {
       return false;

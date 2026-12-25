@@ -48,6 +48,7 @@ class P4kUnconfirmedRowImportTest {
 
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
+  @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private EntityManager entityManager;
   @Autowired private JdbcTemplate jdbc;
 
@@ -151,6 +152,26 @@ class P4kUnconfirmedRowImportTest {
     assertWithdrawnUntilConfirmed(owner, root);
   }
 
+  @ParameterizedTest
+  @EnumSource(Owner.class)
+  void aStampedRowListedWithoutAClassName_keepsItsOrigins(@NotNull Owner owner) {
+    runs.apply(P4kTestCatalogues.bytes(owner.tree()), false);
+    final long attested = entries(owner, "e.p4k_value_origin");
+    assertThat(attested).isPositive();
+    jdbc.update(
+        "UPDATE %s SET p4k_deleted_at = now() WHERE p4k_uuid = ?".formatted(owner.table),
+        owner.guid);
+    entityManager.clear();
+    ObjectNode root = owner.tree();
+    P4kReducedRecords.row(root, owner.dataset, GUID, owner.guid.toString())
+        .set(owner.nameCell, P4kCells.withState("unreadable"));
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(entries(owner, "e.p4k_value_origin")).isEqualTo(attested);
+    assertThat(attestsAColumn(owner)).isTrue();
+  }
+
   @Test
   void theLocationQueriesOfAContractAPartialCatalogueLeavesOut_holdNoOrigin() {
     runs.apply(P4kTestCatalogues.bytes(Owner.CONTRACT.tree()), false);
@@ -178,6 +199,15 @@ class P4kUnconfirmedRowImportTest {
     assertThat(entries(owner, "*")).isEqualTo(entries);
     assertThat(entries(owner, "e.p4k_value_origin")).isZero();
     assertThat(attestsAColumn(owner)).isFalse();
+    final long version = version(owner);
+
+    UUID repeated = runs.apply(P4kTestCatalogues.bytes(unconfirmed), false).runId();
+
+    assertThat(version(owner)).isEqualTo(version);
+    assertThat(P4kImportRuns.report(changeRepository, repeated))
+        .filteredOn(change -> owner.guid.equals(change.getGuid()))
+        .extracting(P4kImportChange::getChangeType)
+        .doesNotContain(P4kChangeType.CHANGED);
 
     runs.apply(confirming, false);
 
@@ -192,6 +222,12 @@ class P4kUnconfirmedRowImportTest {
             .formatted(counted, owner.entryTable, owner.table, owner.ownerColumn),
         Long.class,
         owner.guid);
+  }
+
+  private long version(@NotNull Owner owner) {
+    entityManager.flush();
+    return jdbc.queryForObject(
+        "SELECT version FROM %s WHERE p4k_uuid = ?".formatted(owner.table), Long.class, owner.guid);
   }
 
   private boolean attestsAColumn(@NotNull Owner owner) {

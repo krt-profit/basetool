@@ -120,6 +120,10 @@ public class GameContractScenario extends AbstractEntity<UUID> implements P4kKey
   @Override
   public void withdrawP4kOrigins() {
     P4kKeyedRow.super.withdrawP4kOrigins();
-    tiers = tiers.stream().map(entry -> entry.withP4kValueOrigin(null)).toList();
+    tiers =
+        P4kEntryOrigins.withdrawn(
+            tiers,
+            GameContractScenarioTier::p4kValueOrigin,
+            GameContractScenarioTier::withP4kValueOrigin);
   }
 }

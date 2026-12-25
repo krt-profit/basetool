@@ -418,17 +418,37 @@ public class GameContract extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Override
   public void withdrawP4kOrigins() {
     P4kKeyedRow.super.withdrawP4kOrigins();
-    pickupPlaces = pickupPlaces.stream().map(entry -> entry.withP4kValueOrigin(null)).toList();
-    offerPlaces = offerPlaces.stream().map(entry -> entry.withP4kValueOrigin(null)).toList();
+    pickupPlaces =
+        P4kEntryOrigins.withdrawn(
+            pickupPlaces, GameContractPlace::p4kValueOrigin, GameContractPlace::withP4kValueOrigin);
+    offerPlaces =
+        P4kEntryOrigins.withdrawn(
+            offerPlaces, GameContractPlace::p4kValueOrigin, GameContractPlace::withP4kValueOrigin);
     blueprintRewards =
-        blueprintRewards.stream().map(entry -> entry.withP4kValueOrigin(null)).toList();
+        P4kEntryOrigins.withdrawn(
+            blueprintRewards,
+            GameContractBlueprintReward::p4kValueOrigin,
+            GameContractBlueprintReward::withP4kValueOrigin);
     reputationGains =
-        reputationGains.stream().map(entry -> entry.withP4kValueOrigin(null)).toList();
+        P4kEntryOrigins.withdrawn(
+            reputationGains,
+            GameContractReputationGain::p4kValueOrigin,
+            GameContractReputationGain::withP4kValueOrigin);
     standingRequirements =
-        standingRequirements.stream().map(entry -> entry.withP4kValueOrigin(null)).toList();
-    fixedRewards = fixedRewards.stream().map(entry -> entry.withP4kValueOrigin(null)).toList();
-    locationQueries = locationQueries.stream().map(entry -> entry.withOrigin(null)).toList();
+        P4kEntryOrigins.withdrawn(
+            standingRequirements,
+            GameContractStandingRequirement::p4kValueOrigin,
+            GameContractStandingRequirement::withP4kValueOrigin);
+    fixedRewards =
+        P4kEntryOrigins.withdrawn(
+            fixedRewards,
+            GameContractFixedReward::p4kValueOrigin,
+            GameContractFixedReward::withP4kValueOrigin);
+    locationQueries =
+        P4kEntryOrigins.withdrawn(
+            locationQueries, LocationQuery::origin, LocationQuery::withOrigin);
     locationPrerequisites =
-        locationPrerequisites.stream().map(entry -> entry.withOrigin(null)).toList();
+        P4kEntryOrigins.withdrawn(
+            locationPrerequisites, LocationPrerequisite::origin, LocationPrerequisite::withOrigin);
   }
 }

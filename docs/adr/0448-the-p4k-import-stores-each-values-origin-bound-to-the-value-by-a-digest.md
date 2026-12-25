@@ -166,10 +166,16 @@ so did the ports of a loadout tree a run kept without its loadout.
 
 **Decision.** When the sweep of a kind is held back, an APPLY withdraws every attestation of the rows
 the catalogue does not list, those of their list entries included. A row whose listed record has a GUID
-but no readable class name is treated alike. A loadout tree loses the origins of its ports
+but no readable class name is treated alike in the kinds the GUID alone identifies: blueprint pools,
+cargo loading rules, contracts, contract scenarios, factions, faction reputations, reputation
+standings, scopes, contexts and perk lists, and resource types. A loadout tree loses the origins of its ports
 together with its digest, since the digest covers the origins; the next APPLY that lists the loadout
-writes the tree again (ADR-0336 Amendment 4). The sweep decides this for every kind in one place. A row it stamps keeps its
-attestations: it is out of the game and shown as such.
+writes the tree again (ADR-0336 Amendment 4). The sweep decides this for every kind in one place.
+
+A stamped row keeps the attestations of its columns and list entries, whether the sweep stamps it now
+or did so earlier and whatever the run lists: it is out of the game and shown as such. The rows another
+table holds for an item or a shop — stats, fire modes, facts, mounts, ports, value tables, shop items —
+have none while the catalogue does not list their owner, stamped or not.
 
 **Consequences.** An export of a selection, or one whose sweep the mass guard holds, hides the values
 of the rows it does not list from the public exchange until an APPLY lists them again.
