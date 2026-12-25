@@ -379,8 +379,7 @@ class P4kPledgeReconciler {
             .map(Manufacturer.class::cast)
             .filter(maker ->
                 maker.getId() == null && abbreviation.equalsIgnoreCase(maker.getAbbreviation()));
-    return Stream.concat(
-            manufacturers.findByAbbreviationIgnoreCase(abbreviation).stream(), created)
+    return Stream.concat(manufacturers.findByAbbreviationIgnoreCase(abbreviation).stream(), created)
         .toList();
   }
 

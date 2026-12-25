@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -94,7 +95,8 @@ final class P4kPledgeShips {
    */
   @NotNull
   String name(@NotNull ShipType row) {
-    return context.key(P4kKind.SHIP, row, P4kRowKey.NAME, ShipType::getName);
+    return Objects.requireNonNullElseGet(
+        context.key(P4kKind.SHIP, row, P4kRowKey.NAME, ShipType::getName), row::getName);
   }
 
   /**
@@ -112,6 +114,6 @@ final class P4kPledgeShips {
     return guid == null
         ? row.getP4kDeletedAt() != null
         : vanished.contains(guid)
-            || (row.getP4kDeletedAt() != null && !row.equals(stamped.get(guid)));
+            || (row.getP4kDeletedAt() != null && !Objects.equals(stamped.get(guid), row));
   }
 }
