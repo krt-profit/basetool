@@ -58,11 +58,15 @@ class P4kReducedStarmapTest {
   /** A faction. */
   private static final String FACTION = "ffffffff-1111-4111-8111-111111111111";
 
+  /** A jurisdiction. */
+  private static final String LAW = "eeeeeeee-1111-4111-8111-111111111111";
+
   private static final String TYPE = "00000000-0000-4000-8000-000000004183";
 
   private final P4kReducedTexts texts = new P4kReducedTexts();
   private final P4kReducedStarmap starmap = new P4kReducedStarmap();
   private final P4kReducedStarmapAmenities amenities = new P4kReducedStarmapAmenities();
+  private final P4kReducedJurisdictions jurisdictions = new P4kReducedJurisdictions();
 
   @Test
   void anObject_statesItsRadii_anExplicitZeroIncluded_andTheRulesOfItsType() {
@@ -196,6 +200,62 @@ class P4kReducedStarmapTest {
   }
 
   @Test
+  void theNameOfAJurisdiction_comesFromItsRow_inBothLanguages() {
+    acceptText(
+        "law",
+        cell(
+            object(
+                "en",
+                cell(object("displayText", text("People's Alliance"))),
+                "de",
+                cell(object("displayText", text("Volksbund"))))));
+    acceptJurisdiction(text("law"));
+    acceptObject("jurisdiction", link(LAW, "libs/records/jurisdictions/nyx/peoplesalliance"));
+
+    P4kStarmapProfile profile = build().profile();
+    assertThat(profile.jurisdiction()).isEqualTo(stated("peoplesalliance"));
+    assertThat(profile.jurisdictionName()).isEqualTo(stated("People's Alliance"));
+    assertThat(profile.jurisdictionNameDe()).isEqualTo(stated("Volksbund"));
+  }
+
+  @Test
+  void aJurisdictionWithoutAGermanName_statesTheEnglishOneAlone() {
+    acceptText(
+        "law",
+        cell(
+            object(
+                "en",
+                cell(object("displayText", encrypted("\"Ungoverned\""))),
+                "de",
+                cell(object("displayText", ABSENT)))));
+    acceptJurisdiction(text("law"));
+    acceptObject("jurisdiction", link(LAW, "x/unclaimedspace"));
+
+    P4kStarmapProfile profile = build().profile();
+    assertThat(profile.jurisdictionName())
+        .isEqualTo(new P4kSourced<>("Ungoverned", P4kValueOrigin.ENCRYPTED));
+    assertThat(profile.jurisdictionNameDe()).isEqualTo(P4kSourced.absent());
+  }
+
+  @Test
+  void aJurisdictionWithoutARow_isUnnamed_andOnlyAnObjectWithoutOneStatesThatItHasNoName() {
+    acceptJurisdiction(UNREADABLE);
+    acceptObject("jurisdiction", link(UNLISTED, "x/derived"));
+    acceptObject("jurisdiction", ABSENT);
+    acceptObject("jurisdiction", UNREADABLE);
+    acceptObject("jurisdiction", link(LAW, "x/law"));
+
+    assertThat(objects())
+        .extracting(object -> object.profile().jurisdictionName().gap())
+        .containsExactly(P4kGap.UNKNOWN, P4kGap.UNSTATED, P4kGap.UNKNOWN, P4kGap.UNREADABLE);
+    assertThat(objects().getFirst().profile().jurisdiction()).isEqualTo(stated("derived"));
+  }
+
+  private void acceptJurisdiction(@NotNull String name) {
+    jurisdictions.accept(read(object("guid", text(LAW), "name", name)));
+  }
+
+  @Test
   void anObjectWithoutAnEnglishName_tellsWhy() {
     acceptText("read", cell(object("en", cell(object("displayText", text("Lorville"))))));
     acceptText("untranslated", cell(object("en", ABSENT)));
@@ -293,7 +353,7 @@ class P4kReducedStarmapTest {
   @NotNull
   private List<P4kStarmapObjectDto> objects() {
     return starmap.build(
-        texts, new P4kReducedStorage(), new P4kReducedJumpPoints(), amenities, true);
+        texts, new P4kReducedStorage(), new P4kReducedJumpPoints(), amenities, jurisdictions, true);
   }
 
   @NotNull

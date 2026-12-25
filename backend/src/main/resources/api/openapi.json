@@ -120391,6 +120391,9 @@
           "jurisdiction" : {
             "type" : "string"
           },
+          "jurisdictionDe" : {
+            "type" : "string"
+          },
           "monitored" : {
             "type" : "boolean"
           },

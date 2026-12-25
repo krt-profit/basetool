@@ -80,6 +80,8 @@ class StarmapObjectMover {
           "amenities",
           "affiliation",
           "jurisdiction",
+          "jurisdiction_name",
+          "jurisdiction_name_de",
           "body_radius",
           "description",
           "description_de",

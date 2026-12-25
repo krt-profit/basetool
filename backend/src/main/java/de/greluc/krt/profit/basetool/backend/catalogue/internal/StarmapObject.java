@@ -191,6 +191,16 @@ public class StarmapObject extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Nullable
   private String jurisdiction;
 
+  /** The public English name of the object's jurisdiction, or {@code null}. */
+  @Column(name = "jurisdiction_name", columnDefinition = "TEXT")
+  @Nullable
+  private String jurisdictionName;
+
+  /** The public German name of the object's jurisdiction, or {@code null}. */
+  @Column(name = "jurisdiction_name_de", columnDefinition = "TEXT")
+  @Nullable
+  private String jurisdictionNameDe;
+
   /** The radius of a celestial body's surface in metres (REQ-MAP-003). */
   @Column(name = "body_radius")
   @Nullable

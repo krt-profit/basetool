@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -55,7 +56,8 @@ record P4kMirroredFacts<R, E>(@NotNull List<Fact<R, E, ?>> facts) {
    * @param column the column
    * @param stored reads the stored value
    * @param setter writes the value
-   * @param stated reads the record's value with its origin
+   * @param stated reads the record's value with its origin, given the row before the fact is
+   *     written
    * @param label renders a value for the change report
    * @param <R> the record type
    * @param <E> the row type
@@ -65,8 +67,26 @@ record P4kMirroredFacts<R, E>(@NotNull List<Fact<R, E, ?>> facts) {
       @NotNull String column,
       @NotNull Function<E, V> stored,
       @NotNull BiConsumer<E, V> setter,
-      @NotNull Function<R, P4kSourced<V>> stated,
+      @NotNull BiFunction<R, E, P4kSourced<V>> stated,
       @NotNull Function<V, String> label) {
+
+    /**
+     * Creates a column whose value the record alone decides.
+     *
+     * @param column the column
+     * @param stored reads the stored value
+     * @param setter writes the value
+     * @param stated reads the record's value with its origin
+     * @param label renders a value for the change report
+     */
+    Fact(
+        @NotNull String column,
+        @NotNull Function<E, V> stored,
+        @NotNull BiConsumer<E, V> setter,
+        @NotNull Function<R, P4kSourced<V>> stated,
+        @NotNull Function<V, String> label) {
+      this(column, stored, setter, (record, _) -> stated.apply(record), label);
+    }
 
     /**
      * Creates a column whose values the report shows as they are.
@@ -85,14 +105,14 @@ record P4kMirroredFacts<R, E>(@NotNull List<Fact<R, E, ?>> facts) {
     }
 
     private void copy(@NotNull R record, @NotNull E row) {
-      setter.accept(row, stated.apply(record).value());
+      setter.accept(row, stated.apply(record, row).value());
     }
 
     private void mirror(@NotNull R record, @NotNull E row, @NotNull P4kRowWriter writer) {
       writer.mirrorSourced(
           column,
           stored.apply(row),
-          stated.apply(record),
+          stated.apply(record, row),
           value -> setter.accept(row, value),
           label);
     }
@@ -100,7 +120,7 @@ record P4kMirroredFacts<R, E>(@NotNull List<Fact<R, E, ?>> facts) {
     @NotNull
     private P4kValueOrigins attest(
         @NotNull P4kValueOrigins origins, @NotNull R record, @NotNull E row) {
-      P4kSourced<V> value = stated.apply(record);
+      P4kSourced<V> value = stated.apply(record, row);
       return origins.confirm(column, stored.apply(row), value.value(), value.origin());
     }
   }
@@ -119,13 +139,14 @@ record P4kMirroredFacts<R, E>(@NotNull List<Fact<R, E, ?>> facts) {
    * Lists the columns whose fact the catalogue states for a record but cannot read.
    *
    * @param record the record
+   * @param row the row
    * @return the columns in the order of the facts
    */
   @NotNull
   @Unmodifiable
-  List<String> unreadable(@NotNull R record) {
+  List<String> unreadable(@NotNull R record, @NotNull E row) {
     return facts.stream()
-        .filter(fact -> fact.stated().apply(record).gap() == P4kGap.UNREADABLE)
+        .filter(fact -> fact.stated().apply(record, row).gap() == P4kGap.UNREADABLE)
         .map(Fact::column)
         .toList();
   }

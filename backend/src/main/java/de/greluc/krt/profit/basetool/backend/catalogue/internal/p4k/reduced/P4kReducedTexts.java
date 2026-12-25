@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalised
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -46,8 +47,20 @@ final class P4kReducedTexts {
   /** The texts by id. */
   private final Map<String, P4kLocalisedText> byId = new HashMap<>();
 
-  /** Why a text has no English translation, by id; none for one that has or names a marker. */
-  private final Map<String, P4kGap> englishGaps = new HashMap<>();
+  /** Why a text lacks a translation, by id. */
+  private final Map<String, Gaps> gaps = new HashMap<>();
+
+  /**
+   * Why a text lacks a translation; none for one it has or that is a marker.
+   *
+   * @param en the gap of the English translation, or {@code null}
+   * @param de the gap of the German translation, or {@code null}
+   */
+  private record Gaps(@Nullable P4kGap en, @Nullable P4kGap de) {
+
+    /** No gap. */
+    private static final Gaps NONE = new Gaps(null, null);
+  }
 
   /**
    * Adds one row of a text table; a repeated id keeps its first row.
@@ -60,10 +73,7 @@ final class P4kReducedTexts {
       return;
     }
     JsonNode translations = P4kReducedCells.value(row.get("translations"));
-    P4kGap englishGap = gap(row.get("translations"), EN);
-    if (englishGap != null) {
-      englishGaps.put(id, englishGap);
-    }
+    gaps.put(id, new Gaps(gap(row.get("translations"), EN), gap(row.get("translations"), DE)));
     byId.put(
         id,
         new P4kLocalisedText(
@@ -98,23 +108,53 @@ final class P4kReducedTexts {
   }
 
   /**
-   * Tells why the text a record names has no English translation.
+   * Reads the English translation of the text a record names.
    *
    * @param id the text id with its origin
-   * @return the gap, {@link P4kGap#UNKNOWN} when the tables lack the id; {@code null} for a text
-   *     with an English translation
+   * @return the translation as {@link #translation} reads it
    */
-  @Nullable
-  P4kGap englishGap(@NotNull P4kSourced<String> id) {
+  @NotNull
+  P4kSourced<String> english(@NotNull P4kSourced<String> id) {
+    return translation(id, P4kLocalisedText::en, Gaps::en);
+  }
+
+  /**
+   * Reads the German translation of the text a record names.
+   *
+   * @param id the text id with its origin
+   * @return the translation as {@link #translation} reads it
+   */
+  @NotNull
+  P4kSourced<String> german(@NotNull P4kSourced<String> id) {
+    return translation(id, P4kLocalisedText::de, Gaps::de);
+  }
+
+  /**
+   * Reads one translation of the text a record names.
+   *
+   * @param id the text id with its origin
+   * @param translation reads the translation of a text
+   * @param gap reads why the translation is missing
+   * @return the translation with the stricter origin of the id and the text; without one, the gap
+   *     of the id or the translation, {@link P4kGap#UNKNOWN} when the tables lack the id
+   */
+  @NotNull
+  private P4kSourced<String> translation(
+      @NotNull P4kSourced<String> id,
+      @NotNull Function<P4kLocalisedText, @Nullable String> translation,
+      @NotNull Function<Gaps, @Nullable P4kGap> gap) {
     String key = id.value();
     if (key == null) {
-      return id.gap();
+      return id;
     }
     P4kLocalisedText text = byId.get(key);
     if (text == null) {
-      return P4kGap.UNKNOWN;
+      return P4kSourced.missing(P4kGap.UNKNOWN);
     }
-    return text.en() == null ? englishGaps.getOrDefault(key, P4kGap.UNSTATED) : null;
+    return new P4kSourced<>(
+        translation.apply(text),
+        text.origin().and(id.origin()),
+        gap.apply(gaps.getOrDefault(key, Gaps.NONE)));
   }
 
   /**

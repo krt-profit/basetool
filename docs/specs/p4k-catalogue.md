@@ -3290,8 +3290,8 @@ nobody's).
 The `starmapObjects` kind is imported into `starmap_object`: unique P4K GUID, `type`, a parent
 foreign key (`parentGuid`), `position` (metres, in the star system's frame), `system`,
 `hideInStarmap`, `name` and `name_de`, and for the starmap (REQ-MAP-010, REQ-MAP-016) its `navIcon`,
-`amenities`, `affiliation`, `jurisdiction` and description in both languages, the last a game text
-(REQ-P4K-033). It holds P4K-only objects too (jump points, Lagrange points,
+`amenities`, `affiliation`, `jurisdiction` with its name, and description, both texts in both
+languages and the description a game text (REQ-P4K-033). It holds P4K-only objects too (jump points, Lagrange points,
 POIs without UEX). A P4K-only object never becomes a trade or storage place by itself. A vanished
 object follows the sweep (REQ-P4K-011) unless its storage place moves to a new GUID (REQ-P4K-116); a
 UEX row linked to it stays usable.
@@ -3302,7 +3302,9 @@ UEX row linked to it stays usable.
 - [x] A jump point without a UEX counterpart is imported and is no trade place.
 - [x] An APPLY stores the `navIcon` of an object, and a changed one is a `CHANGED` row, in a PREVIEW
   as in the APPLY.
-- [ ] An APPLY stores the name of an object's jurisdiction, and a changed one is a `CHANGED` row.
+- [x] An APPLY stores the name of an object's jurisdiction in English and German, and a changed one is
+  a `CHANGED` row. A name the catalogue does not give keeps the stored one while the object keeps its
+  jurisdiction, and clears it once the object has another.
 - [x] An APPLY stores the amenities in the catalogue's order, the records of the affiliation and the
   jurisdiction, the body radius and the description of an object, and a changed one is a `CHANGED`
   row.
@@ -3329,6 +3331,10 @@ For the starmap (REQ-MAP-003, REQ-MAP-010, REQ-MAP-016) an object stores:
 - `affiliation` and `jurisdiction`, the linked record (the last segment of its path, e.g.
   `headhunters`), which is no name to show. The catalogue names no affiliation, so the starmap takes
   the faction's name from UEX (REQ-MAP-016);
+- `jurisdiction_name` and `jurisdiction_name_de`, the public name of the linked jurisdiction in
+  `definitions.jurisdictions`. It is an id of `texts.publicNames`, so no game text (REQ-P4K-033). A
+  jurisdiction without a German name leaves the German column empty. A link to a jurisdiction the
+  catalogue lists no row for, such as one of a derived type, states no name;
 - `body_radius`, the surface radius of a celestial body in metres (`planetRadius` of its placement);
 - `description` and `description_de`, game texts like the name.
 
@@ -3360,8 +3366,8 @@ objects (`matched`, `enriched`, `created`) and the UEX rows left unlinked (`unma
 **Enforced by:** `P4kStarmapImportTest`, `P4kReducedStarmapTest`, `P4kReducedJumpPointsTest`,
  `GameTextClassificationTest` ·
 **Code:** `P4kStarmapReconciler`, `P4kStarmapFacts`, `P4kMirroredFacts`, `P4kReducedStarmap`,
-`P4kReducedJumpPoints`, `P4kReducedStarmapAmenities`, `P4kSourced`, `P4kGap`, `JumpTunnelSize`,
-`StarmapObject` (V352, V546, V550, V551, V553, V572) · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) · **Issues:** #2896, #3044, #4182, #4185, #4387
+`P4kReducedJumpPoints`, `P4kReducedStarmapAmenities`, `P4kReducedJurisdictions`, `P4kSourced`,
+`P4kGap`, `JumpTunnelSize`, `StarmapObject` (V352, V546, V550, V551, V553, V572, V573) · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) · **Issues:** #2896, #3044, #4182, #4185, #4387
 
 ### REQ-P4K-083 — a starmap object carries the player storage the game registers for it
 

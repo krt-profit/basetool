@@ -78,6 +78,7 @@ class P4kReducedRowKeysTest {
     "projections.commodityPresentation,commodityGuid,commodities",
     "projections.resourceGroupParents,guid,resourceGroups",
     "definitions.starmapTypes,guid,starmapObjects",
+    "definitions.jurisdictions,guid,starmapObjects",
     "placements.starmapPlacements,objectGuid,starmapObjects",
     "definitions.blueprints,guid,blueprints",
     "definitions.blueprintCategories,guid,blueprintCategories",

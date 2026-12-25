@@ -40,7 +40,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param armistice whether an armistice holds there, or {@code null} when UEX does not say
  * @param monitored whether the place is monitored, or {@code null} when UEX does not say
  * @param faction the faction by UEX, or {@code null}
- * @param jurisdiction the jurisdiction by UEX, or {@code null}
+ * @param jurisdiction the jurisdiction by the game, else by UEX, or {@code null}
+ * @param jurisdictionDe the game's German name of the jurisdiction, or {@code null}
  * @param description the game's English description, or {@code null}
  * @param descriptionDe the game's German description, or {@code null}
  * @param equipment its equipment and who states it
@@ -56,6 +57,7 @@ public record StarmapPlaceDto(
     @Nullable Boolean monitored,
     @Nullable String faction,
     @Nullable String jurisdiction,
+    @Nullable String jurisdictionDe,
     @Nullable String description,
     @Nullable String descriptionDe,
     @NotNull @Unmodifiable List<MapEquipmentFact> equipment,
@@ -86,6 +88,7 @@ public record StarmapPlaceDto(
         details.monitored(),
         details.faction(),
         details.jurisdiction(),
+        details.jurisdictionDe(),
         details.description(),
         details.descriptionDe(),
         details.facts().equipment(),
@@ -106,6 +109,7 @@ public record StarmapPlaceDto(
         MapObjectNames.nameOf(facts),
         facts.nameDe(),
         false,
+        null,
         null,
         null,
         null,

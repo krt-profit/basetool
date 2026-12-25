@@ -155,7 +155,7 @@ public class P4kStarmapReconciler {
       byGuid.put(guid, row);
       context.getReport().added(KIND, record);
       P4kStarmapFacts.FACTS
-          .unreadable(record)
+          .unreadable(record, row)
           .forEach(column -> context.getReport().unreadable(KIND, record, column));
       if (storageStated && record.storage().gap() == P4kGap.UNREADABLE) {
         context.getReport().unreadable(KIND, record, STORAGE);

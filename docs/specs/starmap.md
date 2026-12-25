@@ -205,7 +205,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 | Equipment | the archive's `amenities` lead; UEX adds what they do not name and never removes one; the origin stands in a tooltip and, for a member without a pointer, in the list *Herkunft der Angaben* below the equipment. An amenity the map does not know shows under its English name |
 | Loading dock | an admin's override beats both |
 | Refinery | REQ-REFINERY-020 only, so the map names the refineries a refinery order offers |
-| Faction, jurisdiction | the name UEX gives; the archive states only the key of the record (REQ-P4K-034), which is not shown |
+| Jurisdiction | the archive's name leads (REQ-P4K-034), in the page's game-text language (REQ-P4K-023) and in English where it has no German one; UEX names it only where the archive gives no name |
+| Faction | the name UEX gives; the archive states only the key of the record (REQ-P4K-034), which is not shown |
 | Armistice, monitoring | UEX only |
 
 An out-of-service station shows the equipment the archive lists, also in filters and counts; the owner
@@ -215,6 +216,8 @@ accepted this.
 
 - [x] A clinic only UEX names and a freight elevator only the archive names both show, each with its
   origin.
+- [x] A place shows the archive's name of its jurisdiction although UEX gives another, and the name
+  UEX gives where the archive has none.
 - [x] A station the archive calls a refinery without a live UEX refinery terminal is not shown as one.
 
 #### REQ-MAP-017 — *Handel* lists the commodity terminals with prices and ages

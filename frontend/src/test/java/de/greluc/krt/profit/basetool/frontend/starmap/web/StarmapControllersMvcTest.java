@@ -292,7 +292,8 @@ class StarmapControllersMvcTest {
                 true,
                 null,
                 "UEE",
-                null,
+                "Hurston Dynamics",
+                "Hurston-Dynamik",
                 null,
                 null,
                 List.of(new MapEquipmentFact("CLINIC", "UEX")),
@@ -306,6 +307,8 @@ class StarmapControllersMvcTest {
         .andExpect(jsonPath("$.name").value("Lorville"))
         .andExpect(jsonPath("$.inGame").value(true))
         .andExpect(jsonPath("$.armistice").value(true))
+        .andExpect(jsonPath("$.jurisdiction").value("Hurston Dynamics"))
+        .andExpect(jsonPath("$.jurisdictionDe").value("Hurston-Dynamik"))
         .andExpect(jsonPath("$.equipment[0].equipment").value("CLINIC"))
         .andExpect(jsonPath("$.equipment[0].origin").value("UEX"));
     mockMvc

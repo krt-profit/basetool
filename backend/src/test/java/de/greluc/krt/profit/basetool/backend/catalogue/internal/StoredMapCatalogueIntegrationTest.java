@@ -390,6 +390,28 @@ class StoredMapCatalogueIntegrationTest {
   }
 
   @Test
+  @DisplayName("the archive's name of the jurisdiction leads, and UEX names it where it has none")
+  void theArchiveNamesTheJurisdictionBeforeUex() {
+    StarmapObject named =
+        rows.stored(row -> {
+          row.setJurisdictionName("People's Alliance");
+          row.setJurisdictionNameDe("Volksbund");
+        });
+    StarmapObject englishOnly = rows.stored(row -> row.setJurisdictionName("Ungoverned"));
+    StarmapObject unnamed = rows.stored(row -> row.setJurisdiction("derived"));
+    for (StarmapObject object : List.of(named, englishOnly, unnamed)) {
+      rows.station(object, station -> station.setJurisdictionName("UEE"));
+    }
+    entities.flush();
+
+    assertThat(List.of(named, englishOnly, unnamed))
+        .extracting(object -> places.details(object.getId()).orElseThrow())
+        .extracting(MapPlaceDetails::jurisdiction, MapPlaceDetails::jurisdictionDe)
+        .containsExactly(
+            tuple("People's Alliance", "Volksbund"), tuple("Ungoverned", null), tuple("UEE", null));
+  }
+
+  @Test
   @DisplayName("a place without a refinery has no yields, and an unknown object no details")
   void onlyARefineryHasYields() {
     StarmapObject object = rows.stored(_ -> {});

@@ -54,6 +54,7 @@ class StarmapPlaceServiceTest {
     assertThat(place.monitored()).isFalse();
     assertThat(place.faction()).isEqualTo("UEE");
     assertThat(place.jurisdiction()).isEqualTo("Hurston");
+    assertThat(place.jurisdictionDe()).isEqualTo("Hurston (DE)");
     assertThat(place.descriptionDe()).isEqualTo("Eine Station");
     assertThat(place.equipment()).hasSize(1);
     assertThat(place.furtherAmenities()).containsExactly("Zoo");
@@ -70,6 +71,7 @@ class StarmapPlaceServiceTest {
             "Everus",
             null,
             false,
+            null,
             null,
             null,
             null,
@@ -111,6 +113,7 @@ class StarmapPlaceServiceTest {
                     false,
                     "UEE",
                     "Hurston",
+                    "Hurston (DE)",
                     "A station",
                     "Eine Station",
                     List.of("Zoo"),

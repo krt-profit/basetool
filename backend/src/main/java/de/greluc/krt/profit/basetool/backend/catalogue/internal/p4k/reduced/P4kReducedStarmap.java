@@ -77,7 +77,7 @@ final class P4kReducedStarmap {
    * @param navIcon the navigation icon
    * @param amenities the cell of the amenity links, or {@code null}
    * @param affiliation the record name of the faction
-   * @param jurisdiction the record name of the jurisdiction
+   * @param jurisdiction the cell of the link to the jurisdiction, or {@code null}
    * @param descriptionId the text id of the description
    */
   private record StarmapObject(
@@ -94,7 +94,7 @@ final class P4kReducedStarmap {
       @NotNull P4kSourced<String> navIcon,
       @Nullable JsonNode amenities,
       @NotNull P4kSourced<String> affiliation,
-      @NotNull P4kSourced<String> jurisdiction,
+      @Nullable JsonNode jurisdiction,
       @NotNull P4kSourced<String> descriptionId) {}
 
   /**
@@ -170,7 +170,7 @@ final class P4kReducedStarmap {
                   P4kReducedCells.sourcedText(row.get("navIcon")),
                   row.get("amenities"),
                   P4kReducedCells.sourcedLinkName(row.get("affiliation")),
-                  P4kReducedCells.sourcedLinkName(row.get("jurisdiction")),
+                  row.get("jurisdiction"),
                   P4kReducedCells.sourcedText(row.get("description"))));
       case TYPES -> {
         String guid = P4kReducedCells.text(row.get("guid"));
@@ -208,6 +208,7 @@ final class P4kReducedStarmap {
    * @param storage the storage registrations
    * @param jumpPoints the jump gates
    * @param amenities the names of the amenities
+   * @param jurisdictions the names of the jurisdictions
    * @param complete whether the catalogue lists every object, type and placement
    * @return the starmap objects
    */
@@ -217,12 +218,14 @@ final class P4kReducedStarmap {
       @NotNull P4kReducedStorage storage,
       @NotNull P4kReducedJumpPoints jumpPoints,
       @NotNull P4kReducedStarmapAmenities amenities,
+      @NotNull P4kReducedJurisdictions jurisdictions,
       boolean complete) {
     Placement unplaced = Placement.missing(complete);
     List<P4kStarmapObjectDto> out = new ArrayList<>(objects.size());
     for (StarmapObject object : objects) {
       Placement placement =
           object.guid() == null ? unplaced : placements.getOrDefault(object.guid(), unplaced);
+      P4kSourced<String> jurisdictionName = jurisdictions.nameId(object.jurisdiction());
       out.add(
           new P4kStarmapObjectDto(
               object.guid(),
@@ -230,7 +233,7 @@ final class P4kReducedStarmap {
               object.recordPath(),
               object.identityOrigin(),
               texts.resolve(object.nameId()),
-              texts.englishGap(object.nameId()),
+              texts.english(object.nameId()).gap(),
               type(object.typeGuid()),
               object.parentGuid(),
               object.hideInStarmap(),
@@ -243,7 +246,9 @@ final class P4kReducedStarmap {
                   object.navIcon(),
                   amenities.resolve(object.amenities()),
                   object.affiliation(),
-                  object.jurisdiction(),
+                  P4kReducedCells.sourcedLinkName(object.jurisdiction()),
+                  texts.english(jurisdictionName),
+                  texts.german(jurisdictionName),
                   placement.bodyRadius(),
                   texts.resolve(object.descriptionId())),
               storage.registration(object.guid()),

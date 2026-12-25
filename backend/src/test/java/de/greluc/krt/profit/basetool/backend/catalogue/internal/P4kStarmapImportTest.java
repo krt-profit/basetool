@@ -130,6 +130,15 @@ class P4kStarmapImportTest {
           "jurisdiction",
           "body_radius");
 
+  /** The columns of the name of a jurisdiction, which its own row states. */
+  private static final List<String> JURISDICTION_NAMES =
+      List.of("jurisdiction_name", "jurisdiction_name_de");
+
+  private static final String JURISDICTIONS = "definitions.jurisdictions";
+
+  /** The jurisdiction the catalogue names. */
+  private static final String KRT_LAW = "jurisdictions/krt/krtlaw";
+
   @ParameterizedTest
   @CsvSource({"true,false,false", "false,true,false", "false,false,true"})
   void anApply_storesEachTravelFactInItsOwnColumn(
@@ -407,7 +416,11 @@ class P4kStarmapImportTest {
     assertThat(stored.getNavIcon()).isEqualTo("Planet");
     assertThat(stored.getAmenities()).containsExactly("Krt Clinic", "Krt Garage");
     assertThat(stored.getAffiliation()).isEqualTo("headhunters");
-    assertThat(stored.getJurisdiction()).isEqualTo("crusaderindustries");
+    assertThat(stored.getJurisdiction()).isEqualTo("krtlaw");
+    assertThat(stored.getJurisdictionName()).isEqualTo("Krt Law");
+    assertThat(stored.getJurisdictionNameDe()).isEqualTo("Krt Recht");
+    assertThat(stored.getP4kValueOrigins().columns())
+        .containsKeys(JURISDICTION_NAMES.toArray(String[]::new));
     assertThat(stored.getBodyRadius()).isEqualTo(325000.0);
     assertThat(stored.getDescription()).isEqualTo("Krt lore");
     assertThat(stored.getDescriptionDe()).isEqualTo("Krt Lore (DE)");
@@ -421,6 +434,8 @@ class P4kStarmapImportTest {
     assertThat(stored(PLANET).getNavIcon()).isEqualTo("LandingZone");
     assertThat(stored(PLANET).getAmenities()).containsExactly("Krt Garage", "Krt Clinic");
     assertThat(stored(PLANET).getJurisdiction()).isNull();
+    assertThat(stored(PLANET).getJurisdictionName()).isNull();
+    assertThat(stored(PLANET).getJurisdictionNameDe()).isNull();
     assertThat(stored(PLANET).getDescription()).isEqualTo("Krt new lore");
     assertThat(P4kImportRuns.report(changeRepository, runId))
         .filteredOn(change -> PLANET.equals(change.getGuid()))
@@ -431,7 +446,9 @@ class P4kStarmapImportTest {
         .containsExactlyInAnyOrder(
             tuple("amenities", "Krt Clinic, Krt Garage", "Krt Garage, Krt Clinic"),
             tuple("nav_icon", "Planet", "LandingZone"),
-            tuple("jurisdiction", "crusaderindustries", null),
+            tuple("jurisdiction", "krtlaw", null),
+            tuple("jurisdiction_name", "Krt Law", null),
+            tuple("jurisdiction_name_de", "Krt Recht", null),
             tuple("description", null, null));
   }
 
@@ -440,6 +457,7 @@ class P4kStarmapImportTest {
     runs.apply(P4kTestCatalogues.bytes(withAmenities(profiled("Krt Clinic"))), false);
     ObjectNode changed = profiled("Krt Garage");
     changed.put("navIcon", "LandingZone").remove("affiliation");
+    jurisdiction(changed, "jurisdictions/krt/unnamed");
     byte[] catalogue = P4kTestCatalogues.bytes(withAmenities(changed));
 
     UUID preview = runs.preview(catalogue).runId();
@@ -448,6 +466,41 @@ class P4kStarmapImportTest {
     assertThat(planetRows(preview))
         .isNotEmpty()
         .containsExactlyInAnyOrderElementsOf(planetRows(runs.apply(catalogue, false).runId()));
+  }
+
+  @Test
+  void aNameTheCatalogueDoesNotGive_staysOnlyWhileTheObjectKeepsItsJurisdiction() {
+    runs.apply(P4kTestCatalogues.bytes(withAmenities(profiled())), false);
+
+    runs.apply(P4kTestCatalogues.bytes(P4kStarmapFixtures.catalogue(profiled())), false);
+
+    assertThat(stored(PLANET).getJurisdictionName()).isEqualTo("Krt Law");
+    assertThat(stored(PLANET).getJurisdictionNameDe()).isEqualTo("Krt Recht");
+    assertThat(stored(PLANET).getP4kValueOrigins().columns())
+        .doesNotContainKeys(JURISDICTION_NAMES.toArray(String[]::new));
+
+    ObjectNode moved = profiled();
+    jurisdiction(moved, "jurisdictions/krt/unnamed");
+    runs.apply(P4kTestCatalogues.bytes(withAmenities(moved)), false);
+
+    assertThat(stored(PLANET).getJurisdiction()).isEqualTo("unnamed");
+    assertThat(stored(PLANET).getJurisdictionName()).isNull();
+    assertThat(stored(PLANET).getJurisdictionNameDe()).isNull();
+  }
+
+  @Test
+  void aJurisdictionWithoutAGermanName_storesTheEnglishOneAlone() {
+    runs.apply(P4kTestCatalogues.bytes(withAmenities(profiled())), false);
+    ObjectNode root = withAmenities(profiled());
+    P4kReducedRecords.row(root, JURISDICTIONS, "guid", guidOf(KRT_LAW))
+        .put("name", P4kReducedRecords.text(root, "@krt_law_en", "Krt Law", null));
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), false).runId();
+
+    assertThat(stored(PLANET).getJurisdictionName()).isEqualTo("Krt Law");
+    assertThat(stored(PLANET).getJurisdictionNameDe()).isNull();
+    assertThat(planetRows(runId))
+        .containsExactly(tuple(P4kChangeType.CHANGED, "jurisdiction_name_de", "Krt Recht", null));
   }
 
   /**
@@ -502,16 +555,13 @@ class P4kStarmapImportTest {
     ObjectNode planet = P4kStarmapFixtures.object(PLANET, "Planet", "Krt Hurston", null);
     ArrayNode links = planet.putArray("amenities");
     for (String amenity : amenities) {
-      links.addObject().put("guid", amenityGuid(amenity)).put("recordPath", "records/amenities");
+      links.addObject().put("guid", guidOf(amenity)).put("recordPath", "records/amenities");
     }
     planet
         .putObject("affiliation")
         .put("guid", SYSTEM.toString())
         .put("recordPath", "records/factions_legacy/headhunters");
-    planet
-        .putObject("jurisdiction")
-        .put("guid", SYSTEM.toString())
-        .put("recordPath", "records/jurisdictions/stanton/crusaderindustries");
+    jurisdiction(planet, KRT_LAW);
     planet.put("planetRadius", 325000).put("navIcon", "Planet");
     planet
         .putObject("description")
@@ -522,7 +572,17 @@ class P4kStarmapImportTest {
   }
 
   /**
-   * Builds the catalogue of some objects and the amenity types they link to.
+   * Links an object to a jurisdiction.
+   *
+   * @param object the object
+   * @param path the path of the jurisdiction's record, which its GUID is derived from
+   */
+  private static void jurisdiction(@NotNull ObjectNode object, @NotNull String path) {
+    object.putObject("jurisdiction").put("guid", guidOf(path)).put("recordPath", path);
+  }
+
+  /**
+   * Builds the catalogue of some objects, the amenity types they link to and one jurisdiction.
    *
    * @param objects the objects
    * @return the catalogue tree
@@ -532,13 +592,17 @@ class P4kStarmapImportTest {
     ObjectNode root = P4kStarmapFixtures.catalogue(objects);
     ArrayNode types = P4kReducedRecords.rows(root, "definitions.starmapAmenities");
     for (String name : List.of("Krt Clinic", "Krt Garage")) {
-      types.addObject().put("guid", amenityGuid(name)).put("name", name);
+      types.addObject().put("guid", guidOf(name)).put("name", name);
     }
+    P4kReducedRecords.rows(root, JURISDICTIONS)
+        .addObject()
+        .put("guid", guidOf(KRT_LAW))
+        .put("name", P4kReducedRecords.text(root, "@krt_law", "Krt Law", "Krt Recht"));
     return root;
   }
 
   @NotNull
-  private static String amenityGuid(@NotNull String name) {
+  private static String guidOf(@NotNull String name) {
     return UUID.nameUUIDFromBytes(name.getBytes(UTF_8)).toString();
   }
 

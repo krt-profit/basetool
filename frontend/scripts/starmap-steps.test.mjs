@@ -773,6 +773,8 @@ async function open({
         armistice: true,
         monitored: false,
         faction: 'UEE',
+        jurisdiction: 'Ungoverned',
+        jurisdictionDe: null,
         equipment: [
             { equipment: 'CLINIC', origin: 'UEX' },
             { equipment: 'FREIGHT_ELEVATOR', origin: 'GAME' },
@@ -785,7 +787,7 @@ async function open({
         description: 'A <b>big</b> city',
     });
     await page.rest();
-    assert.match(head(), /armistice\{0\}<[^]*UEE</);
+    assert.match(head(), /armistice\{0\}<[^]*>Ungoverned<[^]*UEE</);
     assert.doesNotMatch(head(), /monitored/);
     assert.match(body.markup, /title="origin\.UEX\{0\}">equipment\.CLINIC/);
     assert.match(body.markup, /title="origin\.GAME\{0\}">equipment\.FREIGHT_ELEVATOR/);
