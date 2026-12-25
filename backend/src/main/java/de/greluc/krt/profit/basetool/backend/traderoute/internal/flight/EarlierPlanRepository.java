@@ -36,6 +36,32 @@ interface EarlierPlanRepository extends JpaRepository<EarlierPlan, UUID> {
   List<EarlierPlan> findByFlightIdAndEditStepNotNullOrderByEditStep(UUID flightId);
 
   /**
+   * Counts the edit steps of a flight before one.
+   *
+   * @param flightId the flight
+   * @param editStep the step
+   * @return how many there are
+   */
+  int countByFlightIdAndEditStepLessThan(UUID flightId, int editStep);
+
+  /**
+   * Counts the edit steps of a flight after one.
+   *
+   * @param flightId the flight
+   * @param editStep the step
+   * @return how many there are
+   */
+  int countByFlightIdAndEditStepGreaterThan(UUID flightId, int editStep);
+
+  /**
+   * Deletes the routes the ticks of a flight replaced, but for one of its loading jobs.
+   *
+   * @param flightId the flight
+   * @param loadingId the loading job whose route stays
+   */
+  void deleteByFlightIdAndLoadingIdNotNullAndLoadingIdNot(UUID flightId, UUID loadingId);
+
+  /**
    * Finds the route a tick replaced.
    *
    * @param loadingId the loading job

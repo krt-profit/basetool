@@ -30,7 +30,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Lets the flights follow the member through an account merge (REQ-SEC-046). A member flies one
- * route, so when both accounts do, the flight of the emptied one ends and moves with its history.
+ * route, so when both accounts do, the flight of the emptied one ends and moves with its history,
+ * of which the surviving account keeps as many flights as any member.
  */
 @Component
 class FlightUserReassignment extends OwnedRowsReassignment {
@@ -38,6 +39,7 @@ class FlightUserReassignment extends OwnedRowsReassignment {
   private static final int POSITION = 250;
 
   private final FlightRepository repository;
+  private final EndedFlightRepository history;
   private final RunningFlights flights;
   private final FlightEnding ending;
 
@@ -46,12 +48,14 @@ class FlightUserReassignment extends OwnedRowsReassignment {
    *
    * @param mover the engine that runs the statements
    * @param repository the running flights
+   * @param history the ended flights
    * @param flights loads them
    * @param ending ends them
    */
   FlightUserReassignment(
       @NotNull OwnedRowsMover mover,
       @NotNull FlightRepository repository,
+      @NotNull EndedFlightRepository history,
       @NotNull RunningFlights flights,
       @NotNull FlightEnding ending) {
     super(
@@ -62,6 +66,7 @@ class FlightUserReassignment extends OwnedRowsReassignment {
             OwnedRows.of("trade_route_flight_history", "user_id")),
         List.of());
     this.repository = repository;
+    this.history = history;
     this.flights = flights;
     this.ending = ending;
   }
@@ -71,9 +76,11 @@ class FlightUserReassignment extends OwnedRowsReassignment {
     repository.lockStart(target);
     if (repository.countByUserId(target) > 0) {
       repository
-          .findByUserId(source)
+          .lockByUserId(source)
           .ifPresent(flight -> ending.end(flights.loaded(flight), FlightOutcome.ABANDONED));
     }
-    return super.reassign(source, target);
+    List<Moved> moved = super.reassign(source, target);
+    history.deleteBeyond(target, FlightEnding.MOST_KEPT);
+    return moved;
   }
 }

@@ -96,7 +96,8 @@ public class FlightProgress {
 
   /**
    * Ticks or unticks a loading job at the stop the convoy is at. A quantity or price other than
-   * planned plans the rest anew; unticking takes that back.
+   * planned plans the rest anew; unticking takes that back, or plans the rest once more when
+   * another job changed since.
    *
    * @param owner who ticks it
    * @param flightId the flight
@@ -124,14 +125,15 @@ public class FlightProgress {
     if (Objects.equals(actual, loading.job().actual())) {
       return views.of(loaded, null);
     }
-    final boolean stale = isDeviating(loading.job()) && !isUntickable(loaded.flight(), loadingId);
+    final boolean stale = loading.job().isDeviating() && !isUntickable(loaded.flight(), loadingId);
+    plans.deleteByFlightIdAndLoadingIdNotNullAndLoadingIdNot(flightId, loadingId);
     LoadedFlight reverted = untick(loaded, loading);
     loading.setActual(actual);
     FlightBounds.requireFits(reverted.state(), loading.key());
     if (request.ticked()) {
       steps.clear(reverted.flight());
     }
-    boolean replans = stale || isDeviating(loading.job());
+    boolean replans = stale || loading.job().isDeviating();
     Replanned after =
         replans
             ? replan(reverted, actual == null ? null : loadingId, owner)
@@ -200,11 +202,6 @@ public class FlightProgress {
         request.price() == null
             ? planned.plannedPrice()
             : RouteDescriber.hundredths(request.price()));
-  }
-
-  private static boolean isDeviating(@NotNull FlownTrade job) {
-    return job.actual() != null
-        && !job.actual().equals(new FlownTrade.Actual(job.plannedScu(), job.plannedPrice()));
   }
 
   @NotNull

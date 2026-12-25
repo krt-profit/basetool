@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
+import de.greluc.krt.profit.basetool.backend.support.HeldRows;
 import de.greluc.krt.profit.basetool.backend.traderoute.CommittedTradeMarket;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightHistoryDetail;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightLoadingJob;
@@ -61,6 +62,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** The route a member flies on real market rows (REQ-TRADE-133 to REQ-TRADE-151). */
 @SpringBootTest
@@ -190,6 +193,20 @@ class FlightsTest {
             flight.loadingJobs().stream()
                 .map(job -> tuple(job.commodityId(), job.plannedScu()))
                 .toList());
+  }
+
+  @Test
+  void untickingAfterAnotherTickPlansAnew_soThatNoCargoAboardLosesItsSale() {
+    MemberFlight flight = world.flying(a, c);
+    MemberFlight less = world.tick(flight, job(flight, 0, ore, TradeSide.PURCHASE), 60, "100");
+    MemberFlight both = world.tick(less, job(less, 0, gas, TradeSide.PURCHASE));
+    assertThat(both.routeCounter()).isEqualTo(less.routeCounter());
+
+    MemberFlight unticked = world.untick(both, job(both, 0, ore, TradeSide.PURCHASE));
+
+    assertThat(job(unticked, 0, gas, TradeSide.PURCHASE).actualScu()).isEqualTo(40);
+    assertThat(job(unticked, 1, gas, TradeSide.SALE).plannedScu()).isEqualTo(40);
+    assertThat(job(unticked, 0, ore, TradeSide.PURCHASE).plannedScu()).isEqualTo(60);
   }
 
   @Test
@@ -452,6 +469,57 @@ class FlightsTest {
   }
 
   @Test
+  void theFlownRouteIsSavedAsARouteOfItsOwn() {
+    MemberFlight flight = world.flying(a, c);
+    world.edited(flight, a, b, c);
+    MemberFlight edited = changes.show(world.member());
+
+    SavedRouteSummary kept =
+        saved.save(
+            world.owner,
+            new SavedRouteCreateRequest(FlightWorld.baseOf(edited), "Ore run", null, null));
+
+    assertThat(kept.title()).isEqualTo(edited.route().title());
+    assertThat(kept.stops()).isEqualTo(3);
+    isStale(() ->
+        saved.save(
+            world.owner,
+            new SavedRouteCreateRequest(FlightWorld.baseOf(flight), "Older", null, null)));
+  }
+
+  @Test
+  void aStartWhoseReplacedFlightEndsMeanwhileStillStarts() {
+    MemberFlight first = world.flying(a, c);
+    UUID job = world.planned(world.request(null), a, b).id();
+
+    MemberFlight second =
+        new HeldRows(context)
+            .<MemberFlight>holding(
+                List.of(() -> start(job, first.id())),
+                "DELETE FROM trade_route_flight WHERE id = ?",
+                first.id())
+            .getFirst();
+
+    assertThat(FlightWorld.terminals(second)).containsExactly(a, b);
+  }
+
+  @Test
+  void aFlightThatDoesNotEndIsNotCounted() {
+    MemberFlight flight = world.flying(a, c);
+    double before = ended("abandoned");
+
+    new TransactionTemplate(context.getBean(PlatformTransactionManager.class))
+        .executeWithoutResult(transaction -> {
+          ending.abandon(world.owner, flight.id(), flight.routeCounter());
+          transaction.setRollbackOnly();
+        });
+
+    assertThat(ended("abandoned")).isEqualTo(before);
+    ending.abandon(world.owner, flight.id(), flight.routeCounter());
+    assertThat(ended("abandoned")).isEqualTo(before + 1);
+  }
+
+  @Test
   void aSoldShipKeepsItsFrozenValues() {
     var type = world.hangar.shipType("Hauler", true, CommittedTradeMarket::makeHauler);
     var ship = world.hangar.ship(world.hangar.member("two"), type);
@@ -556,6 +624,15 @@ class FlightsTest {
         .getBean(MeterRegistry.class)
         .get("basetool.traderoute.flight.conflicts")
         .tag("part", "loading")
+        .counter()
+        .count();
+  }
+
+  private double ended(String outcome) {
+    return context
+        .getBean(MeterRegistry.class)
+        .get("basetool.traderoute.flights")
+        .tag("outcome", outcome)
         .counter()
         .count();
   }

@@ -45,6 +45,16 @@ interface FlightRepository extends JpaRepository<Flight, UUID> {
   Optional<Flight> findByUserId(UUID userId);
 
   /**
+   * Finds the route a member flies and locks it until the transaction ends.
+   *
+   * @param userId the member
+   * @return the flight, or nothing, also when it ended while the lock was waited for
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT f FROM Flight f WHERE f.userId = :userId")
+  Optional<Flight> lockByUserId(@Param("userId") UUID userId);
+
+  /**
    * Finds a flight of a member and locks it until the transaction ends.
    *
    * @param id the flight

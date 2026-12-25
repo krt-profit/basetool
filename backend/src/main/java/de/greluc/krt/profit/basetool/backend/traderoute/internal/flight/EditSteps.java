@@ -116,14 +116,12 @@ class EditSteps {
 
   /** Counts the edits that can be undone. */
   int undoable(@NotNull Flight flight) {
-    return (int)
-        stepsOf(flight).stream().filter(step -> stepOf(step) < flight.getEditCursor()).count();
+    return plans.countByFlightIdAndEditStepLessThan(flight.getId(), flight.getEditCursor());
   }
 
   /** Counts the undone edits that can be repeated. */
   int repeatable(@NotNull Flight flight) {
-    return (int)
-        stepsOf(flight).stream().filter(step -> stepOf(step) > flight.getEditCursor()).count();
+    return plans.countByFlightIdAndEditStepGreaterThan(flight.getId(), flight.getEditCursor());
   }
 
   @NotNull

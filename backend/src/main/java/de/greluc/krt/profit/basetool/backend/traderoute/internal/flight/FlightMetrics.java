@@ -31,6 +31,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Counts how flights start and end and which writes come too late (REQ-TRADE-180). */
 @Component
@@ -75,14 +77,27 @@ class FlightMetrics {
         .register(registry);
   }
 
+  /** Counts a start once it is committed. */
   void started() {
-    started.increment();
+    countCommitted(started);
   }
 
+  /** Counts an end once it is committed. */
   void ended(@NotNull FlightOutcome outcome) {
-    Objects.requireNonNull(ended.get(outcome)).increment();
+    countCommitted(Objects.requireNonNull(ended.get(outcome)));
   }
 
+  private static void countCommitted(@NotNull Counter counter) {
+    TransactionSynchronizationManager.registerSynchronization(
+        new TransactionSynchronization() {
+          @Override
+          public void afterCommit() {
+            counter.increment();
+          }
+        });
+  }
+
+  /** Counts a refused write at once, since its transaction is rolled back. */
   void conflict(@NotNull Part part) {
     Objects.requireNonNull(conflicts.get(part)).increment();
   }

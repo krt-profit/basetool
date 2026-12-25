@@ -97,10 +97,10 @@ public class SavedRouteService implements MemberRoutes {
   }
 
   /**
-   * Saves a route one of the member's jobs found.
+   * Saves a route one of the member's jobs found, or the one the member flies.
    *
    * @param owner the member and the channel the job was started through
-   * @param request the job's route and its label
+   * @param request the job's route or the flight, and the label
    * @return the saved route
    * @throws TradeRouteProblemException when the member has no such route, or keeps too many already
    */
@@ -109,7 +109,7 @@ public class SavedRouteService implements MemberRoutes {
   public SavedRouteSummary save(@NotNull JobOwner owner, @NotNull SavedRouteCreateRequest request) {
     return save(
         owner.memberId(),
-        computedContent(request.source(), owner),
+        contentOf(request.source(), owner),
         new SavedRouteLabel(request.name(), request.note()));
   }
 
@@ -328,11 +328,6 @@ public class SavedRouteService implements MemberRoutes {
       FlightState state = flight.state();
       return new RouteContent(state.request(), state.ships(), state.route(), flight.dataVersion());
     }
-    return computedContent(source, owner);
-  }
-
-  @NotNull
-  private RouteContent computedContent(@NotNull RouteBase source, @NotNull JobOwner owner) {
     JobRoute found = computed.read(source, owner);
     return new RouteContent(found.request(), found.ships(), found.route(), found.dataVersion());
   }

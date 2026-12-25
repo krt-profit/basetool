@@ -75,17 +75,16 @@ public class FlightStarting {
       saved.read(memberId, request.savedRouteId());
     }
     repository.lockStart(memberId);
-    repository.findByUserId(memberId).ifPresent(running -> replace(running, owner, request));
+    repository.lockByUserId(memberId).ifPresent(running -> replace(running, request));
     return views.of(flights.start(flightOf(found, memberId, request), owner), null);
   }
 
-  private void replace(
-      @NotNull Flight running, @NotNull JobOwner owner, @NotNull FlightStartRequest request) {
+  private void replace(@NotNull Flight running, @NotNull FlightStartRequest request) {
     if (!running.getId().equals(request.replacesFlightId())) {
       throw new TradeRouteProblemException(
           TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_RUNNING, "error.traderoute.flight.running");
     }
-    ending.end(flights.lock(running.getId(), owner.memberId()), FlightOutcome.ABANDONED);
+    ending.end(flights.loaded(running), FlightOutcome.ABANDONED);
   }
 
   @NotNull

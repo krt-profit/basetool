@@ -23,14 +23,18 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightOutcome;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** Ends the flights nobody wrote to and deletes old history entries (REQ-TRADE-154). */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 class FlightCleanup {
@@ -44,19 +48,42 @@ class FlightCleanup {
   private final Clock clock;
 
   /**
-   * Ends every expired flight in a transaction of its own, then deletes the old entries.
+   * Ends every expired flight in a transaction of its own, then deletes the old entries. A flight
+   * that cannot be ended holds up neither the others nor the entries.
    *
    * @return how many flights ended and entries went
+   * @throws IllegalStateException when a flight could not be ended, with the reasons
    */
   int run() {
     Instant now = clock.instant();
     Instant lastWrite = now.minus(properties.flight().expiry());
-    long expired =
-        repository.findExpired(lastWrite).stream().filter(id -> expire(id, lastWrite)).count();
+    List<UUID> flightIds = repository.findExpired(lastWrite);
+    List<RuntimeException> failures = new ArrayList<>();
+    long expired = flightIds.stream().filter(id -> expire(id, lastWrite, failures)).count();
     Integer deleted =
         transaction.execute(
             _ -> history.deleteEndedBefore(now.minus(properties.flight().historyRetention())));
+    if (!failures.isEmpty()) {
+      IllegalStateException failed =
+          new IllegalStateException(
+              "%d of %d flights could not be ended".formatted(failures.size(), flightIds.size()));
+      failures.forEach(failed::addSuppressed);
+      throw failed;
+    }
     return (int) expired + Objects.requireNonNullElse(deleted, 0);
+  }
+
+  private boolean expire(
+      @NotNull UUID flightId,
+      @NotNull Instant lastWrite,
+      @NotNull List<RuntimeException> failures) {
+    try {
+      return expire(flightId, lastWrite);
+    } catch (RuntimeException e) {
+      log.warn("Flight {} could not be ended.", flightId, e);
+      failures.add(e);
+      return false;
+    }
   }
 
   /** Ends a flight unless somebody wrote to it or ended it meanwhile. */

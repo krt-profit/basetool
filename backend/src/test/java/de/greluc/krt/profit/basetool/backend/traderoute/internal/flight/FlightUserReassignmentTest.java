@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightHistoryLine;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightOutcome;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -43,6 +45,8 @@ class FlightUserReassignmentTest {
   @Autowired private FlightUserReassignment reassignment;
   @Autowired private FlightChanges changes;
   @Autowired private FlightHistory history;
+  @Autowired private FlightEnding ending;
+  @Autowired private JdbcTemplate jdbc;
   @Autowired private PlatformTransactionManager transactions;
   @RegisterExtension private final CommittedRows committed = new CommittedRows();
 
@@ -78,6 +82,31 @@ class FlightUserReassignmentTest {
         .returns(FlightOutcome.ABANDONED, FlightHistoryLine::outcome)
         .returns(flight.route().title(), FlightHistoryLine::title);
     assertThat(history.list(emptied.member())).isEmpty();
+  }
+
+  @Test
+  void theSurvivingAccountKeepsNoMoreEndedFlightsThanAnyMember() {
+    FlightWorld surviving = new FlightWorld(context, committed);
+    MemberFlight last = surviving.flying(surviving.market.a, surviving.market.b);
+    ending.abandon(surviving.owner, last.id(), last.routeCounter());
+    ending.abandon(emptied.owner, flight.id(), flight.routeCounter());
+    for (UUID member : List.of(surviving.member(), emptied.member())) {
+      jdbc.update(
+          """
+          INSERT INTO trade_route_flight_history (id, user_id, source_kind, outcome, stop_reached,
+            stop_count, ship_count, title, earned_profit, planned_profit, ended_at, request, ships,
+            route, loading_jobs, data_version)
+          SELECT gen_random_uuid(), user_id, source_kind, outcome, stop_reached, stop_count,
+            ship_count, title, earned_profit, planned_profit, ended_at - n * interval '1 day',
+            request, ships, route, loading_jobs, data_version
+          FROM trade_route_flight_history, generate_series(1, 60) n WHERE user_id = ?
+          """,
+          member);
+    }
+
+    merge(surviving.member());
+
+    assertThat(history.list(surviving.member())).hasSize(FlightEnding.MOST_KEPT);
   }
 
   private void merge(UUID surviving) {
