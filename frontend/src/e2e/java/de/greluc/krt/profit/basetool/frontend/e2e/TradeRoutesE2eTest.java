@@ -176,8 +176,7 @@ class TradeRoutesE2eTest {
 
         assertThat(page.locator(".route-stop")).hasCount(2);
         E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes/routes");
-        assertThat(page.locator("[data-testid='saved-route-row']").filter(named(name)))
-            .hasCount(1);
+        assertThat(page.locator("[data-testid='saved-route-row']").filter(named(name))).hasCount(1);
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "trade-routes-expired");
         throw failure;
