@@ -95,6 +95,7 @@ public class RouteChoices {
         properties.limits().route(),
         RouteRequestLimits.MAX_SHIPS,
         SavedRouteService.MAX_PER_MEMBER,
+        properties.edit().historySteps(),
         properties.jobs().deadline().toSeconds());
   }
 

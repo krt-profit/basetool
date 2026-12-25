@@ -70,7 +70,8 @@ class RouteChoicesTest {
     RouteChoicesResponse choices = choices(world.data(), 8, 10);
 
     assertThat(choices.dataVersion()).isEqualTo(world.data().version());
-    assertThat(choices.limits()).isEqualTo(new RouteChoicesResponse.Limits(8, 5, 10, 10, 50, 60));
+    assertThat(choices.limits())
+        .isEqualTo(new RouteChoicesResponse.Limits(8, 5, 10, 10, 50, 50, 60));
     assertThat(choices.starSystems())
         .extracting(RouteChoicesResponse.StarSystemChoice::name)
         .containsExactly("Pyro", "Stanton");

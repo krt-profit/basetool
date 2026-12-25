@@ -302,6 +302,24 @@ class StopRatingServiceTest {
   }
 
   @Test
+  void theCommoditySidesATerminalTradesCanBeReported() {
+    StopRatingService service = at(NOW.toString());
+
+    assertThat(service.show(member, Set.of()).reportable()).isEmpty();
+    assertThat(service.show(member, Set.of(terminal, UUID.randomUUID())).reportable())
+        .containsExactly(RatingObject.availability(terminal, ore, TradeSide.PURCHASE));
+  }
+
+  @Test
+  void theRulesOfEachScaleAreShown() {
+    assertThat(at(NOW.toString()).show(member, Set.of()).rules())
+        .containsExactly(
+            new RatingRule(RatingScale.DANGER, 14 * 24, 3),
+            new RatingRule(RatingScale.BUGS, 30 * 24, 3),
+            new RatingRule(RatingScale.AVAILABILITY, 7 * 24, 2));
+  }
+
+  @Test
   void aResetRemovesTheReportsOfOneObjectAndIsAudited() {
     RatingObject stock = RatingObject.availability(terminal, ore, TradeSide.PURCHASE);
     at(NOW.toString()).report(member, new StopRatingRequest(bugs, 4));

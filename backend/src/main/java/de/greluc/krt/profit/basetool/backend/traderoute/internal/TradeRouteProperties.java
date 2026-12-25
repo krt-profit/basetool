@@ -45,6 +45,7 @@ import org.springframework.validation.annotation.Validated;
  * @param jobs how route jobs run
  * @param deviation when a stored route's change is highlighted
  * @param ratings how the members' reports count
+ * @param edit how routes are edited
  */
 @Validated
 @ConfigurationProperties(prefix = "traderoute")
@@ -56,7 +57,11 @@ public record TradeRouteProperties(
     @DefaultValue @NotNull @Valid Search search,
     @DefaultValue @NotNull @Valid Jobs jobs,
     @DefaultValue @NotNull @Valid Deviation deviation,
-    @DefaultValue @NotNull @Valid Ratings ratings) {
+    @DefaultValue @NotNull @Valid Ratings ratings,
+    @DefaultValue @NotNull @Valid Edit edit) {
+
+  /** The most edit steps a browser tab can be told to keep. */
+  private static final int MOST_HISTORY_STEPS = 200;
 
   /** The lowest inventory grade UEX reports, an empty terminal. */
   private static final int LOWEST_GRADE = 1;
@@ -136,6 +141,13 @@ public record TradeRouteProperties(
       @DefaultValue("16") @Min(0) int fastQueue,
       @DefaultValue("40") @Min(FEWEST_KEPT) int kept,
       @DefaultValue("false") boolean redisEnabled) {}
+
+  /**
+   * How routes are edited (REQ-TRADE-049).
+   *
+   * @param historySteps how many edit steps a tab of the planner keeps
+   */
+  public record Edit(@DefaultValue("50") @Min(1) @Max(MOST_HISTORY_STEPS) int historySteps) {}
 
   /**
    * When a stored route's change is highlighted (REQ-TRADE-085).

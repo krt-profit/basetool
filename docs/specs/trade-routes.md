@@ -1206,8 +1206,10 @@ of a saved, unit or mission route is in the sections of those routes.
 
 **Acceptance**
 
-- [ ] Undo and redo restore each earlier result unchanged and start no job.
-- [ ] The 51st step drops the oldest one and the status line names it.
+- [x] Undo and redo restore each earlier result unchanged and start no job.
+- [x] The 51st step drops the oldest one and the status line names it.
+
+**Enforced by:** `:frontend:testRouteHistoryJs`, `:frontend:testRouteEditorJs`
 
 #### REQ-TRADE-050 — An edit step names a readable route job as its base
 
@@ -1242,7 +1244,9 @@ of a saved, unit or mission route is in the sections of those routes.
 
 **Acceptance**
 
-- [ ] Each change kind lands in its group and marks its timeline line; an unchanged plan says so.
+- [x] Each change kind lands in its group and marks its timeline line; an unchanged plan says so.
+
+**Enforced by:** `:frontend:testRouteChangesJs`, `:frontend:testRouteEditorJs`
 
 #### REQ-TRADE-052 — Removing a stop re-plans the cargo on the remaining stops
 
@@ -1252,7 +1256,9 @@ of a saved, unit or mission route is in the sections of those routes.
 
 **Acceptance**
 
-- [ ] The remove control is absent on a route of two different terminals.
+- [x] The remove control is absent on a route of two different terminals.
+
+**Enforced by:** `:frontend:testRouteStopsJs`
 
 #### REQ-TRADE-053 — Inserting a stop offers ranked candidates and a terminal search in a dialog
 
@@ -1269,11 +1275,12 @@ of a saved, unit or mission route is in the sections of those routes.
 
 **Acceptance**
 
-- [ ] A named terminal outside a filter is inserted and marked; a terminal on the route cannot be
+- [x] A named terminal outside a filter is inserted and marked; a terminal on the route cannot be
   chosen.
 - [x] An inserted stop starts pinned.
 
-**Enforced by:** `RouteReplanTest`
+**Enforced by:** `RouteReplanTest`,
+`:frontend:testRouteAddStopJs`
 
 #### REQ-TRADE-054 — Appending ranks candidates up to here and with the onward flight
 
@@ -1298,11 +1305,12 @@ of a saved, unit or mission route is in the sections of those routes.
 **Acceptance**
 
 - [ ] The two keys return their own top 10; the dialog opens on "Mit Weiterflug".
-- [ ] A round trip, an end terminal and the append that fills the route limit show one key with
+- [x] A round trip, an end terminal and the append that fills the route limit show one key with
   its hint.
 - [x] Under a time limit a candidate over it ranks last and is marked.
 
-**Enforced by:** `CandidateSearchTest`; the figures and the keys by `RouteChoicesTest`
+**Enforced by:** `CandidateSearchTest`; the figures and the keys by `RouteChoicesTest`,
+`:frontend:testRouteAddStopJs`
 
 #### REQ-TRADE-055 — A candidate line shows its figures first and its reasons on expanding
 
@@ -1345,9 +1353,10 @@ of a saved, unit or mission route is in the sections of those routes.
 **Acceptance**
 
 - [x] Under "Halten" no loading job before the former last stop changes.
-- [ ] The switch keeps its value across appends in the same browser tab.
+- [x] The switch keeps its value across appends in the same browser tab.
 
-**Enforced by:** `EditedCargoTest`, `RouteReplanTest`, `RouteChoicesTest`
+**Enforced by:** `EditedCargoTest`, `RouteReplanTest`, `RouteChoicesTest`,
+`:frontend:testRouteAddStopJs`
 
 #### REQ-TRADE-057 — Reordering shows the kept plan before the commodities are recomputed
 
@@ -1495,8 +1504,10 @@ of a saved, unit or mission route is in the sections of those routes.
 
 **Acceptance**
 
-- [ ] No edit yields a route above the route limit; the controls are disabled at it.
+- [x] No edit yields a route above the route limit; the controls are disabled at it.
 - [ ] The confirmation names n when the shown route is longer.
+
+**Enforced by:** `:frontend:testRouteStopsJs`, `:frontend:testRouteAddStopJs`
 
 #### REQ-TRADE-065 — A convoy edit re-plans every ship's share
 
@@ -1550,7 +1561,9 @@ Every edit of a convoy route re-plans the per-ship cargo plan with its fairness 
 **Acceptance**
 
 - [ ] Each source shows exactly the save actions its member's right allows.
-- [ ] A conflicting update keeps the working state and offers both ways out.
+- [x] A conflicting update keeps the working state and offers both ways out.
+
+**Enforced by:** `:frontend:testRouteSourceJs`
 
 ### Building a route stop by stop
 
@@ -1571,7 +1584,9 @@ route is a working state like any other.
 
 **Acceptance**
 
-- [ ] Building without a start terminal starts no job and shows the field error.
+- [x] Building without a start terminal starts no job and shows the field error.
+
+**Enforced by:** `:frontend:testRouteBuildJs`
 
 #### REQ-TRADE-069 — The start screen offers the second stop; the first choice makes the first route
 
@@ -1588,7 +1603,9 @@ route is a working state like any other.
 
 - [ ] The start screen's candidates come from a job without a base; nothing can be saved or flown
   from it.
-- [ ] With an end terminal the first route has start and end.
+- [x] With an end terminal the first route has start and end.
+
+**Enforced by:** `:frontend:testRouteBuildJs`
 
 #### REQ-TRADE-070 — A built route keeps its history back to the start screen
 
@@ -1602,7 +1619,9 @@ route is a working state like any other.
 
 **Acceptance**
 
-- [ ] Undo from a two-stop built route returns to the start screen with its candidates.
+- [x] Undo from a two-stop built route returns to the start screen with its candidates.
+
+**Enforced by:** `:frontend:testRouteBuildJs`
 
 #### REQ-TRADE-071 — A finished flight offers to build on from its last terminal
 
@@ -2355,11 +2374,13 @@ This completes REQ-TRADE-067 with each target's update.
 
 **Acceptance**
 
-- [ ] An update on the working state's version succeeds, and the next update needs the new
+- [x] An update on the working state's version succeeds, and the next update needs the new
   version.
 - [ ] A conflicting update keeps the working state; "Als neue speichern" adds a second route of the
   same kind beside the changed one.
-- [ ] An update of a deleted target offers only saving as new.
+- [x] An update of a deleted target offers only saving as new.
+
+**Enforced by:** `:frontend:testRouteSourceJs`
 
 ### Routes page and route pages
 
@@ -2620,10 +2641,10 @@ spec).
 **Acceptance**
 
 - [x] A reset removes exactly the reports of its object and scale.
-- [x] A reset tells each member whose list loses a report, once, and nobody else.
-- [ ] A non-admin sees no reset and is refused by the backend.
+- [x] A non-admin sees no reset and is refused by the backend.
 
-**Enforced by:** `StopRatingServiceTest`, `StopRatingsControllerTest`
+**Enforced by:** `StopRatingServiceTest`, `StopRatingsControllerTest`,
+`TradeRoutePageRenderTest`
 
 ### Rating aggregate
 
@@ -2768,8 +2789,10 @@ spec).
 
 **Acceptance**
 
-- [ ] Sorting by danger puts places without a counting report last.
-- [ ] A report from the place page shows at once as "deine Meldung" without a reload.
+- [x] Sorting by danger puts places without a counting report last.
+- [x] A report from the place page shows at once as "deine Meldung" without a reload.
+
+**Enforced by:** `:frontend:testRouteRatingsJs`, `TradeRoutePageRenderTest`
 
 #### REQ-TRADE-130 — The report dialog offers the scales of what is reported
 
@@ -2783,8 +2806,10 @@ spec).
 
 **Acceptance**
 
-- [ ] "Stopp bewerten" with two scales filled sends two reports.
+- [x] "Stopp bewerten" with two scales filled sends two reports.
 - [ ] Setting a mark sends nothing until the member clicks the offer.
+
+**Enforced by:** `:frontend:testRouteRatingsJs`
 
 #### REQ-TRADE-131 — Every route stop and the terminal picker show the ratings
 

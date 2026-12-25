@@ -117,7 +117,8 @@ class StopRatingAggregatesTest {
             .getContentAsString();
 
     JsonNode answer = json.readTree(body);
-    assertThat(answer.propertyNames()).containsExactlyInAnyOrder("dataVersion", "own", "ratings");
+    assertThat(answer.propertyNames())
+        .containsExactlyInAnyOrder("dataVersion", "own", "ratings", "reportable", "rules");
     assertThat(answer.path("own")).isEmpty();
     JsonNode rating =
         answer
