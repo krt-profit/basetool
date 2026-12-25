@@ -41,6 +41,7 @@ public class TradeRouteSettingsService {
 
   private final SystemSettings settings;
   private final AuditRecorder auditRecorder;
+  private final TradeRouteLiveSync liveSync;
 
   /**
    * Reads the switch.
@@ -53,7 +54,8 @@ public class TradeRouteSettingsService {
   }
 
   /**
-   * Sets the switch and audits a flip; a value it already has changes and records nothing.
+   * Sets the switch, audits a flip and shows it on the open admin pages; a value it already has
+   * changes, records and announces nothing.
    *
    * @param request the switch and the version the caller last saw
    * @return the switch and its new version
@@ -77,6 +79,7 @@ public class TradeRouteSettingsService {
           AUDIT_SUBJECT,
           null,
           AuditDetails.of("enabled", after.enabled()).with("wasEnabled", before));
+      liveSync.switchChanged();
     }
     return after;
   }

@@ -186,6 +186,18 @@ class LiveSyncTopicTest {
   }
 
   @Test
+  void parse_acceptsTheGlobalAdminRoomOfTheRouteTool_gatedByTheAdminRole() {
+    LiveSyncTopic topic = LiveSyncTopic.parse("traderoutes-admin");
+
+    assertThat(topic).isNotNull();
+    assertThat(topic.topicClass()).isEqualTo(LiveSyncTopicClass.TRADE_ROUTES_ADMIN);
+    assertThat(LiveSyncTopic.parse("traderoutes-admin:" + UUID.randomUUID())).isNull();
+    assertThat(topic.topicClass().requiredAnyRole()).containsExactly("ROLE_ADMIN");
+    assertThat(topic.topicClass().authProbePath()).isNull();
+    assertThat(topic.topicClass().allowedSections()).containsExactly("switch");
+  }
+
+  @Test
   void parse_acceptsAMembersRouteRoomAndTheGlobalRouteDataRoom() {
     UUID member = UUID.randomUUID();
     LiveSyncTopic own = LiveSyncTopic.parse("traderoutes:" + member);

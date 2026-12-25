@@ -153,7 +153,10 @@ public enum LiveSyncTopicClass {
   TRADE_ROUTES_OWN("traderoutes", true, "traderoutes_own"),
 
   /** Global route-data room; the backend pokes {@code data} for a new data version. */
-  TRADE_ROUTES_DATA("traderoutes-data", false, "traderoutes_data");
+  TRADE_ROUTES_DATA("traderoutes-data", false, "traderoutes_data"),
+
+  /** Global admin room of the route tool; the backend pokes {@code switch} after a flip. */
+  TRADE_ROUTES_ADMIN("traderoutes-admin", false, "traderoutes_admin");
 
   private static final Set<String> INVENTORY_ALL_SECTIONS = Set.of("stock", "stock-levels");
   private static final Set<String> SHIPS_SECTIONS = Set.of("ships");
@@ -253,6 +256,7 @@ public enum LiveSyncTopicClass {
       case PATCH_CHANGE -> Set.of("history");
       case TRADE_ROUTES_OWN -> TRADE_ROUTES_OWN_SECTIONS;
       case TRADE_ROUTES_DATA -> Set.of("data");
+      case TRADE_ROUTES_ADMIN -> Set.of("switch");
     };
   }
 

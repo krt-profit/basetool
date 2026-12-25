@@ -20,7 +20,8 @@
 /**
  * Tests for the admin page „Handelsrouten" (REQ-TRADE-167): switching off asks first, a cancelled
  * question writes nothing, a save moves the echoed version and a refused one keeps the input; a
- * finished sync run reloads the data jobs.
+ * finished sync run reloads the data jobs, and another admin's flip shows unless the switch is
+ * being edited.
  */
 
 import assert from 'node:assert/strict';
@@ -41,8 +42,9 @@ const SOURCE = flattenModule('traderoute/trade-route-admin.js', {
         return Promise.resolve(__ui.confirms);
     }`,
     '/js/kernel/krt-page-sections.js': `const krtPageSections = {
-        create(config) { __ui.sections = config; return {}; },
+        create(config) { __ui.sections[config.topicClass] = config; return {}; },
     };`,
+    '/js/kernel/krt-unsaved-marks.js': `const UNSAVED_CLEARED_EVENT = 'krt:unsaved-cleared';`,
 });
 
 let failures = 0;
@@ -64,32 +66,68 @@ async function test(name, fn) {
 }
 
 /**
- * Saves the form over a stored switch.
+ * Opens the page over a stored switch.
  *
- * @param {{ stored: boolean, chosen: boolean, confirms?: boolean, answer?: object }} save the
- *     stored and the chosen switch, the answer to the question and to the write
- * @returns {Promise<{ ui: object, form: object, checkbox: object }>} what the save did
+ * @param {{ stored: boolean, confirms?: boolean, answer?: object }} open the stored switch, the
+ *     answer to the question and to the write
+ * @returns {{ ui: object, form: object, state: object, checkbox: object, page: object }} the page
  */
-async function save({ stored, chosen, confirms = true, answer }) {
+function open({ stored, confirms = true, answer }) {
     const page = fakePage({ path: '/admin/trade-routes' });
-    const ui = { writes: [], questions: 0, confirms, answer, sections: null };
+    const ui = { writes: [], questions: 0, confirms, answer, sections: {}, released: 0 };
     const form = page.element('trade-route-settings-form');
     const checkbox = page.element('trade-route-enabled');
-    form.setAttribute('data-version', '4');
-    form.setAttribute('data-enabled', String(stored));
-    checkbox.checked = chosen;
+    const state = page.element('trade-route-state');
+    state.setAttribute('data-version', '4');
+    state.setAttribute('data-enabled', String(stored));
+    checkbox.checked = stored;
+    page.document.dispatchEvent = (event) => {
+        if (event.type === 'krt:unsaved-cleared') ui.released += 1;
+    };
     vm.runInContext(
         SOURCE,
         vm.createContext({
             __ui: ui,
             tradeRouteAdminI18n: {},
             tradeRouteAdminConflict: {},
+            CustomEvent,
             ...page.globals,
         }),
     );
-    form.fire('submit');
+    return { ui, form, state, checkbox, page };
+}
+
+/**
+ * Chooses a switch position and saves it.
+ *
+ * @param {{ stored: boolean, chosen: boolean, confirms?: boolean, answer?: object }} choice the
+ *     stored and the chosen switch, the answer to the question and to the write
+ * @returns {Promise<{ ui: object, form: object, state: object, checkbox: object, page: object }>}
+ *     the page after the save
+ */
+async function save({ chosen, ...stored }) {
+    const opened = open(stored);
+    opened.checkbox.checked = chosen;
+    opened.form.fire('submit');
     await new Promise((resolve) => setImmediate(resolve));
-    return { ui, form, checkbox, page };
+    return opened;
+}
+
+/**
+ * Applies another admin's flip as the live update's swap does.
+ *
+ * @param {object} opened the page
+ * @param {boolean} enabled the switch as it is stored now
+ * @param {() => void} [meanwhile] what the admin does while the swap loads
+ * @returns {Promise<void>} once the page has taken the update
+ */
+function flipByAnother({ ui, state }, enabled, meanwhile = () => {}) {
+    return ui.sections.TRADE_ROUTES_ADMIN.receiver.refresh(['switch'], async () => {
+        meanwhile();
+        state.setAttribute('data-version', '5');
+        state.setAttribute('data-enabled', String(enabled));
+        return [true];
+    });
 }
 
 /**
@@ -102,15 +140,16 @@ async function save({ stored, chosen, confirms = true, answer }) {
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 await test('switching on writes the seen version without a question', async () => {
-    const { ui, form, page } = await save({
+    const { ui, state, page } = await save({
         stored: false,
         chosen: true,
         answer: { enabled: true, version: 5 },
     });
     assert.equal(ui.questions, 0);
     assert.deepEqual(plain(ui.writes), [{ enabled: true, version: 4 }]);
-    assert.equal(form.getAttribute('data-version'), '5');
-    assert.equal(form.getAttribute('data-enabled'), 'true');
+    assert.equal(state.getAttribute('data-version'), '5');
+    assert.equal(state.getAttribute('data-enabled'), 'true');
+    assert.equal(ui.released, 1);
     assert.equal(page.element('trade-route-state-on').hidden, false);
     assert.equal(page.element('trade-route-state-off').hidden, true);
 });
@@ -130,24 +169,72 @@ await test('a cancelled question writes nothing and shows the stored switch', as
     const { ui, checkbox } = await save({ stored: true, chosen: false, confirms: false });
     assert.equal(ui.writes.length, 0);
     assert.equal(checkbox.checked, true);
+    assert.equal(ui.released, 1);
 });
 
 await test('a refused save keeps the choice and the seen version', async () => {
-    const { form, checkbox } = await save({ stored: false, chosen: true });
+    const { ui, state, checkbox } = await save({ stored: false, chosen: true });
     assert.equal(checkbox.checked, true);
-    assert.equal(form.getAttribute('data-version'), '4');
-    assert.equal(form.getAttribute('data-enabled'), 'false');
+    assert.equal(state.getAttribute('data-version'), '4');
+    assert.equal(state.getAttribute('data-enabled'), 'false');
+    assert.equal(ui.released, 0);
+});
+
+await test("another admin's flip shows on an untouched page and the next save echoes it", async () => {
+    const opened = open({ stored: false });
+    const { ui, form, checkbox } = opened;
+    const live = ui.sections.TRADE_ROUTES_ADMIN;
+    assert.equal(live.topic, 'traderoutes-admin');
+    assert.deepEqual(plain(live.sections), {
+        switch: { container: '#trade-route-switch', fragmentValue: 'state' },
+    });
+    assert.equal(live.receiver.coalesceMs, 1500);
+    assert.equal(live.pageUrl(), '/admin/trade-routes');
+    assert.equal(live.receiver.busyTest(), false);
+
+    await flipByAnother(opened, true);
+
+    assert.equal(checkbox.checked, true);
+    checkbox.checked = false;
+    form.fire('submit');
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(ui.questions, 1);
+    assert.deepEqual(plain(ui.writes), [{ enabled: false, version: 5 }]);
+});
+
+await test('an edit in progress holds the update back until it is undone', async () => {
+    const { ui, checkbox } = open({ stored: false });
+    const { busyTest } = ui.sections.TRADE_ROUTES_ADMIN.receiver;
+
+    checkbox.checked = true;
+    checkbox.fire('change');
+    assert.equal(busyTest(), true);
+    assert.equal(ui.released, 0);
+
+    checkbox.checked = false;
+    checkbox.fire('change');
+    assert.equal(busyTest(), false);
+    assert.equal(ui.released, 1);
+});
+
+await test('an edit made while the update loads stays', async () => {
+    const opened = open({ stored: false });
+
+    await flipByAnother(opened, false, () => {
+        opened.checkbox.checked = true;
+    });
+
+    assert.equal(opened.checkbox.checked, true);
 });
 
 await test('a finished sync run reloads the card of the data jobs from this page', async () => {
-    const { ui } = await save({ stored: false, chosen: false });
-    assert.equal(ui.sections.topicClass, 'ADMIN_DASHBOARD');
-    assert.equal(ui.sections.topic, 'admin-dashboard');
-    assert.deepEqual(plain(ui.sections.sections), {
+    const { ADMIN_DASHBOARD: jobs } = open({ stored: false }).ui.sections;
+    assert.equal(jobs.topic, 'admin-dashboard');
+    assert.deepEqual(plain(jobs.sections), {
         'sync-status': { container: '#trade-route-jobs', fragmentValue: 'jobs' },
     });
-    assert.deepEqual(plain(ui.sections.receiver), { coalesceMs: 1500 });
-    assert.equal(ui.sections.pageUrl(), '/admin/trade-routes');
+    assert.deepEqual(plain(jobs.receiver), { coalesceMs: 1500 });
+    assert.equal(jobs.pageUrl(), '/admin/trade-routes');
 });
 
 if (failures > 0) {

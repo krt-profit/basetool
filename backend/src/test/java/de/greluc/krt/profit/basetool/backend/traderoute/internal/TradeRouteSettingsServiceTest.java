@@ -45,8 +45,9 @@ class TradeRouteSettingsServiceTest {
 
   private final SystemSettings settings = mock(SystemSettings.class);
   private final AuditRecorder auditRecorder = mock(AuditRecorder.class);
+  private final TradeRouteLiveSync liveSync = mock(TradeRouteLiveSync.class);
   private final TradeRouteSettingsService service =
-      new TradeRouteSettingsService(settings, auditRecorder);
+      new TradeRouteSettingsService(settings, auditRecorder, liveSync);
 
   @Test
   void aFlipIsStoredUnderTheEchoedVersionAndAuditedOnce() {
@@ -65,6 +66,7 @@ class TradeRouteSettingsServiceTest {
             eq(null),
             details.capture());
     assertThat(details.getValue()).hasToString("enabled=true wasEnabled=false");
+    verify(liveSync).switchChanged();
   }
 
   @Test
@@ -75,7 +77,7 @@ class TradeRouteSettingsServiceTest {
     assertThat(service.update(new TradeRouteSettingsUpdateRequest(true, 3L)).version())
         .isEqualTo(3);
 
-    verifyNoInteractions(auditRecorder);
+    verifyNoInteractions(auditRecorder, liveSync);
   }
 
   @Test
@@ -87,7 +89,7 @@ class TradeRouteSettingsServiceTest {
     assertThatThrownBy(() -> service.update(new TradeRouteSettingsUpdateRequest(true, 2L)))
         .isInstanceOf(ObjectOptimisticLockingFailureException.class);
 
-    verifyNoInteractions(auditRecorder);
+    verifyNoInteractions(auditRecorder, liveSync);
   }
 
   private void stored(String value, long version) {

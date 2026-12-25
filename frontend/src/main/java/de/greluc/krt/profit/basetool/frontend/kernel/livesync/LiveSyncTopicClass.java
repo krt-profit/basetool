@@ -477,7 +477,23 @@ public enum LiveSyncTopicClass {
       null,
       null,
       null,
-      Set.of(Roles.authority(Roles.ADMIN), Roles.authority(Roles.KRT_MEMBER)));
+      Set.of(Roles.authority(Roles.ADMIN), Roles.authority(Roles.KRT_MEMBER))),
+
+  /**
+   * Global admin room for {@code /admin/trade-routes} with the section {@code switch}, which the
+   * backend publishes after a flip; authorized locally by {@code ROLE_ADMIN} ({@link
+   * #requiredAnyRole}, REQ-TRADE-167).
+   */
+  TRADE_ROUTES_ADMIN(
+      "traderoutes-admin",
+      false,
+      Set.of("switch"),
+      false,
+      "traderoutes_admin",
+      null,
+      null,
+      null,
+      Set.of(Roles.authority(Roles.ADMIN)));
 
   /** The wire prefix identifying the class. */
   private final @NotNull String prefix;

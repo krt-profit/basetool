@@ -73,6 +73,17 @@ class TradeRouteLiveSyncTest {
   }
 
   @Test
+  void aFlipOfTheSwitchReachesTheAdminPageAlsoWhileTheToolIsOff() {
+    when(tool.isEnabled()).thenReturn(false);
+
+    liveSync.switchChanged();
+
+    verify(publisher)
+        .publishAfterCommit(
+            LiveSyncTopic.global(LiveSyncTopicClass.TRADE_ROUTES_ADMIN), List.of("switch"));
+  }
+
+  @Test
   void nothingIsPublishedWhileTheToolIsOff() {
     when(tool.isEnabled()).thenReturn(false);
 

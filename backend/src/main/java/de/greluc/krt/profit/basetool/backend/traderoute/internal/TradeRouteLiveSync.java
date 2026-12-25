@@ -30,7 +30,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Tells open route pages what changed, only while the tool is switched on (REQ-TRADE-183,
- * REQ-TRADE-186).
+ * REQ-TRADE-186), and the open admin page about the switch itself (REQ-TRADE-167).
  */
 @Component
 @RequiredArgsConstructor
@@ -42,6 +42,7 @@ public class TradeRouteLiveSync {
   private static final String SAVED = "saved";
   private static final String SHARES = "shares";
   private static final String REPORTS = "reports";
+  private static final String SWITCH = "switch";
 
   private final LiveSyncPublisher publisher;
   private final TradeRouteSwitch tool;
@@ -54,6 +55,15 @@ public class TradeRouteLiveSync {
     if (tool.isEnabled()) {
       publisher.publish(LiveSyncTopic.global(LiveSyncTopicClass.TRADE_ROUTES_DATA), List.of(DATA));
     }
+  }
+
+  /**
+   * Announces a flip of the switch to every open admin page once the transaction is committed,
+   * whatever the switch is now.
+   */
+  void switchChanged() {
+    publisher.publishAfterCommit(
+        LiveSyncTopic.global(LiveSyncTopicClass.TRADE_ROUTES_ADMIN), List.of(SWITCH));
   }
 
   /**

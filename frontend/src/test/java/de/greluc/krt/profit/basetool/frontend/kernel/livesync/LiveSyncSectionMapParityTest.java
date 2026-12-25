@@ -461,13 +461,24 @@ class LiveSyncSectionMapParityTest {
         .isSubsetOf(LiveSyncTopicClass.ADMIN_DASHBOARD.allowedSections());
   }
 
+  /** The trade-route admin page shows a flip of the switch by another admin. */
+  @Test
+  void tradeRouteAdminSeamMap_matchesTheTopicOfTheSwitch() throws IOException {
+    String path = "/static/js/traderoute/trade-route-admin.js";
+    assertThat(readResource(path))
+        .contains("topicClass: 'TRADE_ROUTES_ADMIN'", "topic: 'traderoutes-admin'");
+    assertThat(seamMapKeys(path, "sections"))
+        .containsExactlyInAnyOrderElementsOf(
+            LiveSyncTopicClass.TRADE_ROUTES_ADMIN.allowedSections());
+  }
+
   /** The trade-route admin page re-reads its data jobs after each sync run. */
   @Test
   void tradeRouteAdminSeamMap_followsTheAdminDashboardSyncSection() throws IOException {
     String path = "/static/js/traderoute/trade-route-admin.js";
     assertThat(readResource(path))
         .contains("topicClass: 'ADMIN_DASHBOARD'", "topic: 'admin-dashboard'");
-    assertThat(seamMapKeys(path, "sections"))
+    assertThat(seamMapKeys(path, "sections", 1))
         .containsExactly("sync-status")
         .isSubsetOf(LiveSyncTopicClass.ADMIN_DASHBOARD.allowedSections());
   }

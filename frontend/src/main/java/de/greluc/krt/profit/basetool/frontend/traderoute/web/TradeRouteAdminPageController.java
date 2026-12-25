@@ -39,20 +39,26 @@ import org.springframework.web.bind.annotation.RequestParam;
 public class TradeRouteAdminPageController {
 
   private static final String JOBS_FRAGMENT = "jobs";
+  private static final String STATE_FRAGMENT = "state";
 
   private final TradeRouteBackendClient tradeRoutes;
 
   /**
    * Renders the page (REQ-TRADE-167).
    *
-   * @param fragment {@code "jobs"} to render only the table of the data jobs (REQ-FE-002)
+   * @param fragment {@code "jobs"} to render only the table of the data jobs, {@code "state"} only
+   *     the stored switch (REQ-FE-002)
    * @param model the model
-   * @return the {@code traderoute/admin/trade-route-settings} view, or its {@code jobs} fragment
+   * @return the {@code traderoute/admin/trade-route-settings} view, or one of its fragments
    */
   @NotNull
   @GetMapping("/admin/trade-routes")
   public String settings(
       @RequestParam(required = false) @Nullable String fragment, @NotNull Model model) {
+    if (STATE_FRAGMENT.equals(fragment)) {
+      model.addAttribute("settings", tradeRoutes.settings());
+      return "traderoute/admin/trade-route-settings :: state";
+    }
     model.addAttribute("jobs", tradeRoutes.dataJobs());
     if (JOBS_FRAGMENT.equals(fragment)) {
       return "traderoute/admin/trade-route-settings :: jobs";

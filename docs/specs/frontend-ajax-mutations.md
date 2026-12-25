@@ -1416,6 +1416,7 @@ is the same either way. Covered topics and their section whitelists:
 | `patch-change` (global) | history (the admin patch-change page's history and its form's previous values, REQ-PATCH-008, and the member's admin tab „Home Location", REQ-PATCH-022) | no | `ROLE_ADMIN` (local check; the backend publishes it after a trigger or a label correction, REQ-PATCH-008, and after a relocation or an early end of the home-location phase, REQ-PATCH-029) |
 | `traderoutes:{userId}` | jobs, saved, shares, overheads, reports, flight, flight-history (the member's own state in the route tool, REQ-TRADE-183) | no | the member whose id it is (local subject check, no backend call) |
 | `traderoutes-data` (global) | data (a new version of the prices, the geometry or the rating aggregates, REQ-TRADE-186) | no | `ROLE_KRT_MEMBER` or `ROLE_ADMIN` (local check; only the backend publishes it, while the route tool is on) |
+| `traderoutes-admin` (global) | switch (the switch of the route tool on `/admin/trade-routes`, REQ-TRADE-167) | no | `ROLE_ADMIN` (local check; only the backend publishes it, after the commit of a flip, whatever the switch) |
 | `supply-needs` (global) | needs, mine, stats (`/supply/needs`, `/supply/donations/mine` and `/supply/stats`, REQ-SUP-018) | no | authenticated (each viewer re-pulls its own view through the backend's gates) |
 | `supply-donations:{orgUnitId}` | donations (`/supply/donations/incoming` of one receiving unit, REQ-SUP-018) | no | `GET /api/v1/supply/donations?orgUnitId={orgUnitId}&size=1` (the unit's donation list, which only its managers and the governing leadership read) |
 | `purchasing-deals` (global) | deals (`/purchasing/deals`, the deal page, `/purchasing/partners` and `/purchasing/delegates`, REQ-PUR-027) | no | authenticated (each viewer re-pulls its own view through the backend's gates) |
@@ -1702,7 +1703,7 @@ subscribe-deny `reason`, and for the same reason: drift here fails silently.
 **Pill, coalescing and resync follow REQ-FE-010 unchanged**, with one sizing addition (5000
 accounts / ≥200 concurrent, ADR-0094): detail-topic receivers keep the 400 ms jittered coalesce
 window; **every global-room receiver (`orders`, `bank`, `orgunit-bank`, `materialboard`, `inventory`,
-`missions`, `refinery`, `members`, `org-structure`, `exchange-clients`, `admin-dashboard`) uses 1500 ms** so a change seen by
+`missions`, `refinery`, `members`, `org-structure`, `exchange-clients`, `admin-dashboard`, `traderoutes-admin`) uses 1500 ms** so a change seen by
 up to ~200 viewers spreads its fragment re-fetch herd instead of spiking. Peer-driven re-fetches
 always preserve the **peer's own** query state (filters, paging, view toggles — the page-URL getter
 is late-bound per viewer); only the acting client's own refresh may deliberately reset paging.

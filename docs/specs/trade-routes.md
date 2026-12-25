@@ -3280,7 +3280,12 @@ On top of REQ-TRADE-165:
   card "Datenjobs" lists the price, distance and jump-point jobs and the rating and flight cleanups
   (REQ-TRADE-177) with interval, status, last run and result, and notes that the route snapshot is
   built only while the switch is on. The card follows the section `sync-status` of the room
-  `admin-dashboard` (REQ-FE-015), so a finished run shows without a reload.
+  `admin-dashboard` (REQ-FE-015), so a finished run shows without a reload. A cleanup shows the
+  schedule and the status its cron expression gives it, and a failed run shows no count.
+- A flip reaches every other open admin page in place through the section `switch` of the global room
+  `traderoutes-admin`, authorized by a local check for `ADMIN` and published after the commit
+  whatever the switch. An edit in progress is never overwritten: the page keeps the choice and the
+  version it began on, shows the pill of REQ-FE-010, and its save answers `409`.
 - Every flip is audited (`TRADE_ROUTE_SETTINGS_CHANGED`, REQ-TRADE-170). The general settings
   endpoint `PUT /api/v1/settings/{key}` therefore refuses the key.
 
@@ -3289,8 +3294,11 @@ On top of REQ-TRADE-165:
 - [x] A fresh database starts with the switch off.
 - [x] A flip records one audit event; a save without a change records none.
 - [x] A stale version of the setting answers `409`.
+- [x] A flip by one admin shows on another admin's untouched page without a reload, and leaves an
+  edit in progress alone.
 
-**Enforced by:** `TradeRouteGateTest`, `TradeRouteSettingsServiceTest`, `SystemSettingServiceTest`,
+**Enforced by:** `TradeRouteGateTest`, `TradeRouteSettingsServiceTest`, `TradeRouteLiveSyncTest`,
+`LiveSyncSubscriptionAuthorizerTest`, `LiveSyncTopicTest`, `LiveSyncSectionMapParityTest`, `SystemSettingServiceTest`,
 `StoredTradeDataJobsTest`, `RouteDataJobsTest`, `TradeRouteAdminPageRenderTest`, `TradeRouteBackendClientTest`,
 `trade-route-admin.test.mjs` · **Code:** `TradeRouteSwitch`,
 `TradeRouteSettingsService`, `ModuleOwnedSettings`, `RouteDataJobs`, `/admin/trade-routes`, V655,
@@ -3529,17 +3537,21 @@ REQ-OBS-028). No metric carries a member, unit, mission, route, flight or job id
 | `uex_price_sync` | hourly (`traderoute.prices.interval`) | price rows stored |
 | `uex_distance_sync` | daily | orbit distances stored |
 | `uex_jump_point_sync` | daily | jump edges stored |
-| `stop_rating_cleanup` | daily | reports deleted |
+| `stop_rating_cleanup` | daily (`traderoute.ratings.cleanup-cron`, UTC) | reports deleted |
 | `traderoute_flight_cleanup` | daily | flights ended plus history entries deleted |
 
 Each reports executions, duration, last success, items, step failures and `enabled` through
-`TaskMetrics`. The price step leaves `uex_sync`.
+`TaskMetrics`. The price step leaves `uex_sync`. The cron expression `-` switches the rating cleanup
+off: it then publishes no `enabled`, so `ScheduledJobStale` does not expect it. The alert allows
+26 hours between two runs, so a cleanup that runs less often than daily fires it. A finished run
+whose row for the admin page cannot be stored stays a success and is logged.
 
 **Acceptance**
 
 - [ ] Each job publishes its executions, duration, items and enabled gauge after its first run.
 
-**Enforced by (the rating cleanup):** `StopRatingCleanupTaskTest`
+**Enforced by (the rating cleanup):** `StopRatingCleanupTaskTest`, `JobScheduleTest`,
+`RouteDataJobsTest`
 
 #### REQ-TRADE-178 — Route jobs are counted by lane, building block, length, channel and outcome
 

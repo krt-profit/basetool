@@ -11,16 +11,18 @@
 <main>
     <th:block th:replace="~{kernel/fragments/page-head :: pageHead(tabsKey='admin.traderoutes', eyebrowKey='nav.admin.group.system', titleText=#{traderoute.admin.title}, count=null, actions=null)}"></th:block>
 
-    <form id="trade-route-settings-form" class="form-layout card no-track" novalidate
-          th:data-version="${settings != null ? settings.version() : ''}"
-          th:data-enabled="${settings != null and settings.enabled()}">
+    <form id="trade-route-settings-form" class="form-layout card no-track" novalidate>
         <fieldset class="form-section">
             <legend class="form-section__head" th:text="#{traderoute.admin.section.switch}">Routenplaner</legend>
-            <p>
+            <p id="trade-route-switch">
+                <span th:fragment="state" id="trade-route-state"
+                      th:data-version="${settings != null ? settings.version() : ''}"
+                      th:data-enabled="${settings != null and settings.enabled()}">
                 <span class="chip chip--success" id="trade-route-state-on" data-testid="trade-route-state-on"
                       th:hidden="${settings == null or !settings.enabled()}" th:text="#{traderoute.admin.state.on}">Eingeschaltet</span>
                 <span class="chip chip--off" id="trade-route-state-off" data-testid="trade-route-state-off"
                       th:hidden="${settings != null and settings.enabled()}" th:text="#{traderoute.admin.state.off}">Ausgeschaltet</span>
+                </span>
             </p>
             <label class="check-row">
                 <input type="checkbox" id="trade-route-enabled" data-testid="trade-route-enabled"
@@ -57,7 +59,7 @@
                         <tr th:each="job : ${jobs}" th:data-job="${job.job()}">
                             <td th:text="#{${'traderoute.admin.job.' + job.job()}}">Rohstoffpreise</td>
                             <td th:attr="data-label=#{traderoute.admin.job.interval}"
-                                th:text="#{traderoute.admin.job.interval.minutes(${job.intervalMinutes()})}">alle 60 Minuten</td>
+                                th:text="${job.intervalSeconds() == 0} ? '–' : #{traderoute.admin.job.interval.minutes(${job.intervalMinutes()})}">alle 60 Minuten</td>
                             <td th:attr="data-label=#{traderoute.admin.job.status}">
                                 <span class="chip" th:classappend="${job.enabled()} ? 'chip--success' : 'chip--off'"
                                       th:text="${job.enabled()} ? #{traderoute.admin.job.active} : #{traderoute.admin.job.inactive}">Aktiv</span>
@@ -70,7 +72,7 @@
                                 <th:block th:if="${job.lastResult() != null}">
                                     <span class="chip" th:classappend="${job.lastResult() == 'FAILED'} ? 'chip--danger' : (${job.lastResult() == 'PARTIAL'} ? 'chip--warning' : (${job.lastResult() == 'RUNNING'} ? 'chip--info' : 'chip--success'))"
                                           th:text="#{${'admin.syncReports.status.' + job.lastResult()}}">Erfolgreich</span>
-                                    <span class="chip chip--data" th:text="#{${'traderoute.admin.job.items.' + job.job()}(${job.items()})}">2.120 gespeichert</span>
+                                    <span class="chip chip--data" th:if="${job.lastResult() != 'FAILED'}" th:text="#{${'traderoute.admin.job.items.' + job.job()}(${job.items()})}">2.120 gespeichert</span>
                                 </th:block>
                                 <span th:if="${job.lastResult() == null}">&ndash;</span>
                             </td>
