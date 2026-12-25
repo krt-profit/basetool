@@ -155,31 +155,57 @@ function resetButton(object, name, admin) {
  * @param {RatingObject} object the object
  * @param {string} name its name
  * @param {PlaceView} view what it is drawn from
- * @returns {KrtHtml} the block
+ * @returns {KrtHtml} the block, one element whatever it shows
  */
 function ratedObject(object, name, { ratings, admin }) {
     const rating = ratings.of(object);
-    return krtHtml`<p class="rating-value">${shownValue(ratings, object)} ${
+    return krtHtml`<div class="rating-object"><p class="rating-value">${shownValue(ratings, object)} ${
         rating ? resetButton(object, name, admin) : null
-    }</p>${rating ? distribution(rating) : null}${ownReport(ratings.ownOf(object))}`;
+    }</p>${rating ? distribution(rating) : null}${ownReport(ratings.ownOf(object))}</div>`;
 }
 
 /**
- * Renders what is known about the availability of a terminal's commodities.
+ * Renders what is known about the availability of a terminal's commodities. The lines that carry a
+ * report stand first; the fold keeps the others.
  *
  * @param {string} terminalId the terminal
  * @param {PlaceView} view what it is drawn from
  * @returns {KrtHtml} a line per commodity side the terminal trades
  */
-function availabilities(terminalId, { ratings, choices, admin }) {
-    const rows = ratings
+function availabilities(terminalId, view) {
+    const { ratings, choices } = view;
+    const lines = ratings
         .tradedAt(terminalId)
         .map((object) => ({ object, name: commoditySide(object, choices) }))
         .sort((left, right) => left.name.localeCompare(right.name));
-    if (rows.length === 0) {
+    if (lines.length === 0) {
         return krtHtml`<p class="text-muted">${routeText('rating.noGoods')}</p>`;
     }
-    return krtHtml`<ul class="rating-goods">${rows.map(({ object, name }) => {
+    const reported = lines.filter(({ object }) => ratings.of(object) || ratings.ownOf(object));
+    const others = lines.filter((line) => !reported.includes(line));
+    return krtHtml`<div class="rating-object">${
+        reported.length > 0
+            ? goodsList(reported, view)
+            : krtHtml`<p class="text-muted">${routeText('rating.noReports')}</p>`
+    }</div>${
+        others.length > 0
+            ? krtHtml`<details class="route-group" data-testid="rating-fold"><summary><span class="route-group__name">${routeText(
+                  'rating.allGoods',
+                  lines.length,
+              )}</span></summary>${goodsList(others, view)}</details>`
+            : null
+    }`;
+}
+
+/**
+ * Renders lines of commodity sides.
+ *
+ * @param {{ object: RatingObject, name: string }[]} lines the commodity sides with their names
+ * @param {PlaceView} view what they are drawn from
+ * @returns {KrtHtml} the list
+ */
+function goodsList(lines, { ratings, admin }) {
+    return krtHtml`<ul class="rating-goods">${lines.map(({ object, name }) => {
         const rating = ratings.of(object);
         return krtHtml`<li class="card card--inset"><p class="rating-value"><strong>${name}</strong> ${shownValue(
             ratings,

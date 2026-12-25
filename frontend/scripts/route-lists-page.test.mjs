@@ -70,6 +70,7 @@ test('a place lists every commodity side a terminal trades, each with its report
 
 test('a drawn place keeps the button in use', async () => {
     const page = await place();
+    page.document.querySelector('[data-testid="rating-fold"]').setAttribute('open', '');
     const button = page.document.querySelector('.rating-goods [data-rating-report]');
     button.focus();
     page.did.topics['traderoutes-data'].onChanged();
@@ -77,6 +78,65 @@ test('a drawn place keeps the button in use', async () => {
 
     assert.ok(page.document.activeElement === button);
     assert.ok(page.document.body.contains(button));
+});
+
+/** Stands in for the answer of the ratings, which a test changes. */
+const RATED = `GET ${RATINGS}?terminalId=a&terminalId=b&terminalId=c`;
+const keyOf = (side) => `AVAILABILITY::a:gold:${side}`;
+const own = (side) => ({ object: good(side), value: 1, reportedAt: '2026-05-10T07:00:00Z' });
+
+/** Opens the page of a place with an opened fold and a body that a test changes. */
+async function foldedPlace() {
+    const body = { reportable: [good('PURCHASE'), good('SALE')], own: [], ratings: [] };
+    const page = await place({ [RATED]: () => ({ body: { ...body } }) });
+    const fold = page.document.querySelector('[data-testid="rating-fold"]');
+    fold.setAttribute('open', '');
+    const button = (side) => page.document.querySelector(`[data-rating-report="${keyOf(side)}"]`);
+    const change = async (next) => {
+        Object.assign(body, next);
+        page.did.topics['traderoutes-data'].onChanged();
+        await settle();
+    };
+    return { ...page, fold, button, change };
+}
+
+test('a terminal without a report says so, and its fold counts every line', async () => {
+    const { document, fold } = await foldedPlace();
+    const [card] = document.querySelectorAll('[data-testid="rated-terminal"]');
+
+    assert.match(card.textContent, /rating\.noReports/);
+    assert.match(fold.textContent, /rating\.allGoods<2\|/);
+    assert.equal(fold.querySelectorAll('li').length, 2);
+});
+
+test('a line moves out of the open fold with its report, and the focus goes with it', async () => {
+    const { document, fold, button, change } = await foldedPlace();
+    button('SALE').focus();
+    await change({ own: [own('SALE')] });
+
+    assert.ok(document.activeElement === button('SALE'));
+    assert.ok(!fold.contains(button('SALE')));
+    assert.ok(document.body.contains(fold) && fold.hasAttribute('open'));
+    assert.equal(fold.querySelectorAll('li').length, 1);
+});
+
+test('the focus stays at its line in the fold when another line leaves it', async () => {
+    const { document, fold, button, change } = await foldedPlace();
+    button('SALE').focus();
+    await change({ own: [own('PURCHASE')] });
+
+    assert.ok(document.activeElement === button('SALE'));
+    assert.ok(fold.contains(button('SALE')) && fold.hasAttribute('open'));
+});
+
+test('a line that goes back into a closed fold leaves the focus at the fold', async () => {
+    const { document, fold, button, change } = await foldedPlace();
+    await change({ own: [own('PURCHASE')] });
+    fold.removeAttribute('open');
+    button('PURCHASE').focus();
+    await change({ own: [] });
+
+    assert.ok(document.activeElement === fold.querySelector('summary'));
 });
 
 test('an older answer does not replace a newer one', async () => {

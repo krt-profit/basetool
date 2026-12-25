@@ -2872,8 +2872,13 @@ spec).
   member's last report and the distribution as bars. A card per commodity terminal: its bug
   aggregate, "Bugs melden", the distribution, and per commodity and side the reliability with
   "wenige Meldungen", the stacked bar, members, age and "Melden"; "Verfügbarkeit melden". Every
-  commodity and side the terminal trades has its line, with or without a report. Admins get
-  "Zurücksetzen" per object and scale (REQ-TRADE-120).
+  commodity and side the terminal trades has its line. The lines that carry a report, the member's
+  own included, stand in the card; the others stand in a closed fold "Alle Waren (n)", n being all
+  lines of the terminal. A terminal without a report says so above the fold. "Verfügbarkeit melden"
+  stands outside the fold and offers every commodity and side. Admins get "Zurücksetzen" per object
+  and scale (REQ-TRADE-120).
+- **Fold:** an open fold stays open when new data swaps the page in place, and the focus stays at
+  its line. A line the member reports moves out of the fold and takes the focus with it.
 - **Meine Meldungen:** the list of REQ-TRADE-119 with "Löschen" per row.
 - A new data version swaps the aggregates in place; the page does not reload.
 
@@ -2882,6 +2887,8 @@ spec).
 - [x] Sorting by danger puts places without a counting report last.
 - [x] A report from the place page shows at once as "deine Meldung" without a reload.
 - [x] A terminal's card lists every commodity side it trades, each with "Melden".
+- [x] A line without a report stands in the fold, whose count names every line of the terminal; with
+  a report it stands outside, and an open fold and the focus survive the change.
 
 **Enforced by:** `:frontend:testRouteRatingsJs`, `:frontend:testRouteListPagesJs`,
 `TradeRoutePageRenderTest`

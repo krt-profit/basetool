@@ -53,6 +53,47 @@ let shown =
 /** Counts the reads, so that an older answer cannot replace a newer one. */
 let turn = 0;
 
+/** The object the member just reported on, whose line takes the focus with the next drawing. */
+let reported = /** @type {string | null} */ (null);
+
+/**
+ * Finds the buttons of an object, the one that has the focus first.
+ *
+ * @param {HTMLElement} cards the cards
+ * @returns {string[]} selectors; none while no object's button has the focus
+ */
+function focusedButtons(cards) {
+    const button = /** @type {HTMLElement | null} */ (document.activeElement);
+    if (!button || !cards.contains(button)) return [];
+    const { ratingReport, ratingReset } = button.dataset;
+    if (ratingReset) return [`[data-rating-reset="${ratingReset}"]`, reportButton(ratingReset)];
+    return ratingReport ? [reportButton(ratingReport)] : [];
+}
+
+/**
+ * Names the button that reports on an object.
+ *
+ * @param {string} key the name of the object
+ * @returns {string} its selector
+ */
+function reportButton(key) {
+    return `[data-rating-report="${key}"]`;
+}
+
+/**
+ * Keeps the focus at an object whose line may have moved. In a closed fold its summary stands for
+ * the line.
+ *
+ * @param {HTMLElement} cards the drawn cards
+ * @param {string[]} buttons the selectors of the object's buttons, the wanted one first
+ */
+function keepFocus(cards, buttons) {
+    const target = buttons.map((button) => cards.querySelector(button)).find(Boolean);
+    const summary = target?.closest('details:not([open])')?.querySelector('summary');
+    const next = /** @type {HTMLElement | null | undefined} */ (summary ?? target);
+    if (next !== document.activeElement) next?.focus();
+}
+
 /** Reads the place and draws it, or says that there is none or that reading failed. */
 async function start() {
     const lost = placePart('lost');
@@ -84,11 +125,12 @@ const render = heldDraw(placePart('cards'), () => {
     const { place, choices, ratings } = shown;
     placePart('title').textContent = place.name;
     patchHtml(placePart('facts'), placeFacts(place));
-    patchHtml(
-        placePart('cards'),
-        placeCards(place, { choices, ratings, admin: page.dataset.admin === 'true' }),
-    );
-    applyWidths(placePart('cards'));
+    const cards = placePart('cards');
+    const buttons = reported ? [reportButton(reported)] : focusedButtons(cards);
+    reported = null;
+    patchHtml(cards, placeCards(place, { choices, ratings, admin: page.dataset.admin === 'true' }));
+    applyWidths(cards);
+    keepFocus(cards, buttons);
 });
 
 /**
@@ -126,7 +168,10 @@ function report(object) {
     openReportDialog(
         routeText(`report.title.${scale}`),
         [{ title: names[scale](), objects: [object] }],
-        start,
+        () => {
+            reported = objectKey(object);
+            start();
+        },
     );
 }
 
