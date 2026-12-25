@@ -1,0 +1,99 @@
+:root {
+    --font-family-base: var(--font-body);
+    --font-family-monospaced: var(--font-mono);
+    --font-size-base: 15px;
+    --font-size-sm: 13px;
+    --font-weight-regular: var(--fw-regular);
+    --font-weight-medium: var(--fw-bold);
+    --font-weight-semibold: var(--fw-bold);
+    --line-height-base: 24px;
+    --bg-color: var(--color-canvas);
+    --bg-color-raised: var(--color-bg-dark-gray);
+    --bg-color-tonal: var(--color-surface-input);
+    --bg-color-hover: var(--color-gray-3);
+    --bg-color-active: var(--color-control);
+    --color-hover-base: var(--color-gray-3);
+    --layer-color: var(--color-bg-dark-gray);
+    --layer-color-hover: var(--color-gray-3);
+    --text-color-primary: var(--color-text-strong);
+    --text-color-secondary: var(--color-gray-1);
+    --text-color-description: var(--color-gray-2-text);
+    --text-color-helper: var(--color-gray-2-text);
+    --text-color-disabled: var(--color-gray-2);
+    --text-color-inverse: var(--color-bg-black);
+    --icon-color-inverse: var(--color-bg-black);
+    --icon-color-interactive: var(--color-primary);
+    --border-color-primary: var(--color-control);
+    --border-color-secondary: var(--color-gray-3);
+    --border-radius: 4px;
+    --border-radius-md: 6px;
+    --border-radius-lg: 6px;
+    --border-radius-xl: 10px;
+    --border-radius-xxl: 10px;
+    --color-primary-base: var(--color-primary);
+    --color-primary-hover: var(--color-accent-light);
+    --color-primary-active: var(--color-accent-light);
+    --color-primary-text: var(--color-primary);
+    --color-primary-bg: var(--color-surface-input);
+    --color-primary-border: var(--color-primary);
+    --button-content-color-inverse: var(--color-bg-black);
+    --button-border-color-focused: var(--color-primary);
+    --input-bg-color: var(--color-surface-input);
+    --input-border-color: var(--color-control);
+    --input-border-color-hover: var(--color-gray-2);
+    --input-border-color-focused: var(--color-primary);
+    --input-content-color-active: var(--color-text-strong);
+    --input-content-placeholder-color: var(--color-gray-2-text);
+    --search-highlight-text-color: var(--color-primary);
+    --search-item-border-color-focused: var(--color-primary);
+    --search-suggested-item-border-color-focused: var(--color-primary);
+    --search-recent-item-border-color-focused: var(--color-primary);
+    --sidebar-bg-color: var(--color-bg-dark-gray);
+    --menu-mobile-bg: var(--color-bg-dark-gray);
+    --panel-bg-color: var(--color-bg-dark-gray);
+    --panel-body-bg-color: var(--color-bg-dark-gray);
+    --code-block-font-family: var(--font-code);
+    --code-block-bg-color: var(--color-surface-input);
+    --inline-code-bg-color: var(--color-surface-input);
+    --inline-code-text-color: var(--data-fg);
+    --schema-inline-bg-color: var(--color-surface-input);
+    --schema-required-color: var(--color-danger-text);
+    --schemas-property-name-text-color: var(--data-fg);
+    --fab-icon-color: var(--color-bg-black);
+}
+
+.reference-main {
+    flex: 1 0 auto;
+    min-width: 0;
+}
+
+.reference-notice {
+    max-width: var(--measure);
+    margin: var(--space-8) auto;
+    padding: 0 var(--space-4);
+}
+
+.reference-page .site-footer {
+    margin-top: 0;
+}
+
+.reference-page .site-header__inner,
+.reference-page .site-footer__inner {
+    max-width: none;
+}
+
+.reference-page [data-testid='color-mode-switcher'] {
+    display: none;
+}
+
+.reference-page .menu-content span:has(> a[href='https://redocly.com/redoc/']) {
+    background: var(--color-surface-input);
+}
+
+.reference-page .menu-content a[href='https://redocly.com/redoc/'] p::after {
+    content: ' Redocly';
+}
+
+.reference-page .menu-content span:has(> a[href='https://redocly.com/redoc/']:not(:has(p))) {
+    display: none;
+}

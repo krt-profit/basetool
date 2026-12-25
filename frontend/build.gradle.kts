@@ -1742,6 +1742,11 @@ val exchangeDocsChecks =
       listOf(".github/scripts/prepare_exchange_reference.py", "--selftest"),
     ),
     exchangeDocsPython(
+      "selftestExchangeReferenceRender",
+      "Self-tests the browser check of the exchange OpenAPI reference page.",
+      listOf(".github/scripts/check_exchange_reference_render.py", "--selftest"),
+    ),
+    exchangeDocsPython(
       "prepareExchangeReference",
       "Prepares the exchange OpenAPI reference page into the build directory.",
       listOf(
