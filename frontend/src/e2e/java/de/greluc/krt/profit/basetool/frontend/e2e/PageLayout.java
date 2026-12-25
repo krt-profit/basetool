@@ -41,7 +41,8 @@ final class PageLayout {
           [...element.classList].map((part) => `.${part}`).join('');
         const seen = (element) => element.checkVisibility({ visibilityProperty: true });
         const boxes = '.card, .krt-modal';
-        const root = document.querySelector('dialog[open]') ?? document.querySelector('main');
+        const root =
+          document.querySelector('dialog[open]') ?? document.querySelector('main, .page-wrapper');
         const arrow = 24;
         const readable = 64;
         const pen = document.createElement('canvas').getContext('2d');
