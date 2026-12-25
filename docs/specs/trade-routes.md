@@ -2578,7 +2578,7 @@ spec).
 - [x] The 61st report within an hour answers `429`.
 - [x] Deleting a member deletes their reports.
 
-**Enforced by:** `StopRatingServiceTest`
+**Enforced by:** `StopRatingServiceTest`, `StopRatingTransactionTest`
 
 #### REQ-TRADE-118 — Ratings are one organisation-wide pool, anonymous to everyone
 
@@ -3336,8 +3336,10 @@ On top of REQ-TRADE-165:
   schedule and the status its cron expression gives it, and a failed run shows no count.
 - A flip reaches every other open admin page in place through the section `switch` of the global room
   `traderoutes-admin`, authorized by a local check for `ADMIN` and published after the commit
-  whatever the switch. An edit in progress is never overwritten: the page keeps the choice and the
-  version it began on, shows the pill of REQ-FE-010, and its save answers `409`.
+  whatever the switch; only the backend publishes it. An edit in progress, also one begun while the
+  update loads, is never overwritten: the page keeps the choice and the version it began on, shows
+  the pill of REQ-FE-010, and its save answers `409`. An update that stores the edited choice ends
+  the edit.
 - Every flip is audited (`TRADE_ROUTE_SETTINGS_CHANGED`, REQ-TRADE-170). The general settings
   endpoint `PUT /api/v1/settings/{key}` therefore refuses the key.
 
@@ -3350,7 +3352,8 @@ On top of REQ-TRADE-165:
   edit in progress alone.
 
 **Enforced by:** `TradeRouteGateTest`, `TradeRouteSettingsServiceTest`, `TradeRouteLiveSyncTest`,
-`LiveSyncSubscriptionAuthorizerTest`, `LiveSyncTopicTest`, `LiveSyncSectionMapParityTest`, `SystemSettingServiceTest`,
+`LiveSyncSubscriptionAuthorizerTest`, `LiveSyncWebSocketHandlerTest`, `LiveSyncTopicTest`,
+`LiveSyncSectionMapParityTest`, `SystemSettingServiceTest`,
 `StoredTradeDataJobsTest`, `RouteDataJobsTest`, `TradeRouteAdminPageRenderTest`, `TradeRouteBackendClientTest`,
 `trade-route-admin.test.mjs` · **Code:** `TradeRouteSwitch`,
 `TradeRouteSettingsService`, `ModuleOwnedSettings`, `RouteDataJobs`, `/admin/trade-routes`, V655,
@@ -3368,7 +3371,8 @@ itself
   switch keeps answering through an outage.
 - While the switch is neither remembered nor readable, every page of the tool answers with the outage
   page, never with "nicht eingeschaltet" and never with an empty planner; the navigation hides the
-  tool.
+  tool. A caller the backend refuses the switch sees that refusal (`403`), and one a session gate
+  holds goes to the page of that gate; neither answer is remembered for others.
 - The navigation group "Handel" shows none of the route tool's pages, the quick access included;
   the mission page shows no tab "Routen"; no running-flight bar shows.
 - Every route-tool address shows "Signal verloren – Der Routenplaner ist derzeit nicht
@@ -3390,8 +3394,8 @@ itself
 finds a route-tool path another module serves ungated · **Enforced by (the web pages):**
 `TradeRoutePageGateTest`, `TradeRouteAdminPageRenderTest` (the page "Signal verloren"),
 `NavigationTradeRoutesTest`, `TradeRouteNavigationAdviceTest`, `TradeRouteFeatureStateTest`,
-`RememberedSwitchTest` · **Code:** `TradeRouteGate`, `TradeRoutePageGate`,
-`TradeRouteFeatureState`, `AnswersWhileSwitchedOff`
+`RememberedAnswerTest` · **Code:** `TradeRouteGate`, `TradeRoutePageGate`,
+`TradeRouteFeatureState`, `RememberedAnswer`, `AnswersWhileSwitchedOff`
 
 #### REQ-TRADE-169 — The data jobs run whatever the switch; the snapshot is built only while it is on
 
@@ -3771,7 +3775,7 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 - A global room with the section `data`, published when a replica builds a new data version
   (prices, geometry, rating aggregates). Authorized by a local role check (`KRT_MEMBER` or
-  `ADMIN`).
+  `ADMIN`). Only the backend publishes it; the relay drops a browser's frame.
 - An open route page shows "new prices – check route" and changes nothing by itself
   (REQ-TRADE-008); the stop ratings page swaps its aggregates in place.
 - A shared route is a frozen copy and has no room; a revoke does not touch a recipient's open page.
@@ -3781,6 +3785,10 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 - [ ] A price sync shows the hint on an open route page and swaps the aggregates on an open stop
   ratings page.
+- [x] A browser's frame for the room reaches nobody.
+
+**Enforced by (the room):** `LiveSyncWebSocketHandlerTest`, `LiveSyncSubscriptionAuthorizerTest`,
+`TradeRouteLiveSyncTest`
 
 ### Route on the starmap
 

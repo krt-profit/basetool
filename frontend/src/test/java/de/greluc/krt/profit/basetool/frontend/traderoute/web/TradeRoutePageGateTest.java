@@ -23,16 +23,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.SessionGateRefusalException;
+import de.greluc.krt.profit.basetool.frontend.kernel.security.SessionGate;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.GlobalExceptionHandler;
 import de.greluc.krt.profit.basetool.frontend.support.RouteToolAddresses;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeRouteSettingsResponse;
@@ -76,6 +81,7 @@ class TradeRoutePageGateTest {
   @Autowired private TradeRoutePageGate gate;
   @Autowired private TradeRouteFeatureState featureState;
   @Autowired private GlobalExceptionHandler exceptionHandler;
+  @Autowired private List<SessionGate> sessionGates;
 
   @MockitoBean private BackendApiClient backendApiClient;
 
@@ -132,6 +138,21 @@ class TradeRoutePageGateTest {
     stateFailsWith(HttpStatus.FORBIDDEN);
 
     laterPage().andExpect(status().isForbidden());
+  }
+
+  @Test
+  void aSessionGatesRefusalOfTheStateLeadsToThatGatesPage() throws Exception {
+    assertThat(sessionGates).isNotEmpty();
+    for (SessionGate held : sessionGates) {
+      stateFailsWith(
+          new SessionGateRefusalException(
+              "held", null, HttpStatus.FORBIDDEN.value(), held.problemCode(), null, null));
+
+      laterPage()
+          .andExpect(status().isForbidden())
+          .andExpect(header().string(held.ajaxHeader(), held.pagePath()));
+      laterPage(MediaType.TEXT_HTML).andExpect(redirectedUrl(held.pagePath()));
+    }
   }
 
   @Test
@@ -203,18 +224,24 @@ class TradeRoutePageGateTest {
   }
 
   private void stateFailsWith(HttpStatus status) {
-    when(backendApiClient.get(STATE, TradeRouteStateResponse.class))
-        .thenThrow(new BackendServiceException("refused", null, status.value()));
+    stateFailsWith(new BackendServiceException("refused", null, status.value()));
+  }
+
+  private void stateFailsWith(BackendServiceException failure) {
+    doThrow(failure).when(backendApiClient).get(STATE, TradeRouteStateResponse.class);
   }
 
   private ResultActions laterPage() throws Exception {
+    return laterPage(MediaType.APPLICATION_JSON);
+  }
+
+  private ResultActions laterPage(MediaType accepted) throws Exception {
     MockMvc pages =
         MockMvcBuilders.standaloneSetup(new LaterPage())
             .setControllerAdvice(exceptionHandler)
             .addInterceptors(gate)
             .build();
-    return pages.perform(
-        get("/trade-routes").locale(Locale.GERMAN).accept(MediaType.APPLICATION_JSON));
+    return pages.perform(get("/trade-routes").locale(Locale.GERMAN).accept(accepted));
   }
 
   private static List<String> openRouteToolPaths(Stream<Mapping> mappings) {
