@@ -95,6 +95,14 @@ interface UnitRouteRepository extends JpaRepository<UnitRoute, UUID> {
   Optional<UnitRoute> lock(@Param("id") UUID id);
 
   /**
+   * Lists the units that keep a route.
+   *
+   * @return the units' ids, each once
+   */
+  @Query("SELECT DISTINCT r.owningOrgUnit.id FROM UnitRoute r")
+  List<UUID> findOwningOrgUnitIds();
+
+  /**
    * Counts the routes of each of some units.
    *
    * @param unitIds the units
@@ -114,6 +122,16 @@ interface UnitRouteRepository extends JpaRepository<UnitRoute, UUID> {
    * @return how many there are
    */
   long countByOwningOrgUnitId(UUID unitId);
+
+  /**
+   * Locks the routes some members hold until the transaction ends, by their ids. Loads no route.
+   *
+   * @param memberIds the members
+   * @return the locked routes' ids
+   */
+  @NativeQuery(
+      "SELECT id FROM trade_route_unit WHERE contributor_id IN (:memberIds) ORDER BY id FOR UPDATE")
+  List<UUID> lockAllOf(@Param("memberIds") Collection<UUID> memberIds);
 
   /**
    * Counts the routes a member added to any unit.

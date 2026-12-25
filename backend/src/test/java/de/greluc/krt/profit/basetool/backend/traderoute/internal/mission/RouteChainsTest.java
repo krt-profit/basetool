@@ -33,12 +33,14 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
+import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelLeg;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelPlace;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,6 +54,9 @@ class RouteChainsTest {
   private static final UUID ALPHA = UUID.randomUUID();
   private static final UUID BRAVO = UUID.randomUUID();
   private static final RouteShipDrive DRIVE = RouteShipDrive.of(TestDrives.known(TestDrives.TS_2));
+
+  private static final RouteShipDrive OTHER_DRIVE =
+      RouteShipDrive.of(TestDrives.known(TestDrives.HURACAN));
 
   private final RandomRoutes made = new RandomRoutes();
   private final TravelGeometry geometry = mock(TravelGeometry.class);
@@ -99,6 +104,24 @@ class RouteChainsTest {
   }
 
   @Test
+  void theTransferFliesWithTheUnitsShipOfTheNextRouteAndAvoidsWhatThatRouteAvoids() {
+    UUID avoided = UUID.randomUUID();
+    MissionRoute first = route(RouteAvoidances.DEFAULT, new Flown(BRAVO, DRIVE));
+    MissionRoute second =
+        route(
+            new RouteAvoidances(Set.of(), Set.of(avoided)),
+            new Flown(ALPHA, DRIVE),
+            new Flown(BRAVO, OTHER_DRIVE));
+
+    RouteChains.of(List.of(first, second), geometry);
+
+    ArgumentCaptor<TravelConditions> conditions = ArgumentCaptor.captor();
+    Mockito.verify(geometry).leg(any(), any(), conditions.capture());
+    assertThat(conditions.getValue().drives()).containsExactly(OTHER_DRIVE.values());
+    assertThat(conditions.getValue().avoided().starSystemIds()).containsExactly(avoided);
+  }
+
+  @Test
   void anUnknownTransferLeavesTheTotalOpen() {
     when(geometry.leg(any(), any(), any())).thenReturn(mock(TravelLeg.Unknown.class));
 
@@ -109,24 +132,35 @@ class RouteChainsTest {
   }
 
   private MissionRoute route(UUID... units) {
+    return route(
+        RouteAvoidances.DEFAULT,
+        Stream.of(units).map(unit -> new Flown(unit, DRIVE)).toArray(Flown[]::new));
+  }
+
+  private MissionRoute route(RouteAvoidances avoided, Flown... fleet) {
     MissionRoute route = new MissionRoute();
     route.setId(UUID.randomUUID());
     route.store(
         new RouteContent(
-            RouteWorld.request(3, false),
-            Stream.of(units)
-                .map(_ ->
+            RouteWorld.request(3, false).withAvoided(avoided),
+            Stream.of(fleet)
+                .map(flown ->
                     new RouteJobShip(
                         UUID.randomUUID(),
                         null,
                         64,
-                        new RouteShipValues(64, List.of(), false, DRIVE),
+                        new RouteShipValues(64, List.of(), false, flown.drive()),
                         null))
                 .toList(),
             made.route(),
             "data"),
-        Stream.of(units).map(unit -> new FleetMember(unit, "Unit", null, null, 0, null)).toList(),
+        Stream.of(fleet)
+            .map(flown -> new FleetMember(flown.unit(), "Unit", null, null, 0, null))
+            .toList(),
         Instant.EPOCH);
     return route;
   }
+
+  /** A unit of a fleet with the drive of its ship. */
+  private record Flown(UUID unit, RouteShipDrive drive) {}
 }

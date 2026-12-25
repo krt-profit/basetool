@@ -22,7 +22,9 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRows;
 import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRowsMover;
 import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRowsReassignment;
+import de.greluc.krt.profit.basetool.backend.platform.api.PreparedUserReassignmentParticipant;
 import java.util.List;
+import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
@@ -33,16 +35,20 @@ import org.springframework.stereotype.Component;
  * own (REQ-SEC-046).
  */
 @Component
-class TradeRouteUserReassignment extends OwnedRowsReassignment {
+class TradeRouteUserReassignment extends OwnedRowsReassignment
+    implements PreparedUserReassignmentParticipant {
 
   private static final int POSITION = 240;
+
+  private final MemberRouteLocks locks;
 
   /**
    * Declares the module's columns.
    *
    * @param mover the engine that runs the statements
+   * @param locks locks the routes of both accounts before the merge locks the accounts
    */
-  TradeRouteUserReassignment(@NotNull OwnedRowsMover mover) {
+  TradeRouteUserReassignment(@NotNull OwnedRowsMover mover, @NotNull MemberRouteLocks locks) {
     super(
         mover,
         POSITION,
@@ -52,5 +58,11 @@ class TradeRouteUserReassignment extends OwnedRowsReassignment {
             OwnedRows.of("trade_route_unit", "contributor_id"),
             OwnedRows.deduped("trade_route_stop_rating", "user_id", "rated_object", "report_day")),
         List.of("trade_route_stop_overheads.user_id"));
+    this.locks = locks;
+  }
+
+  @Override
+  public void prepareMerge(@NotNull UUID source, @NotNull UUID target) {
+    locks.lock(List.of(source, target));
   }
 }
