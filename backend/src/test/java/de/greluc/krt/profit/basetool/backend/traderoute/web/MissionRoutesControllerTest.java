@@ -451,6 +451,46 @@ class MissionRoutesControllerTest {
   }
 
   @Test
+  void aCrewBoardChangeRecordsNoRouteEvent() throws Exception {
+    added();
+    User gunner = accounts.member("gunner");
+    MissionUnit alpha = unit("Alpha");
+    MissionParticipant participant = participant(gunner, null);
+    entityManager.flush();
+    entityManager.clear();
+
+    perform(
+            manager,
+            post("/api/v1/missions/" + mission.getId() + "/units/" + alpha.getId() + "/crew"),
+            "{\"participantId\":\"%s\",\"jobTypeIds\":[]}".formatted(participant.getId()))
+        .andExpect(status().isOk());
+
+    entityManager.flush();
+    assertThat(
+            audits.findAll().stream()
+                .map(AuditEvent::getEventType)
+                .filter(type -> type.name().startsWith("MISSION_ROUTE"))
+                .toList())
+        .containsExactly(MissionAuditEventType.MISSION_ROUTE_ADDED);
+  }
+
+  @Test
+  void theFleetNamesAnOwnerExactlyAsTheCrewBoardDoes() throws Exception {
+    User owner = accounts.member("owner");
+    participate(owner);
+    unit("Alpha", owner);
+    entityManager.clear();
+
+    for (User caller : List.of(reader, manager, owner)) {
+      String board = body(perform(caller, get("/api/v1/missions/" + mission.getId()), ""));
+      Map<String, Object> onTheBoard = JsonPath.read(board, "$.assignedUnits[0].ship.owner");
+
+      list(caller).andExpect(jsonPath("$.units[0].owner").value(onTheBoard));
+      assertThat(onTheBoard).containsEntry("id", owner.getId().toString());
+    }
+  }
+
+  @Test
   void anOverviewShowsTheStoredFiguresInTheMissionsOrder() throws Exception {
     added();
     add(1);

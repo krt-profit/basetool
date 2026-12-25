@@ -2385,11 +2385,12 @@ Recorded in
 
 **Acceptance**
 
-- [ ] A fleet shows the same redaction as the crew board for the same reader.
+- [x] A fleet shows the same redaction as the crew board for the same reader.
 - [x] A reader outside the circle gets no field for the loadout's drive or its marks.
 - [x] An operation lists its missions' routes and offers no write.
 
-**Enforced by:** `MissionRouteViewsTest`, `MissionRouteJobsTest`, `OperationRoutesServiceTest`
+**Enforced by:** `MissionRouteViewsTest`, `MissionRouteJobsTest`, `MissionRoutesControllerTest`,
+`OperationRoutesServiceTest`
 
 #### REQ-TRADE-105 — A route copied out of a mission turns hangar ships into types
 
@@ -3554,7 +3555,7 @@ A new `AuditDomain` `TRADE_ROUTE` ("Handelsrouten"), `ADMIN` only like every are
 **Acceptance**
 
 - [x] Each mission-route write records exactly one event of its type with the mission as subject.
-- [ ] A crew-board change records no mission-route event.
+- [x] A crew-board change records no mission-route event.
 
 **Enforced by:** `MissionRoutesControllerTest`
 
