@@ -82,6 +82,8 @@ public final class FrontendPageRoutes {
           "/hangar/squadron",
           "/ship-data",
           "/starmap",
+          "/trade-routes",
+          "/trade-routes/routes",
           "/blueprint-overview",
           "/personal-inventory",
           "/personal-inventory/blueprints",

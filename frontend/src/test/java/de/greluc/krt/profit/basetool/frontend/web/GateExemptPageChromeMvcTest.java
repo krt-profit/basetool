@@ -65,6 +65,9 @@ import de.greluc.krt.profit.basetool.frontend.supply.client.SupplyBackendClient;
 import de.greluc.krt.profit.basetool.frontend.supply.web.SupplyFeatureState;
 import de.greluc.krt.profit.basetool.frontend.supply.web.SupplyNavigationAdvice;
 import de.greluc.krt.profit.basetool.frontend.support.ReauthPageMvc;
+import de.greluc.krt.profit.basetool.frontend.traderoute.client.TradeRouteBackendClient;
+import de.greluc.krt.profit.basetool.frontend.traderoute.web.TradeRouteFeatureState;
+import de.greluc.krt.profit.basetool.frontend.traderoute.web.TradeRouteNavigationAdvice;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
@@ -83,7 +86,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 /**
  * The pages a session gate leaves open, the legal pages and the open-source licences, render for a
  * member the gate holds whatever the layout chrome reads (REQ-SEC-028, REQ-UI-021, ADR-0385): with
- * every chrome read and the page's own read refused by the gate, and the purchasing switch's cache
+ * every chrome read and the page's own read refused by the gate, and the caches of the switches
  * cold, each page answers {@code 200} with the chrome degraded instead of redirecting to the gate,
  * and the layout marks it so the page's scripts keep the browser on it.
  */
@@ -109,6 +112,8 @@ class GateExemptPageChromeMvcTest {
   private final SupplyBackendClient supplyClient = rejecting(SupplyBackendClient.class);
 
   private final PurchasingBackendClient purchasingClient = rejecting(PurchasingBackendClient.class);
+
+  private final TradeRouteBackendClient tradeRouteClient = rejecting(TradeRouteBackendClient.class);
 
   private final IdentityBackendClient identityClient = rejecting(IdentityBackendClient.class);
 
@@ -145,12 +150,14 @@ class GateExemptPageChromeMvcTest {
             model().attribute("navigationPersonalisation", NavigationPersonalisation.NOT_LOADED))
         .andExpect(model().attribute("supplyEnabled", false))
         .andExpect(model().attribute("purchasingEnabled", false))
+        .andExpect(model().attribute("tradeRoutesEnabled", false))
         .andExpect(model().attribute("sessionGatePage", true));
 
     verify(backendApiClient).get(LAYOUT_PATH, MeLayoutResponse.class);
     verify(navigationClient).preferences();
     verify(supplyClient).state();
     verify(purchasingClient).state();
+    verify(tradeRouteClient).state();
   }
 
   @Test
@@ -207,7 +214,9 @@ class GateExemptPageChromeMvcTest {
             new SupplyNavigationAdvice(new SupplyFeatureState(supplyClient), authHelper),
             new PurchasingNavigationAdvice(
                 new PurchasingFeatureState(new PurchasingRequestState(purchasingClient)),
-                authHelper))
+                authHelper),
+            new TradeRouteNavigationAdvice(
+                new TradeRouteFeatureState(tradeRouteClient), authHelper))
         .addFilters(new SessionGateFilter(gates, new MockEnvironment()))
         .build();
   }

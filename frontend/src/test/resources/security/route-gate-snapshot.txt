@@ -303,6 +303,7 @@
 /api/proxy/purchasing/pause/resume POST -> PurchasingProxyController#resume gate=class:isAuthenticated() layout=no
 /api/proxy/purchasing/report/export GET -> PurchasingProxyController#exportReport gate=class:isAuthenticated() layout=no
 /api/proxy/purchasing/report/forum-text GET -> PurchasingProxyController#forumText gate=class:isAuthenticated() layout=no
+/api/proxy/share-codes/lookup POST -> ShareCodeProxyController#lookUp gate=class:isAuthenticated() layout=no
 /api/proxy/supply/admin/settings PUT -> SupplyProxyController#updateSettings gate=method:hasRole('ADMIN') layout=no
 /api/proxy/supply/admin/units/{orgUnitId} PUT -> SupplyProxyController#updateUnit gate=method:hasRole('ADMIN') layout=no
 /api/proxy/supply/donations POST -> SupplyProxyController#pledge gate=class:isAuthenticated() layout=no
@@ -319,6 +320,27 @@
 /api/proxy/supply/needs/{id}/withdraw POST -> SupplyProxyController#withdrawNeed gate=class:isAuthenticated() layout=no
 /api/proxy/supply/units GET -> SupplyProxyController#units gate=class:isAuthenticated() layout=no
 /api/proxy/trade-routes/admin/settings PUT -> TradeRouteProxyController#updateSettings gate=method:hasRole('ADMIN') layout=no
+/api/proxy/trade-routes/choices GET -> RouteJobProxyController#choices gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/choices/ship-types/{shipTypeId}/drives GET -> RouteJobProxyController#drives gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/choices/ships GET -> RouteJobProxyController#ships gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/jobs/alternatives POST -> RouteJobProxyController#alternatives gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/jobs/candidates POST -> RouteJobProxyController#candidates gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/jobs/optimise POST -> RouteJobProxyController#optimise gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/jobs/replan POST -> RouteJobProxyController#replan gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/jobs/search POST -> RouteJobProxyController#search gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/jobs/{jobId} GET -> RouteJobProxyController#job gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/jobs/{jobId}/stop POST -> RouteJobProxyController#stop gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/saved GET -> StoredRouteProxyController#saved gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/saved POST -> StoredRouteProxyController#save gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/saved/{routeId} DELETE -> StoredRouteProxyController#delete gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/saved/{routeId}/content PUT -> StoredRouteProxyController#replaceContent gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/saved/{routeId}/label PUT -> StoredRouteProxyController#relabel gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/saved/{routeId}/open POST -> StoredRouteProxyController#open gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/shared POST -> StoredRouteProxyController#share gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/shared/open POST -> StoredRouteProxyController#openShared gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/shared/{routeId} DELETE -> StoredRouteProxyController#revoke gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/stop-overheads GET -> RouteJobProxyController#stopOverheads gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/stop-overheads PUT -> RouteJobProxyController#replaceStopOverheads gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/users/{id}/roles/{role} POST -> UserRoleProxyController#assignRole gate=class:isAuthenticated() layout=no
 /api/proxy/users/{id}/roles/{role} PUT -> UserRoleProxyController#changeRole gate=class:isAuthenticated() layout=no
 /api/v1/orders/{jobOrderId}/handovers/report/preview POST -> JobOrderHandoverReportProxyController#previewHandoverReport gate=method:isAuthenticated() layout=no
@@ -785,6 +807,9 @@
 /terms GET -> TermsController#showTerms gate=none layout=yes
 /terms/accept GET -> TermsAcceptancePageController#showAcceptancePage gate=class:isAuthenticated() layout=yes
 /terms/accept POST -> TermsAcceptancePageController#recordAcceptance gate=class:isAuthenticated() layout=yes
+/trade-routes GET -> TradeRoutePageController#planner gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=yes
+/trade-routes/code/{code} GET -> TradeRoutePageController#shared gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=yes
+/trade-routes/routes GET -> TradeRoutePageController#routes gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=yes
 /users/search GET -> UserProxyController#searchUsers gate=method:isAuthenticated() layout=no
 /users/search-bank GET -> UserProxyController#searchUsersForBank gate=method:isAuthenticated() layout=no
 /users/{userId} GET -> UserProxyController#getUser gate=method:isAuthenticated() layout=no

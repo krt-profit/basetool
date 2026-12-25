@@ -1,0 +1,531 @@
+@layer base, components, page, utilities;
+
+@layer page {
+    .route-columns {
+        display: grid;
+        grid-template-columns: 400px minmax(0, 1fr);
+        align-items: start;
+        gap: var(--space-4);
+    }
+
+    .route-columns__request {
+        position: sticky;
+        top: calc(var(--krt-header-height, 0px) + var(--space-3));
+        max-height: calc(100dvh - var(--krt-header-height, 0px) - var(--space-8));
+        overflow-y: auto;
+        min-width: 0;
+    }
+
+    .route-columns__result,
+    .route-result {
+        display: grid;
+        gap: var(--space-4);
+        min-width: 0;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .route-source,
+    .route-status,
+    .route-actions,
+    .route-request__line {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-3);
+    }
+
+    .route-status > button {
+        margin-left: auto;
+    }
+
+    .route-progress {
+        flex: 1 1 8rem;
+        min-width: 6rem;
+        height: 0.5rem;
+        accent-color: var(--color-primary);
+    }
+
+    .route-request {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-3);
+    }
+
+    .route-request__fold,
+    .route-request__line {
+        display: none;
+    }
+
+    .route-request__foot {
+        position: sticky;
+        bottom: 0;
+        display: grid;
+        gap: var(--space-2);
+        padding-top: var(--space-3);
+        background: var(--surface-panel);
+        border-top: var(--border-hairline);
+    }
+
+    .route-request .krt-segmented {
+        display: flex;
+        flex-wrap: wrap;
+    }
+
+    .route-request .krt-segmented__item {
+        flex: 1 0 auto;
+    }
+
+    .route-group {
+        border-top: var(--border-hairline);
+    }
+
+    .route-group > summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 var(--space-3);
+        min-height: var(--touch-target);
+        cursor: pointer;
+        list-style: none;
+    }
+
+    .route-group > summary::before {
+        content: '›';
+        width: 1ch;
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-h3);
+        line-height: 1;
+    }
+
+    .route-group[open] > summary::before {
+        transform: rotate(90deg);
+    }
+
+    .route-group__name {
+        color: var(--color-text-strong);
+        font-weight: var(--fw-bold);
+    }
+
+    .route-group__summary {
+        flex: 1 1 8rem;
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-sm);
+        text-align: right;
+        overflow-wrap: anywhere;
+    }
+
+    .route-group__body,
+    .route-group__body > [data-route-ships] {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-3);
+    }
+
+    .route-group__body {
+        padding-bottom: var(--space-4);
+    }
+
+    .route-set {
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+
+    .route-toggles,
+    .route-marks,
+    .route-chips,
+    .route-symbols,
+    .route-ratings {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+        margin: 0;
+        padding: 0;
+    }
+
+    .route-chips:not(:empty) {
+        margin-top: var(--space-2);
+    }
+
+    .route-toggle {
+        min-height: var(--touch-target);
+        padding: 0 var(--space-3);
+        color: var(--control-fg);
+        background: var(--control-bg);
+        border: 1px solid var(--control-border);
+        border-radius: var(--radius-control);
+        font: inherit;
+        font-size: var(--fs-sm);
+        cursor: pointer;
+    }
+
+    .route-toggle:hover {
+        background: var(--control-bg-hover);
+    }
+
+    .route-toggle:focus-visible,
+    .route-index__chip:focus-visible,
+    .route-stop:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+    }
+
+    .route-toggle[aria-pressed='true'] {
+        color: var(--control-selected-fg);
+        background: var(--control-selected-bg);
+        border-color: var(--control-selected-border);
+    }
+
+    .route-ship {
+        min-width: 0;
+        margin: 0;
+    }
+
+    .route-ship__head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 var(--space-3);
+        overflow-wrap: anywhere;
+    }
+
+    .route-ship__head > button {
+        margin-left: auto;
+    }
+
+    .route-fields {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-3);
+        margin-top: var(--space-3);
+    }
+
+    .route-mark {
+        display: inline-block;
+        padding: 0 var(--space-2);
+        color: var(--color-text-strong);
+        border: 1px solid var(--route-mark-tint, var(--control-border));
+        border-radius: var(--radius-sm);
+        font-size: var(--fs-xs);
+        line-height: 1.6;
+    }
+
+    .route-mark--info {
+        --route-mark-tint: var(--color-info-text);
+    }
+
+    .route-mark--warning {
+        --route-mark-tint: var(--color-warning-text);
+    }
+
+    .route-mark--danger {
+        --route-mark-tint: var(--color-danger-text);
+    }
+
+    .route-mark--success {
+        --route-mark-tint: var(--color-success-text);
+    }
+
+    .route-mark--accent {
+        --route-mark-tint: var(--color-primary);
+    }
+
+    .route-card {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-4);
+    }
+
+    .route-card__title,
+    .route-stop__name {
+        overflow-wrap: anywhere;
+    }
+
+    .route-tabs {
+        overflow-x: auto;
+    }
+
+    .route-figures {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--space-3);
+    }
+
+    .route-figure--about {
+        border-color: var(--color-primary);
+    }
+
+    .kpi-delta--pos {
+        color: var(--color-success-text);
+    }
+
+    .kpi-delta--neg {
+        color: var(--color-danger-text);
+    }
+
+    .route-warnings,
+    .route-deviations ul,
+    .route-per-ship ul {
+        display: grid;
+        gap: var(--space-1);
+        margin: 0;
+        padding-left: var(--space-4);
+    }
+
+    .route-warnings {
+        padding: var(--space-3) var(--space-3) var(--space-3) var(--space-6);
+        border: 1px solid var(--color-warning-text);
+        border-radius: var(--radius-tile);
+    }
+
+    .route-deviations {
+        display: grid;
+        gap: var(--space-2);
+    }
+
+    .route-total {
+        font-weight: var(--fw-bold);
+    }
+
+    .route-timeline,
+    .route-cargos {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-2);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .route-stop {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-3);
+        scroll-margin-top: calc(var(--touch-target) + var(--space-4));
+    }
+
+    .route-stop--broken {
+        border-color: var(--color-danger-text);
+    }
+
+    .route-stop__head {
+        display: flex;
+        gap: var(--space-3);
+        align-items: flex-start;
+    }
+
+    .route-stop__head p,
+    .route-stop__name,
+    .route-stop__time,
+    .route-detour {
+        margin: 0;
+    }
+
+    .route-stop__number {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 2rem;
+        height: 2rem;
+        color: var(--color-text-strong);
+        border: 1px solid var(--control-border);
+        border-radius: var(--radius-pill);
+        font-weight: var(--fw-bold);
+    }
+
+    .route-symbols,
+    .route-ratings {
+        gap: var(--space-1) var(--space-4);
+        font-size: var(--fs-sm);
+    }
+
+    s.route-symbol {
+        color: var(--color-gray-2-text);
+    }
+
+    .route-cargo {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: var(--space-1) var(--space-4);
+        padding: var(--space-2) var(--space-3);
+        background: var(--surface-panel);
+        border-radius: var(--radius-sm);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .route-cargo__what,
+    .route-cargo__sum,
+    .route-cargo__trust,
+    .route-leg__figures {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: var(--space-1) var(--space-3);
+    }
+
+    .route-cargo__sum {
+        justify-content: flex-end;
+    }
+
+    .route-cargo__trust,
+    .route-cargo__split {
+        grid-column: 1 / -1;
+        font-size: var(--fs-sm);
+    }
+
+    .route-cargo__side {
+        color: var(--color-info-text);
+    }
+
+    .route-cargo[data-side='SALE'] .route-cargo__side {
+        color: var(--color-success-text);
+    }
+
+    .route-per-ship > summary {
+        min-height: var(--touch-target);
+        align-content: center;
+        cursor: pointer;
+    }
+
+    .route-leg {
+        display: grid;
+        gap: var(--space-1);
+        margin-left: var(--space-6);
+        padding: var(--space-2) var(--space-4);
+        border-left: 2px solid var(--control-border);
+        font-size: var(--fs-sm);
+    }
+
+    .route-index {
+        display: none;
+    }
+
+    .route-code {
+        color: var(--color-text-strong);
+        font-size: var(--fs-h2);
+        font-weight: var(--fw-bold);
+        letter-spacing: 0.1em;
+        text-align: center;
+    }
+
+    .route-code--row {
+        white-space: nowrap;
+    }
+
+    .route-unknown {
+        max-width: 40rem;
+        margin: 0 auto;
+    }
+
+    @media (width <= 1280px) {
+        .route-columns {
+            grid-template-columns: 340px minmax(0, 1fr);
+        }
+    }
+
+    @media (width <= 1024px) {
+        .route-columns {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .route-columns__request {
+            position: static;
+            max-height: none;
+        }
+
+        .route-request__fold {
+            display: inline-flex;
+        }
+
+        .route-request[data-collapsed] .route-request__line {
+            display: flex;
+            margin: 0;
+        }
+
+        .route-request[data-collapsed] .route-request__line > button {
+            margin-left: auto;
+        }
+
+        .route-request[data-collapsed] :is(.route-request__open, .route-request__body) {
+            display: none;
+        }
+    }
+
+    @media (width <= 768px) {
+        .route-figures {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .route-fields {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .route-tabs__figures {
+            display: none;
+        }
+
+        .route-cargo {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .route-cargo__sum {
+            justify-content: flex-start;
+        }
+
+        .route-leg {
+            margin-left: var(--space-3);
+        }
+
+        .route-index {
+            position: sticky;
+            top: var(--krt-header-height, 0);
+            z-index: var(--z-popover);
+            display: flex;
+            background: var(--surface-canvas);
+            border-bottom: var(--border-hairline);
+        }
+
+        .route-index__chip {
+            position: relative;
+            flex: 1 1 0;
+            min-width: 0;
+            min-height: var(--touch-target);
+            padding: 0;
+            color: var(--color-text-strong);
+            background: none;
+            border: 0;
+            border-bottom: 3px solid transparent;
+            border-left: 3px solid transparent;
+            font: inherit;
+        }
+
+        .route-index__chip[aria-current] {
+            background: var(--control-selected-bg);
+            border-bottom-color: var(--control-selected-border);
+        }
+
+        .route-index__chip[data-pinned] {
+            border-left-color: var(--color-primary);
+        }
+
+        .route-index__chip[data-signal]::after {
+            content: '';
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            width: 7px;
+            height: 7px;
+            background: var(--color-info-text);
+            border-radius: var(--radius-pill);
+        }
+
+        .route-index__chip[data-signal='mark']::after {
+            background: var(--color-danger-text);
+        }
+
+        .route-index__chip[data-signal='warning']::after {
+            background: var(--color-warning-text);
+        }
+    }
+}

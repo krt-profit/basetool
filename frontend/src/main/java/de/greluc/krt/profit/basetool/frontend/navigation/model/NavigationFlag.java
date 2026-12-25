@@ -61,6 +61,9 @@ public enum NavigationFlag {
   /** The purchasing surface is on (REQ-PUR-001). */
   PURCHASING,
 
+  /** The route tool is on (REQ-TRADE-168). */
+  TRADE_ROUTES,
+
   /** The caller may open „Eingehende Spenden": they manage an active unit accepting donations. */
   SUPPLY_INCOMING,
 
@@ -113,6 +116,7 @@ public enum NavigationFlag {
           MANAGE_MISSION_TEMPLATES,
           SUPPLY,
           PURCHASING,
+          TRADE_ROUTES,
           LANGUAGE_DE,
           LANGUAGE_EN,
           SIGNED_IN ->

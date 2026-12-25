@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="saveDialog">
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='route-save-modal', titleKey='traderoute.save.title', titleId='route-save-modal-title', body=~{::saveDialog-body})}">
+        <th:block th:ref="saveDialog-body">
+            <form id="route-save-form" class="no-track">
+                <div class="krt-modal-body">
+                    <div class="form-group">
+                        <label class="form-label" for="route-save-name" th:text="#{traderoute.name}">Name</label>
+                        <input type="text" id="route-save-name" maxlength="80" required autocomplete="off">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="route-save-note" th:text="#{traderoute.note}">Notiz</label>
+                        <textarea id="route-save-note" maxlength="500" rows="3" aria-describedby="route-save-note-hint"></textarea>
+                        <p class="form-hint" id="route-save-note-hint" th:text="#{traderoute.note.hint}">Nur f&uuml;r dich sichtbar.</p>
+                    </div>
+                    <p id="route-save-count" class="form-hint" data-testid="route-save-count"></p>
+                </div>
+                <div class="krt-modal-foot">
+                    <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="route-save-modal" th:text="#{general.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn--cta" data-testid="route-save-modal-submit" th:text="#{general.save}">OK</button>
+                </div>
+            </form>
+        </th:block>
+    </th:block>
+</th:block>
+<th:block th:fragment="renameDialog">
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='route-rename-modal', titleKey='traderoute.rename.title', titleId='route-rename-modal-title', body=~{::renameDialog-body})}">
+        <th:block th:ref="renameDialog-body">
+            <form id="route-rename-form" class="no-track">
+                <div class="krt-modal-body">
+                    <div class="form-group">
+                        <label class="form-label" for="route-rename-name" th:text="#{traderoute.name}">Name</label>
+                        <input type="text" id="route-rename-name" maxlength="80" required autocomplete="off">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="route-rename-note" th:text="#{traderoute.note}">Notiz</label>
+                        <textarea id="route-rename-note" maxlength="500" rows="3" aria-describedby="route-rename-note-hint"></textarea>
+                        <p class="form-hint" id="route-rename-note-hint" th:text="#{traderoute.note.hint}">Nur f&uuml;r dich sichtbar.</p>
+                    </div>
+                    <p class="form-hint" th:text="#{traderoute.rename.hint}">Ge&auml;ndert werden nur Name und Notiz.</p>
+                </div>
+                <div class="krt-modal-foot">
+                    <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="route-rename-modal" th:text="#{general.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn--cta" data-testid="route-rename-modal-submit" th:text="#{general.save}">OK</button>
+                </div>
+            </form>
+        </th:block>
+    </th:block>
+</th:block>
+<th:block th:fragment="shareDialog">
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='route-share-modal', titleKey='traderoute.share.title', titleId='route-share-modal-title', body=~{::shareDialog-body})}">
+        <th:block th:ref="shareDialog-body">
+            <form id="route-share-form" class="no-track">
+                <div class="krt-modal-body">
+                    <p class="form-hint" th:text="#{traderoute.share.hint}">Geteilt wird eine eingefrorene Kopie.</p>
+                    <div class="form-group">
+                        <label class="form-label" for="route-share-name" th:text="#{traderoute.name}">Name</label>
+                        <input type="text" id="route-share-name" maxlength="80" required autocomplete="off">
+                    </div>
+                </div>
+                <div class="krt-modal-foot">
+                    <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="route-share-modal" th:text="#{general.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn--cta" data-testid="route-share-modal-submit" th:text="#{traderoute.share.submit}">OK</button>
+                </div>
+            </form>
+            <div id="route-share-done" hidden data-testid="route-share-done">
+                <div class="krt-modal-body">
+                    <p class="form-label" th:text="#{traderoute.share.code}">Code</p>
+                    <p class="route-code" id="route-share-code" data-testid="route-share-code"></p>
+                    <div class="form-group">
+                        <label class="form-label" for="route-share-link" th:text="#{traderoute.share.link}">Link</label>
+                        <input type="text" id="route-share-link" readonly>
+                    </div>
+                </div>
+                <div class="krt-modal-foot">
+                    <button type="button" class="btn btn-quiet-danger" id="route-share-revoke" th:text="#{traderoute.share.revoke}">Teilen widerrufen</button>
+                    <button type="button" class="btn btn-outline" id="route-share-copy-link" th:text="#{traderoute.share.copyLink}">Link kopieren</button>
+                    <button type="button" class="btn btn--cta" id="route-share-copy-code" th:text="#{traderoute.share.copyCode}">Code kopieren</button>
+                </div>
+            </div>
+        </th:block>
+    </th:block>
+</th:block>
+<th:block th:fragment="codeDialog">
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='route-open-modal', titleKey='traderoute.code.title', titleId='route-open-modal-title', body=~{::codeDialog-body})}">
+        <th:block th:ref="codeDialog-body">
+            <form id="route-open-form" class="no-track" novalidate>
+                <div class="krt-modal-body">
+                    <div class="form-group">
+                        <label class="form-label" for="route-open-code" th:text="#{traderoute.code.field}">Code</label>
+                        <input type="text" id="route-open-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" aria-describedby="route-open-hint route-open-problem">
+                        <p class="form-hint" id="route-open-hint" th:text="#{traderoute.code.hint}">Zum Beispiel R7KQ-2M9X-PD.</p>
+                        <p class="field-error" id="route-open-problem" role="alert" hidden></p>
+                    </div>
+                </div>
+                <div class="krt-modal-foot">
+                    <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="route-open-modal" th:text="#{general.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn--cta" data-testid="route-open-modal-submit" th:text="#{traderoute.code.submit}">OK</button>
+                </div>
+            </form>
+        </th:block>
+    </th:block>
+</th:block>
+<th:block th:fragment="timesDialog">
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='route-times-modal', titleKey='traderoute.times.title', titleId='route-times-modal-title', body=~{::timesDialog-body})}">
+        <th:block th:ref="timesDialog-body">
+            <form id="route-times-form" class="no-track" novalidate>
+                <div class="krt-modal-body">
+                    <p class="form-hint" th:text="#{traderoute.times.hint}">Minuten je Stopp.</p>
+                    <p class="field-error" id="route-times-problem" role="alert" hidden></p>
+                    <table class="data-table data-table--stack route-times">
+                        <thead><tr><th scope="col" th:text="#{traderoute.times.place}">Ort</th><th scope="col" th:text="#{traderoute.times.overhead}">Grundzeit</th><th scope="col" th:text="#{traderoute.times.surcharge}">Zuschlag</th></tr></thead>
+                        <tbody>
+                            <tr>
+                                <th scope="row" th:text="#{traderoute.kind.spaceStation}">spaceStation</th>
+                                <td th:attr="data-label=#{traderoute.times.overhead}"><input type="text" data-number-input inputmode="numeric" min="0" max="60" step="1" data-route-time="stopOverheads.spaceStation" th:aria-label="#{traderoute.kind.spaceStation} + ': ' + #{traderoute.times.overhead}"></td>
+                                <td th:attr="data-label=#{traderoute.times.surcharge}"><input type="text" data-number-input inputmode="numeric" min="0" max="60" step="1" data-route-time="convoySurcharges.spaceStation" th:aria-label="#{traderoute.kind.spaceStation} + ': ' + #{traderoute.times.surcharge}"></td>
+                            </tr>
+                            <tr>
+                                <th scope="row" th:text="#{traderoute.kind.city}">city</th>
+                                <td th:attr="data-label=#{traderoute.times.overhead}"><input type="text" data-number-input inputmode="numeric" min="0" max="60" step="1" data-route-time="stopOverheads.city" th:aria-label="#{traderoute.kind.city} + ': ' + #{traderoute.times.overhead}"></td>
+                                <td th:attr="data-label=#{traderoute.times.surcharge}"><input type="text" data-number-input inputmode="numeric" min="0" max="60" step="1" data-route-time="convoySurcharges.city" th:aria-label="#{traderoute.kind.city} + ': ' + #{traderoute.times.surcharge}"></td>
+                            </tr>
+                            <tr>
+                                <th scope="row" th:text="#{traderoute.kind.outpost}">outpost</th>
+                                <td th:attr="data-label=#{traderoute.times.overhead}"><input type="text" data-number-input inputmode="numeric" min="0" max="60" step="1" data-route-time="stopOverheads.outpost" th:aria-label="#{traderoute.kind.outpost} + ': ' + #{traderoute.times.overhead}"></td>
+                                <td th:attr="data-label=#{traderoute.times.surcharge}"><input type="text" data-number-input inputmode="numeric" min="0" max="60" step="1" data-route-time="convoySurcharges.outpost" th:aria-label="#{traderoute.kind.outpost} + ': ' + #{traderoute.times.surcharge}"></td>
+                            </tr>
+                            <tr>
+                                <th scope="row" th:text="#{traderoute.kind.other}">other</th>
+                                <td th:attr="data-label=#{traderoute.times.overhead}"><input type="text" data-number-input inputmode="numeric" min="0" max="60" step="1" data-route-time="stopOverheads.other" th:aria-label="#{traderoute.kind.other} + ': ' + #{traderoute.times.overhead}"></td>
+                                <td th:attr="data-label=#{traderoute.times.surcharge}"><input type="text" data-number-input inputmode="numeric" min="0" max="60" step="1" data-route-time="convoySurcharges.other" th:aria-label="#{traderoute.kind.other} + ': ' + #{traderoute.times.surcharge}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="krt-modal-foot">
+                    <button type="button" class="btn btn-ghost" id="route-times-defaults" th:text="#{traderoute.times.defaults}">Standard</button>
+                    <button type="submit" class="btn btn--cta" data-testid="route-times-modal-submit" th:text="#{general.save}">Speichern</button>
+                </div>
+            </form>
+        </th:block>
+    </th:block>
+</th:block>
+</body>
+</html>
