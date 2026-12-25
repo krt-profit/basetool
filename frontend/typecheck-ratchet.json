@@ -476,6 +476,7 @@
       "traderoute/held-draw.js",
       "traderoute/mission-crew-card.js",
       "traderoute/mission-fleet-form.js",
+      "traderoute/mission-pinned-stops.js",
       "traderoute/mission-route-add.js",
       "traderoute/mission-route-jobs.js",
       "traderoute/mission-route-panel.js",

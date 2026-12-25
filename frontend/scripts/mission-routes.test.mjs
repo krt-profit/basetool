@@ -30,6 +30,7 @@ const {
     fleetTable,
     operationRoutes,
     ownChains,
+    pinnedStops,
     plainFleet,
     plannedFleet,
     plannedShips,
@@ -45,6 +46,7 @@ const {
         'mission-route-tile',
         'mission-crew-card',
         'mission-fleet-form',
+        'mission-pinned-stops',
         'mission-route-jobs',
         'route-address',
         'route-timeline',
@@ -56,6 +58,7 @@ const {
         'fleetTable',
         'operationRoutes',
         'ownChains',
+        'pinnedStops',
         'plainFleet',
         'plannedFleet',
         'plannedShips',
@@ -231,6 +234,17 @@ test('the form reads the flying units with their capital, reserve and drive', ()
     assert.deepEqual(readFleet(form), [
         { unitId: 'a', startingCapital: 5000, reservedScu: 0, quantumDriveId: null },
     ]);
+});
+
+test('the stored pins are set, and a route too long for a search offers none', () => {
+    const planned = route([stop('a', [], { pinned: true }), stop('b', [])]);
+    const switches = String(pinnedStops(planned, 6));
+
+    assert.match(switches, /aria-pressed="true" data-mission-pin="a">1 · Terminal a/);
+    assert.match(switches, /aria-pressed="false" data-mission-pin="b"/);
+    const long = String(pinnedStops(planned, 1));
+    assert.doesNotMatch(long, /data-mission-pin/);
+    assert.match(long, /mission\.pins\.long&lt;1/);
 });
 
 test('an empty stop time is left out, a zero is kept', () => {

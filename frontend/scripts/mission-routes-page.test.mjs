@@ -148,6 +148,25 @@ test('a typed fleet outlives a change by somebody else, which says so', async ()
     assert.equal(page.asked(`PUT ${ONE}/content`)[0].payload.contentVersion, 4);
 });
 
+test('a fleet search keeps the stops the manager fixed, which outlive a new reading', async () => {
+    const { page, signal } = await tab({
+        answers: { [`POST ${ROUTES}/search`]: () => ({ body: job([PLAN]) }) },
+    });
+    await page.press('[data-mission-open]');
+    const pin = (id) => page.document.querySelector(`[data-mission-pin="${id}"]`);
+    assert.equal(pin('a').getAttribute('aria-pressed'), 'false');
+    await page.press('[data-mission-pin="a"]');
+    await page.press('[data-mission-pin="b"]');
+    await page.press('[data-mission-pin="b"]');
+    await signal({ routes: [summary(3)] });
+
+    assert.equal(pin('a').getAttribute('aria-pressed'), 'true');
+    await page.press('[data-mission-action="optimise"]');
+    const { payload } = page.asked(`POST ${ROUTES}/search`)[0];
+    assert.deepEqual(payload.pinnedTerminalIds, ['a']);
+    assert.equal(payload.routeId, 'm1');
+});
+
 test('a second press on a running write sends nothing', async () => {
     const { page } = await tab({ state: { routes: [summary(3), summary(3, 'm2')] } });
     const down = page.document.querySelector('[data-mission-move="down"]');

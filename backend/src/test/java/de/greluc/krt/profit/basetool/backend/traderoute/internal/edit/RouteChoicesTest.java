@@ -283,6 +283,18 @@ class RouteChoicesTest {
   }
 
   @Test
+  void aStoredRouteIsSearchedAroundItsPinnedStopsWithAnotherRequest() {
+    TradeRoute stored = routeOf(desk.plan(three, "A", "B", "C"));
+
+    TradeRoute held = routeOf(desk.optimise(three, stored, "B"));
+    TradeRoute free = routeOf(desk.optimise(three, stored));
+
+    assertThat(terminals(held)).containsExactly("A", "B", "D");
+    assertThat(held.stops()).extracting(TradeRouteStop::pinned).containsExactly(false, true, false);
+    assertThat(terminals(free)).containsExactly("A", "D", "E");
+  }
+
+  @Test
   void aRemovedForcedTerminalIsNotForcedAgain() {
     RouteRequest forcing = three.withForcedTerminalIds(Set.of(id("F")));
     RouteJob base = desk.plan(forcing, "A", "B", "F");

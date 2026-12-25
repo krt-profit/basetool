@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.traderoute.model;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -29,6 +30,8 @@ import java.util.UUID;
  *
  * @param fleet the units that fly
  * @param routeId the mission route whose request counts, or {@code null} for a fresh form's
+ * @param pinnedTerminalIds the stops of that route that keep their position (REQ-TRADE-058)
  */
 @DtoMirror
-public record MissionRouteSearchRequest(List<MissionFleetEntry> fleet, UUID routeId) {}
+public record MissionRouteSearchRequest(
+    List<MissionFleetEntry> fleet, UUID routeId, Set<UUID> pinnedTerminalIds) {}

@@ -58,6 +58,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.Nullable;
 
@@ -122,6 +123,12 @@ final class EditDesk {
             outcome.result());
     readable.put(job.id(), job);
     return job;
+  }
+
+  /** Searches around some stops of a stored route with another request. */
+  RouteJob optimise(RouteRequest request, TradeRoute stored, String... pinned) {
+    return edits.optimise(
+        request, stored, Stream.of(pinned).map(RouteWorld::id).collect(Collectors.toSet()), OWNER);
   }
 
   /** Lets every later job find itself stopped. */

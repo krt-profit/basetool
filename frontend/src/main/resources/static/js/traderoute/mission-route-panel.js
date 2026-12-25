@@ -29,6 +29,7 @@ import {
     readStopTimes,
     stopTimes,
 } from '/js/traderoute/mission-fleet-form.js';
+import { pinnedStops, readPins, togglePin } from '/js/traderoute/mission-pinned-stops.js';
 import { computeRoute } from '/js/traderoute/mission-route-jobs.js';
 import { plannedShips } from '/js/traderoute/mission-route-tile.js';
 import { missionView, showComputed } from '/js/traderoute/mission-route-view.js';
@@ -140,9 +141,13 @@ export class MissionRoutePanel {
     /** Hears the buttons, the tabs and the form of the tile. */
     bind() {
         this.box.addEventListener('click', (event) => {
-            const { missionTab, missionAction, fleetDiscard } =
-                /** @type {HTMLElement} */ (event.target).closest('button')?.dataset ?? {};
+            const button = /** @type {HTMLElement} */ (event.target).closest('button');
+            const { missionTab, missionAction, missionPin, fleetDiscard } = button?.dataset ?? {};
             if (fleetDiscard !== undefined) this.renderFleet();
+            if (button && missionPin !== undefined) {
+                togglePin(button);
+                this.touched = true;
+            }
             if (missionTab) this.show(missionTab === 'today' ? 'today' : 'plan');
             if (missionAction) void this.act(missionAction);
         });
@@ -374,6 +379,10 @@ export class MissionRoutePanel {
                 manages
                     ? fleetTable(this.ports.routes().units ?? [], route, this.drives)
                     : plannedFleet(route)
+            }${
+                manages && this.detail?.plan
+                    ? pinnedStops(this.detail.plan, this.ports.choices.limits.searchStops)
+                    : ''
             }${stopTimes(route.stopTimes, manages)}${
                 manages
                     ? krtHtml`<div class="route-actions"><button type="submit" class="btn btn--cta">${routeText(
@@ -470,7 +479,7 @@ export class MissionRoutePanel {
         });
     }
 
-    /** Searches the best routes for the chosen fleet. */
+    /** Searches the best routes for the chosen fleet around the fixed stops. */
     async optimise() {
         if (this.refuseOutdatedForm()) return;
         const fleet = this.chosenFleet();
@@ -481,6 +490,7 @@ export class MissionRoutePanel {
         await showComputed(this.view, `${missionRoutesUrl(this.ports.missionId)}/search`, {
             fleet,
             routeId: this.routeId,
+            pinnedTerminalIds: readPins(this.form()),
         });
     }
 

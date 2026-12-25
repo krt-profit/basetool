@@ -30,9 +30,12 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteStopTimes;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEcho;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEdits;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteReopening;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
@@ -65,6 +68,7 @@ public class MissionRouteJobs {
   private final FleetBoards fleets;
   private final RouteReopening reopening;
   private final RouteSearches searches;
+  private final RouteEdits edits;
   private final ShipDrives shipDrives;
 
   /**
@@ -137,13 +141,15 @@ public class MissionRouteJobs {
   }
 
   /**
-   * Searches the best routes for a fleet of the mission.
+   * Searches the best routes for a fleet of the mission, around the pinned stops of a route if
+   * there are any.
    *
    * @param manager the caller, who manages the mission, and the channel
    * @param missionId the mission
-   * @param request the fleet and the route whose request counts
+   * @param request the fleet, the route whose request counts and its pinned stops
    * @return the job
-   * @throws TradeRouteProblemException when a unit cannot join the fleet or the search is refused
+   * @throws TradeRouteProblemException when a unit cannot join the fleet, a pinned terminal is no
+   *     stop of the route or the search is refused
    */
   @NotNull
   public RouteJob search(
@@ -153,11 +159,28 @@ public class MissionRouteJobs {
     RouteMission mission = missions.manageable(missionId);
     Fleet fleet = fleetOf(request.fleet(), fleets.read(missionId));
     List<RouteShipEntry> ships = mission.seesEquipment() ? fleet.entries() : withTypeDrives(fleet);
-    RouteRequest asked =
-        request.routeId() == null
-            ? RouteRequest.fresh(ships)
-            : require(missionId, request.routeId()).getContent().getRequest().withShips(ships);
-    return searches.search(asked, manager);
+    if (request.routeId() == null) {
+      return searches.search(RouteRequest.fresh(ships), manager);
+    }
+    RouteContent stored = require(missionId, request.routeId()).getContent();
+    RouteRequest asked = stored.getRequest().withShips(ships);
+    if (request.pinnedTerminalIds().isEmpty()) {
+      return searches.search(asked, manager);
+    }
+    requireStops(request.pinnedTerminalIds(), stored.getRoute());
+    return edits.optimise(asked, stored.getRoute(), request.pinnedTerminalIds(), manager);
+  }
+
+  private static void requireStops(@NotNull Set<UUID> pinned, @NotNull TradeRoute route) {
+    Set<UUID> stops =
+        route.ownStops().stream().map(TradeRouteStop::terminalId).collect(Collectors.toSet());
+    pinned.stream()
+        .filter(terminal -> !stops.contains(terminal))
+        .findFirst()
+        .ifPresent(terminal -> {
+          throw TradeRouteProblemException.unknownReference(
+              "error.traderoute.unknown.terminal", "/pinnedTerminalIds", terminal);
+        });
   }
 
   @NotNull

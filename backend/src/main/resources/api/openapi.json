@@ -121714,6 +121714,16 @@
             "maxItems" : 10,
             "minItems" : 1
           },
+          "pinnedTerminalIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 500,
+            "minItems" : 0,
+            "uniqueItems" : true
+          },
           "routeId" : {
             "type" : "string",
             "format" : "uuid"
@@ -130699,6 +130709,11 @@
             },
             "uniqueItems" : true
           },
+          "gameVersion" : {
+            "type" : "string",
+            "maxLength" : 32,
+            "minLength" : 0
+          },
           "itemId" : {
             "type" : "string",
             "format" : "uuid"
@@ -130709,11 +130724,6 @@
           },
           "values" : {
             "$ref" : "#/components/schemas/QuantumDrive"
-          "gameVersion" : {
-            "type" : "string",
-            "maxLength" : 32,
-            "minLength" : 0
-          },
           }
         },
         "required" : [ "estimates", "source", "values" ]
@@ -134338,6 +134348,9 @@
           "overTimeLimit" : {
             "type" : "boolean"
           },
+          "pricesExpired" : {
+            "type" : "boolean"
+          },
           "rank" : {
             "type" : "integer",
             "format" : "int32"
@@ -134348,9 +134361,6 @@
           "stop" : {
             "$ref" : "#/components/schemas/TradeRouteStop"
           }
-          "pricesExpired" : {
-            "type" : "boolean"
-          },
         }
       },
       "TradeRouteCandidates" : {

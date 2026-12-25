@@ -2355,7 +2355,8 @@ Recorded in
 
 - "Für die Flotte optimieren" runs the full route search with the fleet as the ship list and the
   mission route's request (filters, objective, lists), for an existing route, pinned stops allowed,
-  or for a new one.
+  or for a new one. The stops of the stored route can be fixed beside the fleet; with a fixed stop
+  the search works as in REQ-TRADE-058, without one the whole route is searched anew.
 - The result replaces the stored plan only when the manager adopts it ("In den Einsatz
   übernehmen"); the notice of REQ-TRADE-100 follows.
 
@@ -2363,7 +2364,8 @@ Recorded in
 
 - [x] A fleet search changes nothing stored until it is adopted.
 
-**Enforced by:** `MissionRoutesControllerTest`, `MissionRouteJobsTest`
+**Enforced by:** `MissionRoutesControllerTest`, `MissionRouteJobsTest`, `RouteChoicesTest`,
+`:frontend:testMissionRoutesPageJs`
 
 #### REQ-TRADE-102 — Crew-board changes mark the fleet changed and recompute nothing
 
@@ -2373,6 +2375,7 @@ Recorded in
 - A loadout that gives a fleet ship another drive, capacity or container sizes than the stored plan
   used marks the route in the same way, compared when the route is read. Readers who may not see the
   drive (REQ-TRADE-104) get the mark for a changed capacity only.
+- [x] A fleet search keeps the fixed stops of the stored route at their positions.
 - "Flotte übernehmen" by a mission manager re-plans and stores the plan.
 
 **Acceptance**
