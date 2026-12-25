@@ -5738,7 +5738,7 @@ shows on its own. The import stores each kind in a table of its own, written by 
 | Value | Table | Dataset | Completeness key |
 | --- | --- | --- | --- |
 | Cargo grid | `game_item_cargo_grid` (`V542`) | `configurations.facilities` | `cargoGrids` |
-| Missile and torpedo | `game_item_missile` (`V543`) | `configurations.explosives` | `missiles` |
+| Missile, torpedo and bomb | `game_item_missile` (`V543`) | `configurations.explosives`, `configurations.bombs` | `missiles` |
 | Generated power and coolant | `game_item_resource_output` (`V543`) | `configurations.resourceComponents` | `resourceOutput` |
 | Signature | `game_item_signature` (`V544`) | `configurations.resourceComponents` | `signatures` |
 | Flight controller | `game_item_flight_controller` (`V545`) | `configurations.ifcs` | `flightControllers` |
@@ -5754,10 +5754,11 @@ shows on its own. The import stores each kind in a table of its own, written by 
   holds only mined material (`miningOnly`). Its container sizes are judged by the rule of
   REQ-P4K-104 for this one grid: empty for a mining-only grid, `NULL` where the catalogue states no
   mining flag, no limits or no container shape.
-- **Missile and torpedo.** The damage of one explosion in damage points, one column per damage type,
-  and its radii in metres, from the `missile` configuration's `explosionParams`. The selection
-  `missileItems` lists every one. A damage payload other than `info` is unreadable. The reduced
-  catalogue of p4kx 0.5.6 holds no damage of the three bombs, so a bomb has no row.
+- **Missile, torpedo and bomb.** The damage of one explosion in damage points, one column per damage
+  type, and its radii in metres, from the `explosionParams` of the `missile` or the `bomb`
+  configuration. The selections `missileItems` and `bombItems` list every one. A damage payload other
+  than `info` is unreadable. The table is complete only while the catalogue lists both datasets: an
+  export older than p4kx 0.5.7 has no bombs, so its APPLY leaves the table as it is.
 - **Generated power and coolant.** The first generation flow of each, the one the blueprint stat
   reads (REQ-P4K-030), with the unit it is stated in: power segments, or standard, hundredth or
   millionth resource units per second. Amounts of different units are never converted. An unknown
@@ -5837,8 +5838,9 @@ other assignment fits, for example:
   mining-only grid takes no container, and one the catalogue does not state enough of has unknown
   sizes.
 - [x] A capacity the catalogue cannot read is reported, never zero, and keeps the stored row.
-- [x] A missile's damage per type and its radii are read; another damage payload and an unreadable
-  type are reported.
+- [x] A missile's and a bomb's damage per type and radii are read; another damage payload and an
+  unreadable type are reported.
+- [x] A catalogue without the bombs removes neither a missile nor a bomb.
 - [x] What a component generates keeps its unit; a zero is a value, an unknown unit is reported.
 - [x] The signature online and travelling is stored, a zero included; other states have none.
 - [x] A flight controller's speed and rotation limits are stored; a missing one is unstated.

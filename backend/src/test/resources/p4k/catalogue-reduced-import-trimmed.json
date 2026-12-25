@@ -8781,7 +8781,7 @@
    },
    {
     "path": "configurations.bombs",
-    "rows": 0,
+    "rows": 1,
     "selection": "bombItems"
    },
    {
@@ -18134,7 +18134,145 @@
    },
    "bombs": {
     "availability": "available",
-    "rows": []
+    "rows": [
+     {
+      "ownerGuid": {
+       "state": "present",
+       "value": "00000000-0000-4000-8000-000000000b0b",
+       "containsEncryptedSource": false
+      },
+      "ownerRecordIndex": {
+       "state": "present",
+       "value": 99999001,
+       "containsEncryptedSource": false
+      },
+      "componentOrdinal": {
+       "state": "present",
+       "value": 1,
+       "containsEncryptedSource": false
+      },
+      "configuration": {
+       "state": "present",
+       "value": {
+        "type": "bomb",
+        "value": {
+         "armTime": {
+          "state": "present",
+          "value": {
+           "type": "f32",
+           "finite": 2
+          },
+          "containsEncryptedSource": false
+         },
+         "projectileProximity": {
+          "state": "present",
+          "value": {
+           "type": "f32",
+           "finite": 1
+          },
+          "containsEncryptedSource": false
+         },
+         "explosionParams": {
+          "state": "present",
+          "value": {
+           "damage": {
+            "state": "present",
+            "value": {
+             "type": "info",
+             "value": {
+              "physical": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 1000
+               },
+               "containsEncryptedSource": false
+              },
+              "energy": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 2000
+               },
+               "containsEncryptedSource": false
+              },
+              "distortion": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 0
+               },
+               "containsEncryptedSource": false
+              },
+              "thermal": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 0
+               },
+               "containsEncryptedSource": false
+              },
+              "biochemical": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 0
+               },
+               "containsEncryptedSource": false
+              },
+              "stun": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 0
+               },
+               "containsEncryptedSource": false
+              }
+             }
+            },
+            "containsEncryptedSource": false
+           },
+           "minRadius": {
+            "state": "present",
+            "value": {
+             "type": "f32",
+             "finite": 10
+            },
+            "containsEncryptedSource": false
+           },
+           "maxRadius": {
+            "state": "present",
+            "value": {
+             "type": "f32",
+             "finite": 20
+            },
+            "containsEncryptedSource": false
+           },
+           "minPhysRadius": {
+            "state": "present",
+            "value": {
+             "type": "f32",
+             "finite": 10
+            },
+            "containsEncryptedSource": false
+           },
+           "maxPhysRadius": {
+            "state": "present",
+            "value": {
+             "type": "f32",
+             "finite": 20
+            },
+            "containsEncryptedSource": false
+           }
+          },
+          "containsEncryptedSource": false
+         }
+        }
+       },
+       "containsEncryptedSource": false
+      }
+     }
+    ]
    },
    "cargoLoadingGlobals": {
     "availability": "available",

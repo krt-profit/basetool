@@ -61,10 +61,28 @@ final class P4kValueRows {
    */
   @NotNull
   static ObjectNode missile(@NotNull UUID owner, @NotNull String others) {
+    return explosive(owner, "missile", P4kCells.number(100), others);
+  }
+
+  /**
+   * Writes the explosive of a bomb without any but physical damage.
+   *
+   * @param owner the bomb
+   * @param physical the cell of its physical damage
+   * @return the row
+   */
+  @NotNull
+  static ObjectNode bomb(@NotNull UUID owner, @NotNull String physical) {
+    return explosive(owner, "bomb", physical, P4kCells.number(0));
+  }
+
+  @NotNull
+  private static ObjectNode explosive(
+      @NotNull UUID owner, @NotNull String kind, @NotNull String physical, @NotNull String others) {
     String damage =
         P4kCells.object(
             "physical",
-            P4kCells.number(100),
+            physical,
             "energy",
             P4kCells.number(0),
             "distortion",
@@ -90,7 +108,7 @@ final class P4kValueRows {
         P4kCells.cell(
             P4kCells.object(
                 "type",
-                "\"missile\"",
+                '"' + kind + '"',
                 "value",
                 P4kCells.object("explosionParams", P4kCells.cell(explosion)))));
   }

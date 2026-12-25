@@ -68,6 +68,25 @@ class P4kReducedLoadoutValuesTest {
   }
 
   @Test
+  void aBomb_statesItsDamagePerTypeAndItsRadii_likeAMissile() {
+    values.accept(
+        P4kReducedLoadoutValues.BOMBS,
+        explosive("bomb", damage("info", number(735)), number(2), number(3)));
+
+    assertThat(read().missile())
+        .isEqualTo(
+            stated(new MissileValues(new DamageByType(735.0, 0.0, 0.0, 0.0, 0.0, 0.0), 2.0, 3.0)));
+  }
+
+  @Test
+  void anExplosiveInTheDatasetOfTheOtherKind_statesNone() {
+    values.accept(
+        P4kReducedLoadoutValues.BOMBS, missile(damage("info", number(735)), number(2), number(3)));
+
+    assertThat(read().missile()).isEqualTo(stated(null));
+  }
+
+  @Test
   void anEncryptedRadius_makesTheMissileEncrypted_andAnAbsentOneStatesNone() {
     values.accept(
         P4kReducedLoadoutValues.EXPLOSIVES,
@@ -278,7 +297,7 @@ class P4kReducedLoadoutValuesTest {
               ITEM,
               ordinal,
               "configuration",
-              configuration(damage("info", number(ordinal)), number(1), number(1))));
+              configuration("missile", damage("info", number(ordinal)), number(1), number(1))));
     }
 
     assertThat(read().missile().value().damage().physical()).isEqualTo(2.0);
@@ -307,16 +326,28 @@ class P4kReducedLoadoutValuesTest {
   @NotNull
   private static JsonNode missile(
       @NotNull String damage, @NotNull String minRadius, @NotNull String maxRadius) {
-    return component(ITEM, 1, "configuration", configuration(damage, minRadius, maxRadius));
+    return explosive("missile", damage, minRadius, maxRadius);
+  }
+
+  @NotNull
+  private static JsonNode explosive(
+      @NotNull String kind,
+      @NotNull String damage,
+      @NotNull String minRadius,
+      @NotNull String maxRadius) {
+    return component(ITEM, 1, "configuration", configuration(kind, damage, minRadius, maxRadius));
   }
 
   @NotNull
   private static String configuration(
-      @NotNull String damage, @NotNull String minRadius, @NotNull String maxRadius) {
+      @NotNull String kind,
+      @NotNull String damage,
+      @NotNull String minRadius,
+      @NotNull String maxRadius) {
     return cell(
         object(
             "type",
-            "\"missile\"",
+            '"' + kind + '"',
             "value",
             object(
                 "explosionParams",

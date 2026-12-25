@@ -71,7 +71,8 @@ those of one Build. `source.toolVersion`, the `exportHealth.scope` and the `comp
 those p4kx 0.5.7 writes, a dataset the fixture leaves out counting 0 rows. The fields and datasets p4kx
 0.5.6 adds are read from its reduced LIVE export of Build change 13468618 for the same records, with
 each record index replaced by the one the fixture gives that record; the cargo roles and grid
-purposes p4kx 0.5.7 adds are read the same way from its export of Build change 13486822.
+purposes p4kx 0.5.7 adds are read the same way from its export of Build change 13486822. The one row of
+`configurations.bombs` is made up: no trimmed record is a bomb.
 
 `catalogue-reduced-live-stats.json` changes only with a deliberate change of the stat rules: its
 diff shows the values that change.

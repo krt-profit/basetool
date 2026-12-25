@@ -47,6 +47,12 @@ final class P4kReducedLoadoutValues {
   /** The selection p4kx gives the explosives: every one of an exported missile. */
   static final String EXPLOSIVES_SELECTION = "missileItems";
 
+  /** The explosive components of bombs. */
+  static final String BOMBS = "configurations.bombs";
+
+  /** The selection p4kx gives the bombs: every one of an exported bomb. */
+  static final String BOMBS_SELECTION = "bombItems";
+
   /** The flight control components. */
   static final String FLIGHT_CONTROL = "configurations.ifcs";
 
@@ -54,10 +60,13 @@ final class P4kReducedLoadoutValues {
   static final String TURRETS = "configurations.turretHealth";
 
   /** The datasets only this part reads. */
-  @Unmodifiable static final Set<String> PATHS = Set.of(EXPLOSIVES, FLIGHT_CONTROL, TURRETS);
+  @Unmodifiable static final Set<String> PATHS = Set.of(EXPLOSIVES, BOMBS, FLIGHT_CONTROL, TURRETS);
 
   /** The explosive configuration of a missile or torpedo. */
   private static final String MISSILE = "missile";
+
+  /** The explosive configuration of a bomb. */
+  private static final String BOMB = "bomb";
 
   /** The damage payload that states one amount per damage type. */
   private static final String DAMAGE_INFO = "info";
@@ -84,7 +93,7 @@ final class P4kReducedLoadoutValues {
   /** The field of a tagged union holding its payload. */
   private static final String VALUE = "value";
 
-  /** The field of a missile holding its explosion. */
+  /** The field of a missile or bomb holding its explosion. */
   private static final String EXPLOSION = "explosionParams";
 
   /** The field of an explosion holding its damage. */
@@ -116,7 +125,8 @@ final class P4kReducedLoadoutValues {
    */
   void accept(@NotNull String path, @NotNull JsonNode row) {
     switch (path) {
-      case EXPLOSIVES -> missiles.accept(row, missile(row));
+      case EXPLOSIVES -> missiles.accept(row, explosion(row, MISSILE));
+      case BOMBS -> missiles.accept(row, explosion(row, BOMB));
       case TURRETS -> pilotControls.accept(row, pilotControl(row));
       case FLIGHT_CONTROL -> flight.accept(row, flight(row));
       case P4kReducedItemStats.Paths.RESOURCE_COMPONENTS -> {
@@ -149,15 +159,17 @@ final class P4kReducedLoadoutValues {
   }
 
   /**
-   * Reads the explosion of a missile; an explosive of another kind states none.
+   * Reads the explosion of a missile or bomb; an explosive of another kind states none.
    *
-   * @param row the {@code configurations.explosives} row
+   * @param row the row of {@link #EXPLOSIVES} or {@link #BOMBS}
+   * @param kind the configuration type the dataset is read for
    * @return the damage and radii; a damage payload that states no amount per type is unreadable
    */
   @NotNull
-  private static P4kComponentValue<MissileValues> missile(@NotNull JsonNode row) {
+  private static P4kComponentValue<MissileValues> explosion(
+      @NotNull JsonNode row, @NotNull String kind) {
     P4kReducedFields fields = new P4kReducedFields(row);
-    if (!MISSILE.equals(fields.text(CONFIGURATION, TYPE))) {
+    if (!kind.equals(fields.text(CONFIGURATION, TYPE))) {
       return fields.reading(null);
     }
     String payload = fields.text(CONFIGURATION, VALUE, EXPLOSION, DAMAGE, TYPE);

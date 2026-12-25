@@ -34,7 +34,9 @@ import lombok.NoArgsConstructor;
 import lombok.ToString;
 import org.jetbrains.annotations.Nullable;
 
-/** The explosion of a missile or torpedo item (REQ-P4K-119), written by the P4K import only. */
+/**
+ * The explosion of a missile, torpedo or bomb item (REQ-P4K-119), written by the P4K import only.
+ */
 @Entity
 @Table(name = "game_item_missile")
 @Getter
@@ -43,7 +45,7 @@ import org.jetbrains.annotations.Nullable;
 @AllArgsConstructor
 public class GameItemMissile implements GameItemValueRow<MissileValues> {
 
-  /** The missile. */
+  /** The missile, torpedo or bomb. */
   @Getter(onMethod_ = @__(@Override))
   @Id
   @Column(name = "game_item_id", nullable = false)
