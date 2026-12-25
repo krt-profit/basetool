@@ -164,10 +164,14 @@ the recheck runs on the member's click.
 
 - [ ] A price sync during an open route shows the hint without changing the route.
 
-A result names the time its data version was first read (`dataAt`, REQ-TRADE-074). A result that a
-page restores from an older data version shows the hint at once.
+A result carries when the last successful price sync of its data finished (`dataAt`). It is read with
+the data from the recorded sync runs, so it is never later than the prices, the same on every
+replica and unchanged by a restart; a sync that confirms every price moves it. Without a recorded
+run the page says "unbekannt". A result that a page restores from an older data version shows the
+hint at once.
 
-**Enforced by (the restored result):** `RouteDataKeeperTest`, `:frontend:testRoutePlannerJs`
+**Enforced by:** `RouteDataKeeperTest`, `StoredTradeCatalogueIntegrationTest`,
+`RouteFingerprintTest`, `:frontend:testRoutePlannerJs`
 
 ### Travel and loading time
 
@@ -1712,7 +1716,8 @@ label is in both message bundles. Phone means up to 768 px.
 - Long slot full (`503`): a danger status that long searches are busy and to try again in n s (n
   from `Retry-After`), that searches up to 5 stops are unaffected, and "Erneut versuchen".
 - Afterwards: "abgeschlossen in n s", "gestoppt nach n s" or "Frist erreicht nach 60 s", the number
-  of routes ("lange Suche" for a long job) and the data version's time.
+  of routes ("lange Suche" for a long job) and the time of the last successful price sync
+  (REQ-TRADE-008).
 - After a price sync an info line "Neue Preise seit …" with "Route prüfen" (REQ-TRADE-008).
 
 **Acceptance**

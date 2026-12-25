@@ -165,8 +165,9 @@ class RouteDataKeeper implements RouteDataSource {
       long change = changes.get();
       RouteData data = read(geometry);
       if (previous != null && previous.data().version().equals(data.version())) {
-        kept = new Kept(previous.data(), change, clock.instant());
-        return previous.data();
+        RouteData confirmed = previous.data().withPricesSyncedAt(data.pricesSyncedAt());
+        kept = new Kept(confirmed, change, clock.instant());
+        return confirmed;
       }
       kept = new Kept(data, change, clock.instant());
       log.info("Built the route data {}.", data.version());
@@ -182,9 +183,7 @@ class RouteDataKeeper implements RouteDataSource {
   @NotNull
   private RouteData read(@NotNull TravelGeometry geometry) {
     Instant now = clock.instant();
-    Stored stored =
-        Objects.requireNonNull(
-            ownSnapshot.execute(_ -> new Stored(reader.read(), ratings.at(now))));
+    Stored stored = Objects.requireNonNull(ownSnapshot.execute(_ -> stored(now)));
     PriceRules rules = properties.priceRules(priceLimits);
     byte[] digest =
         CanonicalDigest.of(
@@ -201,12 +200,19 @@ class RouteDataKeeper implements RouteDataSource {
         rules,
         stored.ratings(),
         HexFormat.of().formatHex(digest),
-        now);
+        stored.pricesSyncedAt());
   }
 
+  @NotNull
+  private Stored stored(@NotNull Instant now) {
+    return new Stored(reader.read(), ratings.at(now), reader.pricesSyncedAt());
+  }
+
+  // A sync that another replica ran shows by its recorded time.
   private boolean isCurrent(@NotNull Kept candidate, @NotNull TravelGeometry geometry) {
     return candidate.change() == changes.get()
         && candidate.data().geometry().version().equals(geometry.version())
+        && Objects.equals(candidate.data().pricesSyncedAt(), reader.pricesSyncedAt())
         && clock.instant().isBefore(candidate.readAt().plus(properties.snapshot().maxAge()));
   }
 
@@ -215,8 +221,12 @@ class RouteDataKeeper implements RouteDataSource {
    *
    * @param catalogue the terminals, commodities and prices
    * @param ratings the aggregates of the members' reports
+   * @param pricesSyncedAt when the prices were last synced, or {@code null} when nobody knows
    */
-  private record Stored(@NotNull RouteCatalogue catalogue, @NotNull RouteRatings ratings) {}
+  private record Stored(
+      @NotNull RouteCatalogue catalogue,
+      @NotNull RouteRatings ratings,
+      @Nullable Instant pricesSyncedAt) {}
 
   /**
    * The data in use.

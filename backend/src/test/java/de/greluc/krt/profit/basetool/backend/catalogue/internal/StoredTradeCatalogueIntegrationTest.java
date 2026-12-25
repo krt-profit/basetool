@@ -100,6 +100,36 @@ class StoredTradeCatalogueIntegrationTest {
   }
 
   @Test
+  @DisplayName("the prices date from the last run that stored or confirmed all of them")
+  void thePricesDateFromTheLastSuccessfulRun() {
+    jdbc.update("DELETE FROM external_sync_run WHERE aggregate = 'COMMODITY_PRICE'");
+    assertThat(reader.pricesSyncedAt()).isNull();
+
+    Instant first = Instant.parse("2954-06-15T10:00:00Z");
+    run(SyncAggregate.COMMODITY_PRICE, SyncRunStatus.SUCCESS, first);
+    run(SyncAggregate.COMMODITY_PRICE, SyncRunStatus.UNCHANGED, first.plusSeconds(3_600));
+    run(SyncAggregate.COMMODITY_PRICE, SyncRunStatus.PARTIAL, first.plusSeconds(7_200));
+    run(SyncAggregate.COMMODITY_PRICE, SyncRunStatus.FAILED, first.plusSeconds(10_800));
+    run(SyncAggregate.COMMODITY_PRICE, SyncRunStatus.RUNNING, first.plusSeconds(14_400));
+    run(SyncAggregate.ORBIT_DISTANCE, SyncRunStatus.SUCCESS, first.plusSeconds(14_400));
+
+    assertThat(reader.pricesSyncedAt()).isEqualTo(first.plusSeconds(3_609));
+  }
+
+  private void run(SyncAggregate aggregate, SyncRunStatus status, Instant startedAt) {
+    ExternalSyncRun run = new ExternalSyncRun();
+    run.setId(UUID.randomUUID());
+    run.setSourceSystem(SyncSourceSystem.UEX);
+    run.setAggregate(aggregate);
+    run.setStatus(status);
+    run.setSweepOutcome(SyncSweepOutcome.NOT_REQUIRED);
+    run.setStartedAt(startedAt);
+    run.setFinishedAt(status == SyncRunStatus.RUNNING ? null : startedAt.plusSeconds(9));
+    entityManager.persist(run);
+    entityManager.flush();
+  }
+
+  @Test
   @DisplayName("a terminal below a linked station reads as a stop at that station")
   void aTerminalReadsWithItsPlace() {
     UUID stationObject = starmapObject(null);

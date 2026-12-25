@@ -28,7 +28,9 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
@@ -40,7 +42,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param priceRules by which a price's age and grade are judged
  * @param ratings what the members report, as of the last full hour
  * @param version a digest that is equal exactly for equal data, on every replica
- * @param readAt when this version was first read
+ * @param pricesSyncedAt when its prices were last synced, or {@code null} when no successful sync
+ *     is recorded; no part of the version, because a sync can confirm every price
  */
 public record RouteData(
     @NotNull RouteCatalogue catalogue,
@@ -48,7 +51,7 @@ public record RouteData(
     @NotNull PriceRules priceRules,
     @NotNull RouteRatings ratings,
     @NotNull String version,
-    @NotNull Instant readAt) {
+    @With @Nullable Instant pricesSyncedAt) {
 
   /**
    * Tells until when every one of some offers keeps its age band, so that what was computed on them

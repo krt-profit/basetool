@@ -415,10 +415,11 @@ export class RouteView {
         const { news } = this.parts;
         const { job } = stateOf(this.work) ?? {};
         if (!job || !isEnded(job) || this.routes().length === 0) return;
+        const { dataAt } = job.result ?? {};
         news.hidden = false;
         krtHtml.set(
             news,
-            krtHtml`<span>${routeText('news', time(job.result?.dataAt))}</span><button type="button" class="btn btn-outline" data-route-check>${routeText(
+            krtHtml`<span>${dataAt ? routeText('news', time(dataAt)) : routeText('news.undated')}</span><button type="button" class="btn btn-outline" data-route-check>${routeText(
                 'news.check',
             )}</button>`,
         );

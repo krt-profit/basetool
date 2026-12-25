@@ -147,9 +147,19 @@ export function jobStatus(job, shortSearchStops, now) {
         markup: krtHtml`<span>${[
             end,
             countText('status.routes', routes) + (long ? ` (${routeText('status.longDone')})` : ''),
-            routeText('status.data', time(result?.dataAt)),
+            routeText('status.data', dataTime(result)),
         ].join(' · ')}</span>`,
     };
+}
+
+/**
+ * Says when the prices of a result were last synced (REQ-TRADE-008).
+ *
+ * @param {{ dataAt?: string } | null | undefined} result the result
+ * @returns {string} the time, or that nobody knows it
+ */
+function dataTime(result) {
+    return result?.dataAt ? time(result.dataAt) : routeText('data.unknown');
 }
 
 /**
@@ -166,7 +176,7 @@ export function openedStatus({ result }, source) {
         tint: computed ? 'success' : 'warning',
         markup: krtHtml`<span>${[
             computed ? routeText('opened.planned', stops) : routeText('opened.stored', stops),
-            routeText('status.data', time(result?.dataAt)),
+            routeText('status.data', dataTime(result)),
             routeText(`opened.${source}`),
         ].join(' · ')}</span>`,
     };

@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradingCategoryDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.UexKeyRef;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -59,6 +60,19 @@ class StoredTradeCatalogue implements TradeCatalogueReader {
   private final TradingCategoryService tradingCategories;
   private final CatalogueCommodityFactsRepository commodityFacts;
   private final CargoLoadingRuleRepository loadingRules;
+  private final ExternalSyncRunRepository syncRuns;
+
+  @Nullable
+  @Override
+  public Instant pricesSyncedAt() {
+    return syncRuns
+        .findFirstBySourceSystemAndAggregateAndStatusInOrderByStartedAtDesc(
+            SyncSourceSystem.UEX,
+            SyncAggregate.COMMODITY_PRICE,
+            List.of(SyncRunStatus.SUCCESS, SyncRunStatus.UNCHANGED))
+        .map(ExternalSyncRun::getFinishedAt)
+        .orElse(null);
+  }
 
   @NotNull
   @Unmodifiable

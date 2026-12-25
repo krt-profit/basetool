@@ -19,11 +19,13 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /** Reads the terminals, commodities and filter values trade routes are planned on. */
@@ -114,6 +116,15 @@ public interface TradeCatalogueReader {
   @NotNull
   @Unmodifiable
   List<TradeOfferFacts> offers();
+
+  /**
+   * Tells when the prices were last synced in full, also when that changed none of them. What a
+   * transaction reads beside it holds at least the prices of that sync.
+   *
+   * @return when the last successful run finished, or {@code null} when none is recorded
+   */
+  @Nullable
+  Instant pricesSyncedAt();
 
   /**
    * Reads the game's values of automatic cargo loading.

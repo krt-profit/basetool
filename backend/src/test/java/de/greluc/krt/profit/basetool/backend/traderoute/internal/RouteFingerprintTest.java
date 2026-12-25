@@ -49,6 +49,7 @@ import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -159,6 +160,21 @@ class RouteFingerprintTest {
                     .digest()))
         .doesNotContain(search)
         .doesNotHaveDuplicates();
+  }
+
+  @Test
+  @DisplayName("the time of the prices counts, because a result names it")
+  void theTimeOfThePricesCountsBecauseAResultNamesIt() {
+    assertThat(syncedAt(Instant.EPOCH))
+        .isEqualTo(syncedAt(Instant.EPOCH))
+        .isNotEqualTo(syncedAt(Instant.EPOCH.plusSeconds(3_600)))
+        .isNotEqualTo(syncedAt(null));
+  }
+
+  private static String syncedAt(@Nullable Instant time) {
+    ResolvedRequest request = resolved(QUERY, TRAVEL, "v1", MINE);
+    when(request.data().pricesSyncedAt()).thenReturn(time);
+    return RouteFingerprint.of(RouteJobKind.SEARCH, request, 4, null).digest();
   }
 
   @Test

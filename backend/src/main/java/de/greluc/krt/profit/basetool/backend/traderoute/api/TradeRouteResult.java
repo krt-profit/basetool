@@ -31,7 +31,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * (REQ-TRADE-040).
  *
  * @param dataVersion the data it was computed on
- * @param dataAt when that data was read, or {@code null} for a route shown as it was stored
+ * @param dataAt when the prices of that data were last synced, or {@code null} when nobody knows
+ *     and for a route shown as it was stored
  * @param routes the routes, the best first; one for an edit, none for a list
  * @param candidates the terminals for a further stop, or {@code null} for any other job
  * @param alternatives what else a stop can load, or {@code null} for any other job
@@ -62,13 +63,13 @@ public record TradeRouteResult(
    * Holds routes.
    *
    * @param dataVersion the data they were computed on
-   * @param dataAt when that data was read
+   * @param dataAt when the prices of that data were last synced, or {@code null} when nobody knows
    * @param routes the routes, the best first
    * @return the result
    */
   @NotNull
   public static TradeRouteResult ofRoutes(
-      @NotNull String dataVersion, @NotNull Instant dataAt, @NotNull List<TradeRoute> routes) {
+      @NotNull String dataVersion, @Nullable Instant dataAt, @NotNull List<TradeRoute> routes) {
     return new TradeRouteResult(dataVersion, dataAt, routes, null, null, null, null, null);
   }
 
@@ -76,14 +77,14 @@ public record TradeRouteResult(
    * Says why an edit could not be made.
    *
    * @param dataVersion the data it was tried on
-   * @param dataAt when that data was read
+   * @param dataAt when the prices of that data were last synced, or {@code null} when nobody knows
    * @param refusal the reason
    * @return the result
    */
   @NotNull
   public static TradeRouteResult refused(
       @NotNull String dataVersion,
-      @NotNull Instant dataAt,
+      @Nullable Instant dataAt,
       @NotNull TradeRouteProblemCode refusal) {
     return new TradeRouteResult(dataVersion, dataAt, List.of(), null, null, refusal, null, null);
   }

@@ -249,6 +249,14 @@ test('a route of an older data version says so after a reload', async () => {
     assert.equal(same.document.getElementById('route-news').hidden, true);
 });
 
+test('a result whose prices nobody dates says so instead of a time', async () => {
+    const undated = found('old', { result: { routes: [SHOWN], dataVersion: 'v0' } });
+    const page = await planner({ work: kept({ job: undated }) });
+
+    assert.match(page.document.getElementById('route-status').textContent, /data\.unknown/);
+    assert.match(page.document.getElementById('route-news').textContent, /news\.undated/);
+});
+
 test('counting on and a drawn route leave the focus and an opened part alone', async () => {
     const running = found('old', {
         status: 'RUNNING',
