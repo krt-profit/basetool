@@ -263,5 +263,8 @@ stored list merges the steps that fire one and the same shot into one entry.
    ammunitions; a missing one a step without a stated shot. Neither gives a damage per second.
 3. **Stored as stated.** A zero delay stays zero, and a missing delay stays missing: the nominal rate
    of the step's action is another value and never replaces it.
-4. **No migration.** Entries stored before hold no sequence until the next APPLY of an export of
+4. **A step says whether it fires a single shot.** The formula covers no burst, and the burst timing
+   of an entry does not tell: rows that disagree on it state none. The mark on the step survives the
+   merge.
+5. **No migration.** Entries stored before hold no sequence until the next APPLY of an export of
    p4kx 0.5.7 or later.

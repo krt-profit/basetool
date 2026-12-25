@@ -26,10 +26,8 @@ import de.greluc.krt.profit.basetool.backend.blueprint.api.QualityEffect;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ValueAssumption;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponBurst;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponDelayUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireMode;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponModeDetails;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponSequence;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponSequenceMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponSequenceStep;
@@ -82,19 +80,14 @@ class WeaponValuesTest {
 
   @Test
   void aStepThatFiresABurst_leavesNoDps() {
-    GameItemWeaponMode burst = entry(0, 5.0, sequence(1, 0));
-    WeaponModeDetails details = burst.getDetails();
-    burst.setDetails(
-        new WeaponModeDetails(
-            details.damagePerPellet(),
-            new WeaponBurst(3, 0.5),
-            null,
-            null,
-            null,
-            null,
-            details.sequence()));
+    WeaponSequenceStep burst = sequence(2, 1).steps().getFirst().withSingleShot(false);
 
-    assertThat(gun(burst).nominalDps()).isNull();
+    LoadoutWeaponDto gun =
+        gun(
+            entry(0, 5.0, sequence(2, 0)),
+            entry(1, 5.0, new WeaponSequence(WeaponSequenceMode.LOOPING, 2, List.of(burst))));
+
+    assertThat(gun.nominalDps()).isNull();
   }
 
   @Test
@@ -141,6 +134,6 @@ class WeaponValuesTest {
     return new WeaponSequence(
         WeaponSequenceMode.LOOPING,
         length,
-        List.of(new WeaponSequenceStep(position, 60.0, WeaponDelayUnit.RPM, 1)));
+        List.of(new WeaponSequenceStep(position, 60.0, WeaponDelayUnit.RPM, 1, true)));
   }
 }

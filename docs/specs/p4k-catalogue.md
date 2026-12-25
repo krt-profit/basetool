@@ -5800,7 +5800,10 @@ shows on its own. The import stores each kind in a table of its own, written by 
 - **Fire sequence.** An entry of a `sequence` mode states which steps of the sequence fire its shot:
   the mode (`Individually`, `Automatically`, `Looping`), how many steps the whole sequence has, and of
   each step its position from zero, its delay with the unit (`RPM` or `Seconds`) and its repetitions,
-  as the catalogue states them, a zero delay included. Rows that share one entry share its steps. An
+  as the catalogue states them, a zero delay included. The timing is part of every accepted export.
+  Each step also states whether it fires a single shot, which it does when the combat base of its
+  action has the model `nominalBullet`; a burst is none, with or without a stated timing. The mark
+  stays with the step, so rows that share one entry share its steps and no burst is lost. An
   entry holds steps only when every row it stands for is fired by a step of the sequence itself. A
   delay the catalogue leaves out stays unstated. The nominal rate of the action stays the entry's
   fire rate and never stands in for a delay. A mode or a unit the import does not know is unreadable.
@@ -5857,6 +5860,8 @@ other assignment fits, for example:
   charge for a charged one; a changed detail updates the entry.
 - [x] An entry of a sequence stores the delay, unit and repetitions of each of its steps, and two
   steps with one shot are one entry with both steps; another mode stores none.
+- [x] A sequence of two bursts that differ in their timing, one of a burst beside a plain shot, and one
+  with a burst without a timing keep the mark of the burst, so the sequence has no DPS.
 - [x] A delay the catalogue cannot read and an unknown unit or mode keep the stored entries and are
   reported, in a preview too; a corrected delay is stored.
 - [x] A mode's heat and spin-up are those of its action, its penetration and falloff those of its

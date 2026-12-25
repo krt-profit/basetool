@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
+import lombok.With;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -29,9 +30,12 @@ import org.jetbrains.annotations.Nullable;
  * @param unit the unit of the delay, or {@code null} when unstated
  * @param repetitions the discharges of the step, the first one included, or {@code null} when
  *     unstated
+ * @param singleShot whether each discharge is one shot of a single or rapid action; {@code false}
+ *     for a burst, whose own timing the step does not carry
  */
 public record WeaponSequenceStep(
     int position,
     @Nullable Double delay,
     @Nullable WeaponDelayUnit unit,
-    @Nullable Integer repetitions) {}
+    @Nullable Integer repetitions,
+    @With boolean singleShot) {}

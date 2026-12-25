@@ -58,11 +58,14 @@ import tools.jackson.databind.JsonNode;
  */
 final class P4kReducedWeaponModes {
 
+  /** The model of a row whose action fires one shot per discharge, single or rapid. */
+  private static final String SINGLE_SHOT = "nominalBullet";
+
   /** The model of a burst's row, which also states the burst's timing. */
   private static final String BURST = "burst";
 
   /** The models of a combat base that carry values, with the same fields. */
-  private static final Set<String> VALUED = Set.of("nominalBullet", BURST);
+  private static final Set<String> VALUED = Set.of(SINGLE_SHOT, BURST);
 
   /** The field of a burst and of a charge holding its cooldown in seconds. */
   private static final String COOLDOWN = "cooldownTime";
@@ -113,6 +116,7 @@ final class P4kReducedWeaponModes {
    * @param node the action the row describes, or {@code null}
    * @param ammunition the record index of the ammunition, or {@code null}
    * @param beam whether the row takes its values from its node instead of stating its own
+   * @param singleShot whether the row is of model {@link #SINGLE_SHOT}
    * @param values the row's values; a beam row holds {@link Values#NONE} until {@link #resolved}
    *     gives it its node's values
    * @param details what the row states besides its values
@@ -122,6 +126,7 @@ final class P4kReducedWeaponModes {
       @Nullable ActionNode node,
       @Nullable Long ammunition,
       boolean beam,
+      boolean singleShot,
       @NotNull Values values,
       @NotNull WeaponModeDetails details) {
 
@@ -287,11 +292,19 @@ final class P4kReducedWeaponModes {
           .add(new Charge(modeIndex, P4kReducedCells.text(values.get(ACTION)), charge(values)));
     } else if (BEAM.equals(type)) {
       addBase(
-          owner, new Base(modeIndex, node, ammunition, true, Values.NONE, WeaponModeDetails.NONE));
+          owner,
+          new Base(modeIndex, node, ammunition, true, false, Values.NONE, WeaponModeDetails.NONE));
     } else if (VALUED.contains(type)) {
       addBase(
           owner,
-          new Base(modeIndex, node, ammunition, false, values(values), details(type, values)));
+          new Base(
+              modeIndex,
+              node,
+              ammunition,
+              false,
+              SINGLE_SHOT.equals(type),
+              values(values),
+              details(type, values)));
     }
   }
 
@@ -670,6 +683,7 @@ final class P4kReducedWeaponModes {
         row.node(),
         row.ammunition(),
         row.beam(),
+        row.singleShot(),
         row.beam() ? Values.beam(ofNode(beamValues, guid, row)) : row.values(),
         new WeaponModeDetails(
             own.damagePerPellet(),
@@ -682,7 +696,8 @@ final class P4kReducedWeaponModes {
   }
 
   /**
-   * Finds the steps of a row's fire mode that fire the row's action.
+   * Finds the steps of a row's fire mode that fire the row's action, each marked with whether that
+   * is a single shot.
    *
    * @param guid the weapon's GUID
    * @param row the row
@@ -692,9 +707,16 @@ final class P4kReducedWeaponModes {
   @Nullable
   private WeaponSequence sequenceOf(@NotNull String guid, @NotNull Base row) {
     ActionNode node = row.node();
-    return node == null
+    WeaponSequence sequence =
+        node == null
+            ? null
+            : sequences.getOrDefault(guid, Map.of()).get(new Shot(row.modeIndex(), node));
+    return sequence == null
         ? null
-        : sequences.getOrDefault(guid, Map.of()).get(new Shot(row.modeIndex(), node));
+        : new WeaponSequence(
+            sequence.mode(),
+            sequence.length(),
+            sequence.steps().stream().map(step -> step.withSingleShot(row.singleShot())).toList());
   }
 
   /**

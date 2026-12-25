@@ -423,7 +423,7 @@ class P4kWeaponModeImportTest {
             new WeaponSequence(
                 WeaponSequenceMode.LOOPING,
                 1,
-                List.of(new WeaponSequenceStep(0, 0.5, WeaponDelayUnit.SECONDS, 1))));
+                List.of(new WeaponSequenceStep(0, 0.5, WeaponDelayUnit.SECONDS, 1, true))));
     assertThat(modes(smg).getFirst().getP4kValueOrigin()).isEqualTo(UNENCRYPTED);
   }
 

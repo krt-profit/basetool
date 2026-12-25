@@ -87,15 +87,13 @@ public final class SequenceDps {
    *
    * @param entry the entry
    * @param damageAtQuality what the crafting quality makes of the damage
-   * @return the damage, or {@code null} when it is unknown and for a burst or a charge, which the
-   *     formula does not cover
+   * @return the damage, or {@code null} when it is unknown
    */
   private static @Nullable NominalProjectile.Channels alpha(
       @NotNull WeaponFireMode entry, @NotNull Function<Double, Double> damageAtQuality) {
-    WeaponModeDetails details = entry.statedDetails();
-    DamageByType stated = details.damagePerPellet();
+    DamageByType stated = entry.statedDetails().damagePerPellet();
     Map<String, Double> damage = stated == null ? null : stated.channels(damageAtQuality);
-    return damage == null || details.burst() != null || details.charge() != null
+    return damage == null
         ? null
         : NominalProjectile.ofStored(damage, entry.pellets(), null).alpha().value();
   }
@@ -105,13 +103,18 @@ public final class SequenceDps {
    *
    * @param alpha the damage of one discharge, or {@code null}
    * @param step the step
-   * @return what the step adds, or {@code null} when an input is missing or invalid
+   * @return what the step adds, or {@code null} when an input is missing or invalid and for a step
+   *     that fires no single shot, which the formula does not cover
    */
   private static @Nullable Discharges discharges(
       @Nullable NominalProjectile.Channels alpha, @NotNull WeaponSequenceStep step) {
     Double seconds = seconds(step);
     Integer repetitions = step.repetitions();
-    return alpha == null || seconds == null || repetitions == null || repetitions <= 0
+    return !step.singleShot()
+            || alpha == null
+            || seconds == null
+            || repetitions == null
+            || repetitions <= 0
         ? null
         : new Discharges(alpha, seconds, repetitions);
   }

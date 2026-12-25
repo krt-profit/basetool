@@ -22,13 +22,17 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kFireModes.baseValues;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.assertj.core.api.Assertions.within;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.NominalProjectile;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SequenceDps;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponBurst;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponCharge;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponDelayUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFalloff;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponHeat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponModeDetails;
@@ -41,6 +45,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.FireMode;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -978,12 +983,12 @@ class P4kReducedWeaponModesTest {
                 WeaponSequenceMode.LOOPING,
                 3,
                 List.of(
-                    new WeaponSequenceStep(0, 0.25, WeaponDelayUnit.SECONDS, 2),
-                    new WeaponSequenceStep(2, 0.0, WeaponDelayUnit.RPM, 1))),
+                    new WeaponSequenceStep(0, 0.25, WeaponDelayUnit.SECONDS, 2, true),
+                    new WeaponSequenceStep(2, 0.0, WeaponDelayUnit.RPM, 1, true))),
             new WeaponSequence(
                 WeaponSequenceMode.LOOPING,
                 3,
-                List.of(new WeaponSequenceStep(1, 600.0, WeaponDelayUnit.RPM, 1))));
+                List.of(new WeaponSequenceStep(1, 600.0, WeaponDelayUnit.RPM, 1, true))));
     assertThat(modes.unreadSequences(WEAPON)).isEmpty();
   }
 
@@ -1016,16 +1021,98 @@ class P4kReducedWeaponModesTest {
   }
 
   @Test
-  void aStepWithoutATiming_statesNone_andAModeOrUnitTheImportDoesNotKnowIsUnread() {
-    modes.acceptBase(WEAPON, bullet(0, "10", 1L, 1, 30, 600));
-    modes.acceptActions(
+  void aSequenceOfPlainShots_hasADps() {
+    assertThat(sequenceDps(plain("10"), plain("11")).total()).isCloseTo(160 / 0.7, within(1e-6));
+  }
+
+  @Test
+  void aSequenceOfTwoBursts_thatFireDifferentlyOften_hasNoDps() {
+    assertThat(sequenceDps(burst("10", 3), burst("11", 5))).isNull();
+  }
+
+  @Test
+  void aSequenceOfABurstBesideAPlainShot_hasNoDps_inEitherOrder() {
+    assertThat(sequenceDps(burst("10", 3), plain("11"))).isNull();
+    assertThat(sequenceDps(plain("10"), burst("11", 3))).isNull();
+  }
+
+  @Test
+  void aSequenceWithABurstThatStatesNoTiming_hasNoDps() {
+    assertThat(sequenceDps(burst("10", null), burst("11", null))).isNull();
+    assertThat(sequenceDps(burst("10", null), plain("11"))).isNull();
+  }
+
+  /**
+   * Reads a weapon whose first fire mode is {@link #SEQUENCE} with a delay on every step and
+   * computes its damage per second.
+   *
+   * @param rows the combat bases of the actions 10 and 11
+   * @return the damage per second, or {@code null}
+   */
+  @Nullable
+  private static NominalProjectile.Channels sequenceDps(@NotNull ObjectNode... rows) {
+    P4kReducedWeaponModes read = new P4kReducedWeaponModes();
+    for (ObjectNode row : rows) {
+      read.acceptBase(WEAPON, row);
+    }
+    read.acceptActions(
         WEAPON,
         MAPPER.readTree(
-            """
-            {"fireActions":[0],"actionNodes":[
-              {"sourceValueOrdinal":"9","kind":{"type":"sequence","value":{"mode":null,
-                "sequenceEntries":[{"actionSourceValueOrdinal":"10"}]}}}]}
-            """));
+            SEQUENCE
+                .replace("\"fireActions\":[1,0]", "\"fireActions\":[0]")
+                .replace("\"delay\":0", "\"delay\":600")));
+    List<WeaponFireMode> entries =
+        read.build(WEAPON, List.of(WeaponFireModeKind.SEQUENCE), Map.of()).stream()
+            .map(mode ->
+                new WeaponFireMode(
+                    mode.modeIndex(),
+                    mode.kind(),
+                    mode.ammunitionRole(),
+                    mode.pellets(),
+                    mode.fireRate(),
+                    mode.flightDistance(),
+                    null,
+                    null,
+                    null,
+                    mode.details()))
+            .toList();
+    assertThat(entries).hasSize(1);
+    return SequenceDps.of(entries, Function.identity());
+  }
+
+  /**
+   * Builds the combat base of a plain shot that states every damage type.
+   *
+   * @param action the source ordinal of its action
+   * @return the row
+   */
+  @NotNull
+  private static ObjectNode plain(@NotNull String action) {
+    ObjectNode row = bullet(0, action, 1L, 1, 40, 900).put("componentOrdinal", 7);
+    ObjectNode damage = (ObjectNode) row.at("/model/values/damage/perProjectile");
+    List.of("distortion", "thermal", "biochemical", "stun").forEach(type -> damage.put(type, 0.0));
+    return row;
+  }
+
+  /**
+   * Builds the combat base of a burst with the values of {@link #plain}.
+   *
+   * @param action the source ordinal of its action
+   * @param shotCount the discharges of the burst, or {@code null} when no timing is stated
+   * @return the row
+   */
+  @NotNull
+  private static ObjectNode burst(@NotNull String action, @Nullable Integer shotCount) {
+    ObjectNode row = plain(action);
+    ((ObjectNode) row.get("model")).put("type", "burst");
+    if (shotCount != null) {
+      ((ObjectNode) row.at("/model/values")).put("shotCount", shotCount);
+    }
+    return row;
+  }
+
+  @Test
+  void aSequenceInAFormTheImportDoesNotKnow_isUnread() {
     modes.acceptActions(
         OTHER_WEAPON,
         MAPPER.readTree(
@@ -1036,12 +1123,6 @@ class P4kReducedWeaponModesTest {
                   "delay":{"type":"f32","finite":null},"unit":"Frames","repetitions":1.5}]}}}]}
             """));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.SEQUENCE), Map.of()))
-        .singleElement()
-        .extracting(mode -> mode.details().sequence())
-        .isEqualTo(
-            new WeaponSequence(null, 1, List.of(new WeaponSequenceStep(0, null, null, null))));
-    assertThat(modes.unreadSequences(WEAPON)).isEmpty();
     assertThat(modes.unreadSequences(OTHER_WEAPON))
         .containsExactlyInAnyOrder(
             "weaponActions.actionNodes.kind.value.mode",

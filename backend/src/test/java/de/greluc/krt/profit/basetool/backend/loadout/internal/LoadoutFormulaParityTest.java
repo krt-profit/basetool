@@ -164,7 +164,8 @@ class LoadoutFormulaParityTest {
                       position,
                       number(step.path("delay")),
                       WeaponDelayUnit.ofName(step.path("unit").stringValue()),
-                      step.path("repetitions").intValue())));
+                      step.path("repetitions").intValue(),
+                      true)));
       entries.add(
           WeaponFireMode.of(
               PartValueFixtures.sequence(

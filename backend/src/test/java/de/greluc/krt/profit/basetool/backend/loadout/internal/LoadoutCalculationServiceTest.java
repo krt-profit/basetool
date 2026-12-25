@@ -383,7 +383,7 @@ class LoadoutCalculationServiceTest {
             new WeaponSequence(
                 WeaponSequenceMode.LOOPING,
                 1,
-                List.of(new WeaponSequenceStep(0, 0.25, WeaponDelayUnit.SECONDS, 1))));
+                List.of(new WeaponSequenceStep(0, 0.25, WeaponDelayUnit.SECONDS, 1, true))));
 
     LoadoutWeaponDto counted = weapon(damage, WING);
     assertThat(counted.alpha().total()).isEqualTo(5.0);

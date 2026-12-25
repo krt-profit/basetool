@@ -36,7 +36,8 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Reads the steps of the fire modes of one row of {@code configurations.weaponActions} whose root
- * is a {@code sequence}: the delay, its unit and the repetitions of each step (REQ-P4K-119).
+ * is a {@code sequence}: the delay, its unit and the repetitions of each step (REQ-P4K-119). What a
+ * step fires is stated by the combat base of its action, so no step read here is a single shot yet.
  */
 final class P4kReducedWeaponSequences {
 
@@ -119,7 +120,8 @@ final class P4kReducedWeaponSequences {
               position,
               known(P4kReducedCells.number(delay), delay, ENTRIES + ".delay"),
               known(WeaponDelayUnit.ofName(P4kReducedCells.text(unit)), unit, ENTRIES + ".unit"),
-              known(P4kReducedCells.integer(repetitions), repetitions, ENTRIES + ".repetitions"));
+              known(P4kReducedCells.integer(repetitions), repetitions, ENTRIES + ".repetitions"),
+              false);
       String action =
           P4kReducedCells.text(P4kReducedCells.child(entry, "actionSourceValueOrdinal"));
       if (action != null) {
