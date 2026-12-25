@@ -42,6 +42,8 @@ import org.jetbrains.annotations.Nullable;
  * @param request the request it computes, every reference by its Basetool id
  * @param ships the ships it computes with, one entry per ship
  * @param defaultLoadouts whether every hangar ship counts with its default loadout
+ * @param frozenShipValues whether some ship counts with the values it was shared with, which the
+ *     request does not carry
  * @param droppedAvoidances how many avoided systems and connections no longer exist
  * @param result the result, the best one so far while a search runs, or {@code null} before
  */
@@ -56,6 +58,7 @@ public record ExchangeTradeRouteJobDto(
     @NotNull ExchangeTradeRouteRequestDto request,
     @NotNull List<ExchangeTradeJobShipDto> ships,
     boolean defaultLoadouts,
+    boolean frozenShipValues,
     int droppedAvoidances,
     @Nullable ExchangeTradeRouteResultDto result) {
 

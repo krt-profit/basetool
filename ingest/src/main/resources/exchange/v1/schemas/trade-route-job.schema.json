@@ -50,7 +50,7 @@
     },
     "request": {
       "$ref": "trade-route-request.schema.json",
-      "description": "The request it computes, every reference by `bt`; it can be sent again."
+      "description": "The request it computes, every reference by `bt`. It can be sent again unless `frozenShipValues` is true."
     },
     "ships": {
       "type": "array",
@@ -63,6 +63,10 @@
     "defaultLoadouts": {
       "type": "boolean",
       "description": "Whether every hangar ship counts with its default loadout, because the client may not read the member's own."
+    },
+    "frozenShipValues": {
+      "type": "boolean",
+      "description": "Whether some ship counts with the hold, drive and box sizes it was shared with. `request` cannot carry them: sent again it would be computed with the ship type's own values. An edit step that names the job as its base and sends no request keeps them."
     },
     "droppedAvoidances": {
       "type": "integer",
@@ -92,6 +96,7 @@
     "request",
     "ships",
     "defaultLoadouts",
+    "frozenShipValues",
     "droppedAvoidances",
     "result"
   ],

@@ -1087,6 +1087,7 @@ saved-trade-route-write.schema.json#/$defs/written/properties/id IDENTIFIER
 saved-trade-route-write.schema.json#/$defs/written/properties/labelVersion FACT_VALUE
 saved-trade-route.schema.json#/properties/contentVersion FACT_VALUE
 saved-trade-route.schema.json#/properties/dataVersion IDENTIFIER
+saved-trade-route.schema.json#/properties/frozenShipValues FACT_VALUE
 saved-trade-route.schema.json#/properties/id IDENTIFIER
 saved-trade-route.schema.json#/properties/labelVersion FACT_VALUE
 saved-trade-route.schema.json#/properties/lastOpenedAt FACT_VALUE
@@ -1285,6 +1286,7 @@ trade-route-job.schema.json#/properties/deadlineSeconds FACT_VALUE
 trade-route-job.schema.json#/properties/defaultLoadouts FACT_VALUE
 trade-route-job.schema.json#/properties/droppedAvoidances FACT_VALUE
 trade-route-job.schema.json#/properties/endedAt FACT_VALUE
+trade-route-job.schema.json#/properties/frozenShipValues FACT_VALUE
 trade-route-job.schema.json#/properties/id IDENTIFIER
 trade-route-job.schema.json#/properties/kind FACT_VALUE
 trade-route-job.schema.json#/properties/startedAt FACT_VALUE

@@ -137,6 +137,8 @@ more; the route in the result is then the stored one with its old figures.
 - A saved route in which one of the member's stored loadouts counts is `403 SCOPE_MISSING`, with
   other ships as well. One that flies a hangar ship needs scope `exchange.hangar.read` too, unless
   `ships` replaces its ships. A refused opening leaves no job and `lastOpenedAt` as it was.
+- The ships of a shared route are its owner's: they keep the hold, drive and box sizes they were
+  shared with, and `frozenShipValues` in the job is `true` ([the result](#the-result)).
 - Every use of a code costs one of the member's code lookups, which the web shares. Once they are
   used up: `429 RATE_LIMITED` with `Retry-After`. A share code opens the route for anyone who has it:
   never log it and never put it into a URL.
@@ -166,7 +168,12 @@ hangar ship needs scope `exchange.hangar.read`, otherwise `403 SCOPE_MISSING`.
 ### The result
 
 `request` shows what the job computes, every reference by `bt`; sent again, it starts the same
-job. `result.routes` holds the best route at index 0 and, for a search, up to four alternatives.
+job. The exception is `frozenShipValues: true`: a ship then counts with the values it was shared
+with, and `request` names only its type and, where known, its drive. Sent again, that request would
+be computed with the type's own values, so go on with an [edit step](trade-route-editing.md) that
+names the job as its `base` and sends no `request`; it keeps the values.
+
+`result.routes` holds the best route at index 0 and, for a search, up to four alternatives.
 `routes` is empty when nothing fits; `refusal` then holds the code that says why, or `null` when the
 filters simply leave no trade.
 

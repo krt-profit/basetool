@@ -95,6 +95,7 @@
       "quantumDriveBt": "5ea0e261-7f83-4092-b1a4-1f2a3b4c5d06"
     }
   ],
+  "frozenShipValues": false,
   "route": {
     "index": 0,
     "profit": 88000,

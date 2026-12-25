@@ -103,6 +103,7 @@ public class ExchangeSavedTradeRouteService {
             route.dataVersion(),
             requests.shown(route.request()),
             TradeRouteJobAnswers.ships(route.ships()),
+            TradeRouteRequestMapper.hasFrozenShips(route.request()),
             new TradeRouteMapper(known).route(0, route.route())));
   }
 

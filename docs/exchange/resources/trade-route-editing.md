@@ -37,6 +37,8 @@ schemas refuse them.
   [search](trade-routes.md#searching), scopes included. Taken over from the base, its hangar ships
   count with their default loadout and need scope `exchange.hangar.read` in every step, otherwise
   `403 SCOPE_MISSING`.
+- Ships with values of their own (`frozenShipValues` in the base's job) keep them only while the
+  step sends no `request`.
 
 ## Stops and marks
 

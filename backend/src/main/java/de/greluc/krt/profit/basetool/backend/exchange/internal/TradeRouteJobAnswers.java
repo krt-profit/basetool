@@ -79,6 +79,7 @@ class TradeRouteJobAnswers {
         requests.shown(job.request()),
         ships(job.ships()),
         TradeRouteLoadouts.isDefaultsOnly(job),
+        TradeRouteRequestMapper.hasFrozenShips(job.request()),
         job.vanished(),
         result == null ? null : names.named(known -> result(result, known)));
   }

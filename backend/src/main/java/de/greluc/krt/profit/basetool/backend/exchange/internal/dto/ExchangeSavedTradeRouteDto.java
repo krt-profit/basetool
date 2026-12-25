@@ -38,6 +38,8 @@ import org.jetbrains.annotations.Nullable;
  * @param dataVersion the data version its snapshot was computed with
  * @param request what it was computed for
  * @param ships the ships it counts with, one entry per ship
+ * @param frozenShipValues whether some ship counts with the values it was shared with, which the
+ *     request does not carry
  * @param route the snapshot
  */
 public record ExchangeSavedTradeRouteDto(
@@ -50,4 +52,5 @@ public record ExchangeSavedTradeRouteDto(
     @NotNull String dataVersion,
     @NotNull ExchangeTradeRouteRequestDto request,
     @NotNull List<ExchangeTradeJobShipDto> ships,
+    boolean frozenShipValues,
     @NotNull ExchangeTradeRouteDto route) {}

@@ -35,8 +35,10 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilter
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlaceFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipLoadout;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteCatalogue;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.travel.api.AvoidedConnection;
@@ -95,6 +97,17 @@ class TradeRouteRequestMapper {
     if (request.ships().stream().anyMatch(ship -> ship.hangarShipId() != null)) {
       gate.requireFurther(ExchangeCapability.HANGAR_READ, caller);
     }
+  }
+
+  /**
+   * Tells whether a request holds more than its shown form carries: a ship with the values it was
+   * shared with.
+   *
+   * @param request the request
+   * @return {@code true} when some ship has values of its own
+   */
+  static boolean hasFrozenShips(@NotNull RouteRequest request) {
+    return request.ships().stream().anyMatch(ship -> ship.values() != null);
   }
 
   /**
@@ -279,7 +292,8 @@ class TradeRouteRequestMapper {
   }
 
   /**
-   * Maps the route tool's request to the form a client sends.
+   * Maps the route tool's request to the form a client sends. The values a ship was shared with
+   * have no place in it but for the drive ({@link #hasFrozenShips}).
    *
    * @param request the request
    * @return the same request, every reference by its Basetool id
@@ -331,12 +345,19 @@ class TradeRouteRequestMapper {
         reference(ship.shipTypeId()),
         ship.count(),
         ship.hangarShipId(),
-        reference(ship.quantumDriveId()),
+        reference(driveOf(ship)),
         ship.reservedScu(),
         ship.startingCapital(),
         loadout == null
             ? null
             : new ExchangeTradeShipLoadoutDto(loadout.kind(), loadout.loadoutId()));
+  }
+
+  @Nullable
+  private static UUID driveOf(@NotNull RouteShipEntry ship) {
+    RouteShipValues values = ship.values();
+    RouteShipDrive frozen = values == null ? null : values.drive();
+    return frozen == null ? ship.quantumDriveId() : frozen.itemId();
   }
 
   @NotNull

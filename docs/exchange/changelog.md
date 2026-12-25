@@ -23,6 +23,8 @@ the one narrowing on a transition named in [versioning](versioning.md).
   - `GET …/stop-ratings`, `GET …/stop-ratings/mine`, `POST …/stop-ratings/reports` and
     `POST …/reports/{id}/delete`: what members report about stops
     ([stop ratings](resources/stop-ratings.md)).
+  - `frozenShipValues` in a job and in a saved route tells that its ships keep values of a shared
+    route, which `request` cannot carry ([the result](resources/trade-routes.md#the-result)).
   - A problem may carry `starSystems`, and `errors` also with `TRADE_ROUTE_UNKNOWN_REFERENCE`.
 
 ## 2026-12-23
