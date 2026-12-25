@@ -104,15 +104,19 @@ final class StarmapLinkRun {
   }
 
   /**
-   * Returns the objects of a row's names, whatever their type, parent or position.
+   * Returns the objects that may be further candidates of a row but lack a fact the catalogue may
+   * state.
    *
-   * @param row the row
-   * @return their GUIDs
+   * @param row a city or space station; the rows of the kinds before it must be recorded
+   * @return their GUIDs, none for a row whose star system links to no object
    */
   @NotNull
   @Unmodifiable
-  Set<UUID> namesakes(@NotNull StarmapPlaceRow row) {
-    return candidates.namesakes(row);
+  Set<UUID> doubtful(@NotNull StarmapPlaceRow row) {
+    Map<StarmapPlaceKind, Map<String, UUID>> links = linked.byKind();
+    return row.starSystemLink(links) == null
+        ? Set.of()
+        : candidates.doubtful(row, row.linkedParents(links));
   }
 
   /**

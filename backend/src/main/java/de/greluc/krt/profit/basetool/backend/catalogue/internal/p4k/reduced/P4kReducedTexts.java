@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameTexts;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.HashMap;
@@ -45,6 +46,9 @@ final class P4kReducedTexts {
   /** The texts by id. */
   private final Map<String, P4kLocalisedText> byId = new HashMap<>();
 
+  /** Why a text has no English translation, by id; none for one that has or names a marker. */
+  private final Map<String, P4kGap> englishGaps = new HashMap<>();
+
   /**
    * Adds one row of a text table; a repeated id keeps its first row.
    *
@@ -52,11 +56,15 @@ final class P4kReducedTexts {
    */
   void accept(@NotNull JsonNode row) {
     String id = P4kReducedCells.text(row.get("id"));
-    if (id == null) {
+    if (id == null || byId.containsKey(id)) {
       return;
     }
     JsonNode translations = P4kReducedCells.value(row.get("translations"));
-    byId.putIfAbsent(
+    P4kGap englishGap = gap(row.get("translations"), EN);
+    if (englishGap != null) {
+      englishGaps.put(id, englishGap);
+    }
+    byId.put(
         id,
         new P4kLocalisedText(
             P4kReducedCells.text(row.get("key")),
@@ -90,6 +98,26 @@ final class P4kReducedTexts {
   }
 
   /**
+   * Tells why the text a record names has no English translation.
+   *
+   * @param id the text id with its origin
+   * @return the gap, {@link P4kGap#UNKNOWN} when the tables lack the id; {@code null} for a text
+   *     with an English translation
+   */
+  @Nullable
+  P4kGap englishGap(@NotNull P4kSourced<String> id) {
+    String key = id.value();
+    if (key == null) {
+      return id.gap();
+    }
+    P4kLocalisedText text = byId.get(key);
+    if (text == null) {
+      return P4kGap.UNKNOWN;
+    }
+    return text.en() == null ? englishGaps.getOrDefault(key, P4kGap.UNSTATED) : null;
+  }
+
+  /**
    * Returns the texts by key, for a value that names its text by key (REQ-P4K-101).
    *
    * @return every text of both tables that carries a key
@@ -97,6 +125,26 @@ final class P4kReducedTexts {
   @NotNull
   P4kGameTexts byKey() {
     return P4kGameTexts.of(byId.values());
+  }
+
+  /**
+   * Tells why a text has no translation: the gap of the outermost cell without a value.
+   *
+   * @param translations the cell of the {@code translations} object, or {@code null}
+   * @param language the language field
+   * @return the gap, or {@code null} for a stated display text
+   */
+  @Nullable
+  private static P4kGap gap(@Nullable JsonNode translations, @NotNull String language) {
+    if (!P4kReducedCells.value(translations).isObject()) {
+      return P4kReducedCells.gap(translations);
+    }
+    JsonNode translation = P4kReducedCells.child(translations, language);
+    if (!P4kReducedCells.value(translation).isObject()) {
+      return P4kReducedCells.gap(translation);
+    }
+    JsonNode display = P4kReducedCells.child(translation, "displayText");
+    return P4kReducedCells.text(display) == null ? P4kReducedCells.gap(display) : null;
   }
 
   /**

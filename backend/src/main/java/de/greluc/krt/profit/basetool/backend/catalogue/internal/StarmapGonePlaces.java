@@ -45,9 +45,6 @@ final class StarmapGonePlaces {
   /** The GUIDs of the objects that left the game, which no place follows its station to. */
   private final Set<UUID> gone;
 
-  /** The GUIDs of the objects the catalogue cannot place. */
-  private final Set<UUID> unplaceable;
-
   /** The place of each city and space-station row whose place has lost its object. */
   private final Map<UUID, StationStoragePlaceRow> placeByRow = new HashMap<>();
 
@@ -59,14 +56,13 @@ final class StarmapGonePlaces {
    *
    * @param places the storage places by their city and space-station rows
    * @param guidById the GUIDs of the stored objects by id
-   * @param absence the objects that left the game and those the catalogue cannot place
+   * @param gone the GUIDs of the objects that left the game
    */
   StarmapGonePlaces(
       @NotNull Map<UUID, StationStoragePlaceRow> places,
       @NotNull Map<UUID, UUID> guidById,
-      @NotNull P4kStarmapAbsence absence) {
-    this.gone = absence.gone();
-    this.unplaceable = absence.unplaceable();
+      @NotNull @Unmodifiable Set<UUID> gone) {
+    this.gone = gone;
     places.forEach((row, place) -> {
       UUID guid = guidById.get(place.getLocationId());
       if (guid != null && gone.contains(guid)) {
@@ -96,7 +92,7 @@ final class StarmapGonePlaces {
       run.decide(row).found().stream()
           .filter(guid -> !gone.contains(guid))
           .forEach(entry.matches()::add);
-      run.namesakes(row).stream().filter(unplaceable::contains).forEach(entry.doubtful()::add);
+      entry.doubtful().addAll(run.doubtful(row));
     }
     return true;
   }
@@ -114,8 +110,8 @@ final class StarmapGonePlaces {
 
   /**
    * Finds the new object each place follows its station to: the only one its rows match, when it
-   * carries no storage place, no other place matches it and the catalogue can place every other
-   * object of the rows' names.
+   * carries no storage place, no other place matches it and no other object may match the rows by a
+   * fact the catalogue does not give.
    *
    * @param carriers the GUIDs of the objects a storage place sits on
    * @return the new object's GUID by place
@@ -143,7 +139,7 @@ final class StarmapGonePlaces {
    * @param place the place
    * @param rows its city and space-station rows, the city first
    * @param matches the GUIDs of the objects the rows match
-   * @param doubtful the GUIDs of the objects of the rows' names the catalogue cannot place
+   * @param doubtful the GUIDs of the objects that may match by a fact the catalogue does not give
    */
   record Held(
       @NotNull StationStoragePlaceRow place,

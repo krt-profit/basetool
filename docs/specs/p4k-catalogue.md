@@ -3710,7 +3710,9 @@ case could settle nothing, one case `STARMAP_LINK_AMBIGUOUS` or `STARMAP_LINK_NO
 by its table and its UEX name, and a run that links the row closes the case as `RESOLVED`. A link
 the run changes is a `CHANGED` row (`<table>.starmap_object_id`, old and new GUID). A protected link
 the run would change opens the case `STARMAP_LINK_PROTECTED` of the same kind and GUID instead; the
-row counts as linked, and the P4K import page offers the other objects that match it.
+row counts as linked, and the P4K import page offers the other objects that match it. While the
+catalogue does not list the place's object and the run cannot tell whether it left the game, the run
+neither opens nor closes that case.
 
 The link columns are not mapped on the UEX entities, so a UEX sync never writes them. An admin sets
 (`SET`), clears (`CLEAR`) or hands back to the import (`RELEASE`) a link at
@@ -3856,9 +3858,19 @@ mehr im Spiel".
 
 The object is gone when the run's sweep marks it or an earlier one did; a sweep the mass guard holds
 back (REQ-P4K-012) moves nothing, and neither does a catalogue that lists an object without a readable
-GUID or one GUID twice. When the catalogue cannot give the type, the parent or the position of another
-object of the station's name (REQ-P4K-003), the match is not certain to be the only one and is no
-successor. A place on a city and a space station moves only when both together
+GUID or one GUID twice. A match is no successor either while another object may be the real one
+(`StarmapCandidates.doubtful`): an object in the row's star system, or whose chain of parents breaks off,
+for which the catalogue cannot give the type, the position, or a parent anywhere up the chain
+(REQ-P4K-003) and that has
+
+- one of the row's names,
+- another spelling of the row's name that a link accepts, when the match itself came from a spelling
+  (steps 2 and 3 of REQ-P4K-035), or
+- a name the catalogue states and cannot give, and a type the row's table accepts or that is unreadable
+  too. The report lists the unreadable name.
+
+The rule reads name, type, position and stamp as they are after the run, so a preview decides like
+the APPLY. A place on a city and a space station moves only when both together
 match one object. A match that carries a place, that several places without an object match, or that
 belongs to a row an admin linked is no successor. With a match that is no successor the case is
 `STARMAP_LINK_PROTECTED` of the city, else of the space station (REQ-P4K-035); without a match it is
@@ -3879,11 +3891,20 @@ two rows and the feeds announce a place's entries once.
   feeds announce its entries with the new `guid`.
 - [x] Two possible successors move nothing and open one review case.
 - [x] A partial starmap catalogue moves nothing.
-- [x] A second object of the name whose type, parent or position the catalogue cannot read moves
-  nothing and opens one review case; an object without a readable GUID moves nothing and opens none.
+- [x] A second object of the name whose type, position or parent, its own or one further up, the
+  catalogue cannot read moves nothing and opens one review case; an object without a readable GUID
+  moves nothing and opens none.
+- [x] A match by a longer name is held back by another longer name without a readable type; an exact
+  match is not.
+- [x] An object without a readable name is reported and holds the move back; one of another type or in
+  another star system does not.
+- [x] A preview reports the move to an object that returns to the game, and none when a second object of
+  the name gets its type in the run.
+- [x] A run that cannot tell whether the object left the game leaves an open link case open.
 
-**Enforced by:** `P4kStoragePlaceFollowTest`, `StarmapObjectMoverColumnsTest` · **Code:**
-`P4kStarmapLinker`, `StarmapGonePlaces`, `P4kStarmapAbsence`, `P4kStoragePlaceFollower`,
+**Enforced by:** `P4kStoragePlaceFollowTest`, `StarmapCandidatesTest`,
+`StarmapObjectMoverColumnsTest` · **Code:**
+`P4kStarmapLinker`, `StarmapGonePlaces`, `StarmapCandidates`, `StarmapMatchFacts`, `P4kStarmapAbsence`, `P4kStoragePlaceFollower`,
 `StarmapObjectMover`, `StarmapObjectReference`, `P4kSweeper` (V563) · **ADR:** [ADR-0480](../adr/0480-a-storage-place-and-its-starmap-object-share-one-id.md) · **Issues:** #4361
 
 ### REQ-P4K-117 — an admin moves a storage place to another object by relinking its station
