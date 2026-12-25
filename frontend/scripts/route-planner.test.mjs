@@ -26,6 +26,12 @@ import { openPage, READS, settle } from './route-page.mjs';
 
 const JOBS = '/api/proxy/trade-routes/jobs';
 const SHOWN = route([stop('a', []), stop('b', [])]);
+/** A route that visits two terminals with a purchase each. */
+const TWO_BUYS = route([
+    stop('a', [trade('PURCHASE')]),
+    stop('b', [trade('PURCHASE')]),
+    stop('c', [trade('SALE')]),
+]);
 const REQUEST = { ships: [{ shipTypeId: 'cutlass', count: 1, reservedScu: 0 }], maxStops: 3 };
 const SAVED = { id: 'r1', name: 'Saved gold', note: null, contentVersion: 1 };
 const EXPIRED = { status: 404, body: { code: 'TRADE_ROUTE_JOB_EXPIRED', detail: 'expired' } };
@@ -167,12 +173,6 @@ test('a new search takes the name of an opened route away, and the route opens a
     assert.equal(again.asked('POST /api/proxy/trade-routes/saved/r1/open').length, 1);
 });
 
-test('after a reload the member can start an aborted search again', async () => {
-    const page = await planner({
-        work: kept({ job: found('old', { status: 'ABORTED', result: null }) }),
-        answers: { [`POST ${JOBS}/search`]: () => ({ status: 202, body: found('new') }) },
-    });
-    await page.press('[data-route-retry]');
 test('an opened saved route is searched around its fixed stops', async () => {
     const page = await planner({
         data: { savedRoute: 'r1' },
@@ -190,6 +190,12 @@ test('an opened saved route is searched around its fixed stops', async () => {
     assert.deepEqual(edit.base, { jobId: 'open', routeIndex: 0 });
 });
 
+test('after a reload the member can start an aborted search again', async () => {
+    const page = await planner({
+        work: kept({ job: found('old', { status: 'ABORTED', result: null }) }),
+        answers: { [`POST ${JOBS}/search`]: () => ({ status: 202, body: found('new') }) },
+    });
+    await page.press('[data-route-retry]');
 
     assert.equal(page.asked(`POST ${JOBS}/search`)[0].payload.maxStops, 3);
     assert.equal(page.kept().job.id, 'new');
@@ -266,6 +272,63 @@ test('a route of an older data version says so after a reload', async () => {
     assert.equal(same.document.getElementById('route-news').hidden, true);
 });
 
+test('new prices show the hint on an open route and leave the route alone', async () => {
+    const page = await planner({ work: kept() });
+    const shown = page.document.getElementById('route-result').textContent;
+    const asked = page.did.asked.length;
+    assert.equal(page.document.getElementById('route-news').hidden, true);
+
+    page.did.topics['traderoutes-data'].onChanged();
+    await settle();
+
+    assert.equal(page.document.getElementById('route-news').hidden, false);
+    assert.equal(page.document.getElementById('route-result').textContent, shown);
+    assert.equal(page.did.asked.length, asked);
+});
+
+for (const agrees of [false, true]) {
+    test(`a new search discards edits and a longer route only when the member agrees: ${agrees}`, async () => {
+        const body = found('old', { result: { routes: [TWO_BUYS] } });
+        const page = await planner({
+            agrees,
+            work: kept({ draft: { ...REQUEST, maxStops: 2 }, job: body }),
+            answers: {
+                [`GET ${JOBS}/old`]: () => ({ body }),
+                [`POST ${JOBS}/search`]: () => ({ status: 202, body: found('new') }),
+            },
+        });
+        await page.press('[data-route-edit="pin"][data-stop="1"]');
+        await page.press('#route-search');
+
+        assert.equal(page.did.questions.length, 1);
+        assert.match(page.did.questions[0], /discard\.edits.*discard\.stops<3\|2>/);
+        assert.equal(page.asked(`POST ${JOBS}/search`).length, agrees ? 1 : 0);
+        assert.equal(page.kept().job.id, agrees ? 'new' : 'old');
+        assert.equal(Object.keys(page.kept().edits).length, agrees ? 0 : 1);
+    });
+}
+
+test('a mark reports nothing until the member reports it', async () => {
+    const body = found('old', { result: { routes: [TWO_BUYS] } });
+    const report = 'POST /api/proxy/trade-routes/ratings';
+    const page = await planner({
+        work: kept({ job: body }),
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({ body }),
+            [`POST ${JOBS}/replan`]: () => ({ status: 202, body: { ...body, id: 'marked' } }),
+            [report]: () => ({ status: 201 }),
+        },
+    });
+    await page.press('[data-route-edit="mark"][data-stop="0"]');
+    page.document.getElementById('route-mark-form').fire('submit', { submitter: null });
+    await settle();
+    assert.equal(page.did.opened.at(-1), 'route-other-way-modal');
+    assert.equal(page.asked(report).length, 0);
+
+    await page.press('#route-other-way-report [data-rating-value="0"]');
+    assert.equal(page.asked(report).length, 1);
+});
+
 test('a result whose prices nobody dates says so instead of a time', async () => {
     const undated = found('old', { result: { routes: [SHOWN], dataVersion: 'v0' } });
     const page = await planner({ work: kept({ job: undated }) });
@@ -309,13 +372,6 @@ test('the counted seconds are not read out', async () => {
 
     assert.equal(counter.getAttribute('aria-hidden'), 'true');
 });
-
-/** A route that visits two terminals with a purchase each. */
-const TWO_BUYS = route([
-    stop('a', [trade('PURCHASE')]),
-    stop('b', [trade('PURCHASE')]),
-    stop('c', [trade('SALE')]),
-]);
 
 test('a drawn route leaves the focus on the button of the same stop', async () => {
     const body = found('old', { result: { routes: [TWO_BUYS] } });

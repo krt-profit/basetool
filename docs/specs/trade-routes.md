@@ -139,9 +139,9 @@ Both open the alternatives of the editing section.
 **Acceptance**
 
 - [x] Each data case marks the stop; a lower stock shows the remaining quantity instead.
-- [ ] A member's mark appears only on that member's route.
+- [x] A member's mark appears only on that member's route.
 
-**Enforced by:** `RouteDeviationsTest`
+**Enforced by:** `RouteDeviationsTest`; **(the mark):** `RouteReplanTest`, `RouteJobsTest`, `SavedRouteServiceTest`
 
 #### REQ-TRADE-007 — The data basis is the current stock, without restock
 
@@ -162,7 +162,7 @@ the recheck runs on the member's click.
 
 **Acceptance**
 
-- [ ] A price sync during an open route shows the hint without changing the route.
+- [x] A price sync during an open route shows the hint without changing the route.
 
 A result carries when the last successful price sync of its data finished (`dataAt`). It is read with
 the data from the recorded sync runs, so it is never later than the prices, the same on every
@@ -1206,9 +1206,11 @@ of a saved, unit or mission route is in the sections of those routes.
 
 **Acceptance**
 
-- [ ] A reload restores the working state with its history; another browser tab starts without it.
-- [ ] A new search with an edited tab asks first and then discards all edits.
+- [x] A reload restores the working state with its history; another browser tab starts without it.
+- [x] A new search with an edited tab asks first and then discards all edits.
 - [ ] No request reaches the server for a working state before save, share or flight start.
+
+**Enforced by:** `:frontend:testRouteRequestJs`, `:frontend:testRoutePlannerJs`
 
 #### REQ-TRADE-049 — Every change is an edit step with undo, redo and restore
 
@@ -1328,7 +1330,7 @@ need the plan itself, so they wait until the route is planned anew.
 
 **Acceptance**
 
-- [ ] The two keys return their own top 10; the dialog opens on "Mit Weiterflug".
+- [x] The two keys return their own top 10; the dialog opens on "Mit Weiterflug".
 - [x] A round trip, an end terminal and the append that fills the route limit show one key with
   its hint.
 - [x] Under a time limit a candidate over it ranks last and is marked.
@@ -1406,9 +1408,9 @@ need the plan itself, so they wait until the route is planned anew.
 **Acceptance**
 
 - [x] Moving a stop and back yields the original plan.
-- [ ] A path whose sale precedes its purchase is struck through, never re-planned silently.
+- [x] A path whose sale precedes its purchase is struck through, never re-planned silently.
 
-**Enforced by:** `RouteReplanTest`
+**Enforced by:** `RouteReplanTest`, `:frontend:testRouteEditorJs`
 
 #### REQ-TRADE-058 — Pinned stops hold while "Rest optimieren" searches the others
 
@@ -1426,9 +1428,10 @@ need the plan itself, so they wait until the route is planned anew.
 **Acceptance**
 
 - [x] Fixed stops keep their positions in the result.
-- [ ] On a route longer than the search limit the action is disabled with its hint.
+- [x] On a route longer than the search limit the action is disabled with its hint.
 
-**Enforced by:** `RouteSearchTest`, `SearchQualityTest`, `RouteChoicesTest`
+**Enforced by:** `RouteSearchTest`, `SearchQualityTest`, `RouteChoicesTest`, `:frontend:testRouteEditorJs`,
+`:frontend:testRouteSourceJs`
 
 #### REQ-TRADE-059 — Sold-out and no-demand marks take the missing quantity out of the plan
 
@@ -1448,9 +1451,10 @@ need the plan itself, so they wait until the route is planned anew.
 **Acceptance**
 
 - [x] A mark with remaining quantity 0 removes the line and every sale that depended on it.
-- [ ] No availability report is sent without the click; a saved route carries no mark.
+- [x] No availability report is sent without the click; a saved route carries no mark.
 
-**Enforced by:** `MarkedOffersTest`, `RouteReplanTest`
+**Enforced by:** `MarkedOffersTest`, `RouteReplanTest`, `SavedRouteServiceTest`,
+`:frontend:testRoutePlannerJs`
 
 #### REQ-TRADE-060 — A mark offers alternative commodities or other buyers
 
@@ -1484,7 +1488,10 @@ need the plan itself, so they wait until the route is planned anew.
 
 **Acceptance**
 
-- [ ] A missing forced terminal heads the list and the route warns until it is inserted.
+- [x] A missing forced terminal heads the list and the route warns until it is inserted.
+
+**Enforced by:** `RouteChoicesTest`, `RouteDescriberTest`, `:frontend:testRouteCandidatesJs`,
+`:frontend:testRouteResultJs`
 
 #### REQ-TRADE-062 — Changing the request beside a result offers a new search or a cargo re-plan
 
@@ -1537,9 +1544,10 @@ need the plan itself, so they wait until the route is planned anew.
 **Acceptance**
 
 - [x] No edit yields a route above the route limit; the controls are disabled at it.
-- [ ] The confirmation names n when the shown route is longer.
+- [x] The confirmation names n when the shown route is longer.
 
-**Enforced by:** `:frontend:testRouteStopsJs`, `:frontend:testRouteAddStopJs`
+**Enforced by:** `:frontend:testRouteStopsJs`, `:frontend:testRouteAddStopJs`,
+`:frontend:testRoutePlannerJs`
 
 #### REQ-TRADE-065 — A convoy edit re-plans every ship's share
 
@@ -1885,9 +1893,10 @@ routes page and route pages below.
 - [x] The 51st save is refused and stores nothing.
 - [x] A name over 80 or a note over 500 characters is refused.
 - [x] A hit of the person search in a note carries no excerpt.
-- [ ] A deleted saved route's shares still open.
+- [x] A deleted saved route's shares still open.
 
-**Enforced by:** `SavedRouteServiceTest`, `SavedRoutesControllerTest`, `SavedRouteMentionTest`
+**Enforced by:** `SavedRouteServiceTest`, `SavedRoutesControllerTest`, `SavedRouteMentionTest`,
+`SharedRouteServiceTest`
 
 #### REQ-TRADE-082 — A saved route locks its label and its content apart
 
@@ -2365,6 +2374,7 @@ Recorded in
 **Acceptance**
 
 - [x] A fleet search changes nothing stored until it is adopted.
+- [x] A fleet search keeps the fixed stops of the stored route at their positions.
 
 **Enforced by:** `MissionRoutesControllerTest`, `MissionRouteJobsTest`, `RouteChoicesTest`,
 `:frontend:testMissionRoutesPageJs`
@@ -2377,7 +2387,6 @@ Recorded in
 - A loadout that gives a fleet ship another drive, capacity or container sizes than the stored plan
   used marks the route in the same way, compared when the route is read. Readers who may not see the
   drive (REQ-TRADE-104) get the mark for a changed capacity only.
-- [x] A fleet search keeps the fixed stops of the stored route at their positions.
 - "Flotte übernehmen" by a mission manager re-plans and stores the plan.
 
 **Acceptance**
@@ -2819,9 +2828,9 @@ spec).
 
 **Acceptance**
 
-- [ ] Two members' danger reports show the mean marked "wenige Meldungen" and exclude nothing.
+- [x] Two members' danger reports show the mean marked "wenige Meldungen" and exclude nothing.
 
-**Enforced by:** `RatingAggregationTest`, `TerminalRulesTest`
+**Enforced by:** `RatingAggregationTest`, `TerminalRulesTest`, `:frontend:testRouteRatingsJs`
 
 #### REQ-TRADE-126 — Danger and bugs show a mean; availability a reliability
 
@@ -2925,9 +2934,9 @@ spec).
 **Acceptance**
 
 - [x] "Stopp bewerten" with two scales filled sends two reports.
-- [ ] Setting a mark sends nothing until the member clicks the offer.
+- [x] Setting a mark sends nothing until the member clicks the offer.
 
-**Enforced by:** `:frontend:testRouteRatingsJs`
+**Enforced by:** `:frontend:testRouteRatingsJs`, `:frontend:testRoutePlannerJs`
 
 #### REQ-TRADE-131 — Every route stop and the terminal picker show the ratings
 
@@ -3452,8 +3461,10 @@ On top of REQ-TRADE-165:
 
 **Acceptance**
 
-- [ ] A unit member who did not contribute an entry is refused its update and its deletion.
+- [x] A unit member who did not contribute an entry is refused its update and its deletion.
 - [x] A member without `ADMIN` is refused the rating reset by the backend.
+
+**Enforced by:** `UnitRoutesControllerTest`, `StopRatingsControllerTest`
 
 #### REQ-TRADE-167 — The switch `traderoutes.enabled` is a system setting, off by default
 

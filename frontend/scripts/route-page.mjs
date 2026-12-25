@@ -82,6 +82,7 @@ function storage() {
  * @param {string} [page.around] further markup of the page
  * @param {boolean} [page.narrow] whether the page has the width of a phone
  * @param {Record<string, Promise<any>>} [page.slow] the reads that wait, each with what it answers
+ * @param {boolean} [page.agrees] what the member answers when the page asks
  * @returns {Promise<any>} the document, what was asked and shown, and the exports of the scripts
  */
 export async function openPage({
@@ -95,6 +96,7 @@ export async function openPage({
     form,
     narrow = false,
     slow = {},
+    agrees = true,
     around = '',
 }) {
     const document = miniDocument(around + templates.map(template).join(''));
@@ -111,6 +113,7 @@ export async function openPage({
         timers: [],
         topics: {},
         observed: [],
+        questions: [],
     };
     const answer = (method, url, payload) => {
         did.asked.push({ call: `${method} ${url}`, payload: structuredClone(payload) });
@@ -170,7 +173,10 @@ export async function openPage({
         toasts: {
             showFrontendErrorToast: (text) => did.errors.push(text),
             showFrontendSuccessToast: (text) => did.successes.push(text),
-            showKrtConfirm: async () => true,
+            showKrtConfirm: async (_title, text) => {
+                did.questions.push(text);
+                return agrees;
+            },
         },
     };
     Object.assign(globalThis, { document, window, Node: { ELEMENT_NODE: 1 } });
