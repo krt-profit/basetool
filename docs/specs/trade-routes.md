@@ -3250,13 +3250,16 @@ route under its rights; a shared route only "Als meine Route speichern"; a missi
 - **Finished:** "Route abschließen" at the last stop. **Abandoned:** "Flug abbrechen" after a
   confirmation, a new personal flight confirmed over it (REQ-TRADE-135), or a mission flight whose
   mission ends (REQ-TRADE-136). **Expired:** no write for 7 days (`traderoute.flight.expiry`).
-- An ended flight takes no write; its entry follows (REQ-TRADE-150, REQ-TRADE-152).
+- An ended flight takes no write; its entry follows (REQ-TRADE-150, REQ-TRADE-152). Finishing and
+  abandoning a personal flight answer with the id of that entry.
 - The flight books nothing: route profit stays outside the ledger.
 - Mission-flight state changes are audited in `MISSION` (REQ-TRADE-173); personal flights and the
   history are a documented exception to REQ-AUDIT-001 (REQ-TRADE-175).
 
 **Acceptance**
 
+- [x] Ending a flight answers with the id of its history entry.
+  *`FlightsControllerTest`.*
 - [x] A write to an ended flight is refused.
   *`FlightsTest`.*
 - [x] A flight without a write for 7 days ends as expired at the next cleanup.

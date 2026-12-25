@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.web;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -116,7 +117,12 @@ class FlightsControllerTest {
         .andExpect(jsonPath("$.code").value("TRADE_ROUTE_POSITION_INVALID"));
     perform(put(flight + "/loading-jobs/" + UUID.randomUUID()), "{\"ticked\":true,\"version\":0}")
         .andExpect(status().isNotFound());
-    perform(post(flight + "/abandon"), "{\"routeCounter\":0}").andExpect(status().isNoContent());
+    String ended =
+        perform(post(flight + "/abandon"), "{\"routeCounter\":0}")
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
     perform(get(FLIGHT), "").andExpect(status().isNotFound());
 
     String listed =
@@ -127,7 +133,9 @@ class FlightsControllerTest {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    String entry = HISTORY + "/" + JsonPath.read(listed, "$[0].id");
+    String entryId = JsonPath.read(listed, "$[0].id");
+    assertThat(JsonPath.<String>read(ended, "$.historyEntryId")).isEqualTo(entryId);
+    String entry = HISTORY + "/" + entryId;
     perform(get(entry), "").andExpect(status().isOk());
     perform(post(entry + "/save"), "{\"name\":\"Ore run\"}")
         .andExpect(status().isCreated())
