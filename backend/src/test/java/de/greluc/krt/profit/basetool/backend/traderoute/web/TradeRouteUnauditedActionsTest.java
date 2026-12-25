@@ -83,7 +83,10 @@ class TradeRouteUnauditedActionsTest {
     member = users.saveAndFlush(user).getId();
     mockMvc
         .perform(
-            json(put(ROOT + "/admin/settings"), "ROLE_ADMIN", "{\"enabled\":true,\"version\":0}"))
+            json(
+                put(ROOT + "/admin/settings"),
+                "ROLE_ADMIN",
+                "{\"enabled\":true,\"version\":%d}".formatted(StoredSwitch.version(mockMvc))))
         .andExpect(status().isOk());
     assertThat(auditEvents.findAll())
         .filteredOn(event -> member.equals(event.getActorUserId()))

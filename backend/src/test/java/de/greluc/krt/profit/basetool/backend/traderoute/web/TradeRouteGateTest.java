@@ -29,7 +29,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.jayway.jsonpath.JsonPath;
 import de.greluc.krt.profit.basetool.backend.support.AnotherModule;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -180,7 +179,7 @@ class TradeRouteGateTest {
 
   @Test
   void anAdminSwitchesTheToolOnAndAStaleVersionIsAConflict() throws Exception {
-    long version = storedVersion();
+    long version = StoredSwitch.version(mockMvc);
     save(version, ADMIN)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.version").value(version + 1));
@@ -229,7 +228,7 @@ class TradeRouteGateTest {
 
   @Test
   void anAccountWithBankRolesOnlyIsRefusedEveryReadAndWrite() throws Exception {
-    save(storedVersion(), ADMIN).andExpect(status().isOk());
+    save(StoredSwitch.version(mockMvc), ADMIN).andExpect(status().isOk());
     List<Endpoint> endpoints = gatedEndpoints();
     assertThat(endpoints)
         .extracting(Endpoint::method)
@@ -269,18 +268,6 @@ class TradeRouteGateTest {
         .andExpect(status().isBadRequest());
 
     mockMvc.perform(get(STATE).with(as(MEMBER))).andExpect(jsonPath("$.enabled").value(false));
-  }
-
-  /** The version of the switch, which other tests of the shared database move on. */
-  private long storedVersion() throws Exception {
-    String settings =
-        mockMvc
-            .perform(get(SETTINGS).with(as(ADMIN)))
-            .andExpect(status().isOk())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-    return JsonPath.<Number>read(settings, "$.version").longValue();
   }
 
   private ResultActions save(long version, String role) throws Exception {
