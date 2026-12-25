@@ -84,9 +84,9 @@ final class P4kGuidRows<E extends P4kKeyedRow> {
    * Reconciles every record of the kind: a record without a GUID or a class name is reported
    * unmatched and a GUID the catalogue repeats is read once; the stored row of a GUID is matched
    * and written, any other record adds a row. The stored row of a GUID whose every record lacks a
-   * class name stays as it is, in an APPLY without its origins (REQ-P4K-085). Once every row of the
-   * kind is known, {@code links} sets each row's links, then every row is stamped and every match
-   * counted.
+   * class name stays as it is, in an APPLY without its origins unless an earlier sweep stamped it
+   * (REQ-P4K-085). Once every row of the kind is known, {@code links} sets each row's links, then
+   * every row is stamped and every match counted.
    *
    * @param records the catalogue's records of the kind
    * @param factory creates an empty row
@@ -120,6 +120,7 @@ final class P4kGuidRows<E extends P4kKeyedRow> {
           .filter(guid -> !run.containsKey(guid))
           .map(byGuid::get)
           .filter(Objects::nonNull)
+          .filter(row -> row.getP4kDeletedAt() == null)
           .forEach(P4kKeyedRow::withdrawP4kOrigins);
     }
     run.values().forEach(links);

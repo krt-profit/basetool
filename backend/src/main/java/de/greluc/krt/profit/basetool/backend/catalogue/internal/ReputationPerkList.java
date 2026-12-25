@@ -114,6 +114,8 @@ public class ReputationPerkList extends AbstractEntity<UUID> implements P4kKeyed
   @Override
   public void withdrawP4kOrigins() {
     P4kKeyedRow.super.withdrawP4kOrigins();
-    perks = perks.stream().map(entry -> entry.withP4kValueOrigin(null)).toList();
+    perks =
+        P4kEntryOrigins.withdrawn(
+            perks, ReputationPerk::p4kValueOrigin, ReputationPerk::withP4kValueOrigin);
   }
 }
