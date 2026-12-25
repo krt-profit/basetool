@@ -1388,7 +1388,7 @@ is the same either way. Covered topics and their section whitelists:
 
 |          Topic           |                                                           Sections                                                            | Presence dots |                                        Subscribe authorization                                        |
 |--------------------------|-------------------------------------------------------------------------------------------------------------------------------|---------------|-------------------------------------------------------------------------------------------------------|
-| `mission:{id}`           | crew, finance, mgmt, overview, steps, objectives, frequencies, organisation                                                   | yes           | `GET /api/v1/missions/{id}`                                                                           |
+| `mission:{id}`           | crew, finance, mgmt, overview, steps, objectives, frequencies, organisation, routes (the mission's trade routes, REQ-TRADE-185) | yes           | `GET /api/v1/missions/{id}`                                                                           |
 | `operation:{id}`         | overview, missions, payout, finance                                                                                           | no            | `GET /api/v1/operations/{id}`                                                                         |
 | `order:{id}`             | header, actions, dialogs, kpi, materials, aggregated, items, item-stock, handovers, item-handovers, item-handover-lines, blueprint-owners, assignees, participations, money | no            | `GET /api/v1/orders/{id}` (a requesting-owner is admitted; their re-fetches stay redacted)            |
 | `orders` (global queue)  | queue, demand (the cross-order material demand, REQ-ORDERS-034)                                                               | no            | capabilities `canViewOrderWorkspace` (requesters are refused)                                         |
@@ -1604,6 +1604,8 @@ itself, while `missions` (the embedded child-missions table) and `finance` (the 
 **cross-published from the mission detail page** — a child mission's core/finance edit maps mission
 `overview → missions` / `finance → finance` onto its parent `operation:{id}` (publishing needs no
 subscription), so an operation viewer refreshes those two sections in place without a reload (#1241).
+The backend publishes `missions` as well when the trade routes of a child mission change
+(REQ-TRADE-185).
 The mission page reads its parent operation id from `window.missionOperationId`; a mission with no
 operation forwards nothing. The operation page adds `overview` to every section it re-renders for a
 peer, and its own paid-out toggle refreshes `overview` too, because the head, the KPI bar and the

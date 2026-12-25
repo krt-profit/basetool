@@ -2151,24 +2151,29 @@ Recorded in
 
 **Acceptance**
 
-- [ ] A unit route made from a saved route with a hangar ship holds its type with the effective
+- [x] A unit route made from a saved route with a hangar ship holds its type with the effective
   values.
-- [ ] A unit route carries no starting capital of its contributor.
-- [ ] The 101st unit route of a unit is refused.
+- [x] A unit route carries no starting capital of its contributor.
+- [x] The 101st unit route of a unit is refused.
+
+**Enforced by:** `UnitRoutesControllerTest`
 
 #### REQ-TRADE-094 — A unit route belongs to one org unit and is seen down the cascade
 
 - One **owning org unit**, picked when saving and fixed afterwards: `@TenantScoped("owningOrgUnit")`,
-  stamped through `OrgUnitStampingService`, as mission templates are (REQ-MISSION-035).
+  stamped and checked as mission templates are (REQ-MISSION-035).
 - Visible to the members of that unit and, by the downward cascade, to the leadership above it
   (REQ-ORG-015, REQ-ORG-016), under the pin rule (REQ-ORG-032). There is no organisation-wide
   switch: beyond its unit, a route travels as a share.
-- The list shows the active unit with its sub-units.
+- The list shows the routes of the units the caller reads; an active unit narrows it to that unit
+  and the units below it (REQ-ORG-032).
 
 **Acceptance**
 
-- [ ] A member of a sibling unit gets `404`; the leadership above the unit reads the route.
-- [ ] No request changes the owning unit.
+- [x] A member of a sibling unit gets `404`; the leadership above the unit reads the route.
+- [x] No request changes the owning unit.
+
+**Enforced by:** `UnitRoutesControllerTest`
 
 #### REQ-TRADE-095 — Every unit member contributes; officers and mission managers manage every entry
 
@@ -2182,8 +2187,10 @@ Recorded in
 
 **Acceptance**
 
-- [ ] A contributor who left the unit can no longer change their entry; an officer of the unit can.
-- [ ] Deleting the contributor's account keeps the route without a contributor.
+- [x] A contributor who left the unit can no longer change their entry; an officer of the unit can.
+- [x] Deleting the contributor's account keeps the route without a contributor.
+
+**Enforced by:** `UnitRoutesControllerTest`
 
 #### REQ-TRADE-096 — Opening a unit route uses the opener's stop times and writes nothing back
 
@@ -2194,7 +2201,9 @@ Recorded in
 
 **Acceptance**
 
-- [ ] Opening a unit route changes neither its content nor its counters.
+- [x] Opening a unit route changes neither its content nor its counters.
+
+**Enforced by:** `UnitRoutesControllerTest`
 
 ### Mission routes
 
@@ -2210,16 +2219,19 @@ Recorded in
 - Each mission route is its own row, deleted with its mission, with two counters: the **label**
   (name, note) and the **content** (request, stops, stop overheads and convoy surcharges, route
   fleet, plan).
-- Its stop overheads and convoy surcharges come from the source when it is pulled in (the puller's
-  own for a computed result); a mission manager may change them. A viewer's own never apply.
+- Its stop overheads and convoy surcharges are those the source was computed with; a saved, unit or
+  shared route carries none and takes the puller's own. A mission manager may change them. A
+  viewer's own never apply.
 - Mission templates carry no routes; a recurring run applies the template and pulls a unit route
   in. A route shows the planned profit; earnings are booked as mission finance entries.
 
 **Acceptance**
 
-- [ ] The 11th route of a mission is refused.
-- [ ] Deleting a mission deletes its routes.
-- [ ] A reader who does not manage the mission is refused every write.
+- [x] The 11th route of a mission is refused.
+- [x] Deleting a mission deletes its routes.
+- [x] A reader who does not manage the mission is refused every write.
+
+**Enforced by:** `MissionRoutesControllerTest`
 
 #### REQ-TRADE-098 — A mission's route order is a section with its own counter
 
@@ -2231,8 +2243,10 @@ Recorded in
 
 **Acceptance**
 
-- [ ] A reorder and a concurrent content update of one route both succeed.
-- [ ] Of two concurrent reorders, one answers `409`.
+- [x] A reorder and a concurrent content update of one route both succeed.
+- [x] Of two concurrent reorders, one answers `409`.
+
+**Enforced by:** `MissionRoutesControllerTest`
 
 #### REQ-TRADE-099 — The route fleet fills a mission route's ship list
 
@@ -2246,6 +2260,8 @@ Recorded in
 - Once the owner has left the roster, the ship counts as its type from the next re-plan on.
 - The mission manager sets each fleet entry's starting capital, reserve and drive; pilots have no
   write path into a mission route.
+- What a fleet ship is today is read when the route is read; what the stored plan used stays with
+  the plan.
 - While no fleet is selected, the ship list the source brought applies, marked "keine Flotte
   gewählt".
 - A mission unit may sit in the fleets of several routes of one mission.
@@ -2254,9 +2270,11 @@ Recorded in
 
 **Acceptance**
 
-- [ ] A unit without a ship, or with a mining ship, cannot be selected.
+- [x] A unit without a ship, or with a mining ship, cannot be selected.
 - [ ] A fleet ship uses the owner's choice for the mission, and its type after the owner left.
-- [ ] A fleet change stores a re-planned plan and bumps the content counter.
+- [x] A fleet change stores a re-planned plan and bumps the content counter.
+
+**Enforced by:** `FleetBoardsTest`, `MissionRoutesControllerTest`
 
 #### REQ-TRADE-100 — A mission route's stored plan is binding until a manager updates it
 
@@ -2275,8 +2293,10 @@ Recorded in
 
 **Acceptance**
 
-- [ ] Opening a mission route never changes its stored plan.
-- [ ] Adopting stores the recomputed plan and notifies each registered fleet participant once.
+- [x] Opening a mission route never changes its stored plan.
+- [x] Adopting stores the recomputed plan and notifies each registered fleet participant once.
+
+**Enforced by:** `MissionRoutesControllerTest`
 
 #### REQ-TRADE-101 — A mission manager searches routes for the fleet
 
@@ -2288,7 +2308,9 @@ Recorded in
 
 **Acceptance**
 
-- [ ] A fleet search changes nothing stored until it is adopted.
+- [x] A fleet search changes nothing stored until it is adopted.
+
+**Enforced by:** `MissionRoutesControllerTest`, `MissionRouteJobsTest`
 
 #### REQ-TRADE-102 — Crew-board changes mark the fleet changed and recompute nothing
 
@@ -2302,9 +2324,11 @@ Recorded in
 
 **Acceptance**
 
-- [ ] Deleting a fleet unit removes it from the fleet, marks the route and leaves the plan as it
+- [x] Deleting a fleet unit removes it from the fleet, marks the route and leaves the plan as it
   was.
-- [ ] A changed loadout with the same drive, capacity and container sizes marks nothing.
+- [x] A changed loadout with the same drive, capacity and container sizes marks nothing.
+
+**Enforced by:** `MissionRoutesControllerTest`, `FleetBoardsTest`
 
 #### REQ-TRADE-103 — A route chain shows each ship's transfer legs
 
@@ -2316,7 +2340,9 @@ Recorded in
 
 **Acceptance**
 
-- [ ] A ship in two routes shows one transfer leg with its duration and the chain's total.
+- [x] A ship in two routes shows one transfer leg with its duration and the chain's total.
+
+**Enforced by:** `RouteChainsTest`
 
 #### REQ-TRADE-104 — Every reader sees all of a mission's routes
 
@@ -2329,25 +2355,32 @@ Recorded in
   `COMPLETED` or `CANCELLED`. A drive the mission manager chose is part of the plan and for everyone.
 - A crew member of a fleet unit sees their part highlighted (REQ-TRADE-113).
 - An operation shows the routes of its linked missions read only, under the operation's visibility
-  (REQ-ORG-027); it has no routes of its own.
+  (REQ-ORG-027); it has no routes of its own. A mission the reader may not see is left out, name
+  included, and a mission without a route is not listed. The list shows the stored figures: name,
+  stop sequence, number of ships, profit, duration and profit per hour.
 
 **Acceptance**
 
 - [ ] A fleet shows the same redaction as the crew board for the same reader.
-- [ ] A reader outside the circle gets no field for the loadout's drive or its marks.
-- [ ] An operation lists its missions' routes and offers no write.
+- [x] A reader outside the circle gets no field for the loadout's drive or its marks.
+- [x] An operation lists its missions' routes and offers no write.
+
+**Enforced by:** `MissionRouteViewsTest`, `MissionRouteJobsTest`, `OperationRoutesServiceTest`
 
 #### REQ-TRADE-105 — A route copied out of a mission turns hangar ships into types
 
 Any reader saves a unit or mission route as their own saved route, into a unit, or shares it. A
 copy out of a mission turns each hangar ship into its type with its effective drive and capacity. For
 a reader who may not see the loadout's drive (REQ-TRADE-104), the copy has the type's default drive and
-a recomputed duration; the capacity stays.
+a recomputed duration; the capacity stays. The copy carries no stop times of the mission; its
+  reader's own apply.
 
 **Acceptance**
 
-- [ ] A copy out of a mission holds no hangar ship.
-- [ ] A copy by a reader outside the circle holds neither the loadout's drive nor its duration.
+- [x] A copy out of a mission holds no hangar ship.
+- [x] A copy by a reader outside the circle holds neither the loadout's drive nor its duration.
+
+**Enforced by:** `MissionRoutesControllerTest`, `MissionRouteJobsTest`
 
 ### Writing back an edited route
 
@@ -2487,12 +2520,14 @@ in both message bundles. Phone means up to 768 px.
 - A **route tile**: order number, name, stop sequence, the fleet as unit badges with ships, Gewinn,
   Dauer and aUEC/h of the stored plan, markers ("Preis geändert −n %", "Flotte geändert", "keine
   Flotte gewählt"); for managers ↑ and ↓; "Plan anzeigen".
-- **Expanded:** the stored plan beside the recomputation with the tiles and the deviation box,
+- **Expanded:** the stored plan and the recomputation as two tabs with the tiles and the deviation
+  box,
   "Route aktualisieren" for managers and the note that a manager decides for everyone else; the
   route fleet as a table of all mission units (checkbox, unit, hangar ship with its owner or the
   type, starting capital, reserve, drive; a unit that cannot be selected greyed with its reason; a
-  "Flotte geändert" or "Keine Flotte gewählt" line; "Flotte übernehmen" for managers); "Stoppzeiten
-  dieser Route", collapsible, editable for managers; the flight action of REQ-TRADE-162 ("Losfliegen
+  "Flotte geändert" or "Keine Flotte gewählt" line); "Stoppzeiten dieser Route", collapsible,
+  editable for managers; one button "Flotte und Stoppzeiten übernehmen" for both; the flight action
+  of REQ-TRADE-162 ("Losfliegen
   (mein Teil)" for a fleet crew or manager), "Als meine Route speichern", Für Einheit and Teilen;
   the key figures, the per-ship table and the timeline with per-ship lists; for managers "Im Planer bearbeiten", "Für die Flotte
   optimieren" and "Aus dem Einsatz entfernen".
@@ -2500,7 +2535,9 @@ in both message bundles. Phone means up to 768 px.
 
 **Acceptance**
 
-- [ ] A reader who does not manage the mission sees no write control.
+- [x] A reader who does not manage the mission sees no write control.
+
+**Enforced by:** `:frontend:testMissionRoutesJs`, `MissionRoutesTabRenderTest`
 
 #### REQ-TRADE-113 — A crew's part is a card above the mission's routes
 
@@ -2511,7 +2548,9 @@ highlighted in the plans.
 
 **Acceptance**
 
-- [ ] A crew member in two fleets sees both routes in order with the transfer leg between them.
+- [x] A crew member in two fleets sees both routes in order with the transfer leg between them.
+
+**Enforced by:** `:frontend:testMissionRoutesJs`, `RouteChainsTest`
 
 #### REQ-TRADE-114 — The route pages fit a phone
 
@@ -3483,8 +3522,10 @@ A new `AuditDomain` `TRADE_ROUTE` ("Handelsrouten"), `ADMIN` only like every are
 
 **Acceptance**
 
-- [ ] Each mission-route write records exactly one event of its type with the mission as subject.
+- [x] Each mission-route write records exactly one event of its type with the mission as subject.
 - [ ] A crew-board change records no mission-route event.
+
+**Enforced by:** `MissionRoutesControllerTest`
 
 #### REQ-TRADE-173 — Every state change of a mission flight is audited in `MISSION`
 
@@ -3560,17 +3601,17 @@ Each is a documented exception of REQ-AUDIT-001:
 - A plan notice goes stale with its route: cancelling or deleting the mission clears the open plan
   notices of every route of the mission (REQ-MISSION-021), removing a route those of that route. They
   are stored under the route, so the routes' ids are read before the rows go.
-- **State:** the type, its rule, its texts and its link exist; nothing raises the event yet, and the
-  profile's notification card does not offer the type until something does.
 
 **Acceptance**
 
-- [ ] Adopting a recomputation notifies each registered participant of the fleet's units once; a
+- [x] Adopting a recomputation notifies each registered participant of the fleet's units once; a
   guest without an account gets nothing.
-- [ ] A second plan change replaces the unread first notice.
-- [ ] Cancelling a mission clears the open plan notices of all its routes (REQ-MISSION-021).
-- [ ] Deleting a mission clears them too, although its routes are gone when the notice is raised.
-- [ ] Removing a route from a mission clears that route's open plan notices and no other route's.
+- [x] A second plan change replaces the unread first notice.
+- [x] Cancelling a mission clears the open plan notices of all its routes (REQ-MISSION-021).
+- [x] Deleting a mission clears them too, although its routes are gone when the notice is raised.
+- [x] Removing a route from a mission clears that route's open plan notices and no other route's.
+
+**Enforced by:** `MissionRoutesControllerTest`, `MissionNoticeIntegrationTest`, `MissionNotificationPublisherTest`
 
 ### Monitoring
 
@@ -3722,6 +3763,8 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 - `routes`: a mission's routes, their order and fleets (REQ-TRADE-112); `flight`: its mission
   flights (REQ-TRADE-144). Authorized as the room is.
+- A change of `routes` also reaches `operation:{id}` with its section `missions` when the mission
+  belongs to an operation, so the operation's list follows (REQ-TRADE-104).
 
 **Acceptance**
 
